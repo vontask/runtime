@@ -6,6 +6,7 @@ real state differs from the wanted one.
 
 ## Annotated Contents
 
+- [Direction](#direction) - **Mandatory:** The look to aim for, what to avoid, and where it comes from.
 - [Principles](#principles) - **Mandatory:** The rules that settle design arguments.
 - [Information architecture](#information-architecture) - **Mandatory:** Where each thing lives, including future areas.
 - [Signature elements](#signature-elements) - **Mandatory:** Strata, pairs, environment tabs, and the slant.
@@ -17,6 +18,35 @@ real state differs from the wanted one.
 - [Components](#components) - **Mandatory:** Rules for actions, lists, dialogs, and page states.
 - [Keyboard and assistive technology](#keyboard-and-assistive-technology) - **Mandatory:** Accessibility requirements.
 - [Wording](#wording) - **Mandatory:** The interface's vocabulary.
+
+## Direction
+
+**A quiet instrument in a dark room.** Runtime is near-black, neutral, and precise. The surfaces recede, and the state of
+the system is the brightest thing on the screen. It should feel engineered rather than decorated, and calm even when
+something has failed.
+
+| Aim for | Avoid |
+| --- | --- |
+| Near-black surfaces with only a trace of cool tint | Pure black, navy, and visibly tinted greys |
+| Small steps in lightness to show depth | Shadows, blur, gradients, or glow on ordinary surfaces |
+| Thin, faint rules that are felt more than seen | Nested cards and a border around every group |
+| Bright names and values beside dimmed supporting text | Everything at the same brightness |
+| One accent that only marks where you are | Accent-coloured buttons, icons, and headings |
+| Large, confident page names in Familjen Grotesk | Small capitals, wide letter spacing, and decorative figures |
+| Dense rows with room around the sections | Tiles of large statistics |
+
+Dark is the leading theme, so judge new work there first. Light remains complete and must meet the same rules.
+
+### References
+
+Take the reasoning from these, not their appearance.
+
+| Reference | What to take from it | What to leave |
+| --- | --- | --- |
+| [Vontask tools](https://vontask.com) | The near-black ladder, neutral greys, faint lines, and typeface, so both products look related | The azure accent, glow, and boxed lists, which suit browsing more than operating |
+| [Linear's interface redesign](https://linear.app/now/how-we-redesigned-the-linear-ui) | Perceptual colour, little tint in the surfaces, and stronger contrast for content | Its accent and issue-tracker layout |
+| [Linear's design refresh](https://linear.app/now/behind-the-latest-design-refresh) | Navigation dimmer than content, fewer icons, and structure that is "felt not seen" | Its warmer greys |
+| [Vercel's Geist colours](https://vercel.com/geist/colors) | Few background levels, a fixed purpose for each step, and each border drawn once | Its monochrome identity |
 
 ## Principles
 
@@ -75,8 +105,13 @@ rather than a filter on it.
 
 ## Colour
 
-Tokens are defined in `src/styles/index.css` in OKLCH. Each theme has its own values. Dark is not an inversion: the
-sheet stays lighter than the ground, and washes are deep rather than pale. Use tokens only. Tailwind's palette is removed.
+Tokens are defined in `src/styles/index.css` in OKLCH. Each theme has its own values. Use tokens only. Tailwind's palette
+is removed.
+
+Dark is not an inversion. Its surfaces rise in small steps of lightness: rail, ground, sheet, wells, floating surfaces,
+and then hover. The darkest is still not pure black, and text is not pure white, because the harshest contrast makes
+light text appear to bleed for some readers. Washes are deep rather than pale. Rules may be faint because they carry no
+meaning alone, but control borders keep a contrast of at least 3:1 and text at least 4.5:1 on every surface.
 
 | Token | Meaning |
 | --- | --- |

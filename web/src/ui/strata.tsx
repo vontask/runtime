@@ -14,7 +14,7 @@ export interface Stratum {
 
 function colourLayer({state, here}: Stratum): string {
     if (state === "absent") {
-        return "bg-rule";
+        return "bg-edge/45";
     }
 
     if (here) {
