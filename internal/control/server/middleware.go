@@ -1,0 +1,106 @@
+package server
+
+import (
+	"errors"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"runtime/debug"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/vontask/runtime/internal/control/httpapi"
+)
+
+const (
+	bodyLimit = 4 << 20
+
+	responseTimeout = time.Minute
+)
+
+// recorder notes the status for the request log. Unwrap keeps flushing and deadlines available to handlers.
+type recorder struct {
+	http.ResponseWriter
+
+	status int
+}
+
+func (recorder *recorder) WriteHeader(status int) {
+	if recorder.status == 0 {
+		recorder.status = status
+	}
+
+	recorder.ResponseWriter.WriteHeader(status)
+}
+
+func (recorder *recorder) Write(content []byte) (int, error) {
+	if recorder.status == 0 {
+		recorder.status = http.StatusOK
+	}
+
+	return recorder.ResponseWriter.Write(content)
+}
+
+func (recorder *recorder) Unwrap() http.ResponseWriter {
+	return recorder.ResponseWriter
+}
+
+// observe assigns the request ID, limits the request, contains panics, and logs the outcome. It never logs paths with
+// query strings, headers, or bodies.
+func observe(logger *slog.Logger, next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		started := time.Now()
+		id := uuid.NewString()
+
+		r = r.WithContext(httpapi.Correlate(r.Context(), id))
+		r.Body = http.MaxBytesReader(w, r.Body, bodyLimit)
+
+		header := w.Header()
+		header.Set("X-Request-ID", id)
+		header.Set("X-Content-Type-Options", "nosniff")
+		header.Set("Referrer-Policy", "same-origin")
+		header.Set("X-Frame-Options", "DENY")
+
+		recorded := &recorder{ResponseWriter: w}
+
+		// Streams and long polls extend this deadline themselves.
+		_ = http.NewResponseController(w).SetWriteDeadline(started.Add(responseTimeout))
+
+		defer func() {
+			failure := recover()
+
+			cause, _ := failure.(error)
+			aborted := errors.Is(cause, http.ErrAbortHandler)
+
+			if failure != nil && !aborted {
+				logger.ErrorContext(
+					r.Context(), "Request panicked.",
+					"panic", fmt.Sprint(failure), "requestId", id, "stack", string(debug.Stack()),
+				)
+
+				if recorded.status == 0 {
+					httpapi.Fail(recorded, r, errors.New("panic while handling request"))
+				}
+			}
+
+			level := slog.LevelInfo
+
+			if recorded.status >= http.StatusInternalServerError {
+				level = slog.LevelWarn
+			}
+
+			logger.Log(
+				r.Context(), level, "Request completed.",
+				"requestId", id, "method", r.Method, "path", r.URL.Path, "status", recorded.status,
+				"durationMs", time.Since(started).Milliseconds(),
+			)
+
+			if aborted {
+				panic(failure)
+			}
+		}()
+
+		next.ServeHTTP(recorded, r)
+	})
+}

@@ -1,0 +1,299 @@
+package command
+
+import (
+	"context"
+	"net/http"
+	"strconv"
+
+	"github.com/google/uuid"
+	"github.com/spf13/cobra"
+
+	"github.com/vontask/runtime/internal/client"
+)
+
+// rollout names what to deploy and whether to wait for it.
+type rollout struct {
+	env      string
+	release  string
+	key      string
+	revision int64
+	wait     bool
+}
+
+func replicaCount(reference string) (int, error) {
+	count, err := strconv.Atoi(reference)
+
+	if err != nil || count < 0 {
+		return 0, usage("Replicas must be a whole number of zero or more.")
+	}
+
+	return count, nil
+}
+
+func (cli *console) launch(ctx context.Context, space, release uuid.UUID, key string, wait bool) error {
+	params := &client.CreateDeploymentParams{IdempotencyKey: &key}
+
+	body := client.DeploymentCreate{ReleaseID: release}
+
+	created, err := fetch[client.Deployment](cli.api.CreateDeployment(ctx, space, params, body))
+
+	if err != nil {
+		return err
+	}
+
+	if !wait {
+		return show(cli, deployments, created)
+	}
+
+	cli.note("Deployment %s created.", created.value.ID)
+
+	return cli.follow(ctx, space, created.value.ID)
+}
+
+func (cli *console) deploy() *cobra.Command {
+	var plan rollout
+
+	cmd := leaf("deploy <application>", "Release a revision and roll it out.", 1,
+		func(ctx context.Context, arguments []string) error {
+			if plan.release != "" && plan.revision > 0 {
+				return usage("--release and --revision cannot be combined")
+			}
+
+			api, space, err := cli.scoped(ctx)
+
+			if err != nil {
+				return err
+			}
+
+			scope, stage, err := cli.pair(ctx, space, arguments[0], plan.env)
+
+			if err != nil {
+				return err
+			}
+
+			key := keyed(plan.key)
+
+			var release uuid.UUID
+
+			if plan.release != "" {
+				release, err = identifier(plan.release)
+
+				if err != nil {
+					return err
+				}
+
+				current, err := fetch[client.Release](api.GetRelease(ctx, space, release))
+
+				if err != nil {
+					return err
+				}
+
+				if current.value.ApplicationID != scope || current.value.EnvironmentID != stage {
+					return usage("That release belongs to another application or environment.")
+				}
+			} else {
+				body := client.ReleaseCreate{ApplicationID: scope, EnvironmentID: stage}
+
+				if plan.revision > 0 {
+					body.Revision = &plan.revision
+				}
+
+				// The two creations need distinct keys that both follow from the caller's one.
+				token := key + "-release"
+
+				params := &client.CreateReleaseParams{IdempotencyKey: &token}
+
+				created, err := fetch[client.Release](api.CreateRelease(ctx, space, params, body))
+
+				if err != nil {
+					return err
+				}
+
+				release = created.value.ID
+
+				cli.note("Release %s holds revision %d.", release, created.value.Revision)
+			}
+
+			return cli.launch(ctx, space, release, key, plan.wait)
+		})
+
+	cmd.Flags().StringVar(&plan.env, "env", "", "environment")
+	cmd.Flags().StringVar(&plan.release, "release", "", "deploy an existing release ID")
+	cmd.Flags().Int64Var(&plan.revision, "revision", 0, "revision to release (default latest)")
+	cmd.Flags().BoolVar(&plan.wait, "wait", false, "wait, and exit 7 if the deployment fails")
+	cmd.Flags().StringVar(&plan.key, "idempotency-key", "", "repeat safely across invocations")
+
+	cmd.Example = "  runtime deploy bukkit/practice/lobby --env production --wait"
+
+	return cmd
+}
+
+// previous finds the most recent successfully deployed release other than the active one.
+func (cli *console) previous(ctx context.Context, space, scope, stage uuid.UUID) (uuid.UUID, error) {
+	target, err := fetch[client.Target](cli.api.GetTarget(ctx, space, scope, stage))
+
+	if err != nil {
+		return uuid.Nil, err
+	}
+
+	history, err := all[client.Deployment](func(limit *int, cursor *string) (*http.Response, error) {
+		state := client.DeploymentStateSucceeded
+
+		return cli.api.ListDeployments(ctx, space, &client.ListDeploymentsParams{
+			Limit:         limit,
+			Cursor:        cursor,
+			ApplicationID: &scope,
+			EnvironmentID: &stage,
+			State:         &state,
+		})
+	})
+
+	if err != nil {
+		return uuid.Nil, err
+	}
+
+	active := target.value.ActiveReleaseID
+
+	for _, item := range history {
+		if active == nil || item.value.ReleaseID != *active {
+			return item.value.ReleaseID, nil
+		}
+	}
+
+	return uuid.Nil, &failure{
+		Code:    "not_found",
+		Message: "There is no earlier successful release. Name one with --to.",
+		exit:    exitMissing,
+	}
+}
+
+func (cli *console) rollback() *cobra.Command {
+	var plan rollout
+
+	cmd := leaf("rollback <application>", "Deploy an earlier release again.", 1,
+		func(ctx context.Context, arguments []string) error {
+			_, space, err := cli.scoped(ctx)
+
+			if err != nil {
+				return err
+			}
+
+			scope, stage, err := cli.pair(ctx, space, arguments[0], plan.env)
+
+			if err != nil {
+				return err
+			}
+
+			var release uuid.UUID
+
+			if plan.release != "" {
+				release, err = identifier(plan.release)
+			} else {
+				release, err = cli.previous(ctx, space, scope, stage)
+			}
+
+			if err != nil {
+				return err
+			}
+
+			cli.note("Rolling back to release %s.", release)
+
+			return cli.launch(ctx, space, release, keyed(plan.key), plan.wait)
+		})
+
+	cmd.Flags().StringVar(&plan.env, "env", "", "environment")
+	cmd.Flags().StringVar(&plan.release, "to", "", "release ID (default the previous successful one)")
+	cmd.Flags().BoolVar(&plan.wait, "wait", false, "wait, and exit 7 if the deployment fails")
+	cmd.Flags().StringVar(&plan.key, "idempotency-key", "", "repeat safely across invocations")
+
+	return cmd
+}
+
+func (cli *console) deployments() *cobra.Command {
+	var app, env, state string
+
+	list := listed(cli, "list", "List deployments, newest first.", 0, deployments,
+		func(ctx context.Context, _ []string) (pager, error) {
+			api, space, err := cli.scoped(ctx)
+
+			if err != nil {
+				return nil, err
+			}
+
+			scope, stage, err := cli.filters(ctx, space, app, env)
+
+			if err != nil {
+				return nil, err
+			}
+
+			return func(limit *int, cursor *string) (*http.Response, error) {
+				params := &client.ListDeploymentsParams{
+					Limit: limit, Cursor: cursor, ApplicationID: scope, EnvironmentID: stage,
+				}
+
+				if state != "" {
+					chosen := client.DeploymentState(state)
+
+					params.State = &chosen
+				}
+
+				return api.ListDeployments(ctx, space, params)
+			}, nil
+		})
+
+	list.Flags().StringVar(&app, "app", "", "only this application")
+	list.Flags().StringVar(&env, "env", "", "only this environment")
+	list.Flags().StringVar(&state, "state", "", "pending, running, succeeded, failed, or cancelled")
+
+	send := func(
+		action func(api *client.Client, ctx context.Context, space, found uuid.UUID) (*http.Response, error),
+	) request {
+		return func(ctx context.Context, arguments []string) (*http.Response, error) {
+			found, err := identifier(arguments[0])
+
+			if err != nil {
+				return nil, err
+			}
+
+			api, space, err := cli.scoped(ctx)
+
+			if err != nil {
+				return nil, err
+			}
+
+			return action(api, ctx, space, found)
+		}
+	}
+
+	get := shown(cli, "get <deployment-id>", "Show a deployment.", 1, deployments, send(
+		func(api *client.Client, ctx context.Context, space, found uuid.UUID) (*http.Response, error) {
+			return api.GetDeployment(ctx, space, found)
+		}))
+
+	stop := send(func(api *client.Client, ctx context.Context, space, found uuid.UUID) (*http.Response, error) {
+		return api.CancelDeployment(ctx, space, found)
+	})
+
+	cancel := shown(cli, "cancel <deployment-id>", "Stop a deployment from starting work.", 1, deployments, stop)
+
+	watch := leaf("watch <deployment-id>", "Wait for a deployment to finish.", 1,
+		func(ctx context.Context, arguments []string) error {
+			found, err := identifier(arguments[0])
+
+			if err != nil {
+				return err
+			}
+
+			_, space, err := cli.scoped(ctx)
+
+			if err != nil {
+				return err
+			}
+
+			return cli.follow(ctx, space, found)
+		})
+
+	watch.Annotations = map[string]string{annotationWatch: "true"}
+
+	return group("deployment", "Inspect and control deployments.", list, get, watch, cancel)
+}

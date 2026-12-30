@@ -53,7 +53,11 @@ draft with `conflict` if any entry it touches changed after that base, and then 
 revision number. Changes to entries the draft did not touch never conflict.
 
 Publication also resolves every affected application and environment. It rejects a draft that introduces a violation,
-but allows one that leaves an existing violation in place so that unrelated work is not blocked.
+but allows one that leaves an existing violation in place so that unrelated work is not blocked. Archived environments
+are not resolved.
+
+Only its author can edit a draft, and only while it is `open`. Anyone may publish it who can publish every change in
+it. Everyone who added, edited, or removed a change is kept as a contributor, even after that change is replaced.
 
 The configuration at revision `N` is, for each entry, its latest version numbered `N` or lower. Reverting publishes a
 new revision with the earlier content. Revisions are never rewritten or removed.
@@ -82,10 +86,13 @@ nothing. Permission names, rather than role names, are checked in code.
 - An environment-limited grant never authorises a change to an entry without an environment, because that change reaches
   the other environments too.
 - A viewer of an application can read the inherited entries that contribute to it, but not the ancestor's other
-  descendants or entries that do not affect the application.
+  descendants or entries that do not affect the application. An entry that a more specific one overrides still counts
+  as contributing.
+- A draft is visible only to someone who can read every change in it. An empty draft is visible only to its author.
 - A user can grant only permissions they hold at that scope and environment.
 - An entry may reference only a secret held at its own scope or an ancestor. A secret limited to an environment needs an
-  entry limited to the same one. Otherwise anyone who can edit one application could read another's secrets.
+  entry limited to the same one. Whoever adds the reference and whoever publishes it need `secret.read` where the secret
+  is held. Otherwise anyone who can edit one application could read another's secrets.
 - Moving a scope requires `scope.manage` at its current parent and at the new one.
 - Only an installation administrator can create a workspace, which makes them its first `admin`. That status gives no
   access to other workspaces.

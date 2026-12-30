@@ -1,0 +1,2281 @@
+openapi: 3.0.3
+info:
+  title: Vontask Runtime
+  version: 1.0.0-alpha
+  description: >-
+    Public control-plane API. Identifiers are UUIDs and timestamps are RFC 3339 in UTC. An absent optional property
+    means there is no value. A resource in another workspace, or one the caller cannot see, returns `not_found`.
+    Requests that authenticate with the session cookie and change state must carry an `Origin` header matching the
+    server's public URL. An operation's `x-audit` extension is the audit action recorded when it succeeds, fails, or is
+    denied. A change whose audit record cannot be written fails with `audit_unavailable` and has no effect.
+  license:
+    name: AGPL-3.0
+servers:
+  - url: /api/v1
+security:
+  - bearer: []
+  - session: []
+tags:
+  - name: identity
+  - name: workspaces
+  - name: access
+  - name: configuration
+  - name: secrets
+  - name: releases
+  - name: fleet
+  - name: history
+
+paths:
+  /version:
+    get:
+      operationId: getBuild
+      tags: [identity]
+      summary: Read the server's version.
+      security: []
+      responses:
+        '200': {description: Server version, content: {application/json: {schema: {$ref: '#/components/schemas/Build'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /setup:
+    get:
+      operationId: getSetup
+      tags: [identity]
+      summary: Report whether the installation still needs its first administrator.
+      security: []
+      responses:
+        '200': {description: Setup state, content: {application/json: {schema: {$ref: '#/components/schemas/Setup'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: completeSetup
+      x-audit: user.created
+      tags: [identity]
+      summary: Create the first administrator and sign them in.
+      description: Fails with `setup_complete` once any user exists.
+      security: []
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/SetupComplete'}}}
+      responses:
+        '201':
+          description: Administrator created
+          headers: {Set-Cookie: {schema: {type: string}}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/Session'}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /sessions:
+    post:
+      operationId: createSession
+      x-audit: session.created
+      tags: [identity]
+      summary: Sign in with an email address and password.
+      security: []
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/SessionCreate'}}}
+      responses:
+        '201':
+          description: Signed in
+          headers: {Set-Cookie: {schema: {type: string}}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/Session'}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /sessions/current:
+    delete:
+      operationId: deleteSession
+      x-audit: session.deleted
+      tags: [identity]
+      summary: Sign out.
+      responses:
+        '204': {description: Signed out}
+        default: {$ref: '#/components/responses/Error'}
+
+  /me:
+    get:
+      operationId: getPrincipal
+      tags: [identity]
+      summary: Read the caller and their permissions in each workspace.
+      responses:
+        '200': {description: Caller, content: {application/json: {schema: {$ref: '#/components/schemas/Principal'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /me/password:
+    put:
+      operationId: changePassword
+      x-audit: password.changed
+      tags: [identity]
+      summary: Change the signed-in user's password and end their other sessions.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/PasswordChange'}}}
+      responses:
+        '204': {description: Password changed}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces:
+    get:
+      operationId: listWorkspaces
+      tags: [workspaces]
+      summary: List workspaces the caller has a grant in.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200': {description: Workspaces, content: {application/json: {schema: {$ref: '#/components/schemas/WorkspacePage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: createWorkspace
+      x-audit: workspace.created
+      tags: [workspaces]
+      summary: Create a workspace and become its administrator.
+      description: Only an installation administrator may create workspaces.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/WorkspaceCreate'}}}
+      responses:
+        '201': {description: Workspace, content: {application/json: {schema: {$ref: '#/components/schemas/Workspace'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: getWorkspace
+      tags: [workspaces]
+      summary: Read a workspace.
+      responses:
+        '200': {description: Workspace, content: {application/json: {schema: {$ref: '#/components/schemas/Workspace'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    patch:
+      operationId: updateWorkspace
+      x-audit: workspace.updated
+      tags: [workspaces]
+      summary: Rename a workspace.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/WorkspaceUpdate'}}}
+      responses:
+        '200': {description: Workspace, content: {application/json: {schema: {$ref: '#/components/schemas/Workspace'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/members:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: listMembers
+      x-audit: member.read
+      tags: [access]
+      summary: List members.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200': {description: Members, content: {application/json: {schema: {$ref: '#/components/schemas/MemberPage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: createMember
+      x-audit: member.created
+      tags: [access]
+      summary: Add a user to the workspace.
+      description: >-
+        Send only `email` for someone who already has an account. Send `name` and `password` as well to create the
+        account. A new member can see nothing until they receive a grant.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/MemberCreate'}}}
+      responses:
+        '201': {description: Member, content: {application/json: {schema: {$ref: '#/components/schemas/Member'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/members/{userId}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - {name: userId, in: path, required: true, schema: {type: string, format: uuid}}
+    delete:
+      operationId: deleteMember
+      x-audit: member.deleted
+      tags: [access]
+      summary: Remove a member and all of their grants in the workspace.
+      responses:
+        '204': {description: Member removed}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/grants:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: listGrants
+      x-audit: grant.read
+      tags: [access]
+      summary: List grants the caller may manage.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - {name: subjectId, in: query, schema: {type: string, format: uuid}}
+        - {name: scopeId, in: query, description: Return only grants held at exactly this scope., schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: Grants, content: {application/json: {schema: {$ref: '#/components/schemas/GrantPage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: createGrant
+      x-audit: grant.created
+      tags: [access]
+      summary: Grant a role to a member or token.
+      description: Fails with `forbidden` when the role includes a permission the caller does not hold there.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/GrantCreate'}}}
+      responses:
+        '201': {description: Grant, content: {application/json: {schema: {$ref: '#/components/schemas/Grant'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/grants/{grantId}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - {name: grantId, in: path, required: true, schema: {type: string, format: uuid}}
+    delete:
+      operationId: deleteGrant
+      x-audit: grant.deleted
+      tags: [access]
+      summary: Remove a grant.
+      responses:
+        '204': {description: Grant removed}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/tokens:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: listTokens
+      x-audit: token.read
+      tags: [access]
+      summary: List API tokens.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200': {description: Tokens, content: {application/json: {schema: {$ref: '#/components/schemas/TokenPage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: createToken
+      x-audit: token.created
+      tags: [access]
+      summary: Create an API token.
+      description: The token can do nothing until it receives a grant. Its value is returned only here.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/TokenCreate'}}}
+      responses:
+        '201': {description: Token and its value, content: {application/json: {schema: {$ref: '#/components/schemas/TokenCreated'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/tokens/{tokenId}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - {name: tokenId, in: path, required: true, schema: {type: string, format: uuid}}
+    delete:
+      operationId: revokeToken
+      x-audit: token.revoked
+      tags: [access]
+      summary: Revoke an API token.
+      responses:
+        '204': {description: Token revoked}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/environments:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: listEnvironments
+      tags: [workspaces]
+      summary: List environments.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - {name: archived, in: query, description: Include archived environments., schema: {type: boolean, default: false}}
+      responses:
+        '200': {description: Environments, content: {application/json: {schema: {$ref: '#/components/schemas/EnvironmentPage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: createEnvironment
+      x-audit: environment.created
+      tags: [workspaces]
+      summary: Create an environment.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/EnvironmentCreate'}}}
+      responses:
+        '201': {description: Environment, content: {application/json: {schema: {$ref: '#/components/schemas/Environment'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/environments/{environmentId}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/EnvironmentPath'
+    patch:
+      operationId: updateEnvironment
+      x-audit: environment.updated
+      tags: [workspaces]
+      summary: Rename, archive, or restore an environment.
+      description: Archiving fails with `environment_in_use` while a target there has replicas.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/EnvironmentUpdate'}}}
+      responses:
+        '200': {description: Environment, content: {application/json: {schema: {$ref: '#/components/schemas/Environment'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/scopes:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: listScopes
+      tags: [workspaces]
+      summary: List the scope tree.
+      description: >-
+        Returns scopes covered by the caller's grants and the ancestors needed to place them. A parent always precedes
+        its children, including across pages.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200': {description: Scopes, content: {application/json: {schema: {$ref: '#/components/schemas/ScopePage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: createScope
+      x-audit: scope.created
+      tags: [workspaces]
+      summary: Create a group or application.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/ScopeCreate'}}}
+      responses:
+        '201': {description: Scope, content: {application/json: {schema: {$ref: '#/components/schemas/Scope'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/scopes/{scopeId}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/ScopeId'
+    get:
+      operationId: getScope
+      tags: [workspaces]
+      summary: Read a scope.
+      responses:
+        '200': {description: Scope, content: {application/json: {schema: {$ref: '#/components/schemas/Scope'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    patch:
+      operationId: updateScope
+      x-audit: scope.updated
+      tags: [workspaces]
+      summary: Rename or move a scope.
+      description: Moving a scope changes the configuration and grants that everything beneath it inherits.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/ScopeUpdate'}}}
+      responses:
+        '200': {description: Scope, content: {application/json: {schema: {$ref: '#/components/schemas/Scope'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/scopes/{scopeId}/entries:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/ScopeId'
+    get:
+      operationId: listEntries
+      tags: [configuration]
+      summary: List entries held at a scope.
+      description: Without `environmentId`, entries for every environment and for none are returned.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/EnvironmentFilter'
+        - $ref: '#/components/parameters/RevisionFilter'
+        - {name: kind, in: query, schema: {$ref: '#/components/schemas/EntryKind'}}
+      responses:
+        '200': {description: Entries, content: {application/json: {schema: {$ref: '#/components/schemas/EntryPage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/entries/{entryId}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - {name: entryId, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      operationId: getEntry
+      tags: [configuration]
+      summary: Read an entry.
+      parameters:
+        - $ref: '#/components/parameters/RevisionFilter'
+      responses:
+        '200': {description: Entry, content: {application/json: {schema: {$ref: '#/components/schemas/Entry'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/entries/{entryId}/content:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - {name: entryId, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      operationId: readEntry
+      tags: [configuration]
+      summary: Read the bytes of a file entry.
+      parameters:
+        - $ref: '#/components/parameters/RevisionFilter'
+      responses:
+        '200': {$ref: '#/components/responses/Content'}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/drafts:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: listDrafts
+      tags: [configuration]
+      summary: List drafts, newest first.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - {name: state, in: query, schema: {$ref: '#/components/schemas/DraftState'}}
+      responses:
+        '200': {description: Drafts, content: {application/json: {schema: {$ref: '#/components/schemas/DraftPage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: createDraft
+      x-audit: draft.created
+      tags: [configuration]
+      summary: Start a draft from the latest revision.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/DraftCreate'}}}
+      responses:
+        '201': {description: Draft, content: {application/json: {schema: {$ref: '#/components/schemas/Draft'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/drafts/{draftId}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/DraftPath'
+    get:
+      operationId: getDraft
+      tags: [configuration]
+      summary: Read a draft.
+      responses:
+        '200': {description: Draft, content: {application/json: {schema: {$ref: '#/components/schemas/Draft'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    delete:
+      operationId: discardDraft
+      x-audit: draft.discarded
+      tags: [configuration]
+      summary: Discard an open draft.
+      responses:
+        '204': {description: Draft discarded}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/drafts/{draftId}/changes:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/DraftPath'
+    get:
+      operationId: listChanges
+      tags: [configuration]
+      summary: List a draft's changes.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200': {description: Changes, content: {application/json: {schema: {$ref: '#/components/schemas/ChangePage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    put:
+      operationId: putChange
+      x-audit: draft.updated
+      tags: [configuration]
+      summary: Add a change, replacing any change in the draft with the same key.
+      description: >-
+        The key is the scope, environment, and path. File, patch, and exclusion share one key, so putting one of them
+        replaces another. Variables and workloads have separate keys.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/ChangePut'}}}
+      responses:
+        '200': {description: Change, content: {application/json: {schema: {$ref: '#/components/schemas/Change'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/drafts/{draftId}/changes/{changeId}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/DraftPath'
+      - {name: changeId, in: path, required: true, schema: {type: string, format: uuid}}
+    delete:
+      operationId: removeChange
+      x-audit: draft.updated
+      tags: [configuration]
+      summary: Remove a change from a draft.
+      responses:
+        '204': {description: Change removed}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/drafts/{draftId}/changes/{changeId}/content:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/DraftPath'
+      - {name: changeId, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      operationId: readChange
+      tags: [configuration]
+      summary: Read the bytes of a drafted file.
+      responses:
+        '200': {$ref: '#/components/responses/Content'}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/drafts/{draftId}/preview:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/DraftPath'
+    get:
+      operationId: previewDraft
+      tags: [configuration]
+      summary: List the applications and environments a draft affects.
+      description: Violations and conflicts are repeated on every page.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200': {description: Preview, content: {application/json: {schema: {$ref: '#/components/schemas/Preview'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/drafts/{draftId}/diff:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/DraftPath'
+    get:
+      operationId: diffDraft
+      tags: [configuration]
+      summary: Compare one application's effective configuration with and without a draft.
+      parameters:
+        - {name: applicationId, in: query, required: true, schema: {type: string, format: uuid}}
+        - {name: environmentId, in: query, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: Differences, content: {application/json: {schema: {$ref: '#/components/schemas/Diff'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/drafts/{draftId}/publish:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/DraftPath'
+    post:
+      operationId: publishDraft
+      x-audit: revision.published
+      tags: [configuration]
+      summary: Publish a draft as the next revision.
+      description: >-
+        Fails with `conflict` when an entry the draft changes was published after the draft's base revision. The error
+        details list those entries.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/DraftPublish'}}}
+      responses:
+        '201': {description: Revision, content: {application/json: {schema: {$ref: '#/components/schemas/Revision'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/revisions:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: listRevisions
+      tags: [configuration]
+      summary: List revisions, newest first.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200': {description: Revisions, content: {application/json: {schema: {$ref: '#/components/schemas/RevisionPage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/revisions/{number}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - {name: number, in: path, required: true, schema: {type: integer, format: int64, minimum: 1}}
+    get:
+      operationId: getRevision
+      tags: [configuration]
+      summary: Read a revision.
+      responses:
+        '200': {description: Revision, content: {application/json: {schema: {$ref: '#/components/schemas/Revision'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/revisions/{number}/entries:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - {name: number, in: path, required: true, schema: {type: integer, format: int64, minimum: 1}}
+    get:
+      operationId: inspectRevision
+      tags: [configuration]
+      summary: List the entry versions a revision wrote, including deletions.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200': {description: Entry versions, content: {application/json: {schema: {$ref: '#/components/schemas/EntryPage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/applications/{scopeId}/effective:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/ScopeId'
+    get:
+      operationId: getEffective
+      tags: [configuration]
+      summary: Resolve an application's configuration for an environment.
+      parameters:
+        - {name: environmentId, in: query, required: true, schema: {type: string, format: uuid}}
+        - $ref: '#/components/parameters/RevisionFilter'
+        - $ref: '#/components/parameters/DraftFilter'
+      responses:
+        '200': {description: Effective configuration, content: {application/json: {schema: {$ref: '#/components/schemas/Effective'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/applications/{scopeId}/effective/content:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/ScopeId'
+    get:
+      operationId: readEffective
+      tags: [configuration]
+      summary: Read one effective file before variable substitution.
+      parameters:
+        - {name: environmentId, in: query, required: true, schema: {type: string, format: uuid}}
+        - $ref: '#/components/parameters/FilePath'
+        - $ref: '#/components/parameters/RevisionFilter'
+        - $ref: '#/components/parameters/DraftFilter'
+      responses:
+        '200': {$ref: '#/components/responses/Content'}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/secrets:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: listSecrets
+      tags: [secrets]
+      summary: List secret names.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/ScopeFilter'
+      responses:
+        '200': {description: Secrets, content: {application/json: {schema: {$ref: '#/components/schemas/SecretPage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: createSecret
+      x-audit: secret.created
+      tags: [secrets]
+      summary: Create a secret with its first version.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/SecretCreate'}}}
+      responses:
+        '201': {description: Secret, content: {application/json: {schema: {$ref: '#/components/schemas/Secret'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/secrets/{secretId}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/SecretId'
+    get:
+      operationId: getSecret
+      tags: [secrets]
+      summary: Read a secret's metadata.
+      responses:
+        '200': {description: Secret, content: {application/json: {schema: {$ref: '#/components/schemas/Secret'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/secrets/{secretId}/versions:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/SecretId'
+    get:
+      operationId: listVersions
+      tags: [secrets]
+      summary: List a secret's versions, newest first.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200': {description: Versions, content: {application/json: {schema: {$ref: '#/components/schemas/VersionPage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: createVersion
+      x-audit: secret.updated
+      tags: [secrets]
+      summary: Add a secret version.
+      description: Existing releases keep the version they were created with.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/VersionCreate'}}}
+      responses:
+        '201': {description: Version, content: {application/json: {schema: {$ref: '#/components/schemas/Version'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/secrets/{secretId}/versions/{version}/reveal:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/SecretId'
+      - {name: version, in: path, required: true, schema: {type: integer, minimum: 1}}
+    post:
+      operationId: revealVersion
+      x-audit: secret.revealed
+      tags: [secrets]
+      summary: Read a secret value. Every call is audited.
+      responses:
+        '200': {description: Secret value, content: {application/json: {schema: {$ref: '#/components/schemas/VersionRevealed'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/releases:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: listReleases
+      tags: [releases]
+      summary: List releases, newest first.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/ApplicationFilter'
+        - $ref: '#/components/parameters/EnvironmentFilter'
+      responses:
+        '200': {description: Releases, content: {application/json: {schema: {$ref: '#/components/schemas/ReleasePage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: createRelease
+      x-audit: release.created
+      tags: [releases]
+      summary: Resolve a revision into an immutable release.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/ReleaseCreate'}}}
+      responses:
+        '201': {description: Release, content: {application/json: {schema: {$ref: '#/components/schemas/Release'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/releases/{releaseId}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/ReleaseId'
+    get:
+      operationId: getRelease
+      tags: [releases]
+      summary: Read a release.
+      responses:
+        '200': {description: Release, content: {application/json: {schema: {$ref: '#/components/schemas/Release'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/releases/{releaseId}/manifest:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/ReleaseId'
+    get:
+      operationId: getManifest
+      tags: [releases]
+      summary: Read a release's files, variables, and workload.
+      responses:
+        '200': {description: Manifest, content: {application/json: {schema: {$ref: '#/components/schemas/Manifest'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/releases/{releaseId}/content:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/ReleaseId'
+    get:
+      operationId: readRelease
+      tags: [releases]
+      summary: Read one released file before variable substitution.
+      parameters:
+        - $ref: '#/components/parameters/FilePath'
+      responses:
+        '200': {$ref: '#/components/responses/Content'}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/targets:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: listTargets
+      tags: [fleet]
+      summary: List targets.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/ApplicationFilter'
+        - $ref: '#/components/parameters/EnvironmentFilter'
+      responses:
+        '200': {description: Targets, content: {application/json: {schema: {$ref: '#/components/schemas/TargetPage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/applications/{scopeId}/targets/{environmentId}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/ScopeId'
+      - $ref: '#/components/parameters/EnvironmentPath'
+    get:
+      operationId: getTarget
+      tags: [fleet]
+      summary: Read an application's settings in an environment.
+      responses:
+        '200': {description: Target, content: {application/json: {schema: {$ref: '#/components/schemas/Target'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    put:
+      operationId: putTarget
+      x-audit: target.updated
+      tags: [fleet]
+      summary: Create or replace an application's settings in an environment.
+      description: >-
+        Changing the replica count adds or removes instances. Removed instances keep their files in the agent's
+        retention directory.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/TargetPut'}}}
+      responses:
+        '200': {description: Target, content: {application/json: {schema: {$ref: '#/components/schemas/Target'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/deployments:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: listDeployments
+      tags: [fleet]
+      summary: List deployments, newest first.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/ApplicationFilter'
+        - $ref: '#/components/parameters/EnvironmentFilter'
+        - {name: state, in: query, schema: {$ref: '#/components/schemas/DeploymentState'}}
+      responses:
+        '200': {description: Deployments, content: {application/json: {schema: {$ref: '#/components/schemas/DeploymentPage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: createDeployment
+      x-audit: deployment.created
+      tags: [fleet]
+      summary: Roll a release out across its target.
+      description: Deploy an earlier release to roll back.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/DeploymentCreate'}}}
+      responses:
+        '201': {description: Deployment, content: {application/json: {schema: {$ref: '#/components/schemas/Deployment'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/deployments/{deploymentId}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - {name: deploymentId, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      operationId: getDeployment
+      tags: [fleet]
+      summary: Read a deployment and its progress on each instance.
+      responses:
+        '200': {description: Deployment, content: {application/json: {schema: {$ref: '#/components/schemas/Deployment'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/deployments/{deploymentId}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - {name: deploymentId, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      operationId: cancelDeployment
+      x-audit: deployment.cancelled
+      tags: [fleet]
+      summary: Stop a deployment from starting further work.
+      description: Instances already promoted keep the new release.
+      responses:
+        '202': {description: Cancellation requested, content: {application/json: {schema: {$ref: '#/components/schemas/Deployment'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/instances:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: listInstances
+      tags: [fleet]
+      summary: List instances.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/ApplicationFilter'
+        - $ref: '#/components/parameters/EnvironmentFilter'
+        - $ref: '#/components/parameters/AgentFilter'
+      responses:
+        '200': {description: Instances, content: {application/json: {schema: {$ref: '#/components/schemas/InstancePage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/instances/{instanceId}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - {name: instanceId, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      operationId: getInstance
+      tags: [fleet]
+      summary: Read an instance's desired and observed state.
+      responses:
+        '200': {description: Instance, content: {application/json: {schema: {$ref: '#/components/schemas/Instance'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/instances/{instanceId}/commands:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - {name: instanceId, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      operationId: commandInstance
+      x-audit: instance.commanded
+      tags: [fleet]
+      summary: Start, stop, or restart an instance.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/InstanceCommand'}}}
+      responses:
+        '202': {description: Operation queued, content: {application/json: {schema: {$ref: '#/components/schemas/Operation'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/agents:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: listAgents
+      tags: [fleet]
+      summary: List agents.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - {name: revoked, in: query, description: Include revoked agents., schema: {type: boolean, default: false}}
+      responses:
+        '200': {description: Agents, content: {application/json: {schema: {$ref: '#/components/schemas/AgentPage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/agents/{agentId}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - {name: agentId, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      operationId: getAgent
+      tags: [fleet]
+      summary: Read an agent.
+      responses:
+        '200': {description: Agent, content: {application/json: {schema: {$ref: '#/components/schemas/Agent'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    patch:
+      operationId: updateAgent
+      x-audit: agent.updated
+      tags: [fleet]
+      summary: Rename or cordon an agent.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/AgentUpdate'}}}
+      responses:
+        '200': {description: Agent, content: {application/json: {schema: {$ref: '#/components/schemas/Agent'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    delete:
+      operationId: revokeAgent
+      x-audit: agent.revoked
+      tags: [fleet]
+      summary: Revoke an agent's credential.
+      description: Applications on the machine keep running, but Runtime can no longer observe or change them.
+      responses:
+        '204': {description: Agent revoked}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/enrolments:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: listEnrolments
+      tags: [fleet]
+      summary: List unused enrolment tokens.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200': {description: Enrolments, content: {application/json: {schema: {$ref: '#/components/schemas/EnrolmentPage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: createEnrolment
+      x-audit: enrolment.created
+      tags: [fleet]
+      summary: Create a single-use enrolment token.
+      description: The token's value is returned only here.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/EnrolmentCreate'}}}
+      responses:
+        '201': {description: Enrolment and its token, content: {application/json: {schema: {$ref: '#/components/schemas/EnrolmentCreated'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/enrolments/{enrolmentId}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - {name: enrolmentId, in: path, required: true, schema: {type: string, format: uuid}}
+    delete:
+      operationId: revokeEnrolment
+      x-audit: enrolment.revoked
+      tags: [fleet]
+      summary: Revoke an unused enrolment token.
+      responses:
+        '204': {description: Enrolment revoked}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/operations:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: listOperations
+      tags: [fleet]
+      summary: List operations, newest first.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/ApplicationFilter'
+        - $ref: '#/components/parameters/EnvironmentFilter'
+        - $ref: '#/components/parameters/AgentFilter'
+        - {name: instanceId, in: query, schema: {type: string, format: uuid}}
+        - {name: deploymentId, in: query, schema: {type: string, format: uuid}}
+        - {name: state, in: query, schema: {$ref: '#/components/schemas/OperationState'}}
+      responses:
+        '200': {description: Operations, content: {application/json: {schema: {$ref: '#/components/schemas/OperationPage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/operations/{operationId}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - {name: operationId, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      operationId: getOperation
+      tags: [fleet]
+      summary: Read an operation with its attempts and most recent events.
+      responses:
+        '200': {description: Operation, content: {application/json: {schema: {$ref: '#/components/schemas/Operation'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/capacity:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: getCapacity
+      tags: [fleet]
+      summary: Report agent capacity and instances that could not be placed.
+      responses:
+        '200': {description: Capacity, content: {application/json: {schema: {$ref: '#/components/schemas/Capacity'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/audit:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: listAudits
+      x-audit: audit.read
+      tags: [history]
+      summary: List audit records, newest first.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - {name: principalId, in: query, schema: {type: string, format: uuid}}
+        - {name: resourceId, in: query, schema: {type: string, format: uuid}}
+        - {name: actorKind, in: query, schema: {$ref: '#/components/schemas/ActorKind'}}
+        - {name: action, in: query, description: 'An exact action, such as `grant.created`.', schema: {type: string, maxLength: 100}}
+        - {name: outcome, in: query, schema: {$ref: '#/components/schemas/AuditOutcome'}}
+        - {name: scopeId, in: query, description: Return records for this scope and everything beneath it., schema: {type: string, format: uuid}}
+        - {name: environmentId, in: query, schema: {type: string, format: uuid}}
+        - {name: requestId, in: query, schema: {type: string, maxLength: 100}}
+        - {name: from, in: query, description: The earliest time to include., schema: {type: string, format: date-time}}
+        - {name: to, in: query, description: The first time to exclude., schema: {type: string, format: date-time}}
+      responses:
+        '200': {description: Audit records, content: {application/json: {schema: {$ref: '#/components/schemas/AuditPage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/events:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: streamEvents
+      tags: [history]
+      summary: Stream changes as server-sent events.
+      description: >-
+        Each message has an `id`, an `event` equal to the event type, and a JSON `Event` as `data`. Events identify what
+        changed and never carry its content. Without `Last-Event-ID` the stream starts at the present and opens with
+        `stream.ready`. `stream.reset` means the requested position is no longer retained and the client must reload its
+        data. The stream ends when the caller's credential is revoked.
+      parameters:
+        - {name: Last-Event-ID, in: header, schema: {type: string, maxLength: 64}}
+      responses:
+        '200': {description: Event stream, content: {text/event-stream: {schema: {type: string}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+components:
+  securitySchemes:
+    bearer: {type: http, scheme: bearer}
+    session: {type: apiKey, in: cookie, name: runtime_session}
+
+  parameters:
+    WorkspaceId: {name: workspaceId, in: path, required: true, schema: {type: string, format: uuid}}
+    ScopeId: {name: scopeId, in: path, required: true, schema: {type: string, format: uuid}}
+    EnvironmentPath: {name: environmentId, in: path, required: true, schema: {type: string, format: uuid}}
+    DraftPath: {name: draftId, in: path, required: true, schema: {type: string, format: uuid}}
+    SecretId: {name: secretId, in: path, required: true, schema: {type: string, format: uuid}}
+    ReleaseId: {name: releaseId, in: path, required: true, schema: {type: string, format: uuid}}
+    Limit: {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 200, default: 50}}
+    Cursor: {name: cursor, in: query, description: The `nextCursor` of the previous page., schema: {type: string, maxLength: 1024}}
+    ScopeFilter: {name: scopeId, in: query, schema: {type: string, format: uuid}}
+    ApplicationFilter: {name: applicationId, in: query, schema: {type: string, format: uuid}}
+    EnvironmentFilter: {name: environmentId, in: query, schema: {type: string, format: uuid}}
+    AgentFilter: {name: agentId, in: query, schema: {type: string, format: uuid}}
+    DraftFilter: {name: draftId, in: query, description: Apply this draft over the revision., schema: {type: string, format: uuid}}
+    RevisionFilter: {name: revision, in: query, description: Defaults to the latest revision., schema: {type: integer, format: int64, minimum: 0}}
+    FilePath: {name: path, in: query, required: true, schema: {type: string, minLength: 1, maxLength: 1024}}
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      description: >-
+        Repeating a key returns the original result. Reusing one with a different request fails with
+        `idempotency_mismatch`.
+      schema: {type: string, minLength: 1, maxLength: 200}
+
+  responses:
+    Error:
+      description: Request failed
+      content: {application/json: {schema: {$ref: '#/components/schemas/ErrorBody'}}}
+    Content:
+      description: Raw bytes
+      headers:
+        ETag: {description: The quoted SHA-256 digest of the content., schema: {type: string}}
+      content: {application/octet-stream: {schema: {type: string, format: binary}}}
+
+  schemas:
+    ErrorBody:
+      type: object
+      required: [error]
+      properties:
+        error: {$ref: '#/components/schemas/ErrorDetail'}
+    ErrorDetail:
+      type: object
+      required: [code, message, requestId]
+      properties:
+        code: {$ref: '#/components/schemas/ErrorCode'}
+        message: {type: string}
+        details: {type: object, additionalProperties: true}
+        requestId: {type: string}
+    ErrorCode:
+      type: string
+      description: >-
+        Stable identifier for the failure. New codes may be added, so clients must accept values they do not recognise.
+      example: not_found
+
+    Build:
+      type: object
+      required: [version]
+      properties:
+        version: {type: string}
+        commit: {type: string}
+    Setup:
+      type: object
+      required: [required]
+      properties:
+        required: {type: boolean}
+    SetupComplete:
+      type: object
+      required: [token, email, name, password]
+      properties:
+        token: {type: string, description: The setup token configured for or printed by the server.}
+        email: {$ref: '#/components/schemas/EmailAddress'}
+        name: {$ref: '#/components/schemas/DisplayName'}
+        password: {$ref: '#/components/schemas/NewPassword'}
+    SessionCreate:
+      type: object
+      required: [email, password]
+      properties:
+        email: {$ref: '#/components/schemas/EmailAddress'}
+        password: {type: string, maxLength: 1024}
+    Session:
+      type: object
+      required: [user, expiresAt]
+      properties:
+        user: {$ref: '#/components/schemas/User'}
+        expiresAt: {type: string, format: date-time}
+    PasswordChange:
+      type: object
+      required: [currentPassword, newPassword]
+      properties:
+        currentPassword: {type: string, maxLength: 1024}
+        newPassword: {$ref: '#/components/schemas/NewPassword'}
+    EmailAddress: {type: string, minLength: 3, maxLength: 254}
+    DisplayName: {type: string, minLength: 1, maxLength: 100}
+    NewPassword: {type: string, minLength: 12, maxLength: 1024}
+    Slug:
+      type: string
+      description: Lowercase letters, digits, and single hyphens between them.
+      pattern: '^[a-z0-9]+(-[a-z0-9]+)*$'
+      maxLength: 63
+    Labels: {type: object, additionalProperties: {type: string}}
+
+    User:
+      type: object
+      required: [id, email, name, administrator]
+      properties:
+        id: {type: string, format: uuid}
+        email: {type: string}
+        name: {type: string}
+        administrator: {type: boolean, description: Whether the user may create workspaces.}
+    Actor:
+      type: object
+      description: Who performed an action. The name is the one recorded at the time.
+      required: [kind, name]
+      properties:
+        kind: {$ref: '#/components/schemas/ActorKind'}
+        id: {type: string, format: uuid}
+        name: {type: string}
+    ActorKind: {type: string, enum: [user, token, agent, integration, system, unknown]}
+    Principal:
+      type: object
+      required: [kind, id, name, workspaces]
+      properties:
+        kind: {$ref: '#/components/schemas/SubjectKind'}
+        id: {type: string, format: uuid}
+        name: {type: string}
+        user: {$ref: '#/components/schemas/User'}
+        ownerId: {type: string, format: uuid, description: The user a token acts for. Present only for a token.}
+        workspaces: {type: array, items: {$ref: '#/components/schemas/PrincipalAccess'}}
+    PrincipalAccess:
+      type: object
+      required: [workspaceId, slug, name, grants]
+      properties:
+        workspaceId: {type: string, format: uuid}
+        slug: {type: string}
+        name: {type: string}
+        grants: {type: array, items: {$ref: '#/components/schemas/PrincipalGrant'}}
+    PrincipalGrant:
+      type: object
+      description: Permissions that apply to a scope and everything beneath it.
+      required: [scopeId, role, permissions]
+      properties:
+        scopeId: {type: string, format: uuid}
+        environmentId: {type: string, format: uuid, description: Absent when the grant covers every environment.}
+        role: {$ref: '#/components/schemas/Role'}
+        permissions: {type: array, items: {$ref: '#/components/schemas/Permission'}}
+    SubjectKind: {type: string, enum: [user, token]}
+    Role:
+      type: string
+      description: >-
+        Each role from `viewer` to `admin` includes the ones before it. `auditor` stands apart. It reads configuration
+        and the audit log and changes nothing.
+      enum: [viewer, developer, operator, admin, auditor]
+    Permission:
+      type: string
+      enum:
+        - config.read
+        - release.read
+        - instance.read
+        - operation.read
+        - agent.read
+        - secret.read
+        - config.write
+        - config.publish
+        - release.create
+        - deployment.create
+        - target.write
+        - instance.control
+        - secret.write
+        - secret.reveal
+        - access.manage
+        - token.manage
+        - workspace.manage
+        - environment.manage
+        - agent.manage
+        - scope.manage
+        - audit.read
+        - proposal.review
+        - policy.manage
+        - governance.override
+
+    Workspace:
+      type: object
+      required: [id, slug, name, rootScopeId, revision, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        slug: {type: string}
+        name: {type: string}
+        rootScopeId: {type: string, format: uuid}
+        revision: {type: integer, format: int64, description: The latest published revision. Zero before the first.}
+        createdAt: {type: string, format: date-time}
+    WorkspacePage:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Workspace'}}
+        nextCursor: {type: string}
+    WorkspaceCreate:
+      type: object
+      required: [slug, name]
+      properties:
+        slug: {$ref: '#/components/schemas/Slug'}
+        name: {$ref: '#/components/schemas/DisplayName'}
+    WorkspaceUpdate:
+      type: object
+      minProperties: 1
+      properties:
+        slug: {$ref: '#/components/schemas/Slug'}
+        name: {$ref: '#/components/schemas/DisplayName'}
+
+    Member:
+      type: object
+      required: [userId, email, name, createdAt]
+      properties:
+        userId: {type: string, format: uuid}
+        email: {type: string}
+        name: {type: string}
+        createdAt: {type: string, format: date-time}
+    MemberPage:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Member'}}
+        nextCursor: {type: string}
+    MemberCreate:
+      type: object
+      required: [email]
+      properties:
+        email: {$ref: '#/components/schemas/EmailAddress'}
+        name: {$ref: '#/components/schemas/DisplayName'}
+        password: {$ref: '#/components/schemas/NewPassword'}
+    Grant:
+      type: object
+      required: [id, subject, role, scopeId, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        subject: {$ref: '#/components/schemas/Subject'}
+        role: {$ref: '#/components/schemas/Role'}
+        scopeId: {type: string, format: uuid}
+        environmentId: {type: string, format: uuid}
+        createdAt: {type: string, format: date-time}
+    Subject:
+      type: object
+      required: [kind, id, name]
+      properties:
+        kind: {$ref: '#/components/schemas/SubjectKind'}
+        id: {type: string, format: uuid}
+        name: {type: string}
+    GrantPage:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Grant'}}
+        nextCursor: {type: string}
+    GrantCreate:
+      type: object
+      required: [subjectKind, subjectId, role, scopeId]
+      properties:
+        subjectKind: {$ref: '#/components/schemas/SubjectKind'}
+        subjectId: {type: string, format: uuid}
+        role: {$ref: '#/components/schemas/Role'}
+        scopeId: {type: string, format: uuid}
+        environmentId: {type: string, format: uuid}
+    Token:
+      type: object
+      required: [id, name, ownerId, ownerName, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        ownerId: {type: string, format: uuid, description: The user who created the token. A token created by another token has the same owner.}
+        ownerName: {type: string}
+        createdAt: {type: string, format: date-time}
+        expiresAt: {type: string, format: date-time}
+        lastUsedAt: {type: string, format: date-time, description: Accurate to within a few minutes.}
+    TokenPage:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Token'}}
+        nextCursor: {type: string}
+    TokenCreate:
+      type: object
+      required: [name]
+      properties:
+        name: {$ref: '#/components/schemas/DisplayName'}
+        expiresAt: {type: string, format: date-time}
+    TokenCreated:
+      type: object
+      required: [token, value]
+      properties:
+        token: {$ref: '#/components/schemas/Token'}
+        value: {type: string}
+
+    Environment:
+      type: object
+      required: [id, slug, name, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        slug: {type: string}
+        name: {type: string}
+        createdAt: {type: string, format: date-time}
+        archivedAt: {type: string, format: date-time}
+    EnvironmentPage:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Environment'}}
+        nextCursor: {type: string}
+    EnvironmentCreate:
+      type: object
+      required: [slug, name]
+      properties:
+        slug: {$ref: '#/components/schemas/Slug'}
+        name: {$ref: '#/components/schemas/DisplayName'}
+    EnvironmentUpdate:
+      type: object
+      minProperties: 1
+      properties:
+        slug: {$ref: '#/components/schemas/Slug'}
+        name: {$ref: '#/components/schemas/DisplayName'}
+        archived: {type: boolean}
+    Scope:
+      type: object
+      required: [id, kind, slug, name, path, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        parentId: {type: string, format: uuid, description: Absent only for the root.}
+        kind: {$ref: '#/components/schemas/ScopeKind'}
+        slug: {type: string}
+        name: {type: string}
+        path: {type: string, description: 'Slugs from the root, such as `bukkit/practice/lobby`. Empty for the root.'}
+        createdAt: {type: string, format: date-time}
+    ScopeKind: {type: string, enum: [root, group, application]}
+    ScopePage:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Scope'}}
+        nextCursor: {type: string}
+    ScopeCreate:
+      type: object
+      required: [parentId, kind, slug, name]
+      properties:
+        parentId: {type: string, format: uuid}
+        kind: {type: string, enum: [group, application]}
+        slug: {$ref: '#/components/schemas/Slug'}
+        name: {$ref: '#/components/schemas/DisplayName'}
+    ScopeUpdate:
+      type: object
+      minProperties: 1
+      properties:
+        parentId: {type: string, format: uuid}
+        slug: {$ref: '#/components/schemas/Slug'}
+        name: {$ref: '#/components/schemas/DisplayName'}
+
+    EntryKind: {type: string, enum: [file, patch, exclusion, variable, workload]}
+    Entry:
+      type: object
+      description: >-
+        One version of an entry. Exactly the property named by `kind` holds its payload, except that an exclusion and a
+        deleted version have none.
+      required: [id, scopeId, kind, path, mandatory, include, exclude, deleted, revision]
+      properties:
+        id: {type: string, format: uuid}
+        scopeId: {type: string, format: uuid}
+        environmentId: {type: string, format: uuid}
+        kind: {$ref: '#/components/schemas/EntryKind'}
+        path: {type: string, description: 'A file path, a variable name, or `workload`.'}
+        mandatory: {type: boolean}
+        include: {type: array, items: {type: string, format: uuid}}
+        exclude: {type: array, items: {type: string, format: uuid}}
+        deleted: {type: boolean}
+        revision: {type: integer, format: int64, description: The revision that wrote this version.}
+        file: {$ref: '#/components/schemas/FileContent'}
+        patch: {$ref: '#/components/schemas/PatchDocument'}
+        variable: {$ref: '#/components/schemas/VariableSource'}
+        workload: {$ref: '#/components/schemas/WorkloadDocument'}
+    EntryPage:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Entry'}}
+        nextCursor: {type: string}
+    FileContent:
+      type: object
+      required: [digest, size, executable, template]
+      properties:
+        digest: {type: string, description: Lowercase hexadecimal SHA-256.}
+        size: {type: integer, format: int64}
+        executable: {type: boolean}
+        template: {type: boolean, description: 'Whether `${name}` references are substituted.'}
+    FileInput:
+      type: object
+      description: >-
+        Exactly one of `text` and `base64` is required. Content is limited to 1 MiB.
+      properties:
+        text: {type: string}
+        base64: {type: string}
+        executable: {type: boolean, default: false}
+        template: {type: boolean, default: false}
+    PatchDocument:
+      type: object
+      x-go-type: json.RawMessage
+      x-go-type-import: {path: encoding/json}
+      required: [operations]
+      properties:
+        operations: {type: array, minItems: 1, items: {$ref: '#/components/schemas/PatchOperation'}}
+    PatchOperation:
+      type: object
+      x-go-type: json.RawMessage
+      required: [op, path]
+      properties:
+        op: {type: string, enum: [set, remove, append]}
+        path:
+          type: array
+          minItems: 1
+          items:
+            oneOf:
+              - {type: string}
+              - {$ref: '#/components/schemas/PatchMatch'}
+        value: {nullable: true, description: Required for `set` and `append`.}
+        expect: {nullable: true, description: The inherited value this operation was written against.}
+        expectAbsent: {type: boolean}
+    PatchMatch:
+      type: object
+      x-go-type: json.RawMessage
+      required: [match]
+      properties:
+        match: {type: object, minProperties: 1, additionalProperties: true}
+    VariableSource:
+      type: object
+      description: Exactly one of `literal` and `secret` is set.
+      properties:
+        literal: {type: string}
+        secret: {$ref: '#/components/schemas/SecretReference'}
+    SecretReference:
+      type: object
+      required: [id]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string, readOnly: true}
+        version: {type: integer, minimum: 1, description: A release uses the latest version when this is absent.}
+    WorkloadDocument:
+      type: object
+      description: >-
+        A partial workload combined with inherited layers by JSON Merge Patch. A null property removes the inherited
+        value.
+      x-go-type: json.RawMessage
+      additionalProperties: true
+
+    DraftState: {type: string, enum: [open, published, discarded]}
+    Draft:
+      type: object
+      required: [id, title, state, baseRevision, changeCount, author, createdAt, updatedAt]
+      properties:
+        id: {type: string, format: uuid}
+        title: {type: string}
+        state: {$ref: '#/components/schemas/DraftState'}
+        baseRevision: {type: integer, format: int64}
+        revision: {type: integer, format: int64, description: The revision this draft was published as.}
+        changeCount: {type: integer}
+        author: {$ref: '#/components/schemas/Actor'}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+    DraftPage:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Draft'}}
+        nextCursor: {type: string}
+    DraftCreate:
+      type: object
+      required: [title]
+      properties:
+        title: {type: string, minLength: 1, maxLength: 200}
+    DraftPublish:
+      type: object
+      properties:
+        message: {type: string, maxLength: 2000, description: Defaults to the draft's title.}
+    Change:
+      type: object
+      required: [id, scopeId, kind, path, mandatory, include, exclude, delete, updatedAt]
+      properties:
+        id: {type: string, format: uuid}
+        entryId: {type: string, format: uuid, description: The published entry this change replaces or deletes.}
+        scopeId: {type: string, format: uuid}
+        environmentId: {type: string, format: uuid}
+        kind: {$ref: '#/components/schemas/EntryKind'}
+        path: {type: string}
+        mandatory: {type: boolean}
+        include: {type: array, items: {type: string, format: uuid}}
+        exclude: {type: array, items: {type: string, format: uuid}}
+        delete: {type: boolean}
+        file: {$ref: '#/components/schemas/FileContent'}
+        patch: {$ref: '#/components/schemas/PatchDocument'}
+        variable: {$ref: '#/components/schemas/VariableSource'}
+        workload: {$ref: '#/components/schemas/WorkloadDocument'}
+        updatedAt: {type: string, format: date-time}
+    ChangePage:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Change'}}
+        nextCursor: {type: string}
+    ChangePut:
+      type: object
+      description: >-
+        Unless `delete` is true, the property named by `kind` is required. An exclusion has no payload. `include` and
+        `exclude` cannot be combined.
+      required: [scopeId, kind, path]
+      properties:
+        scopeId: {type: string, format: uuid}
+        environmentId: {type: string, format: uuid, description: Omit to apply to every environment.}
+        kind: {$ref: '#/components/schemas/EntryKind'}
+        path: {type: string, minLength: 1, maxLength: 1024}
+        mandatory: {type: boolean, default: false}
+        include: {type: array, maxItems: 1000, items: {type: string, format: uuid}}
+        exclude: {type: array, maxItems: 1000, items: {type: string, format: uuid}}
+        delete: {type: boolean, default: false}
+        file: {$ref: '#/components/schemas/FileInput'}
+        patch: {$ref: '#/components/schemas/PatchDocument'}
+        variable: {$ref: '#/components/schemas/VariableSource'}
+        workload: {$ref: '#/components/schemas/WorkloadDocument'}
+    Preview:
+      type: object
+      required: [items, violations, conflicts]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/PreviewItem'}}
+        violations: {type: array, items: {$ref: '#/components/schemas/Violation'}}
+        conflicts: {type: array, items: {$ref: '#/components/schemas/Conflict'}}
+        nextCursor: {type: string}
+    PreviewItem:
+      type: object
+      required: [applicationId, applicationPath, environmentId, addedFiles, changedFiles, removedFiles, changedVariables, workloadChanged]
+      properties:
+        applicationId: {type: string, format: uuid}
+        applicationPath: {type: string}
+        environmentId: {type: string, format: uuid}
+        addedFiles: {type: integer}
+        changedFiles: {type: integer}
+        removedFiles: {type: integer}
+        changedVariables: {type: integer}
+        workloadChanged: {type: boolean}
+    Violation:
+      type: object
+      description: >-
+        A resolution failure. Introduced violations prevent publication. Existing ones are already present without the
+        draft and do not.
+      required: [code, message, introduced]
+      properties:
+        introduced: {type: boolean}
+        code: {type: string, example: mandatory_override}
+        message: {type: string}
+        path: {type: string}
+        changeId: {type: string, format: uuid}
+        applicationId: {type: string, format: uuid}
+        environmentId: {type: string, format: uuid}
+    Conflict:
+      type: object
+      description: An entry published after the draft's base revision.
+      required: [changeId, entryId, path, revision]
+      properties:
+        changeId: {type: string, format: uuid}
+        entryId: {type: string, format: uuid}
+        path: {type: string}
+        revision: {type: integer, format: int64}
+    DiffStatus: {type: string, enum: [added, changed, removed]}
+    Diff:
+      type: object
+      required: [applicationId, environmentId, files, variables, workloadChanged, violations]
+      properties:
+        applicationId: {type: string, format: uuid}
+        environmentId: {type: string, format: uuid}
+        files: {type: array, items: {$ref: '#/components/schemas/DiffFile'}}
+        variables: {type: array, items: {$ref: '#/components/schemas/DiffVariable'}}
+        workloadChanged: {type: boolean}
+        beforeWorkload: {$ref: '#/components/schemas/WorkloadDocument'}
+        afterWorkload: {$ref: '#/components/schemas/WorkloadDocument'}
+        violations: {type: array, items: {$ref: '#/components/schemas/Violation'}}
+    DiffFile:
+      type: object
+      description: >-
+        `beforeText` and `afterText` are omitted for binary content and when `truncated` is true. Read the content
+        endpoints instead.
+      required: [path, status, binary, truncated]
+      properties:
+        path: {type: string}
+        status: {$ref: '#/components/schemas/DiffStatus'}
+        binary: {type: boolean}
+        truncated: {type: boolean}
+        before: {$ref: '#/components/schemas/FileContent'}
+        after: {$ref: '#/components/schemas/FileContent'}
+        beforeText: {type: string}
+        afterText: {type: string}
+    DiffVariable:
+      type: object
+      required: [name, status]
+      properties:
+        name: {type: string}
+        status: {$ref: '#/components/schemas/DiffStatus'}
+        before: {$ref: '#/components/schemas/VariableSource'}
+        after: {$ref: '#/components/schemas/VariableSource'}
+    Revision:
+      type: object
+      required: [id, number, message, author, changeCount, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        number: {type: integer, format: int64}
+        message: {type: string}
+        author: {$ref: '#/components/schemas/Actor'}
+        draftId: {type: string, format: uuid}
+        changeCount: {type: integer}
+        createdAt: {type: string, format: date-time}
+    RevisionPage:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Revision'}}
+        nextCursor: {type: string}
+    Effective:
+      type: object
+      required: [applicationId, environmentId, revision, digest, files, variables, workload, workloadProvenance]
+      properties:
+        applicationId: {type: string, format: uuid}
+        environmentId: {type: string, format: uuid}
+        revision: {type: integer, format: int64}
+        draftId: {type: string, format: uuid}
+        digest: {type: string, description: The manifest digest a release of this configuration would have.}
+        files: {type: array, items: {$ref: '#/components/schemas/EffectiveFile'}}
+        variables: {type: array, items: {$ref: '#/components/schemas/EffectiveVariable'}}
+        workload: {$ref: '#/components/schemas/WorkloadDocument'}
+        workloadProvenance: {type: array, items: {$ref: '#/components/schemas/Provenance'}}
+    EffectiveFile:
+      type: object
+      required: [path, digest, size, executable, template, provenance]
+      properties:
+        path: {type: string}
+        digest: {type: string}
+        size: {type: integer, format: int64}
+        executable: {type: boolean}
+        template: {type: boolean}
+        provenance:
+          type: array
+          description: Contributing entries in the order they applied. The first supplied the base content.
+          items: {$ref: '#/components/schemas/Provenance'}
+    EffectiveVariable:
+      type: object
+      required: [name, source, provenance]
+      properties:
+        name: {type: string}
+        source: {$ref: '#/components/schemas/VariableSource'}
+        provenance: {$ref: '#/components/schemas/Provenance'}
+    Provenance:
+      type: object
+      required: [scopeId, scopePath, kind, mandatory]
+      properties:
+        entryId: {type: string, format: uuid, description: Absent for a drafted entry that is not published.}
+        changeId: {type: string, format: uuid, description: Present when the draft supplied this layer.}
+        scopeId: {type: string, format: uuid}
+        scopePath: {type: string}
+        environmentId: {type: string, format: uuid}
+        kind: {$ref: '#/components/schemas/EntryKind'}
+        mandatory: {type: boolean}
+        revision: {type: integer, format: int64, description: Absent when the draft supplied this layer.}
+
+    Secret:
+      type: object
+      description: >-
+        A secret belongs to a scope and optionally one environment. Only entries at that scope or beneath it may
+        reference the secret, and a secret limited to an environment needs an entry limited to the same one.
+      required: [id, scopeId, name, latestVersion, createdAt, updatedAt]
+      properties:
+        id: {type: string, format: uuid}
+        scopeId: {type: string, format: uuid}
+        environmentId: {type: string, format: uuid}
+        name: {type: string}
+        latestVersion: {type: integer}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+    SecretPage:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Secret'}}
+        nextCursor: {type: string}
+    SecretCreate:
+      type: object
+      required: [scopeId, name, value]
+      properties:
+        scopeId: {type: string, format: uuid}
+        environmentId: {type: string, format: uuid}
+        name: {$ref: '#/components/schemas/DisplayName'}
+        value: {$ref: '#/components/schemas/SecretValue'}
+    SecretValue: {type: string, minLength: 1, maxLength: 65536}
+    Version:
+      type: object
+      required: [version, author, createdAt]
+      properties:
+        version: {type: integer}
+        author: {$ref: '#/components/schemas/Actor'}
+        createdAt: {type: string, format: date-time}
+    VersionPage:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Version'}}
+        nextCursor: {type: string}
+    VersionCreate:
+      type: object
+      required: [value]
+      properties:
+        value: {$ref: '#/components/schemas/SecretValue'}
+    VersionRevealed:
+      type: object
+      required: [version, value]
+      properties:
+        version: {type: integer}
+        value: {type: string}
+
+    Release:
+      type: object
+      required: [id, applicationId, environmentId, revision, digest, fileCount, author, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        applicationId: {type: string, format: uuid}
+        environmentId: {type: string, format: uuid}
+        revision: {type: integer, format: int64}
+        digest: {type: string}
+        fileCount: {type: integer}
+        author: {$ref: '#/components/schemas/Actor'}
+        createdAt: {type: string, format: date-time}
+    ReleasePage:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Release'}}
+        nextCursor: {type: string}
+    ReleaseCreate:
+      type: object
+      required: [applicationId, environmentId]
+      properties:
+        applicationId: {type: string, format: uuid}
+        environmentId: {type: string, format: uuid}
+        revision: {type: integer, format: int64, minimum: 1, description: Defaults to the latest revision.}
+    Manifest:
+      type: object
+      required: [format, files, variables, workload]
+      properties:
+        format: {type: integer}
+        files: {type: array, items: {$ref: '#/components/schemas/ManifestFile'}}
+        variables: {type: array, items: {$ref: '#/components/schemas/ManifestVariable'}}
+        workload: {$ref: '#/components/schemas/Workload'}
+    ManifestFile:
+      type: object
+      required: [path, digest, size]
+      properties:
+        path: {type: string}
+        digest: {type: string}
+        size: {type: integer, format: int64}
+        executable: {type: boolean}
+        template: {type: boolean}
+    ManifestVariable:
+      type: object
+      required: [name]
+      properties:
+        name: {type: string}
+        literal: {type: string}
+        secret: {$ref: '#/components/schemas/ManifestSecret'}
+    ManifestSecret:
+      type: object
+      required: [id, version]
+      properties:
+        id: {type: string, format: uuid}
+        version: {type: integer}
+    Workload:
+      type: object
+      properties:
+        image: {type: string}
+        command: {type: array, items: {type: string}}
+        environment: {type: object, additionalProperties: {type: string}}
+        ports: {type: array, items: {$ref: '#/components/schemas/Port'}}
+        mount: {type: string}
+        resources: {$ref: '#/components/schemas/Resources'}
+        readiness: {$ref: '#/components/schemas/Readiness'}
+        stopSeconds: {type: integer}
+        live: {type: boolean}
+    Port:
+      type: object
+      required: [name, container]
+      properties:
+        name: {type: string}
+        container: {type: integer}
+        host: {type: integer}
+        protocol: {type: string}
+    Resources:
+      type: object
+      properties:
+        memoryBytes: {type: integer, format: int64}
+        cpuMillis: {type: integer, format: int64}
+    Readiness:
+      type: object
+      properties:
+        kind: {type: string, enum: [running, tcp, http]}
+        port: {type: string}
+        path: {type: string}
+        timeoutSeconds: {type: integer}
+
+    Target:
+      type: object
+      required: [id, applicationId, environmentId, replicas, provider, labels, maxUnavailable, status, updatedAt]
+      properties:
+        id: {type: string, format: uuid}
+        applicationId: {type: string, format: uuid}
+        environmentId: {type: string, format: uuid}
+        replicas: {type: integer}
+        provider: {type: string}
+        labels: {$ref: '#/components/schemas/Labels'}
+        maxUnavailable: {type: integer}
+        activeReleaseId: {type: string, format: uuid}
+        status: {$ref: '#/components/schemas/TargetStatus'}
+        updatedAt: {type: string, format: date-time}
+    TargetStatus:
+      type: object
+      description: Instance counts from the latest agent reports.
+      required: [pending, running, ready, unknown]
+      properties:
+        pending: {type: integer, description: Instances without an agent.}
+        running: {type: integer}
+        ready: {type: integer}
+        unknown: {type: integer}
+    TargetPage:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Target'}}
+        nextCursor: {type: string}
+    TargetPut:
+      type: object
+      required: [replicas, provider]
+      properties:
+        replicas: {type: integer, minimum: 0, maximum: 1000}
+        provider: {type: string, minLength: 1, maxLength: 63, example: docker}
+        labels:
+          type: object
+          description: Labels an agent must have to receive an instance.
+          additionalProperties: {type: string}
+        maxUnavailable: {type: integer, minimum: 1, default: 1}
+
+    DeploymentState:
+      type: string
+      description: >-
+        `awaiting_approval` has started nothing and holds back no other deployment. Starting it needs an approval.
+      enum: [awaiting_approval, pending, running, succeeded, failed, cancelled]
+    DeploymentStepState: {type: string, enum: [pending, running, succeeded, failed, cancelled]}
+    Deployment:
+      type: object
+      required: [id, applicationId, environmentId, releaseId, state, cancelling, progress, author, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        applicationId: {type: string, format: uuid}
+        environmentId: {type: string, format: uuid}
+        releaseId: {type: string, format: uuid}
+        previousReleaseId: {type: string, format: uuid, description: The active release when the deployment started.}
+        state: {$ref: '#/components/schemas/DeploymentState'}
+        cancelling: {type: boolean}
+        message: {type: string}
+        progress: {$ref: '#/components/schemas/DeploymentProgress'}
+        steps:
+          type: array
+          description: Progress on each instance. Present only when reading one deployment.
+          items: {$ref: '#/components/schemas/DeploymentStep'}
+        author: {$ref: '#/components/schemas/Actor'}
+        createdAt: {type: string, format: date-time}
+        finishedAt: {type: string, format: date-time}
+    DeploymentProgress:
+      type: object
+      required: [total, succeeded, failed]
+      properties:
+        total: {type: integer}
+        succeeded: {type: integer}
+        failed: {type: integer}
+    DeploymentStep:
+      type: object
+      required: [instanceId, state]
+      properties:
+        instanceId: {type: string, format: uuid}
+        operationId: {type: string, format: uuid}
+        state: {$ref: '#/components/schemas/DeploymentStepState'}
+        message: {type: string}
+    DeploymentPage:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Deployment'}}
+        nextCursor: {type: string}
+    DeploymentCreate:
+      type: object
+      required: [releaseId]
+      properties:
+        releaseId: {type: string, format: uuid}
+
+    InstanceState:
+      type: string
+      description: >-
+        `pending` has no agent, `unknown` has no recent report, and every other value came from the agent.
+      enum: [pending, unknown, starting, running, stopped, failed, damaged, managed]
+    Instance:
+      type: object
+      required: [id, name, applicationId, environmentId, desired, observed, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        applicationId: {type: string, format: uuid}
+        environmentId: {type: string, format: uuid}
+        agentId: {type: string, format: uuid}
+        desired: {$ref: '#/components/schemas/InstanceDesired'}
+        observed: {$ref: '#/components/schemas/InstanceObserved'}
+        operationId: {type: string, format: uuid, description: 'The queued or leased operation, if any.'}
+        createdAt: {type: string, format: date-time}
+    InstanceDesired:
+      type: object
+      required: [running, removed]
+      properties:
+        running: {type: boolean}
+        removed: {type: boolean}
+        releaseId: {type: string, format: uuid}
+    InstanceObserved:
+      type: object
+      required: [state, ready, ports, drifted]
+      properties:
+        state: {$ref: '#/components/schemas/InstanceState'}
+        ready: {type: boolean}
+        releaseId: {type: string, format: uuid}
+        message: {type: string}
+        startedAt: {type: string, format: date-time}
+        reportedAt: {type: string, format: date-time}
+        ports: {type: array, items: {$ref: '#/components/schemas/Port'}}
+        drifted: {type: array, items: {type: string}}
+    InstancePage:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Instance'}}
+        nextCursor: {type: string}
+    InstanceCommand:
+      type: object
+      required: [action]
+      properties:
+        action: {type: string, enum: [start, stop, restart]}
+
+    AgentState: {type: string, enum: [online, offline, incompatible, revoked]}
+    Agent:
+      type: object
+      required: [id, name, state, cordoned, labels, providers, capacity, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        state: {$ref: '#/components/schemas/AgentState'}
+        cordoned: {type: boolean, description: Whether new instances are kept off this agent.}
+        build: {type: string}
+        platform: {type: string}
+        protocol: {type: integer}
+        labels: {$ref: '#/components/schemas/Labels'}
+        providers: {type: array, items: {$ref: '#/components/schemas/AgentProvider'}}
+        capacity: {$ref: '#/components/schemas/Resources'}
+        reportedAt: {type: string, format: date-time}
+        createdAt: {type: string, format: date-time}
+        revokedAt: {type: string, format: date-time}
+    AgentProvider:
+      type: object
+      required: [name, available, capabilities]
+      properties:
+        name: {type: string}
+        available: {type: boolean}
+        message: {type: string}
+        capabilities: {type: array, items: {type: string}}
+    AgentPage:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Agent'}}
+        nextCursor: {type: string}
+    AgentUpdate:
+      type: object
+      minProperties: 1
+      properties:
+        name: {$ref: '#/components/schemas/DisplayName'}
+        cordoned: {type: boolean}
+    Enrolment:
+      type: object
+      required: [id, expiresAt, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        expiresAt: {type: string, format: date-time}
+        createdAt: {type: string, format: date-time}
+    EnrolmentPage:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Enrolment'}}
+        nextCursor: {type: string}
+    EnrolmentCreate:
+      type: object
+      properties:
+        name: {type: string, minLength: 1, maxLength: 100, description: Overrides the name the agent proposes.}
+        lifetimeMinutes: {type: integer, minimum: 1, maximum: 10080, default: 60}
+    EnrolmentCreated:
+      type: object
+      required: [enrolment, token]
+      properties:
+        enrolment: {$ref: '#/components/schemas/Enrolment'}
+        token: {type: string}
+
+    OperationKind: {type: string, enum: [deploy, start, stop, restart, remove]}
+    OperationState: {type: string, enum: [queued, leased, succeeded, failed, cancelled]}
+    Operation:
+      type: object
+      required: [id, kind, state, instanceId, applicationId, environmentId, attempt, maxAttempts, cancelling, rolledBack, author, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        kind: {$ref: '#/components/schemas/OperationKind'}
+        state: {$ref: '#/components/schemas/OperationState'}
+        instanceId: {type: string, format: uuid}
+        applicationId: {type: string, format: uuid}
+        environmentId: {type: string, format: uuid}
+        agentId: {type: string, format: uuid}
+        deploymentId: {type: string, format: uuid}
+        releaseId: {type: string, format: uuid}
+        attempt: {type: integer, description: Zero before the first lease.}
+        maxAttempts: {type: integer}
+        cancelling: {type: boolean}
+        code: {type: string, description: The stable failure code.}
+        message: {type: string}
+        rolledBack: {type: boolean}
+        author: {$ref: '#/components/schemas/Actor'}
+        createdAt: {type: string, format: date-time}
+        startedAt: {type: string, format: date-time}
+        finishedAt: {type: string, format: date-time}
+        attempts:
+          type: array
+          description: Present only when reading one operation.
+          items: {$ref: '#/components/schemas/OperationAttempt'}
+        events:
+          type: array
+          description: The most recent events in order. Present only when reading one operation.
+          items: {$ref: '#/components/schemas/OperationEvent'}
+    OperationAttempt:
+      type: object
+      required: [attempt, agentId, state, startedAt]
+      properties:
+        attempt: {type: integer}
+        agentId: {type: string, format: uuid}
+        state: {type: string, enum: [leased, expired, succeeded, failed, cancelled]}
+        code: {type: string}
+        message: {type: string}
+        startedAt: {type: string, format: date-time}
+        finishedAt: {type: string, format: date-time}
+    OperationEvent:
+      type: object
+      required: [attempt, sequence, stage, message, at]
+      properties:
+        attempt: {type: integer}
+        sequence: {type: integer}
+        stage: {type: string}
+        message: {type: string}
+        at: {type: string, format: date-time}
+    OperationPage:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Operation'}}
+        nextCursor: {type: string}
+
+    Capacity:
+      type: object
+      required: [agents, unsatisfied]
+      properties:
+        agents: {type: array, items: {$ref: '#/components/schemas/CapacityAgent'}}
+        unsatisfied: {type: array, items: {$ref: '#/components/schemas/CapacityDemand'}}
+    CapacityAgent:
+      type: object
+      required: [agentId, name, fresh, cordoned, total, reserved, available]
+      properties:
+        agentId: {type: string, format: uuid}
+        name: {type: string}
+        fresh: {type: boolean, description: Whether the agent reported before the deadline.}
+        cordoned: {type: boolean}
+        reportedAt: {type: string, format: date-time}
+        total: {$ref: '#/components/schemas/Resources'}
+        reserved: {$ref: '#/components/schemas/Resources'}
+        available: {$ref: '#/components/schemas/Resources'}
+    CapacityDemand:
+      type: object
+      required: [applicationId, environmentId, instances, provider, labels, resources, reasons]
+      properties:
+        applicationId: {type: string, format: uuid}
+        environmentId: {type: string, format: uuid}
+        instances: {type: integer, description: Instances waiting for an agent.}
+        provider: {type: string}
+        labels: {$ref: '#/components/schemas/Labels'}
+        resources: {$ref: '#/components/schemas/Resources'}
+        reasons: {type: array, items: {$ref: '#/components/schemas/CapacityReason'}}
+    CapacityReason:
+      type: object
+      required: [agentId, code, message]
+      properties:
+        agentId: {type: string, format: uuid}
+        code:
+          type: string
+          enum: [stale, cordoned, incompatible, provider_missing, provider_unavailable, capability_missing, label_mismatch, insufficient_memory, insufficient_cpu, port_conflict]
+        message: {type: string}
+
+    AuditOutcome: {type: string, enum: [succeeded, failed, denied]}
+    Audit:
+      type: object
+      description: Names are the ones recorded at the time. Records outlive the resources they describe.
+      required: [id, at, actor, action, outcome, occurrences, resourceKind, scopeId]
+      properties:
+        id: {type: string, format: uuid}
+        at: {type: string, format: date-time}
+        actor: {$ref: '#/components/schemas/Actor'}
+        owner: {$ref: '#/components/schemas/Actor'}
+        reporterId: {type: string, format: uuid, description: The agent that found a change with an unknown actor.}
+        action: {type: string, example: grant.created}
+        outcome: {$ref: '#/components/schemas/AuditOutcome'}
+        code: {type: string, description: The stable error code of a denied or failed action.}
+        occurrences: {type: integer, description: How many identical attempts this record stands for.}
+        repeatsId:
+          type: string
+          format: uuid
+          description: The first record of the attempts that this record counts. The first is not included in the count.
+        resourceKind: {type: string, example: grant}
+        resourceId: {type: string, format: uuid}
+        scopeId: {type: string, format: uuid}
+        environmentId: {type: string, format: uuid}
+        revision: {type: integer, format: int64}
+        releaseId: {type: string, format: uuid}
+        operationId: {type: string, format: uuid}
+        policies:
+          type: array
+          description: The policy versions that decided the action.
+          items: {type: object, additionalProperties: true}
+        requestId: {type: string}
+        details: {type: object, additionalProperties: true}
+    AuditPage:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Audit'}}
+        nextCursor: {type: string}
+    Event:
+      type: object
+      required: [id, type, at]
+      properties:
+        id: {type: string}
+        type: {type: string, example: operation.updated}
+        resourceId: {type: string, format: uuid}
+        scopeId: {type: string, format: uuid}
+        environmentId: {type: string, format: uuid}
+        at: {type: string, format: date-time}

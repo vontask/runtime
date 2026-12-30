@@ -1,0 +1,42 @@
+package server
+
+import (
+	"github.com/vontask/runtime/internal/control/audit"
+	"github.com/vontask/runtime/internal/control/configuration"
+	"github.com/vontask/runtime/internal/control/events"
+	"github.com/vontask/runtime/internal/control/fleet"
+	"github.com/vontask/runtime/internal/control/httpapi/generated"
+	"github.com/vontask/runtime/internal/control/identity"
+	"github.com/vontask/runtime/internal/control/membership"
+	"github.com/vontask/runtime/internal/control/releases"
+	"github.com/vontask/runtime/internal/control/secrets"
+	"github.com/vontask/runtime/internal/control/workspace"
+)
+
+// Aliases give the embedded handlers distinct field names.
+type (
+	identityHandler   = identity.Handler
+	membershipHandler = membership.Handler
+	workspaceHandler  = workspace.Handler
+	auditHandler      = audit.Handler
+	eventsHandler     = events.Handler
+	configHandler     = configuration.Handler
+	secretsHandler    = secrets.Handler
+	releasesHandler   = releases.Handler
+	fleetHandler      = fleet.Handler
+)
+
+// handlers serves the whole contract. Each domain promotes its own endpoints.
+type handlers struct {
+	*identityHandler
+	*membershipHandler
+	*workspaceHandler
+	*auditHandler
+	*eventsHandler
+	*configHandler
+	*secretsHandler
+	*releasesHandler
+	*fleetHandler
+}
+
+var _ generated.ServerInterface = handlers{}

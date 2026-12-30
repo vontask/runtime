@@ -1,0 +1,479 @@
+package fleet
+
+import (
+	"cmp"
+	"context"
+	"errors"
+	"fmt"
+	"maps"
+	"net/http"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+
+	"github.com/vontask/runtime/internal/control/access"
+	"github.com/vontask/runtime/internal/control/audit"
+	"github.com/vontask/runtime/internal/control/fault"
+	"github.com/vontask/runtime/internal/control/idempotency"
+	"github.com/vontask/runtime/internal/protocol"
+)
+
+// awaiting is the state of a deployment that has not started, or that the gate held again.
+const awaiting = "awaiting_approval"
+
+// errGate marks an operation that cannot be issued because its deployment could not be judged.
+var errGate = errors.New("deployment gate unavailable")
+
+// Gate decides whether a deployment may start, and again whether each of its operations may be issued to an agent. It runs
+// in the transaction that does so, while the target is locked.
+type Gate interface {
+	Judge(ctx context.Context, tx pgx.Tx, candidate Candidate) (Ruling, error)
+}
+
+// Candidate is a deployment that asks to start. Nothing in it can change without a new deployment.
+type Candidate struct {
+	Workspace uuid.UUID
+
+	Deployment uuid.UUID
+
+	Target uuid.UUID
+
+	Application uuid.UUID
+
+	Environment uuid.UUID
+
+	Release uuid.UUID
+
+	// Digest identifies the release's content.
+	Digest string
+
+	Settings Settings
+
+	// Author requested the deployment. The principal in the context may be somebody else who starts it later.
+	Author access.Principal
+}
+
+// Settings are what a target says about how a release reaches its instances. The number of replicas is not one of them,
+// because scaling needs no approval.
+type Settings struct {
+	Provider string `json:"provider"`
+
+	Labels map[string]string `json:"labels"`
+
+	Allowance int `json:"maxUnavailable"`
+}
+
+// Decision is what a gate says about a candidate. The zero value is not a decision and starts nothing.
+type Decision string
+
+const (
+	DecisionAllow Decision = "allow"
+
+	// DecisionHold keeps the deployment waiting until StartDeployment is called again.
+	DecisionHold Decision = "hold"
+
+	DecisionRefuse Decision = "refuse"
+)
+
+// Ruling explains a decision. Code and Message are shown to people, so they must not contain a secret value.
+type Ruling struct {
+	Decision Decision
+
+	// Code is the stable error code of a refusal.
+	Code string
+
+	Message string
+}
+
+// createDeployment is the only way a deployment comes to exist. It returns the deployment and the target to reconcile,
+// which is zero when a repeated key created nothing.
+func (handler *Handler) createDeployment(
+	ctx context.Context,
+	tx pgx.Tx,
+	workspace uuid.UUID,
+	release uuid.UUID,
+	key *string,
+) (uuid.UUID, uuid.UUID, error) {
+	const find = `
+		SELECT r.application_id, r.environment_id, t.id FROM releases r
+		LEFT JOIN targets t ON t.application_id = r.application_id AND t.environment_id = r.environment_id
+		WHERE r.workspace_id = $1 AND r.id = $2`
+
+	const insert = `
+		INSERT INTO deployments (id, workspace_id, application_id, environment_id, release_id, settings, state,
+			author_kind, author_id, author_name, created_at)
+		VALUES ($1, $2, $3, $4, $5, $6, 'awaiting_approval', $7, $8, $9, $10)`
+
+	var application, environment uuid.UUID
+	var target *uuid.UUID
+
+	err := tx.QueryRow(ctx, find, workspace, release).Scan(&application, &environment, &target)
+
+	if errors.Is(err, pgx.ErrNoRows) {
+		return uuid.Nil, uuid.Nil, fault.Missing("release")
+	}
+
+	if err != nil {
+		return uuid.Nil, uuid.Nil, fmt.Errorf("read release: %w", err)
+	}
+
+	request := access.Request{
+		Workspace: workspace, Permission: access.DeploymentCreate, Scope: application, Environment: &environment,
+	}
+
+	if err := requireResource(ctx, tx, request, "release"); err != nil {
+		return uuid.Nil, uuid.Nil, err
+	}
+
+	id, err := uuid.NewV7()
+
+	if err != nil {
+		return uuid.Nil, uuid.Nil, fmt.Errorf("create deployment ID: %w", err)
+	}
+
+	id, created, err := idempotency.Reserve(ctx, tx, idempotency.Claim{
+		Workspace: workspace,
+		Action:    "deployment.create",
+		Key:       key,
+		Body:      map[string]any{"release": release},
+		Resource:  id,
+	})
+
+	if err != nil || !created {
+		return id, uuid.Nil, err
+	}
+
+	if target == nil {
+		return uuid.Nil, uuid.Nil, fault.Conflict(
+			"target_missing", "Set the application's replicas and provider in this environment before deploying.",
+		)
+	}
+
+	owner, err := lockTarget(ctx, tx, *target, false)
+
+	if err != nil {
+		return uuid.Nil, uuid.Nil, err
+	}
+
+	if owner == nil {
+		return uuid.Nil, uuid.Nil, fault.Missing("target")
+	}
+
+	now, err := handler.clock(ctx, tx)
+
+	if err != nil {
+		return uuid.Nil, uuid.Nil, err
+	}
+
+	author := access.Current(ctx)
+
+	err = runStatement(
+		ctx, tx, "create deployment", insert, id, workspace, application, environment, release, owner.settings(),
+		author.Kind, author.Identifier(), author.Name, now,
+	)
+
+	if err != nil {
+		return uuid.Nil, uuid.Nil, err
+	}
+
+	requested := Candidate{Deployment: id, Release: release}
+
+	err = recordDeployment(ctx, tx, owner, requested, "deployment.created", nil)
+
+	if err != nil {
+		return uuid.Nil, uuid.Nil, err
+	}
+
+	return id, owner.id, handler.StartDeployment(ctx, tx, workspace, id)
+}
+
+// StartDeployment is the only way a rollout begins. It asks the gate, and a deployment the gate holds stays
+// awaiting_approval without an error. The caller authorises the current principal. The background loop does the rest
+// after the transaction commits.
+func (handler *Handler) StartDeployment(ctx context.Context, tx pgx.Tx, workspace uuid.UUID, id uuid.UUID) error {
+	const hold = "UPDATE deployments SET message = $2 WHERE id = $1"
+
+	const start = `
+		UPDATE deployments SET state = 'pending', previous_release_id = $2, message = NULL WHERE id = $1`
+
+	// A deployment that was held part of the way keeps the instances that still have its release.
+	const reset = `
+		DELETE FROM deployment_steps s USING instances i
+		WHERE s.deployment_id = $1 AND i.id = s.instance_id AND (s.state = 'pending'
+			OR (s.state = 'succeeded' AND i.desired_release_id IS DISTINCT FROM $2))`
+
+	candidate, owner, state, err := loadCandidate(ctx, tx, workspace, id)
+
+	if err != nil {
+		return err
+	}
+
+	if err := checkCandidate(candidate, owner, state); err != nil {
+		return err
+	}
+
+	ruling, err := handler.judgeCandidate(ctx, tx, candidate)
+
+	if err != nil {
+		return err
+	}
+
+	if ruling.Decision == DecisionRefuse {
+		return fault.New(
+			http.StatusForbidden, cmp.Or(ruling.Code, "deployment_refused"),
+			cmp.Or(ruling.Message, "The deployment is not allowed."),
+		)
+	}
+
+	if ruling.Decision == DecisionHold {
+		if err := runStatement(ctx, tx, "hold deployment", hold, id, ruling.explain()); err != nil {
+			return err
+		}
+
+		return recordDeployment(ctx, tx, owner, candidate, "deployment.held", nil)
+	}
+
+	now, err := handler.clock(ctx, tx)
+
+	if err != nil {
+		return err
+	}
+
+	if err := supersedeRollout(ctx, tx, owner, id, now); err != nil {
+		return err
+	}
+
+	if err := runStatement(ctx, tx, "reset deployment steps", reset, id, candidate.Release); err != nil {
+		return err
+	}
+
+	if err := runStatement(ctx, tx, "start deployment", start, id, owner.active); err != nil {
+		return err
+	}
+
+	if err := notifyWaiter(ctx, tx, uuid.Nil); err != nil {
+		return err
+	}
+
+	return recordDeployment(ctx, tx, owner, candidate, "deployment.started", map[string]any{
+		"previousReleaseId": owner.active,
+		"requestedBy":       describeActor(candidate.Author),
+	})
+}
+
+// judgeCandidate treats a gate that fails or answers unclearly as unreadable policy, never as the absence of policy.
+func (handler *Handler) judgeCandidate(ctx context.Context, tx pgx.Tx, candidate Candidate) (Ruling, error) {
+	if handler.gate == nil {
+		return Ruling{Decision: DecisionAllow}, nil
+	}
+
+	ruling, err := handler.gate.Judge(ctx, tx, candidate)
+
+	if err == nil {
+		switch ruling.Decision {
+		case DecisionAllow, DecisionHold, DecisionRefuse:
+			return ruling, nil
+		}
+
+		err = fmt.Errorf("unknown decision %q", ruling.Decision)
+	}
+
+	return Ruling{}, fault.Unavailable(
+		"policy_unavailable", "The deployment's policy could not be read, so nothing was started. Try again.",
+		errors.Join(errGate, err),
+	)
+}
+
+func (ruling Ruling) explain() string {
+	return cmp.Or(ruling.Message, "The deployment waits for approval.")
+}
+
+// loadCandidate locks the target and reads the deployment with its state.
+func loadCandidate(
+	ctx context.Context,
+	tx pgx.Tx,
+	workspace uuid.UUID,
+	id uuid.UUID,
+) (Candidate, *target, string, error) {
+	const find = `
+		SELECT t.id FROM deployments d
+		JOIN targets t ON t.application_id = d.application_id AND t.environment_id = d.environment_id
+		WHERE d.workspace_id = $1 AND d.id = $2`
+
+	const read = `
+		SELECT d.state, d.release_id, r.digest, d.settings, d.author_kind,
+			coalesce(d.author_id, '00000000-0000-0000-0000-000000000000'), d.author_name
+		FROM deployments d JOIN releases r ON r.id = d.release_id WHERE d.id = $1`
+
+	key, err := collectOne(ctx, tx, pgx.RowTo[uuid.UUID], "deployment", find, workspace, id)
+
+	if err != nil {
+		return Candidate{}, nil, "", err
+	}
+
+	owner, err := lockTarget(ctx, tx, key, false)
+
+	if err != nil {
+		return Candidate{}, nil, "", err
+	}
+
+	if owner == nil {
+		return Candidate{}, nil, "", fault.Missing("deployment")
+	}
+
+	candidate := Candidate{
+		Workspace:   workspace,
+		Deployment:  id,
+		Target:      owner.id,
+		Application: owner.application,
+		Environment: owner.environment,
+	}
+
+	author := &candidate.Author
+
+	var state string
+
+	err = tx.QueryRow(ctx, read, id).Scan(
+		&state,
+		&candidate.Release,
+		&candidate.Digest,
+		&candidate.Settings,
+		&author.Kind,
+		&author.ID,
+		&author.Name,
+	)
+
+	if err != nil {
+		return Candidate{}, nil, "", fmt.Errorf("read deployment: %w", err)
+	}
+
+	return candidate, owner, state, nil
+}
+
+// checkCandidate refuses a deployment that is no longer what was requested.
+func checkCandidate(candidate Candidate, owner *target, state string) error {
+	if state != awaiting {
+		return fault.Conflict("deployment_started", "The deployment has already started or finished.")
+	}
+
+	if owner.archived {
+		return fault.Conflict("environment_archived", "Restore the environment before deploying to it.")
+	}
+
+	if !candidate.Settings.equals(owner.settings()) {
+		return fault.Conflict(
+			"deployment_outdated", "The target's rollout settings changed after this deployment was requested. Create another.",
+		)
+	}
+
+	return nil
+}
+
+// suspendRollout returns a started deployment to waiting. Work an agent already holds was allowed when it began and
+// finishes. Everything else is withdrawn, and starting the deployment again continues with it.
+func suspendRollout(
+	ctx context.Context,
+	tx pgx.Tx,
+	owner *target,
+	candidate Candidate,
+	ruling Ruling,
+	now time.Time,
+) error {
+	const detach = `
+		UPDATE deployment_steps s SET state = 'pending', operation_id = NULL, message = NULL
+		FROM operations o WHERE s.deployment_id = $1 AND o.id = s.operation_id AND o.state = 'queued'`
+
+	const queued = "SELECT id FROM operations WHERE deployment_id = $1 AND state = 'queued'"
+
+	// A cancelled deployment is left for the reconciler to finish.
+	const suspend = `
+		UPDATE deployments SET state = 'awaiting_approval', message = $2
+		WHERE id = $1 AND state IN ('pending', 'running') AND NOT cancelling RETURNING id`
+
+	id := candidate.Deployment
+
+	operations, err := collectRows(ctx, tx, pgx.RowTo[uuid.UUID], "find queued operations", queued, id)
+
+	if err != nil {
+		return err
+	}
+
+	if err := runStatement(ctx, tx, "detach deployment steps", detach, id); err != nil {
+		return err
+	}
+
+	stopped := outcome{
+		status: protocol.StatusCancelled, code: "approval_required", message: "The deployment waits for approval again.",
+	}
+
+	if err := cancelOperations(ctx, tx, operations, false, stopped, now); err != nil {
+		return err
+	}
+
+	suspended, err := collectRows(ctx, tx, pgx.RowTo[uuid.UUID], "suspend deployment", suspend, id, ruling.explain())
+
+	if err != nil {
+		return err
+	}
+
+	if err := notifyWaiter(ctx, tx, uuid.Nil); err != nil || len(suspended) == 0 {
+		return err
+	}
+
+	return recordDeployment(ctx, tx, owner, candidate, "deployment.held", nil)
+}
+
+func (owner *target) settings() Settings {
+	return Settings{Provider: owner.provider, Labels: owner.labels, Allowance: owner.allowance}
+}
+
+func (settings Settings) equals(other Settings) bool {
+	return settings.Provider == other.Provider && settings.Allowance == other.Allowance &&
+		maps.Equal(settings.Labels, other.Labels)
+}
+
+// supersedeRollout ends an unfinished rollout at once. Work an agent already holds is asked to stop, and the new
+// deployment waits for it on each instance.
+func supersedeRollout(ctx context.Context, tx pgx.Tx, owner *target, successor uuid.UUID, now time.Time) error {
+	const statement = `
+		UPDATE deployments SET state = 'cancelled', cancelling = true, message = $2, finished_at = $3 WHERE id = $1`
+
+	current, err := loadRollout(ctx, tx, owner)
+
+	if err != nil || current == nil {
+		return err
+	}
+
+	if _, err := haltDeployment(ctx, tx, current.id, true, now); err != nil {
+		return err
+	}
+
+	message := "Deployment " + successor.String() + " replaced this one."
+
+	if err := runStatement(ctx, tx, "supersede deployment", statement, current.id, message, now); err != nil {
+		return err
+	}
+
+	return recordRollout(ctx, tx, owner, current, protocol.StatusCancelled, "superseded")
+}
+
+func recordDeployment(
+	ctx context.Context,
+	tx pgx.Tx,
+	owner *target,
+	candidate Candidate,
+	action string,
+	details map[string]any,
+) error {
+	return audit.Write(ctx, tx, audit.Record{
+		Workspace:   owner.workspace,
+		Action:      action,
+		Kind:        "deployment",
+		Resource:    candidate.Deployment,
+		Scope:       owner.application,
+		Environment: &owner.environment,
+		Release:     candidate.Release,
+		Details:     details,
+	})
+}

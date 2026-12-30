@@ -1,0 +1,4 @@
+go test fuzz v1
+byte('\x03')
+[]byte("a=1\nb\\\r")
+[]byte("a=1\nb\\\r\r\r\r\n c[d]]\ne = {f = 1y\n")

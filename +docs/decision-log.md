@@ -53,11 +53,11 @@ download ends would apply a deployment that may have been cancelled since. The c
 outage.
 
 **Applications outlive their evidence.** A full audit journal stops governed work, not the application. Stopping
-applications would turn a logging fault into an outage.
+applications would turn a logging fault into an outage. Organisations that prefer the outage can choose quarantine or
+shutdown explicitly.
 
 ## Open questions
 
-- Whether some organisations need a policy that stops an application when its evidence can no longer be kept.
 - How an operator recovers the journal of a revoked or lost agent, and how that evidence is labelled.
 - How a rendered tree records substitution positions so Loop can restore `${name}` without searching for secret values.
 - How a file entry refers to content in asset storage. Migrating applications with managed binaries depends on this.

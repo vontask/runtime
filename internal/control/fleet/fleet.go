@@ -1,0 +1,270 @@
+// Package fleet owns agents, targets, instances, operations, and deployments.
+//
+// Every change to a target's instances happens while its row is locked, in the order target, workspace placement lock,
+// and operation. A transaction that takes them in another order can deadlock.
+package fleet
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"strings"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/vontask/runtime/internal/control/access"
+	"github.com/vontask/runtime/internal/control/audit"
+	"github.com/vontask/runtime/internal/control/database"
+	"github.com/vontask/runtime/internal/control/fault"
+	"github.com/vontask/runtime/internal/release"
+)
+
+const (
+	reconcileInterval = 3 * time.Second
+
+	reconcileTimeout = time.Minute
+)
+
+// Clock returns the time that leases and freshness are judged by. The source is the transaction in progress.
+type Clock func(ctx context.Context, source database.Source) (time.Time, error)
+
+// Loader returns a release's manifest and its digest.
+type Loader func(
+	ctx context.Context,
+	source database.Source,
+	workspace uuid.UUID,
+	id uuid.UUID,
+) (release.Manifest, string, error)
+
+// Reader returns stored content by digest. The fleet has already established that the agent may read it.
+type Reader func(ctx context.Context, source database.Source, workspace uuid.UUID, digest string) ([]byte, error)
+
+// Vault opens pinned secret versions. The fleet calls it only for an operation it has just leased.
+type Vault interface {
+	Open(
+		ctx context.Context,
+		source database.Source,
+		workspace uuid.UUID,
+		references []release.Secret,
+	) (map[release.Secret]string, error)
+}
+
+// Options holds what the fleet borrows from the rest of the control plane.
+type Options struct {
+	Loader Loader
+
+	Reader Reader
+
+	Vault Vault
+
+	// Clock defaults to the database's clock, so that replicas agree about time.
+	Clock Clock
+
+	// Gate judges deployments before they start. Without one, nothing needs approval.
+	Gate Gate
+
+	// Refuse records an attempt that was denied, outside the transaction that failed.
+	Refuse func(ctx context.Context, record audit.Record)
+
+	// Closing ends long polls when the server shuts down.
+	Closing <-chan struct{}
+}
+
+// Handler serves the fleet's public endpoints. Gateway serves its agents.
+type Handler struct {
+	pool *pgxpool.Pool
+
+	loader Loader
+
+	reader Reader
+
+	vault Vault
+
+	clock Clock
+
+	gate Gate
+
+	refuse func(ctx context.Context, record audit.Record)
+
+	grace grace
+
+	closing <-chan struct{}
+
+	signals *switchboard
+}
+
+func NewHandler(pool *pgxpool.Pool, options Options) *Handler {
+	clock := options.Clock
+
+	if clock == nil {
+		clock = readClock
+	}
+
+	return &Handler{
+		pool:    pool,
+		loader:  options.Loader,
+		reader:  options.Reader,
+		vault:   options.Vault,
+		clock:   clock,
+		gate:    options.Gate,
+		refuse:  options.Refuse,
+		closing: options.Closing,
+		signals: newSwitchboard(pool),
+	}
+}
+
+func readClock(ctx context.Context, source database.Source) (time.Time, error) {
+	var now time.Time
+
+	if err := source.QueryRow(ctx, "SELECT clock_timestamp()").Scan(&now); err != nil {
+		return time.Time{}, fmt.Errorf("read database clock: %w", err)
+	}
+
+	return now, nil
+}
+
+// RunLoops expires leases and reconciles targets until the context ends. Several servers may run it at once.
+func (handler *Handler) RunLoops(ctx context.Context) {
+	listening := make(chan struct{})
+
+	go func() {
+		defer close(listening)
+
+		handler.signals.run(ctx)
+	}()
+
+	signal, leave := handler.signals.join(uuid.Nil)
+
+	defer leave()
+
+	ticker := time.NewTicker(reconcileInterval)
+
+	defer ticker.Stop()
+
+	for ctx.Err() == nil {
+		if err := handler.ExpireLeases(ctx); err != nil && ctx.Err() == nil {
+			slog.ErrorContext(ctx, "Expired leases could not be recovered.", "error", err)
+		}
+
+		if err := handler.ReconcileTargets(ctx); err != nil && ctx.Err() == nil {
+			slog.ErrorContext(ctx, "Targets could not be reconciled.", "error", err)
+		}
+
+		select {
+		case <-ctx.Done():
+		case <-signal:
+		case <-ticker.C:
+		}
+	}
+
+	<-listening
+}
+
+// collectRows runs a query and adds the action to any error.
+func collectRows[Item any](
+	ctx context.Context,
+	source database.Source,
+	scan pgx.RowToFunc[Item],
+	action string,
+	statement string,
+	arguments ...any,
+) ([]Item, error) {
+	rows, err := source.Query(ctx, statement, arguments...)
+
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", action, err)
+	}
+
+	items, err := pgx.CollectRows(rows, scan)
+
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", action, err)
+	}
+
+	return items, nil
+}
+
+// collectOne returns not_found for the resource when the query has no row.
+func collectOne[Item any](
+	ctx context.Context,
+	source database.Source,
+	scan pgx.RowToFunc[Item],
+	resource string,
+	statement string,
+	arguments ...any,
+) (Item, error) {
+	var none Item
+
+	items, err := collectRows(ctx, source, scan, "read "+resource, statement, arguments...)
+
+	if err != nil {
+		return none, err
+	}
+
+	if len(items) == 0 {
+		return none, fault.Missing(resource)
+	}
+
+	return items[0], nil
+}
+
+func runStatement(ctx context.Context, source database.Source, action string, statement string, arguments ...any) error {
+	if _, err := source.Exec(ctx, statement, arguments...); err != nil {
+		return fmt.Errorf("%s: %w", action, err)
+	}
+
+	return nil
+}
+
+// requireResource authorises like access.Require but never reveals which lookup hid the resource.
+func requireResource(ctx context.Context, source database.Source, request access.Request, resource string) error {
+	err := access.Require(ctx, source, request)
+
+	var failure *fault.Error
+
+	if errors.As(err, &failure) && failure.Code == "not_found" {
+		return fault.Missing(resource)
+	}
+
+	return err
+}
+
+// cleanText makes text from an agent storable and bounded.
+func cleanText(text string, limit int) string {
+	text = strings.ToValidUTF8(strings.ReplaceAll(text, "\x00", ""), "")
+
+	if len(text) <= limit {
+		return text
+	}
+
+	return strings.ToValidUTF8(text[:limit], "") + "…"
+}
+
+func optionalText(text string) *string {
+	if text == "" {
+		return nil
+	}
+
+	return &text
+}
+
+func checkLabels(labels map[string]string) error {
+	const count = 64
+	const length = 256
+
+	if len(labels) > count {
+		return fault.Invalid(fmt.Sprintf("At most %d labels are allowed.", count))
+	}
+
+	for key, value := range labels {
+		if key == "" || len(key) > length || len(value) > length || strings.ContainsRune(key+value, 0) {
+			return fault.Invalid(fmt.Sprintf("Label names and values can have at most %d characters.", length))
+		}
+	}
+
+	return nil
+}

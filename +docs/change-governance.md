@@ -1,7 +1,8 @@
 # Change Governance
 
-Governance decides whether a change may be published, deployed, or left running. A workspace without policies needs no
-approvals: anyone with permission publishes and deploys directly.
+Governance decides whether a change may be published, deployed, or left running. Approval requirements are opt-in. A
+workspace without policies needs no approvals, so anyone with permission publishes and deploys directly. Its actions are
+still audited.
 
 ## Annotated Contents
 
@@ -82,7 +83,9 @@ as a state that could go stale.
 An approval names two digests:
 
 - **Content.** Every change in the draft, including flags, selectors, and secret references.
-- **Impact.** For each affected application, environment, and path, the resulting content digest.
+- **Impact.** For each affected application, environment, and path, the resulting content digest. Paths include
+  variables and the workload. A template also covers the variables it uses, so changing one of them changes its digest.
+  Rotating a secret that an entry follows without naming a version does not.
 
 An approval counts only while both still match. Editing the draft changes the first. A publication elsewhere that alters
 the reviewed outcome changes the second. An unrelated publication changes neither. Publishing recalculates both, checks

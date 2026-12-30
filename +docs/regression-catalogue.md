@@ -1222,3 +1222,42 @@ mandatory restoration, count what is lost, and keep applications running.
 **Required:** Refuse all of its requests, leave its applications running, and record the last evidence received from it.
 
 **Contract:** [Reconnection](disconnected-operation.md#reconnection)
+
+### RC-GOV-16
+
+**Disposition:** introduce. A captured or repeated claim response makes an agent run an operation again, or run it
+against another instance or release.
+
+**Required:** Accept an operation only for this agent, a new attempt, the named instance, and a manifest matching its
+digest. Refuse repeats after a restart too.
+
+**Contract:** [Held operations](disconnected-operation.md#held-operations)
+
+### RC-GOV-17
+
+**Disposition:** introduce. A restart succeeds, its result is lost, and the reissued attempt restarts the application
+again.
+
+**Required:** Record effects by operation and return the recorded outcome when a completed operation is reissued.
+
+**Contract:** [Held operations](disconnected-operation.md#held-operations)
+
+### RC-GOV-18
+
+**Disposition:** introduce. A removal is interrupted and reissued after a new instance uses the same location, deleting
+its files.
+
+**Required:** Bind removal to the instance and its recorded retention directory, and never act after a newer operation
+has completed.
+
+**Contract:** [Held operations](disconnected-operation.md#held-operations)
+
+### RC-GOV-19
+
+**Disposition:** introduce. A strict policy promises shutdown or quarantine, but the provider cannot do it and nothing
+says so.
+
+**Required:** Refuse a policy the provider cannot enforce. Without an explicit strict policy, keep the application
+running.
+
+**Contract:** [Exhaustion](disconnected-operation.md#exhaustion)

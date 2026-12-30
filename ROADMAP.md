@@ -90,13 +90,13 @@ history or changing permissions unexpectedly.
 
 ## 4. Versioned storage and inheritance
 
-- [ ] Drafts with atomic publication and entry-level conflict detection
+- [x] Drafts with atomic publication and entry-level conflict detection
 - [ ] Immutable revisions with history and diffs
 - [ ] Revert to an earlier revision as a new revision
-- [ ] Layered resolution across scopes and environments with recorded provenance
-- [ ] Selectors, exclusions, and mandatory entries
-- [ ] Impact preview of every affected application before publication
-- [ ] Reproducible releases with a content digest
+- [x] Layered resolution across scopes and environments with recorded provenance
+- [x] Selectors, exclusions, and mandatory entries
+- [x] Impact preview of every affected application before publication
+- [x] Reproducible releases with a content digest
 - [ ] Retention that preserves everything a release or rollback can reach
 - [ ] Optional Git integration that cannot bypass validation, permissions, or revisions
 
@@ -108,8 +108,8 @@ history or changing permissions unexpectedly.
 - [ ] Comment and order preservation as documented for each format
 - [ ] Patch derivation from an edited document
 - [ ] Three-way reconciliation with explicit conflicts
-- [ ] Layered variables with explicit template files
-- [ ] Encrypted secrets with immutable versions and audited reveal
+- [x] Layered variables with explicit template files
+- [x] Encrypted secrets with immutable versions and audited reveal
 - [ ] Secret rotation that identifies affected applications and creates their releases
 - [ ] Master key rotation without downtime
 - [ ] External secret stores
@@ -126,6 +126,12 @@ API responses from the full test suite finds no secret values.
 - [ ] Rollback to the last known good release after failed readiness
 - [ ] Applications continue while the control plane is unavailable
 - [ ] Disconnected agents, stale state, and protocol mismatch reported distinctly
+- [ ] Operations authorised for one agent, instance, attempt, and release digest, with replay refused
+- [ ] Reissued operations proven free of duplicate destructive effects
+- [ ] Retired instance data and rendered secrets erased on a defined schedule
+- [ ] Filesystem permissions, container identities, and isolation between instances on one machine
+- [ ] Enrolment that can be repeated safely after a lost response
+- [ ] Agent credentials protected with each platform's own facilities
 - [ ] Signed agent updates with an independent recovery path
 
 **Complete when** injected failures at every promotion step and control-plane, agent, and network interruptions during
@@ -156,6 +162,7 @@ with the CLI, without either using an undocumented endpoint.
 - [ ] Durable agent evidence journal with deduplication, gap detection, and bounded exhaustion
 - [ ] Signed policy bundles retained by agents, with freshness limits
 - [ ] Expired leases and withdrawn approvals prevent new work after a disconnection
+- [ ] Optional escalation, quarantine, or shutdown after prolonged noncompliance
 - [ ] Delivery to external logging, SIEM, and independently controlled storage
 - [ ] Inherited, versioned policies with mandatory floors
 - [ ] Change proposals with diffs, impact, reasons, and ticket references
@@ -192,6 +199,8 @@ concurrent publication never removes a reachable object.
 - [ ] Desired replica counts reconciled automatically
 - [ ] Unsatisfied demand with a reason for each ineligible agent
 - [ ] Orphan detection and safe adoption
+- [ ] Private registry authentication through Runtime secrets
+- [ ] Readiness probes addressed through the provider, including when the agent runs in a container
 - [ ] Pterodactyl
 - [ ] Docker Compose
 - [ ] Kubernetes through its own controllers

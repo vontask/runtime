@@ -1,0 +1,545 @@
+package fleet
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+
+	"github.com/vontask/runtime/internal/control/database"
+	"github.com/vontask/runtime/internal/control/events"
+	"github.com/vontask/runtime/internal/control/fault"
+	"github.com/vontask/runtime/internal/protocol"
+	"github.com/vontask/runtime/internal/release"
+)
+
+const (
+	insertOperation = `
+		INSERT INTO operations (id, workspace_id, instance_id, agent_id, deployment_id, release_id, kind, running,
+			author_kind, author_id, author_name, created_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`
+
+	removeStatement = `
+		UPDATE instances SET desired_removed = true, removed_at = $2, reserved_memory_bytes = 0,
+			reserved_cpu_millis = 0, reserved_ports = '{}'
+		WHERE id = $1`
+
+	expiryBatch = 200
+
+	eventLimit = 1000
+)
+
+// outcome is how an operation ended.
+type outcome struct {
+	status protocol.Status
+
+	code string
+
+	message string
+
+	restored bool
+}
+
+// lease is an operation an agent holds, with what its payload is built from.
+type lease struct {
+	message protocol.Operation
+
+	release *uuid.UUID
+}
+
+// renewLease extends the current attempt and tells the agent whether to stop.
+func (handler *Handler) renewLease(
+	ctx context.Context,
+	caller agentIdentity,
+	operation uuid.UUID,
+	renewal protocol.Renewal,
+) (protocol.Directive, error) {
+	const extend = "UPDATE operations SET lease_expires_at = $2 WHERE id = $1"
+
+	var directive protocol.Directive
+
+	err := database.Transact(ctx, handler.pool, func(tx pgx.Tx) error {
+		current, err := lockAttempt(ctx, tx, caller, operation)
+
+		if err != nil {
+			return err
+		}
+
+		if !current.leased || current.attempt != renewal.Attempt {
+			return lostLease()
+		}
+
+		now, err := handler.clock(ctx, tx)
+
+		if err != nil {
+			return err
+		}
+
+		if err := runStatement(ctx, tx, "renew lease", extend, operation, now.Add(protocol.LeaseDuration)); err != nil {
+			return err
+		}
+
+		directive.Cancel = current.cancelling
+
+		added, err := storeEvents(ctx, tx, caller.workspace, operation, renewal.Attempt, renewal.Events)
+
+		if err != nil || !added {
+			return err
+		}
+
+		return announceOperation(ctx, tx, operation)
+	})
+
+	return directive, err
+}
+
+// finishOperation records the result of the current attempt. Repeating a recorded result changes nothing.
+func (handler *Handler) finishOperation(
+	ctx context.Context,
+	caller agentIdentity,
+	operation uuid.UUID,
+	result protocol.Result,
+) error {
+	const recorded = `
+		SELECT EXISTS (SELECT 1 FROM operation_attempts
+			WHERE operation_id = $1 AND attempt = $2 AND agent_id = $3 AND state IN ('succeeded', 'failed', 'cancelled'))`
+
+	owner, err := findTarget(ctx, handler.pool, operation, caller.id)
+
+	if err != nil {
+		return err
+	}
+
+	changed := false
+
+	err = database.Transact(ctx, handler.pool, func(tx pgx.Tx) error {
+		if _, err := lockTarget(ctx, tx, owner, false); err != nil {
+			return err
+		}
+
+		current, err := lockAttempt(ctx, tx, caller, operation)
+
+		if err != nil {
+			return err
+		}
+
+		if !current.leased || current.attempt != result.Attempt {
+			var repeated bool
+
+			if err := tx.QueryRow(ctx, recorded, operation, result.Attempt, caller.id).Scan(&repeated); err != nil {
+				return fmt.Errorf("read attempt: %w", err)
+			}
+
+			if repeated {
+				return nil
+			}
+
+			return lostLease()
+		}
+
+		now, err := handler.clock(ctx, tx)
+
+		if err != nil {
+			return err
+		}
+
+		if _, err := storeEvents(ctx, tx, caller.workspace, operation, result.Attempt, result.Events); err != nil {
+			return err
+		}
+
+		ended := outcome{
+			status:   result.Status,
+			code:     cleanCode(result.Code),
+			message:  cleanText(result.Message, messageLimit),
+			restored: result.RolledBack,
+		}
+
+		if err := concludeOperation(ctx, tx, operation, ended, now); err != nil {
+			return err
+		}
+
+		if result.Instance != nil && result.Instance.ID == current.instance.String() {
+			if err := storeObservations(ctx, tx, caller, []protocol.Instance{*result.Instance}, now); err != nil {
+				return err
+			}
+		}
+
+		changed = true
+
+		return nil
+	})
+
+	if err == nil && changed {
+		handler.settleTarget(ctx, owner)
+	}
+
+	return err
+}
+
+func (handler *Handler) expireLease(ctx context.Context, operation uuid.UUID, owner uuid.UUID) (bool, error) {
+	const read = `
+		SELECT agent_id, attempt, max_attempts, cancelling FROM operations
+		WHERE id = $1 AND state = 'leased' AND lease_expires_at <= $2 FOR UPDATE`
+
+	const abandon = `
+		UPDATE operation_attempts SET state = 'expired', finished_at = $3 WHERE operation_id = $1 AND attempt = $2`
+
+	const requeue = "UPDATE operations SET state = 'queued', lease_expires_at = NULL WHERE id = $1"
+
+	concluded := false
+
+	err := database.Transact(ctx, handler.pool, func(tx pgx.Tx) error {
+		if _, err := lockTarget(ctx, tx, owner, false); err != nil {
+			return err
+		}
+
+		now, err := handler.clock(ctx, tx)
+
+		if err != nil {
+			return err
+		}
+
+		var agent uuid.UUID
+		var attempt, limit int
+		var cancelling bool
+
+		err = tx.QueryRow(ctx, read, operation, now).Scan(&agent, &attempt, &limit, &cancelling)
+
+		if errors.Is(err, pgx.ErrNoRows) {
+			// Another server recovered it, or the agent renewed or finished it.
+			return nil
+		}
+
+		if err != nil {
+			return fmt.Errorf("read expired lease: %w", err)
+		}
+
+		if err := runStatement(ctx, tx, "expire attempt", abandon, operation, attempt, now); err != nil {
+			return err
+		}
+
+		if cancelling || attempt >= limit {
+			ended := outcome{
+				status: protocol.StatusFailed, code: "attempts_exhausted", message: "The agent never reported a result.",
+			}
+
+			if cancelling {
+				ended = outcome{
+					status: protocol.StatusCancelled, code: "cancelled", message: "The agent stopped renewing its lease.",
+				}
+			}
+
+			concluded = true
+
+			return concludeOperation(ctx, tx, operation, ended, now)
+		}
+
+		if err := runStatement(ctx, tx, "requeue operation", requeue, operation); err != nil {
+			return err
+		}
+
+		if err := notifyWaiter(ctx, tx, agent); err != nil {
+			return err
+		}
+
+		return announceOperation(ctx, tx, operation)
+	})
+
+	return concluded && err == nil, err
+}
+
+// attemptState is a locked operation as its agent needs it.
+type attemptState struct {
+	instance uuid.UUID
+
+	attempt int
+
+	leased bool
+
+	cancelling bool
+}
+
+func lockAttempt(
+	ctx context.Context,
+	tx pgx.Tx,
+	caller agentIdentity,
+	operation uuid.UUID,
+) (attemptState, error) {
+	const statement = `
+		SELECT o.instance_id, o.attempt, o.state = 'leased', o.cancelling
+		FROM operations o JOIN agents a ON a.id = o.agent_id AND a.revoked_at IS NULL
+		WHERE o.id = $1 AND o.agent_id = $2 AND o.workspace_id = $3 FOR UPDATE OF o`
+
+	scan := func(row pgx.CollectableRow) (state attemptState, err error) {
+		err = row.Scan(&state.instance, &state.attempt, &state.leased, &state.cancelling)
+
+		return state, err
+	}
+
+	return collectOne(ctx, tx, scan, "operation", statement, operation, caller.id, caller.workspace)
+}
+
+func findTarget(
+	ctx context.Context,
+	source database.Source,
+	operation uuid.UUID,
+	agent uuid.UUID,
+) (uuid.UUID, error) {
+	const statement = `
+		SELECT t.id FROM operations o
+		JOIN instances i ON i.id = o.instance_id
+		JOIN targets t ON t.application_id = i.application_id AND t.environment_id = i.environment_id
+		WHERE o.id = $1 AND o.agent_id = $2`
+
+	return collectOne(ctx, source, pgx.RowTo[uuid.UUID], "operation", statement, operation, agent)
+}
+
+func lostLease() error {
+	return fault.Conflict("lease_lost", "Another attempt holds this operation, or it has already ended.")
+}
+
+// storeEvents ignores sequences it already has and reports whether any were new.
+func storeEvents(
+	ctx context.Context,
+	tx pgx.Tx,
+	workspace uuid.UUID,
+	operation uuid.UUID,
+	attempt int,
+	received []protocol.Event,
+) (bool, error) {
+	const statement = `
+		INSERT INTO operation_events (workspace_id, operation_id, attempt, sequence, stage, message, at)
+		SELECT $1, $2, $3, item.sequence, item.stage, item.message, item.at
+		FROM unnest($4::int[], $5::text[], $6::text[], $7::timestamptz[]) AS item (sequence, stage, message, at)
+		ON CONFLICT DO NOTHING`
+
+	received = received[:min(len(received), eventLimit)]
+
+	if len(received) == 0 {
+		return false, nil
+	}
+
+	sequences := make([]int, len(received))
+	stages := make([]string, len(received))
+	messages := make([]string, len(received))
+	times := make([]time.Time, len(received))
+
+	for index, event := range received {
+		if event.Sequence < 1 || event.Sequence > eventLimit {
+			return false, fault.Invalid(fmt.Sprintf("Event sequences must be between 1 and %d.", eventLimit))
+		}
+
+		sequences[index] = event.Sequence
+		stages[index] = cleanText(event.Stage, 100)
+		messages[index] = cleanText(event.Message, messageLimit)
+		times[index] = event.At
+	}
+
+	tag, err := tx.Exec(ctx, statement, workspace, operation, attempt, sequences, stages, messages, times)
+
+	if err != nil {
+		return false, fmt.Errorf("store operation events: %w", err)
+	}
+
+	return tag.RowsAffected() > 0, nil
+}
+
+// concludeOperation ends an open operation and records what that means for its attempt, instance, and deployment step.
+// The caller holds the target.
+func concludeOperation(ctx context.Context, tx pgx.Tx, operation uuid.UUID, ended outcome, now time.Time) error {
+	const finish = `
+		UPDATE operations o SET state = $2, code = $3, message = $4, rolled_back = $5, finished_at = $6,
+			lease_expires_at = NULL
+		FROM instances i WHERE o.id = $1 AND i.id = o.instance_id AND o.state IN ` + openStates + `
+		RETURNING o.workspace_id, i.application_id, i.environment_id, i.id, o.agent_id, o.deployment_id, o.release_id,
+			o.kind, o.author_kind, coalesce(o.author_id, '00000000-0000-0000-0000-000000000000'), o.author_name`
+
+	const attempts = `
+		UPDATE operation_attempts SET state = $2, code = $3, message = $4, finished_at = $5
+		WHERE operation_id = $1 AND state = 'leased'`
+
+	const steps = `
+		UPDATE deployment_steps SET state = $2, message = $3 WHERE operation_id = $1 AND state = 'running'`
+
+	const forget = "DELETE FROM instance_observations WHERE instance_id = $1"
+
+	var about ending
+
+	code := optionalText(ended.code)
+	message := optionalText(ended.message)
+
+	err := tx.QueryRow(ctx, finish, operation, ended.status, code, message, ended.restored, now).Scan(
+		&about.workspace,
+		&about.application,
+		&about.environment,
+		&about.instance,
+		&about.agent,
+		&about.deployment,
+		&about.release,
+		&about.kind,
+		&about.author.Kind,
+		&about.author.ID,
+		&about.author.Name,
+	)
+
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil
+	}
+
+	if err != nil {
+		return fmt.Errorf("finish operation: %w", err)
+	}
+
+	if err := runStatement(ctx, tx, "finish attempt", attempts, operation, ended.status, code, message, now); err != nil {
+		return err
+	}
+
+	if err := runStatement(ctx, tx, "finish deployment step", steps, operation, ended.status, message); err != nil {
+		return err
+	}
+
+	succeeded := ended.status == protocol.StatusSucceeded
+
+	if about.kind == protocol.KindDeploy && !succeeded {
+		if err := revertInstances(ctx, tx, []uuid.UUID{about.instance}); err != nil {
+			return err
+		}
+	}
+
+	if about.kind == protocol.KindRemove && succeeded {
+		if err := runStatement(ctx, tx, "remove instance", removeStatement, about.instance, now); err != nil {
+			return err
+		}
+
+		if err := runStatement(ctx, tx, "forget observation", forget, about.instance); err != nil {
+			return err
+		}
+	}
+
+	// Another operation may have been waiting for this instance.
+	if err := notifyWaiter(ctx, tx, about.agent); err != nil {
+		return err
+	}
+
+	if err := recordOperation(ctx, tx, operation, ended, about); err != nil {
+		return err
+	}
+
+	return announceOperation(ctx, tx, operation)
+}
+
+// cancelOperations ends queued operations at once. With interrupt, those an agent holds are asked to stop.
+func cancelOperations(
+	ctx context.Context,
+	tx pgx.Tx,
+	operations []uuid.UUID,
+	interrupt bool,
+	stopped outcome,
+	now time.Time,
+) error {
+	// Waiting for the row lock settles whether a concurrent claim won.
+	const lock = "SELECT id FROM operations WHERE id = ANY ($1) AND state = 'queued' ORDER BY id FOR UPDATE"
+
+	const flag = `
+		UPDATE operations SET cancelling = true WHERE id = ANY ($1) AND state = 'leased' AND NOT cancelling`
+
+	if len(operations) == 0 {
+		return nil
+	}
+
+	queued, err := collectRows(ctx, tx, pgx.RowTo[uuid.UUID], "lock operations", lock, operations)
+
+	if err != nil {
+		return err
+	}
+
+	for _, operation := range queued {
+		if err := concludeOperation(ctx, tx, operation, stopped, now); err != nil {
+			return err
+		}
+	}
+
+	if !interrupt {
+		return nil
+	}
+
+	return runStatement(ctx, tx, "request cancellation", flag, operations)
+}
+
+// revertInstances wants the last release each instance deployed successfully, which is what an agent rolls back to.
+func revertInstances(ctx context.Context, tx pgx.Tx, instances []uuid.UUID) error {
+	const statement = `
+		UPDATE instances i SET desired_release_id = (
+			SELECT o.release_id FROM operations o
+			WHERE o.instance_id = i.id AND o.kind = 'deploy' AND o.state = 'succeeded'
+			ORDER BY o.created_at DESC, o.id DESC LIMIT 1)
+		WHERE i.id = ANY ($1)`
+
+	if len(instances) == 0 {
+		return nil
+	}
+
+	return runStatement(ctx, tx, "revert desired release", statement, instances)
+}
+
+func announceOperation(ctx context.Context, tx pgx.Tx, operation uuid.UUID) error {
+	const statement = `
+		SELECT o.workspace_id, i.application_id, i.environment_id
+		FROM operations o JOIN instances i ON i.id = o.instance_id WHERE o.id = $1`
+
+	var environment uuid.UUID
+
+	event := events.Event{Type: "operation.updated", Resource: operation, Environment: &environment}
+
+	if err := tx.QueryRow(ctx, statement, operation).Scan(&event.Workspace, &event.Scope, &environment); err != nil {
+		return fmt.Errorf("read operation owner: %w", err)
+	}
+
+	return events.Append(ctx, tx, event)
+}
+
+// buildPayload adds the release and its secrets to a leased operation. The result must not be logged.
+func (handler *Handler) buildPayload(ctx context.Context, caller agentIdentity, held *lease) error {
+	if held.message.Kind != protocol.KindDeploy || held.release == nil {
+		return nil
+	}
+
+	manifest, digest, err := handler.loader(ctx, handler.pool, caller.workspace, *held.release)
+
+	if err != nil {
+		return fmt.Errorf("load release: %w", err)
+	}
+
+	payload := &protocol.Release{ID: held.release.String(), Digest: digest, Manifest: manifest}
+
+	var references []release.Secret
+
+	for _, variable := range manifest.Variables {
+		if variable.Secret != nil {
+			references = append(references, *variable.Secret)
+		}
+	}
+
+	if len(references) > 0 {
+		values, err := handler.vault.Open(ctx, handler.pool, caller.workspace, references)
+
+		if err != nil {
+			return fmt.Errorf("open release secrets: %w", err)
+		}
+
+		payload.Secrets = make(map[string]string, len(references))
+
+		for _, variable := range manifest.Variables {
+			if variable.Secret != nil {
+				payload.Secrets[variable.Name] = values[*variable.Secret]
+			}
+		}
+	}
+
+	held.message.Release = payload
+
+	return nil
+}

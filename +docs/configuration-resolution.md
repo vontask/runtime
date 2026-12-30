@@ -59,7 +59,7 @@ A patch is an ordered list of operations.
 A path is a list of segments. A string selects a mapping key exactly, so keys containing dots need no escaping. A
 `{"match": {"name": "lobby"}}` segment selects the single list item whose fields equal the given values.
 Numeric list positions are not supported, because inserting an item upstream would silently retarget them. Replace the
-whole list when its items have no identity.
+whole list when its items have no identity. An empty path selects the whole document, which can be set but not removed.
 
 An operation may carry `expect`, the value it was authored against. If the inherited value is no longer equal,
 application fails with `patch_conflict` and names the path. `"expectAbsent": true` instead requires that no value
@@ -70,11 +70,14 @@ Comparison is by type and value. The number `1`, the string `"1"`, and `true` ar
 compare by numeric value.
 
 Deriving a patch from two documents produces the smallest set of operations at mapping granularity and treats lists as
-whole values. Applying the derived patch to the first document always yields a document equal to the second.
+whole values. Each operation records the value it replaces, or that none existed. Applying the derived patch to the
+first document always yields a document equal to the second. Derivation fails with `unsupported_document` when a changed
+value has no JSON form, such as a TOML date, a YAML tag, or an infinite number.
 
 Three-way reconciliation compares each side with their common base. Changes to separate paths combine. Identical
 changes collapse. Different changes to one path, or a change beneath a path the other side removed or replaced, are
-conflicts and are returned to the caller without choosing a winner.
+conflicts and are returned to the caller without choosing a winner. The merged values do not depend on which side is
+which. When both sides changed, comments and formatting come from the first.
 
 ## Format support
 
@@ -86,8 +89,17 @@ conflicts and are returned to the caller without choosing a winner.
 | Properties | Preserved | Preserved | Preserved outside the changed lines |
 
 Duplicate keys, YAML anchors or aliases crossed by an operation, multiple YAML documents, and invalid UTF-8 are rejected
-with `unsupported_document`. Such files need a full file entry. A leading UTF-8 byte order mark is removed from
-structured text. A patch that changes nothing returns the original bytes.
+with `unsupported_document`. So are YAML directives and any edit that would lose a YAML comment. Such files need a full
+file entry. Setting a value the format cannot hold, such as null in TOML or a number in a properties file, fails with
+`unsupported_value`. Documents and patches are limited to 1 MiB and 100 levels, and exceeding either fails with
+`document_too_large`.
+
+Removing a key keeps the comments on the lines around it. A comment beside the key or inside its value goes with it.
+
+YAML keys are identified by their text, so `1` and `"1"` are the same key. YAML dates compare as text.
+
+Resolution removes a leading UTF-8 byte order mark from files with a supported format. A patch that changes nothing
+returns the original bytes.
 
 ## Variables
 
@@ -101,7 +113,8 @@ with the operation that needs them and substitutes them while staging. Values ar
 expanded again.
 
 The `runtime.` prefix is reserved. The agent supplies `runtime.instance.id` and `runtime.instance.name`, which differ
-between replicas of one release. Defining a reserved name, or referencing one that does not exist, fails.
+between replicas of one release. Defining a reserved name fails with `variable_reserved`. Referencing one that does not
+exist fails with `variable_undefined`.
 
 ## Provenance
 

@@ -1,0 +1,183 @@
+package server
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"strings"
+
+	"github.com/getkin/kin-openapi/openapi3"
+	"github.com/getkin/kin-openapi/openapi3filter"
+	"github.com/getkin/kin-openapi/routers"
+	"github.com/google/uuid"
+
+	"github.com/vontask/runtime/api"
+	"github.com/vontask/runtime/internal/control/access"
+	"github.com/vontask/runtime/internal/control/audit"
+	"github.com/vontask/runtime/internal/control/fault"
+	"github.com/vontask/runtime/internal/control/httpapi"
+	"github.com/vontask/runtime/internal/control/identity"
+)
+
+const (
+	basePath = "/api/v1"
+
+	auditExtension = "x-audit"
+)
+
+// contract authenticates each request and validates it against the OpenAPI document before a handler sees it.
+type contract struct {
+	document *openapi3.T
+
+	identity *identity.Handler
+
+	journal *audit.Journal
+}
+
+func newContract(
+	ctx context.Context,
+	identity *identity.Handler,
+	journal *audit.Journal,
+) (*contract, error) {
+	document, err := openapi3.NewLoader().LoadFromData(api.Document)
+
+	if err != nil {
+		return nil, fmt.Errorf("load OpenAPI document: %w", err)
+	}
+
+	if err := document.Validate(ctx); err != nil {
+		return nil, fmt.Errorf("validate OpenAPI document: %w", err)
+	}
+
+	for path, item := range document.Paths.Map() {
+		for method, operation := range item.Operations() {
+			if _, named := operation.Extensions[auditExtension].(string); !named && method != http.MethodGet {
+				return nil, fmt.Errorf("%s %s changes state without naming an audit action", method, path)
+			}
+		}
+	}
+
+	return &contract{document: document, identity: identity, journal: journal}, nil
+}
+
+// wrap runs after routing, so the matched pattern names the operation.
+func (contract *contract) wrap(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, pattern, _ := strings.Cut(r.Pattern, " ")
+		item := contract.document.Paths.Value(strings.TrimPrefix(pattern, basePath))
+
+		if item == nil || item.GetOperation(r.Method) == nil {
+			httpapi.Fail(w, r, fmt.Errorf("no operation for pattern %q", r.Pattern))
+
+			return
+		}
+
+		operation := item.GetOperation(r.Method)
+		public := operation.Security != nil && len(*operation.Security) == 0
+		principal := access.Unknown
+
+		watched, refused := access.Watch(r.Context())
+
+		// Handlers fail through httpapi, so every refusal is recorded here and none has to remember to.
+		r = r.WithContext(httpapi.Intercept(watched, func(failure *fault.Error) {
+			contract.record(r, operation, attempt{principal: principal, refused: refused(), failure: failure})
+		}))
+
+		if !public {
+			caller, err := contract.identity.Authenticate(r)
+
+			if caller.Kind != "" {
+				principal = caller
+			}
+
+			if err != nil {
+				httpapi.Fail(w, r, err)
+
+				return
+			}
+
+			r = r.WithContext(access.Attach(r.Context(), principal))
+		}
+
+		cookie := !public && access.Current(r.Context()).Session != uuid.Nil
+
+		if err := contract.identity.Protect(r, cookie); err != nil {
+			httpapi.Fail(w, r, err)
+
+			return
+		}
+
+		if err := contract.check(r, item, operation); err != nil {
+			httpapi.Fail(w, r, err)
+
+			return
+		}
+
+		next.ServeHTTP(w, r)
+	})
+}
+
+func (contract *contract) check(r *http.Request, item *openapi3.PathItem, operation *openapi3.Operation) error {
+	values := map[string]string{}
+
+	for _, parameters := range []openapi3.Parameters{item.Parameters, operation.Parameters} {
+		for _, parameter := range parameters {
+			if parameter.Value.In == openapi3.ParameterInPath {
+				values[parameter.Value.Name] = r.PathValue(parameter.Value.Name)
+			}
+		}
+	}
+
+	err := openapi3filter.ValidateRequest(r.Context(), &openapi3filter.RequestValidationInput{
+		Request:    r,
+		PathParams: values,
+		Route: &routers.Route{
+			Spec:      contract.document,
+			PathItem:  item,
+			Method:    r.Method,
+			Operation: operation,
+		},
+		Options: &openapi3filter.Options{
+			AuthenticationFunc:         openapi3filter.NoopAuthenticationFunc,
+			ExcludeReadOnlyValidations: true,
+			SkipSettingDefaults:        true,
+		},
+	})
+
+	if err != nil {
+		return explain(err)
+	}
+
+	return nil
+}
+
+// explain names the failing field without repeating its value, which may be a password or secret.
+func explain(err error) error {
+	var limit *http.MaxBytesError
+
+	if errors.As(err, &limit) {
+		return fault.New(http.StatusRequestEntityTooLarge, "body_too_large", "The request body is too large.")
+	}
+
+	var request *openapi3filter.RequestError
+	var schema *openapi3.SchemaError
+
+	field := "body"
+
+	if errors.As(err, &request) && request.Parameter != nil {
+		field = request.Parameter.Name
+	}
+
+	if !errors.As(err, &schema) {
+		return fault.Invalid("The request does not match the API contract.").Detailed(map[string]any{"field": field})
+	}
+
+	if pointer := schema.JSONPointer(); len(pointer) > 0 && field == "body" {
+		field = strings.Join(pointer, ".")
+	}
+
+	details := map[string]any{"field": field, "rule": schema.SchemaField}
+
+	return fault.Invalid("The value of " + field + " is not valid.").Detailed(details)
+}

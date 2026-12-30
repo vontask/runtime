@@ -6,11 +6,11 @@ what an agent may do from what it already holds, and how both sides agree again 
 ## Annotated Contents
 
 - [Continuing and authorising](#continuing-and-authorising) - **Mandatory:** What is allowed without the control plane.
-- [Held operations](#held-operations) - **Mandatory:** The point after which work may no longer begin.
+- [Held operations](#held-operations) - **Mandatory:** Exact authorisation, expiry, and safe repetition.
 - [Retained policy](#retained-policy) - **Mandatory:** Verification, freshness, and behaviour as policy ages.
 - [Live changes while offline](#live-changes-while-offline) - **Mandatory:** Drift, timers, and queued observations.
 - [Evidence journal](#evidence-journal) - **Mandatory:** Durable local audit events and their identity.
-- [Exhaustion](#exhaustion) - **Mandatory:** What stops, what continues, and how loss is reported.
+- [Exhaustion](#exhaustion) - **Mandatory:** What stops, what continues, and optional stricter enforcement.
 - [Control-plane outages](#control-plane-outages) - **Mandatory:** Refusal rules on the server.
 - [Reconnection](#reconnection) - **Mandatory:** The order of recovery and how conflicts are settled.
 
@@ -40,6 +40,28 @@ renewal has not succeeded by then, the agent stops at the next safe point and do
 Once it has begun, the operation runs to completion even if the lease expires, because stopping halfway would take the
 application down. The result is then evidence rather than a result: the server may already have issued another attempt.
 It records what happened and lets the new attempt converge.
+
+### Exact authorisation
+
+A claimed operation authorises one attempt and nothing else. It names the agent, instance, operation, attempt, kind,
+and, for a deployment, the release ID and manifest digest that passed the gate. The agent refuses an operation addressed
+to another agent or whose manifest does not match its digest. Validity is the lease. Secrets are delivered with the
+attempt and are not kept for another.
+
+The agent durably records each attempt before acting on it. It refuses an attempt it has already seen, a lower attempt,
+and any operation it has completed. This holds after a restart and against a repeated server response.
+
+### Repeated operations
+
+An operation reissued with a higher attempt continues from recorded effects instead of repeating them:
+
+- A completed operation returns its recorded outcome without acting again.
+- `restart` records the process it replaced. If a different process is already running because of this operation, it
+  only checks readiness.
+- `remove` records its retention directory before moving anything, so a repeat finishes the same move and never touches
+  files created by a later instance.
+- `deploy` resumes from the promotion journal, and does not back up or delete the same path twice.
+- A late attempt never acts after a newer operation has completed on the instance.
 
 ## Retained policy
 
@@ -112,6 +134,24 @@ work already begun.
 
 The oldest events are never overwritten. Applications keep running at every stage. The same rules apply when the journal
 cannot be written for any other reason. An instance is never reported compliant for a period whose evidence was lost.
+
+### Prolonged noncompliance
+
+Noncompliance changes nothing about a running application unless a policy says otherwise. A `loop` policy may set
+`noncompliance`, which applies after a grace period:
+
+| Action | After the grace period |
+| --- | --- |
+| `continue` | The application keeps running. This is the default |
+| `escalate` | An attention event is raised, and repeated until compliance returns |
+| `quarantine` | Published ports are withdrawn while the process keeps running, and only repair is accepted |
+| `shutdown` | The application is stopped gracefully and stays stopped until an operator starts it |
+
+`quarantine` and `shutdown` must be chosen explicitly with a grace period, and require a provider with the matching
+capability. A policy the provider cannot enforce is refused when it is saved or when the instance is placed, so it never
+appears to be in force. The agent counts the grace period offline, using the elapsed-time rules above, and announces the
+action in the journal before taking it. If even that cannot be written, a mandatory action still proceeds and is
+reported from the fixed summary record. Quarantine ends when compliance returns.
 
 ## Control-plane outages
 

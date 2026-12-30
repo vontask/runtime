@@ -1,0 +1,228 @@
+package configuration
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+
+	"github.com/vontask/runtime/internal/control/access"
+	"github.com/vontask/runtime/internal/control/database"
+	"github.com/vontask/runtime/internal/control/fault"
+	"github.com/vontask/runtime/internal/control/httpapi"
+	"github.com/vontask/runtime/internal/control/httpapi/generated"
+)
+
+// selectRevisions counts only the entries the caller may read, and omits a revision with none of them. Otherwise its
+// message and author would describe changes to scopes the caller cannot see. Parameters are the workspace, the
+// caller's ID, and their roles.
+func selectRevisions(condition string) string {
+	return `
+		SELECT r.id, r.number, r.message, r.author_kind, r.author_id, r.author_name, r.draft_id, readable.count,
+			r.created_at
+		FROM revisions r
+		JOIN LATERAL (
+			SELECT count(*) FROM entry_versions x JOIN entries e ON e.id = x.entry_id
+			WHERE x.workspace_id = r.workspace_id AND x.revision = r.number AND ` + readableEntry(2) + `
+		) readable ON readable.count > 0
+		WHERE r.workspace_id = $1 AND ` + condition
+}
+
+func (handler *Handler) ListRevisions(
+	w http.ResponseWriter,
+	r *http.Request,
+	workspace generated.WorkspaceID,
+	params generated.ListRevisionsParams,
+) {
+	ctx := r.Context()
+
+	if err := access.Anywhere(ctx, handler.pool, workspace, access.ConfigRead); err != nil {
+		httpapi.Fail(w, r, err)
+
+		return
+	}
+
+	before, err := httpapi.Position[int64](params.Cursor)
+
+	if err != nil {
+		httpapi.Fail(w, r, err)
+
+		return
+	}
+
+	limit := httpapi.Limit(params.Limit)
+	statement := selectRevisions("($4::bigint IS NULL OR r.number < $4) ORDER BY r.number DESC LIMIT $5")
+	subject := access.Current(ctx).ID
+	roles := access.Roles(access.ConfigRead)
+
+	rows, err := handler.pool.Query(ctx, statement, workspace, subject, roles, before, limit+1)
+
+	if err != nil {
+		httpapi.Fail(w, r, fmt.Errorf("list revisions: %w", err))
+
+		return
+	}
+
+	revisions, err := pgx.CollectRows(rows, scanRevision)
+
+	if err != nil {
+		httpapi.Fail(w, r, fmt.Errorf("list revisions: %w", err))
+
+		return
+	}
+
+	items, next, err := httpapi.Paginate(revisions, limit, func(revision generated.Revision) int64 {
+		return revision.Number
+	})
+
+	if err != nil {
+		httpapi.Fail(w, r, err)
+
+		return
+	}
+
+	httpapi.Respond(w, r, http.StatusOK, generated.RevisionPage{Items: items, NextCursor: next})
+}
+
+func (handler *Handler) GetRevision(
+	w http.ResponseWriter,
+	r *http.Request,
+	workspace generated.WorkspaceID,
+	number int64,
+) {
+	ctx := r.Context()
+
+	if err := access.Anywhere(ctx, handler.pool, workspace, access.ConfigRead); err != nil {
+		httpapi.Fail(w, r, err)
+
+		return
+	}
+
+	revision, err := findRevision(ctx, handler.pool, workspace, number)
+
+	if err != nil {
+		httpapi.Fail(w, r, err)
+
+		return
+	}
+
+	httpapi.Respond(w, r, http.StatusOK, revision)
+}
+
+func (handler *Handler) InspectRevision(
+	w http.ResponseWriter,
+	r *http.Request,
+	workspace generated.WorkspaceID,
+	number int64,
+	params generated.InspectRevisionParams,
+) {
+	statement := `
+		SELECT ` + entryColumns + ` FROM entries e
+		JOIN entry_versions x ON x.entry_id = e.id AND x.revision = $2` + payloadSources + `
+		WHERE e.workspace_id = $1 AND ($3::text IS NULL OR (e.path, e.id) > ($3, $4::uuid)) AND ` +
+		readableEntry(5) + `
+		ORDER BY e.path, e.id LIMIT $7`
+
+	ctx := r.Context()
+
+	if err := access.Anywhere(ctx, handler.pool, workspace, access.ConfigRead); err != nil {
+		httpapi.Fail(w, r, err)
+
+		return
+	}
+
+	position, err := httpapi.Position[entryPosition](params.Cursor)
+
+	if err != nil {
+		httpapi.Fail(w, r, err)
+
+		return
+	}
+
+	var path *string
+	var after *uuid.UUID
+
+	if position != nil {
+		path = &position.Path
+		after = &position.ID
+	}
+
+	limit := httpapi.Limit(params.Limit)
+	subject := access.Current(ctx).ID
+	roles := access.Roles(access.ConfigRead)
+
+	records, err := queryRecords(
+		ctx, handler.pool, statement, workspace, number, path, after, subject, roles, limit+1,
+	)
+
+	if err != nil {
+		httpapi.Fail(w, r, err)
+
+		return
+	}
+
+	if len(records) == 0 && position == nil {
+		httpapi.Fail(w, r, fault.Missing("revision"))
+
+		return
+	}
+
+	page, err := pageEntries(ctx, handler.pool, records, limit, number)
+
+	if err != nil {
+		httpapi.Fail(w, r, err)
+
+		return
+	}
+
+	httpapi.Respond(w, r, http.StatusOK, page)
+}
+
+func findRevision(
+	ctx context.Context,
+	source database.Source,
+	workspace uuid.UUID,
+	number int64,
+) (generated.Revision, error) {
+	subject := access.Current(ctx).ID
+	roles := access.Roles(access.ConfigRead)
+
+	rows, err := source.Query(ctx, selectRevisions("r.number = $4"), workspace, subject, roles, number)
+
+	if err != nil {
+		return generated.Revision{}, fmt.Errorf("read revision: %w", err)
+	}
+
+	revision, err := pgx.CollectExactlyOneRow(rows, scanRevision)
+
+	if errors.Is(err, pgx.ErrNoRows) {
+		return generated.Revision{}, fault.Missing("revision")
+	}
+
+	if err != nil {
+		return generated.Revision{}, fmt.Errorf("read revision: %w", err)
+	}
+
+	return revision, nil
+}
+
+func scanRevision(row pgx.CollectableRow) (generated.Revision, error) {
+	var revision generated.Revision
+
+	err := row.Scan(
+		&revision.ID,
+		&revision.Number,
+		&revision.Message,
+		&revision.Author.Kind,
+		&revision.Author.ID,
+		&revision.Author.Name,
+		&revision.DraftID,
+		&revision.ChangeCount,
+		&revision.CreatedAt,
+	)
+
+	return revision, err
+}

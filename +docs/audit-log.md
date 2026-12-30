@@ -1,6 +1,7 @@
 # Audit Log
 
-The audit log records who or what attempted a consequential action, what it affected, and how it ended.
+The audit log records who or what attempted a consequential action, what it affected, and how it ended. It is always on,
+whether or not a workspace has policies, and no setting disables it.
 
 ## Annotated Contents
 

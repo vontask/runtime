@@ -1,0 +1,216 @@
+package fleet
+
+import (
+	"context"
+	"fmt"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+
+	"github.com/vontask/runtime/internal/control/access"
+	"github.com/vontask/runtime/internal/control/audit"
+	"github.com/vontask/runtime/internal/control/fault"
+	"github.com/vontask/runtime/internal/control/httpapi/generated"
+	"github.com/vontask/runtime/internal/control/idempotency"
+	"github.com/vontask/runtime/internal/protocol"
+)
+
+// subject is what decides whether an instance can take a command.
+type subject struct {
+	target uuid.UUID
+
+	application uuid.UUID
+
+	environment uuid.UUID
+
+	agent *uuid.UUID
+
+	released bool
+
+	removed bool
+
+	severed bool
+
+	capabilities []string
+}
+
+// queueCommand records the wanted running state and queues the command behind any deployment.
+func (handler *Handler) queueCommand(
+	ctx context.Context,
+	tx pgx.Tx,
+	workspace uuid.UUID,
+	instance uuid.UUID,
+	action generated.InstanceCommandAction,
+	key *string,
+) (generated.Operation, error) {
+	const supersede = `
+		SELECT id FROM operations
+		WHERE instance_id = $1 AND state = 'queued' AND kind IN ('start', 'stop', 'restart')`
+
+	const desire = "UPDATE instances SET desired_running = $2 WHERE id = $1"
+
+	// A deployment that has not begun should finish in the state that is now wanted.
+	const redirect = "UPDATE operations SET running = $2 WHERE instance_id = $1 AND state = 'queued' AND kind = 'deploy'"
+
+	found, err := findSubject(ctx, tx, workspace, instance)
+
+	if err != nil {
+		return generated.Operation{}, err
+	}
+
+	request := access.Request{
+		Workspace:   workspace,
+		Permission:  access.InstanceControl,
+		Scope:       found.application,
+		Environment: &found.environment,
+	}
+
+	if err := requireResource(ctx, tx, request, "instance"); err != nil {
+		return generated.Operation{}, err
+	}
+
+	id, err := uuid.NewV7()
+
+	if err != nil {
+		return generated.Operation{}, fmt.Errorf("create operation ID: %w", err)
+	}
+
+	id, created, err := idempotency.Reserve(ctx, tx, idempotency.Claim{
+		Workspace: workspace,
+		Action:    "instance.command",
+		Key:       key,
+		Body:      map[string]any{"instance": instance, "action": action},
+		Resource:  id,
+	})
+
+	if err != nil {
+		return generated.Operation{}, err
+	}
+
+	if !created {
+		return readOperation(ctx, tx, workspace, id)
+	}
+
+	if _, err := lockTarget(ctx, tx, found.target, false); err != nil {
+		return generated.Operation{}, err
+	}
+
+	// The instance may have changed before the lock was taken.
+	found, err = findSubject(ctx, tx, workspace, instance)
+
+	if err != nil {
+		return generated.Operation{}, err
+	}
+
+	if err := checkCommand(found); err != nil {
+		return generated.Operation{}, err
+	}
+
+	now, err := handler.clock(ctx, tx)
+
+	if err != nil {
+		return generated.Operation{}, err
+	}
+
+	queued, err := collectRows(ctx, tx, pgx.RowTo[uuid.UUID], "find queued commands", supersede, instance)
+
+	if err != nil {
+		return generated.Operation{}, err
+	}
+
+	stopped := outcome{
+		status: protocol.StatusCancelled, code: "superseded", message: "A later command replaced this one.",
+	}
+
+	if err := cancelOperations(ctx, tx, queued, false, stopped, now); err != nil {
+		return generated.Operation{}, err
+	}
+
+	running := action != generated.InstanceCommandActionStop
+
+	if err := runStatement(ctx, tx, "update desired state", desire, instance, running); err != nil {
+		return generated.Operation{}, err
+	}
+
+	if err := runStatement(ctx, tx, "update queued deployment", redirect, instance, running); err != nil {
+		return generated.Operation{}, err
+	}
+
+	author := access.Current(ctx)
+
+	err = runStatement(
+		ctx, tx, "queue command", insertOperation, id, workspace, instance, *found.agent, nil, nil, string(action),
+		running, author.Kind, author.Identifier(), author.Name, now,
+	)
+
+	if err != nil {
+		return generated.Operation{}, err
+	}
+
+	if err := notifyWaiter(ctx, tx, *found.agent); err != nil {
+		return generated.Operation{}, err
+	}
+
+	err = audit.Write(ctx, tx, audit.Record{
+		Workspace:   workspace,
+		Action:      "instance.commanded",
+		Kind:        "instance",
+		Resource:    instance,
+		Scope:       found.application,
+		Environment: &found.environment,
+		Details:     map[string]any{"action": action, "operationId": id},
+	})
+
+	if err != nil {
+		return generated.Operation{}, err
+	}
+
+	return readOperation(ctx, tx, workspace, id)
+}
+
+func checkCommand(found subject) error {
+	offered := provider{Capabilities: found.capabilities}
+
+	switch {
+	case found.removed:
+		return fault.Conflict("instance_removing", "The instance is being removed.")
+	case found.agent == nil:
+		return fault.Conflict("instance_pending", "The instance has no agent yet.")
+	case found.severed:
+		return fault.Conflict("agent_revoked", "The instance's agent was revoked, so nothing can reach the instance.")
+	case !offered.offers(protocol.CapabilityLifecycle):
+		return fault.Unprocessable("provider_unsupported", "The instance's provider cannot start or stop applications.")
+	case !found.released:
+		return fault.Conflict("not_deployed", "Deploy a release to the instance first.")
+	default:
+		return nil
+	}
+}
+
+func findSubject(ctx context.Context, tx pgx.Tx, workspace uuid.UUID, instance uuid.UUID) (subject, error) {
+	const statement = `
+		SELECT t.id, i.application_id, i.environment_id, i.agent_id, i.desired_release_id IS NOT NULL,
+			i.desired_removed, a.revoked_at IS NOT NULL, coalesce(p.capabilities, '{}')
+		FROM instances i
+		JOIN targets t ON t.application_id = i.application_id AND t.environment_id = i.environment_id
+		LEFT JOIN agents a ON a.id = i.agent_id
+		LEFT JOIN agent_providers p ON p.agent_id = i.agent_id AND p.name = i.provider
+		WHERE i.workspace_id = $1 AND i.id = $2`
+
+	scan := func(row pgx.CollectableRow) (found subject, err error) {
+		err = row.Scan(
+			&found.target,
+			&found.application,
+			&found.environment,
+			&found.agent,
+			&found.released,
+			&found.removed,
+			&found.severed,
+			&found.capabilities,
+		)
+
+		return found, err
+	}
+
+	return collectOne(ctx, tx, scan, "instance", statement, workspace, instance)
+}

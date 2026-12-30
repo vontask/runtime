@@ -1,0 +1,8 @@
+package: generated
+output: ../internal/control/httpapi/generated/generated.go
+generate:
+  models: true
+  std-http-server: true
+output-options:
+  name-normalizer: ToCamelCaseWithInitialisms
+  skip-prune: true

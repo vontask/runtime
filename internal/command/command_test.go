@@ -1,0 +1,571 @@
+package command_test
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"os"
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestEveryOperationMatchesContract(test *testing.T) {
+	stub := newFake(test, automatic)
+
+	run := stub.session(test)
+
+	id := firstID
+
+	commands := [][]string{
+		{"version"}, {"setup", "status"}, {"me"},
+		{"workspace", "list"}, {"workspace", "get"}, {"workspace", "create", "studio"},
+		{"workspace", "update", "--name", "Studio"},
+		{"member", "list"}, {"member", "add", "ada@example.com"}, {"member", "remove", id},
+		{"grant", "list", "--scope", id}, {"grant", "create", "--role", "viewer", "--scope", id, "--member", id},
+		{"grant", "delete", id},
+		{"token", "list"}, {"token", "create", "ci", "--expires-in", "1h"}, {"token", "revoke", id},
+		{"environment", "list", "--archived"}, {"environment", "create", "preview"},
+		{"environment", "update", id, "--archive"},
+		{"scope", "list", "--tree"}, {"scope", "get", id}, {"scope", "create", "sample/lobby", "--kind", "group"},
+		{"scope", "update", id, "--slug", "hub"}, {"application", "list"},
+		{"entry", "list", id, "--env", id, "--kind", "file", "--revision", "1"}, {"entry", "get", id},
+		{"entry", "content", id},
+		{"draft", "list", "--state", "open"}, {"draft", "get", id}, {"draft", "create", "Limits"},
+		{"draft", "changes", id}, {"draft", "content", id, id}, {"draft", "remove", id, id},
+		{"draft", "delete", id, id, "config.yml"}, {"draft", "preview", id},
+		{"draft", "diff", id, "--app", id, "--env", id}, {"draft", "publish", id, "-m", "Publish"},
+		{"draft", "discard", id},
+		{"draft", "set", "file", id, id, "a.txt", "-f", "-", "--env", id, "--include", id},
+		{"draft", "set", "patch", id, id, "a.yml", "-f", "-"},
+		{"draft", "set", "exclusion", id, id, "a.txt"},
+		{"draft", "set", "variable", id, id, "motd", "--value", "hello"},
+		{"draft", "set", "variable", id, id, "password", "--secret", id, "--secret-version", "1"},
+		{"draft", "set", "workload", id, id, "-f", "-"},
+		{"revision", "list"}, {"revision", "get", "1"}, {"revision", "entries", "1"},
+		{"effective", "show", id, "--env", id}, {"effective", "files", id, "--env", id},
+		{"effective", "content", id, "sample", "--env", id}, {"effective", "explain", id, "workload", "--env", id},
+		{"secret", "list", "--scope", id}, {"secret", "get", id}, {"secret", "versions", id},
+		{"secret", "reveal", id},
+		{"release", "list", "--app", id}, {"release", "create", id, "--env", id}, {"release", "get", id},
+		{"release", "manifest", id}, {"release", "content", id, "a.txt"},
+		{"target", "list"}, {"target", "get", id, "--env", id}, {"target", "scale", id, "2", "--env", id},
+		{"target", "set", id, "--env", id, "--label", "region=au", "--max-unavailable", "2"},
+		{"deploy", id, "--env", id}, {"rollback", id, "--env", id, "--to", id},
+		{"deployment", "list", "--state", "failed"}, {"deployment", "get", id}, {"deployment", "cancel", id},
+		{"instance", "list", "--agent", id}, {"instance", "get", id}, {"instance", "start", id},
+		{"instance", "stop", id}, {"instance", "restart", id},
+		{"agent", "list", "--revoked"}, {"agent", "get", id}, {"agent", "update", id, "--cordon"},
+		{"agent", "revoke", id},
+		{"enrolment", "list"}, {"enrolment", "create", "--lifetime-minutes", "5"}, {"enrolment", "revoke", id},
+		{"operation", "list", "--deployment", id, "--state", "queued"}, {"operation", "get", id},
+		{"capacity"}, {"audit", "list", "--action", "grant.created"},
+	}
+
+	for _, format := range []string{"table", "json", "yaml", "name"} {
+		for _, arguments := range commands {
+			run.input = "{\"operations\":[{\"op\":\"remove\",\"path\":[\"a\"]}]}\n"
+
+			result := run.exec(append(arguments, "-o", format)...)
+
+			if result.code != 0 {
+				test.Errorf("%v (%s) exited %d: %s", arguments, format, result.code, result.errors)
+			}
+		}
+	}
+
+	for _, arguments := range [][]string{{"secret", "create", "db", "--scope", id}, {"secret", "add-version", id}} {
+		run.input = "value\n"
+
+		if result := run.exec(arguments...); result.code != 0 {
+			test.Errorf("%v exited %d: %s", arguments, result.code, result.errors)
+		}
+	}
+}
+
+func scope(id, path, slug string) map[string]any {
+	return map[string]any{
+		"id": id, "kind": "application", "slug": slug, "name": slug, "path": path,
+		"createdAt": "2026-12-31T00:00:00Z",
+	}
+}
+
+func TestListingFollowsCursorsAndShapesOutput(test *testing.T) {
+	stub := newFake(test, func(received call) reply {
+		if strings.Contains(received.query, "cursor=next") {
+			return reply{body: map[string]any{"items": []any{scope(otherID, "b/lobby", "lobby")}}}
+		}
+
+		return reply{body: map[string]any{"items": []any{scope(firstID, "a/lobby", "lobby")}, "nextCursor": "next"}}
+	})
+
+	run := stub.session(test)
+
+	var listing struct {
+		Items  []map[string]any `json:"items"`
+		Cursor string           `json:"nextCursor"`
+	}
+
+	result := run.exec("scope", "list", "-o", "json")
+
+	if json.Unmarshal([]byte(result.output), &listing) != nil || len(listing.Items) != 2 || listing.Cursor != "" {
+		test.Fatalf("complete listing: %s %s", result.output, result.errors)
+	}
+
+	if result := run.exec("scope", "list", "-o", "name"); result.output != "a/lobby\nb/lobby\n" {
+		test.Fatalf("names: %q", result.output)
+	}
+
+	if result := run.exec("scope", "list", "-o", "yaml"); !strings.Contains(result.output, "  path: a/lobby\n") {
+		test.Fatalf("yaml: %q", result.output)
+	}
+
+	if result := run.exec("scope", "list"); !strings.HasPrefix(result.output, "PATH ") {
+		test.Fatalf("table: %q", result.output)
+	}
+}
+
+func TestLimitStopsPaging(test *testing.T) {
+	stub := newFake(test, func(call) reply {
+		return reply{body: map[string]any{"items": []any{scope(firstID, "a", "a")}, "nextCursor": "next"}}
+	})
+
+	result := stub.session(test).exec("application", "list", "-o", "json")
+
+	if result.code != 1 || !strings.Contains(result.errors, "repeated a page cursor") {
+		test.Fatalf("a repeating cursor must end the listing: %d %s", result.code, result.errors)
+	}
+
+	stub = newFake(test, func(received call) reply {
+		if !strings.HasPrefix(received.query, "limit=1&") {
+			test.Errorf("page size: %s", received.query)
+		}
+
+		return reply{body: map[string]any{
+			"items": []any{map[string]any{
+				"id": firstID, "slug": "a", "name": "A", "createdAt": "2026-12-31T00:00:00Z",
+			}},
+			"nextCursor": "next",
+		}}
+	})
+
+	result = stub.session(test).exec("environment", "list", "-o", "json", "--limit", "1")
+
+	if result.code != 0 || !strings.Contains(result.output, `"nextCursor": "next"`) || len(stub.recorded()) != 1 {
+		test.Errorf("limit: %d %s %s", result.code, result.output, result.errors)
+	}
+}
+
+func TestScopePathsResolve(test *testing.T) {
+	var target string
+
+	stub := newFake(test, func(received call) reply {
+		if strings.HasSuffix(received.path, "/scopes") {
+			return reply{body: map[string]any{"items": []any{
+				scope(firstID, "a/lobby", "lobby"), scope(otherID, "b/lobby", "lobby"),
+				scope(spaceID, "b/game", "game"),
+			}}}
+		}
+
+		target = received.path
+
+		return reply{body: scope(firstID, "a/lobby", "lobby")}
+	})
+
+	run := stub.session(test)
+
+	for reference, id := range map[string]string{"b/lobby": otherID, "/a/lobby/": firstID, "game": spaceID} {
+		if result := run.exec("scope", "get", reference); result.code != 0 || !strings.HasSuffix(target, id) {
+			test.Errorf("%s resolved to %s: %s", reference, target, result.errors)
+		}
+	}
+
+	result := run.exec("scope", "get", "lobby")
+
+	if result.code != 2 || !strings.Contains(result.errors, firstID) || !strings.Contains(result.errors, otherID) {
+		test.Errorf("ambiguous slug: %d %s", result.code, result.errors)
+	}
+
+	if result := run.exec("scope", "get", "c/lobby"); result.code != 5 {
+		test.Errorf("missing path: %d %s", result.code, result.errors)
+	}
+}
+
+func TestExitCodes(test *testing.T) {
+	for status, code := range map[int]int{400: 2, 401: 3, 403: 4, 404: 5, 409: 6, 422: 2, 500: 9, 503: 9} {
+		stub := newFake(test, func(call) reply { return refusal(status, "some_code", "No.") })
+
+		result := stub.session(test).exec("me", "-o", "json")
+
+		var envelope struct {
+			Error struct{ Code, Message, RequestID string }
+		}
+
+		if result.code != code || result.output != "" {
+			test.Errorf("status %d exited %d with %q", status, result.code, result.output)
+		}
+
+		if json.Unmarshal([]byte(result.errors), &envelope) != nil || envelope.Error.Code != "some_code" {
+			test.Errorf("status %d error: %s", status, result.errors)
+		}
+	}
+
+	stub := newFake(test, automatic)
+
+	run := stub.session(test)
+
+	for _, arguments := range [][]string{
+		{"bogus"}, {"scope", "bogus"}, {"me", "extra"}, {"me", "--bogus"}, {"me", "-o", "xml"},
+		{"revision", "get", "zero"}, {"deploy"},
+	} {
+		if result := run.exec(arguments...); result.code != 2 {
+			test.Errorf("%v exited %d: %s", arguments, result.code, result.errors)
+		}
+	}
+
+	stub.server.Close()
+
+	if result := run.exec("me"); result.code != 9 {
+		test.Errorf("unreachable server exited %d: %s", result.code, result.errors)
+	}
+}
+
+func TestSecretsStayOutOfDiagnostics(test *testing.T) {
+	const value = "hunter2-\"quoted\"-value"
+
+	stub := newFake(test, func(received call) reply {
+		return refusal(http.StatusUnprocessableEntity, "validation_failed", "Bad value "+value+" from "+token)
+	})
+
+	run := stub.session(test)
+
+	for _, format := range []string{"table", "json"} {
+		run.input = value + "\n"
+
+		result := run.exec("secret", "create", "db", "--scope", firstID, "-v", "-o", format)
+
+		both := result.output + result.errors
+
+		if result.code != 2 || strings.Contains(both, "hunter2") || strings.Contains(both, token) {
+			test.Errorf("%s leaked or misreported: %d %s", format, result.code, both)
+		}
+	}
+
+	var sent struct{ Value string }
+
+	if json.Unmarshal([]byte(stub.recorded()[0].body), &sent) != nil || sent.Value != value {
+		test.Errorf("value changed in transit: %q", sent.Value)
+	}
+
+	for _, arguments := range [][]string{
+		{"secret", "create", "db", value}, {"secret", "add-version", "db", value}, {"login", value},
+		{"secret", value}, {value}, {"me", "--token=" + value},
+	} {
+		if result := run.exec(arguments...); result.code != 2 || strings.Contains(result.errors, "hunter2") {
+			test.Errorf("argument echoed or accepted: %d %s", result.code, result.errors)
+		}
+	}
+}
+
+func TestCredentialsNeedSafeTransport(test *testing.T) {
+	run := &session{environment: map[string]string{
+		"RUNTIME_SERVER": "http://runtime.invalid", "RUNTIME_TOKEN": token,
+		"RUNTIME_CONFIG": test.TempDir() + "/config.json",
+	}}
+
+	if result := run.exec("me"); result.code != 2 || !strings.Contains(result.errors, "plain HTTP") {
+		test.Errorf("plain HTTP: %d %s", result.code, result.errors)
+	}
+
+	if result := run.exec("me", "--allow-insecure-http"); result.code != 9 {
+		test.Errorf("allowed plain HTTP: %d %s", result.code, result.errors)
+	}
+
+	run.environment["RUNTIME_SERVER"] = "https://ada:pass-word@runtime.invalid"
+
+	if result := run.exec("me"); result.code != 2 || strings.Contains(result.errors, "pass-word") {
+		test.Errorf("userinfo: %d %s", result.code, result.errors)
+	}
+}
+
+func TestContextsKeepCredentialsPrivate(test *testing.T) {
+	stub := newFake(test, automatic)
+
+	other := newFake(test, automatic)
+
+	path := test.TempDir() + "/nested/config.json"
+
+	run := &session{environment: map[string]string{"RUNTIME_CONFIG": path}, input: token + "\n"}
+
+	if result := run.exec("context", "add", "main", "--server", stub.server.URL, "-w", spaceID); result.code != 0 {
+		test.Fatal(result.errors)
+	}
+
+	result := run.exec("context", "list", "-o", "json")
+
+	if strings.Contains(result.output, token) || !strings.Contains(result.output, `"authenticated": true`) {
+		test.Fatalf("listing: %s", result.output)
+	}
+
+	content, err := os.ReadFile(path)
+
+	if err != nil || !strings.Contains(string(content), token) {
+		test.Fatalf("credential not stored: %v", err)
+	}
+
+	run.input = ""
+
+	if result := run.exec("me"); result.code != 0 {
+		test.Fatal(result.errors)
+	}
+
+	if got := stub.recorded()[0].header.Get("Authorization"); got != "Bearer "+token {
+		test.Errorf("authorisation: %q", got)
+	}
+
+	run.exec("me", "--server", other.server.URL)
+
+	if got := other.recorded()[0].header.Get("Authorization"); got != "" {
+		test.Errorf("stored credential sent to another server: %q", got)
+	}
+
+	if result := run.exec("context", "remove", "main"); result.code != 0 {
+		test.Fatal(result.errors)
+	}
+
+	if content, _ := os.ReadFile(path); strings.Contains(string(content), token) {
+		test.Error("credential survived removal")
+	}
+}
+
+func TestSessionLoginAndLogout(test *testing.T) {
+	stub := newFake(test, func(received call) reply {
+		if received.method == http.MethodPost {
+			answer := automatic(received)
+
+			answer.headers = map[string]string{"Set-Cookie": "runtime_session=cookie-value; Path=/; HttpOnly"}
+
+			return answer
+		}
+
+		return automatic(received)
+	})
+
+	run := stub.session(test)
+
+	delete(run.environment, "RUNTIME_TOKEN")
+
+	run.input = "correct horse battery\n"
+
+	result := run.exec("login", "--email", "ada@example.com")
+
+	if result.code != 0 || strings.Contains(result.output+result.errors, "cookie-value") {
+		test.Fatalf("login: %d %s", result.code, result.errors)
+	}
+
+	if result := run.exec("logout"); result.code != 0 {
+		test.Fatal(result.errors)
+	}
+
+	last := stub.recorded()[1]
+
+	if last.header.Get("Cookie") != "runtime_session=cookie-value" || last.header.Get("Origin") != stub.server.URL {
+		test.Errorf("session request headers: %v", last.header)
+	}
+}
+
+func TestRetriesOnlyRepeatableRequests(test *testing.T) {
+	failures := 2
+
+	stub := newFake(test, func(received call) reply {
+		if failures > 0 {
+			failures--
+
+			return refusal(http.StatusServiceUnavailable, "unavailable", "Later.")
+		}
+
+		return automatic(received)
+	})
+
+	run := stub.session(test)
+
+	if result := run.exec("instance", "restart", firstID); result.code != 0 {
+		test.Fatal(result.errors)
+	}
+
+	calls := stub.recorded()
+
+	key := calls[0].header.Get("Idempotency-Key")
+
+	if len(calls) != 3 || key == "" || calls[2].header.Get("Idempotency-Key") != key || calls[2].body != calls[0].body {
+		test.Fatalf("idempotent retry: %d calls", len(calls))
+	}
+
+	for _, arguments := range [][]string{
+		{"draft", "create", "Once"}, {"token", "revoke", firstID},
+	} {
+		stub.calls, failures = nil, 1
+
+		if result := run.exec(arguments...); result.code != 9 || len(stub.recorded()) != 1 {
+			test.Errorf("%v was repeated: %d calls, exit %d", arguments, len(stub.recorded()), result.code)
+		}
+	}
+
+	stub.calls, failures = nil, 100
+
+	if result := run.exec("me"); result.code != 9 || len(stub.recorded()) != 4 {
+		test.Errorf("retries are not bounded: %d calls", len(stub.recorded()))
+	}
+}
+
+func deployment(state string) map[string]any {
+	return map[string]any{
+		"id": firstID, "applicationId": firstID, "environmentId": firstID, "releaseId": otherID, "state": state,
+		"cancelling": false, "createdAt": "2026-12-31T00:00:00Z",
+		"author":   map[string]any{"kind": "user", "name": "Ada"},
+		"progress": map[string]any{"total": 2, "succeeded": 1, "failed": 0},
+	}
+}
+
+func TestDeployWaits(test *testing.T) {
+	for state, code := range map[string]int{"succeeded": 0, "failed": 7, "cancelled": 7, "running": 8} {
+		polls := 0
+
+		stub := newFake(test, func(received call) reply {
+			switch {
+			case strings.HasSuffix(received.path, "/releases"):
+				return automatic(received)
+			case received.method == http.MethodPost:
+				return reply{status: http.StatusCreated, body: deployment("pending")}
+			}
+
+			if polls++; polls < 3 {
+				return reply{body: deployment("running")}
+			}
+
+			return reply{body: deployment(state)}
+		})
+
+		result := stub.session(test).exec(
+			"deploy", firstID, "--env", firstID, "--wait", "--timeout", "2s", "-o", "name")
+
+		if result.code != code {
+			test.Errorf("%s exited %d: %s", state, result.code, result.errors)
+		}
+
+		if state != "running" && result.output != firstID+"\n" {
+			test.Errorf("%s output: %q", state, result.output)
+		}
+
+		calls := stub.recorded()
+
+		if calls[0].header.Get("Idempotency-Key") == calls[1].header.Get("Idempotency-Key") {
+			test.Error("release and deployment share an idempotency key")
+		}
+	}
+}
+
+func TestInterruptEndsWait(test *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+
+	stub := newFake(test, func(call) reply {
+		time.AfterFunc(20*time.Millisecond, cancel)
+
+		return reply{body: deployment("running")}
+	})
+
+	if result := stub.session(test).within(ctx, "deployment", "watch", firstID); result.code != 130 {
+		test.Errorf("interrupt exited %d: %s", result.code, result.errors)
+	}
+}
+
+func TestRollbackPicksEarlierRelease(test *testing.T) {
+	var released string
+
+	stub := newFake(test, func(received call) reply {
+		switch {
+		case strings.Contains(received.path, "/targets/"):
+			answer := automatic(received)
+
+			answer.body.(map[string]any)["activeReleaseId"] = otherID
+
+			return answer
+		case received.method == http.MethodPost:
+			released = received.body
+
+			return reply{status: http.StatusCreated, body: deployment("pending")}
+		}
+
+		earlier := deployment("succeeded")
+
+		earlier["releaseId"] = spaceID
+
+		return reply{body: map[string]any{"items": []any{deployment("succeeded"), earlier}}}
+	})
+
+	result := stub.session(test).exec("rollback", firstID, "--env", firstID)
+
+	if result.code != 0 || !strings.Contains(released, spaceID) {
+		test.Errorf("rollback: %d %s %s", result.code, released, result.errors)
+	}
+}
+
+func TestApplyDiscardsBlockedDraft(test *testing.T) {
+	var blocked bool
+
+	stub := newFake(test, func(received call) reply {
+		if strings.HasSuffix(received.path, "/preview") {
+			return reply{body: map[string]any{
+				"items": []any{}, "conflicts": []any{},
+				"violations": []any{map[string]any{
+					"code": "mandatory_override", "message": "No.", "introduced": blocked,
+				}},
+			}}
+		}
+
+		return automatic(received)
+	})
+
+	run := stub.session(test)
+
+	for _, expected := range []struct {
+		blocked bool
+		code    int
+		last    string
+	}{{true, 6, http.MethodDelete}, {false, 0, http.MethodPost}} {
+		blocked, run.input, stub.calls = expected.blocked, "max: 50\n", nil
+
+		result := run.exec("apply", firstID, "config.yml", "-f", "-", "-o", "name")
+
+		calls := stub.recorded()
+
+		if result.code != expected.code || calls[len(calls)-1].method != expected.last {
+			test.Errorf("blocked=%v: %d %s", expected.blocked, result.code, result.errors)
+		}
+	}
+
+	blocked, run.input, stub.calls = false, "max: 50\n", nil
+
+	result := run.exec("apply", firstID, "config.yml", "-f", "-", "--dry-run", "-o", "json")
+
+	calls := stub.recorded()
+
+	if result.code != 0 || calls[len(calls)-1].method != http.MethodDelete || !json.Valid([]byte(result.output)) {
+		test.Errorf("dry run: %d %s", result.code, result.errors)
+	}
+}
+
+func TestEventsStream(test *testing.T) {
+	stub := newFake(test, func(call) reply {
+		return reply{
+			headers: map[string]string{"Content-Type": "text/event-stream"},
+			raw:     "id: 1\nevent: stream.ready\ndata: {\"id\":\"1\",\"type\":\"stream.ready\"}\n\n",
+		}
+	})
+
+	result := stub.session(test).exec("events", "-o", "json")
+
+	if result.code != 9 || !strings.Contains(result.output, `"type":"stream.ready"`) {
+		test.Errorf("events: %d %q %s", result.code, result.output, result.errors)
+	}
+}

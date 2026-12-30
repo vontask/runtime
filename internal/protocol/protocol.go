@@ -172,7 +172,11 @@ type Claim struct {
 	WaitSeconds int `json:"waitSeconds"`
 }
 
+// Operation authorises one attempt by one agent. It is valid only for the lease.
 type Operation struct {
+	// AgentID is the only agent that may act on it.
+	AgentID string `json:"agentId"`
+
 	ID string `json:"id"`
 
 	// Attempt is the fencing token required on every renewal and result.
