@@ -36,6 +36,8 @@ const (
 	PathOperations = "/agent/v1/operations"
 
 	PathBlobs = "/agent/v1/blobs"
+
+	PathEvidence = "/agent/v1/evidence"
 )
 
 // Kind names the work an operation performs.
@@ -239,4 +241,74 @@ type Result struct {
 
 	// Instance is the state observed after the operation, when known.
 	Instance *Instance `json:"instance,omitempty"`
+}
+
+// Batch delivers journalled events in sequence order.
+type Batch struct {
+	// Journal identifies one uninterrupted sequence. A new value from a known agent means events may be lost.
+	Journal string `json:"journal"`
+
+	Records []Record `json:"records"`
+
+	// Lost describes events that could not be journalled. It is repeated until acknowledged.
+	Lost *Loss `json:"lost,omitempty"`
+}
+
+// Record is one audit event observed by an agent. It never contains secret values, file content, or provider error text.
+type Record struct {
+	ID string `json:"id"`
+
+	Sequence int64 `json:"sequence"`
+
+	// Previous is the hash of the record before it in the journal, or empty for the first.
+	Previous string `json:"previous,omitempty"`
+
+	// Hash covers every other field in this record.
+	Hash string `json:"hash"`
+
+	Action string `json:"action"`
+
+	// Phase is announced before an action begins, ended after it, or observed for something the agent did not do.
+	Phase string `json:"phase"`
+
+	Outcome Status `json:"outcome,omitempty"`
+
+	Code string `json:"code,omitempty"`
+
+	InstanceID string `json:"instanceId,omitempty"`
+
+	OperationID string `json:"operationId,omitempty"`
+
+	Attempt int `json:"attempt,omitempty"`
+
+	ReleaseID string `json:"releaseId,omitempty"`
+
+	// Paths names affected managed files, up to a fixed limit.
+	Paths []string `json:"paths,omitempty"`
+
+	// Count is how many identical observations the record represents.
+	Count int `json:"count"`
+
+	// Connected is whether the control plane was reachable when the event was journalled.
+	Connected bool `json:"connected"`
+
+	// At is the agent's clock. It is reported and never used to order records or decide authority.
+	At time.Time `json:"at"`
+}
+
+// Loss counts events that exhausted the journal, by action.
+type Loss struct {
+	Counts map[string]int64 `json:"counts"`
+
+	First time.Time `json:"first"`
+
+	Last time.Time `json:"last"`
+}
+
+// Receipt names the highest contiguous sequence committed to the audit log.
+type Receipt struct {
+	Sequence int64 `json:"sequence"`
+
+	// Lost confirms that the batch's loss summary was committed and may be cleared.
+	Lost bool `json:"lost,omitempty"`
 }

@@ -5,7 +5,7 @@ reference implementation. Each item is a requirement, not a statement that it ex
 commit hashes refer to the reference repository.
 
 **preserve** keeps the behaviour, **improve** keeps its purpose with a better mechanism, and **drop** removes it for the
-stated reason. Cite items by ID. An ID is never reused.
+stated reason. **introduce** adds a requirement the reference never had. Cite items by ID. An ID is never reused.
 
 ## Annotated Contents
 
@@ -30,6 +30,8 @@ stated reason. Cite items by ID. An ID is never reused.
   from observation.
 - [Failure Isolation And Reporting](#failure-isolation-and-reporting) - **Mandatory:** Keeping one fault small and
   visible.
+- [Disconnection And Governance](#disconnection-and-governance) - **Mandatory:** Authority, policy, and evidence while
+  contact is lost.
 
 ## Resolution
 
@@ -1079,3 +1081,144 @@ once.
 
 **Evidence:** `tests/test_hot_publication.py::test_failed_tooling_update_is_a_health_condition`,
 `+docs/hot-sync/deployment.md`
+
+## Disconnection And Governance
+
+These items come from the governance contracts. The reference implementation has no approvals or audit log to provide
+evidence, so each cites the section that owns the behaviour in `disconnected-operation.md`.
+
+### RC-GOV-01
+
+**Disposition:** introduce. An agent downloading a large release loses contact, then promotes it hours after the
+deployment was cancelled.
+
+**Required:** A promotion or process change may not begin after the lease expires on the agent's own monotonic clock.
+
+**Contract:** [Held operations](disconnected-operation.md#held-operations)
+
+### RC-GOV-02
+
+**Disposition:** introduce. Contact is lost while files are being promoted. Stopping halfway would leave the application
+down.
+
+**Required:** Work that has begun completes or rolls back offline, and its outcome is delivered as evidence even if
+another attempt was issued.
+
+**Contract:** [Held operations](disconnected-operation.md#held-operations)
+
+### RC-GOV-03
+
+**Disposition:** introduce. A machine restarts during an outage and its applications wait for a control plane that
+cannot answer.
+
+**Required:** Instances that should be running start on their active release without contact, after any interrupted
+promotion is recovered.
+
+**Contract:** [Continuing and authorising](disconnected-operation.md#continuing-and-authorising)
+
+### RC-GOV-04
+
+**Disposition:** introduce. A database fault makes policy look empty, so a protected change is published without
+approval.
+
+**Required:** Unreadable policy or approval state refuses the change with `policy_unavailable` and is distinct from
+having no policy.
+
+**Contract:** [Control-plane outages](disconnected-operation.md#control-plane-outages)
+
+### RC-GOV-05
+
+**Disposition:** introduce. An old or altered policy file is placed on an agent to restore a permissive setting.
+
+**Required:** Refuse a bundle with a lower version, another agent's identity, or an invalid signature, keep the previous
+one, and record the refusal.
+
+**Contract:** [Retained policy](disconnected-operation.md#retained-policy)
+
+### RC-GOV-06
+
+**Disposition:** introduce. Policy ages past its freshness limit and the agent falls back to permissive defaults.
+
+**Required:** Mandatory restoration continues when policy is stale. Behaviour that is not mandatory becomes observation
+only.
+
+**Contract:** [Retained policy](disconnected-operation.md#retained-policy)
+
+### RC-GOV-07
+
+**Disposition:** introduce. A live edit made offline under a direct policy is published after that policy was tightened.
+
+**Required:** Evaluate queued observations against the policy and revision current at reconnection, never the ones in
+force at capture.
+
+**Contract:** [Reconnection](disconnected-operation.md#reconnection)
+
+### RC-GOV-08
+
+**Disposition:** introduce. A deployment operation waits for an offline agent while its approval is invalidated, then
+runs on reconnection.
+
+**Required:** Check the deployment gate again when the operation is claimed, and hold the deployment if it no longer
+passes.
+
+**Contract:** [Reconnection](disconnected-operation.md#reconnection)
+
+### RC-GOV-09
+
+**Disposition:** introduce. A tolerance limit is extended by restarting the agent or moving the machine's clock back.
+
+**Required:** Accumulate elapsed time across restarts and ignore backward clock changes.
+
+**Contract:** [Live changes while offline](disconnected-operation.md#live-changes-while-offline)
+
+### RC-GOV-10
+
+**Disposition:** introduce. An agent stops between acting and recording the action, leaving no trace.
+
+**Required:** Flush an announcement before acting and an outcome afterwards. An announcement without an outcome is
+reported as interrupted.
+
+**Contract:** [Evidence journal](disconnected-operation.md#evidence-journal)
+
+### RC-GOV-11
+
+**Disposition:** introduce. A lost acknowledgement makes an agent send the same audit events twice.
+
+**Required:** Identify events by journal and sequence, record each once, and acknowledge a matching repeat.
+
+**Contract:** [Evidence journal](disconnected-operation.md#evidence-journal)
+
+### RC-GOV-12
+
+**Disposition:** introduce. A journal is edited, truncated, or replaced while the agent is offline.
+
+**Required:** Report a changed repeat as an integrity failure, a missing sequence as a gap, and a new journal as
+possible loss.
+
+**Contract:** [Evidence journal](disconnected-operation.md#evidence-journal)
+
+### RC-GOV-13
+
+**Disposition:** introduce. A long outage fills the audit journal, and old events are overwritten or the application is
+stopped.
+
+**Required:** Stop claiming governed work, keep the oldest events, spend the reserve only on work already begun and
+mandatory restoration, count what is lost, and keep applications running.
+
+**Contract:** [Exhaustion](disconnected-operation.md#exhaustion)
+
+### RC-GOV-14
+
+**Disposition:** introduce. The control plane restarts and reissues every lease that expired while it was down.
+
+**Required:** Wait one lease duration after becoming ready before reissuing expired leases.
+
+**Contract:** [Control-plane outages](disconnected-operation.md#control-plane-outages)
+
+### RC-GOV-15
+
+**Disposition:** introduce. A revoked agent reconnects with work, evidence, and observations from its offline period.
+
+**Required:** Refuse all of its requests, leave its applications running, and record the last evidence received from it.
+
+**Contract:** [Reconnection](disconnected-operation.md#reconnection)

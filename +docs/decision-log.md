@@ -45,10 +45,20 @@ publication. Binding only to the draft would miss an ancestor change that alters
 **Audit sealing after commit.** Extending a hash chain inside each change would serialise a workspace's operations
 and invite deadlocks. The cost is a short unsealed interval.
 
-**Governance is opt-in and never restricted by edition.** An installation without policies behaves as if the feature did not exist.
+**Governance is opt-in and never restricted by edition.** An installation without policies behaves as if the feature did
+not exist.
+
+**A lease authorises beginning, not only reporting.** Letting a disconnected agent start a promotion once a slow
+download ends would apply a deployment that may have been cancelled since. The cost is a repeated attempt after an
+outage.
+
+**Applications outlive their evidence.** A full audit journal stops governed work, not the application. Stopping
+applications would turn a logging fault into an outage.
 
 ## Open questions
 
+- Whether some organisations need a policy that stops an application when its evidence can no longer be kept.
+- How an operator recovers the journal of a revoked or lost agent, and how that evidence is labelled.
 - How a rendered tree records substitution positions so Loop can restore `${name}` without searching for secret values.
 - How a file entry refers to content in asset storage. Migrating applications with managed binaries depends on this.
 - Which thresholds suspend Loop publication after a large disappearance of managed files.

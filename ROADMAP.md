@@ -12,8 +12,8 @@ software. This roadmap contains no release dates.
 | `[ ]` | **Partial** | Some behaviour works. The entry says what is missing |
 | `[ ]` | *(no label)* | Planned |
 
-Interfaces, scaffolding, placeholder endpoints, and code that only compiles count as planned. A milestone is complete when
-every deliverable is verified and every completion criterion holds.
+Interfaces, scaffolding, placeholder endpoints, and code that only compiles count as planned. A milestone is complete
+when every deliverable is verified and every completion criterion holds.
 
 ## Maintaining this file
 
@@ -72,8 +72,8 @@ tasks, and CI runs every suite on `main`.
 - [ ] Single sign-on through OpenID Connect
 - [ ] Rate limits for authentication and expensive requests
 
-**Complete when** tests exercise every public endpoint as another workspace's member, an out-of-scope member, and a revoked
-principal, and none of them can read or change protected data.
+**Complete when** tests exercise every public endpoint as another workspace's member, an out-of-scope member, and a
+revoked principal, and none of them can read or change protected data.
 
 ## 3. Core application management
 
@@ -85,8 +85,8 @@ principal, and none of them can read or change protected data.
 - [ ] Configurable promotion paths between environments, including branches
 - [ ] Reusable application templates
 
-**Complete when** a workspace with hundreds of applications can be created, reorganised, and operated without losing history
-or changing permissions unexpectedly.
+**Complete when** a workspace with hundreds of applications can be created, reorganised, and operated without losing
+history or changing permissions unexpectedly.
 
 ## 4. Versioned storage and inheritance
 
@@ -114,8 +114,8 @@ or changing permissions unexpectedly.
 - [ ] Master key rotation without downtime
 - [ ] External secret stores
 
-**Complete when** property and fuzz tests hold for every format, and a scan of logs, errors, events, audit records, and API
-responses from the full test suite finds no secret values.
+**Complete when** property and fuzz tests hold for every format, and a scan of logs, errors, events, audit records, and
+API responses from the full test suite finds no secret values.
 
 ## 6. Agents and deployment integrity
 
@@ -128,8 +128,8 @@ responses from the full test suite finds no secret values.
 - [ ] Disconnected agents, stale state, and protocol mismatch reported distinctly
 - [ ] Signed agent updates with an independent recovery path
 
-**Complete when** injected failures at every promotion step and control-plane, agent, and network interruptions during each
-operation end in a complete release with unmanaged files unchanged.
+**Complete when** injected failures at every promotion step and control-plane, agent, and network interruptions during
+each operation end in a complete release with unmanaged files unchanged.
 
 ## 7. Dashboard, CLI, and MCP
 
@@ -143,8 +143,8 @@ operation end in a complete release with unmanaged files unchanged.
 - [ ] MCP server using the caller's own Runtime permissions
 - [ ] Accessibility audit against WCAG 2.2 AA
 
-**Complete when** an operator can perform every implemented workflow in the dashboard and an automation can perform it with
-the CLI, without either using an undocumented endpoint.
+**Complete when** an operator can perform every implemented workflow in the dashboard and an automation can perform it
+with the CLI, without either using an undocumented endpoint.
 
 ## 8. Change governance and auditing
 
@@ -153,6 +153,9 @@ the CLI, without either using an undocumented endpoint.
 - [ ] Hash-chained audit sealing, signed checkpoints, and verification
 - [ ] Filtered audit history, export, and an auditor role
 - [ ] Configurable audit retention with a verifiable remainder
+- [ ] Durable agent evidence journal with deduplication, gap detection, and bounded exhaustion
+- [ ] Signed policy bundles retained by agents, with freshness limits
+- [ ] Expired leases and withdrawn approvals prevent new work after a disconnection
 - [ ] Delivery to external logging, SIEM, and independently controlled storage
 - [ ] Inherited, versioned policies with mandatory floors
 - [ ] Change proposals with diffs, impact, reasons, and ticket references
@@ -165,7 +168,8 @@ the CLI, without either using an undocumented endpoint.
 
 **Complete when** tests prove that no origin can bypass policy, authors cannot approve their own changes through any
 credential, stale approvals never publish, concurrent proposals cannot combine into an unreviewed result, tampering is
-detected, and a workspace without policies needs no additional steps.
+detected, an outage never permits a new governed action or loses evidence silently, and a workspace without policies
+needs no additional steps.
 
 ## 9. Asset management
 
@@ -176,8 +180,8 @@ detected, and a workspace without policies needs no additional steps.
 - [ ] Integrity verification and bounded agent caches
 - [ ] Reachability-based garbage collection with a grace period
 
-**Complete when** a multi-gigabyte release deploys without passing through the control plane, and collection under concurrent
-publication never removes a reachable object.
+**Complete when** a multi-gigabyte release deploys without passing through the control plane, and collection under
+concurrent publication never removes a reachable object.
 
 ## 10. Providers and provisioning
 
@@ -193,8 +197,8 @@ publication never removes a reachable object.
 - [ ] Kubernetes through its own controllers
 - [ ] Pelican
 
-**Complete when** Pterodactyl and Docker pass the same provider contract suite, repeated provisioning never duplicates an
-instance, and unsupported capabilities are refused before work begins.
+**Complete when** Pterodactyl and Docker pass the same provider contract suite, repeated provisioning never duplicates
+an instance, and unsupported capabilities are refused before work begins.
 
 ## 11. Rolling deployments and hooks
 
@@ -206,8 +210,8 @@ instance, and unsupported capabilities are refused before work begins.
 - [ ] Agent command, provider console, and HTTP hook adapters
 - [ ] Hook permissions, timeouts, cancellation, and recorded results
 
-**Complete when** a multi-instance application that supports draining can be updated without refusing work, and a release that
-never becomes ready stops within its configured limits.
+**Complete when** a multi-instance application that supports draining can be updated without refusing work, and a
+release that never becomes ready stops within its configured limits.
 
 ## 12. Telemetry and external automation
 
@@ -221,8 +225,8 @@ never becomes ready stops within its configured limits.
 - [ ] API compatibility policy and generated SDKs
 - [ ] Reference external provisioner
 
-**Complete when** the reference provisioner can detect unmet demand, enrol a machine, and see the pending instance placed
-using only public interfaces.
+**Complete when** the reference provisioner can detect unmet demand, enrol a machine, and see the pending instance
+placed using only public interfaces.
 
 ## 13. Loop and discovery
 
@@ -237,8 +241,8 @@ using only public interfaces.
 - [ ] Discovery of unmanaged files with metadata, limits, and sensitive-file detection
 - [ ] Reviewed adoption of discovered files
 
-**Complete when** every Loop and discovery entry in the regression catalogue is covered by a deterministic test or recorded as
-intentionally different, and simulated concurrent edits converge without publishing a secret.
+**Complete when** every Loop and discovery entry in the regression catalogue is covered by a deterministic test or
+recorded as intentionally different, and simulated concurrent edits converge without publishing a secret.
 
 ## 14. Oceanias migration and dogfooding
 
@@ -250,8 +254,8 @@ intentionally different, and simulated concurrent edits converge without publish
 - [ ] Runtime deploys Oceanias game servers through Pterodactyl
 - [ ] Runtime updates its own components with an independent recovery path
 
-**Complete when** the selected production workloads have run on Runtime through deployment, rollback, machine failure, and
-Loop use, and the reference implementation is no longer needed for them.
+**Complete when** the selected production workloads have run on Runtime through deployment, rollback, machine failure,
+and Loop use, and the reference implementation is no longer needed for them.
 
 ## 15. Release readiness
 

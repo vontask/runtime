@@ -77,8 +77,9 @@ Creating a revision or a deployment passes the policy gate in `change-governance
 
 ## Failure behaviour
 
-- **Control plane unavailable.** Applications keep running. The agent finishes the operation it holds, retains
-  the result on disk, and delivers it after reconnecting. It starts no new work.
+- **Control plane unavailable.** Applications keep running. The agent finishes work that has begun to
+  change an instance, retains the result on disk, and delivers it after reconnecting. It begins no new work. See
+  `disconnected-operation.md`.
 - **Agent unavailable.** Its instances become `unknown` after the report deadline. They are never assumed stopped, and
   their capacity stays reserved, because the applications may still be running.
 - **Agent restarted.** It recovers an interrupted promotion from the journal before claiming work.

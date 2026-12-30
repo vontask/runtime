@@ -25,14 +25,15 @@ the application's user.
 
 ## Preparation
 
-1. Download each referenced object to a temporary file, verify its SHA-256 digest and size, and rename it into the cache.
+1. Download each referenced object to a temporary file, verify its SHA-256 digest and size, and rename it into the
+   cache.
 2. Write the complete tree into a new staging directory and substitute variables.
 3. Record the digest, size, and mode of every rendered file in a tree manifest.
 4. Flush the tree to disk and write a `READY` marker containing the manifest digest.
 
 A tree without a valid `READY` marker is never promoted and is deleted on recovery. A tree is reused only when its
-release, variable inputs, and renderer version match and all of its files still match the manifest. Timestamps are never evidence that a
-file is unchanged.
+release, variable inputs, and renderer version match and all of its files still match the manifest. Timestamps are never
+evidence that a file is unchanged.
 
 ## Promotion
 

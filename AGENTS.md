@@ -51,6 +51,7 @@ you are changing.
 - [`+docs/agent-protocol.md`](+docs/agent-protocol.md): agent requests, leases, reports, and providers.
 - [`+docs/change-governance.md`](+docs/change-governance.md): policies, proposals, approvals, and live drift.
 - [`+docs/audit-log.md`](+docs/audit-log.md): coverage, attribution, integrity, and failure behaviour.
+- [`+docs/disconnected-operation.md`](+docs/disconnected-operation.md): retained policy, offline limits, evidence, and reconnection.
 - [`+docs/decision-log.md`](+docs/decision-log.md): settled decisions and open questions.
 - [`+docs/regression-catalogue.md`](+docs/regression-catalogue.md): failures from the reference implementation that must not return.
 - [`+docs/migration-considerations.md`](+docs/migration-considerations.md): mapping from the reference implementation.

@@ -52,11 +52,11 @@ A draft records the workspace revision it began from. Publishing takes the works
 draft with `conflict` if any entry it touches changed after that base, and then writes all of its changes under the next
 revision number. Changes to entries the draft did not touch never conflict.
 
-Publication also resolves every affected application and environment. It rejects a draft that introduces a violation, but
-allows one that leaves an existing violation in place so that unrelated work is not blocked.
+Publication also resolves every affected application and environment. It rejects a draft that introduces a violation,
+but allows one that leaves an existing violation in place so that unrelated work is not blocked.
 
-The configuration at revision `N` is, for each entry, its latest version numbered `N` or lower. Reverting publishes a new
-revision with the earlier content. Revisions are never rewritten or removed.
+The configuration at revision `N` is, for each entry, its latest version numbered `N` or lower. Reverting publishes a
+new revision with the earlier content. Revisions are never rewritten or removed.
 
 An entry's key is its scope, optional environment, kind, and path. At one scope and environment, a path has at
 most one of `file`, `patch`, or `exclusion`. Those three kinds share one conflict key, so replacing a file with a patch
@@ -74,7 +74,8 @@ everything beneath it. Grants only add. A grant at the root covers the workspace
 | `operator` | Deploy, scale, start, stop, restart, and write secret values |
 | `admin` | Reveal secrets, manage grants, tokens, environments, agents, and scopes |
 
-Each role includes the ones above it. The separate `auditor` role reads configuration and the audit log and changes nothing. Permission names, rather than role names, are checked in code.
+Each role includes the ones above it. The separate `auditor` role reads configuration and the audit log and changes
+nothing. Permission names, rather than role names, are checked in code.
 
 - Publishing requires `config.publish` at the scope of every entry in the draft. A shared entry can only be
   changed by someone whose grant covers the shared scope, which necessarily covers every descendant it affects.
