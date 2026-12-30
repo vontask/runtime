@@ -272,7 +272,8 @@ func TestIdempotencyKeyRepeatsTheAnswer(t *testing.T) {
 		}
 		return found.ID
 	}
-	if send() != send() {
+	first, second := send(), send()
+	if first != second {
 		t.Fatal("a repeated request created another deployment")
 	}
 }

@@ -171,7 +171,8 @@ func (intake *intake) open(ctx context.Context) error {
 	const find = "SELECT sequence, loss FROM agent_journals WHERE agent_id = $1 AND journal_id = $2"
 
 	const last = `
-		SELECT journal_id, sequence FROM agent_journals WHERE agent_id = $1 ORDER BY received_at DESC, created_at DESC LIMIT 1`
+		SELECT journal_id, sequence FROM agent_journals WHERE agent_id = $1
+		ORDER BY received_at DESC, created_at DESC LIMIT 1`
 
 	const insert = `
 		INSERT INTO agent_journals (workspace_id, agent_id, journal_id, created_at, received_at)

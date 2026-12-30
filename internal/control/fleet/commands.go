@@ -50,7 +50,8 @@ func (handler *Handler) queueCommand(
 	const desire = "UPDATE instances SET desired_running = $2 WHERE id = $1"
 
 	// A deployment that has not begun should finish in the state that is now wanted.
-	const redirect = "UPDATE operations SET running = $2 WHERE instance_id = $1 AND state = 'queued' AND kind = 'deploy'"
+	const redirect = `
+		UPDATE operations SET running = $2 WHERE instance_id = $1 AND state = 'queued' AND kind = 'deploy'`
 
 	found, err := findSubject(ctx, tx, workspace, instance)
 

@@ -74,7 +74,8 @@ func (handler *Handler) ReconcileTargets(ctx context.Context) error {
 					AND i.removed_at IS NULL AND (
 						i.desired_removed
 						OR (t.active_release_id IS NOT NULL AND (i.agent_id IS NULL OR i.desired_release_id IS NULL
-							OR NOT EXISTS (SELECT 1 FROM operations w WHERE w.instance_id = i.id AND w.kind = 'deploy')))
+							OR NOT EXISTS (
+								SELECT 1 FROM operations w WHERE w.instance_id = i.id AND w.kind = 'deploy')))
 						OR (a.revoked_at IS NOT NULL AND EXISTS (
 							SELECT 1 FROM operations w WHERE w.instance_id = i.id AND w.state IN ` + openStates + `))))
 		ORDER BY t.id`
@@ -270,7 +271,9 @@ func (pass *pass) sever(ctx context.Context) error {
 
 		for _, errand := range item.open {
 			ended := outcome{
-				status: protocol.StatusFailed, code: "agent_revoked", message: "The agent was revoked before it reported a result.",
+				status:  protocol.StatusFailed,
+				code:    "agent_revoked",
+				message: "The agent was revoked before it reported a result.",
 			}
 
 			if err := concludeOperation(ctx, pass.tx, errand.id, ended, pass.now); err != nil {
@@ -429,7 +432,9 @@ func (pass *pass) retire(ctx context.Context) error {
 			continue
 		}
 
-		started := slices.ContainsFunc(item.open, func(errand errand) bool { return errand.kind == protocol.KindRemove })
+		started := slices.ContainsFunc(item.open, func(errand errand) bool {
+			return errand.kind == protocol.KindRemove
+		})
 
 		if started || pass.now.Before(item.retry()) {
 			continue
@@ -732,7 +737,8 @@ func (pass *pass) trim(ctx context.Context) error {
 
 		held := wanted.widen(reservation{})
 
-		// An empty reservation belongs to a small release or to a provider that enforces nothing, so it never grows here.
+		// An empty reservation belongs to a small release or to a provider that enforces nothing, so it never grows
+		// here.
 		if item.held.equals(reservation{}) || item.held.equals(held) {
 			continue
 		}

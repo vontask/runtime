@@ -304,7 +304,8 @@ func (handler *Handler) enrolAgent(ctx context.Context, body protocol.Enrolment)
 
 		if errors.Is(err, pgx.ErrNoRows) {
 			return fault.New(
-				http.StatusUnauthorized, "enrolment_invalid", "The enrolment token is unknown, used, revoked, or expired.",
+				http.StatusUnauthorized, "enrolment_invalid",
+				"The enrolment token is unknown, used, revoked, or expired.",
 			)
 		}
 
@@ -402,8 +403,8 @@ func (handler *Handler) serveClaim(w http.ResponseWriter, r *http.Request, calle
 
 		if held != nil {
 			if err := handler.buildPayload(ctx, caller, held); err != nil {
-				// The lease expires and the attempt counts, so a release that can never be read ends as a failure without
-				// holding back the agent's other work.
+				// The lease expires and the attempt counts, so a release that can never be read ends as a failure
+				// without holding back the agent's other work.
 				slog.ErrorContext(ctx, "An operation could not be sent.", "operation", held.message.ID, "error", err)
 
 				continue

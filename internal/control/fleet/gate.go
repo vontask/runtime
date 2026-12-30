@@ -25,8 +25,8 @@ const awaiting = "awaiting_approval"
 // errGate marks an operation that cannot be issued because its deployment could not be judged.
 var errGate = errors.New("deployment gate unavailable")
 
-// Gate decides whether a deployment may start, and again whether each of its operations may be issued to an agent. It runs
-// in the transaction that does so, while the target is locked.
+// Gate decides whether a deployment may start, and again whether each of its operations may be issued to an agent. It
+// runs in the transaction that does so, while the target is locked.
 type Gate interface {
 	Judge(ctx context.Context, tx pgx.Tx, candidate Candidate) (Ruling, error)
 }
@@ -45,7 +45,7 @@ type Candidate struct {
 
 	Release uuid.UUID
 
-	// Digest identifies the release's content.
+	// Digest identifies the release's content as it was when the deployment was requested. Agents receive nothing else.
 	Digest string
 
 	Settings Settings
@@ -96,19 +96,20 @@ func (handler *Handler) createDeployment(
 	key *string,
 ) (uuid.UUID, uuid.UUID, error) {
 	const find = `
-		SELECT r.application_id, r.environment_id, t.id FROM releases r
+		SELECT r.application_id, r.environment_id, r.digest, t.id FROM releases r
 		LEFT JOIN targets t ON t.application_id = r.application_id AND t.environment_id = r.environment_id
 		WHERE r.workspace_id = $1 AND r.id = $2`
 
 	const insert = `
 		INSERT INTO deployments (id, workspace_id, application_id, environment_id, release_id, settings, state,
-			author_kind, author_id, author_name, created_at)
-		VALUES ($1, $2, $3, $4, $5, $6, 'awaiting_approval', $7, $8, $9, $10)`
+			author_kind, author_id, author_name, created_at, release_digest)
+		VALUES ($1, $2, $3, $4, $5, $6, 'awaiting_approval', $7, $8, $9, $10, $11)`
 
 	var application, environment uuid.UUID
+	var digest string
 	var target *uuid.UUID
 
-	err := tx.QueryRow(ctx, find, workspace, release).Scan(&application, &environment, &target)
+	err := tx.QueryRow(ctx, find, workspace, release).Scan(&application, &environment, &digest, &target)
 
 	if errors.Is(err, pgx.ErrNoRows) {
 		return uuid.Nil, uuid.Nil, fault.Missing("release")
@@ -170,7 +171,7 @@ func (handler *Handler) createDeployment(
 
 	err = runStatement(
 		ctx, tx, "create deployment", insert, id, workspace, application, environment, release, owner.settings(),
-		author.Kind, author.Identifier(), author.Name, now,
+		author.Kind, author.Identifier(), author.Name, now, digest,
 	)
 
 	if err != nil {
@@ -302,9 +303,9 @@ func loadCandidate(
 		WHERE d.workspace_id = $1 AND d.id = $2`
 
 	const read = `
-		SELECT d.state, d.release_id, r.digest, d.settings, d.author_kind,
+		SELECT d.state, d.release_id, d.release_digest, d.settings, d.author_kind,
 			coalesce(d.author_id, '00000000-0000-0000-0000-000000000000'), d.author_name
-		FROM deployments d JOIN releases r ON r.id = d.release_id WHERE d.id = $1`
+		FROM deployments d WHERE d.id = $1`
 
 	key, err := collectOne(ctx, tx, pgx.RowTo[uuid.UUID], "deployment", find, workspace, id)
 
@@ -363,7 +364,8 @@ func checkCandidate(candidate Candidate, owner *target, state string) error {
 
 	if !candidate.Settings.equals(owner.settings()) {
 		return fault.Conflict(
-			"deployment_outdated", "The target's rollout settings changed after this deployment was requested. Create another.",
+			"deployment_outdated",
+			"The target's rollout settings changed after this deployment was requested. Create another.",
 		)
 	}
 
@@ -404,7 +406,9 @@ func suspendRollout(
 	}
 
 	stopped := outcome{
-		status: protocol.StatusCancelled, code: "approval_required", message: "The deployment waits for approval again.",
+		status:  protocol.StatusCancelled,
+		code:    "approval_required",
+		message: "The deployment waits for approval again.",
 	}
 
 	if err := cancelOperations(ctx, tx, operations, false, stopped, now); err != nil {

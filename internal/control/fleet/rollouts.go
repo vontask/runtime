@@ -97,8 +97,8 @@ func (pass *pass) roll(ctx context.Context) error {
 	return pass.finish(ctx)
 }
 
-// advance starts pending steps. A step never makes more instances unavailable than the deployment allows, counting those
-// that are unavailable for any other reason. Updating an instance that is already down costs nothing.
+// advance starts pending steps. A step never makes more instances unavailable than the deployment allows, counting
+// those that are unavailable for any other reason. Updating an instance that is already down costs nothing.
 func (pass *pass) advance(ctx context.Context) error {
 	const begin = `
 		UPDATE deployment_steps SET state = 'running', operation_id = $3, message = NULL
@@ -190,7 +190,9 @@ func (pass *pass) advance(ctx context.Context) error {
 // finish records the rollout's state. The active release changes only here, once every instance has the new one.
 func (pass *pass) finish(ctx context.Context) error {
 	const update = `
-		UPDATE deployments SET state = $2, message = $3, finished_at = CASE WHEN $4 THEN $5::timestamptz END WHERE id = $1`
+		UPDATE deployments SET state = $2, message = $3,
+			finished_at = CASE WHEN $4 THEN $5::timestamptz END
+		WHERE id = $1`
 
 	const activate = "UPDATE targets SET active_release_id = $2, updated_at = $3 WHERE id = $1"
 
@@ -308,14 +310,18 @@ func haltDeployment(
 		UPDATE deployment_steps SET state = 'cancelled' WHERE deployment_id = $1 AND state = 'pending'
 		RETURNING instance_id`
 
-	operations, err := collectRows(ctx, tx, pgx.RowTo[uuid.UUID], "find deployment operations", find, deployment, interrupt)
+	operations, err := collectRows(
+		ctx, tx, pgx.RowTo[uuid.UUID], "find deployment operations", find, deployment, interrupt,
+	)
 
 	if err != nil {
 		return false, err
 	}
 
 	stopped := outcome{
-		status: protocol.StatusCancelled, code: "deployment_stopped", message: "The deployment stopped before this instance.",
+		status:  protocol.StatusCancelled,
+		code:    "deployment_stopped",
+		message: "The deployment stopped before this instance.",
 	}
 
 	if err := cancelOperations(ctx, tx, operations, interrupt, stopped, now); err != nil {

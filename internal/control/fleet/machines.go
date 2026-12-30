@@ -196,7 +196,9 @@ func (host *machine) supports(name string, wanted demand) *reason {
 	}
 
 	if !offered.Available {
-		return &reason{generated.CapacityReasonCodeProviderUnavailable, "The agent cannot reach its " + name + " provider."}
+		return &reason{
+			generated.CapacityReasonCodeProviderUnavailable, "The agent cannot reach its " + name + " provider.",
+		}
 	}
 
 	if missing := offered.lacks(wanted); missing != "" {
@@ -228,7 +230,9 @@ func (host *machine) fits(held reservation, wanted reservation) *reason {
 
 	for _, port := range wanted.ports {
 		if !slices.Contains(held.ports, port) && slices.Contains(host.used.ports, port) {
-			return &reason{generated.CapacityReasonCodePortConflict, "Another instance reserves host port " + port + "."}
+			return &reason{
+				generated.CapacityReasonCodePortConflict, "Another instance reserves host port " + port + ".",
+			}
 		}
 	}
 

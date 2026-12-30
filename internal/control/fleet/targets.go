@@ -203,7 +203,9 @@ func (handler *Handler) storeTarget(
 			WHERE application_id = $1 AND environment_id = $2 AND removed_at IS NULL)`
 
 	const update = `
-		UPDATE targets SET replicas = $2, provider = $3, labels = $4, max_unavailable = $5, updated_at = $6 WHERE id = $1`
+		UPDATE targets SET replicas = $2, provider = $3, labels = $4, max_unavailable = $5,
+			updated_at = $6
+		WHERE id = $1`
 
 	request := access.Request{
 		Workspace: workspace, Permission: access.TargetWrite, Scope: application, Environment: &environment,
@@ -277,7 +279,8 @@ func (handler *Handler) storeTarget(
 
 		if used {
 			return uuid.Nil, fault.Conflict(
-				"provider_in_use", "Scale to zero and wait for every instance to be removed before changing the provider.",
+				"provider_in_use",
+				"Scale to zero and wait for every instance to be removed before changing the provider.",
 			)
 		}
 	}

@@ -21,6 +21,12 @@ const (
 	claimTries = 20
 
 	sweepTimeout = 5 * time.Second
+
+	// firstInLine holds when the instance of operation o has nothing earlier to finish.
+	firstInLine = `
+		NOT EXISTS (SELECT 1 FROM operations earlier
+			WHERE earlier.instance_id = o.instance_id AND (earlier.state = 'leased'
+				OR (earlier.state = 'queued' AND (earlier.created_at, earlier.id) < (o.created_at, o.id))))`
 )
 
 // opening is an operation an agent may be able to claim.
@@ -41,10 +47,8 @@ func (handler *Handler) claimOperation(ctx context.Context, caller agentIdentity
 		FROM operations o JOIN agents a ON a.id = o.agent_id
 		JOIN instances i ON i.id = o.instance_id
 		JOIN targets t ON t.application_id = i.application_id AND t.environment_id = i.environment_id
-		WHERE o.agent_id = $1 AND o.state = 'queued' AND a.revoked_at IS NULL AND o.id <> ALL ($2) AND NOT EXISTS (
-			SELECT 1 FROM operations earlier
-			WHERE earlier.instance_id = o.instance_id AND (earlier.state = 'leased'
-				OR (earlier.state = 'queued' AND (earlier.created_at, earlier.id) < (o.created_at, o.id))))
+		WHERE o.agent_id = $1 AND o.state = 'queued' AND a.revoked_at IS NULL AND o.id <> ALL ($2)
+			AND ` + firstInLine + `
 		ORDER BY o.created_at, o.id LIMIT 1`
 
 	scan := func(row pgx.CollectableRow) (found opening, err error) {
@@ -93,15 +97,15 @@ func (handler *Handler) claimOperation(ctx context.Context, caller agentIdentity
 func (handler *Handler) takeOpening(ctx context.Context, caller agentIdentity, found opening) (*lease, error) {
 	const lock = `
 		SELECT o.id FROM operations o JOIN agents a ON a.id = o.agent_id
-		WHERE o.id = $1 AND o.state = 'queued' AND a.revoked_at IS NULL AND NOT EXISTS (
-			SELECT 1 FROM operations busy WHERE busy.instance_id = o.instance_id AND busy.state = 'leased')
+		WHERE o.id = $1 AND o.state = 'queued' AND a.revoked_at IS NULL AND ` + firstInLine + `
 		FOR UPDATE OF o SKIP LOCKED`
 
 	const take = `
 		UPDATE operations o SET state = 'leased', attempt = o.attempt + 1, lease_expires_at = $2,
 			started_at = coalesce(o.started_at, $3)
 		FROM instances i WHERE o.id = $1 AND i.id = o.instance_id
-		RETURNING o.id::text, o.attempt, o.kind, i.id::text, i.name, i.provider, o.running, o.release_id`
+		RETURNING o.id::text, o.attempt, o.kind, i.id::text, i.name, i.provider, o.running, o.release_id,
+			o.release_digest`
 
 	const record = `
 		INSERT INTO operation_attempts (workspace_id, operation_id, attempt, agent_id, started_at)
@@ -146,6 +150,7 @@ func (handler *Handler) takeOpening(ctx context.Context, caller agentIdentity, f
 			&message.Provider,
 			&message.Running,
 			&taken.release,
+			&taken.digest,
 		)
 
 		if err != nil {
@@ -159,6 +164,8 @@ func (handler *Handler) takeOpening(ctx context.Context, caller agentIdentity, f
 		if err != nil {
 			return err
 		}
+
+		message.AgentID = caller.id.String()
 
 		held = taken
 
@@ -220,7 +227,9 @@ func (handler *Handler) ExpireLeases(ctx context.Context) error {
 				return ctx.Err()
 			}
 
-			slog.ErrorContext(ctx, "An expired lease could not be recovered.", "operation", item.operation, "error", err)
+			slog.ErrorContext(
+				ctx, "An expired lease could not be recovered.", "operation", item.operation, "error", err,
+			)
 		}
 
 		if concluded {

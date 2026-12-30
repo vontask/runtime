@@ -234,6 +234,15 @@ func TestEventsResumeAfterTheLastDelivered(t *testing.T) {
 
 	delivered := first.next(t)
 
+	// A transaction still running anywhere on the server moves the start back, so the setup's own events may arrive.
+	for delivered.Type == "grant.created" || delivered.Type == "scope.created" {
+		if *delivered.ResourceID == hidden.ID {
+			t.Fatalf("member received %+v", delivered)
+		}
+
+		delivered = first.next(t)
+	}
+
 	if delivered.Type != "scope.updated" || *delivered.ResourceID != application.ID {
 		t.Fatalf("member received %+v", delivered)
 	}
@@ -311,6 +320,12 @@ func TestEventsNeverSkipALateCommit(t *testing.T) {
 	}
 
 	first := opened.next(t).Type
+
+	// Events committed just before the stream opened may arrive first.
+	for first != "slow" && first != "fast" {
+		first = opened.next(t).Type
+	}
+
 	second := opened.next(t).Type
 
 	if first != "slow" || second != "fast" {

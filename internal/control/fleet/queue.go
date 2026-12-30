@@ -17,10 +17,17 @@ import (
 )
 
 const (
+	// The digest comes from the deployment that brought the release, not from the release, because only that was
+	// judged. An instance created outside a rollout takes it from the latest one that started with the same release.
 	insertOperation = `
 		INSERT INTO operations (id, workspace_id, instance_id, agent_id, deployment_id, release_id, kind, running,
-			author_kind, author_id, author_name, created_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`
+			author_kind, author_id, author_name, created_at, release_digest)
+		VALUES ($1, $2, $3, $4, $5::uuid, $6::uuid, $7, $8, $9, $10, $11, $12, (
+			SELECT d.release_digest FROM deployments d JOIN instances i ON i.id = $3
+				AND i.application_id = d.application_id AND i.environment_id = d.environment_id
+			WHERE d.release_id = $6::uuid AND CASE WHEN $5::uuid IS NULL THEN d.state <> 'awaiting_approval'
+				ELSE d.id = $5::uuid END
+			ORDER BY d.id DESC LIMIT 1))`
 
 	removeStatement = `
 		UPDATE instances SET desired_removed = true, removed_at = $2, reserved_memory_bytes = 0,
@@ -48,6 +55,9 @@ type lease struct {
 	message protocol.Operation
 
 	release *uuid.UUID
+
+	// digest is what the gate judged.
+	digest *string
 }
 
 // renewLease extends the current attempt and tells the agent whether to stop.
@@ -105,7 +115,8 @@ func (handler *Handler) finishOperation(
 ) error {
 	const recorded = `
 		SELECT EXISTS (SELECT 1 FROM operation_attempts
-			WHERE operation_id = $1 AND attempt = $2 AND agent_id = $3 AND state IN ('succeeded', 'failed', 'cancelled'))`
+			WHERE operation_id = $1 AND attempt = $2 AND agent_id = $3
+				AND state IN ('succeeded', 'failed', 'cancelled'))`
 
 	owner, err := findTarget(ctx, handler.pool, operation, caller.id)
 
@@ -124,6 +135,10 @@ func (handler *Handler) finishOperation(
 
 		if err != nil {
 			return err
+		}
+
+		if result.Instance != nil && result.Instance.ID != current.instance.String() {
+			return fault.Invalid("The result describes another instance.")
 		}
 
 		if !current.leased || current.attempt != result.Attempt {
@@ -161,7 +176,7 @@ func (handler *Handler) finishOperation(
 			return err
 		}
 
-		if result.Instance != nil && result.Instance.ID == current.instance.String() {
+		if result.Instance != nil {
 			if err := storeObservations(ctx, tx, caller, []protocol.Instance{*result.Instance}, now); err != nil {
 				return err
 			}
@@ -223,12 +238,16 @@ func (handler *Handler) expireLease(ctx context.Context, operation uuid.UUID, ow
 
 		if cancelling || attempt >= limit {
 			ended := outcome{
-				status: protocol.StatusFailed, code: "attempts_exhausted", message: "The agent never reported a result.",
+				status:  protocol.StatusFailed,
+				code:    "attempts_exhausted",
+				message: "The agent never reported a result.",
 			}
 
 			if cancelling {
 				ended = outcome{
-					status: protocol.StatusCancelled, code: "cancelled", message: "The agent stopped renewing its lease.",
+					status:  protocol.StatusCancelled,
+					code:    "cancelled",
+					message: "The agent stopped renewing its lease.",
 				}
 			}
 
@@ -393,7 +412,9 @@ func concludeOperation(ctx context.Context, tx pgx.Tx, operation uuid.UUID, ende
 		return fmt.Errorf("finish operation: %w", err)
 	}
 
-	if err := runStatement(ctx, tx, "finish attempt", attempts, operation, ended.status, code, message, now); err != nil {
+	err = runStatement(ctx, tx, "finish attempt", attempts, operation, ended.status, code, message, now)
+
+	if err != nil {
 		return err
 	}
 
@@ -513,6 +534,16 @@ func (handler *Handler) buildPayload(ctx context.Context, caller agentIdentity, 
 		return fmt.Errorf("load release: %w", err)
 	}
 
+	_, actual, err := release.EncodeManifest(manifest)
+
+	if err != nil {
+		return err
+	}
+
+	if held.digest == nil || digest != *held.digest || actual != digest {
+		return errors.New("the release no longer has the digest its deployment was started with")
+	}
+
 	payload := &protocol.Release{ID: held.release.String(), Digest: digest, Manifest: manifest}
 
 	var references []release.Secret
@@ -539,7 +570,41 @@ func (handler *Handler) buildPayload(ctx context.Context, caller agentIdentity, 
 		}
 	}
 
+	// Reading the release and its secrets takes time in which the attempt may have ended.
+	if err := handler.checkLease(ctx, caller, held); err != nil {
+		return err
+	}
+
 	held.message.Release = payload
+
+	return nil
+}
+
+// checkLease fails unless the agent still holds the attempt it is about to be sent.
+func (handler *Handler) checkLease(ctx context.Context, caller agentIdentity, held *lease) error {
+	const statement = `
+		SELECT EXISTS (SELECT 1 FROM operations o JOIN agents a ON a.id = o.agent_id AND a.revoked_at IS NULL
+			WHERE o.id = $1 AND o.agent_id = $2 AND o.attempt = $3 AND o.state = 'leased' AND o.lease_expires_at > $4)`
+
+	now, err := handler.clock(ctx, handler.pool)
+
+	if err != nil {
+		return err
+	}
+
+	var current bool
+
+	message := held.message
+
+	err = handler.pool.QueryRow(ctx, statement, message.ID, caller.id, message.Attempt, now).Scan(&current)
+
+	if err != nil {
+		return fmt.Errorf("read lease: %w", err)
+	}
+
+	if !current {
+		return lostLease()
+	}
 
 	return nil
 }

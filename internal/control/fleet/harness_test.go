@@ -47,7 +47,6 @@ type tenant struct {
 	world            *world
 	id, root, user   uuid.UUID
 	application, env uuid.UUID
-	principal        access.Principal
 	slug             string
 }
 

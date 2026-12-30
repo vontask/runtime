@@ -212,7 +212,13 @@ func collectOne[Item any](
 	return items[0], nil
 }
 
-func runStatement(ctx context.Context, source database.Source, action string, statement string, arguments ...any) error {
+func runStatement(
+	ctx context.Context,
+	source database.Source,
+	action string,
+	statement string,
+	arguments ...any,
+) error {
 	if _, err := source.Exec(ctx, statement, arguments...); err != nil {
 		return fmt.Errorf("%s: %w", action, err)
 	}

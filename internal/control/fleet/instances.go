@@ -19,8 +19,8 @@ func describeInstances() string {
 		SELECT i.id, i.name, i.application_id, i.environment_id, i.agent_id, i.desired_running, i.desired_removed,
 			i.desired_release_id, i.created_at,
 			CASE WHEN i.agent_id IS NULL THEN 'pending' WHEN ` + trustCondition(1) + ` THEN o.state ELSE 'unknown' END,
-			coalesce(o.ready AND ` + trustCondition(1) + `, false), o.release_id, o.message, o.started_at, o.reported_at,
-			coalesce(o.ports, '[]'), coalesce(o.drifted, '{}'),
+			coalesce(o.ready AND ` + trustCondition(1) + `, false), o.release_id, o.message, o.started_at,
+			o.reported_at, coalesce(o.ports, '[]'), coalesce(o.drifted, '{}'),
 			(SELECT w.id FROM operations w WHERE w.instance_id = i.id AND w.state IN ` + openStates + `
 				ORDER BY w.state = 'leased' DESC, w.created_at, w.id LIMIT 1)
 		FROM instances i` + observationJoins
@@ -69,8 +69,8 @@ func (handler *Handler) ListInstances(
 
 	instances, err := collectRows(
 		ctx, handler.pool, scanInstance, "list instances", statement,
-		freshAfter(now), workspaceID, after, params.ApplicationID, params.EnvironmentID, params.AgentID, principal, roles,
-		limit+1,
+		freshAfter(now), workspaceID, after, params.ApplicationID, params.EnvironmentID, params.AgentID,
+		principal, roles, limit+1,
 	)
 
 	if err != nil {

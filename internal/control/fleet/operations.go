@@ -127,7 +127,9 @@ func (handler *Handler) GetOperation(
 		return
 	}
 
-	events, err := collectRows(ctx, handler.pool, scanEvent, "read operation events", history, operationID, recentEvents)
+	events, err := collectRows(
+		ctx, handler.pool, scanEvent, "read operation events", history, operationID, recentEvents,
+	)
 
 	if err != nil {
 		httpapi.Fail(w, r, err)

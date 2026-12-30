@@ -97,6 +97,58 @@ func TestChangesFailWhenTheyCannotBeAudited(t *testing.T) {
 	}
 }
 
+// Policies decide whether a change is admitted. They never decide whether it is recorded.
+func TestAuditingNeedsNoPolicy(t *testing.T) {
+	control := controltest.Start(t)
+	root := control.Setup(t)
+	workspace, prefix := controltest.Tenant(t, root, "main")
+	application := addScope(t, root, prefix, workspace.RootScopeID, "application", "app")
+
+	environment := addEnvironment(t, root, prefix, "live")
+	_, memberID := addMember(t, control, root, prefix, "member")
+
+	succeed(t, root, 201, post, prefix+"/grants", grant(memberID, "user", "viewer", application.ID, nil))
+	succeed(t, root, 201, post, prefix+"/tokens", object{"name": "ci"})
+	succeed(t, root, 201, post, prefix+"/enrolments", object{"name": "node"})
+	succeed(t, root, 201, post, prefix+"/secrets", object{
+		"name": "key", "scopeId": application.ID, "value": "hidden",
+	})
+
+	draft := prefix + "/drafts/" + create[generated.Draft](t, root, prefix+"/drafts", object{"title": "x"}).ID.String()
+
+	succeed(t, root, 200, put, draft+"/changes", object{
+		"scopeId": application.ID, "kind": "file", "path": "a.txt", "file": object{"text": "a"},
+	})
+	succeed(t, root, 201, post, draft+"/publish", object{})
+	succeed(t, root, 201, post, prefix+"/releases", object{
+		"applicationId": application.ID, "environmentId": environment.ID,
+	})
+
+	recorded := map[string]generated.Audit{}
+
+	for _, record := range read[generated.AuditPage](t, root, prefix+"/audit").Items {
+		recorded[record.Action] = record
+	}
+
+	for _, action := range []string{
+		"workspace.created", "scope.created", "environment.created", "member.created", "grant.created",
+		"token.created", "enrolment.created", "secret.created", "draft.created", "draft.updated",
+		"revision.published", "release.created",
+	} {
+		record, found := recorded[action]
+
+		if !found {
+			t.Errorf("%s was not recorded", action)
+
+			continue
+		}
+
+		if record.Outcome != generated.AuditOutcomeSucceeded || record.Policies != nil && len(*record.Policies) != 0 {
+			t.Errorf("%s was recorded as %+v", action, record)
+		}
+	}
+}
+
 func TestAuditRecordsCannotBeChanged(t *testing.T) {
 	control := controltest.Start(t)
 	root := control.Setup(t)

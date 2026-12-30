@@ -3,13 +3,18 @@ package databasetest
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/url"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/gofrs/flock"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/testcontainers/testcontainers-go"
@@ -23,24 +28,76 @@ const (
 
 	template = "runtime_template"
 
-	timeout = 2 * time.Minute
+	unfinished = "runtime_template_unfinished"
+
+	// timeout includes waiting for other packages to finish preparing.
+	timeout = 5 * time.Minute
+
+	attempts = 3
+
+	probes = 15
+
+	pause = 2 * time.Second
 )
 
-// start runs one container for each test binary. The testcontainers reaper removes it after the process exits.
-var start = sync.OnceValues(func() (string, error) {
+// start returns the server shared by every package of one go test command. Test binaries with the same parent process
+// have the same testcontainers session, so they find the container by name and the reaper removes it after the last one
+// exits.
+var start = sync.OnceValues(func() (address string, failure error) {
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 
 	defer cancel()
 
+	// The system releases the lock when a process dies.
+	lock := flock.New(filepath.Join(os.TempDir(), "vontask-runtime-databasetest.lock"))
+
+	if _, err := lock.TryLockContext(ctx, 100*time.Millisecond); err != nil {
+		return "", fmt.Errorf("wait for other test packages: %w", err)
+	}
+
+	defer func() {
+		failure = errors.Join(failure, lock.Close())
+	}()
+
+	awaitDocker(ctx)
+
+	// The reaper may remove the container just as it is found, which the next attempt repairs.
+	for range attempts {
+		address, failure = prepare(ctx)
+
+		if failure == nil || ctx.Err() != nil {
+			break
+		}
+	}
+
+	return address, failure
+})
+
+// awaitDocker waits a limited time for Docker to answer. Testcontainers looks for Docker once per process and keeps a
+// failure, so retrying it would be useless. It reports the error itself if Docker never answers.
+func awaitDocker(ctx context.Context) {
+	for range probes {
+		err := exec.CommandContext(ctx, "docker", "info", "--format", "{{.ServerVersion}}").Run()
+
+		if err == nil || errors.Is(err, exec.ErrNotFound) || ctx.Err() != nil {
+			return
+		}
+
+		time.Sleep(pause)
+	}
+}
+
+func prepare(ctx context.Context) (string, error) {
 	container, err := postgres.Run(
 		ctx,
 		image,
+		testcontainers.WithReuseByName("vontask-runtime-test-"+testcontainers.SessionID()),
 		postgres.WithDatabase("postgres"),
 		postgres.WithUsername("postgres"),
 		postgres.WithPassword("test-only"),
 		postgres.BasicWaitStrategies(),
 		// Durability is irrelevant here and flushing dominates the time to create each database.
-		testcontainers.WithCmdArgs("-c", "fsync=off", "-c", "full_page_writes=off", "-c", "max_connections=300"),
+		testcontainers.WithCmdArgs("-c", "fsync=off", "-c", "full_page_writes=off", "-c", "max_connections=1000"),
 	)
 
 	if err != nil {
@@ -53,21 +110,58 @@ var start = sync.OnceValues(func() (string, error) {
 		return "", fmt.Errorf("locate PostgreSQL: %w", err)
 	}
 
-	if err := execute(ctx, address, "CREATE DATABASE "+template); err != nil {
-		return "", err
-	}
+	return address, migrate(ctx, address)
+}
 
-	pool, err := database.Open(ctx, rename(address, template))
+// migrate creates the template unless another package has. It gets its final name only once complete, so a package that
+// dies halfway leaves nothing that looks usable.
+func migrate(ctx context.Context, address string) error {
+	server, err := database.Open(ctx, address)
 
 	if err != nil {
-		return "", err
+		return err
 	}
 
-	// A template cannot be copied while a connection to it is open.
-	defer pool.Close()
+	defer server.Close()
 
-	return address, database.Migrate(ctx, pool)
-})
+	var present bool
+
+	err = server.QueryRow(ctx, "SELECT EXISTS (SELECT FROM pg_database WHERE datname = $1)", template).Scan(&present)
+
+	if err != nil {
+		return fmt.Errorf("find template: %w", err)
+	}
+
+	if present {
+		return nil
+	}
+
+	for _, statement := range []string{
+		"DROP DATABASE IF EXISTS " + unfinished + " WITH (FORCE)",
+		"CREATE DATABASE " + unfinished,
+	} {
+		if err := execute(ctx, address, statement); err != nil {
+			return err
+		}
+	}
+
+	pool, err := database.Open(ctx, rename(address, unfinished))
+
+	if err != nil {
+		return err
+	}
+
+	err = database.Migrate(ctx, pool)
+
+	// A database cannot be renamed or copied while a connection to it is open.
+	pool.Close()
+
+	if err != nil {
+		return err
+	}
+
+	return execute(ctx, address, "ALTER DATABASE "+unfinished+" RENAME TO "+template)
+}
 
 // Open returns a pool on a new database that is dropped when the test ends. It skips the test in short mode.
 func Open(t testing.TB) *pgxpool.Pool {

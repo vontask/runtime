@@ -43,8 +43,9 @@ The agent writes a finished result to disk before sending it and retries until t
 - `deploy` ensures the instance exists with the release's workload definition, promotes the release, starts it if it
   should be running, and waits for readiness.
 - `start`, `stop`, and `restart` change only the process.
-- `remove` deletes the provider's instance and moves its files to a dated retention directory. It never erases
-  application data immediately.
+- `remove` deletes the provider's instance and moves its files to a dated retention directory. Before the move it erases
+  everything that may hold a secret: files rendered from templates, backups of them, and stored release trees. Other
+  application data is never erased immediately.
 
 An agent runs operations for different instances concurrently up to its configured limit.
 
