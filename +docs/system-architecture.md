@@ -1,0 +1,91 @@
+# System Architecture
+
+Vontask Runtime manages the lifecycle of applications on infrastructure that already exists. A central control plane
+owns intent and history. Agents beside the applications carry that intent out and report what they observe.
+
+## Annotated Contents
+
+- [Processes](#processes) - **Mandatory:** What the server, agent, CLI, and dashboard each own.
+- [Trust boundaries](#trust-boundaries) - **Mandatory:** Where identity is proved and what each side may see.
+- [Package map](#package-map) - **Mandatory:** Domain ownership and import direction in the Go module.
+- [Operation coordination](#operation-coordination) - **Mandatory:** The one path that may change an instance.
+- [Failure behaviour](#failure-behaviour) - **Mandatory:** What continues when a component is unavailable.
+- [Infrastructure boundary](#infrastructure-boundary) - **Mandatory:** What Runtime reports instead of provisioning.
+
+## Processes
+
+| Process | Owns | Never does |
+| --- | --- | --- |
+| `runtime-server` | Definitions, revisions, releases, permissions, secrets, operations, audit | Opens a connection to an agent |
+| `runtime-agent` | Instance filesystems, local release trees, provider calls, observed state | Decides what should be deployed |
+| `runtime` (CLI) | Human and machine-readable access to the public API | Reads the database or talks to agents |
+| Dashboard | Interactive access to the public API | Uses endpoints missing from the OpenAPI document |
+
+The server is a modular monolith over PostgreSQL. Its background loops may run in several replicas: every loop claims
+work through the database and none depends on process memory for correctness.
+
+## Trust boundaries
+
+- **Users.** Sessions and API tokens identify a principal. The server authorises every request against
+  the workspace, scope, and environment it affects. Hiding a control in the dashboard is a convenience.
+- **Workspaces.** Every workspace-owned row carries its workspace ID. A lookup that crosses a workspace returns the
+  same `not_found` error as a missing row.
+- **Agents.** An agent exchanges a single-use enrolment token for its own credential and belongs to one workspace. It
+  can read only content referenced by operations and instances assigned to it.
+- **Applications.** An application process receives the secrets its configuration references. Anyone who may deploy code
+  to that application can therefore obtain them. Runtime does not claim otherwise.
+- **Providers.** Provider access stays on the agent. The control plane holds no container engine or panel credentials.
+
+Tokens, credentials, and sessions are stored as SHA-256 digests. Secret values are encrypted with AES-256-GCM
+using a per-version data key wrapped by the installation's master key, and the workspace, secret, and version IDs are
+authenticated as associated data.
+
+## Package map
+
+```text
+api/                 OpenAPI document, the source of the public contract
+cmd/                 runtime, runtime-agent, and runtime-server entry points
+internal/release     manifest format shared by server and agent
+internal/protocol    agent wire format
+internal/patch       semantic patches, no I/O
+internal/resolve     inheritance, provenance, and substitution, no I/O
+internal/deploy      crash-safe release promotion on a filesystem
+internal/agent       agent process and its providers
+internal/control     control-plane domains and their PostgreSQL stores
+internal/client      generated public API client
+web/                 dashboard
+```
+
+`patch`, `resolve`, `release`, `protocol`, and `deploy` never import `control` or `agent`. `agent` never imports
+`control`. Loop and deployment share `resolve` and `release`, so they cannot disagree about effective configuration.
+
+## Operation coordination
+
+An operation is the only way to change an instance. Deployments, lifecycle commands, scaling, and Loop all create
+operations, and an instance has at most one leased operation at any time. This is the rule that stops independent
+workflows from interleaving writes to one filesystem.
+
+`queued` → `leased` → `succeeded`, `failed`, or `cancelled`. An expired lease returns the operation to `queued` with a
+higher attempt number until its attempts run out. Every agent write names the attempt it holds. A stale attempt is
+rejected, so an agent that lost its lease cannot complete work another attempt now owns. Operations must be safe to
+repeat because a lease can expire after the work succeeded and before the result arrived.
+
+A request that creates an operation, release, or deployment accepts an `Idempotency-Key`. Repeating the key returns the
+original result.
+
+## Failure behaviour
+
+- **Control plane unavailable.** Applications keep running. The agent finishes the operation it holds, retains
+  the result on disk, and delivers it after reconnecting. It starts no new work.
+- **Agent unavailable.** Its instances become `unknown` after the report deadline. They are never assumed stopped, and
+  their capacity stays reserved, because the applications may still be running.
+- **Agent restarted.** It recovers an interrupted promotion from the journal before claiming work.
+- **Incompatible versions.** Agents send an integer protocol version. The server refuses an unsupported version with
+  `protocol_unsupported` and leaves its instances running.
+- **One failing instance, agent, or workspace** never blocks operations belonging to another.
+
+## Infrastructure boundary
+
+Runtime places instances on enrolled agents. When no eligible agent has room, the instance stays `pending` and the
+capacity endpoint reports the unsatisfied demand and why each agent was ineligible. An external provisioner reads that
+report, creates a machine, and enrols an agent. Runtime never buys or creates machines.

@@ -1,0 +1,74 @@
+# Deployment Integrity
+
+An agent prepares a complete release beside the application, verifies it, and only then changes live files. An
+interruption at any point leaves either the previous release or a promotion that can be finished.
+
+## Annotated Contents
+
+- [Instance layout](#instance-layout) - **Mandatory:** Where live files and Runtime's own state are kept.
+- [Preparation](#preparation) - **Mandatory:** Everything that must be true before promotion.
+- [Promotion](#promotion) - **Mandatory:** The journalled order of live changes.
+- [Ownership](#ownership) - **Mandatory:** Which files Runtime may replace or delete.
+- [Recovery and rollback](#recovery-and-rollback) - **Mandatory:** What happens after a crash or a failed start.
+- [Filesystem guarantees](#filesystem-guarantees) - **Reference:** What atomicity is and is not provided.
+
+## Instance layout
+
+```text
+<data>/instances/<instance-id>/files     live files, mounted into the application
+<data>/instances/<instance-id>/state     trees, journal, and state, never visible to the application
+```
+
+`state` sits beside `files` so an application cannot alter the evidence used to recover it. Both share one filesystem
+because renames between them must be atomic. Files containing substituted secrets are readable only by the agent and
+the application's user.
+
+## Preparation
+
+1. Download each referenced object to a temporary file, verify its SHA-256 digest and size, and rename it into the cache.
+2. Write the complete tree into a new staging directory and substitute variables.
+3. Record the digest, size, and mode of every rendered file in a tree manifest.
+4. Flush the tree to disk and write a `READY` marker containing the manifest digest.
+
+A tree without a valid `READY` marker is never promoted and is deleted on recovery. A tree is reused only when its
+release and variable inputs match and all of its files still match the manifest. Timestamps are never evidence that a
+file is unchanged.
+
+## Promotion
+
+The application is stopped first unless the provider and workload declare that files may change while it runs.
+
+1. Write the journal, naming the incoming and outgoing trees, and flush it.
+2. Delete files owned by the outgoing tree that the incoming tree does not contain, along with directories left empty.
+3. Copy each differing file to a temporary name in its destination directory, flush it, and rename it into place.
+4. Write `COMPLETE`, make the incoming tree active, and remove the journal.
+
+Every step can be repeated, so recovery reruns the whole sequence.
+
+## Ownership
+
+Runtime owns exactly the paths in the active tree manifest. It never deletes any other path, so worlds, databases,
+logs, and generated files survive every deployment and rollback.
+
+A path that a release introduces may already exist with different content. Before replacing it, or a managed file that
+was edited since the last promotion, Runtime copies the live content to a bounded backup area and reports the path as
+drifted. Promotion never writes through a symbolic link and refuses a destination whose parent resolves outside `files`.
+
+## Recovery and rollback
+
+On start, before claiming work, the agent looks for a journal. If the incoming tree is `READY` and verifies, promotion
+runs again. Otherwise the outgoing tree is promoted back. If neither verifies, the instance is reported as `damaged` and
+is not started.
+
+A release becomes last known good after its instance passes readiness. If a deployment fails to start or become ready,
+the agent promotes the last known good tree, starts it, and reports the operation as failed with the rollback result.
+A first deployment has nothing to roll back to, so its instance is left stopped.
+
+The active, previous, and last known good trees are always kept. Older trees are pruned by count.
+
+## Filesystem guarantees
+
+One file is replaced atomically by rename on the same filesystem. A set of files is not. An application reading
+during promotion could see both releases, which is why it is stopped by default. Directory flushes are requested on
+platforms that support them. Windows does not, so a power loss there may lose the latest rename. Recovery handles this
+because the journal is removed only after the active tree is recorded.

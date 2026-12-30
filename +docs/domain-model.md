@@ -1,0 +1,79 @@
+# Domain Model
+
+Every concept below has a stable UUID. Names and slugs may change without affecting identity, history, or permissions.
+
+## Annotated Contents
+
+- [Concepts](#concepts) - **Mandatory:** The vocabulary used in code, the API, and the dashboard.
+- [Desired and observed state](#desired-and-observed-state) - **Mandatory:** Two records that must never overwrite each other.
+- [Scopes](#scopes) - **Mandatory:** The tree that carries both inheritance and permissions.
+- [Drafts and revisions](#drafts-and-revisions) - **Mandatory:** Atomic publication and optimistic conflicts.
+- [Permissions](#permissions) - **Mandatory:** Roles, grants, and impact-based authorisation.
+
+## Concepts
+
+| Concept | Meaning |
+| --- | --- |
+| Workspace | Isolation boundary for resources, permissions, secrets, operations, and history |
+| Scope | A node in the workspace tree: the workspace root, a group, or an application |
+| Application | A leaf scope describing something that can run |
+| Environment | A user-defined name such as Preview or Production AU. Its name never implies behaviour |
+| Entry | One versioned item of configuration held at a scope, optionally for one environment |
+| Draft | Unpublished changes to entries |
+| Revision | An immutable, numbered publication of a draft within a workspace |
+| Release | The resolved, immutable result of a revision for one application and environment |
+| Target | The operational settings of an application in an environment: replicas, provider, placement, and active release |
+| Instance | One running copy of an application in an environment, placed on an agent |
+| Agent | An enrolled execution process on a machine |
+| Deployment | A rollout of one release across a target's instances |
+| Operation | One durable unit of work for one instance |
+| Secret | A named, encrypted value whose versions are immutable |
+
+An environment is not a machine: one agent may host several environments. A deployment is an attempt to change state,
+whereas an instance's release is what the agent last confirmed.
+
+## Desired and observed state
+
+Users and schedulers write desired state: replicas, the active release, and whether an instance should run. Only agent
+reports write observed state: the process state, confirmed release, and report time. Neither side overwrites the other's
+record. Readers compare them and show both when they differ. Observed state older than the report deadline is `unknown`.
+
+## Scopes
+
+A workspace has one root scope. Groups may contain groups and applications. Applications contain nothing. Slugs are
+unique among siblings and form a readable path such as `bukkit/practice/lobby`. APIs return paths for display and accept
+IDs for identity. Moving a scope changes what it inherits and is authorised as an edit to everything beneath it.
+
+## Drafts and revisions
+
+A draft records the workspace revision it began from. Publishing takes the workspace's publication lock, rejects the
+draft with `conflict` if any entry it touches changed after that base, and then writes all of its changes under the next
+revision number. Changes to entries the draft did not touch never conflict.
+
+The configuration at revision `N` is, for each entry, its latest version numbered `N` or lower. Reverting publishes a new
+revision with the earlier content. Revisions are never rewritten or removed.
+
+An entry's key is its scope, optional environment, kind, and path. At one scope and environment, a path has at
+most one of `file`, `patch`, or `exclusion`.
+
+## Permissions
+
+A grant gives a user or token a role at a scope, optionally limited to one environment. It applies to that scope and
+everything beneath it. Grants only add. A grant at the root covers the workspace.
+
+| Role | Adds |
+| --- | --- |
+| `viewer` | Read configuration, releases, instances, operations, and secret names |
+| `developer` | Edit and publish configuration, create releases |
+| `operator` | Deploy, scale, start, stop, restart, and write secret values |
+| `admin` | Reveal secrets, manage grants, tokens, environments, agents, and scopes |
+
+Each role includes the ones above it. Permission names, rather than role names, are checked in code.
+
+- Publishing requires `config.publish` at the scope of every entry in the draft. A shared entry can only be
+  changed by someone whose grant covers the shared scope, which necessarily covers every descendant it affects.
+- An environment-limited grant never authorises a change to an entry without an environment, because that change reaches
+  the other environments too.
+- A viewer of an application can read the inherited entries that contribute to it, but not the ancestor's other
+  descendants or entries that do not affect the application.
+- A user can grant only permissions they hold at that scope and environment.

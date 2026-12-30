@@ -1,0 +1,107 @@
+# Configuration Resolution
+
+Resolution turns a revision into the exact files, variables, and workload definition for one application in one
+environment. It is a pure function. The same revision and target always produce the same manifest digest.
+
+## Annotated Contents
+
+- [Layers](#layers) - **Mandatory:** The order in which scopes and environments apply.
+- [Entry kinds](#entry-kinds) - **Mandatory:** Files, patches, exclusions, variables, and workloads.
+- [Selection and protection](#selection-and-protection) - **Mandatory:** Selectors and mandatory entries.
+- [Semantic patches](#semantic-patches) - **Mandatory:** Operations, list handling, and conflicts.
+- [Format support](#format-support) - **Mandatory:** What each format preserves.
+- [Variables](#variables) - **Mandatory:** Precedence, secret references, and substitution.
+- [Provenance](#provenance) - **Mandatory:** What is recorded for every result.
+
+## Layers
+
+Layers apply from least to most specific: the root's general entries, the root's entries for the environment, then the
+same pair for each group on the path, and finally the application's. A later layer wins. Database uniqueness prevents two
+entries in one layer from claiming one path, so order never depends on time or filenames.
+
+An environment layer at a shared scope is weaker than a general entry at a more specific scope.
+
+## Entry kinds
+
+- **File.** Replaces whatever earlier layers produced at that path, including their patches. Holds bytes, an executable
+  flag, and a template flag.
+- **Patch.** Changes the structured document produced by earlier layers. A patch with nothing beneath it fails with
+  `patch_without_base`.
+- **Exclusion.** Removes the inherited file at that path. A more specific layer may add the path again.
+- **Variable.** Defines one name as a literal or a secret reference. The most specific definition replaces the whole
+  definition, including its source.
+- **Workload.** A JSON object at the reserved path `workload` describing how to run the application. Layers combine with
+  JSON Merge Patch: objects merge by key, other values replace, and `null` removes.
+
+Paths are relative and slash-separated. Empty segments, `.`, `..`, backslashes, control characters, drive prefixes, and
+a leading `.runtime` segment are invalid. Resolution rejects two paths that differ only by case or where one path is
+a parent directory of another, because such trees cannot be written identically on every filesystem.
+
+## Selection and protection
+
+A shared entry may list scope IDs to include or exclude. An ID covers its whole subtree. An unselected
+entry is skipped for that application and does not hide anything beneath it. An entry cannot use both lists.
+
+A mandatory entry cannot be replaced, patched, excluded, or redefined by a more specific scope. Publication rejects
+the attempt with `mandatory_override`. Resolution enforces the rule again. The entry's own scope may still
+vary it by environment.
+
+## Semantic patches
+
+A patch is an ordered list of operations.
+
+| Operation | Effect |
+| --- | --- |
+| `set` | Creates or replaces the value at a path, creating missing parent mappings |
+| `remove` | Removes the value. An absent value is not an error |
+| `append` | Adds a value to a list unless an equal value is already present, creating a missing list |
+
+A path is a list of segments. A string selects a mapping key exactly, so keys containing dots need no escaping. A
+`{"match": {"name": "lobby"}}` segment selects the single list item whose fields equal the given values.
+Numeric list positions are not supported, because inserting an item upstream would silently retarget them. Replace the
+whole list when its items have no identity.
+
+An operation may carry `expect`, the value it was authored against. If the inherited value is no longer equal,
+application fails with `patch_conflict` and names the path. `"expectAbsent": true` instead requires that no value
+exists. A match that selects no item or several items also fails. So does a path that
+passes through a scalar. Failure leaves the document unchanged, and no operation is skipped to make the rest succeed.
+
+Comparison is by type and value. The number `1`, the string `"1"`, and `true` are all different. Integers and floats
+compare by numeric value.
+
+Deriving a patch from two documents produces the smallest set of operations at mapping granularity and treats lists as
+whole values. Applying the derived patch to the first document always yields a document equal to the second.
+
+Three-way reconciliation compares each side with their common base. Changes to separate paths combine. Identical
+changes collapse. Different changes to one path, or a change beneath a path the other side removed or replaced, are
+conflicts and are returned to the caller without choosing a winner.
+
+## Format support
+
+| Format | Comments | Key order | Untouched formatting |
+| --- | --- | --- | --- |
+| YAML | Preserved | Preserved | Scalar style preserved. Indentation and blank lines may be normalised |
+| JSON | Not applicable | Preserved | Normalised to the detected indentation |
+| TOML | Preserved on lines that are not changed | Preserved | Preserved outside the changed lines |
+| Properties | Preserved | Preserved | Preserved outside the changed lines |
+
+Duplicate keys, YAML anchors or aliases crossed by an operation, multiple YAML documents, and invalid UTF-8 are rejected
+with `unsupported_document`. Such files need a full file entry. A leading UTF-8 byte order mark is removed from
+structured text. A patch that changes nothing returns the original bytes.
+
+## Variables
+
+Substitution replaces `${name}` only in files marked as templates and in workload environment values. Names use
+lowercase segments of letters, digits, and hyphens joined by dots, such as `database.password`. `$${` produces a literal
+`${`. An undefined name fails with `variable_undefined` and lists every affected file. Text that does not form a
+valid reference is left alone, so shell expansions such as `${HOME}` survive.
+
+A release records public literals and exact secret versions. It never contains a secret value. The agent receives values
+with the operation that needs them and substitutes them while staging. Values are inserted verbatim and are never
+expanded again.
+
+## Provenance
+
+Each resolved file records the entries that contributed to it in order, including the one that supplied its base
+content. Variables record the winning entry. The dashboard uses this record to explain a value. Loop uses it to
+decide where a live edit belongs. Neither infers origin from a filename.

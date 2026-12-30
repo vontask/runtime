@@ -1,0 +1,47 @@
+# Decision Log
+
+Consequential choices, why they were made, and questions that still need a decision.
+
+## Annotated Contents
+
+- [Settled decisions](#settled-decisions) - **Mandatory:** Choices that later work must respect or explicitly replace.
+- [Open questions](#open-questions) - **Reference:** Matters that must not be treated as settled.
+
+## Settled decisions
+
+**One workspace-wide revision sequence.** A change can span shared and application scopes, so per-scope histories could
+not publish it atomically. Publication is serialised per workspace, which is acceptable because resolution happens
+outside the lock.
+
+**One scope tree for inheritance and permissions.** Separate trees would let someone affect applications
+they cannot see. The cost is that ownership and configuration hierarchy cannot differ.
+
+**Exact secret versions in releases.** A release that read the latest secret would not be reproducible or safe to roll
+back. Rotation therefore needs a new release.
+
+**Substitution on the agent.** Rendering in the control plane would put secret values into content-addressed storage and
+make release digests reveal when a secret changed.
+
+**Explicit template flag.** Many applications use `${...}` themselves. Substituting in every file, as the
+reference implementation does, would corrupt or reject them.
+
+**Long polling with leases.** A held request gives prompt delivery through ordinary proxies. Correctness rests on the
+database lease, so a dropped connection carries no state. A WebSocket would still need the same leases.
+
+**OpenAPI first.** Server interfaces, the Go client, and dashboard types are generated from `api/openapi.yaml`. The
+dashboard has no private API.
+
+**PostgreSQL as the queue.** Claims use `FOR UPDATE SKIP LOCKED`. A broker would add a second source of truth for
+operation state.
+
+**Configuration bytes in PostgreSQL, large assets elsewhere.** Entries are limited to 1 MiB and stored by digest, which
+keeps publication transactional. Larger content belongs in asset storage.
+
+**No positional list patches.** An index silently changes meaning when a shared list gains an item.
+
+## Open questions
+
+- How Loop chooses a publisher when several instances of one application edit the same file.
+- Whether mandatory entries need a separate permission from ordinary shared entries.
+- How a self-update is supervised so a failed agent update restores the previous binary.
+- Which Git integration modes are supported first and how each maps commits to drafts.

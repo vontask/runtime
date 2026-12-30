@@ -38,3 +38,26 @@ Repository-specific instructions remain binding. Read the repository's own
 additional or overriding requirements; do not skip them.
 
 <!-- INSTRUCTIONS-SHARED:END -->
+
+## Vontask Runtime
+
+Runtime is pre-release software. Read `ROADMAP.md` for what exists and what to do next, then the guides that own the area
+you are changing.
+
+- [`+docs/system-architecture.md`](+docs/system-architecture.md): processes, trust boundaries, package map, and operation coordination.
+- [`+docs/domain-model.md`](+docs/domain-model.md): vocabulary, revisions, desired and observed state, and permissions.
+- [`+docs/configuration-resolution.md`](+docs/configuration-resolution.md): inheritance, semantic patches, and variables.
+- [`+docs/deployment-integrity.md`](+docs/deployment-integrity.md): staging, promotion, ownership, and recovery.
+- [`+docs/agent-protocol.md`](+docs/agent-protocol.md): agent requests, leases, reports, and providers.
+- [`+docs/decision-log.md`](+docs/decision-log.md): settled decisions and open questions.
+
+### Working rules
+
+- Change the owning guide in the same commit when a contract changes. Guides describe contracts. `ROADMAP.md` records status.
+- Update the relevant roadmap entries when you complete functionality. An item is checked only when a working
+  implementation has been verified by an executed test or an observed run. Interfaces, placeholders, and compilation do
+  not count.
+- Change `api/openapi.yaml` before changing a public endpoint, then regenerate. Never edit generated files.
+- Never edit an applied migration. Add a new one.
+- Never put a secret value in a log, error, event, audit record, test snapshot, or release manifest.
+- Never modify the Oceanias Runtime repository or any production system.
