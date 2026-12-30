@@ -65,6 +65,19 @@ when they are missing, and prints the sign-in details. These credentials are for
 `task reset` removes this checkout's Compose project, the containers that mount files beneath its `.data/`, and the
 directory itself. Stop `task dev` first. It never removes other containers.
 
+### Antivirus detections
+
+Antivirus software sometimes mistakes a locally built Go program for malware. The Go project describes this as
+[a known problem](https://go.dev/doc/faq#virus). Treat each detection as real until it is explained:
+
+1. Read the detection name and the file path in Windows Security.
+2. Confirm that the file came from this checkout and that the source is unchanged or reviewed.
+3. Submit the file to [Microsoft](https://www.microsoft.com/wdsi/filesubmission) as a suspected false positive.
+
+Never turn protection off, and never exclude a shared location such as the temporary directory or the Go build cache.
+The person who owns the machine decides whether to allow a file. Tooling and agents must not do it for them. To keep
+working meanwhile, use the container images.
+
 ## Test suites
 
 - A test that needs Docker or takes more than a few seconds skips itself under `testing.Short()`.

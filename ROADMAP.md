@@ -120,17 +120,19 @@ API responses from the full test suite finds no secret values.
 ## 6. Agents and deployment integrity
 
 - [ ] Single-use enrolment and outbound-only agent communication
-- [ ] Durable operations with leases, fencing, bounded attempts, and idempotency. **Partial:** verified in the control
-  plane. The agent's side is unfinished
-- [ ] Verified staging, journalled promotion, and managed-file ownership
-- [ ] Recovery from a crash at any promotion step
-- [ ] Rollback to the last known good release after failed readiness
-- [ ] Applications continue while the control plane is unavailable
+- [x] Durable operations with leases, fencing, bounded attempts, and idempotency
+- [x] Verified staging, journalled promotion, and managed-file ownership
+- [x] Recovery from a crash at any promotion step
+- [x] Rollback to the last known good release after failed readiness
+- [x] Applications continue while the control plane is unavailable
 - [x] Disconnected agents, stale state, and protocol mismatch reported distinctly
-- [ ] Operations authorised for one agent, instance, attempt, and release digest, with replay refused. **Partial:**
-  verified in the control plane. The agent's replay record is unfinished
-- [ ] Reissued operations proven free of duplicate destructive effects
-- [ ] Retired instance data and rendered secrets erased on a defined schedule
+- [x] Operations authorised for one agent, instance, attempt, and release digest, with replay refused
+- [x] Reissued operations proven free of duplicate destructive effects
+- [ ] Retired instance data and rendered secrets erased on a defined schedule. **Partial:** removal erases rendered
+  secrets, but retained data has no schedule
+- [ ] Recovery from a damaged operation record without an administrator editing the machine
+- [ ] Promotion interrupted after the stop resumes without briefly restarting the old release
+- [ ] Lost evidence counted once when the agent restarts before acknowledgement
 - [ ] Filesystem permissions, container identities, and isolation between instances on one machine
 - [ ] Enrolment that can be repeated safely after a lost response
 - [ ] Agent credentials protected with each platform's own facilities
@@ -164,7 +166,7 @@ with the CLI, without either using an undocumented endpoint.
 - [ ] Hash-chained audit sealing, signed checkpoints, and verification
 - [ ] Filtered audit history, export, and an auditor role
 - [ ] Configurable audit retention with a verifiable remainder
-- [ ] Durable agent evidence journal with deduplication, gap detection, and bounded exhaustion
+- [x] Durable agent evidence journal with deduplication, gap detection, and bounded exhaustion
 - [ ] Signed policy bundles retained by agents, with freshness limits
 - [ ] Expired leases and withdrawn approvals prevent new work after a disconnection
 - [ ] Optional escalation, quarantine, or shutdown after prolonged noncompliance
@@ -199,7 +201,7 @@ concurrent publication never removes a reachable object.
 
 - [ ] Provider contract with declared capabilities
 - [ ] Docker instances created, replaced, and removed by Runtime
-- [ ] File-only provider for externally managed applications
+- [x] File-only provider for externally managed applications
 - [x] Placement by labels and reserved resources
 - [x] Desired replica counts reconciled automatically
 - [x] Unsatisfied demand with a reason for each ineligible agent
@@ -284,6 +286,7 @@ and Loop use, and the reference implementation is no longer needed for them.
 - [ ] Milestones 9 to 13 complete
 - [ ] Compatibility range between servers and agents enforced and tested
 - [ ] Security review with consequential findings resolved
+- [ ] Signed Windows binaries, checked against Microsoft Defender before publication
 - [ ] Load and soak results published with their workload
 
 **Stable**
