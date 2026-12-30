@@ -73,6 +73,8 @@ repeat because a lease can expire after the work succeeded and before the result
 A request that creates an operation, release, or deployment accepts an `Idempotency-Key`. Repeating the key returns the
 original result.
 
+Creating a revision or a deployment passes the policy gate in `change-governance.md`, whatever its origin.
+
 ## Failure behaviour
 
 - **Control plane unavailable.** Applications keep running. The agent finishes the operation it holds, retains

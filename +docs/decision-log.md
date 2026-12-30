@@ -39,6 +39,14 @@ keeps publication transactional. Larger content belongs in asset storage.
 
 **No positional list patches.** An index silently changes meaning when a shared list gains an item.
 
+**Approvals bind to reviewed outcomes.** Binding to a revision number would discard approvals after every unrelated
+publication. Binding only to the draft would miss an ancestor change that alters what reviewers saw.
+
+**Audit sealing after commit.** Extending a hash chain inside each change would serialise a workspace's operations
+and invite deadlocks. The cost is a short unsealed interval.
+
+**Governance is opt-in and never restricted by edition.** An installation without policies behaves as if the feature did not exist.
+
 ## Open questions
 
 - How a rendered tree records substitution positions so Loop can restore `${name}` without searching for secret values.

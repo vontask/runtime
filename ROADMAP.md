@@ -37,14 +37,15 @@ Milestones are ordered by what later work relies on. Work may overlap where the 
 | 5. [Patches, variables, and secrets](#5-patches-variables-and-secrets) | 4 |
 | 6. [Agents and deployment integrity](#6-agents-and-deployment-integrity) | 3, 4 |
 | 7. [Dashboard, CLI, and MCP](#7-dashboard-cli-and-mcp) | 3 to 6 |
-| 8. [Asset management](#8-asset-management) | 4, 6 |
-| 9. [Providers and provisioning](#9-providers-and-provisioning) | 6 |
-| 10. [Rolling deployments and hooks](#10-rolling-deployments-and-hooks) | 6, 9 |
-| 11. [Telemetry and external automation](#11-telemetry-and-external-automation) | 6, 9 |
-| 12. [Loop and discovery](#12-loop-and-discovery) | 5, 6, 8 |
-| 13. [Oceanias migration and dogfooding](#13-oceanias-migration-and-dogfooding) | 8 to 12 |
-| 14. [Release readiness](#14-release-readiness) | Gates listed per stage |
-| 15. [Managed cloud readiness](#15-managed-cloud-readiness) | 14 |
+| 8. [Change governance and auditing](#8-change-governance-and-auditing) | 2, 4, 6 |
+| 9. [Asset management](#9-asset-management) | 4, 6 |
+| 10. [Providers and provisioning](#10-providers-and-provisioning) | 6 |
+| 11. [Rolling deployments and hooks](#11-rolling-deployments-and-hooks) | 6, 10 |
+| 12. [Telemetry and external automation](#12-telemetry-and-external-automation) | 6, 10 |
+| 13. [Loop and discovery](#13-loop-and-discovery) | 5, 6, 8, 9 |
+| 14. [Oceanias migration and dogfooding](#14-oceanias-migration-and-dogfooding) | 9 to 13 |
+| 15. [Release readiness](#15-release-readiness) | Gates listed per stage |
+| 16. [Managed cloud readiness](#16-managed-cloud-readiness) | 15 |
 
 ## 1. Foundation and tooling
 
@@ -67,7 +68,6 @@ tasks, and CI runs every suite on `main`.
 - [ ] Roles granted at any scope, optionally limited to an environment
 - [ ] Impact-based authorisation for shared configuration
 - [ ] Workspace isolation enforced by queries and by database constraints
-- [ ] Audit events written in the same transaction as the change
 - [ ] Custom roles and separate control of mandatory configuration
 - [ ] Single sign-on through OpenID Connect
 - [ ] Rate limits for authentication and expensive requests
@@ -146,7 +146,28 @@ operation end in a complete release with unmanaged files unchanged.
 **Complete when** an operator can perform every implemented workflow in the dashboard and an automation can perform it with
 the CLI, without either using an undocumented endpoint.
 
-## 8. Asset management
+## 8. Change governance and auditing
+
+- [ ] Append-only audit records with outcome, correlation, and honest attribution
+- [ ] Denied and failed actions recorded, with governed changes refused when auditing is unavailable
+- [ ] Hash-chained audit sealing, signed checkpoints, and verification
+- [ ] Filtered audit history, export, and an auditor role
+- [ ] Configurable audit retention with a verifiable remainder
+- [ ] Delivery to external logging, SIEM, and independently controlled storage
+- [ ] Inherited, versioned policies with mandatory floors
+- [ ] Change proposals with diffs, impact, reasons, and ticket references
+- [ ] Reviewer requirements, separation of duties, and automatic approval invalidation
+- [ ] Separate deployment approval
+- [ ] Approval for policy, grant, and audit-setting changes
+- [ ] Audited emergency override
+- [ ] External approvals through the API, events, and webhooks
+- [ ] Proposals and audit history in the dashboard, CLI, and MCP
+
+**Complete when** tests prove that no origin can bypass policy, authors cannot approve their own changes through any
+credential, stale approvals never publish, concurrent proposals cannot combine into an unreviewed result, tampering is
+detected, and a workspace without policies needs no additional steps.
+
+## 9. Asset management
 
 - [ ] Content-addressed assets on the local filesystem
 - [ ] S3-compatible storage with direct, scoped agent transfers
@@ -158,7 +179,7 @@ the CLI, without either using an undocumented endpoint.
 **Complete when** a multi-gigabyte release deploys without passing through the control plane, and collection under concurrent
 publication never removes a reachable object.
 
-## 9. Providers and provisioning
+## 10. Providers and provisioning
 
 - [ ] Provider contract with declared capabilities
 - [ ] Docker instances created, replaced, and removed by Runtime
@@ -175,7 +196,7 @@ publication never removes a reachable object.
 **Complete when** Pterodactyl and Docker pass the same provider contract suite, repeated provisioning never duplicates an
 instance, and unsupported capabilities are refused before work begins.
 
-## 10. Rolling deployments and hooks
+## 11. Rolling deployments and hooks
 
 - [ ] Rollouts limited by a target's maximum unavailable instances
 - [ ] Readiness gates and a stop on failure
@@ -188,7 +209,7 @@ instance, and unsupported capabilities are refused before work begins.
 **Complete when** a multi-instance application that supports draining can be updated without refusing work, and a release that
 never becomes ready stops within its configured limits.
 
-## 11. Telemetry and external automation
+## 12. Telemetry and external automation
 
 - [ ] Documented OpenAPI contract with structured errors and pagination
 - [ ] Resumable event stream
@@ -203,9 +224,9 @@ never becomes ready stops within its configured limits.
 **Complete when** the reference provisioner can detect unmet demand, enrol a machine, and see the pending instance placed
 using only public interfaces.
 
-## 12. Loop and discovery
+## 13. Loop and discovery
 
-- [ ] Control-plane-authoritative, bidirectional, and disabled policies
+- [ ] Direct, proposal, observe, authoritative, and disabled policies with separate drift actions
 - [ ] Baselines and change detection on the agent
 - [ ] Inbound application of published configuration without a restart
 - [ ] Live edits returned as scoped patches with provenance
@@ -219,7 +240,7 @@ using only public interfaces.
 **Complete when** every Loop and discovery entry in the regression catalogue is covered by a deterministic test or recorded as
 intentionally different, and simulated concurrent edits converge without publishing a secret.
 
-## 13. Oceanias migration and dogfooding
+## 14. Oceanias migration and dogfooding
 
 - [ ] Import of shared scopes, selectors, environment variants, and variables
 - [ ] Import of existing binary assets
@@ -232,30 +253,30 @@ intentionally different, and simulated concurrent edits converge without publish
 **Complete when** the selected production workloads have run on Runtime through deployment, rollback, machine failure, and
 Loop use, and the reference implementation is no longer needed for them.
 
-## 14. Release readiness
+## 15. Release readiness
 
 **Alpha**
 
-- [ ] Milestones 2 to 7 complete for the Docker and file providers
+- [ ] Milestones 2 to 8 complete for the Docker and file providers
 - [ ] Documented installation, backup, and restore
 - [ ] Migration tested from every published pre-release
 
 **Beta**
 
-- [ ] Milestones 8 to 12 complete
+- [ ] Milestones 9 to 13 complete
 - [ ] Compatibility range between servers and agents enforced and tested
 - [ ] Security review with consequential findings resolved
 - [ ] Load and soak results published with their workload
 
 **Stable**
 
-- [ ] Milestone 13 complete
+- [ ] Milestone 14 complete
 - [ ] API and persisted-state compatibility commitments
 - [ ] Recovery from control-plane loss rehearsed from documentation
 
 **Complete when** each stage's list is verified for the exact build being published.
 
-## 15. Managed cloud readiness
+## 16. Managed cloud readiness
 
 - [ ] Several control-plane replicas with safe rolling upgrades
 - [ ] Per-workspace limits, fairness, and usage records
@@ -270,6 +291,7 @@ history, and one workspace's load cannot stop another's operations.
 ## Next workstreams
 
 1. Finish and verify the initial vertical slice across milestones 1 to 7.
-2. Asset management on local and S3-compatible storage.
-3. The Pterodactyl provider and a shared provider contract suite.
-4. Lifecycle hooks and rolling restarts.
+2. Policies, proposals, approvals, and audit sealing.
+3. Asset management on local and S3-compatible storage.
+4. The Pterodactyl provider and a shared provider contract suite.
+5. Lifecycle hooks and rolling restarts.

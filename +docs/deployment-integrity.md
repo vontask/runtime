@@ -54,7 +54,9 @@ logs, and generated files survive every deployment and rollback.
 
 A path that a release introduces may already exist with different content. Before replacing it, or a managed file that
 was edited since the last promotion, Runtime copies the live content to a bounded backup area and reports the path as
-drifted. The same applies before deleting an owned file that was edited. Promotion never writes through a symbolic link and refuses a destination whose parent resolves outside `files`.
+drifted. The same applies before deleting an owned file that was edited. Drift found by Loop follows the policy in
+`change-governance.md`. Promotion never writes through a symbolic link and refuses a destination whose parent resolves
+outside `files`.
 
 ## Recovery and rollback
 

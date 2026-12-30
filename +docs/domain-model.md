@@ -27,7 +27,9 @@ Every concept below has a stable UUID. Names and slugs may change without affect
 | Agent | An enrolled execution process on a machine |
 | Deployment | A rollout of one release across a target's instances |
 | Operation | One durable unit of work for one instance |
-| Secret | A named, encrypted value whose versions are immutable |
+| Proposal | A submitted draft awaiting or carrying decisions |
+| Policy | A versioned rule on approval or live changes, inherited through scopes |
+| Secret | A named, encrypted value held at a scope, optionally for one environment. Its versions are immutable |
 
 An environment is not a machine: one agent may host several environments. A deployment is an attempt to change state,
 whereas an instance's release is what the agent last confirmed.
@@ -72,7 +74,7 @@ everything beneath it. Grants only add. A grant at the root covers the workspace
 | `operator` | Deploy, scale, start, stop, restart, and write secret values |
 | `admin` | Reveal secrets, manage grants, tokens, environments, agents, and scopes |
 
-Each role includes the ones above it. Permission names, rather than role names, are checked in code.
+Each role includes the ones above it. The separate `auditor` role reads configuration and the audit log and changes nothing. Permission names, rather than role names, are checked in code.
 
 - Publishing requires `config.publish` at the scope of every entry in the draft. A shared entry can only be
   changed by someone whose grant covers the shared scope, which necessarily covers every descendant it affects.
@@ -81,3 +83,9 @@ Each role includes the ones above it. Permission names, rather than role names, 
 - A viewer of an application can read the inherited entries that contribute to it, but not the ancestor's other
   descendants or entries that do not affect the application.
 - A user can grant only permissions they hold at that scope and environment.
+- An entry may reference only a secret held at its own scope or an ancestor. A secret limited to an environment needs an
+  entry limited to the same one. Otherwise anyone who can edit one application could read another's secrets.
+- Moving a scope requires `scope.manage` at its current parent and at the new one.
+- Only an installation administrator can create a workspace, which makes them its first `admin`. That status gives no
+  access to other workspaces.
+- A workspace always keeps at least one user with `admin` at its root for every environment.
