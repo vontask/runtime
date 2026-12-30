@@ -50,6 +50,8 @@ you are changing.
 - [`+docs/deployment-integrity.md`](+docs/deployment-integrity.md): staging, promotion, ownership, and recovery.
 - [`+docs/agent-protocol.md`](+docs/agent-protocol.md): agent requests, leases, reports, and providers.
 - [`+docs/decision-log.md`](+docs/decision-log.md): settled decisions and open questions.
+- [`+docs/regression-catalogue.md`](+docs/regression-catalogue.md): failures from the reference implementation that must not return.
+- [`+docs/migration-considerations.md`](+docs/migration-considerations.md): mapping from the reference implementation.
 
 ### Working rules
 

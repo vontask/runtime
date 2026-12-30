@@ -100,8 +100,12 @@ A release records public literals and exact secret versions. It never contains a
 with the operation that needs them and substitutes them while staging. Values are inserted verbatim and are never
 expanded again.
 
+The `runtime.` prefix is reserved. The agent supplies `runtime.instance.id` and `runtime.instance.name`, which differ
+between replicas of one release. Defining a reserved name, or referencing one that does not exist, fails.
+
 ## Provenance
 
 Each resolved file records the entries that contributed to it in order, including the one that supplied its base
 content. Variables record the winning entry. The dashboard uses this record to explain a value. Loop uses it to
-decide where a live edit belongs. Neither infers origin from a filename.
+decide where a live edit belongs. An edit to an inherited resource becomes an override at the application, never a
+change to the shared scope. Neither infers origin from a filename.

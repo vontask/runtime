@@ -47,7 +47,9 @@ An agent runs operations for different instances concurrently up to its configur
 ## Reports
 
 An agent reports every 10 seconds and after an instance changes. A report is complete: an instance it omits is no longer
-present on that agent. Reports carry an increasing sequence, and an older sequence is ignored. The server uses its own
+present on that agent. When a provider cannot be reached, the agent still lists the instances it knows from its own
+records and marks the provider unavailable. The server treats those instances as `unknown`. An incomplete
+observation is never evidence of removal. Reports carry an increasing sequence, and an older sequence is ignored. The server uses its own
 receive time for freshness, so agent clock errors cannot make stale state look current.
 
 ## Providers

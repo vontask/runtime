@@ -1,0 +1,275 @@
+# Roadmap
+
+What Vontask Runtime does today, what comes next, and how each milestone is judged complete. Runtime is pre-release
+software. This roadmap contains no release dates.
+
+## Reading the status
+
+| Mark | Status | Meaning |
+| --- | --- | --- |
+| `[x]` | Verified | Works, and an executed automated test or observed end-to-end run proves it |
+| `[ ]` | **Implemented** | Works, but the verification named beside it is still missing |
+| `[ ]` | **Partial** | Some behaviour works. The entry says what is missing |
+| `[ ]` | *(no label)* | Planned |
+
+Interfaces, scaffolding, placeholder endpoints, and code that only compiles count as planned. A milestone is complete when
+every deliverable is verified and every completion criterion holds.
+
+## Maintaining this file
+
+- Update the affected entries in the same change that completes the functionality.
+- Name what is missing when marking something partial. Return an entry to partial if a regression removes behaviour.
+- The lead of a parallel session reconciles entries against executed tests before handing back.
+- Describe capabilities. Commits and routine tasks belong in Git history.
+- To choose the next work, take the earliest milestone in [Next workstreams](#next-workstreams) whose dependencies are
+  met, read the guides linked from [AGENTS.md](AGENTS.md), and confirm the status here against the code.
+
+## Order and dependencies
+
+Milestones are ordered by what later work relies on. Work may overlap where the dependencies allow it.
+
+| Milestone | Depends on |
+| --- | --- |
+| 1. [Foundation and tooling](#1-foundation-and-tooling) | None |
+| 2. [Permissions and workspace isolation](#2-permissions-and-workspace-isolation) | 1 |
+| 3. [Core application management](#3-core-application-management) | 1, 2 |
+| 4. [Versioned storage and inheritance](#4-versioned-storage-and-inheritance) | 2, 3 |
+| 5. [Patches, variables, and secrets](#5-patches-variables-and-secrets) | 4 |
+| 6. [Agents and deployment integrity](#6-agents-and-deployment-integrity) | 3, 4 |
+| 7. [Dashboard, CLI, and MCP](#7-dashboard-cli-and-mcp) | 3 to 6 |
+| 8. [Asset management](#8-asset-management) | 4, 6 |
+| 9. [Providers and provisioning](#9-providers-and-provisioning) | 6 |
+| 10. [Rolling deployments and hooks](#10-rolling-deployments-and-hooks) | 6, 9 |
+| 11. [Telemetry and external automation](#11-telemetry-and-external-automation) | 6, 9 |
+| 12. [Loop and discovery](#12-loop-and-discovery) | 5, 6, 8 |
+| 13. [Oceanias migration and dogfooding](#13-oceanias-migration-and-dogfooding) | 8 to 12 |
+| 14. [Release readiness](#14-release-readiness) | Gates listed per stage |
+| 15. [Managed cloud readiness](#15-managed-cloud-readiness) | 14 |
+
+## 1. Foundation and tooling
+
+- [ ] Architecture guides, domain vocabulary, and decision log
+- [ ] Regression catalogue drawn from the reference implementation
+- [ ] One command starts the complete development environment on Windows, macOS, and Linux
+- [ ] Separate fast, integration, and end-to-end suites with isolated, cleaned-up resources
+- [ ] Continuous integration for Go, web, generated code, and container builds
+- [ ] Distinguishable development build versions
+- [ ] Tag-driven draft pre-releases with checksums, SBOM, and provenance
+- [ ] Deterministic simulation of agents, clocks, providers, and injected failures
+
+**Complete when** a new contributor can go from a clean checkout to a deployed test application using only documented
+tasks, and CI runs every suite on `main`.
+
+## 2. Permissions and workspace isolation
+
+- [ ] First administrator setup, password sign-in, and revocable sessions
+- [ ] API tokens with scoped grants, shown once and revocable
+- [ ] Roles granted at any scope, optionally limited to an environment
+- [ ] Impact-based authorisation for shared configuration
+- [ ] Workspace isolation enforced by queries and by database constraints
+- [ ] Audit events written in the same transaction as the change
+- [ ] Custom roles and separate control of mandatory configuration
+- [ ] Single sign-on through OpenID Connect
+- [ ] Rate limits for authentication and expensive requests
+
+**Complete when** tests exercise every public endpoint as another workspace's member, an out-of-scope member, and a revoked
+principal, and none of them can read or change protected data.
+
+## 3. Core application management
+
+- [ ] Workspaces and user-defined environments with stable identity
+- [ ] Hierarchical groups and applications that can be renamed and moved safely
+- [ ] Targets holding replicas, provider, placement, and active release
+- [ ] Instances with separate desired and observed state
+- [ ] Archival and deletion with retained history
+- [ ] Configurable promotion paths between environments, including branches
+- [ ] Reusable application templates
+
+**Complete when** a workspace with hundreds of applications can be created, reorganised, and operated without losing history
+or changing permissions unexpectedly.
+
+## 4. Versioned storage and inheritance
+
+- [ ] Drafts with atomic publication and entry-level conflict detection
+- [ ] Immutable revisions with history and diffs
+- [ ] Revert to an earlier revision as a new revision
+- [ ] Layered resolution across scopes and environments with recorded provenance
+- [ ] Selectors, exclusions, and mandatory entries
+- [ ] Impact preview of every affected application before publication
+- [ ] Reproducible releases with a content digest
+- [ ] Retention that preserves everything a release or rollback can reach
+- [ ] Optional Git integration that cannot bypass validation, permissions, or revisions
+
+**Complete when** any past release can be rebuilt to the same digest and concurrent publishers never lose a change.
+
+## 5. Patches, variables, and secrets
+
+- [ ] Semantic patches for YAML, JSON, TOML, and properties
+- [ ] Comment and order preservation as documented for each format
+- [ ] Patch derivation from an edited document
+- [ ] Three-way reconciliation with explicit conflicts
+- [ ] Layered variables with explicit template files
+- [ ] Encrypted secrets with immutable versions and audited reveal
+- [ ] Secret rotation that identifies affected applications and creates their releases
+- [ ] Master key rotation without downtime
+- [ ] External secret stores
+
+**Complete when** property and fuzz tests hold for every format, and a scan of logs, errors, events, audit records, and API
+responses from the full test suite finds no secret values.
+
+## 6. Agents and deployment integrity
+
+- [ ] Single-use enrolment and outbound-only agent communication
+- [ ] Durable operations with leases, fencing, bounded attempts, and idempotency
+- [ ] Verified staging, journalled promotion, and managed-file ownership
+- [ ] Recovery from a crash at any promotion step
+- [ ] Rollback to the last known good release after failed readiness
+- [ ] Applications continue while the control plane is unavailable
+- [ ] Disconnected agents, stale state, and protocol mismatch reported distinctly
+- [ ] Signed agent updates with an independent recovery path
+
+**Complete when** injected failures at every promotion step and control-plane, agent, and network interruptions during each
+operation end in a complete release with unmanaged files unchanged.
+
+## 7. Dashboard, CLI, and MCP
+
+- [ ] Product design system and application shell for the full information architecture
+- [ ] Application, environment, instance, and agent management
+- [ ] Configuration workspace with origin, overrides, drafts, impact, and history
+- [ ] Deployment and operation progress with live updates
+- [ ] Members, grants, tokens, and audit activity
+- [ ] CLI with structured output, stable exit codes, and non-interactive authentication
+- [ ] CLI parity with every public API operation
+- [ ] MCP server using the caller's own Runtime permissions
+- [ ] Accessibility audit against WCAG 2.2 AA
+
+**Complete when** an operator can perform every implemented workflow in the dashboard and an automation can perform it with
+the CLI, without either using an undocumented endpoint.
+
+## 8. Asset management
+
+- [ ] Content-addressed assets on the local filesystem
+- [ ] S3-compatible storage with direct, scoped agent transfers
+- [ ] Resumable uploads and cleanup of incomplete ones
+- [ ] Versioned asset references in releases
+- [ ] Integrity verification and bounded agent caches
+- [ ] Reachability-based garbage collection with a grace period
+
+**Complete when** a multi-gigabyte release deploys without passing through the control plane, and collection under concurrent
+publication never removes a reachable object.
+
+## 9. Providers and provisioning
+
+- [ ] Provider contract with declared capabilities
+- [ ] Docker instances created, replaced, and removed by Runtime
+- [ ] File-only provider for externally managed applications
+- [ ] Placement by labels and reserved resources
+- [ ] Desired replica counts reconciled automatically
+- [ ] Unsatisfied demand with a reason for each ineligible agent
+- [ ] Orphan detection and safe adoption
+- [ ] Pterodactyl
+- [ ] Docker Compose
+- [ ] Kubernetes through its own controllers
+- [ ] Pelican
+
+**Complete when** Pterodactyl and Docker pass the same provider contract suite, repeated provisioning never duplicates an
+instance, and unsupported capabilities are refused before work begins.
+
+## 10. Rolling deployments and hooks
+
+- [ ] Rollouts limited by a target's maximum unavailable instances
+- [ ] Readiness gates and a stop on failure
+- [ ] Rolling restarts
+- [ ] Failure thresholds and automatic rollout rollback
+- [ ] Lifecycle hooks for drain, validation, and traffic restoration
+- [ ] Agent command, provider console, and HTTP hook adapters
+- [ ] Hook permissions, timeouts, cancellation, and recorded results
+
+**Complete when** a multi-instance application that supports draining can be updated without refusing work, and a release that
+never becomes ready stops within its configured limits.
+
+## 11. Telemetry and external automation
+
+- [ ] Documented OpenAPI contract with structured errors and pagination
+- [ ] Resumable event stream
+- [ ] Capacity and demand report for external machine provisioners
+- [ ] Signed webhooks with event identity and retry
+- [ ] Prometheus metrics for the control plane and agents
+- [ ] CPU, memory, disk, and network use per instance and machine
+- [ ] Custom application metrics with unit, source, time, and freshness
+- [ ] API compatibility policy and generated SDKs
+- [ ] Reference external provisioner
+
+**Complete when** the reference provisioner can detect unmet demand, enrol a machine, and see the pending instance placed
+using only public interfaces.
+
+## 12. Loop and discovery
+
+- [ ] Control-plane-authoritative, bidirectional, and disabled policies
+- [ ] Baselines and change detection on the agent
+- [ ] Inbound application of published configuration without a restart
+- [ ] Live edits returned as scoped patches with provenance
+- [ ] Protected substitutions restored before publication
+- [ ] Ownership when several instances edit one resource
+- [ ] Conflict, churn, oscillation, and destructive-change protection
+- [ ] Observable decisions and deferred changes
+- [ ] Discovery of unmanaged files with metadata, limits, and sensitive-file detection
+- [ ] Reviewed adoption of discovered files
+
+**Complete when** every Loop and discovery entry in the regression catalogue is covered by a deterministic test or recorded as
+intentionally different, and simulated concurrent edits converge without publishing a secret.
+
+## 13. Oceanias migration and dogfooding
+
+- [ ] Import of shared scopes, selectors, environment variants, and variables
+- [ ] Import of existing binary assets
+- [ ] Comparison of imported releases with the reference deployment
+- [ ] Incremental operation beside the reference implementation
+- [ ] Runtime deploys Vontask services and Oceanias Discord bots
+- [ ] Runtime deploys Oceanias game servers through Pterodactyl
+- [ ] Runtime updates its own components with an independent recovery path
+
+**Complete when** the selected production workloads have run on Runtime through deployment, rollback, machine failure, and
+Loop use, and the reference implementation is no longer needed for them.
+
+## 14. Release readiness
+
+**Alpha**
+
+- [ ] Milestones 2 to 7 complete for the Docker and file providers
+- [ ] Documented installation, backup, and restore
+- [ ] Migration tested from every published pre-release
+
+**Beta**
+
+- [ ] Milestones 8 to 12 complete
+- [ ] Compatibility range between servers and agents enforced and tested
+- [ ] Security review with consequential findings resolved
+- [ ] Load and soak results published with their workload
+
+**Stable**
+
+- [ ] Milestone 13 complete
+- [ ] API and persisted-state compatibility commitments
+- [ ] Recovery from control-plane loss rehearsed from documentation
+
+**Complete when** each stage's list is verified for the exact build being published.
+
+## 15. Managed cloud readiness
+
+- [ ] Several control-plane replicas with safe rolling upgrades
+- [ ] Per-workspace limits, fairness, and usage records
+- [ ] Workspace export, import, and permanent deletion
+- [ ] Managed key storage and workspace key separation
+- [ ] Customer-provided asset storage
+- [ ] Tenant-aware operations, support access, and audit
+
+**Complete when** a workspace can move between self-hosted and managed installations of the same version without losing
+history, and one workspace's load cannot stop another's operations.
+
+## Next workstreams
+
+1. Finish and verify the initial vertical slice across milestones 1 to 7.
+2. Asset management on local and S3-compatible storage.
+3. The Pterodactyl provider and a shared provider contract suite.
+4. Lifecycle hooks and rolling restarts.

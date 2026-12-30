@@ -50,11 +50,15 @@ A draft records the workspace revision it began from. Publishing takes the works
 draft with `conflict` if any entry it touches changed after that base, and then writes all of its changes under the next
 revision number. Changes to entries the draft did not touch never conflict.
 
+Publication also resolves every affected application and environment. It rejects a draft that introduces a violation, but
+allows one that leaves an existing violation in place so that unrelated work is not blocked.
+
 The configuration at revision `N` is, for each entry, its latest version numbered `N` or lower. Reverting publishes a new
 revision with the earlier content. Revisions are never rewritten or removed.
 
 An entry's key is its scope, optional environment, kind, and path. At one scope and environment, a path has at
-most one of `file`, `patch`, or `exclusion`.
+most one of `file`, `patch`, or `exclusion`. Those three kinds share one conflict key, so replacing a file with a patch
+conflicts with a concurrent edit to the file.
 
 ## Permissions
 

@@ -41,6 +41,9 @@ keeps publication transactional. Larger content belongs in asset storage.
 
 ## Open questions
 
+- How a rendered tree records substitution positions so Loop can restore `${name}` without searching for secret values.
+- How a file entry refers to content in asset storage. Migrating applications with managed binaries depends on this.
+- Which thresholds suspend Loop publication after a large disappearance of managed files.
 - How Loop chooses a publisher when several instances of one application edit the same file.
 - Whether mandatory entries need a separate permission from ordinary shared entries.
 - How a self-update is supervised so a failed agent update restores the previous binary.

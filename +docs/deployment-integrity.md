@@ -31,12 +31,14 @@ the application's user.
 4. Flush the tree to disk and write a `READY` marker containing the manifest digest.
 
 A tree without a valid `READY` marker is never promoted and is deleted on recovery. A tree is reused only when its
-release and variable inputs match and all of its files still match the manifest. Timestamps are never evidence that a
+release, variable inputs, and renderer version match and all of its files still match the manifest. Timestamps are never evidence that a
 file is unchanged.
 
 ## Promotion
 
-The application is stopped first unless the provider and workload declare that files may change while it runs.
+The application is stopped first unless the workload declares that files may change while it runs. The stop must also
+prevent the provider from restarting it before promotion ends. The `files` provider cannot stop anything, so choosing it
+accepts live promotion.
 
 1. Write the journal, naming the incoming and outgoing trees, and flush it.
 2. Delete files owned by the outgoing tree that the incoming tree does not contain, along with directories left empty.
@@ -52,7 +54,7 @@ logs, and generated files survive every deployment and rollback.
 
 A path that a release introduces may already exist with different content. Before replacing it, or a managed file that
 was edited since the last promotion, Runtime copies the live content to a bounded backup area and reports the path as
-drifted. Promotion never writes through a symbolic link and refuses a destination whose parent resolves outside `files`.
+drifted. The same applies before deleting an owned file that was edited. Promotion never writes through a symbolic link and refuses a destination whose parent resolves outside `files`.
 
 ## Recovery and rollback
 
