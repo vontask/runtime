@@ -1,0 +1,296 @@
+import {useMutation, useQuery, useQueryClient} from "@tanstack/react-query";
+import {useEffect, useState} from "react";
+import type {ReactElement} from "react";
+
+import {api, unwrap, type Schema} from "@/api/client";
+import {secretsQuery, versionsQuery} from "@/api/queries";
+import {useWorkspace} from "@/app/workspace";
+import {ScopeLink} from "@/features/fleet/scope-link";
+import {PlaceField, type PlaceValue} from "@/features/scopes/place-field";
+import {Button} from "@/ui/button";
+import {Snippet} from "@/ui/copy";
+import {Dialog, Form} from "@/ui/dialog";
+import {Field, Input, Textarea} from "@/ui/field";
+import {Cell, Ledger} from "@/ui/ledger";
+import {Moment} from "@/ui/moment";
+import {Empty, Failure, Pending, Refusal} from "@/ui/notice";
+import {Page} from "@/ui/page";
+import {useToast} from "@/ui/toast";
+
+type Secret = Schema<"Secret">;
+
+export function SecretsPage(): ReactElement {
+    const {id, environment, findEnvironment, holds} = useWorkspace();
+    const {data, error, refetch} = useQuery(secretsQuery(id));
+    const [creating, setCreatorOpen] = useState(false);
+    const [opened, setOpenedId] = useState<string>();
+
+    // A secret for every environment also applies in the one being viewed.
+    const secrets: readonly Secret[] = (data ?? []).filter(({environmentId}) => environment === undefined
+        || environmentId === undefined
+        || environmentId === environment.id);
+
+    const selected: Secret | undefined = data?.find(secret => secret.id === opened);
+
+    const create: ReactElement | false = holds("secret.write") && (
+        <Button tone="primary" icon="add" onClick={() => setCreatorOpen(true)}>New secret</Button>
+    );
+
+    return (
+        <Page
+            title="Secrets"
+            summary="Encrypted values that variables refer to by name. A release keeps the version it was created with."
+            actions={secrets.length > 0 && create}
+        >
+            {error !== null && <Failure error={error} subject="secrets" retry={refetch} />}
+            {data === undefined && error === null && <Pending />}
+            {data !== undefined && secrets.length === 0 && (
+                <Empty
+                    title={environment === undefined ? "No secrets" : `No secrets for ${environment.name}`}
+                    action={create}
+                >
+                    Store passwords, tokens, and keys here, then refer to them from a variable.
+                </Empty>
+            )}
+            {secrets.length > 0 && (
+                <Ledger label="Secrets" columns={["Name", "On", "Environment", "Version", "Changed"]}>
+                    {secrets.map(secret => (
+                        <tr key={secret.id}>
+                            <Cell>
+                                <button
+                                    type="button"
+                                    onClick={() => setOpenedId(secret.id)}
+                                    className="text-left font-mono text-code font-semibold break-all decoration-edge underline-offset-3 hover:underline"
+                                >
+                                    {secret.name}
+                                </button>
+                            </Cell>
+                            <Cell label="On"><ScopeLink scopeId={secret.scopeId} /></Cell>
+                            <Cell label="Environment">
+                                {findEnvironment(secret.environmentId)?.name ?? "All environments"}
+                            </Cell>
+                            <Cell label="Version"><span className="font-mono text-code">v{secret.latestVersion}</span></Cell>
+                            <Cell label="Changed"><Moment at={secret.updatedAt} /></Cell>
+                        </tr>
+                    ))}
+                </Ledger>
+            )}
+            {creating && <CreateDialog onClose={() => setCreatorOpen(false)} />}
+            {selected !== undefined && <SecretDialog secret={selected} onClose={() => setOpenedId(undefined)} />}
+        </Page>
+    );
+}
+
+function CreateDialog({onClose}: {readonly onClose: () => void}): ReactElement {
+    const {id, tree, environment, can} = useWorkspace();
+    const rootId: string = tree.root?.scope.id ?? "";
+    const [name, setSecretName] = useState("");
+    const [value, setSecretValue] = useState("");
+
+    const [place, setSecretPlace] = useState<PlaceValue>({
+        scopeId: can("secret.write") ? rootId : "",
+        environmentId: can("secret.write") ? environment?.id : undefined,
+    });
+
+    const client = useQueryClient();
+    const announce = useToast();
+
+    const mutation = useMutation({
+        mutationFn: () => unwrap(api.POST("/workspaces/{workspaceId}/secrets", {
+            params: {path: {workspaceId: id}},
+            body: {
+                scopeId: place.scopeId,
+                name: name.trim(),
+                value,
+                ...(place.environmentId === undefined ? {} : {environmentId: place.environmentId}),
+            },
+        })),
+        onSuccess: async secret => {
+            await client.invalidateQueries({queryKey: [id, "secret"]});
+
+            announce(`${secret.name} saved`);
+
+            onClose();
+        },
+    });
+
+    return (
+        <Dialog open title="New secret" onClose={onClose}>
+            <Form
+                action="Save secret"
+                busy={mutation.isPending}
+                blocked={name.trim() === "" || value === "" || place.scopeId === ""}
+                error={mutation.error}
+                onSubmit={() => mutation.mutate()}
+                onCancel={onClose}
+            >
+                <Field label="Name">
+                    {links => (
+                        <Input
+                            {...links}
+                            autoFocus
+                            code
+                            maxLength={100}
+                            value={name}
+                            onChange={event => setSecretName(event.target.value)}
+                        />
+                    )}
+                </Field>
+                <PlaceField
+                    value={place}
+                    permission="secret.write"
+                    hint="It can be used here and in everything below."
+                    onChange={setSecretPlace}
+                />
+                <ValueField value={value} onChange={setSecretValue} />
+            </Form>
+        </Dialog>
+    );
+}
+
+interface ValueProps {
+    readonly value: string;
+    readonly onChange: (value: string) => void;
+}
+
+function ValueField({value, onChange}: ValueProps): ReactElement {
+    return (
+        <Field label="Value" hint="Stored exactly as entered, including line breaks.">
+            {links => (
+                <Textarea
+                    {...links}
+                    code
+                    rows={3}
+                    autoComplete="off"
+                    className="[-webkit-text-security:disc] focus:[-webkit-text-security:none]"
+                    value={value}
+                    onChange={event => onChange(event.target.value)}
+                />
+            )}
+        </Field>
+    );
+}
+
+interface SecretProps {
+    readonly secret: Secret;
+    readonly onClose: () => void;
+}
+
+const REVEAL_PERIOD = 30_000;
+
+function SecretDialog({secret, onClose}: SecretProps): ReactElement {
+    const {id, can} = useWorkspace();
+    const {scopeId, environmentId, name} = secret;
+    const versions = useQuery(versionsQuery(id, secret.id));
+    const [replacing, setReplacementOpen] = useState(false);
+    const [value, setReplacementValue] = useState("");
+    const client = useQueryClient();
+    const announce = useToast();
+
+    const replacement = useMutation({
+        mutationFn: () => unwrap(api.POST("/workspaces/{workspaceId}/secrets/{secretId}/versions", {
+            params: {path: {workspaceId: id, secretId: secret.id}},
+            body: {value},
+        })),
+        onSuccess: async ({version}) => {
+            setReplacementOpen(false);
+
+            setReplacementValue("");
+
+            announce(`${name} is now v${version}`);
+
+            await client.invalidateQueries({queryKey: [id, "secret"]});
+        },
+    });
+
+    // The value lives only in this mutation, so it never reaches the query cache.
+    const {data: revealed, error: refusal, isPending: revealing, mutate: reveal, reset: conceal} = useMutation({
+        mutationFn: (version: number) => unwrap(api.POST(
+            "/workspaces/{workspaceId}/secrets/{secretId}/versions/{version}/reveal",
+            {params: {path: {workspaceId: id, secretId: secret.id, version}}},
+        )),
+        gcTime: 0,
+    });
+
+    useEffect(() => {
+        if (revealed === undefined) {
+            return;
+        }
+
+        const timer = setTimeout(conceal, REVEAL_PERIOD);
+
+        return () => clearTimeout(timer);
+    }, [revealed, conceal]);
+
+    if (replacing) {
+        return (
+            <Dialog open title={`New version of ${name}`} onClose={onClose}>
+                <Form
+                    action="Save version"
+                    busy={replacement.isPending}
+                    blocked={value === ""}
+                    error={replacement.error}
+                    onSubmit={() => replacement.mutate()}
+                    onCancel={() => setReplacementOpen(false)}
+                >
+                    <ValueField value={value} onChange={setReplacementValue} />
+                    <p className="text-ink-soft">
+                        Applications keep the old value until you create a new release for them and deploy it.
+                    </p>
+                </Form>
+            </Dialog>
+        );
+    }
+
+    return (
+        <Dialog
+            open
+            title={name}
+            summary={<>On <ScopeLink scopeId={scopeId} /></>}
+            onClose={onClose}
+        >
+            <div className="grid grid-cols-[minmax(0,1fr)] gap-4 overflow-y-auto px-5 pt-1 pb-5">
+                {versions.error !== null
+                    && <Failure error={versions.error} subject="versions" retry={versions.refetch} />}
+                {versions.isPending && <Pending rows={2} />}
+                <ul className="border-t border-edge">
+                    {versions.data?.map(({version, author, createdAt}) => (
+                        <li key={version} className="border-b border-rule py-2">
+                            <div className="flex min-h-7 items-center gap-3">
+                                <span className="font-mono text-code font-semibold">v{version}</span>
+                                <span className="min-w-0 flex-1 text-ink-soft">
+                                    <Moment at={createdAt} /> by {author.name}
+                                </span>
+                                {can("secret.reveal", {scopeId, environmentId}) && (
+                                    <Button
+                                        small
+                                        tone="quiet"
+                                        icon="reveal"
+                                        disabled={revealing}
+                                        onClick={() => revealed?.version === version ? conceal() : reveal(version)}
+                                    >
+                                        {revealed?.version === version ? "Hide" : "Reveal"}
+                                    </Button>
+                                )}
+                            </div>
+                            {revealed?.version === version && (
+                                <div className="mt-2"><Snippet value={revealed.value} label="Copy value" /></div>
+                            )}
+                        </li>
+                    ))}
+                </ul>
+                <Refusal error={refusal} />
+                {can("secret.reveal", {scopeId, environmentId}) && (
+                    <p className="text-note text-ink-mute">
+                        Revealing a value is recorded in the activity log. It hides again after 30 seconds.
+                    </p>
+                )}
+            </div>
+            {can("secret.write", {scopeId, environmentId}) && (
+                <footer className="flex justify-end border-t border-rule px-5 py-3">
+                    <Button tone="primary" icon="add" onClick={() => setReplacementOpen(true)}>New version</Button>
+                </footer>
+            )}
+        </Dialog>
+    );
+}

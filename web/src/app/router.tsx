@@ -1,0 +1,155 @@
+import {useQuery} from "@tanstack/react-query";
+import {createRootRoute, createRoute, createRouter, Link, Outlet, useParams} from "@tanstack/react-router";
+import type {ErrorComponentProps} from "@tanstack/react-router";
+import type {ReactElement} from "react";
+
+import {ApiError} from "@/api/client";
+import {principalQuery} from "@/api/queries";
+import {ChangesPage} from "@/features/drafts/changes-page";
+import {DraftPage} from "@/features/drafts/draft-page";
+import {RevisionPage} from "@/features/drafts/revision-page";
+import {AgentPage} from "@/features/fleet/agent-page";
+import {AgentsPage} from "@/features/fleet/agents-page";
+import {DeploymentPage, DeploymentsPage, OperationPage} from "@/features/fleet/deployment-pages";
+import {InstancesPage} from "@/features/fleet/instances-page";
+import {ActivityPage} from "@/features/history/activity-page";
+import {SetupPage} from "@/features/identity/setup-page";
+import {SignInPage} from "@/features/identity/sign-in-page";
+import {WelcomePage} from "@/features/identity/welcome-page";
+import {OverviewPage} from "@/features/overview/overview-page";
+import {ReleasePage} from "@/features/releases/release-page";
+import {ScopePage} from "@/features/scopes/scope-page";
+import {SecretsPage} from "@/features/secrets/secrets-page";
+import {SettingsPage} from "@/features/settings/settings-page";
+import {buttonClass} from "@/ui/button";
+import {Failure} from "@/ui/notice";
+
+import {Shell} from "./shell";
+import {WorkspaceProvider} from "./workspace";
+
+interface AddressSearch {
+    /** The slug of the environment being viewed. */
+    readonly env?: string;
+    /** The configuration entry open on a scope. */
+    readonly item?: string;
+}
+
+function readText(value: unknown): string | undefined {
+    if (typeof value === "string" && value !== "") {
+        return value;
+    }
+
+    // The router parses `env=1` as a number, but a slug may consist of digits.
+    return typeof value === "number" ? String(value) : undefined;
+}
+
+function readAddress({env, item}: Record<string, unknown>): AddressSearch {
+    const environment: string | undefined = readText(env);
+    const entry: string | undefined = readText(item);
+
+    return {
+        ...(environment === undefined ? {} : {env: environment}),
+        ...(entry === undefined ? {} : {item: entry}),
+    };
+}
+
+function WorkspaceLayout(): ReactElement | null {
+    const {workspace: slug} = useParams({strict: false});
+    const {data, error, refetch} = useQuery(principalQuery);
+
+    if (error !== null && data === undefined) {
+        return <main className="p-6"><Failure error={error} subject="your account" retry={refetch} /></main>;
+    }
+
+    if (data === undefined) {
+        return null;
+    }
+
+    const access = data.workspaces.find(workspace => workspace.slug === slug);
+
+    if (access === undefined) {
+        return <Missing subject="this workspace" />;
+    }
+
+    return (
+        <WorkspaceProvider key={access.workspaceId} access={access} principal={data}>
+            <Shell />
+        </WorkspaceProvider>
+    );
+}
+
+function Missing({subject = "this page"}: {readonly subject?: string}): ReactElement {
+    return (
+        <main className="p-6">
+            <Failure error={new ApiError("not_found", "", 404)} subject={subject} />
+            <Link to="/" className={buttonClass()}>Go to your workspace</Link>
+        </main>
+    );
+}
+
+function Crash({error, reset}: ErrorComponentProps): ReactElement {
+    return <main className="p-6"><Failure error={error} subject="this page" retry={reset} /></main>;
+}
+
+const root = createRootRoute({component: Outlet, notFoundComponent: () => <Missing />});
+
+const welcome = createRoute({getParentRoute: () => root, path: "/", component: WelcomePage});
+const setup = createRoute({getParentRoute: () => root, path: "/setup", component: SetupPage});
+
+const entrance = createRoute({
+    getParentRoute: () => root,
+    path: "/sign-in",
+    component: SignInPage,
+    validateSearch: (search: Record<string, unknown>): {readonly next?: string} => {
+        const next: string | undefined = readText(search["next"]);
+
+        return next === undefined ? {} : {next};
+    },
+});
+
+const workspace = createRoute({
+    getParentRoute: () => root,
+    path: "/$workspace",
+    component: WorkspaceLayout,
+    validateSearch: readAddress,
+});
+
+/** Pages that differ by environment carry the environment tabs. */
+const staticData = {environments: true} as const;
+
+const getParentRoute = () => workspace;
+
+const pages = [
+    createRoute({getParentRoute, path: "/", component: OverviewPage, staticData}),
+    createRoute({getParentRoute, path: "/scopes/$scopeId/$view", component: ScopePage, staticData}),
+    createRoute({getParentRoute, path: "/changes", component: ChangesPage}),
+    createRoute({getParentRoute, path: "/drafts/$draftId", component: DraftPage}),
+    createRoute({getParentRoute, path: "/revisions/$number", component: RevisionPage}),
+    createRoute({getParentRoute, path: "/deployments", component: DeploymentsPage, staticData}),
+    createRoute({getParentRoute, path: "/deployments/$deploymentId", component: DeploymentPage}),
+    createRoute({getParentRoute, path: "/operations/$operationId", component: OperationPage}),
+    createRoute({getParentRoute, path: "/releases/$releaseId", component: ReleasePage}),
+    createRoute({getParentRoute, path: "/instances", component: InstancesPage, staticData}),
+    createRoute({getParentRoute, path: "/agents", component: AgentsPage}),
+    createRoute({getParentRoute, path: "/agents/$agentId", component: AgentPage}),
+    createRoute({getParentRoute, path: "/secrets", component: SecretsPage, staticData}),
+    createRoute({getParentRoute, path: "/activity", component: ActivityPage}),
+    createRoute({getParentRoute, path: "/settings", component: SettingsPage}),
+    createRoute({getParentRoute, path: "/settings/$section", component: SettingsPage}),
+] as const;
+
+export const router = createRouter({
+    routeTree: root.addChildren([welcome, setup, entrance, workspace.addChildren(pages)]),
+    defaultErrorComponent: Crash,
+    defaultStructuralSharing: true,
+});
+
+declare module "@tanstack/react-router" {
+    interface Register {
+        router: typeof router;
+    }
+
+    interface StaticDataRouteOption {
+        readonly environments?: boolean;
+    }
+}

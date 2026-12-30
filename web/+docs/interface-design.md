@@ -1,0 +1,170 @@
+# Interface Design
+
+Runtime's central idea is that configuration arrives in layers, from the workspace through groups to one application in
+one environment. The interface is built around that idea. It shows where you are, what comes from above, and where the
+real state differs from the wanted one.
+
+## Annotated Contents
+
+- [Principles](#principles) - **Mandatory:** The rules that settle design arguments.
+- [Information architecture](#information-architecture) - **Mandatory:** Where each thing lives, including future areas.
+- [Signature elements](#signature-elements) - **Mandatory:** Strata, pairs, environment tabs, and the slant.
+- [Colour](#colour) - **Mandatory:** What each colour means and where it may appear.
+- [Status](#status) - **Mandatory:** Shapes, tones, and wording.
+- [Typography](#typography) - **Reference:** Fonts and the scale.
+- [Space and shape](#space-and-shape) - **Reference:** Density, radii, elevation, and breakpoints.
+- [Motion](#motion) - **Reference:** Durations and when to animate.
+- [Components](#components) - **Mandatory:** Rules for actions, lists, dialogs, and page states.
+- [Keyboard and assistive technology](#keyboard-and-assistive-technology) - **Mandatory:** Accessibility requirements.
+- [Wording](#wording) - **Mandatory:** The interface's vocabulary.
+
+## Principles
+
+1. **Healthy is quiet.** Colour is spent only on what needs a person. A page where everything works is almost
+   monochrome.
+2. **Say where it comes from.** Every effective value names the layer that decided it.
+3. **Show wanted and actual together.** When they agree, show one value. When they differ, show both, joined.
+4. **Rules, not boxes.** Content sits on one sheet and is divided by lines. A card is never used only to group things.
+5. **No invented numbers.** Everything shown comes from the API. Unknown is written as unknown, never as zero.
+6. **Absent, not disabled.** An area that does not exist yet has no navigation entry.
+
+## Information architecture
+
+The shell has four parts: a dark rail for areas of the product, the scope tree, environment tabs, and the page sheet. The
+tree and the tabs together give the position. The selected environment is `?env=<slug>` in the address and survives
+navigation. "All environments" compares environments and is not merely an absent filter.
+
+| Area | Answers |
+| --- | --- |
+| Overview | What needs attention |
+| Changes | What is drafted, and what was published |
+| Deployments | What is being rolled out, and what happened before |
+| Instances | What runs where |
+| Agents | Which machines there are, and what they can take |
+| Secrets | Which encrypted values exist |
+| Activity | Who did what |
+| Settings | Environments, people, tokens, and the workspace |
+
+A scope has the views Running (Contents for a group), Configuration, and, for an application, Releases.
+
+Future capabilities have these places:
+
+| Capability | Place |
+| --- | --- |
+| Assets | A rail area beside Secrets |
+| Discovery and providers | Views under Agents |
+| Proposals and approvals | Changes for publications, and the deployment page for rollouts |
+| Policies | Settings, and a view on each scope that holds one |
+| Loop and live drift | The application's Running view, with captured changes in Changes |
+
+## Signature elements
+
+**Strata.** A small stack with one row for each scope, root at the bottom. A short second bar is that scope's layer for
+the selected environment. A dark bar contributed, and the top contributing bar decided the result. Petrol marks the
+viewed scope. On a single scope, each environment has its own row. The glyph always comes with text or an accessible
+description.
+
+**Pair.** Desired and observed state in one element. Equal values are fused into one. Different ones are separated by a
+slanted cut, "wants" on the left and "has" on the right. It is neutral while work is moving and amber when a person is
+needed.
+
+**Environment tabs.** The active tab is attached to the page sheet, because the environment is part of what the page is
+rather than a filter on it.
+
+**The slant.** The cut in the mark, in the pair, and in rollout segments is the same angle. Do not use it elsewhere.
+
+## Colour
+
+Tokens are defined in `src/styles/index.css` in OKLCH. Each theme has its own values. Dark is not an inversion: the
+sheet stays lighter than the ground, and washes are deep rather than pale. Use tokens only. Tailwind's palette is removed.
+
+| Token | Meaning |
+| --- | --- |
+| `ground`, `sheet`, `raised`, `sunk` | Behind the page, the page, menus and dialogs, and wells |
+| `rule`, `edge` | Dividers, and the borders of controls |
+| `ink`, `ink-soft`, `ink-mute` | Text, from primary to least prominent |
+| `here`, `here-wash` | Belongs to the viewed scope or to your draft. Also focus |
+| `warn` | Someone should look at it |
+| `fail` | It failed |
+| `gain` | Added lines in a diff, and nothing else |
+
+Primary buttons are ink. Petrol never means "click this", and success is never green.
+
+## Status
+
+Every status has a shape and words. Colour only repeats them.
+
+| Tone | Shape | Used for |
+| --- | --- | --- |
+| Settled | Filled circle | Ready, deployed, online |
+| Moving | Half circle | Starting, rolling out |
+| Waiting | Dashed circle | Queued, awaiting approval |
+| Idle | Open circle | Deliberately stopped, cancelled |
+| Unknown | Square with a dash | No recent report |
+| Warning | Triangle | Differs from what is wanted and nothing is fixing it |
+| Failed | Square with a cross | Failed or damaged |
+
+Unknown is not failure. A silent agent's applications may still be running, and the text says so. One cause is one
+concern: an offline agent is listed once, not once for each of its instances.
+
+## Typography
+
+Familjen Grotesk is the interface font. Commit Mono is for things a machine reads: paths, digests, revisions, slugs, and
+configuration. Both are self-hosted.
+
+| Step | Size | Use |
+| --- | --- | --- |
+| `tiny` | 12px | Rail labels and glyph captions |
+| `note` | 13px | Secondary lines and column headings |
+| `code` | 13px | Monospace in text and the editor |
+| `base` | 15px | Everything else |
+| `lead` | 18px | Section headings and dialog titles |
+| `name` | 34px | The page's name |
+
+Hierarchy comes from size and weight, not from capitals or letter spacing.
+
+## Space and shape
+
+Rows are 32 to 44px high on a pointer device and at least 44px on touch. Radii are 2, 4, and 6px. Only things that float
+have a shadow.
+
+Breakpoints are 40, 56, 72, and 90rem. Below 56rem the rail and tree move into a drawer. On phones a ledger row becomes a
+labelled block with its actions at the top right, and dialogs rise from the bottom edge. No page scrolls sideways. Code
+and tab strips may.
+
+## Motion
+
+Menus and dialogs appear within 180ms. Only work in progress moves continuously. Nothing moves when the system asks for
+reduced motion.
+
+## Components
+
+- **Ledger.** The default for any list. Its name is the first column, and row actions are last.
+- **Dialog.** For a decision or a short form. Longer work, such as editing a file, happens in the page. The button names
+  the action, such as "Add to draft".
+- **Editing.** Saving adds to the working draft and changes nothing that runs. The draft bar stays visible until the
+  draft is published or discarded.
+- **Consequences.** Before a deployment, removal, or revocation, say what will stop and what can be undone.
+- **Radix.** Supplies behaviour only. Its styling, and that of any copied component, is replaced.
+
+Each page designs these states:
+
+| State | Behaviour |
+| --- | --- |
+| Loading | Ruled placeholders in the shape of the rows to come, announced to assistive technology |
+| Empty | Says what belongs here and offers the first action to those who may take it |
+| Error | Names what could not be loaded and offers a retry. The rest of the page stays |
+| Denied | Says that access is missing and who can grant it |
+| Disconnected | Keeps the last data and says that it may be out of date |
+
+## Keyboard and assistive technology
+
+WCAG 2.2 AA is the floor, and `pnpm test:visual` checks what can be checked automatically. `Ctrl K` or `⌘K` opens search.
+The tree is one tab stop with arrow keys, Home, End, and first-letter search. Focus is always visible in petrol. Changing
+state is announced through a status region. Input text is at least 16px on touch, so phones do not zoom.
+
+## Wording
+
+Follow the shared editorial standard, and use the terms in the domain model. Buttons are verbs. Write "All environments",
+never "global" or "default". Revisions are `r48`, and digests show seven characters with the full value available to copy.
+Relative times carry the exact time. Errors say what happened and what to do next.

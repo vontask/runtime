@@ -1,0 +1,857 @@
+import type {Schema} from "../../src/api/client";
+
+/** Responses for a fictional operator, used only to look at the interface. Application code never imports this. */
+
+export const NOW = "2026-11-30T04:20:00Z";
+
+const NOW_TIME: number = Date.parse(NOW);
+
+export function ago(minutes: number): string {
+    return new Date(NOW_TIME - minutes * 60_000).toISOString();
+}
+
+let sequence = 0;
+
+/** Stable identifiers derived from a name, so addresses in the tests are readable. */
+const issued = new Map<string, string>();
+
+export function uuid(name: string): string {
+    const known = issued.get(name);
+
+    if (known !== undefined) {
+        return known;
+    }
+
+    const value = `00000000-0000-7000-8000-${String(++sequence).padStart(12, "0")}`;
+
+    issued.set(name, value);
+
+    return value;
+}
+
+function digest(name: string): string {
+    let hash = 2_166_136_261;
+    let text = "";
+
+    for (let index = 0; text.length < 64; index++) {
+        for (const character of `${name}/${index}`) {
+            hash = Math.imul(hash ^ character.charCodeAt(0), 16_777_619) >>> 0;
+        }
+
+        text += hash.toString(16).padStart(8, "0");
+    }
+
+    return text.slice(0, 64);
+}
+
+const mira: Schema<"Actor"> = {kind: "user", id: uuid("mira"), name: "Mira Okafor"};
+const jonas: Schema<"Actor"> = {kind: "user", id: uuid("jonas"), name: "Jonas Lindqvist"};
+const pipeline: Schema<"Actor"> = {kind: "token", id: uuid("pipeline"), name: "Release pipeline"};
+
+const ALL: Schema<"Permission">[] = [
+    "config.read", "release.read", "instance.read", "operation.read", "agent.read", "secret.read", "config.write",
+    "config.publish", "release.create", "deployment.create", "target.write", "instance.control", "secret.write",
+    "secret.reveal", "access.manage", "token.manage", "workspace.manage", "environment.manage", "agent.manage",
+    "scope.manage", "audit.read",
+];
+
+export const workspace: Schema<"Workspace"> = {
+    id: uuid("workspace"),
+    slug: "tidewater",
+    name: "Tidewater",
+    rootScopeId: uuid("root"),
+    revision: 48,
+    createdAt: ago(60 * 24 * 200),
+};
+
+export function principal(permissions: Schema<"Permission">[] = ALL): Schema<"Principal"> {
+    return {
+        kind: "user",
+        id: uuid("mira"),
+        name: "Mira Okafor",
+        user: {id: uuid("mira"), email: "mira@tidewater.example", name: "Mira Okafor", administrator: true},
+        workspaces: [
+            {
+                workspaceId: workspace.id,
+                slug: workspace.slug,
+                name: workspace.name,
+                grants: [{scopeId: uuid("root"), role: "admin", permissions}],
+            },
+            {workspaceId: uuid("lab"), slug: "lab", name: "Lab", grants: []},
+        ],
+    };
+}
+
+function scope(name: string, slug: string, kind: Schema<"ScopeKind">, parent?: Schema<"Scope">): Schema<"Scope"> {
+    return {
+        id: uuid(slug),
+        ...(parent === undefined ? {} : {parentId: parent.id}),
+        kind,
+        slug,
+        name,
+        path: parent === undefined || parent.path === "/"
+            ? `/${kind === "root" ? "" : slug}`
+            : `${parent.path}/${slug}`,
+        createdAt: ago(60 * 24 * 90),
+    };
+}
+
+const root = scope("Tidewater", "root", "root");
+const bots = scope("Discord bots", "bots", "group", root);
+const games = scope("Game servers", "games", "group", root);
+const survival = scope("Survival", "survival", "group", games);
+const web = scope("Web", "web", "group", root);
+
+const apps = {
+    moderation: scope("Moderation bot", "moderation", "application", bots),
+    tickets: scope("Tickets bot", "tickets", "application", bots),
+    north: scope("Northreach", "northreach", "application", survival),
+    south: scope("Southmere", "southmere", "application", survival),
+    arena: scope("Arena", "arena", "application", games),
+    lobby: scope("Lobby", "lobby", "application", games),
+    site: scope("Website", "website", "application", web),
+    api: scope("Status API", "status-api", "application", web),
+};
+
+export const scopes: Schema<"Scope">[] = [root, bots, games, web, survival, ...Object.values(apps)];
+
+function environment(name: string, slug: string): Schema<"Environment"> {
+    return {id: uuid(slug), slug, name, createdAt: ago(60 * 24 * 80)};
+}
+
+const production = environment("Production", "production");
+const staging = environment("Staging", "staging");
+const events = environment("Events", "events");
+
+export const environments: Schema<"Environment">[] = [
+    production,
+    staging,
+    events,
+    {...environment("Migration 2025", "migration-2025"), archivedAt: ago(60 * 24 * 40)},
+];
+
+const GIB = 1024 ** 3;
+
+function agent(name: string, change: Partial<Schema<"Agent">> = {}): Schema<"Agent"> {
+    return {
+        id: uuid(name),
+        name,
+        state: "online",
+        cordoned: false,
+        build: "0.4.0",
+        platform: "linux/amd64",
+        protocol: 1,
+        labels: {region: "syd", disk: "nvme"},
+        providers: [{name: "docker", available: true, capabilities: ["ports", "readiness"]}],
+        capacity: {memoryBytes: 64 * GIB, cpuMillis: 16_000},
+        reportedAt: ago(0.1),
+        createdAt: ago(60 * 24 * 70),
+        ...change,
+    };
+}
+
+export const agents: Schema<"Agent">[] = [
+    agent("syd-01"),
+    agent("syd-02", {capacity: {memoryBytes: 128 * GIB, cpuMillis: 32_000}}),
+    agent("mel-01", {state: "offline", reportedAt: ago(14), labels: {region: "mel"}}),
+    agent("per-01", {cordoned: true, labels: {region: "per"}, capacity: {memoryBytes: 32 * GIB, cpuMillis: 8000}}),
+];
+
+function room(index: number, reserved: number, cores: number): Schema<"CapacityAgent"> {
+    const {id, name, state, cordoned, capacity} = agents[index]!;
+    const memoryBytes = reserved * GIB;
+
+    return {
+        agentId: id,
+        name,
+        fresh: state === "online",
+        cordoned,
+        total: capacity,
+        reserved: {memoryBytes, cpuMillis: cores * 1000},
+        available: {
+            memoryBytes: (capacity.memoryBytes ?? 0) - memoryBytes,
+            cpuMillis: (capacity.cpuMillis ?? 0) - cores * 1000,
+        },
+    };
+}
+
+export const capacity: Schema<"Capacity"> = {
+    agents: [room(0, 59, 13.5), room(1, 72, 14), room(2, 12, 4), room(3, 4, 1)],
+    unsatisfied: [{
+        applicationId: apps.arena.id,
+        environmentId: events.id,
+        instances: 2,
+        provider: "docker",
+        labels: {region: "per"},
+        resources: {memoryBytes: 12 * GIB, cpuMillis: 4000},
+        reasons: [
+            {agentId: uuid("syd-01"), code: "label_mismatch", message: "The label region is syd, not per."},
+            {agentId: uuid("syd-02"), code: "label_mismatch", message: "The label region is syd, not per."},
+            {agentId: uuid("per-01"), code: "cordoned", message: "The agent is cordoned."},
+        ],
+    }],
+};
+
+type App = keyof typeof apps;
+
+function release(app: App, place: Schema<"Environment">, number: number, minutes: number): Schema<"Release"> {
+    return {
+        id: uuid(`release/${app}/${place.slug}/${number}`),
+        applicationId: apps[app].id,
+        environmentId: place.id,
+        revision: number,
+        digest: digest(`${app}/${place.slug}/${number}`),
+        fileCount: 7,
+        author: number % 2 === 0 ? mira : pipeline,
+        createdAt: ago(minutes),
+    };
+}
+
+export const releases: Schema<"Release">[] = [
+    release("north", production, 48, 6),
+    release("north", production, 46, 60 * 26),
+    release("north", production, 41, 60 * 24 * 9),
+    release("north", staging, 48, 40),
+    release("south", production, 46, 60 * 25),
+    release("arena", production, 45, 60 * 24 * 3),
+    release("arena", events, 47, 60 * 20),
+    release("lobby", production, 44, 60 * 24 * 5),
+    release("moderation", production, 47, 60 * 5),
+    release("moderation", production, 43, 60 * 24 * 6),
+    release("moderation", staging, 47, 60 * 7),
+    release("tickets", production, 40, 60 * 24 * 12),
+    release("site", production, 48, 90),
+    release("site", staging, 48, 120),
+    release("api", production, 39, 60 * 24 * 14),
+];
+
+function releaseId(app: App, place: Schema<"Environment">, number: number): string {
+    return uuid(`release/${app}/${place.slug}/${number}`);
+}
+
+interface Shape {
+    readonly app: App;
+    readonly place: Schema<"Environment">;
+    readonly number: number;
+    readonly count: number;
+    readonly agent: string;
+}
+
+const shapes: Shape[] = [
+    {app: "north", place: production, number: 48, count: 3, agent: "syd-02"},
+    {app: "north", place: staging, number: 48, count: 1, agent: "syd-01"},
+    {app: "south", place: production, number: 46, count: 2, agent: "syd-02"},
+    {app: "arena", place: production, number: 45, count: 4, agent: "syd-01"},
+    {app: "arena", place: events, number: 47, count: 2, agent: ""},
+    {app: "lobby", place: production, number: 44, count: 2, agent: "syd-01"},
+    {app: "moderation", place: production, number: 47, count: 1, agent: "syd-01"},
+    {app: "moderation", place: staging, number: 47, count: 1, agent: "syd-02"},
+    {app: "tickets", place: production, number: 40, count: 1, agent: "mel-01"},
+    {app: "site", place: production, number: 48, count: 2, agent: "syd-02"},
+    {app: "site", place: staging, number: 48, count: 1, agent: "syd-01"},
+    {app: "api", place: production, number: 39, count: 1, agent: "mel-01"},
+];
+
+function instance(shape: Shape, index: number): Schema<"Instance"> {
+    const {app, place, number, agent: host} = shape;
+    const current = releaseId(app, place, number);
+    const lost = host === "mel-01";
+    const placed = host !== "";
+
+    const base: Schema<"Instance"> = {
+        id: uuid(`instance/${app}/${place.slug}/${index}`),
+        name: `${apps[app].slug}-${place.slug}-${index}`,
+        applicationId: apps[app].id,
+        environmentId: place.id,
+        ...(placed ? {agentId: uuid(host)} : {}),
+        desired: {running: true, removed: false, releaseId: current},
+        observed: {
+            state: placed ? (lost ? "unknown" : "running") : "pending",
+            ready: placed && !lost,
+            ...(placed ? {releaseId: current, reportedAt: ago(lost ? 14 : 0.1), startedAt: ago(60 * 24)} : {}),
+            ports: placed && app !== "moderation" && app !== "tickets"
+                ? [{name: "http", container: 8080, host: 20_000 + sequence}]
+                : [],
+            drifted: [],
+        },
+        createdAt: ago(60 * 24 * 30),
+    };
+
+    if (app === "north" && place === production && index > 1) {
+        const previous = releaseId("north", production, 46);
+
+        return {
+            ...base,
+            operationId: uuid(`operation/${index}`),
+            observed: {
+                ...base.observed,
+                releaseId: previous,
+                ready: index === 3,
+                state: index === 2 ? "starting" : "running",
+            },
+        };
+    }
+
+    if (app === "arena" && place === production && index === 2) {
+        return {
+            ...base,
+            observed: {
+                ...base.observed,
+                state: "failed",
+                ready: false,
+                message: "Exited with status 137 four times in 2 min.",
+            },
+        };
+    }
+
+    if (app === "lobby" && index === 1) {
+        return {...base, observed: {...base.observed, drifted: ["config/server.yaml", "motd.txt"]}};
+    }
+
+    if (app === "site" && place === staging) {
+        return {
+            ...base,
+            desired: {...base.desired, running: false},
+            observed: {...base.observed, state: "stopped", ready: false},
+        };
+    }
+
+    return base;
+}
+
+export const instances: Schema<"Instance">[] = shapes.flatMap(shape =>
+    Array.from({length: shape.count}, (_, index) => instance(shape, index + 1)));
+
+export const targets: Schema<"Target">[] = shapes.map(({app, place, number, count}): Schema<"Target"> => {
+    const own = instances.filter(item => item.applicationId === apps[app].id && item.environmentId === place.id);
+
+    return {
+        id: uuid(`target/${app}/${place.slug}`),
+        applicationId: apps[app].id,
+        environmentId: place.id,
+        replicas: count,
+        provider: "docker",
+        labels: app === "arena" && place === events ? {region: "per"} : {},
+        maxUnavailable: 1,
+        activeReleaseId: releaseId(app, place, number),
+        status: {
+            pending: own.filter(item => item.observed.state === "pending").length,
+            running: own.filter(item => ["running", "starting"].includes(item.observed.state)).length,
+            ready: own.filter(item => item.observed.ready).length,
+            unknown: own.filter(item => item.observed.state === "unknown").length,
+        },
+        updatedAt: ago(60),
+    };
+});
+
+export const deployments: Schema<"Deployment">[] = [
+    {
+        id: uuid("deployment/north"),
+        applicationId: apps.north.id,
+        environmentId: production.id,
+        releaseId: releaseId("north", production, 48),
+        previousReleaseId: releaseId("north", production, 46),
+        state: "running",
+        cancelling: false,
+        progress: {total: 3, succeeded: 1, failed: 0},
+        steps: [
+            {instanceId: uuid("instance/north/production/1"), operationId: uuid("operation/1"), state: "succeeded"},
+            {instanceId: uuid("instance/north/production/2"), operationId: uuid("operation/2"), state: "running"},
+            {instanceId: uuid("instance/north/production/3"), state: "pending"},
+        ],
+        author: mira,
+        createdAt: ago(4),
+    },
+    {
+        id: uuid("deployment/site"),
+        applicationId: apps.site.id,
+        environmentId: production.id,
+        releaseId: releaseId("site", production, 48),
+        state: "succeeded",
+        cancelling: false,
+        progress: {total: 2, succeeded: 2, failed: 0},
+        author: pipeline,
+        createdAt: ago(88),
+        finishedAt: ago(86),
+    },
+    {
+        id: uuid("deployment/moderation"),
+        applicationId: apps.moderation.id,
+        environmentId: production.id,
+        releaseId: releaseId("moderation", production, 47),
+        state: "succeeded",
+        cancelling: false,
+        progress: {total: 1, succeeded: 1, failed: 0},
+        author: mira,
+        createdAt: ago(60 * 5),
+        finishedAt: ago(60 * 5 - 1),
+    },
+    {
+        id: uuid("deployment/arena"),
+        applicationId: apps.arena.id,
+        environmentId: production.id,
+        releaseId: releaseId("arena", production, 45),
+        state: "failed",
+        cancelling: false,
+        message: "Stopped after arena-production-2 did not become ready within 60 s.",
+        progress: {total: 4, succeeded: 3, failed: 1},
+        steps: [
+            {instanceId: uuid("instance/arena/production/1"), operationId: uuid("operation/4"), state: "succeeded"},
+            {
+                instanceId: uuid("instance/arena/production/2"),
+                operationId: uuid("operation/5"),
+                state: "failed",
+                message: "Port http did not accept a connection within 60 s.",
+            },
+        ],
+        author: jonas,
+        createdAt: ago(60 * 24 * 2),
+        finishedAt: ago(60 * 24 * 2 - 6),
+    },
+    {
+        id: uuid("deployment/lobby"),
+        applicationId: apps.lobby.id,
+        environmentId: production.id,
+        releaseId: releaseId("lobby", production, 44),
+        state: "cancelled",
+        cancelling: false,
+        progress: {total: 2, succeeded: 1, failed: 0},
+        author: jonas,
+        createdAt: ago(60 * 24 * 5),
+        finishedAt: ago(60 * 24 * 5 - 2),
+    },
+];
+
+export const operation: Schema<"Operation"> = {
+    id: uuid("operation/2"),
+    kind: "deploy",
+    state: "leased",
+    instanceId: uuid("instance/north/production/2"),
+    applicationId: apps.north.id,
+    environmentId: production.id,
+    agentId: uuid("syd-02"),
+    deploymentId: uuid("deployment/north"),
+    releaseId: releaseId("north", production, 48),
+    attempt: 2,
+    maxAttempts: 5,
+    cancelling: false,
+    rolledBack: false,
+    author: mira,
+    createdAt: ago(3),
+    startedAt: ago(2.8),
+    attempts: [
+        {
+            attempt: 1,
+            agentId: uuid("syd-02"),
+            state: "expired",
+            message: "The agent stopped renewing its lease.",
+            startedAt: ago(2.8),
+            finishedAt: ago(1.8),
+        },
+        {attempt: 2, agentId: uuid("syd-02"), state: "leased", startedAt: ago(1.5)},
+    ],
+    events: [
+        {attempt: 1, sequence: 1, stage: "stage", message: "Downloading 3 of 7 files.", at: ago(2.7)},
+        {
+            attempt: 2,
+            sequence: 1,
+            stage: "stage",
+            message: "All 7 files are present and match their digests.",
+            at: ago(1.4),
+        },
+        {attempt: 2, sequence: 2, stage: "stop", message: "Stopped the previous container in 4 s.", at: ago(1.2)},
+        {attempt: 2, sequence: 3, stage: "promote", message: "Release r48 is in place.", at: ago(1.1)},
+        {attempt: 2, sequence: 4, stage: "start", message: "Started the container.", at: ago(1)},
+        {
+            attempt: 2,
+            sequence: 5,
+            stage: "ready",
+            message: "Waiting for port http to accept a connection.",
+            at: ago(0.9),
+        },
+    ],
+};
+
+const SERVER_YAML = `# Shared by every survival server.
+server:
+  name: Northreach
+  max-players: 120
+  view-distance: 10
+  simulation-distance: 8
+
+network:
+  compression-threshold: 256
+  proxy-protocol: true
+
+storage:
+  autosave-seconds: 300
+  backups:
+    enabled: true
+    keep: 14
+`;
+
+const PLUGIN_JSON = `{
+    "enabled": true,
+    "regions": ["spawn", "market"],
+    "limits": {"claims": 12, "homes": 5}
+}
+`;
+
+export const contents: Readonly<Record<string, string>> = {
+    "config/server.yaml": SERVER_YAML,
+    "plugins/claims.json": PLUGIN_JSON,
+    "motd.txt": "Welcome to {{SERVER_NAME}}\n",
+};
+
+function content(path: string): Schema<"FileContent"> {
+    return {
+        digest: digest(path),
+        size: contents[path]?.length ?? 48_213,
+        executable: false,
+        template: path === "motd.txt",
+    };
+}
+
+function entry(
+    where: Schema<"Scope">,
+    kind: Schema<"EntryKind">,
+    path: string,
+    change: Partial<Schema<"Entry">> = {},
+): Schema<"Entry"> {
+    return {
+        id: uuid(`entry/${where.slug}/${kind}/${path}/${change.environmentId ?? ""}`),
+        scopeId: where.id,
+        kind,
+        path,
+        mandatory: false,
+        include: [],
+        exclude: [],
+        deleted: false,
+        revision: 41,
+        ...(kind === "file" ? {file: content(path)} : {}),
+        ...change,
+    };
+}
+
+const SERVER_PATCH: Schema<"PatchDocument"> = {
+    operations: [
+        {op: "set", path: ["server", "max-players"], value: 200},
+        {op: "set", path: ["server", "name"], value: "Northreach"},
+    ],
+};
+
+const EVENT_PATCH: Schema<"PatchDocument"> = {
+    operations: [
+        {op: "set", path: ["storage", "autosave-seconds"], value: 60},
+        {op: "remove", path: ["storage", "backups"]},
+    ],
+};
+
+export const entries: Schema<"Entry">[] = [
+    entry(root, "variable", "TZ", {variable: {literal: "Australia/Brisbane"}, revision: 3}),
+    entry(root, "variable", "LOG_SINK", {
+        variable: {literal: "https://logs.tidewater.example"},
+        mandatory: true,
+        revision: 12,
+    }),
+    entry(games, "workload", "workload", {
+        workload: {
+            image: "ghcr.io/tidewater/game-server:21",
+            resources: {memoryBytes: 8 * GIB, cpuMillis: 2000},
+            ports: [{name: "game", container: 25_565}],
+            readiness: {kind: "tcp", port: "game", timeoutSeconds: 120},
+        },
+        revision: 30,
+    }),
+    entry(games, "file", "motd.txt", {revision: 22}),
+    entry(games, "file", "legacy/whitelist.txt", {revision: 2}),
+    entry(survival, "file", "config/server.yaml", {revision: 41}),
+    entry(survival, "file", "plugins/claims.json", {revision: 38, include: [apps.north.id]}),
+    entry(apps.north, "patch", "config/server.yaml", {patch: SERVER_PATCH, revision: 46}),
+    entry(apps.north, "patch", "config/server.yaml", {
+        patch: EVENT_PATCH,
+        environmentId: production.id,
+        revision: 48,
+    }),
+    entry(apps.north, "exclusion", "legacy/whitelist.txt", {revision: 44}),
+    entry(apps.north, "file", "maps/spawn.dat", {revision: 40}),
+    entry(apps.north, "variable", "SERVER_NAME", {variable: {literal: "Northreach"}, revision: 40}),
+    entry(apps.north, "variable", "DATABASE_PASSWORD", {
+        variable: {secret: {id: uuid("secret/database"), name: "northreach-database"}},
+        environmentId: production.id,
+        revision: 46,
+    }),
+];
+
+function origin(where: Schema<"Entry">): Schema<"Provenance"> {
+    return {
+        entryId: where.id,
+        scopeId: where.scopeId,
+        scopePath: scopes.find(item => item.id === where.scopeId)?.path ?? "/",
+        ...(where.environmentId === undefined ? {} : {environmentId: where.environmentId}),
+        kind: where.kind,
+        mandatory: where.mandatory,
+        revision: where.revision,
+    };
+}
+
+export function effective(environmentId: string): Schema<"Effective"> {
+    const used = entries.filter(item => !item.deleted
+        && (item.environmentId === undefined || item.environmentId === environmentId)
+        && [root.id, games.id, survival.id, apps.north.id].includes(item.scopeId));
+
+    const excluded = new Set(used.filter(item => item.kind === "exclusion").map(item => item.path));
+
+    const paths = [...new Set(used.filter(item => item.kind === "file").map(item => item.path))]
+        .filter(path => !excluded.has(path))
+        .sort();
+
+    return {
+        applicationId: apps.north.id,
+        environmentId,
+        revision: 48,
+        digest: digest(`effective/${environmentId}`),
+        files: paths.map(path => ({
+            path,
+            ...content(path),
+            provenance: used
+                .filter(item => item.path === path && (item.kind === "file" || item.kind === "patch"))
+                .map(origin),
+        })),
+        variables: used.filter(item => item.kind === "variable").map(item => ({
+            name: item.path,
+            source: item.variable!,
+            provenance: origin(item),
+        })),
+        workload: used.find(item => item.kind === "workload")!.workload!,
+        workloadProvenance: used.filter(item => item.kind === "workload").map(origin),
+    };
+}
+
+export const draft: Schema<"Draft"> = {
+    id: uuid("draft"),
+    title: "Raise player limits for the weekend",
+    state: "open",
+    baseRevision: 48,
+    changeCount: 3,
+    author: mira,
+    createdAt: ago(55),
+    updatedAt: ago(3),
+};
+
+export const drafts: Schema<"Draft">[] = [
+    draft,
+    {
+        ...draft,
+        id: uuid("draft/tickets"),
+        title: "Move tickets to the new queue",
+        baseRevision: 45,
+        changeCount: 1,
+        author: jonas,
+        updatedAt: ago(60 * 30),
+    },
+];
+
+function changeOf(source: Schema<"Entry">, update: Partial<Schema<"Change">> = {}): Schema<"Change"> {
+    const {id, scopeId, environmentId, kind, path, mandatory, include, exclude, patch, variable} = source;
+
+    return {
+        id: uuid(`change/${id}`),
+        entryId: id,
+        scopeId,
+        ...(environmentId === undefined ? {} : {environmentId}),
+        kind,
+        path,
+        mandatory,
+        include,
+        exclude,
+        delete: false,
+        ...(patch === undefined ? {} : {patch}),
+        ...(variable === undefined ? {} : {variable}),
+        updatedAt: ago(4),
+        ...update,
+    };
+}
+
+export const changes: Schema<"Change">[] = [
+    changeOf(entries[7]!, {
+        patch: {
+            operations: [
+                {op: "set", path: ["server", "max-players"], value: 260},
+                {op: "set", path: ["server", "name"], value: "Northreach"},
+            ],
+        },
+    }),
+    changeOf(entries[11]!, {id: uuid("change/new"), path: "SPAWN_LIMIT", variable: {literal: "40"}}),
+    changeOf(entries[4]!, {delete: true}),
+].map((item, index) => {
+    if (index !== 1) {
+        return item;
+    }
+
+    const fresh = {...item};
+
+    delete fresh.entryId;
+
+    return fresh;
+});
+
+export const preview: Schema<"Preview"> = {
+    items: [
+        {app: "north", place: production, changed: 1, removed: 0, variables: 1},
+        {app: "north", place: staging, changed: 1, removed: 0, variables: 1},
+        {app: "south", place: production, changed: 0, removed: 1, variables: 0},
+        {app: "arena", place: production, changed: 0, removed: 1, variables: 0},
+    ].map(({app, place, changed, removed, variables}) => ({
+        applicationId: apps[app as App].id,
+        applicationPath: apps[app as App].path,
+        environmentId: place.id,
+        addedFiles: 0,
+        changedFiles: changed,
+        removedFiles: removed,
+        changedVariables: variables,
+        workloadChanged: false,
+    })),
+    violations: [],
+    conflicts: [],
+};
+
+export const diff: Schema<"Diff"> = {
+    applicationId: apps.north.id,
+    environmentId: production.id,
+    files: [{
+        path: "config/server.yaml",
+        status: "changed",
+        binary: false,
+        truncated: false,
+        beforeText: SERVER_YAML.replace("120", "200"),
+        afterText: SERVER_YAML.replace("120", "260"),
+    }],
+    variables: [{name: "SPAWN_LIMIT", status: "added", after: {literal: "40"}}],
+    workloadChanged: false,
+    violations: [],
+};
+
+export const revisions: Schema<"Revision">[] = [
+    ["Shorten autosave in production and stop local backups", 1, mira],
+    ["Point the moderation bot at the new gateway", 2, jonas],
+    ["Raise Northreach to 200 players", 2, mira],
+    ["Arena: longer readiness timeout", 1, jonas],
+    ["Drop the legacy whitelist from Northreach", 1, mira],
+    ["Moderation bot 3.2", 4, pipeline],
+].map(([message, changeCount, author], index) => ({
+    id: uuid(`revision/${48 - index}`),
+    number: 48 - index,
+    message: message as string,
+    changeCount: changeCount as number,
+    author: author as Schema<"Actor">,
+    createdAt: ago(8 + index * 60 * 11),
+}));
+
+export const manifest: Schema<"Manifest"> = {
+    format: 1,
+    files: effective(production.id).files.map(({path, digest: sum, size}) => ({path, digest: sum, size})),
+    variables: [
+        {name: "DATABASE_PASSWORD", secret: {id: uuid("secret/database"), version: 3}},
+        {name: "LOG_SINK", literal: "https://logs.tidewater.example"},
+        {name: "SERVER_NAME", literal: "Northreach"},
+        {name: "TZ", literal: "Australia/Brisbane"},
+    ],
+    workload: effective(production.id).workload,
+};
+
+export const secrets: Schema<"Secret">[] = [
+    ["northreach-database", apps.north, 3, production, "secret/database"],
+    ["discord-token", apps.moderation, 2, production, "secret/discord"],
+    ["registry-pull", root, 5, undefined, "secret/registry"],
+    ["session-key", web, 1, undefined, "secret/session"],
+].map(([name, where, latestVersion, place, key], index) => ({
+    id: uuid(key as string),
+    scopeId: (where as Schema<"Scope">).id,
+    ...(place === undefined ? {} : {environmentId: (place as Schema<"Environment">).id}),
+    name: name as string,
+    latestVersion: latestVersion as number,
+    createdAt: ago(60 * 24 * 60),
+    updatedAt: ago(60 * 24 * (index * 9 + 1)),
+}));
+
+export const versions: Schema<"Version">[] = [3, 2, 1].map(version => ({
+    version,
+    author: version === 2 ? jonas : mira,
+    createdAt: ago(60 * 24 * (31 - version * 10)),
+}));
+
+export const members: Schema<"Member">[] = [
+    {userId: uuid("mira"), name: "Mira Okafor", email: "mira@tidewater.example", createdAt: ago(60 * 24 * 200)},
+    {userId: uuid("jonas"), name: "Jonas Lindqvist", email: "jonas@tidewater.example", createdAt: ago(60 * 24 * 120)},
+    {userId: uuid("aroha"), name: "Aroha Ngata", email: "aroha@tidewater.example", createdAt: ago(60 * 24)},
+];
+
+function grant(
+    subject: Schema<"Subject">,
+    role: Schema<"Role">,
+    scopeId: string,
+    environmentId?: string,
+): Schema<"Grant"> {
+    return {
+        id: uuid(`grant/${subject.id}/${role}/${scopeId}`),
+        subject,
+        role,
+        scopeId,
+        ...(environmentId === undefined ? {} : {environmentId}),
+        createdAt: ago(60 * 24 * 60),
+    };
+}
+
+export const grants: Schema<"Grant">[] = [
+    grant({kind: "user", id: uuid("mira"), name: "Mira Okafor"}, "admin", root.id),
+    grant({kind: "user", id: uuid("jonas"), name: "Jonas Lindqvist"}, "operator", games.id),
+    grant({kind: "user", id: uuid("jonas"), name: "Jonas Lindqvist"}, "admin", apps.arena.id, events.id),
+    grant({kind: "token", id: uuid("pipeline"), name: "Release pipeline"}, "operator", web.id),
+];
+
+export const tokens: Schema<"Token">[] = [
+    {
+        id: uuid("pipeline"),
+        name: "Release pipeline",
+        ownerId: uuid("jonas"),
+        ownerName: "Jonas Lindqvist",
+        createdAt: ago(60 * 24 * 40),
+        lastUsedAt: ago(88),
+        expiresAt: ago(-60 * 24 * 50),
+    },
+    {
+        id: uuid("monitor"),
+        name: "Uptime monitor",
+        ownerId: uuid("mira"),
+        ownerName: "Mira Okafor",
+        createdAt: ago(60 * 24 * 2),
+    },
+];
+
+export const enrolments: Schema<"Enrolment">[] = [
+    {id: uuid("enrolment"), name: "bne-01", createdAt: ago(20), expiresAt: ago(-40)},
+];
+
+export const audits: Schema<"Audit">[] = ([
+    ["deployment.created", mira, apps.north, production, {}],
+    ["release.created", mira, apps.north, production, {}],
+    ["revision.published", mira, root, undefined, {number: 48, message: "Shorten autosave in production"}],
+    ["secret.revealed", mira, apps.north, production, {name: "northreach-database", version: 3}],
+    ["deployment.created", pipeline, apps.site, production, {}],
+    ["grant.created", mira, apps.arena, events, {role: "admin"}],
+    ["scope.moved", jonas, apps.arena, undefined, {name: "Arena", path: "/games/arena"}],
+    ["member.created", mira, root, undefined, {}],
+] as const).map(([action, actor, where, place, details], index) => ({
+    id: uuid(`audit/${index}`),
+    at: ago(4 + index * 47),
+    actor,
+    action,
+    resourceKind: action.split(".")[0]!,
+    ...(index === 4
+        ? {outcome: "denied" as const, code: "forbidden", occurrences: 3, owner: jonas}
+        : {outcome: "succeeded" as const, occurrences: 1}),
+    scopeId: where.id,
+    ...(place === undefined ? {} : {environmentId: place.id}),
+    details,
+}));

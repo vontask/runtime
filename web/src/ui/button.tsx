@@ -1,0 +1,54 @@
+import type {ButtonHTMLAttributes, ReactElement, Ref} from "react";
+
+import {Icon, type IconName} from "./icon";
+
+export type ButtonTone = "primary" | "plain" | "quiet" | "danger";
+
+const BASE = "inline-flex shrink-0 items-center justify-center gap-1.5 rounded-sm font-medium whitespace-nowrap "
+    + "transition-colors disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:opacity-50";
+
+const TONES: Readonly<Record<ButtonTone, string>> = {
+    primary: "bg-ink text-on-ink hover:bg-ink-soft",
+    plain: "bg-raised text-ink inset-ring inset-ring-edge/70 hover:bg-hover",
+    quiet: "text-ink-soft hover:bg-hover hover:text-ink",
+    danger: "bg-fail-wash text-fail inset-ring inset-ring-fail/45 hover:bg-fail hover:text-sheet",
+};
+
+export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+    readonly tone?: ButtonTone;
+    readonly icon?: IconName | undefined;
+    readonly busy?: boolean;
+    readonly small?: boolean;
+    readonly ref?: Ref<HTMLButtonElement>;
+}
+
+export function buttonClass(tone: ButtonTone = "plain", small = false): string {
+    const size: string = small ? "h-7 px-2 text-note pointer-coarse:h-9" : "h-8 px-3 pointer-coarse:h-10";
+
+    return `${BASE} ${TONES[tone]} ${size}`;
+}
+
+export function Button(props: ButtonProps): ReactElement {
+    const {tone = "plain", icon, busy = false, small = false, className, children, disabled, ...rest} = props;
+
+    return (
+        <button
+            type="button"
+            aria-busy={busy || undefined}
+            disabled={disabled || busy}
+            className={`${buttonClass(tone, small)} ${children === undefined ? "aspect-square px-0!" : ""} ${className ?? ""}`}
+            {...rest}
+        >
+            {busy ? <Spinner /> : icon !== undefined && <Icon name={icon} />}
+            {children}
+        </button>
+    );
+}
+
+export function Spinner(): ReactElement {
+    return (
+        <svg aria-hidden="true" viewBox="0 0 16 16" width="16" height="16" className="shrink-0 animate-turn">
+            <path d="M8 2.500a5.500 5.500 0 1 1-5.500 5.500" fill="none" stroke="currentColor" strokeWidth="1.600" />
+        </svg>
+    );
+}

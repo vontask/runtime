@@ -1,0 +1,165 @@
+import type {Page, Route} from "@playwright/test";
+
+import * as data from "./fixtures";
+
+type Handler = (address: URL, segments: readonly string[]) => unknown;
+
+/** Replaces one endpoint. The key is the path below the workspace, or the full path for global endpoints. */
+export type Overrides = Readonly<Record<string, unknown>>;
+
+export class Status {
+    public constructor(public readonly status: number, public readonly body: unknown) {}
+}
+
+export function refuse(status: number, code: string, message: string): Status {
+    return new Status(status, {error: {code, message, details: {}, requestId: "req_01HZX3"}});
+}
+
+function page<Item>(items: readonly Item[]): {readonly items: readonly Item[]} {
+    return {items};
+}
+
+function choose<Item extends {readonly applicationId: string; readonly environmentId: string}>(
+    items: readonly Item[],
+    address: URL,
+): readonly Item[] {
+    const application = address.searchParams.get("applicationId");
+    const environment = address.searchParams.get("environmentId");
+
+    return items.filter(item => (application === null || item.applicationId === application)
+        && (environment === null || item.environmentId === environment));
+}
+
+function find<Item extends {readonly id: string}>(items: readonly Item[], id: string | undefined): unknown {
+    return items.find(item => item.id === id) ?? refuse(404, "not_found", "Not found.");
+}
+
+const HANDLERS: Readonly<Record<string, Handler>> = {
+    "": () => data.workspace,
+    scopes: (_, [, id]) => id === undefined
+        ? page(data.scopes)
+        : page(data.entries.filter(item => item.scopeId === id)),
+    environments: () => page(data.environments),
+    agents: () => page(data.agents),
+    capacity: () => data.capacity,
+    enrolments: () => page(data.enrolments),
+    targets: address => page(choose(data.targets, address)),
+    instances: address => {
+        const agent = address.searchParams.get("agentId");
+
+        return page(choose(data.instances, address).filter(item => agent === null || item.agentId === agent));
+    },
+    deployments: (address, [, id]) => id === undefined
+        ? page(choose(data.deployments, address).filter(item => {
+            const state = address.searchParams.get("state");
+
+            return state === null || item.state === state;
+        }))
+        : find(data.deployments, id),
+    operations: (_, [, id]) => id === undefined ? page([data.operation]) : data.operation,
+    releases: (address, [, id, part]) => {
+        if (part === "manifest") {
+            return data.manifest;
+        }
+
+        return id === undefined ? page(choose(data.releases, address)) : find(data.releases, id);
+    },
+    revisions: (_, [, number, part]) => {
+        if (part === "entries") {
+            return page([data.entries[8], data.entries[9]]);
+        }
+
+        return number === undefined
+            ? page(data.revisions)
+            : data.revisions.find(item => String(item.number) === number) ?? refuse(404, "not_found", "Not found.");
+    },
+    drafts: (_, [, id, part]) => {
+        switch (part) {
+            case "changes":
+                return page(data.changes);
+            case "preview":
+                return data.preview;
+            case "diff":
+                return data.diff;
+            default:
+                return id === undefined ? page(data.drafts) : find(data.drafts, id);
+        }
+    },
+    applications: (address, [, , , part]) => {
+        if (part === "content") {
+            return data.contents[address.searchParams.get("path") ?? ""]?.replace("120", "260") ?? "\u0000\u0001";
+        }
+
+        return data.effective(address.searchParams.get("environmentId") ?? "");
+    },
+    entries: (_, [, id, part]) => {
+        const entry = data.entries.find(item => item.id === id);
+
+        return part === "content"
+            ? data.contents[entry?.path ?? ""] ?? ""
+            : entry ?? refuse(404, "not_found", "Not found.");
+    },
+    secrets: (_, [, id, part]) => {
+        if (part === "versions") {
+            return page(data.versions);
+        }
+
+        return id === undefined ? page(data.secrets) : find(data.secrets, id);
+    },
+    members: () => page(data.members),
+    grants: () => page(data.grants),
+    tokens: () => page(data.tokens),
+    audit: () => page(data.audits),
+};
+
+async function answer(route: Route, result: unknown): Promise<void> {
+    if (result instanceof Status) {
+        await route.fulfill({status: result.status, json: result.body});
+    } else if (typeof result === "string") {
+        await route.fulfill({contentType: "application/octet-stream", body: result});
+    } else {
+        await route.fulfill({json: result});
+    }
+}
+
+/** Answers the API from fixtures. A request that no fixture covers fails, so a missing one is noticed. */
+export async function serve(target: Page, overrides: Overrides = {}): Promise<void> {
+    await target.clock.setFixedTime(data.NOW);
+
+    await target.route("**/api/v1/**", async route => {
+        const address = new URL(route.request().url());
+        const path = address.pathname.replace("/api/v1/", "");
+        const prefix = `workspaces/${data.workspace.id}`;
+        const local = path.startsWith(prefix) ? path.slice(prefix.length + 1) : path;
+
+        const override = overrides[`${route.request().method()} ${local}`] ?? overrides[local];
+
+        if (override !== undefined) {
+            await answer(route, override);
+
+            return;
+        }
+
+        if (local === "events") {
+            // The connection stays open and silent, which is what an idle workspace looks like.
+            await new Promise(resolve => target.once("close", resolve));
+
+            return;
+        }
+
+        if (path === "me") {
+            await answer(route, data.principal());
+        } else if (path === "setup") {
+            await answer(route, {required: false});
+        } else if (path === "version") {
+            await answer(route, {version: "0.4.0"});
+        } else {
+            const segments = local.split("/");
+            const handler = path.startsWith(prefix) ? HANDLERS[segments[0] ?? ""] : undefined;
+
+            await answer(route, handler === undefined
+                ? refuse(500, "missing_fixture", `No fixture answers ${local}.`)
+                : handler(address, segments));
+        }
+    });
+}

@@ -1,0 +1,66 @@
+import {Navigate, useParams} from "@tanstack/react-router";
+import type {ReactElement} from "react";
+
+import {useWorkspace, type Workspace} from "@/app/workspace";
+import {ViewTabs} from "@/ui/view-tabs";
+import {Page} from "@/ui/page";
+
+import {AccountPanel} from "./account-panel";
+import {EnvironmentPanel} from "./environment-panel";
+import {GeneralPanel} from "./general-panel";
+import {MemberPanel} from "./member-panel";
+import {TokenPanel} from "./token-panel";
+
+interface Panel {
+    readonly key: string;
+    readonly label: string;
+    readonly view: () => ReactElement | null;
+    readonly allowed: (workspace: Workspace) => boolean;
+}
+
+const PANELS: readonly Panel[] = [
+    {key: "environments", label: "Environments", view: EnvironmentPanel, allowed: () => true},
+    {key: "members", label: "Members", view: MemberPanel, allowed: ({holds}) => holds("access.manage")},
+    {key: "tokens", label: "API tokens", view: TokenPanel, allowed: ({can}) => can("token.manage")},
+    {key: "workspace", label: "Workspace", view: GeneralPanel, allowed: ({can}) => can("workspace.manage")},
+    {key: "account", label: "Account", view: AccountPanel, allowed: ({principal}) => principal.kind === "user"},
+];
+
+export function SettingsPage(): ReactElement {
+    const workspace: Workspace = useWorkspace();
+    const {section} = useParams({strict: false});
+    const panels: readonly Panel[] = PANELS.filter(panel => panel.allowed(workspace));
+    const current: Panel | undefined = panels.find(panel => panel.key === section);
+
+    if (current === undefined) {
+        return (
+            <Navigate
+                to="/$workspace/settings/$section"
+                params={{workspace: workspace.slug, section: "environments"}}
+                search={previous => ({env: previous.env})}
+                replace
+            />
+        );
+    }
+
+    const View = current.view;
+
+    return (
+        <Page
+            title="Settings"
+            tabs={(
+                <ViewTabs
+                    label="Settings"
+                    tabs={panels.map(({key, label}) => ({
+                        key,
+                        label,
+                        selected: key === current.key,
+                        link: {to: "/$workspace/settings/$section", params: {workspace: workspace.slug, section: key}},
+                    }))}
+                />
+            )}
+        >
+            <View />
+        </Page>
+    );
+}

@@ -1,0 +1,70 @@
+import {useQuery} from "@tanstack/react-query";
+import {Link} from "@tanstack/react-router";
+import {useState} from "react";
+import type {ReactElement} from "react";
+
+import {listApplications, type ScopeNode} from "@/api/access";
+import {targetsQuery} from "@/api/queries";
+import {useWorkspace} from "@/app/workspace";
+import {FleetTable} from "@/features/fleet/fleet-table";
+import {Button} from "@/ui/button";
+import {Empty, Failure, Pending} from "@/ui/notice";
+
+import {ScopeDialog, type ScopeIntent} from "./scope-dialog";
+
+/** What a group contains and how it is running, one column for each environment. */
+export function GroupState({node}: {readonly node: ScopeNode}): ReactElement {
+    const {id, slug, name, can} = useWorkspace();
+    const {scope, children} = node;
+    const [intent, setScopeIntent] = useState<ScopeIntent>();
+    const targets = useQuery({...targetsQuery(id), enabled: listApplications(node).length > 0});
+
+    if (children.length === 0) {
+        return (
+            <>
+                <Empty
+                    title={scope.kind === "root" ? "No applications yet" : `${scope.name} is empty`}
+                    action={can("scope.manage", {scopeId: scope.id}) && (
+                        <>
+                            <Button tone="primary" onClick={() => setScopeIntent({kind: "application", node})}>
+                                New application
+                            </Button>
+                            <Button onClick={() => setScopeIntent({kind: "group", node})}>New group</Button>
+                        </>
+                    )}
+                >
+                    An application is one thing you run, such as a bot, a website, or a game server. Groups hold
+                    applications that share configuration.
+                </Empty>
+                {intent !== undefined && <ScopeDialog intent={intent} onClose={() => setScopeIntent(undefined)} />}
+            </>
+        );
+    }
+
+    if (targets.error !== null) {
+        const subject: string = `what ${scope.kind === "root" ? name : scope.name} runs`;
+
+        return <Failure error={targets.error} subject={subject} retry={targets.refetch} />;
+    }
+
+    if (targets.isLoading) {
+        return <Pending rows={Math.min(8, children.length)} />;
+    }
+
+    return (
+        <FleetTable
+            nodes={children}
+            targets={targets.data ?? []}
+            renderName={({scope: child}) => (
+                <Link
+                    to="/$workspace/scopes/$scopeId/$view"
+                    params={{workspace: slug, scopeId: child.id, view: "state"}}
+                    search={previous => ({env: previous.env})}
+                    className="font-medium decoration-edge underline-offset-3 hover:underline"
+                >
+                    {child.name}
+                </Link>
+            )}
+        />
+    );
+}

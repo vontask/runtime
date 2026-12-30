@@ -1,0 +1,131 @@
+import {useMutation, useQuery, useQueryClient, type UseMutationResult} from "@tanstack/react-query";
+
+import {api, settle, unwrap, type Schema} from "@/api/client";
+import {changesQuery, draftQuery} from "@/api/queries";
+import {usePreference} from "@/app/preference";
+import {useWorkspace} from "@/app/workspace";
+import type {Held} from "@/features/configuration/layers";
+import {useToast} from "@/ui/toast";
+
+export type Change = Schema<"Change">;
+
+export interface WorkingDraft {
+    /** The open draft that edits go into. Undefined until the first edit. */
+    readonly draft: Schema<"Draft"> | undefined;
+    readonly changes: readonly Change[];
+    readonly select: (draftId: string | undefined) => void;
+}
+
+const NO_CHANGES: readonly Change[] = [];
+
+/** Each browser works in one draft at a time, so an edit never asks where it should go. */
+export function useDraft(): WorkingDraft {
+    const {id, holds} = useWorkspace();
+    const [stored, select] = usePreference(`draft.${id}`);
+    const enabled: boolean = stored !== undefined && holds("config.read");
+    const {data} = useQuery({...draftQuery(id, stored ?? ""), enabled});
+    const draft: Schema<"Draft"> | undefined = data?.state === "open" ? data : undefined;
+    const changes = useQuery({...changesQuery(id, draft?.id ?? ""), enabled: draft !== undefined});
+
+    return {draft, changes: draft === undefined ? NO_CHANGES : changes.data ?? NO_CHANGES, select};
+}
+
+export interface Edit {
+    /** Names a draft created for this edit. */
+    readonly title: string;
+    readonly change: Schema<"ChangePut">;
+    /**
+     * What another kind of entry holds at the same path. A path holds one of file, patch, or exclusion, so changing
+     * kind also removes the old one.
+     */
+    readonly replaces?: Held | undefined;
+}
+
+/** Deletes a published entry through the draft, or drops a drafted one that was never published. */
+async function withdraw(workspaceId: string, draftId: string, held: Held): Promise<void> {
+    const {scopeId, environmentId, kind, path, entry, change} = held;
+
+    if (entry === undefined) {
+        if (change !== undefined) {
+            await settle(api.DELETE("/workspaces/{workspaceId}/drafts/{draftId}/changes/{changeId}", {
+                params: {path: {workspaceId, draftId, changeId: change.id}},
+            }));
+        }
+
+        return;
+    }
+
+    await unwrap(api.PUT("/workspaces/{workspaceId}/drafts/{draftId}/changes", {
+        params: {path: {workspaceId, draftId}},
+        body: {scopeId, ...(environmentId === undefined ? {} : {environmentId}), kind, path, delete: true},
+    }));
+}
+
+export function useEdit(): UseMutationResult<void, Error, Edit> {
+    const {id} = useWorkspace();
+    const {draft, select} = useDraft();
+    const client = useQueryClient();
+    const announce = useToast();
+
+    return useMutation({
+        mutationFn: async ({title, change, replaces}) => {
+            const destination: Schema<"Draft"> = draft ?? await unwrap(api.POST("/workspaces/{workspaceId}/drafts", {
+                params: {path: {workspaceId: id}},
+                body: {title: title.slice(0, 200)},
+            }));
+
+            const params = {path: {workspaceId: id, draftId: destination.id}};
+
+            select(destination.id);
+
+            if (replaces !== undefined && replaces.kind !== change.kind) {
+                await withdraw(id, destination.id, replaces);
+            }
+
+            await unwrap(api.PUT("/workspaces/{workspaceId}/drafts/{draftId}/changes", {params, body: change}));
+        },
+        onSuccess: (_, {title}) => announce(`${title} added to your draft`),
+        onSettled: () => client.invalidateQueries({queryKey: [id, "draft"]}),
+    });
+}
+
+/** Deletes what is held at a scope once the draft is published. */
+export function useRemoval(): UseMutationResult<void, Error, Held> {
+    const {id} = useWorkspace();
+    const {draft, select} = useDraft();
+    const client = useQueryClient();
+    const announce = useToast();
+
+    return useMutation({
+        mutationFn: async held => {
+            const destination: Schema<"Draft"> = draft ?? await unwrap(api.POST("/workspaces/{workspaceId}/drafts", {
+                params: {path: {workspaceId: id}},
+                body: {title: `Remove ${held.path}`.slice(0, 200)},
+            }));
+
+            select(destination.id);
+
+            await withdraw(id, destination.id, held);
+        },
+        onSuccess: (_, {path}) => announce(`Removal of ${path} added to your draft`),
+        onError: error => announce(error.message, true),
+        onSettled: () => client.invalidateQueries({queryKey: [id, "draft"]}),
+    });
+}
+
+/** Drops one change from the working draft. */
+export function useUndo(): UseMutationResult<void, Error, Change> {
+    const {id} = useWorkspace();
+    const {draft} = useDraft();
+    const client = useQueryClient();
+    const announce = useToast();
+
+    return useMutation({
+        mutationFn: change => settle(api.DELETE("/workspaces/{workspaceId}/drafts/{draftId}/changes/{changeId}", {
+            params: {path: {workspaceId: id, draftId: draft?.id ?? "", changeId: change.id}},
+        })),
+        onSuccess: (_, {path}) => announce(`Change to ${path} dropped from your draft`),
+        onError: error => announce(error.message, true),
+        onSettled: () => client.invalidateQueries({queryKey: [id, "draft"]}),
+    });
+}

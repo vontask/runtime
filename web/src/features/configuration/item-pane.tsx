@@ -1,0 +1,434 @@
+import {useQuery} from "@tanstack/react-query";
+import {useState} from "react";
+import type {ReactElement} from "react";
+
+import type {ScopeNode} from "@/api/access";
+import type {Schema} from "@/api/client";
+import {contentQuery, entryQuery, type ContentSource} from "@/api/queries";
+import {useWorkspace, type Environment} from "@/app/workspace";
+import {useDraft, useRemoval, useUndo} from "@/features/drafts/working-draft";
+import {Button} from "@/ui/button";
+import {CodeView} from "@/ui/code";
+import {Copy} from "@/ui/copy";
+import {Icon} from "@/ui/icon";
+import {Item as MenuItem, Menu} from "@/ui/menu";
+import {Failure, Pending} from "@/ui/notice";
+
+import {EntryEditor} from "./entry-editor";
+import type {Item} from "./items";
+import {
+    createKey,
+    detectFormat,
+    formatBytes,
+    nameLayer,
+    type EntryKind,
+    type Held,
+    type Layer,
+    type Provenance,
+} from "./layers";
+import {PatchList} from "./patch-list";
+import {WorkloadSummary} from "./workload-summary";
+
+interface PaneProps {
+    readonly node: ScopeNode;
+    readonly item: Item;
+    readonly layers: readonly Layer[];
+    readonly effective: Schema<"Effective"> | undefined;
+    /** Opens the editor immediately for an item that was just named. */
+    readonly fresh: boolean;
+    readonly onClose: () => void;
+}
+
+interface Session {
+    readonly kind: EntryKind;
+    readonly environment: Environment | undefined;
+}
+
+function describeRole(kind: EntryKind, first: boolean): string {
+    switch (kind) {
+        case "file":
+            return first ? "Provides the file" : "Replaces the file";
+        case "patch":
+            return "Patches values";
+        case "exclusion":
+            return "Removes the file";
+        case "variable":
+            return "Sets the value";
+        case "workload":
+            return first ? "Describes how it runs" : "Changes how it runs";
+    }
+}
+
+interface LayerProps {
+    readonly layer: Layer;
+    readonly source: Provenance | undefined;
+    readonly first: boolean;
+    readonly winner: boolean;
+    readonly viewed: boolean;
+    readonly held: Held | undefined;
+    readonly item: Item;
+    readonly onView: () => void;
+    readonly onEdit: (kind: EntryKind) => void;
+}
+
+function LayerRow(props: LayerProps): ReactElement {
+    const {layer, source, first, winner, viewed, held, item, onView, onEdit} = props;
+    const {name: root, can} = useWorkspace();
+    const {node, environment, here} = layer;
+    const removal = useRemoval();
+    const undo = useUndo();
+    const editable: boolean = here && can("config.write", {scopeId: node.scope.id, environmentId: environment?.id});
+    const change = held?.change;
+    const removed: boolean = change?.delete === true;
+    const solid: string = here ? "bg-here" : winner ? "bg-ink" : "bg-ink-mute";
+    const patchable: boolean = item.kind === "file" && detectFormat(item.path) !== undefined;
+
+    return (
+        <li className={`relative flex min-h-9 flex-wrap items-center gap-x-3 pr-1 ${viewed ? "bg-hover" : ""}`}>
+            <span
+                aria-hidden="true"
+                className={`h-2 w-12 shrink-0 ${environment === undefined ? "mr-3" : "ml-3"} ${source === undefined ? "bg-rule" : solid}`}
+            />
+            <span className="min-w-0 flex-1 py-1">
+                {source === undefined
+                    ? <span className="text-ink-mute">{nameLayer(layer, root)}</span>
+                    : (
+                        <button
+                            type="button"
+                            aria-pressed={viewed}
+                            onClick={onView}
+                            className="text-left decoration-edge underline-offset-3 hover:underline"
+                        >
+                            <span className="font-medium">{nameLayer(layer, root)}</span>
+                            <span className="ml-2 text-ink-soft">{describeRole(source.kind, first)}</span>
+                        </button>
+                    )}
+                {removed && <span className="ml-2 text-here">Removal drafted</span>}
+                {!removed && change !== undefined && <span className="ml-2 text-here">Drafted</span>}
+            </span>
+            {source?.mandatory === true && (
+                <span className="flex items-center gap-1 text-note text-ink-soft"><Icon name="lock" size={14} />Mandatory</span>
+            )}
+            {source?.revision !== undefined && change === undefined && (
+                <span className="font-mono text-note text-ink-mute">r{source.revision}</span>
+            )}
+            {editable && (
+                <span className="flex items-center">
+                    {held !== undefined && !removed && held.kind !== "exclusion" && (
+                        <Button small tone="quiet" onClick={() => onEdit(held.kind)}>Edit</Button>
+                    )}
+                    {held === undefined && item.kind !== "file" && (
+                        <Button small tone="quiet" onClick={() => onEdit(item.kind)}>Set here</Button>
+                    )}
+                    {(held !== undefined || item.kind === "file") && (
+                        <Menu
+                            trigger={held === undefined
+                                ? <Button small tone="quiet">Override</Button>
+                                : (
+                                    <Button
+                                        small
+                                        tone="quiet"
+                                        icon="more"
+                                        aria-label={`Actions for ${nameLayer(layer, root)}`}
+                                    />
+                                )}
+                        >
+                            {patchable && held?.kind !== "patch" && (
+                                <MenuItem icon="patch" note="Change some values" onSelect={() => onEdit("patch")}>
+                                    Patch
+                                </MenuItem>
+                            )}
+                            {item.kind === "file" && held?.kind !== "file" && (
+                                <MenuItem icon="file" note="Ignore the layers below" onSelect={() => onEdit("file")}>
+                                    Replace file
+                                </MenuItem>
+                            )}
+                            {item.kind === "file" && held?.kind !== "exclusion" && (
+                                <MenuItem
+                                    icon="exclusion"
+                                    note="Leave it out here"
+                                    onSelect={() => onEdit("exclusion")}
+                                >
+                                    Exclude
+                                </MenuItem>
+                            )}
+                            {change !== undefined && (
+                                <MenuItem icon="revert" onSelect={() => undo.mutate(change)}>
+                                    Drop drafted change
+                                </MenuItem>
+                            )}
+                            {held?.entry !== undefined && !removed && (
+                                <MenuItem icon="remove" danger onSelect={() => removal.mutate(held)}>
+                                    Remove from this layer
+                                </MenuItem>
+                            )}
+                        </Menu>
+                    )}
+                </span>
+            )}
+        </li>
+    );
+}
+
+export function ItemPane({node, item, layers, effective, fresh, onClose}: PaneProps): ReactElement {
+    const {name: root, environment, can} = useWorkspace();
+    const {kind, path, provenance, held, file} = item;
+    const writable: boolean = can("config.write", {scopeId: node.scope.id});
+    const [viewed, setViewedKey] = useState<string>();
+
+    const [session, setEditSession] = useState<Session | undefined>(() => {
+        const wanted: boolean = fresh || (kind === "workload" && provenance.length === 0);
+
+        return wanted ? {kind, environment: writable ? undefined : environment} : undefined;
+    });
+
+    const sources = new Map(provenance.map(source => [createKey(source.scopeId, source.environmentId), source]));
+    const [base] = provenance;
+    const winner: Provenance | undefined = provenance.at(-1);
+    const chosen: Provenance | undefined = viewed === undefined ? undefined : sources.get(viewed);
+    const layer: Layer | undefined = layers.find(candidate => candidate.key === viewed);
+    const relevant: readonly Layer[] = layers.filter(candidate => candidate.here || sources.has(candidate.key));
+    const silent: readonly Layer[] = layers.filter(candidate => !relevant.includes(candidate));
+
+    function findHeld(environmentId: string | undefined): Held | undefined {
+        const rivals: readonly Held[] = held.filter(entry => entry.environmentId === environmentId);
+
+        // Changing kind drafts a deletion beside the new entry. The new entry is the one worth showing.
+        return rivals.find(entry => entry.change?.delete !== true) ?? rivals[0];
+    }
+
+    if (session !== undefined) {
+        return (
+            <EntryEditor
+                node={node}
+                item={item}
+                kind={session.kind}
+                environment={session.environment}
+                effective={effective}
+                onClose={() => {
+                    setEditSession(undefined);
+
+                    if (provenance.length === 0) {
+                        onClose();
+                    }
+                }}
+            />
+        );
+    }
+
+    return (
+        <article className="px-4 pt-3 pb-16 sm:px-8">
+            <Button small tone="quiet" icon="left" className="mb-2 -ml-2 lg:hidden" onClick={onClose}>All items</Button>
+            <header className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <h2 className={kind === "workload" ? "text-lead font-semibold" : "font-mono text-base font-semibold break-all"}>
+                    {kind === "workload" ? "How it runs" : path}
+                </h2>
+                {kind !== "workload" && <Copy value={path} label={kind === "file" ? "Copy path" : "Copy name"} />}
+                {file !== undefined && (
+                    <span className="text-note text-ink-mute">
+                        {[
+                            formatBytes(file.size),
+                            detectFormat(path),
+                            file.template ? "template" : undefined,
+                            file.executable ? "executable" : undefined,
+                        ].filter(Boolean).join(", ")}
+                    </span>
+                )}
+            </header>
+            <section aria-label="Layers" className="mt-3 border-y border-rule py-1.5">
+                <ol>
+                    {relevant.toReversed().map(candidate => {
+                        const source: Provenance | undefined = sources.get(candidate.key);
+
+                        return (
+                            <LayerRow
+                                key={candidate.key}
+                                layer={candidate}
+                                source={source}
+                                first={source === base}
+                                winner={source === winner}
+                                viewed={candidate.key === viewed}
+                                held={candidate.here ? findHeld(candidate.environment?.id) : undefined}
+                                item={item}
+                                onView={() => setViewedKey(viewed === candidate.key ? undefined : candidate.key)}
+                                onEdit={next => setEditSession({kind: next, environment: candidate.environment})}
+                            />
+                        );
+                    })}
+                </ol>
+                {silent.length > 0 && (
+                    <p className="py-1.5 pl-18 text-note text-ink-mute">
+                        Not set by {silent.toReversed().map(candidate => nameLayer(candidate, root)).join(", ")}
+                    </p>
+                )}
+            </section>
+            <div className="mt-4">
+                {chosen !== undefined && layer !== undefined && (
+                    <div className="mb-2 flex items-center justify-between gap-3">
+                        <p>Only what <strong className="font-semibold">{nameLayer(layer, root)}</strong> contributes</p>
+                        <Button small tone="quiet" onClick={() => setViewedKey(undefined)}>Show the result</Button>
+                    </div>
+                )}
+                {chosen === undefined
+                    ? <ResultView item={item} effective={effective} />
+                    : <SourceView item={item} source={chosen} />}
+            </div>
+        </article>
+    );
+}
+
+interface ResultProps {
+    readonly item: Item;
+    readonly effective: Schema<"Effective"> | undefined;
+}
+
+function ResultView({item, effective}: ResultProps): ReactElement | null {
+    const {kind, path, provenance, file, variable} = item;
+    const {draft, changes} = useDraft();
+
+    if (effective !== undefined) {
+        if (kind === "workload") {
+            return <WorkloadSummary workload={effective.workload} />;
+        }
+
+        if (variable !== undefined) {
+            return <VariableValue source={variable.source} />;
+        }
+
+        if (file !== undefined) {
+            return (
+                <ContentView
+                    path={path}
+                    source={{
+                        kind: "effective",
+                        path,
+                        scopeId: effective.applicationId,
+                        environmentId: effective.environmentId,
+                        ...(draft !== undefined && changes.length > 0 ? {draftId: draft.id} : {}),
+                    }}
+                />
+            );
+        }
+    }
+
+    const last: Provenance | undefined = provenance.at(-1);
+
+    if (last === undefined) {
+        return null;
+    }
+
+    if (provenance.length > 1) {
+        return <p className="text-ink-mute">Select a layer to read what it sets.</p>;
+    }
+
+    return <SourceView item={item} source={last} />;
+}
+
+interface SourceProps {
+    readonly item: Item;
+    readonly source: Provenance;
+}
+
+/** What one layer contributes on its own. */
+function SourceView({item, source}: SourceProps): ReactElement {
+    const {draft} = useDraft();
+    const {entryId, changeId, kind, scopeId, environmentId} = source;
+
+    const held: Held | undefined = item.held.find(entry => entry.scopeId === scopeId
+        && entry.environmentId === environmentId);
+
+    const payload = held?.change ?? held?.entry;
+
+    if (kind === "exclusion") {
+        return <p className="text-ink-soft">This layer leaves {item.path} out.</p>;
+    }
+
+    if (kind === "file") {
+        if (changeId !== undefined && draft !== undefined) {
+            return <ContentView path={item.path} source={{kind: "change", draftId: draft.id, changeId}} />;
+        }
+
+        return entryId === undefined ? <Pending /> : <ContentView path={item.path} source={{kind: "entry", entryId}} />;
+    }
+
+    return payload === undefined
+        ? <InheritedView entryId={entryId} />
+        : <PayloadView payload={payload} />;
+}
+
+function InheritedView({entryId}: {readonly entryId: string | undefined}): ReactElement {
+    const {id} = useWorkspace();
+    const {data, error, refetch} = useQuery({...entryQuery(id, entryId ?? ""), enabled: entryId !== undefined});
+
+    if (error !== null) {
+        return <Failure error={error} subject="this layer" retry={refetch} />;
+    }
+
+    return data === undefined ? <Pending /> : <PayloadView payload={data} />;
+}
+
+type Payload = Pick<Schema<"Entry">, "patch" | "variable" | "workload">;
+
+export function PayloadView({payload}: {readonly payload: Payload}): ReactElement | null {
+    if (payload.patch !== undefined) {
+        return <PatchList operations={payload.patch.operations} />;
+    }
+
+    if (payload.variable !== undefined) {
+        return <VariableValue source={payload.variable} />;
+    }
+
+    if (payload.workload !== undefined) {
+        return (
+            <CodeView label="Workload layer" path="workload.json" value={JSON.stringify(payload.workload, null, 2)} />
+        );
+    }
+
+    return null;
+}
+
+export function VariableValue({source}: {readonly source: Schema<"VariableSource">}): ReactElement {
+    if (source.secret !== undefined) {
+        return (
+            <p className="flex items-center gap-2">
+                <Icon name="secret" className="text-ink-mute" />
+                <span>
+                    Secret <strong className="font-semibold">{source.secret.name ?? "without a visible name"}</strong>,{" "}
+                    {source.secret.version === undefined
+                        ? "latest version at release"
+                        : `version ${source.secret.version}`}
+                </span>
+            </p>
+        );
+    }
+
+    return source.literal === ""
+        ? <p className="text-ink-mute">Empty text</p>
+        : <pre className="rounded-sm bg-sunk px-3 py-2 font-mono text-code break-all whitespace-pre-wrap">{source.literal}</pre>;
+}
+
+interface ContentProps {
+    readonly path: string;
+    readonly source: ContentSource;
+}
+
+export function ContentView({path, source}: ContentProps): ReactElement {
+    const {id} = useWorkspace();
+    const {data, error, refetch} = useQuery(contentQuery(id, source));
+
+    if (error !== null) {
+        return <Failure error={error} subject="this file" retry={refetch} />;
+    }
+
+    if (data === undefined) {
+        return <Pending rows={5} label="Loading file" />;
+    }
+
+    if (data.text === undefined) {
+        return <p className="text-ink-soft">Binary file, {formatBytes(data.bytes.length)}. It cannot be shown as text.</p>;
+    }
+
+    return data.text === ""
+        ? <p className="text-ink-mute">Empty file</p>
+        : <CodeView label={`Contents of ${path}`} path={path} value={data.text} />;
+}
