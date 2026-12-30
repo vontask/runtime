@@ -79,8 +79,8 @@ revoked principal, and none of them can read or change protected data.
 
 - [ ] Workspaces and user-defined environments with stable identity
 - [ ] Hierarchical groups and applications that can be renamed and moved safely
-- [ ] Targets holding replicas, provider, placement, and active release
-- [ ] Instances with separate desired and observed state
+- [x] Targets holding replicas, provider, placement, and active release
+- [x] Instances with separate desired and observed state
 - [ ] Archival and deletion with retained history
 - [ ] Configurable promotion paths between environments, including branches
 - [ ] Reusable application templates
@@ -120,13 +120,15 @@ API responses from the full test suite finds no secret values.
 ## 6. Agents and deployment integrity
 
 - [ ] Single-use enrolment and outbound-only agent communication
-- [ ] Durable operations with leases, fencing, bounded attempts, and idempotency
+- [ ] Durable operations with leases, fencing, bounded attempts, and idempotency. **Partial:** verified in the control
+  plane. The agent's side is unfinished
 - [ ] Verified staging, journalled promotion, and managed-file ownership
 - [ ] Recovery from a crash at any promotion step
 - [ ] Rollback to the last known good release after failed readiness
 - [ ] Applications continue while the control plane is unavailable
-- [ ] Disconnected agents, stale state, and protocol mismatch reported distinctly
-- [ ] Operations authorised for one agent, instance, attempt, and release digest, with replay refused
+- [x] Disconnected agents, stale state, and protocol mismatch reported distinctly
+- [ ] Operations authorised for one agent, instance, attempt, and release digest, with replay refused. **Partial:**
+  verified in the control plane. The agent's replay record is unfinished
 - [ ] Reissued operations proven free of duplicate destructive effects
 - [ ] Retired instance data and rendered secrets erased on a defined schedule
 - [ ] Filesystem permissions, container identities, and isolation between instances on one machine
@@ -139,11 +141,14 @@ each operation end in a complete release with unmanaged files unchanged.
 
 ## 7. Dashboard, CLI, and MCP
 
-- [ ] Product design system and application shell for the full information architecture
-- [ ] Application, environment, instance, and agent management
-- [ ] Configuration workspace with origin, overrides, drafts, impact, and history
-- [ ] Deployment and operation progress with live updates
-- [ ] Members, grants, tokens, and audit activity
+- [ ] Product design system and application shell for the full information architecture. **Implemented:** not yet
+  verified against the real server
+- [ ] Application, environment, instance, and agent management. **Implemented:** not yet verified against the real
+  server
+- [ ] Configuration workspace with origin, overrides, drafts, impact, and history. **Implemented:** not yet verified
+  against the real server
+- [ ] Deployment and operation progress with live updates. **Implemented:** not yet verified against the real server
+- [ ] Members, grants, tokens, and audit activity. **Implemented:** not yet verified against the real server
 - [ ] CLI with structured output, stable exit codes, and non-interactive authentication
 - [ ] CLI parity with every public API operation
 - [ ] MCP server using the caller's own Runtime permissions
@@ -154,8 +159,8 @@ with the CLI, without either using an undocumented endpoint.
 
 ## 8. Change governance and auditing
 
-- [ ] Append-only audit records with outcome, correlation, and honest attribution
-- [ ] Denied and failed actions recorded, with governed changes refused when auditing is unavailable
+- [x] Append-only audit records with outcome, correlation, and honest attribution
+- [x] Denied and failed actions recorded, with governed changes refused when auditing is unavailable
 - [ ] Hash-chained audit sealing, signed checkpoints, and verification
 - [ ] Filtered audit history, export, and an auditor role
 - [ ] Configurable audit retention with a verifiable remainder
@@ -195,9 +200,9 @@ concurrent publication never removes a reachable object.
 - [ ] Provider contract with declared capabilities
 - [ ] Docker instances created, replaced, and removed by Runtime
 - [ ] File-only provider for externally managed applications
-- [ ] Placement by labels and reserved resources
-- [ ] Desired replica counts reconciled automatically
-- [ ] Unsatisfied demand with a reason for each ineligible agent
+- [x] Placement by labels and reserved resources
+- [x] Desired replica counts reconciled automatically
+- [x] Unsatisfied demand with a reason for each ineligible agent
 - [ ] Orphan detection and safe adoption
 - [ ] Private registry authentication through Runtime secrets
 - [ ] Readiness probes addressed through the provider, including when the agent runs in a container
@@ -211,8 +216,8 @@ an instance, and unsupported capabilities are refused before work begins.
 
 ## 11. Rolling deployments and hooks
 
-- [ ] Rollouts limited by a target's maximum unavailable instances
-- [ ] Readiness gates and a stop on failure
+- [x] Rollouts limited by a target's maximum unavailable instances
+- [ ] Readiness gates and a stop on failure. **Implemented:** not yet verified with a real agent
 - [ ] Rolling restarts
 - [ ] Failure thresholds and automatic rollout rollback
 - [ ] Lifecycle hooks for drain, validation, and traffic restoration
@@ -225,7 +230,7 @@ release that never becomes ready stops within its configured limits.
 ## 12. Telemetry and external automation
 
 - [ ] Documented OpenAPI contract with structured errors and pagination
-- [ ] Resumable event stream
+- [x] Resumable event stream
 - [ ] Capacity and demand report for external machine provisioners
 - [ ] Signed webhooks with event identity and retry
 - [ ] Prometheus metrics for the control plane and agents
