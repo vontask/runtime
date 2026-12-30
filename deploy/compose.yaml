@@ -1,0 +1,69 @@
+# Self-hosted installation. See +docs/release-management.md for the operator's duties.
+#
+#   openssl rand -base64 32 > master.key && chmod 0444 master.key
+#   RUNTIME_VERSION=... RUNTIME_PUBLIC_URL=https://runtime.example.com \
+#   RUNTIME_DATABASE_PASSWORD=... RUNTIME_SETUP_TOKEN=... docker compose up --detach
+name: vontask-runtime
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: runtime
+      POSTGRES_PASSWORD: ${RUNTIME_DATABASE_PASSWORD:?set a database password without URL-reserved characters}
+      POSTGRES_DB: runtime
+    volumes:
+      - postgres:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "runtime", "-d", "runtime"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  server:
+    image: ghcr.io/vontask/runtime-server:${RUNTIME_VERSION:?set the release to run}
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      RUNTIME_DATABASE_URL: postgres://runtime:${RUNTIME_DATABASE_PASSWORD}@postgres:5432/runtime?sslmode=disable
+      RUNTIME_PUBLIC_URL: ${RUNTIME_PUBLIC_URL:?set the address users open}
+      RUNTIME_SETUP_TOKEN: ${RUNTIME_SETUP_TOKEN:-}
+      RUNTIME_MASTER_KEY_FILE: /run/secrets/master-key
+    secrets:
+      - master-key
+    ports:
+      - "127.0.0.1:8080:8080"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+  # Before the first start: create the data directory owned by 65532, and set DOCKER_GID to the group of
+  # /var/run/docker.sock. The enrolment token is needed only until the agent has enrolled.
+  agent:
+    image: ghcr.io/vontask/runtime-agent:${RUNTIME_VERSION}
+    profiles: [agent]
+    restart: unless-stopped
+    # Readiness checks reach application ports on the host's loopback address.
+    network_mode: host
+    group_add:
+      - "${DOCKER_GID:-999}"
+    environment:
+      RUNTIME_SERVER_URL: ${RUNTIME_SERVER_URL:-http://127.0.0.1:8080}
+      RUNTIME_ENROLMENT_TOKEN: ${RUNTIME_ENROLMENT_TOKEN:-}
+      RUNTIME_DATA_DIRECTORY: /var/lib/vontask-agent
+      RUNTIME_AGENT_NAME: ${RUNTIME_AGENT_NAME:-local}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /var/lib/vontask-agent:/var/lib/vontask-agent
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+secrets:
+  master-key:
+    file: ${RUNTIME_MASTER_KEY_PATH:-./master.key}
+
+volumes:
+  postgres:

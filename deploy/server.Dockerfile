@@ -1,0 +1,28 @@
+# syntax=docker/dockerfile:1
+FROM --platform=$BUILDPLATFORM node:24-alpine AS dashboard
+WORKDIR /source/web
+COPY web/package.json web/pnpm-lock.yaml ./
+RUN npm install --global "$(node -p "require('./package.json').packageManager")" && pnpm install --frozen-lockfile
+COPY web/ ./
+RUN pnpm build
+
+FROM --platform=$BUILDPLATFORM golang:1.27-alpine AS binary
+WORKDIR /source
+COPY go.mod go.sum ./
+RUN go mod download
+COPY api/ api/
+COPY cmd/ cmd/
+COPY internal/ internal/
+ARG TARGETOS TARGETARCH VERSION COMMIT
+RUN CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH go build -trimpath -ldflags "-s -w \
+    -X github.com/vontask/runtime/internal/build.version=$VERSION \
+    -X github.com/vontask/runtime/internal/build.commit=$COMMIT" -o /out/runtime-server ./cmd/runtime-server
+
+FROM gcr.io/distroless/static-debian13:nonroot
+COPY --from=binary /out/runtime-server /usr/local/bin/runtime-server
+COPY --from=dashboard /source/web/dist /usr/share/runtime/dashboard
+COPY LICENSE /usr/share/runtime/LICENSE
+ENV RUNTIME_LISTEN=0.0.0.0:8080 RUNTIME_DASHBOARD_DIR=/usr/share/runtime/dashboard
+USER 65532:65532
+EXPOSE 8080
+ENTRYPOINT ["/usr/local/bin/runtime-server"]

@@ -1,0 +1,78 @@
+# Development Workflow
+
+Every development action is a task in `Taskfile.yml`, and continuous integration runs the same tasks.
+
+## Annotated Contents
+
+- [Prerequisites](#prerequisites) - **Reference:** Required tools and how to run tasks without installing Task.
+- [Tasks](#tasks) - **Reference:** What each task does.
+- [Development environment](#development-environment) - **Mandatory:** Processes, addresses, data, and cleanup limits.
+- [Test suites](#test-suites) - **Mandatory:** Which suite a test belongs to and what it must clean up.
+- [Generated code](#generated-code) - **Mandatory:** The contract changes first and output is never edited.
+
+## Prerequisites
+
+Go 1.27, Node 24, pnpm, Git, and Docker with Compose. Windows needs no POSIX shell.
+
+Install [Task](https://taskfile.dev), or run any task through Go:
+
+```sh
+go run github.com/go-task/task/v3/cmd/task@v3.55.0 setup
+```
+
+Then `task dev` starts everything.
+
+## Tasks
+
+| Task | Effect |
+| --- | --- |
+| `setup` | Downloads Go and dashboard dependencies |
+| `dev` | Runs the development environment |
+| `build` | Builds the dashboard and the three binaries into `bin/` |
+| `test` | Runs fast Go and dashboard tests without Docker |
+| `test:integration` | Runs all untagged Go tests, including those that need Docker |
+| `test:e2e` | Runs end-to-end tests |
+| `test:all` | Runs every suite |
+| `test:coverage` | Writes `coverage/go.out` and prints a summary |
+| `lint` | Runs golangci-lint, ESLint, and the TypeScript compiler |
+| `generate` | Regenerates code from `api/openapi.yaml` |
+| `generate:check` | Fails when regeneration changes a file |
+| `logs` | Prints the last development run's output |
+| `reset` | Deletes development containers, volumes, and `.data/` |
+
+Arguments after `--` select packages or tests, for example `task test -- ./internal/patch -run Merge`. For `logs`,
+they select `server`, `agent`, `dashboard`, `build`, or `postgres`.
+
+## Development environment
+
+`task dev` runs PostgreSQL in Compose, and the server, dashboard, and one agent as host processes. Output is prefixed
+with the process name. Ctrl+C stops the processes and the database but keeps its data. The environment also stops when
+any process exits.
+
+| Service | Address |
+| --- | --- |
+| Dashboard | `http://127.0.0.1:5173` |
+| Server | `127.0.0.1:8080` |
+| PostgreSQL | `127.0.0.1:55432`, changed with `RUNTIME_DEV_POSTGRES_PORT` |
+
+Open the dashboard at exactly the address shown. It is the server's public URL, so requests from `localhost` are
+rejected.
+
+No environment variables are required. The master key, setup token, and administrator password are generated into the
+ignored `.data/` directory. Through the public API, the task creates a development administrator, workspace, and agent
+when they are missing, and prints the sign-in details. These credentials are for this loopback environment only.
+
+`task reset` removes this checkout's Compose project, the containers that mount files beneath its `.data/`, and the
+directory itself. Stop `task dev` first. It never removes other containers.
+
+## Test suites
+
+- A test that needs Docker or takes more than a few seconds skips itself under `testing.Short()`.
+- An end-to-end test carries the `e2e` build tag and lives under `test/e2e/`.
+- A test creates its own containers, databases, ports, and directories, and removes them even when it fails. It never
+  depends on a running development environment.
+
+## Generated code
+
+Change `api/openapi.yaml` first, then run `task generate` and commit the output. The Go generator is pinned in the
+separate `tools/` module so that its dependencies stay out of the product module.

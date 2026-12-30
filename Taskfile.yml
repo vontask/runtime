@@ -1,0 +1,91 @@
+# Without Task installed: go run github.com/go-task/task/v3/cmd/task@v3.55.0 <task>
+version: "3"
+
+vars:
+  GOLANGCI: go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0
+  EXE: '{{if eq OS "windows"}}.exe{{end}}'
+
+tasks:
+  default:
+    desc: List the tasks
+    silent: true
+    cmds:
+      - '"{{.TASK_EXE}}" --list'
+
+  setup:
+    desc: Download Go and dashboard dependencies
+    cmds:
+      - go mod download
+      - pnpm -C web install --frozen-lockfile
+
+  dev:
+    desc: Run PostgreSQL, the server, the dashboard, and one local agent
+    cmds:
+      - go run ./cmd/devstack up
+
+  build:
+    desc: Build the dashboard and every binary into bin/
+    cmds:
+      - pnpm -C web build
+      - go build -trimpath -o bin/runtime-server{{.EXE}} ./cmd/runtime-server
+      - go build -trimpath -o bin/runtime-agent{{.EXE}} ./cmd/runtime-agent
+      - go build -trimpath -o bin/runtime{{.EXE}} ./cmd/runtime
+
+  test:
+    desc: Run fast tests without Docker. Filter with -- ./internal/patch -run Name
+    cmds:
+      - go test -short {{.CLI_ARGS | default "./..."}}
+      - '{{if not .CLI_ARGS}}pnpm -C web test{{end}}'
+
+  test:integration:
+    desc: Run Go tests including those that need Docker
+    cmds:
+      - go test -count=1 {{.CLI_ARGS | default "./..."}}
+
+  test:e2e:
+    desc: Run end-to-end tests of the built system (needs Docker)
+    cmds:
+      - go test -count=1 -tags=e2e {{.CLI_ARGS | default "./test/e2e/..."}}
+
+  test:all:
+    desc: Run every suite
+    cmds:
+      - task: test:integration
+      - task: test:e2e
+      - pnpm -C web test
+
+  test:coverage:
+    desc: Write Go coverage to coverage/go.out and summarise it
+    cmds:
+      - mkdir -p coverage
+      - go test -count=1 -coverprofile=coverage/go.out {{.CLI_ARGS | default "./..."}}
+      - go tool cover -func=coverage/go.out
+
+  lint:
+    desc: Lint and type-check Go and the dashboard
+    cmds:
+      - '{{.GOLANGCI}} run {{.CLI_ARGS | default "./..."}}'
+      - pnpm -C web lint
+      - pnpm -C web typecheck
+
+  generate:
+    desc: Regenerate code from api/openapi.yaml
+    cmds:
+      - go generate ./...
+      - pnpm -C web generate
+
+  generate:check:
+    desc: Fail if regenerating changes any file
+    cmds:
+      - go run ./cmd/devstack drift -- "{{.TASK_EXE}}" generate
+
+  reset:
+    desc: Delete this checkout's development containers, volumes, and .data/
+    prompt: This deletes the development database and everything in .data/. Continue?
+    cmds:
+      - go run ./cmd/devstack reset
+
+  logs:
+    desc: Show development logs. Filter with -- server, agent, dashboard, or postgres
+    cmds:
+      - go run ./cmd/devstack logs {{.CLI_ARGS}}

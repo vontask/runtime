@@ -1,0 +1,22 @@
+# Development services only. The self-hosted installation is in deploy/compose.yaml.
+name: vontask-runtime-dev
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: runtime
+      POSTGRES_PASSWORD: runtime-development-only
+      POSTGRES_DB: runtime
+    ports:
+      - "127.0.0.1:${RUNTIME_DEV_POSTGRES_PORT:-55432}:5432"
+    volumes:
+      - postgres:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "runtime", "-d", "runtime"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+volumes:
+  postgres:

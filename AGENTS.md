@@ -48,11 +48,14 @@ you are changing.
 - [`+docs/domain-model.md`](+docs/domain-model.md): vocabulary, revisions, desired and observed state, and permissions.
 - [`+docs/configuration-resolution.md`](+docs/configuration-resolution.md): inheritance, semantic patches, and variables.
 - [`+docs/deployment-integrity.md`](+docs/deployment-integrity.md): staging, promotion, ownership, and recovery.
+- [`+docs/deployment-rollouts.md`](+docs/deployment-rollouts.md): placement, scaling, rollouts, the deployment gate, and evidence intake.
 - [`+docs/agent-protocol.md`](+docs/agent-protocol.md): agent requests, leases, reports, and providers.
 - [`+docs/change-governance.md`](+docs/change-governance.md): policies, proposals, approvals, and live drift.
 - [`+docs/audit-log.md`](+docs/audit-log.md): coverage, attribution, integrity, and failure behaviour.
 - [`+docs/disconnected-operation.md`](+docs/disconnected-operation.md): retained policy, offline limits, evidence, and reconnection.
 - [`+docs/decision-log.md`](+docs/decision-log.md): settled decisions and open questions.
+- [`+docs/development-workflow.md`](+docs/development-workflow.md): tasks, test suites, and the local environment.
+- [`+docs/release-management.md`](+docs/release-management.md): versions, tags, and published artifacts.
 - [`+docs/regression-catalogue.md`](+docs/regression-catalogue.md): failures from the reference implementation that must not return.
 - [`+docs/migration-considerations.md`](+docs/migration-considerations.md): mapping from the reference implementation.
 

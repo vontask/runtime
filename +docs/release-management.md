@@ -1,0 +1,49 @@
+# Release Management
+
+A release is made only by pushing a `v*` tag. Commits on `main` and passing builds publish nothing.
+
+## Annotated Contents
+
+- [Versions](#versions) - **Mandatory:** Accepted tags and how binaries identify themselves.
+- [Publishing](#publishing) - **Mandatory:** What a tag produces and what stays manual.
+- [Failed releases](#failed-releases) - **Mandatory:** Recovery without reusing a published version.
+- [Self-hosted installation](#self-hosted-installation) - **Reference:** The Compose example and its operator duties.
+
+## Versions
+
+Tags are semantic versions with a `v` prefix and no build metadata. Only pre-releases such as `v0.1.0-alpha.1` are
+accepted. The workflow rejects any other tag before it builds anything.
+
+A release binary reports the tag without the `v`. A build from a checkout reports `0.0.0-dev+<commit>`, followed by
+`.dirty` when the working tree had changes.
+
+## Publishing
+
+The tag runs the whole of continuous integration first. It then produces:
+
+- Archives of `runtime`, `runtime-agent`, and `runtime-server` for Linux, Windows, and macOS on amd64 and arm64.
+- `checksums.txt` and an SPDX software bill of materials.
+- Build provenance and SBOM attestations, verifiable with `gh attestation verify <file> --repo vontask/runtime`.
+- `ghcr.io/vontask/runtime-server` and `ghcr.io/vontask/runtime-agent` for linux/amd64 and linux/arm64, tagged with the
+  version only. No `latest` tag moves.
+- A **draft** GitHub pre-release holding the files.
+
+Images are pushed before anyone reviews the draft. Publishing the draft is a manual step after its contents and
+[roadmap](../ROADMAP.md) claims have been checked for that exact commit.
+
+## Failed releases
+
+Rerun failed jobs for a transient failure. If the source must change, delete the draft and use the next pre-release
+number. Never move or reuse a tag: images and attestations may already identify it.
+
+## Self-hosted installation
+
+`deploy/compose.yaml` runs PostgreSQL and the server, and an agent when the `agent` profile is selected. The operator:
+
+- Supplies the version, public URL, database password, setup token, and a master key file.
+- Keeps a copy of the master key apart from database backups. Stored secrets cannot be decrypted without it.
+- Puts a TLS reverse proxy in front of the server, which listens on the host's loopback address only.
+
+The agent controls the host's container engine through its socket, which is equivalent to root access on that machine.
+Its data directory has the same path inside and outside the container, because the engine resolves application mounts
+on the host.

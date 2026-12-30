@@ -1,0 +1,10 @@
+.git
+.data
+.task
+bin
+dist
+coverage
+**/node_modules
+web/dist
+.env
+.env.*
