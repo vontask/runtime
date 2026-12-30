@@ -43,7 +43,7 @@ Take the reasoning from these, not their appearance.
 
 | Reference | What to take from it | What to leave |
 | --- | --- | --- |
-| [Vontask tools](https://vontask.com) | The near-black ladder, neutral greys, faint lines, and typeface, so both products look related | The azure accent, glow, and boxed lists, which suit browsing more than operating |
+| Vontask's browser tools | The near-black ladder, neutral greys, faint lines, and typeface, so both products look related | The azure accent, glow, and boxed lists, which suit browsing more than operating |
 | [Linear's interface redesign](https://linear.app/now/how-we-redesigned-the-linear-ui) | Perceptual colour, little tint in the surfaces, and stronger contrast for content | Its accent and issue-tracker layout |
 | [Linear's design refresh](https://linear.app/now/behind-the-latest-design-refresh) | Navigation dimmer than content, fewer icons, and structure that is "felt not seen" | Its warmer greys |
 | [Vercel's Geist colours](https://vercel.com/geist/colors) | Few background levels, a fixed purpose for each step, and each border drawn once | Its monochrome identity |
