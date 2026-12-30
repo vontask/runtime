@@ -1,0 +1,1068 @@
+package agent
+
+import (
+	"cmp"
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/vontask/runtime/internal/deploy"
+	"github.com/vontask/runtime/internal/protocol"
+	"github.com/vontask/runtime/internal/resolve"
+)
+
+const (
+	// waiting is the readiness timeout when the workload sets none.
+	waiting = time.Minute
+
+	// interval separates readiness attempts.
+	interval = time.Second
+
+	// crashes is how many restarts end the wait for readiness early.
+	crashes = 3
+
+	// steady is how many attempts in a row the running check needs, because a process that is about to crash also runs.
+	steady = 3
+)
+
+const (
+	codeInvalid = "invalid_release"
+
+	codeUndefined = "variable_undefined"
+
+	codePrepare = "preparation_failed"
+
+	codeDamaged = "instance_damaged"
+
+	codeObstructed = "path_obstructed"
+
+	codePromote = "promotion_failed"
+
+	codeStart = "start_failed"
+
+	codeProvider = "provider_failed"
+
+	codeUnsupported = "unsupported"
+
+	codeMissing = "not_deployed"
+
+	codeEvidence = "evidence_unavailable"
+
+	codeExpired = "lease_expired"
+
+	codeCancelled = "cancelled"
+
+	codeAbandoned = "abandoned"
+
+	codeSuperseded = "superseded"
+
+	codeInternal = "internal"
+)
+
+var errAbandoned = errors.New("the operation was abandoned for another attempt")
+
+// trouble is a failure with a stable code for the control plane.
+type trouble struct {
+	code     string
+	restored bool
+	err      error
+}
+
+func (problem *trouble) Error() string {
+	return problem.err.Error()
+}
+
+func (problem *trouble) Unwrap() error {
+	return problem.err
+}
+
+// judge converts an error into the outcome and code that evidence may contain. The error text may name anything, so it
+// is never part of evidence.
+func judge(err error, code string) (protocol.Status, string) {
+	var problem *trouble
+
+	switch {
+	case err == nil:
+		return protocol.StatusSucceeded, ""
+	case errors.Is(err, errCancelled):
+		return protocol.StatusCancelled, codeCancelled
+	case errors.Is(err, errExpired):
+		return protocol.StatusCancelled, codeExpired
+	case errors.Is(err, errLost):
+		return protocol.StatusCancelled, codeLost
+	case errors.Is(err, context.Canceled):
+		return protocol.StatusCancelled, codeAbandoned
+	case errors.Is(err, deploy.ErrDamaged):
+		return protocol.StatusFailed, codeDamaged
+	case errors.As(err, &problem):
+		return protocol.StatusFailed, problem.code
+	default:
+		return protocol.StatusFailed, code
+	}
+}
+
+func fail(code string, err error) error {
+	return &trouble{code: code, err: err}
+}
+
+// errand is one operation in progress. Its soft context ends on cancellation, and its hard context only when shutdown
+// runs out of patience.
+type errand struct {
+	agent     *Agent
+	operation protocol.Operation
+
+	// item is nil until the errand holds the instance.
+	item     *instance
+	provider Provider
+	hold     *lease
+	journey  *recorder
+	soft     context.Context
+	hard     context.Context
+
+	// deed is what earlier attempts at this operation already did.
+	deed deed
+
+	// begun is true once the operation was announced in the journal.
+	begun bool
+
+	// desired is whether the application should have been running before this operation.
+	desired bool
+}
+
+func (agent *Agent) execute(ctx, work context.Context, operation protocol.Operation, sent moment) {
+	logger := agent.logger.With("operation", operation.ID, "kind", operation.Kind, "instance", operation.InstanceID)
+
+	// Both values become part of local paths.
+	if !identifier.MatchString(operation.ID) || !identifier.MatchString(operation.InstanceID) {
+		logger.Error("An operation with an invalid identifier was ignored.")
+
+		return
+	}
+
+	if operation.AgentID != agent.id {
+		logger.Error("An operation for another agent was refused.")
+
+		return
+	}
+
+	var secrets map[string]string
+
+	if operation.Release != nil {
+		secrets = operation.Release.Secrets
+	}
+
+	hold := newLease(ctx, agent.clock, sent)
+	journey := newRecorder(agent.clock, secrets)
+	renewing, stop := context.WithCancel(work)
+
+	var background sync.WaitGroup
+
+	background.Go(func() { agent.renew(renewing, operation, hold, journey) })
+	background.Go(func() { hold.guard(renewing) })
+
+	defer func() {
+		stop()
+		background.Wait()
+		hold.cancel(nil)
+	}()
+
+	logger.Info("Operation started.", "attempt", operation.Attempt)
+
+	task := &errand{
+		agent:     agent,
+		operation: operation,
+		provider:  agent.providers[operation.Provider],
+		hold:      hold,
+		journey:   journey,
+		soft:      hold.ctx,
+		hard:      work,
+	}
+
+	result, err := task.run()
+
+	if err != nil {
+		logger.Warn("The operation ended without a result.", "reason", err)
+		notify(agent.changed)
+
+		return
+	}
+
+	if result.Status == protocol.StatusSucceeded {
+		logger.Info("Operation succeeded.")
+	} else {
+		logger.Warn("Operation failed.", "code", result.Code, "error", result.Message)
+	}
+
+	if err := agent.outbox.Save(operation.ID, *result); err != nil {
+		logger.Error("Storing the result failed. It is sent once without protection.", "error", err)
+
+		_ = agent.client.Finish(work, operation.ID, *result)
+	}
+
+	notify(agent.finished)
+	notify(agent.changed)
+}
+
+func (task *errand) record(phase string) protocol.Record {
+	record := protocol.Record{
+		Action:      protocol.ActionOperation + string(task.operation.Kind),
+		Phase:       phase,
+		InstanceID:  task.operation.InstanceID,
+		OperationID: task.operation.ID,
+		Attempt:     task.operation.Attempt,
+	}
+
+	if task.operation.Release != nil {
+		record.ReleaseID = task.operation.Release.ID
+	}
+
+	return record
+}
+
+// begin announces the operation and then takes the last chance to stop it. Nothing may change the instance before it
+// returns, and nothing may stop the operation afterwards.
+func (task *errand) begin() error {
+	if task.soft.Err() != nil {
+		return context.Cause(task.soft)
+	}
+
+	if err := task.agent.journal.Append(task.record(protocol.PhaseAnnounced), ordinary); err != nil {
+		task.agent.logger.Error("An operation could not be announced.", "operation", task.operation.ID, "error", err)
+
+		return fail(codeEvidence, errJournal)
+	}
+
+	task.begun = true
+
+	return task.hold.commit()
+}
+
+// witness records one step of the operation.
+func (task *errand) witness(action, label, code string, act func() error) error {
+	record := task.record("")
+	record.Action = action
+	record.ReleaseID = label
+
+	return task.agent.witness(record, code, act)
+}
+
+func (task *errand) conclude(err error) protocol.Result {
+	result := protocol.Result{Attempt: task.operation.Attempt, Status: protocol.StatusSucceeded}
+
+	if err != nil {
+		var problem *trouble
+
+		result.Status = protocol.StatusFailed
+		result.Code = codeInternal
+		result.Message = task.journey.secrets.Replace(err.Error())
+
+		if errors.As(err, &problem) {
+			result.Code = problem.code
+			result.RolledBack = problem.restored
+		}
+
+		if errors.Is(err, errCancelled) {
+			result.Status = protocol.StatusCancelled
+			result.Code = codeCancelled
+		}
+
+		task.journey.record("failed", result.Message)
+	}
+
+	result.Events = task.journey.all()
+
+	if task.item != nil && (task.operation.Kind != protocol.KindRemove || err != nil) {
+		described := task.item.describe()
+		result.Instance = &described
+	}
+
+	return result
+}
+
+// run returns the result for the control plane, or an error when it must not get one. Everything an attempt has to
+// remember is stored before the instance is released, because the next attempt may already be waiting for it.
+func (task *errand) run() (*protocol.Result, error) {
+	item, err := task.agent.hold(task.soft, task.operation.InstanceID)
+
+	if err != nil {
+		return task.finish(err)
+	}
+
+	task.item = item
+
+	defer item.free()
+
+	task.deed, err = task.agent.ledger.enter(task.operation)
+
+	switch {
+	case errors.Is(err, errRepeated):
+		return nil, err
+	case errors.Is(err, errSuperseded):
+		return task.finish(fail(codeSuperseded, err))
+	case err != nil:
+		return task.finish(fail(codeInternal, err))
+	}
+
+	if task.deed.Result != nil {
+		result := *task.deed.Result
+		result.Attempt = task.operation.Attempt
+
+		if task.operation.Kind != protocol.KindRemove {
+			described := item.describe()
+			result.Instance = &described
+		}
+
+		return &result, nil
+	}
+
+	return task.finish(task.perform())
+}
+
+// finish records how the attempt ended and decides whether the control plane gets a result.
+func (task *errand) finish(err error) (*protocol.Result, error) {
+	// Evidence is kept even when the attempt no longer counts. Without it, an interrupted operation is recognisable.
+	if task.begun && (err == nil || task.hard.Err() == nil) {
+		record := task.record(protocol.PhaseEnded)
+		record.Outcome, record.Code = judge(err, codeInternal)
+
+		task.agent.note(record, essential)
+	}
+
+	if task.hold.expired() {
+		return nil, errExpired
+	}
+
+	if errors.Is(err, errLost) {
+		return nil, errLost
+	}
+
+	stopping := task.hard.Err() != nil || errors.Is(err, context.Canceled)
+
+	if err != nil && stopping && !errors.Is(err, errCancelled) {
+		return nil, errAbandoned
+	}
+
+	result := task.conclude(err)
+
+	if task.deed.Operation != "" {
+		task.deed.Result = summarise(result)
+
+		if err := task.agent.ledger.amend(task.operation.InstanceID, task.deed); err != nil {
+			task.agent.logger.Error("Recording an outcome failed.", "operation", task.operation.ID, "error", err)
+		}
+	}
+
+	if task.hold.revoked() {
+		return nil, errLost
+	}
+
+	return &result, nil
+}
+
+func (task *errand) perform() error {
+	if task.provider == nil {
+		return fail(codeUnsupported, fmt.Errorf("this agent has no provider named %q", task.operation.Provider))
+	}
+
+	defer task.observe()
+
+	if task.operation.Kind == protocol.KindRemove {
+		return task.remove()
+	}
+
+	settled := task.item.settlement()
+
+	if settled.Provider != "" && settled.Provider != task.operation.Provider {
+		return fail(codeUnsupported, fmt.Errorf("the instance belongs to provider %q", settled.Provider))
+	}
+
+	task.item.mutex.Lock()
+
+	recovered := task.item.recovered
+
+	task.item.mutex.Unlock()
+
+	if !recovered {
+		if err := task.agent.repair(task.soft, task.item); err != nil {
+			return fail(codeProvider, fmt.Errorf("recover instance: %w", err))
+		}
+	}
+
+	engine, err := task.agent.open(task.item)
+
+	if err != nil {
+		return fail(codeInternal, err)
+	}
+
+	defer engine.Close()
+
+	if task.operation.Kind == protocol.KindDeploy {
+		return task.deploy(engine)
+	}
+
+	if !task.controlled() {
+		return fail(codeUnsupported, ErrUnsupported)
+	}
+
+	switch task.operation.Kind {
+	case protocol.KindStart:
+		return task.start(engine, false)
+	case protocol.KindRestart:
+		return task.start(engine, true)
+	case protocol.KindStop:
+		return task.stop()
+	default:
+		return fail(codeUnsupported, fmt.Errorf("unknown operation kind %q", task.operation.Kind))
+	}
+}
+
+func (task *errand) controlled() bool {
+	return hasCapability(task.provider, protocol.CapabilityLifecycle)
+}
+
+// observe records the outcome before the instance is released, so the result and next report agree.
+func (task *errand) observe() {
+	task.item.update(func() { task.item.starting = false })
+
+	observation, err := task.provider.Observe(task.hard, task.item.id)
+
+	if err == nil {
+		task.item.update(func() { task.item.observed = observation })
+	}
+}
+
+func (task *errand) deploy(engine *deploy.Engine) error {
+	source := task.operation.Release
+
+	if source == nil {
+		return fail(codeInvalid, errors.New("the operation has no release"))
+	}
+
+	if source.Digest == "" {
+		return fail(codeInvalid, errors.New("the operation does not name the manifest it was authorised for"))
+	}
+
+	if task.deed.Failure != nil {
+		return task.renounce(engine)
+	}
+
+	task.journey.record("prepare", "Preparing the release.")
+
+	tree, err := engine.Prepare(task.soft, deploy.Package{
+		Digest:   source.Digest,
+		Manifest: source.Manifest,
+		Secrets:  source.Secrets,
+		Builtins: map[string]string{
+			"runtime.instance.id":   task.operation.InstanceID,
+			"runtime.instance.name": task.operation.Name,
+		},
+	})
+
+	if err != nil {
+		return task.interpret(codePrepare, err)
+	}
+
+	workload, err := engine.Workload(tree)
+
+	if err != nil {
+		return task.interpret(codePrepare, err)
+	}
+
+	settled := settlement{Provider: task.operation.Provider, Name: task.operation.Name}
+	spec := Spec{Instance: task.item.id, Name: settled.Name, Directory: liveDirectory(task.item), Workload: workload}
+
+	if err := task.provider.Prepare(task.soft, spec); err != nil {
+		return task.interpret(codeProvider, err)
+	}
+
+	if err := engine.Check(tree); err != nil {
+		return task.interpret(codePromote, err)
+	}
+
+	before, err := task.provider.Observe(task.soft, task.item.id)
+
+	if err != nil {
+		return task.interpret(codeProvider, err)
+	}
+
+	digest, err := spec.Digest()
+
+	if err != nil {
+		return err
+	}
+
+	unchanged, err := task.matches(engine, tree)
+
+	if err != nil {
+		return task.interpret(codePromote, err)
+	}
+
+	if err := task.begin(); err != nil {
+		return err
+	}
+
+	task.desired = task.item.settlement().Running
+	settled.Interrupted = true
+	settled.Running = task.operation.Running
+
+	if err := task.item.persist(settled); err != nil {
+		return fail(codeInternal, err)
+	}
+
+	// The same process may keep running only when neither its files nor its definition would change under it.
+	steadfast := before.running() && before.Digest == digest && (unchanged || workload.Live)
+
+	if task.controlled() && before.Exists && !(steadfast && task.operation.Running) {
+		task.journey.record("stop", "Stopping the application.")
+
+		if err := task.provider.Stop(task.hard, task.item.id); err != nil {
+			return task.restore(engine, settled, before, fail(codeProvider, err))
+		}
+	}
+
+	task.journey.record("promote", "Replacing managed files.")
+
+	var promotion deploy.Promotion
+
+	err = task.witness(protocol.ActionPromote, source.ID, codePromote, func() error {
+		var err error
+
+		promotion, err = engine.Promote(tree, source.ID)
+
+		return err
+	})
+
+	if err != nil {
+		return task.restore(engine, settled, before, task.interpret(codePromote, err))
+	}
+
+	task.agent.drift(task.item, task.item.active(), promotion.Drifted)
+
+	task.item.update(func() {
+		task.item.release = source.ID
+		task.item.drifted = nil
+		task.item.damage = ""
+		task.item.audited = task.agent.clock.Elapsed()
+	})
+
+	task.journey.record("promote", fmt.Sprintf("Wrote %d files and removed %d.", promotion.Written, promotion.Removed))
+	task.warn(promotion)
+
+	if task.controlled() {
+		if err := task.launch(spec, task.operation.Running); err != nil {
+			return task.rollback(engine, settled, tree, err)
+		}
+	}
+
+	// A release that was never started has not shown that it works.
+	if task.operation.Running || !task.controlled() {
+		if err := engine.Confirm(); err != nil {
+			return fail(codeInternal, err)
+		}
+	}
+
+	if err := engine.Prune(); err != nil {
+		task.agent.logger.Warn("Removing old releases failed.", "instance", task.item.id, "error", err)
+	}
+
+	return task.settle(settled)
+}
+
+func (task *errand) matches(engine *deploy.Engine, tree deploy.Tree) (bool, error) {
+	state, err := engine.State()
+
+	if err != nil || state.Active.Tree != tree.ID {
+		return false, err
+	}
+
+	pending, err := engine.Pending()
+
+	if err != nil || pending {
+		return false, err
+	}
+
+	drifted, err := engine.Inspect()
+
+	return len(drifted) == 0, err
+}
+
+func (task *errand) warn(promotion deploy.Promotion) {
+	if len(promotion.Drifted) == 0 {
+		return
+	}
+
+	const limit = 20
+
+	listed := strings.Join(promotion.Drifted[:min(len(promotion.Drifted), limit)], ", ")
+
+	if extra := len(promotion.Drifted) - limit; extra > 0 {
+		listed += fmt.Sprintf(", and %d more", extra)
+	}
+
+	task.journey.record("drift", "Live changes were backed up or left in place: "+listed)
+}
+
+// launch makes the provider run the definition and waits until it is ready.
+func (task *errand) launch(spec Spec, running bool) error {
+	if err := task.provider.Ensure(task.hard, spec); err != nil {
+		return fail(codeStart, err)
+	}
+
+	if !running {
+		return nil
+	}
+
+	task.item.update(func() { task.item.starting = true })
+	notify(task.agent.changed)
+	task.journey.record("start", "Starting the application.")
+
+	if err := task.provider.Start(task.hard, spec.Instance); err != nil {
+		return fail(codeStart, err)
+	}
+
+	if err := task.await(spec); err != nil {
+		return fail(codeStart, err)
+	}
+
+	task.journey.record("ready", "The application is ready.")
+
+	return nil
+}
+
+func (task *errand) await(spec Spec) error {
+	clock := task.agent.clock
+	timeout := cmp.Or(time.Duration(spec.Workload.Readiness.TimeoutSeconds)*time.Second, waiting)
+	deadline := clock.Elapsed() + timeout
+	needed := 1
+
+	if kind := spec.Workload.Readiness.Kind; kind == "" || kind == "running" {
+		needed = steady
+	}
+
+	var reason error
+
+	baseline := -1
+	passed := 0
+	process := ""
+
+	for {
+		observation, err := task.provider.Observe(task.hard, spec.Instance)
+
+		if err == nil {
+			if baseline < 0 {
+				baseline = observation.Restarts
+			}
+
+			if observation.State == protocol.StateStopped || observation.Restarts-baseline >= crashes {
+				detail := cmp.Or(observation.Message, "exited")
+
+				return fmt.Errorf("the application stopped before it was ready: %s", detail)
+			}
+
+			if observation.Process != process {
+				process = observation.Process
+				passed = 0
+			}
+
+			err = task.provider.Ready(task.hard, spec, observation)
+		}
+
+		if err == nil {
+			passed++
+
+			if passed >= needed {
+				task.item.update(func() {
+					task.item.observed = observation
+					task.item.ready = observation.Process
+				})
+
+				return nil
+			}
+		} else {
+			passed = 0
+			reason = err
+		}
+
+		if clock.Elapsed() >= deadline {
+			return fmt.Errorf("the application was not ready after %s: %w", timeout, reason)
+		}
+
+		if !pause(task.hard, clock, interval) {
+			return task.hard.Err()
+		}
+	}
+}
+
+// rollback replaces a release that did not become ready. The cause stays the reported failure.
+func (task *errand) rollback(engine *deploy.Engine, settled settlement, tree deploy.Tree, cause error) error {
+	// Shutdown leaves the work for the next attempt instead of judging the release.
+	if task.hard.Err() != nil {
+		return task.hard.Err()
+	}
+
+	state, err := engine.State()
+
+	if err != nil {
+		return cause
+	}
+
+	if state.Good.Tree == tree.ID {
+		return task.abort(settled, cause, "it was left in place because it is also the last known good release")
+	}
+
+	task.journey.record("rollback", "The release failed: "+cause.Error())
+
+	problem := &trouble{code: codeInternal}
+
+	errors.As(cause, &problem)
+
+	// A later attempt finishes this rollback instead of trying the release again.
+	task.deed.Failure = &failure{Code: problem.code, Message: task.journey.secrets.Replace(cause.Error())}
+
+	if err := task.agent.ledger.amend(task.item.id, task.deed); err != nil {
+		task.agent.logger.Error("Recording a failed release failed.", "instance", task.item.id, "error", err)
+	}
+
+	settled.Condemned = tree.ID
+
+	if err := task.item.persist(settled); err != nil {
+		task.agent.logger.Error("Recording a failed release failed.", "instance", task.item.id, "error", err)
+	}
+
+	// Every failure below leaves the application stopped.
+	settled.Running = false
+
+	if err := task.provider.Stop(task.hard, task.item.id); err != nil {
+		return task.abort(settled, cause, "stopping it also failed: "+err.Error())
+	}
+
+	if state.Good.Tree == "" {
+		return task.abort(settled, cause, "there is no last known good release, so the instance was left stopped")
+	}
+
+	var promotion deploy.Promotion
+
+	err = task.witness(protocol.ActionRollback, state.Good.Release, codePromote, func() error {
+		var err error
+
+		promotion, err = engine.Rollback()
+
+		return err
+	})
+
+	if err != nil {
+		task.assess(engine)
+
+		return task.abort(settled, cause, "restoring the last known good release failed: "+err.Error())
+	}
+
+	task.warn(promotion)
+
+	return task.revive(engine, settled, cause, task.operation.Running)
+}
+
+// renounce finishes what an earlier attempt began after its release had failed.
+func (task *errand) renounce(engine *deploy.Engine) error {
+	cause := fail(task.deed.Failure.Code, errors.New(task.deed.Failure.Message))
+	state, err := engine.State()
+
+	if err != nil {
+		return cause
+	}
+
+	if err := task.begin(); err != nil {
+		return err
+	}
+
+	settled := task.item.settlement()
+	settled.Interrupted = true
+	settled.Running = task.operation.Running
+
+	if err := task.item.persist(settled); err != nil {
+		return fail(codeInternal, err)
+	}
+
+	if state.Good.Tree != "" && state.Active.Tree == state.Good.Tree {
+		return task.revive(engine, settled, cause, task.operation.Running)
+	}
+
+	return task.rollback(engine, settled, deploy.Tree{ID: state.Active.Tree}, cause)
+}
+
+// restore returns to the previous release after promotion itself failed. The engine has already put its files back
+// unless the instance is damaged.
+func (task *errand) restore(engine *deploy.Engine, settled settlement, before Observation, cause error) error {
+	settled.Running = false
+
+	if !task.assess(engine) {
+		return task.abort(settled, cause, "the previous files could not be restored, so it was left stopped")
+	}
+
+	if !task.controlled() || !before.running() {
+		settled.Running = task.desired
+
+		return task.abort(settled, cause, "the previous release is still in place")
+	}
+
+	return task.revive(engine, settled, cause, true)
+}
+
+// assess recovers a promotion that could not be reverted and reports whether the files are now consistent.
+func (task *errand) assess(engine *deploy.Engine) bool {
+	pending, err := engine.Pending()
+
+	if err == nil && pending {
+		err = task.witness(protocol.ActionRecover, "", codePromote, func() error {
+			_, err := engine.Recover()
+
+			return err
+		})
+	}
+
+	if err != nil {
+		task.agent.damage(task.item, err)
+
+		return false
+	}
+
+	if err := task.agent.refresh(task.item, engine); err != nil {
+		task.agent.logger.Warn("Reading the restored release failed.", "instance", task.item.id, "error", err)
+	}
+
+	return true
+}
+
+// revive applies whatever release is now active, including its own workload definition.
+func (task *errand) revive(engine *deploy.Engine, settled settlement, cause error, running bool) error {
+	settled.Running = running
+
+	if err := task.agent.refresh(task.item, engine); err != nil {
+		return task.abort(settled, cause, "reading the restored release failed: "+err.Error())
+	}
+
+	spec, err := task.agent.specify(task.item, engine)
+
+	if err == nil {
+		err = task.provider.Prepare(task.hard, spec)
+	}
+
+	if err == nil {
+		err = task.launch(spec, running)
+	}
+
+	if err != nil {
+		if task.hard.Err() != nil {
+			return task.hard.Err()
+		}
+
+		return task.abort(settled, cause, "the restored release is not ready: "+err.Error())
+	}
+
+	if running {
+		if err := engine.Confirm(); err != nil {
+			return task.abort(settled, cause, "the restored release was not recorded: "+err.Error())
+		}
+	}
+
+	task.journey.record("rollback", "The previous release was restored.")
+
+	failure := task.abort(settled, cause, "the previous release was restored")
+
+	var problem *trouble
+
+	if errors.As(failure, &problem) {
+		problem.restored = true
+	}
+
+	return failure
+}
+
+// abort ends the operation with the original cause and what happened to the instance since.
+func (task *errand) abort(settled settlement, cause error, outcome string) error {
+	code := codeInternal
+
+	var problem *trouble
+
+	if errors.As(cause, &problem) {
+		code = problem.code
+	}
+
+	if err := task.settle(settled); err != nil {
+		task.agent.logger.Error("Recording the end of an operation failed.", "instance", task.item.id, "error", err)
+	}
+
+	return fail(code, fmt.Errorf("%w. Afterwards, %s", cause, outcome))
+}
+
+func (task *errand) settle(settled settlement) error {
+	settled.Interrupted = false
+	settled.Condemned = ""
+
+	return task.item.persist(settled)
+}
+
+func (task *errand) start(engine *deploy.Engine, restart bool) error {
+	if err := task.healthy(); err != nil {
+		return err
+	}
+
+	spec, err := task.agent.specify(task.item, engine)
+
+	if err != nil {
+		return task.interpret(codeInternal, err)
+	}
+
+	if err := task.provider.Prepare(task.soft, spec); err != nil {
+		return task.interpret(codeProvider, err)
+	}
+
+	before, err := task.provider.Observe(task.soft, task.item.id)
+
+	if err != nil {
+		return task.interpret(codeProvider, err)
+	}
+
+	if err := task.begin(); err != nil {
+		return err
+	}
+
+	settled := task.item.settlement()
+	settled.Interrupted = true
+	settled.Running = true
+
+	if err := task.item.persist(settled); err != nil {
+		return fail(codeInternal, err)
+	}
+
+	replaced := task.deed.Restarting && before.State != protocol.StateStopped && before.Process != task.deed.Process
+
+	if restart && !task.deed.Restarting {
+		task.deed.Restarting = true
+		task.deed.Process = before.Process
+
+		if err := task.agent.ledger.amend(task.item.id, task.deed); err != nil {
+			return task.abort(settled, fail(codeInternal, err), "the instance was left as it is")
+		}
+	}
+
+	// A process other than the recorded one means an earlier attempt already restarted the application.
+	if restart && !replaced {
+		task.journey.record("stop", "Stopping the application.")
+
+		if err := task.provider.Stop(task.hard, task.item.id); err != nil {
+			return task.abort(settled, fail(codeProvider, err), "the application may still be running")
+		}
+	}
+
+	if err := task.launch(spec, true); err != nil {
+		if task.hard.Err() != nil {
+			return task.hard.Err()
+		}
+
+		return task.abort(settled, err, "the instance was left as it is")
+	}
+
+	if err := engine.Confirm(); err != nil {
+		return fail(codeInternal, err)
+	}
+
+	return task.settle(settled)
+}
+
+func (task *errand) stop() error {
+	if err := task.halt(); err != nil {
+		return err
+	}
+
+	task.journey.record("stop", "Stopping the application.")
+
+	if err := task.provider.Stop(task.hard, task.item.id); err != nil {
+		return fail(codeProvider, err)
+	}
+
+	return nil
+}
+
+func (task *errand) remove() error {
+	// Once the files have moved, whatever is at the instance's location belongs to something newer.
+	if task.deed.Retired != "" {
+		if _, err := os.Lstat(task.agent.retention(task.deed.Retired)); err == nil {
+			return nil
+		}
+	}
+
+	if err := task.halt(); err != nil {
+		return err
+	}
+
+	if task.deed.Retired == "" {
+		task.deed.Retired = task.agent.clock.Now().UTC().Format("20060102T150405Z") + "-" + task.item.id
+
+		if err := task.agent.ledger.amend(task.item.id, task.deed); err != nil {
+			return fail(codeInternal, err)
+		}
+	}
+
+	task.journey.record("remove", "Removing the instance. Its files are retained without rendered templates.")
+
+	if err := task.provider.Remove(task.hard, task.item.id); err != nil {
+		return fail(codeProvider, err)
+	}
+
+	if err := task.agent.retire(task.item, task.deed.Retired); err != nil {
+		return fail(codeInternal, err)
+	}
+
+	return nil
+}
+
+// halt begins an operation that leaves the application stopped, whatever interrupts it.
+func (task *errand) halt() error {
+	if err := task.begin(); err != nil {
+		return err
+	}
+
+	if err := task.item.rest(); err != nil {
+		return fail(codeInternal, err)
+	}
+
+	return nil
+}
+
+func (task *errand) healthy() error {
+	task.item.mutex.Lock()
+
+	defer task.item.mutex.Unlock()
+
+	if task.item.damage != "" {
+		return fail(codeDamaged, errors.New(task.item.damage))
+	}
+
+	return nil
+}
+
+// interpret keeps cancellation recognisable and gives known failures their own code.
+func (task *errand) interpret(code string, err error) error {
+	if task.soft.Err() != nil && errors.Is(err, context.Canceled) {
+		return context.Cause(task.soft)
+	}
+
+	switch {
+	case code == codePromote && errors.Is(err, deploy.ErrDamaged):
+		return fail(codeDamaged, err)
+	case errors.Is(err, resolve.ErrUndefined):
+		return fail(codeUndefined, err)
+	case errors.Is(err, deploy.ErrInvalid), errors.Is(err, ErrWorkload):
+		return fail(codeInvalid, err)
+	case errors.Is(err, deploy.ErrObstructed):
+		return fail(codeObstructed, err)
+	case errors.Is(err, deploy.ErrUnavailable):
+		return fail(codeMissing, err)
+	default:
+		return fail(code, err)
+	}
+}
