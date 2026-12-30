@@ -1,5 +1,7 @@
 # Commit Messages
 
+Follow the [Editorial Standard](editorial-standard.md) for all human-readable text, including internal prose.
+
 This guide defines the mandatory commit message conventions for participating repositories.
 
 Use it whenever writing a commit message or proposing one in a checkpoint handback. It governs both actual Git commits and the commit message recommended to the user when work is handed back, including when no commit is created.

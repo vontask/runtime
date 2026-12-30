@@ -4,6 +4,8 @@ must-read: true
 
 # Code Style
 
+Follow the [Editorial Standard](editorial-standard.md) for all human-readable text, including internal prose.
+
 This guide defines mandatory style for every language. Also read the applicable extensions for [Go](go/code-style.md), [Java](java/code-style.md), [Kotlin](kotlin/code-style.md), [Python](python/code-style.md), [TypeScript](typescript/code-style.md). Only explicit language overrides displace general rules.
 
 Apply these rules while writing and verify every changed declaration and section before finishing. Required and forbidden layouts are binding. Personal preference or a more idiomatic alternative cannot override a requirement. Resolve conflicts through the stated precedence and applicable language rules. Never invent an exception.

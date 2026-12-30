@@ -1,5 +1,7 @@
 # Docs Workflow
 
+Follow the [Editorial Standard](editorial-standard.md) for all human-readable text, including internal prose.
+
 This guide defines the mandatory documentation workflow for participating repositories.
 
 Use it whenever creating documentation or modifying a documented system. Keep documentation concise, durable, and focused on information that materially helps someone understand, modify, debug, or extend the system.
@@ -152,8 +154,6 @@ Do not document volatile implementation identifiers. Method names, field names, 
 Do not list volatile configuration options, defaults, or individual key names in system documentation. Those details belong in the configuration schema and change too frequently for a durable guide. Document the configuration's role, ownership, lifecycle, and non-obvious operational constraints instead; mention a specific option only when it is essential to explain a lasting contract or safety requirement.
 
 Prefer concise explanations of decisions, relationships, invariants, lifecycle, extension points, and non-obvious behaviour over exhaustive descriptions.
-
-Use Australian English for repository-authored prose, including spellings such as `behaviour`, `finalise`, and `normalise`. Keep conventional serialization vocabulary in American English: `serialize`, `deserialize`, `serializer`, `deserializer`, and `serializable`. Preserve exact names and spellings when referring to source declarations, external APIs, protocols, configuration keys, or quoted text.
 
 ## System Boundaries
 

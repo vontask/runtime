@@ -42,6 +42,7 @@ Ignoring these constraints can invalidate the whole feature. Treat that risk as 
 
 The mandatory `execution-discipline.md`, `agent-workflow.md`, `code-style.md`, `design-patterns.md` and `code-performance.md` govern every task below, alongside any repository-specific requirements on the same subjects. Also read:
 
+* **PROSE:** Read `editorial-standard.md` before writing, generating, changing, or reviewing any human-readable text in any language, including comments, logs, errors, tests, documentation, and commit messages. Apply local presentation guides too.
 * **COMMITS:** `commit-messages.md`, in full, before creating a commit or writing or proposing any commit message. Every completed checkpoint handback must include a ready-to-use commit message, even when no commit was requested or created, so this applies to every task.
 * **TOOLS:** `tool-selection.md` for selecting and using tools during investigation, implementation, documentation or verification.
 * **DOCUMENTATION:** `docs-workflow.md` for creating or modifying documentation, or changing a documented system.

@@ -1,5 +1,7 @@
 # Shared Instructions
 
+Follow the [Editorial Standard](editorial-standard.md) for all human-readable text, including internal prose.
+
 This directory contains development instructions shared across participating repositories.
 
 The instructions are centrally maintained in [`plantev/instructions`](https://github.com/plantev/instructions) and automatically synchronised into participating repositories.

@@ -18,6 +18,9 @@ A mandatory guide already present in full and at its current revision in your co
 
 ### Task-Specific Guides
 
+Read `+docs.shared/editorial-standard.md` for all human-readable text, including
+internal engineering prose, in every language.
+
 All other guides stay discoverable through the table of contents of
 `+docs.shared/AGENTS.md` and its guide-selection rules. Load each one only when
 it applies to the task.
