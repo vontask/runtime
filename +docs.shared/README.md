@@ -1,6 +1,6 @@
 # Shared Instructions
 
-This directory contains development instructions shared across repositories in the **Oceanias** organisation.
+This directory contains development instructions shared across participating repositories.
 
 The instructions are centrally maintained in [`plantev/instructions`](https://github.com/plantev/instructions) and automatically synchronised into participating repositories.
 

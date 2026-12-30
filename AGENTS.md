@@ -1,4 +1,4 @@
-<!-- OCEANIAS-SHARED:START -->
+<!-- INSTRUCTIONS-SHARED:START -->
 
 ## Shared Instructions — CRITICAL
 
@@ -34,4 +34,4 @@ Repository-specific instructions remain binding. Read the repository's own
 `AGENTS.md`, applicable `+docs/` guides, and other project-specific,
 additional or overriding requirements; do not skip them.
 
-<!-- OCEANIAS-SHARED:END -->
+<!-- INSTRUCTIONS-SHARED:END -->

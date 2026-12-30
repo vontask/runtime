@@ -1,6 +1,6 @@
 # Design Patterns
 
-This guide defines the mandatory Java-specific design patterns, structure, and naming conventions for Oceanias repositories. Use it whenever designing, restructuring, or reviewing Java classes, services, APIs, or architecture.
+This guide defines the mandatory Java-specific design patterns, structure, and naming conventions for participating repositories. Use it whenever designing, restructuring, or reviewing Java classes, services, APIs, or architecture.
 
 This is an extension, not a replacement. A Java design task must read the general `design-patterns.md` guide and this guide, and Java code must also follow `code-style.md` and `java/code-style.md`. The general guide's continuous-enforcement, forward-only and no-escape-hatch requirements apply here unchanged: identify the project type (API/library or module/plugin), structural shape, package roles and exact class-name family before writing, and apply the rules as each declaration is created. A changed structural, package or naming violation fails the task. Do not replace an established pattern merely because another design is technically valid.
 
@@ -39,7 +39,7 @@ Import Java types and refer to them by their simple names. Never use a fully qua
 Use a fully qualified type name only when a simple name cannot be imported unambiguously because another class with the same simple name is already used in that scope.
 
 ```java
-import net.oceanias.opal.profile.Profile;
+import org.example.opal.profile.Profile;
 ```
 
 Use the imported type directly, as in `final Profile profile = profiles.get(player);`.
@@ -363,7 +363,7 @@ The dedicated Lamp command structure guide is authoritative for command naming, 
 
 # API And Library Projects
 
-API/library projects use a looser capability-oriented structure. Do not force them into plugin-module packages such as `core`, `data`, or `service`. The abstraction hierarchy itself is the structure; see the general [API and library projects](../design-patterns.md#api-and-library-projects) guidance. Typical packages are `net.oceanias.opal.listener`, `net.oceanias.opal.location` and `net.oceanias.opal.time`, and abstractions may form deeper structures such as `platform/config` with `platform/config/impl`.
+API/library projects use a looser capability-oriented structure. Do not force them into plugin-module packages such as `core`, `data`, or `service`. The abstraction hierarchy itself is the structure; see the general [API and library projects](../design-patterns.md#api-and-library-projects) guidance. Typical packages are `org.example.opal.listener`, `org.example.opal.location` and `org.example.opal.time`, and abstractions may form deeper structures such as `platform/config` with `platform/config/impl`.
 
 ---
 
@@ -372,13 +372,13 @@ API/library projects use a looser capability-oriented structure. Do not force th
 Plugin projects may also contain exceptional project-level packages outside `module`, for example:
 
 ```text
-net.oceanias.tide.command
-net.oceanias.tide.component
-net.oceanias.tide.configuration
-net.oceanias.tide.datastore
-net.oceanias.tide.hook
-net.oceanias.tide.platform
-net.oceanias.tide.setting
+org.example.tide.command
+org.example.tide.component
+org.example.tide.configuration
+org.example.tide.datastore
+org.example.tide.hook
+org.example.tide.platform
+org.example.tide.setting
 ```
 
 Follow the general [top-level infrastructure](../design-patterns.md#top-level-infrastructure) criteria; these packages are **not** simply for anything shared across modules. For example, modules may contain many actual command implementations, making a top-level collection of all commands unwieldy. Configurations and datastores are usually far fewer and benefit from an authoritative, easy-to-find location. A few component conditions do not justify an entire component module, while hooks and platform abstractions may not fit the module model at all.

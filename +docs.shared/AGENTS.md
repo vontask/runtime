@@ -1,6 +1,6 @@
 # Shared Instructions
 
-This file is the canonical index of shared Oceanias development instructions. It is synchronised into each participating repository as `+docs.shared/AGENTS.md`. Resolve every relative guide filename against the directory containing this file.
+This file is the canonical index of shared development instructions. It is synchronised into each participating repository as `+docs.shared/AGENTS.md`. Resolve every relative guide filename against the directory containing this file.
 
 Read every guide relevant to the work before performing any task. Choose guides by **what the task does**, not by which project or module contains the code: a task that changes player-facing text must read the relevant message guidance even when the code lives in another module.
 
@@ -46,7 +46,7 @@ The mandatory `execution-discipline.md`, `agent-workflow.md`, `code-style.md`, `
 * **TOOLS:** `tool-selection.md` for selecting and using tools during investigation, implementation, documentation or verification.
 * **DOCUMENTATION:** `docs-workflow.md` for creating or modifying documentation, or changing a documented system.
 * **PERFORMANCE:** `performance-investigation.md` for performance investigation, benchmarking or performance claims.
-* **JAVA CODE:** `code-style.md` and `java/code-style.md` for writing, modifying, refactoring or reviewing Java, the primary Oceanias language.
+* **JAVA CODE:** `code-style.md` and `java/code-style.md` for writing, modifying, refactoring or reviewing Java.
 * **JAVA DESIGN:** `design-patterns.md` and `java/design-patterns.md` for designing, restructuring or refactoring Java classes, services, APIs or architecture, including a code task that introduces or restructures classes, packages or public APIs.
 * **KOTLIN CODE:** `code-style.md` and `kotlin/code-style.md` for Kotlin implementation, refactoring and review.
 * **KOTLIN DESIGN:** `design-patterns.md` and `kotlin/design-patterns.md` for Kotlin design, feature choices, ownership and API boundaries.

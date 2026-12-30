@@ -1,6 +1,6 @@
 # Docs Workflow
 
-This guide defines the mandatory documentation workflow for Oceanias repositories.
+This guide defines the mandatory documentation workflow for participating repositories.
 
 Use it whenever creating documentation or modifying a documented system. Keep documentation concise, durable, and focused on information that materially helps someone understand, modify, debug, or extend the system.
 
@@ -55,7 +55,7 @@ Document supported compatibility and migration contracts directly. Include a for
 
 ## Documentation Location
 
-Oceanias repositories differ in size and structure. Follow the repository's established documentation structure rather than forcing a layout onto it.
+Repositories differ in size and structure. Follow the repository's established documentation structure rather than forcing a layout onto it.
 
 The following conventions apply where the repository has not established a more specific structure:
 

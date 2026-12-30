@@ -1,6 +1,6 @@
 # Code Style
 
-This guide defines the mandatory Java-specific code style for Oceanias repositories. Use it whenever writing, modifying, refactoring, or reviewing Java code.
+This guide defines the mandatory Java-specific code style for participating repositories. Use it whenever writing, modifying, refactoring, or reviewing Java code.
 
 This is an extension, not a replacement. A Java task must read the general `code-style.md` guide and this guide. Every requirement here is additional. Where this guide is stricter than the general guide, this guide wins. Where this guide is silent, the general guide still applies. Naming lengths remain the highest-priority style rules, followed by package structure and class naming in the design-pattern guides; apply them while writing every declaration.
 
@@ -268,7 +268,7 @@ Use upper snake case for ordinary constants and static final fixed values, share
 
 ```java
 private static final int MAX_PLAYERS = 100;
-private static final String DEFAULT_LABEL = "Oceanias";
+private static final String DEFAULT_LABEL = "Default";
 private static final Duration SAVE_INTERVAL = Duration.ofSeconds(30);
 ```
 

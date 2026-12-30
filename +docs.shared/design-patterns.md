@@ -114,7 +114,7 @@ Do not apply these exceptions permissively. Loose relation to the module, differ
 
 # API And Library Projects
 
-API and library projects use a looser capability-oriented structure, such as `net.oceanias.opal.listener`, `.location`, `.reflect` and `.time`. Do not force application-module packages onto them. Abstractions may form deeper structures, where the abstraction hierarchy itself is the structure:
+API and library projects use a looser capability-oriented structure, such as `org.example.opal.listener`, `.location`, `.reflect` and `.time`. Do not force application-module packages onto them. Abstractions may form deeper structures, where the abstraction hierarchy itself is the structure:
 
 ```text
 platform/config
