@@ -1103,6 +1103,96 @@ func (e SecretUsageState) Valid() bool {
 	}
 }
 
+// Defines values for StorageLocationKind.
+const (
+	Local StorageLocationKind = "local"
+	S3    StorageLocationKind = "s3"
+)
+
+// Valid indicates whether the value is a known member of the StorageLocationKind enum.
+func (e StorageLocationKind) Valid() bool {
+	switch e {
+	case Local:
+		return true
+	case S3:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for StorageProfileState.
+const (
+	Moved     StorageProfileState = "moved"
+	Ready     StorageProfileState = "ready"
+	Undefined StorageProfileState = "undefined"
+	Unused    StorageProfileState = "unused"
+)
+
+// Valid indicates whether the value is a known member of the StorageProfileState enum.
+func (e StorageProfileState) Valid() bool {
+	switch e {
+	case Moved:
+		return true
+	case Ready:
+		return true
+	case Undefined:
+		return true
+	case Unused:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for StoragePurpose.
+const (
+	Assets    StoragePurpose = "assets"
+	Backups   StoragePurpose = "backups"
+	Imports   StoragePurpose = "imports"
+	Transfers StoragePurpose = "transfers"
+)
+
+// Valid indicates whether the value is a known member of the StoragePurpose enum.
+func (e StoragePurpose) Valid() bool {
+	switch e {
+	case Assets:
+		return true
+	case Backups:
+		return true
+	case Imports:
+		return true
+	case Transfers:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for StorageStepOutcome.
+const (
+	StorageStepOutcomeFailed      StorageStepOutcome = "failed"
+	StorageStepOutcomePassed      StorageStepOutcome = "passed"
+	StorageStepOutcomeSkipped     StorageStepOutcome = "skipped"
+	StorageStepOutcomeUnsupported StorageStepOutcome = "unsupported"
+)
+
+// Valid indicates whether the value is a known member of the StorageStepOutcome enum.
+func (e StorageStepOutcome) Valid() bool {
+	switch e {
+	case StorageStepOutcomeFailed:
+		return true
+	case StorageStepOutcomePassed:
+		return true
+	case StorageStepOutcomeSkipped:
+		return true
+	case StorageStepOutcomeUnsupported:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SubjectKind.
 const (
 	SubjectKindToken SubjectKind = "token"
@@ -3777,6 +3867,106 @@ type StopRequest struct {
 	Signal *string `json:"signal,omitempty"`
 }
 
+// StorageCheck defines model for StorageCheck.
+type StorageCheck struct {
+	// CorsRule The rule that a bucket needs before a browser can upload to it.
+	CorsRule *StorageCorsRule `json:"corsRule,omitempty"`
+
+	// DirectUploads Whether the settings allow direct uploads and the store proved able to verify them.
+	DirectUploads bool           `json:"directUploads"`
+	Passed        bool           `json:"passed"`
+	Profile       string         `json:"profile"`
+	Purpose       StoragePurpose `json:"purpose"`
+	Steps         []StorageStep  `json:"steps"`
+
+	// UnknownObjects Objects of the purpose that the database does not know. They are never deleted automatically.
+	UnknownObjects *int64 `json:"unknownObjects,omitempty"`
+}
+
+// StorageCheckList defines model for StorageCheckList.
+type StorageCheckList struct {
+	Items []StorageCheck `json:"items"`
+}
+
+// StorageCheckRequest defines model for StorageCheckRequest.
+type StorageCheckRequest struct {
+	// Profile The profile to test. The default is every one.
+	Profile *string `json:"profile,omitempty"`
+}
+
+// StorageCorsRule The rule that a bucket needs before a browser can upload to it.
+type StorageCorsRule struct {
+	AllowedHeaders []string `json:"allowedHeaders"`
+	AllowedMethods []string `json:"allowedMethods"`
+	AllowedOrigins []string `json:"allowedOrigins"`
+	MaxAgeSeconds  int      `json:"maxAgeSeconds"`
+}
+
+// StorageLocation defines model for StorageLocation.
+type StorageLocation struct {
+	Bucket    *string `json:"bucket,omitempty"`
+	Directory *string `json:"directory,omitempty"`
+
+	// Endpoint Absent for Amazon S3.
+	Endpoint *string             `json:"endpoint,omitempty"`
+	Kind     StorageLocationKind `json:"kind"`
+	Prefix   *string             `json:"prefix,omitempty"`
+}
+
+// StorageLocationKind defines model for StorageLocation.Kind.
+type StorageLocationKind string
+
+// StorageProfile defines model for StorageProfile.
+type StorageProfile struct {
+	Location *StorageLocation `json:"location,omitempty"`
+	Name     string           `json:"name"`
+	Recorded *StorageLocation `json:"recorded,omitempty"`
+
+	// State `ready` when the profile is where it was recorded, `unused` before its first use, `moved` when its settings name another location, and `undefined` when this server has no settings for a profile that was used.
+	State StorageProfileState `json:"state"`
+	Uses  []StorageUse        `json:"uses"`
+}
+
+// StorageProfileState `ready` when the profile is where it was recorded, `unused` before its first use, `moved` when its settings name another location, and `undefined` when this server has no settings for a profile that was used.
+type StorageProfileState string
+
+// StorageProfileList defines model for StorageProfileList.
+type StorageProfileList struct {
+	Items []StorageProfile `json:"items"`
+}
+
+// StoragePurpose defines model for StoragePurpose.
+type StoragePurpose string
+
+// StorageStep defines model for StorageStep.
+type StorageStep struct {
+	Code    *string `json:"code,omitempty"`
+	Message *string `json:"message,omitempty"`
+	Name    string  `json:"name"`
+
+	// Outcome `unsupported` marks an ability that only some features need.
+	Outcome StorageStepOutcome `json:"outcome"`
+}
+
+// StorageStepOutcome `unsupported` marks an ability that only some features need.
+type StorageStepOutcome string
+
+// StorageUse defines model for StorageUse.
+type StorageUse struct {
+	// Assigned Whether new objects of the purpose are stored here.
+	Assigned bool `json:"assigned"`
+
+	// DirectUploads Whether clients may upload here without passing through the server.
+	DirectUploads *bool `json:"directUploads,omitempty"`
+
+	// Objects Objects that the database records here.
+	Objects *int64 `json:"objects,omitempty"`
+
+	// Passed Whether the last self-test of this server passed. Absent before the first.
+	Passed  *bool          `json:"passed,omitempty"`
+	Purpose StoragePurpose `json:"purpose"`
+}
+
 // Subject defines model for Subject.
 type Subject struct {
 	ID   openapi_types.UUID `json:"id"`
@@ -5259,6 +5449,9 @@ type CompleteSetupJSONRequestBody = SetupComplete
 // StartProviderSignInJSONRequestBody defines body for StartProviderSignIn for application/json ContentType.
 type StartProviderSignInJSONRequestBody = ProviderSignIn
 
+// CheckStorageJSONRequestBody defines body for CheckStorage for application/json ContentType.
+type CheckStorageJSONRequestBody = StorageCheckRequest
+
 // CreateAccountResetJSONRequestBody defines body for CreateAccountReset for application/json ContentType.
 type CreateAccountResetJSONRequestBody = AccountResetCreate
 
@@ -5935,6 +6128,38 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /sign-ins/callback (the `FinishProviderSignIn` operationId).
 	FinishProviderSignIn(ctx context.Context, params *FinishProviderSignInParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListStorageProfiles List the storage profiles of the server that answers, and what each is used for.
+	//
+	// Never returns a credential. Requires an installation administrator.
+	//
+	// Corresponds with GET /storage (the `ListStorageProfiles` operationId).
+	ListStorageProfiles(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CheckStorageWithBody Test what the storage profiles can do.
+	//
+	// Writes, reads, and deletes test objects, and follows multipart uploads to their end. A profile that has credentials only for `imports` is listed and read. A failed test does not fail the request. Requires an installation administrator.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /storage/checks (the `CheckStorage` operationId).
+	CheckStorageWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CheckStorage Test what the storage profiles can do.
+	//
+	// Writes, reads, and deletes test objects, and follows multipart uploads to their end. A profile that has credentials only for `imports` is listed and read. A failed test does not fail the request. Requires an installation administrator.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /storage/checks (the `CheckStorage` operationId).
+	CheckStorage(ctx context.Context, body CheckStorageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AcceptStorageProfile Accept the new location of a storage profile.
+	//
+	// Looks for every recorded object at the new location and compares its size. Fails with `storage_incomplete` when any is missing or different, and with `storage_unmoved` when the settings of the server that answers have not changed. Requires an installation administrator.
+	//
+	// Corresponds with POST /storage/profiles/{profileName}/accept (the `AcceptStorageProfile` operationId).
+	AcceptStorageProfile(ctx context.Context, profileName string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListUsers List the accounts of the installation.
 	//
@@ -8571,6 +8796,78 @@ func (c *Client) StartProviderSignIn(ctx context.Context, body StartProviderSign
 // Corresponds with GET /sign-ins/callback (the `FinishProviderSignIn` operationId).
 func (c *Client) FinishProviderSignIn(ctx context.Context, params *FinishProviderSignInParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewFinishProviderSignInRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListStorageProfiles List the storage profiles of the server that answers, and what each is used for.
+//
+// Never returns a credential. Requires an installation administrator.
+//
+// Corresponds with GET /storage (the `ListStorageProfiles` operationId).
+func (c *Client) ListStorageProfiles(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListStorageProfilesRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CheckStorageWithBody Test what the storage profiles can do.
+//
+// Writes, reads, and deletes test objects, and follows multipart uploads to their end. A profile that has credentials only for `imports` is listed and read. A failed test does not fail the request. Requires an installation administrator.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /storage/checks (the `CheckStorage` operationId).
+func (c *Client) CheckStorageWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCheckStorageRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CheckStorage Test what the storage profiles can do.
+//
+// Writes, reads, and deletes test objects, and follows multipart uploads to their end. A profile that has credentials only for `imports` is listed and read. A failed test does not fail the request. Requires an installation administrator.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /storage/checks (the `CheckStorage` operationId).
+func (c *Client) CheckStorage(ctx context.Context, body CheckStorageJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCheckStorageRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AcceptStorageProfile Accept the new location of a storage profile.
+//
+// Looks for every recorded object at the new location and compares its size. Fails with `storage_incomplete` when any is missing or different, and with `storage_unmoved` when the settings of the server that answers have not changed. Requires an installation administrator.
+//
+// Corresponds with POST /storage/profiles/{profileName}/accept (the `AcceptStorageProfile` operationId).
+func (c *Client) AcceptStorageProfile(ctx context.Context, profileName string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAcceptStorageProfileRequest(c.Server, profileName)
 	if err != nil {
 		return nil, err
 	}
@@ -14253,6 +14550,107 @@ func NewFinishProviderSignInRequest(server string, params *FinishProviderSignInP
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListStorageProfilesRequest constructs an http.Request for the ListStorageProfiles method
+func NewListStorageProfilesRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/storage"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCheckStorageRequest calls the generic CheckStorage builder with application/json body
+func NewCheckStorageRequest(server string, body CheckStorageJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCheckStorageRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewCheckStorageRequestWithBody constructs an http.Request for the CheckStorage method, with any body, and a specified content type
+func NewCheckStorageRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/storage/checks"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewAcceptStorageProfileRequest constructs an http.Request for the AcceptStorageProfile method
+func NewAcceptStorageProfileRequest(server string, profileName string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "profileName", profileName, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/storage/profiles/" + pathParam0 + "/accept"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -25399,6 +25797,42 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /sign-ins/callback (the `FinishProviderSignIn` operationId).
 	FinishProviderSignInWithResponse(ctx context.Context, params *FinishProviderSignInParams, reqEditors ...RequestEditorFn) (*FinishProviderSignInResponse, error)
 
+	// ListStorageProfilesWithResponse List the storage profiles of the server that answers, and what each is used for.
+	//
+	// Never returns a credential. Requires an installation administrator.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /storage (the `ListStorageProfiles` operationId).
+	ListStorageProfilesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListStorageProfilesResponse, error)
+
+	// CheckStorageWithBodyWithResponse Test what the storage profiles can do.
+	//
+	// Writes, reads, and deletes test objects, and follows multipart uploads to their end. A profile that has credentials only for `imports` is listed and read. A failed test does not fail the request. Requires an installation administrator.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /storage/checks (the `CheckStorage` operationId).
+	CheckStorageWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CheckStorageResponse, error)
+
+	// CheckStorageWithResponse Test what the storage profiles can do.
+	//
+	// Writes, reads, and deletes test objects, and follows multipart uploads to their end. A profile that has credentials only for `imports` is listed and read. A failed test does not fail the request. Requires an installation administrator.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /storage/checks (the `CheckStorage` operationId).
+	CheckStorageWithResponse(ctx context.Context, body CheckStorageJSONRequestBody, reqEditors ...RequestEditorFn) (*CheckStorageResponse, error)
+
+	// AcceptStorageProfileWithResponse Accept the new location of a storage profile.
+	//
+	// Looks for every recorded object at the new location and compares its size. Fails with `storage_incomplete` when any is missing or different, and with `storage_unmoved` when the settings of the server that answers have not changed. Requires an installation administrator.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /storage/profiles/{profileName}/accept (the `AcceptStorageProfile` operationId).
+	AcceptStorageProfileWithResponse(ctx context.Context, profileName string, reqEditors ...RequestEditorFn) (*AcceptStorageProfileResponse, error)
+
 	// ListUsersWithResponse List the accounts of the installation.
 	//
 	// Requires a signed-in installation administrator.
@@ -29147,6 +29581,143 @@ func (r FinishProviderSignInResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r FinishProviderSignInResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListStorageProfilesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *StorageProfileList
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListStorageProfilesResponse) GetJSON200() *StorageProfileList {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListStorageProfilesResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListStorageProfilesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListStorageProfilesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListStorageProfilesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListStorageProfilesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CheckStorageResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *StorageCheckList
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r CheckStorageResponse) GetJSON200() *StorageCheckList {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r CheckStorageResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r CheckStorageResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CheckStorageResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CheckStorageResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CheckStorageResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type AcceptStorageProfileResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r AcceptStorageProfileResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r AcceptStorageProfileResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r AcceptStorageProfileResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r AcceptStorageProfileResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r AcceptStorageProfileResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -38197,6 +38768,66 @@ func (c *ClientWithResponses) FinishProviderSignInWithResponse(ctx context.Conte
 	return ParseFinishProviderSignInResponse(rsp)
 }
 
+// ListStorageProfilesWithResponse List the storage profiles of the server that answers, and what each is used for.
+//
+// Never returns a credential. Requires an installation administrator.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /storage (the `ListStorageProfiles` operationId).
+func (c *ClientWithResponses) ListStorageProfilesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListStorageProfilesResponse, error) {
+	rsp, err := c.ListStorageProfiles(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListStorageProfilesResponse(rsp)
+}
+
+// CheckStorageWithBodyWithResponse Test what the storage profiles can do.
+//
+// Writes, reads, and deletes test objects, and follows multipart uploads to their end. A profile that has credentials only for `imports` is listed and read. A failed test does not fail the request. Requires an installation administrator.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /storage/checks (the `CheckStorage` operationId).
+func (c *ClientWithResponses) CheckStorageWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CheckStorageResponse, error) {
+	rsp, err := c.CheckStorageWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCheckStorageResponse(rsp)
+}
+
+// CheckStorageWithResponse Test what the storage profiles can do.
+//
+// Writes, reads, and deletes test objects, and follows multipart uploads to their end. A profile that has credentials only for `imports` is listed and read. A failed test does not fail the request. Requires an installation administrator.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /storage/checks (the `CheckStorage` operationId).
+func (c *ClientWithResponses) CheckStorageWithResponse(ctx context.Context, body CheckStorageJSONRequestBody, reqEditors ...RequestEditorFn) (*CheckStorageResponse, error) {
+	rsp, err := c.CheckStorage(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCheckStorageResponse(rsp)
+}
+
+// AcceptStorageProfileWithResponse Accept the new location of a storage profile.
+//
+// Looks for every recorded object at the new location and compares its size. Fails with `storage_incomplete` when any is missing or different, and with `storage_unmoved` when the settings of the server that answers have not changed. Requires an installation administrator.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /storage/profiles/{profileName}/accept (the `AcceptStorageProfile` operationId).
+func (c *ClientWithResponses) AcceptStorageProfileWithResponse(ctx context.Context, profileName string, reqEditors ...RequestEditorFn) (*AcceptStorageProfileResponse, error) {
+	rsp, err := c.AcceptStorageProfile(ctx, profileName, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAcceptStorageProfileResponse(rsp)
+}
+
 // ListUsersWithResponse List the accounts of the installation.
 //
 // Requires a signed-in installation administrator.
@@ -42809,6 +43440,101 @@ func ParseFinishProviderSignInResponse(rsp *http.Response) (*FinishProviderSignI
 
 	switch {
 	case rsp.StatusCode == 303:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListStorageProfilesResponse parses an HTTP response from a ListStorageProfilesWithResponse call
+func ParseListStorageProfilesResponse(rsp *http.Response) (*ListStorageProfilesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListStorageProfilesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest StorageProfileList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCheckStorageResponse parses an HTTP response from a CheckStorageWithResponse call
+func ParseCheckStorageResponse(rsp *http.Response) (*CheckStorageResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CheckStorageResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest StorageCheckList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseAcceptStorageProfileResponse parses an HTTP response from a AcceptStorageProfileWithResponse call
+func ParseAcceptStorageProfileResponse(rsp *http.Response) (*AcceptStorageProfileResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &AcceptStorageProfileResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
 		break // No content-type
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:

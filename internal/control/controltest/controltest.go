@@ -40,6 +40,11 @@ type Control struct {
 	// Server is what answers at URL.
 	Server *server.Server
 
+	// assets and storage are shared with servers that join, because all servers must store files in the same place.
+	assets settings.Assets
+
+	storage settings.Storage
+
 	seeds *Seeds
 }
 
@@ -102,7 +107,12 @@ func Start(t testing.TB, options ...func(*settings.Settings)) *Control {
 func Join(t testing.TB, control *Control, options ...func(*settings.Settings)) *Control {
 	t.Helper()
 
-	return serve(t, control.Pool, control.seeds, options...)
+	share := func(configured *settings.Settings) {
+		configured.Assets = control.assets
+		configured.Storage = control.storage
+	}
+
+	return serve(t, control.Pool, control.seeds, append([]func(*settings.Settings){share}, options...)...)
 }
 
 func serve(t testing.TB, pool *pgxpool.Pool, seeds *Seeds, options ...func(*settings.Settings)) *Control {
@@ -147,7 +157,10 @@ func serve(t testing.TB, pool *pgxpool.Pool, seeds *Seeds, options ...func(*sett
 		seeds.search(t, pool, logs)
 	})
 
-	return &Control{Pool: pool, URL: address, Logs: logs, Server: control, seeds: seeds}
+	return &Control{
+		Pool: pool, URL: address, Logs: logs, Server: control, assets: configured.Assets, storage: configured.Storage,
+		seeds: seeds,
+	}
 }
 
 // Anonymous returns a caller without a credential.

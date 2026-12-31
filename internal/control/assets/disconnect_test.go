@@ -49,7 +49,7 @@ func TestCompletionOutlivesItsCaller(t *testing.T) {
 	defer leave()
 
 	store := &slowStore{Store: local, leave: leave}
-	handler := assets.NewHandler(f.control.Pool, store, limit, governance.Gate{}, slog.New(slog.DiscardHandler))
+	handler := assets.NewHandler(f.control.Pool, shelf{store}, limit, governance.Gate{}, slog.New(slog.DiscardHandler))
 
 	handler.CompleteUpload(httptest.NewRecorder(), httptest.NewRequestWithContext(ctx, post, "/", nil), f.workspace.ID, upload.ID)
 

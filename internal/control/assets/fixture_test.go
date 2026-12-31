@@ -2,6 +2,7 @@ package assets_test
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -22,6 +23,7 @@ import (
 	"github.com/vontask/runtime/internal/control/governance"
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
 	"github.com/vontask/runtime/internal/control/settings"
+	"github.com/vontask/runtime/internal/control/storage"
 )
 
 const (
@@ -36,6 +38,23 @@ const (
 )
 
 type object = map[string]any
+
+// shelf is the store of the server that the test runs, without the checks that the server makes.
+type shelf struct {
+	asset.Store
+}
+
+func (shelf shelf) Assigned() bool {
+	return true
+}
+
+func (shelf shelf) Assign(ctx context.Context) (storage.Place, error) {
+	return shelf.Find(ctx, settings.ProfileAssets)
+}
+
+func (shelf shelf) Find(_ context.Context, profile string) (storage.Place, error) {
+	return storage.Place{Store: shelf.Store, Profile: profile}, nil
+}
 
 // fixture is a workspace with applications left and right and one environment.
 type fixture struct {
@@ -63,7 +82,7 @@ func newFixture(t *testing.T) *fixture {
 
 	f := &fixture{
 		control: control, root: control.Setup(t), directory: directory,
-		handler: assets.NewHandler(control.Pool, store, limit, governance.Gate{}, slog.New(slog.DiscardHandler)),
+		handler: assets.NewHandler(control.Pool, shelf{store}, limit, governance.Gate{}, slog.New(slog.DiscardHandler)),
 	}
 
 	return f.tenant(t, "main")

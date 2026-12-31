@@ -129,8 +129,9 @@ func TestUploadRefusesWrongContentAndLimits(t *testing.T) {
 
 	f.execute(t, `
 		INSERT INTO asset_uploads (id, workspace_id, scope_id, name, digest, size, part_size, author_kind, author_id,
-			author_name, expires_at)
-		SELECT gen_random_uuid(), $1, $2, 'x', $3, 1, 1, 'user', gen_random_uuid(), 'x', now() + interval '1 hour'
+			author_name, expires_at, profile, key)
+		SELECT gen_random_uuid(), $1, $2, 'x', $3, 1, 1, 'user', gen_random_uuid(), 'x', now() + interval '1 hour',
+			'assets', gen_random_uuid()::text
 		FROM generate_series(1, 100)`, f.workspace.ID, f.left, digest(content))
 
 	body["name"] = "a.jar"

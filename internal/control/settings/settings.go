@@ -50,6 +50,8 @@ type Settings struct {
 
 	Assets Assets
 
+	Storage Storage
+
 	// Replica is the address at which other servers of this installation reach this one, or empty when it is the only one.
 	Replica string
 
@@ -122,7 +124,12 @@ func Load(lookup func(string) string) (Settings, error) {
 
 	problems = append(problems, failures...)
 
+	storage, failures := loadStorage(lookup("RUNTIME_STORAGE_FILE"), assets)
+
+	problems = append(problems, failures...)
+
 	settings.Assets = assets
+	settings.Storage = storage
 	settings.Origin = origin
 
 	return settings, errors.Join(problems...)

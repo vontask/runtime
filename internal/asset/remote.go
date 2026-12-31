@@ -9,6 +9,9 @@ import (
 	"mime"
 	"path"
 	"strconv"
+	"strings"
+	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
@@ -40,24 +43,45 @@ type Access struct {
 
 	Secret string
 
+	// File is where Secret was read from, so that Refresh can read it again. Empty keeps Secret for good.
+	File string
+
 	// Path selects path-style addressing, which most self-hosted servers need.
 	Path bool
 }
 
-// Remote keeps objects in S3-compatible storage. Agents download from it directly.
-type Remote struct {
+// link holds the clients that belong to one secret.
+type link struct {
 	client *s3.Client
 
 	signer *s3.PresignClient
+}
+
+// Remote keeps objects in S3-compatible storage. Agents download from it directly.
+type Remote struct {
+	current atomic.Pointer[link]
 
 	bucket string
 
 	prefix string
+
+	// mutex protects access, whose secret Refresh replaces.
+	mutex sync.Mutex
+
+	access Access
 }
 
 // NewRemote sends nothing. A wrong setting is reported by the first operation that needs it.
 func NewRemote(access Access) *Remote {
-	connect := func(endpoint string) *s3.Client {
+	store := &Remote{bucket: access.Bucket, prefix: access.Prefix, access: access}
+
+	store.current.Store(connect(access))
+
+	return store
+}
+
+func connect(access Access) *link {
+	dial := func(endpoint string) *s3.Client {
 		options := s3.Options{
 			Region:       access.Region,
 			Credentials:  credentials.NewStaticCredentialsProvider(access.Identifier, access.Secret, ""),
@@ -81,16 +105,35 @@ func NewRemote(access Access) *Remote {
 		public = access.Endpoint
 	}
 
-	return &Remote{
-		client: connect(access.Endpoint),
-		signer: s3.NewPresignClient(connect(public)),
-		bucket: access.Bucket,
-		prefix: access.Prefix,
+	return &link{client: dial(access.Endpoint), signer: s3.NewPresignClient(dial(public))}
+}
+
+// Refresh reads the secret's file again and reports whether it changed. A failure keeps the previous secret.
+func (store *Remote) Refresh() (bool, error) {
+	store.mutex.Lock()
+
+	defer store.mutex.Unlock()
+
+	if store.access.File == "" {
+		return false, nil
 	}
+
+	secret, err := ReadSecret(store.access.File)
+
+	if err != nil || secret == store.access.Secret {
+		return false, err
+	}
+
+	store.access.Secret = secret
+
+	// The SDK caches signing keys by access key ID, so a client would go on signing with the previous secret.
+	store.current.Store(connect(store.access))
+
+	return true, nil
 }
 
 func (store *Remote) Begin(ctx context.Context, key string) (string, error) {
-	started, err := store.client.CreateMultipartUpload(ctx, &s3.CreateMultipartUploadInput{
+	started, err := store.current.Load().client.CreateMultipartUpload(ctx, &s3.CreateMultipartUploadInput{
 		Bucket: &store.bucket, Key: store.locate(key), ContentType: aws.String("application/octet-stream"),
 	})
 
@@ -102,7 +145,7 @@ func (store *Remote) Begin(ctx context.Context, key string) (string, error) {
 }
 
 func (store *Remote) Write(ctx context.Context, part Part, content []byte) (string, error) {
-	written, err := store.client.UploadPart(ctx, &s3.UploadPartInput{
+	written, err := store.current.Load().client.UploadPart(ctx, &s3.UploadPartInput{
 		Bucket:        &store.bucket,
 		Key:           store.locate(part.Key),
 		UploadId:      &part.Session,
@@ -127,13 +170,13 @@ func (store *Remote) Finish(ctx context.Context, whole Whole) error {
 
 	key := store.locate(whole.Key)
 
-	_, failure := store.client.CompleteMultipartUpload(ctx, &s3.CompleteMultipartUploadInput{
+	_, failure := store.current.Load().client.CompleteMultipartUpload(ctx, &s3.CompleteMultipartUploadInput{
 		Bucket: &store.bucket, Key: key, UploadId: &whole.Session,
 		MultipartUpload: &types.CompletedMultipartUpload{Parts: parts},
 	})
 
 	// A lost response leaves a finished object behind, so the object decides rather than the error.
-	found, err := store.client.HeadObject(ctx, &s3.HeadObjectInput{Bucket: &store.bucket, Key: key})
+	found, err := store.current.Load().client.HeadObject(ctx, &s3.HeadObjectInput{Bucket: &store.bucket, Key: key})
 
 	if err != nil {
 		return fmt.Errorf("finish multipart upload: %w", errors.Join(failure, err))
@@ -153,7 +196,7 @@ func (store *Remote) Open(ctx context.Context, key string, offset int64) (io.Rea
 		input.Range = aws.String("bytes=" + strconv.FormatInt(offset, 10) + "-")
 	}
 
-	object, err := store.client.GetObject(ctx, input)
+	object, err := store.current.Load().client.GetObject(ctx, input)
 
 	if hasCode(err, "NoSuchKey", "NotFound") {
 		return nil, ErrMissing
@@ -166,6 +209,89 @@ func (store *Remote) Open(ctx context.Context, key string, offset int64) (io.Rea
 	return object.Body, nil
 }
 
+// Measure returns the size of an object.
+func (store *Remote) Measure(ctx context.Context, key string) (int64, error) {
+	found, err := store.current.Load().client.HeadObject(ctx, &s3.HeadObjectInput{
+		Bucket: &store.bucket, Key: store.locate(key),
+	})
+
+	if hasCode(err, "NoSuchKey", "NotFound") {
+		return 0, ErrMissing
+	}
+
+	if err != nil {
+		return 0, fmt.Errorf("measure asset: %w", err)
+	}
+
+	return aws.ToInt64(found.ContentLength), nil
+}
+
+// Save stores a small object in one request. Where the store supports conditions, an existing object stays as it is.
+func (store *Remote) Save(ctx context.Context, key string, content []byte) error {
+	put := func(condition *string) error {
+		_, err := store.current.Load().client.PutObject(ctx, &s3.PutObjectInput{
+			Bucket: &store.bucket, Key: store.locate(key), Body: bytes.NewReader(content), IfNoneMatch: condition,
+		})
+
+		return err
+	}
+
+	err := put(aws.String("*"))
+
+	if hasCode(err, "PreconditionFailed", "ConditionalRequestConflict") {
+		return nil
+	}
+
+	if hasCode(err, "NotImplemented", "InvalidArgument", "InvalidRequest") {
+		err = put(nil)
+	}
+
+	if err != nil {
+		return fmt.Errorf("save object: %w", err)
+	}
+
+	return nil
+}
+
+// Walk passes the keys of finished objects below a prefix in batches. An error from visit ends it.
+func (store *Remote) Walk(ctx context.Context, prefix string, visit func([]string) error) error {
+	below := *store.locate(prefix)
+
+	if below != "" {
+		below += "/"
+	}
+
+	base := store.prefix
+
+	if base != "" {
+		base += "/"
+	}
+
+	pages := s3.NewListObjectsV2Paginator(store.current.Load().client, &s3.ListObjectsV2Input{
+		Bucket: &store.bucket, Prefix: &below,
+	})
+
+	for pages.HasMorePages() {
+		page, err := pages.NextPage(ctx)
+
+		if err != nil {
+			return fmt.Errorf("list objects: %w", err)
+		}
+
+		keys := make([]string, len(page.Contents))
+
+		for index, object := range page.Contents {
+			keys[index] = strings.TrimPrefix(aws.ToString(object.Key), base)
+		}
+
+		if err := visit(keys); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
 func (store *Remote) Locate(ctx context.Context, key string, name string) (string, error) {
 	input := &s3.GetObjectInput{Bucket: &store.bucket, Key: store.locate(key)}
 
@@ -173,7 +299,7 @@ func (store *Remote) Locate(ctx context.Context, key string, name string) (strin
 		input.ResponseContentDisposition = aws.String(Disposition(name))
 	}
 
-	signed, err := store.signer.PresignGetObject(ctx, input, s3.WithPresignExpires(addressLifetime))
+	signed, err := store.current.Load().signer.PresignGetObject(ctx, input, s3.WithPresignExpires(addressLifetime))
 
 	if err != nil {
 		return "", fmt.Errorf("sign asset address: %w", err)
@@ -184,9 +310,10 @@ func (store *Remote) Locate(ctx context.Context, key string, name string) (strin
 
 func (store *Remote) Discard(ctx context.Context, key string) error {
 	located := store.locate(key)
+	client := store.current.Load().client
 
 	// An upload whose session was never recorded can only be found by its key.
-	pages := s3.NewListMultipartUploadsPaginator(store.client, &s3.ListMultipartUploadsInput{
+	pages := s3.NewListMultipartUploadsPaginator(client, &s3.ListMultipartUploadsInput{
 		Bucket: &store.bucket, Prefix: located,
 	})
 
@@ -202,7 +329,7 @@ func (store *Remote) Discard(ctx context.Context, key string) error {
 				continue
 			}
 
-			_, err := store.client.AbortMultipartUpload(ctx, &s3.AbortMultipartUploadInput{
+			_, err := store.current.Load().client.AbortMultipartUpload(ctx, &s3.AbortMultipartUploadInput{
 				Bucket: &store.bucket, Key: located, UploadId: upload.UploadId,
 			})
 
@@ -212,7 +339,7 @@ func (store *Remote) Discard(ctx context.Context, key string) error {
 		}
 	}
 
-	_, err := store.client.DeleteObject(ctx, &s3.DeleteObjectInput{Bucket: &store.bucket, Key: located})
+	_, err := store.current.Load().client.DeleteObject(ctx, &s3.DeleteObjectInput{Bucket: &store.bucket, Key: located})
 
 	if err != nil && !hasCode(err, "NoSuchKey", "NotFound") {
 		return fmt.Errorf("remove asset: %w", err)

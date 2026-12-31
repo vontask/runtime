@@ -24,6 +24,7 @@ import (
 	"github.com/vontask/runtime/internal/control/fault"
 	"github.com/vontask/runtime/internal/control/httpapi"
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
+	"github.com/vontask/runtime/internal/control/storage"
 )
 
 const (
@@ -38,12 +39,27 @@ const (
 	chunkSize = 1 << 20
 )
 
+// Shelf is the storage of assets. New objects go to the assigned profile, and existing ones stay where they are.
+type Shelf interface {
+	Assigned() bool
+
+	Assign(ctx context.Context) (storage.Place, error)
+
+	Find(ctx context.Context, profile string) (storage.Place, error)
+}
+
+// Holding finds the recorded objects of assets for the storage profiles.
+var Holding = storage.Holding{
+	Live: "SELECT key, size FROM asset_objects WHERE profile = $1 AND discarded_at IS NULL",
+	Known: `SELECT key FROM asset_objects WHERE profile = $1
+		UNION ALL SELECT key FROM asset_uploads WHERE profile = $1`,
+}
+
 // Handler serves assets, uploads, and the retention rule, and deletes what nothing reaches any more.
 type Handler struct {
 	pool *pgxpool.Pool
 
-	// store is nil when the installation has no asset storage.
-	store asset.Store
+	shelf Shelf
 
 	limit int64
 
@@ -54,16 +70,16 @@ type Handler struct {
 	slots chan struct{}
 }
 
-// NewHandler accepts a nil store, which refuses uploads and downloads. Limit bounds one asset in bytes.
+// NewHandler takes the shelf of assets. Limit bounds one asset in bytes.
 func NewHandler(
 	pool *pgxpool.Pool,
-	store asset.Store,
+	shelf Shelf,
 	limit int64,
 	gate access.Gate,
 	logger *slog.Logger,
 ) *Handler {
 	return &Handler{
-		pool: pool, store: store, limit: limit, gate: gate, logger: logger, slots: make(chan struct{}, slotCount),
+		pool: pool, shelf: shelf, limit: limit, gate: gate, logger: logger, slots: make(chan struct{}, slotCount),
 	}
 }
 
@@ -339,7 +355,13 @@ func (handler *Handler) Address(
 		return "", err
 	}
 
-	address, err := handler.store.Locate(ctx, stored.key(), name)
+	place, err := handler.shelf.Find(ctx, stored.profile)
+
+	if err != nil {
+		return "", err
+	}
+
+	address, err := place.Locate(ctx, stored.key, name)
 
 	if err != nil {
 		return "", unavailable(err)
@@ -357,8 +379,14 @@ func (handler *Handler) Deliver(w http.ResponseWriter, r *http.Request, workspac
 		return err
 	}
 
+	place, err := handler.shelf.Find(ctx, stored.profile)
+
+	if err != nil {
+		return err
+	}
+
 	offset := parseRange(r.Header.Get("Range"), stored.size)
-	body, err := handler.store.Open(ctx, stored.key(), offset)
+	body, err := place.Open(ctx, stored.key, offset)
 
 	if err != nil {
 		return unavailable(err)
@@ -434,27 +462,22 @@ func parseRange(header string, size int64) int64 {
 type object struct {
 	id uuid.UUID
 
-	workspace uuid.UUID
-
-	digest string
-
 	size int64
-}
 
-func (object object) key() string {
-	return strings.Join([]string{object.workspace.String(), object.digest[:2], object.digest, object.id.String()}, "/")
+	profile string
+
+	key string
 }
 
 func (handler *Handler) findObject(ctx context.Context, workspace uuid.UUID, digest string) (object, error) {
 	const statement = `
-		SELECT id, size FROM asset_objects WHERE workspace_id = $1 AND digest = $2 AND discarded_at IS NULL`
+		SELECT id, size, profile, key FROM asset_objects
+		WHERE workspace_id = $1 AND digest = $2 AND discarded_at IS NULL`
 
-	if err := handler.requireStore(); err != nil {
-		return object{}, err
-	}
+	var found object
 
-	found := object{workspace: workspace, digest: digest}
-	err := handler.pool.QueryRow(ctx, statement, workspace, digest).Scan(&found.id, &found.size)
+	row := handler.pool.QueryRow(ctx, statement, workspace, digest)
+	err := row.Scan(&found.id, &found.size, &found.profile, &found.key)
 
 	if errors.Is(err, pgx.ErrNoRows) {
 		return object{}, fault.Missing("asset content")
@@ -467,18 +490,8 @@ func (handler *Handler) findObject(ctx context.Context, workspace uuid.UUID, dig
 	return found, nil
 }
 
-func (handler *Handler) requireStore() error {
-	if handler.store != nil {
-		return nil
-	}
-
-	return fault.New(
-		http.StatusServiceUnavailable, "asset_storage_missing", "This installation has no asset storage configured.",
-	)
-}
-
 func unavailable(err error) error {
-	return fault.Unavailable(
+	return storage.Unavailable(
 		"asset_storage_unavailable", "Asset storage could not complete the request. Try again.", err,
 	)
 }

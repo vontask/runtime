@@ -127,6 +127,7 @@ func TestEveryOperationMatchesContract(test *testing.T) {
 		{"template", "import", "-", "--scope", id, "--port", "7777"},
 		{"template", "import", "-", "--scope", id, "--template", id, "--preview"},
 		{"template", "use", id, id, id, "--env", id, "--version", "2", "--set", "motd=a=b", "--secret", "token=" + id},
+		{"storage", "list"}, {"storage", "check"}, {"storage", "check", "assets"}, {"storage", "accept", "assets"},
 		{"registry", "list"}, {"registry", "delete", "registry.example.com:5000"},
 		{"registry", "set", "registry.example.com", "--username", "deploy"},
 		{"data", "list", "--agent", id}, {"data", "delete", id},

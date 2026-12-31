@@ -7,7 +7,7 @@ how assets take part in the transfers that all large files share, and how storag
 ## Annotated Contents
 
 - [Model](#model) - **Mandatory:** Assets, versions, objects, and what each one guarantees.
-- [Storage](#storage) - **Mandatory:** The two stores, their credentials, and what each one needs from its host.
+- [Storage](#storage) - **Mandatory:** The settings for assets alone, their credentials, and how profiles extend them.
 - [Uploads](#uploads) - **Mandatory:** Resumption, limits, and the only way content becomes a version.
 - [References](#references) - **Mandatory:** Configuration entries and the release manifest.
 - [Agent downloads](#agent-downloads) - **Mandatory:** Addresses, verification, resumption, the cache, and disk space.
@@ -22,14 +22,16 @@ Entries and releases that use it keep working.
 
 An object holds the bytes. Within a workspace, versions with the same digest share one object, and workspaces never
 share any. The storage key contains the workspace, the digest, and an ID that is unique to the object, so a key is never
-reused. A delayed deletion of an old object therefore cannot remove newer content with the same digest.
+reused. The database records the key and the storage profile of each object. A delayed deletion of an old object
+therefore cannot remove newer content with the same digest.
 
 Each asset holds one file. A directory is either packed into one file or added as several assets.
 
 ## Storage
 
-An installation has one store. Without one, uploads and downloads fail with `asset_storage_missing`, and everything else
-works.
+The settings below give assets a store of their own. A [storage profile](file-transfers.md#storage-profiles) can be
+assigned to them instead, and is the way to use separate stores for assets, transfers, and backups. Without either,
+uploads and downloads fail with `asset_storage_missing`, and everything else works.
 
 | | Local directory | S3-compatible |
 | --- | --- | --- |
@@ -47,11 +49,13 @@ works.
 | `RUNTIME_ASSET_S3_ACCESS_KEY_ID`, `RUNTIME_ASSET_S3_SECRET_KEY_FILE` | A static key. The second names a file |
 | `RUNTIME_ASSET_LIMIT_BYTES` | The largest asset, 20 GiB by default and 500 GiB at most |
 
-The key needs to read, write, and delete objects, and to list and abort multipart uploads, below the prefix only. No
-endpoint returns any storage setting. Changing the store does not move existing objects.
+The key needs the [permissions of the `assets` purpose](file-transfers.md#permissions-of-a-key). Installation
+administrators can see where assets are stored, but no endpoint returns a credential.
 
-These settings also define the profile named `assets` once an installation uses
-[storage profiles](file-transfers.md#storage-profiles). Existing objects keep their keys.
+These settings define the profile named `assets`, and existing objects keep their keys. The server records where the
+profile is on its first use. If the directory, endpoint, bucket, or prefix changes later, assets fail with
+`storage_moved` and the server is not ready until the objects have been copied and
+[the new location is accepted](file-transfers.md#storage-profiles).
 
 The local store writes each part to a staging file and flushes it. Finishing truncates bytes that a crash left after the
 last recorded part, flushes the file, and renames it into place. Back up the directory or bucket together with the

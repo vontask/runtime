@@ -3390,6 +3390,68 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/storage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the storage profiles of the server that answers, and what each is used for.
+         * @description Never returns a credential. Requires an installation administrator.
+         */
+        get: operations["listStorageProfiles"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/storage/checks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test what the storage profiles can do.
+         * @description Writes, reads, and deletes test objects, and follows multipart uploads to their end. A profile that has credentials only for `imports` is listed and read. A failed test does not fail the request. Requires an installation administrator.
+         */
+        post: operations["checkStorage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/storage/profiles/{profileName}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profileName: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept the new location of a storage profile.
+         * @description Looks for every recorded object at the new location and compares its size. Fails with `storage_incomplete` when any is missing or different, and with `storage_unmoved` when the settings of the server that answers have not changed. Requires an installation administrator.
+         */
+        post: operations["acceptStorageProfile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/audit": {
         parameters: {
             query?: never;
@@ -6304,6 +6366,83 @@ export interface components {
              * @default false
              */
             abandon?: boolean;
+        };
+        /** @enum {string} */
+        StoragePurpose: "assets" | "transfers" | "backups" | "imports";
+        StorageLocation: {
+            /** @enum {string} */
+            kind: "local" | "s3";
+            directory?: string;
+            /** @description Absent for Amazon S3. */
+            endpoint?: string;
+            bucket?: string;
+            prefix?: string;
+        };
+        StorageUse: {
+            purpose: components["schemas"]["StoragePurpose"];
+            /** @description Whether new objects of the purpose are stored here. */
+            assigned: boolean;
+            /**
+             * Format: int64
+             * @description Objects that the database records here.
+             */
+            objects?: number;
+            /** @description Whether the last self-test of this server passed. Absent before the first. */
+            passed?: boolean;
+            /** @description Whether clients may upload here without passing through the server. */
+            directUploads?: boolean;
+        };
+        StorageProfile: {
+            name: string;
+            /**
+             * @description `ready` when the profile is where it was recorded, `unused` before its first use, `moved` when its settings name another location, and `undefined` when this server has no settings for a profile that was used.
+             * @enum {string}
+             */
+            state: "ready" | "unused" | "moved" | "undefined";
+            location?: components["schemas"]["StorageLocation"];
+            recorded?: components["schemas"]["StorageLocation"];
+            uses: components["schemas"]["StorageUse"][];
+        };
+        StorageProfileList: {
+            items: components["schemas"]["StorageProfile"][];
+        };
+        StorageCheckRequest: {
+            /** @description The profile to test. The default is every one. */
+            profile?: string;
+        };
+        StorageStep: {
+            name: string;
+            /**
+             * @description `unsupported` marks an ability that only some features need.
+             * @enum {string}
+             */
+            outcome: "passed" | "failed" | "skipped" | "unsupported";
+            code?: string;
+            message?: string;
+        };
+        /** @description The rule that a bucket needs before a browser can upload to it. */
+        StorageCorsRule: {
+            allowedOrigins: string[];
+            allowedMethods: string[];
+            allowedHeaders: string[];
+            maxAgeSeconds: number;
+        };
+        StorageCheck: {
+            profile: string;
+            purpose: components["schemas"]["StoragePurpose"];
+            passed: boolean;
+            /** @description Whether the settings allow direct uploads and the store proved able to verify them. */
+            directUploads: boolean;
+            /**
+             * Format: int64
+             * @description Objects of the purpose that the database does not know. They are never deleted automatically.
+             */
+            unknownObjects?: number;
+            steps: components["schemas"]["StorageStep"][];
+            corsRule?: components["schemas"]["StorageCorsRule"];
+        };
+        StorageCheckList: {
+            items: components["schemas"]["StorageCheck"][];
         };
         /**
          * @description `current` when the application runs the newest version, `released` when a release with it waits to be deployed, `outdated` when neither is so, and `pinned` when its configuration names an older version.
@@ -11856,6 +11995,73 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["MasterKeyList"];
                 };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listStorageProfiles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Storage profiles */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StorageProfileList"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    checkStorage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StorageCheckRequest"];
+            };
+        };
+        responses: {
+            /** @description Results */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StorageCheckList"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    acceptStorageProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                profileName: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Accepted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             default: components["responses"]["Error"];
         };

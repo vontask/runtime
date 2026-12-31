@@ -197,6 +197,7 @@ func (estate *estate) populate(t *testing.T, environment uuid.UUID) {
 	estate.hide("entryId", entries.Items[0].ID)
 	estate.values["number"] = 1
 	estate.values["path"] = "hidden.txt"
+	estate.values["profileName"] = "assets"
 
 	draft = create[generated.Draft](t, root, prefix+"/drafts", object{"title": "hidden draft"})
 	change["file"] = object{"text": "hidden change"}

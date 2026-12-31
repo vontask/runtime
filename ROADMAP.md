@@ -414,13 +414,13 @@ and credentials. No feature that uses it may need object storage, which only tak
 
 **Storage profiles:**
 
-- [ ] Named storage profiles, on a local filesystem or any S3-compatible service, with their own endpoint, region,
+- [x] Named storage profiles, on a local filesystem or any S3-compatible service, with their own endpoint, region,
   bucket, prefix, addressing style, and credentials
-- [ ] Separate choices of profile for assets, temporary transfers, and backups. They may share one, and never have to
+- [x] Separate choices of profile for assets, temporary transfers, and backups. They may share one, and never have to
 - [ ] Credentials, permissions, retention, and cleanup kept apart for each purpose, even within a shared profile
 - [ ] Multipart transfers directly between agents or browsers and S3-compatible storage
 - [ ] Drafts that can refer to an asset still being verified, and publication refused until the server has confirmed it
-- [ ] Tests against at least two self-hosted S3-compatible services, with a documented list of compatibility limits
+- [x] Tests against at least two self-hosted S3-compatible services, with a documented list of compatibility limits
 - [ ] Tests against Cloudflare R2 and Amazon S3, in buckets of their own
 - [ ] Tests of Cloudflare R2 and Amazon S3 with a read-only key, as imported backups use it
 
@@ -435,8 +435,8 @@ The API document and the ledger of audit actions are shared. The first workstrea
 
 | Workstream | Migration | Needs | Parallel with |
 | --- | --- | --- | --- |
-| 1. Record, claims, parts, resumable digests, relay, limits, and cleanup. Assets move onto them | `00140` | - | 2 |
-| 2. Storage profiles, purposes, self-test, existing settings, and tests with Garage | `00141` | - | 1 |
+| 1. Record, claims, parts, resumable digests, relay, limits, and cleanup. Assets move onto them | `00141` | - | 2 |
+| 2. Storage profiles, purposes, self-test, existing settings, and tests with Garage | `00140` | - | 1 |
 | 3. File manager: resumable uploads and downloads, copies between instances, CLI, and dashboard | `00142` | 1 | 4, 5 |
 | 4. Directory trees, moves between machines, and the data they leave behind | `00143` | 1 | 3, 5 |
 | 5. Direct uploads, their verification before publication, and storage as a route. Tests with R2 and Amazon S3 | `00144` | 1, 2 | 3, 4 |

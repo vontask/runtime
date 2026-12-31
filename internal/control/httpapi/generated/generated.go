@@ -1102,6 +1102,96 @@ func (e SecretUsageState) Valid() bool {
 	}
 }
 
+// Defines values for StorageLocationKind.
+const (
+	Local StorageLocationKind = "local"
+	S3    StorageLocationKind = "s3"
+)
+
+// Valid indicates whether the value is a known member of the StorageLocationKind enum.
+func (e StorageLocationKind) Valid() bool {
+	switch e {
+	case Local:
+		return true
+	case S3:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for StorageProfileState.
+const (
+	Moved     StorageProfileState = "moved"
+	Ready     StorageProfileState = "ready"
+	Undefined StorageProfileState = "undefined"
+	Unused    StorageProfileState = "unused"
+)
+
+// Valid indicates whether the value is a known member of the StorageProfileState enum.
+func (e StorageProfileState) Valid() bool {
+	switch e {
+	case Moved:
+		return true
+	case Ready:
+		return true
+	case Undefined:
+		return true
+	case Unused:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for StoragePurpose.
+const (
+	Assets    StoragePurpose = "assets"
+	Backups   StoragePurpose = "backups"
+	Imports   StoragePurpose = "imports"
+	Transfers StoragePurpose = "transfers"
+)
+
+// Valid indicates whether the value is a known member of the StoragePurpose enum.
+func (e StoragePurpose) Valid() bool {
+	switch e {
+	case Assets:
+		return true
+	case Backups:
+		return true
+	case Imports:
+		return true
+	case Transfers:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for StorageStepOutcome.
+const (
+	StorageStepOutcomeFailed      StorageStepOutcome = "failed"
+	StorageStepOutcomePassed      StorageStepOutcome = "passed"
+	StorageStepOutcomeSkipped     StorageStepOutcome = "skipped"
+	StorageStepOutcomeUnsupported StorageStepOutcome = "unsupported"
+)
+
+// Valid indicates whether the value is a known member of the StorageStepOutcome enum.
+func (e StorageStepOutcome) Valid() bool {
+	switch e {
+	case StorageStepOutcomeFailed:
+		return true
+	case StorageStepOutcomePassed:
+		return true
+	case StorageStepOutcomeSkipped:
+		return true
+	case StorageStepOutcomeUnsupported:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SubjectKind.
 const (
 	SubjectKindToken SubjectKind = "token"
@@ -3776,6 +3866,106 @@ type StopRequest struct {
 	Signal *string `json:"signal,omitempty"`
 }
 
+// StorageCheck defines model for StorageCheck.
+type StorageCheck struct {
+	// CorsRule The rule that a bucket needs before a browser can upload to it.
+	CorsRule *StorageCorsRule `json:"corsRule,omitempty"`
+
+	// DirectUploads Whether the settings allow direct uploads and the store proved able to verify them.
+	DirectUploads bool           `json:"directUploads"`
+	Passed        bool           `json:"passed"`
+	Profile       string         `json:"profile"`
+	Purpose       StoragePurpose `json:"purpose"`
+	Steps         []StorageStep  `json:"steps"`
+
+	// UnknownObjects Objects of the purpose that the database does not know. They are never deleted automatically.
+	UnknownObjects *int64 `json:"unknownObjects,omitempty"`
+}
+
+// StorageCheckList defines model for StorageCheckList.
+type StorageCheckList struct {
+	Items []StorageCheck `json:"items"`
+}
+
+// StorageCheckRequest defines model for StorageCheckRequest.
+type StorageCheckRequest struct {
+	// Profile The profile to test. The default is every one.
+	Profile *string `json:"profile,omitempty"`
+}
+
+// StorageCorsRule The rule that a bucket needs before a browser can upload to it.
+type StorageCorsRule struct {
+	AllowedHeaders []string `json:"allowedHeaders"`
+	AllowedMethods []string `json:"allowedMethods"`
+	AllowedOrigins []string `json:"allowedOrigins"`
+	MaxAgeSeconds  int      `json:"maxAgeSeconds"`
+}
+
+// StorageLocation defines model for StorageLocation.
+type StorageLocation struct {
+	Bucket    *string `json:"bucket,omitempty"`
+	Directory *string `json:"directory,omitempty"`
+
+	// Endpoint Absent for Amazon S3.
+	Endpoint *string             `json:"endpoint,omitempty"`
+	Kind     StorageLocationKind `json:"kind"`
+	Prefix   *string             `json:"prefix,omitempty"`
+}
+
+// StorageLocationKind defines model for StorageLocation.Kind.
+type StorageLocationKind string
+
+// StorageProfile defines model for StorageProfile.
+type StorageProfile struct {
+	Location *StorageLocation `json:"location,omitempty"`
+	Name     string           `json:"name"`
+	Recorded *StorageLocation `json:"recorded,omitempty"`
+
+	// State `ready` when the profile is where it was recorded, `unused` before its first use, `moved` when its settings name another location, and `undefined` when this server has no settings for a profile that was used.
+	State StorageProfileState `json:"state"`
+	Uses  []StorageUse        `json:"uses"`
+}
+
+// StorageProfileState `ready` when the profile is where it was recorded, `unused` before its first use, `moved` when its settings name another location, and `undefined` when this server has no settings for a profile that was used.
+type StorageProfileState string
+
+// StorageProfileList defines model for StorageProfileList.
+type StorageProfileList struct {
+	Items []StorageProfile `json:"items"`
+}
+
+// StoragePurpose defines model for StoragePurpose.
+type StoragePurpose string
+
+// StorageStep defines model for StorageStep.
+type StorageStep struct {
+	Code    *string `json:"code,omitempty"`
+	Message *string `json:"message,omitempty"`
+	Name    string  `json:"name"`
+
+	// Outcome `unsupported` marks an ability that only some features need.
+	Outcome StorageStepOutcome `json:"outcome"`
+}
+
+// StorageStepOutcome `unsupported` marks an ability that only some features need.
+type StorageStepOutcome string
+
+// StorageUse defines model for StorageUse.
+type StorageUse struct {
+	// Assigned Whether new objects of the purpose are stored here.
+	Assigned bool `json:"assigned"`
+
+	// DirectUploads Whether clients may upload here without passing through the server.
+	DirectUploads *bool `json:"directUploads,omitempty"`
+
+	// Objects Objects that the database records here.
+	Objects *int64 `json:"objects,omitempty"`
+
+	// Passed Whether the last self-test of this server passed. Absent before the first.
+	Passed  *bool          `json:"passed,omitempty"`
+	Purpose StoragePurpose `json:"purpose"`
+}
+
 // Subject defines model for Subject.
 type Subject struct {
 	ID   openapi_types.UUID `json:"id"`
@@ -5258,6 +5448,9 @@ type CompleteSetupJSONRequestBody = SetupComplete
 // StartProviderSignInJSONRequestBody defines body for StartProviderSignIn for application/json ContentType.
 type StartProviderSignInJSONRequestBody = ProviderSignIn
 
+// CheckStorageJSONRequestBody defines body for CheckStorage for application/json ContentType.
+type CheckStorageJSONRequestBody = StorageCheckRequest
+
 // CreateAccountResetJSONRequestBody defines body for CreateAccountReset for application/json ContentType.
 type CreateAccountResetJSONRequestBody = AccountResetCreate
 
@@ -5551,6 +5744,15 @@ type ServerInterface interface {
 	// FinishProviderSignIn Receive the answer of an identity provider.
 	// (GET /sign-ins/callback)
 	FinishProviderSignIn(w http.ResponseWriter, r *http.Request, params FinishProviderSignInParams)
+	// ListStorageProfiles List the storage profiles of the server that answers, and what each is used for.
+	// (GET /storage)
+	ListStorageProfiles(w http.ResponseWriter, r *http.Request)
+	// CheckStorage Test what the storage profiles can do.
+	// (POST /storage/checks)
+	CheckStorage(w http.ResponseWriter, r *http.Request)
+	// AcceptStorageProfile Accept the new location of a storage profile.
+	// (POST /storage/profiles/{profileName}/accept)
+	AcceptStorageProfile(w http.ResponseWriter, r *http.Request, profileName string)
 	// ListUsers List the accounts of the installation.
 	// (GET /users)
 	ListUsers(w http.ResponseWriter, r *http.Request, params ListUsersParams)
@@ -7081,6 +7283,60 @@ func (siw *ServerInterfaceWrapper) FinishProviderSignIn(w http.ResponseWriter, r
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.FinishProviderSignIn(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListStorageProfiles operation middleware
+func (siw *ServerInterfaceWrapper) ListStorageProfiles(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListStorageProfiles(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CheckStorage operation middleware
+func (siw *ServerInterfaceWrapper) CheckStorage(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CheckStorage(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AcceptStorageProfile operation middleware
+func (siw *ServerInterfaceWrapper) AcceptStorageProfile(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "profileName" -------------
+	var profileName string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "profileName", r.PathValue("profileName"), &profileName, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "profileName", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AcceptStorageProfile(w, r, profileName)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -15667,6 +15923,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/audit/destinations/{destinationId}", wrapper.UpdateInstallationDestination)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/master-keys", wrapper.ListMasterKeys)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/master-keys/{keyId}/activation", wrapper.ActivateMasterKey)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/storage", wrapper.ListStorageProfiles)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/storage/checks", wrapper.CheckStorage)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/storage/profiles/{profileName}/accept", wrapper.AcceptStorageProfile)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/audit", wrapper.ListInstallationAudits)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/audit/export", wrapper.ExportInstallationAudits)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/audit/verification", wrapper.VerifyInstallationAudits)

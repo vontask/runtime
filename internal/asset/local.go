@@ -156,6 +156,112 @@ func (store *Local) Open(_ context.Context, key string, offset int64) (io.ReadCl
 	return file, nil
 }
 
+// Measure returns the size of an object.
+func (store *Local) Measure(_ context.Context, key string) (int64, error) {
+	info, err := os.Stat(store.locate(key))
+
+	if errors.Is(err, fs.ErrNotExist) {
+		return 0, ErrMissing
+	}
+
+	if err != nil {
+		return 0, fmt.Errorf("measure asset: %w", err)
+	}
+
+	return info.Size(), nil
+}
+
+// Save stores a small object in one step. An existing object stays as it is where the filesystem supports hard links.
+func (store *Local) Save(_ context.Context, key string, content []byte) error {
+	target := store.locate(key)
+
+	if err := os.MkdirAll(filepath.Dir(target), 0o700); err != nil {
+		return fmt.Errorf("create object directory: %w", err)
+	}
+
+	file, err := os.CreateTemp(filepath.Join(store.directory, stagingPath), "saved-*")
+
+	if err != nil {
+		return fmt.Errorf("stage object: %w", err)
+	}
+
+	defer os.Remove(file.Name())
+
+	_, err = file.Write(content)
+
+	if err == nil {
+		err = file.Sync()
+	}
+
+	if err := errors.Join(err, file.Close()); err != nil {
+		return fmt.Errorf("write object: %w", err)
+	}
+
+	err = os.Link(file.Name(), target)
+
+	if errors.Is(err, fs.ErrExist) {
+		return nil
+	}
+
+	if err != nil {
+		err = os.Rename(file.Name(), target)
+	}
+
+	if err != nil {
+		return fmt.Errorf("publish object: %w", err)
+	}
+
+	return flush(filepath.Dir(target))
+}
+
+// Walk passes the keys of finished objects below a prefix in batches. An error from visit ends it.
+func (store *Local) Walk(ctx context.Context, prefix string, visit func([]string) error) error {
+	const size = 1000
+
+	var keys []string
+
+	base := filepath.Join(store.directory, objectsPath)
+
+	err := filepath.WalkDir(store.locate(prefix), func(name string, entry fs.DirEntry, err error) error {
+		// Uploads and deletions go on meanwhile, so a directory may have gone.
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil
+		}
+
+		if err != nil || entry.IsDir() {
+			return errors.Join(err, ctx.Err())
+		}
+
+		relative, err := filepath.Rel(base, name)
+
+		if err != nil {
+			return err
+		}
+
+		keys = append(keys, filepath.ToSlash(relative))
+
+		if len(keys) < size {
+			return nil
+		}
+
+		full := keys
+		keys = nil
+
+		return visit(full)
+	})
+
+	if err != nil {
+		return fmt.Errorf("list objects: %w", err)
+	}
+
+	return visit(keys)
+}
+
+// Refresh has nothing to read again.
+func (store *Local) Refresh() (bool, error) {
+	return false, nil
+}
+
 func (store *Local) Locate(context.Context, string, string) (string, error) {
 	return "", nil
 }

@@ -124,6 +124,19 @@ working meanwhile, use the container images.
 
   The read-only tests also prove that writing and deleting are refused.
 
+  These variables name the bucket and the keys, where `<SERVICE>` is `R2` or `S3`. A test whose variables are missing
+  skips itself and says which ones it needs.
+
+  | Variable | Value |
+  | --- | --- |
+  | `RUNTIME_TEST_<SERVICE>_BUCKET` | The bucket |
+  | `RUNTIME_TEST_<SERVICE>_ENDPOINT` | `https://<account>.r2.cloudflarestorage.com` for R2. Empty for Amazon S3 |
+  | `RUNTIME_TEST_<SERVICE>_REGION` | `auto` for R2, or the bucket's region. The default is `us-east-1` |
+  | `RUNTIME_TEST_<SERVICE>_ACCESS_KEY_ID`, `RUNTIME_TEST_<SERVICE>_SECRET_ACCESS_KEY` | The key for writing |
+  | `RUNTIME_TEST_<SERVICE>_READ_ACCESS_KEY_ID`, `RUNTIME_TEST_<SERVICE>_READ_SECRET_ACCESS_KEY` | The read-only key |
+
+  Run them with `go test -run TestHostedStores -v ./internal/asset`.
+
 ## Generated code
 
 Change `api/openapi.yaml` first, then run `task generate` and commit the output. The Go generator is pinned in the

@@ -44,6 +44,8 @@ const PHRASES: Readonly<Record<string, string>> = {
     "audit.record_missing": "Found audit records missing",
     "audit.verification_failed": "Found the audit log altered",
     "audit.restarted": "Continued a broken audit log",
+    "storage.checked": "Tested the storage profiles",
+    "storage.accepted": "Accepted a new location of a storage profile",
     "destination.failed": "Could not deliver audit records",
     "destination.recovered": "Delivered audit records again",
 };

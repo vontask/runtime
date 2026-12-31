@@ -135,8 +135,29 @@ func TestLocalStoreSurvivesTornWrites(t *testing.T) {
 	}
 }
 
+// startStores runs every S3-compatible server that the compatibility table claims, each with an empty bucket.
+func startStores(t *testing.T) map[string]asset.Access {
+	t.Helper()
+
+	garage := assettest.StartGarage(t)
+
+	garage.Bucket(t, "assets")
+
+	access := garage.Key(t, "assets", "read", "write")
+	access.Prefix = "runtime"
+
+	return map[string]asset.Access{"Versity Gateway": assettest.Start(t, ""), "Garage": access}
+}
+
 func TestRemoteStore(t *testing.T) {
-	access := assettest.Start(t, "")
+	for name, access := range startStores(t) {
+		t.Run(name, func(t *testing.T) {
+			testRemote(t, access)
+		})
+	}
+}
+
+func testRemote(t *testing.T, access asset.Access) {
 	store := asset.NewRemote(access)
 	ctx := context.Background()
 	key := exercise(t, store)
@@ -163,7 +184,12 @@ func TestRemoteStore(t *testing.T) {
 		t.Fatalf("status = %d, length = %d", response.StatusCode, len(content))
 	}
 
-	if value := response.Header.Get("Content-Disposition"); !strings.Contains(value, "plugin.jar") {
+	// Some stores name the file only in a complete answer, which is where a browser takes the name from.
+	complete, err := http.Get(address)
+	check(t, err)
+	_ = complete.Body.Close()
+
+	if value := complete.Header.Get("Content-Disposition"); !strings.Contains(value, "plugin.jar") {
 		t.Fatalf("disposition = %q", value)
 	}
 

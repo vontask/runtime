@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
-	"os"
 	"strconv"
 	"strings"
 
@@ -89,7 +88,9 @@ func loadAssets(lookup func(string) string) (Assets, []error) {
 		problems = append(problems, fmt.Errorf("%sACCESS_KEY_ID is required", prefix))
 	}
 
-	secret, err := readSecret(lookup(prefix + "SECRET_KEY_FILE"))
+	remote.File = lookup(prefix + "SECRET_KEY_FILE")
+
+	secret, err := asset.ReadSecret(remote.File)
 
 	if err != nil {
 		problems = append(problems, fmt.Errorf("%sSECRET_KEY_FILE: %w", prefix, err))
@@ -99,26 +100,6 @@ func loadAssets(lookup func(string) string) (Assets, []error) {
 	assets.Remote = remote
 
 	return assets, problems
-}
-
-func readSecret(path string) (string, error) {
-	if path == "" {
-		return "", errors.New("a file is required")
-	}
-
-	content, err := os.ReadFile(path)
-
-	if err != nil {
-		return "", err
-	}
-
-	secret := strings.TrimSpace(string(content))
-
-	if secret == "" {
-		return "", errors.New("the file is empty")
-	}
-
-	return secret, nil
 }
 
 func isAddress(address string) bool {

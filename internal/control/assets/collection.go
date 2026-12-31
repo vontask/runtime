@@ -70,7 +70,7 @@ const (
 
 // Run deletes abandoned uploads and unreachable content until the context ends. Several servers may run it at once.
 func (handler *Handler) Run(ctx context.Context) {
-	if handler.store == nil {
+	if !handler.shelf.Assigned() {
 		return
 	}
 
@@ -116,12 +116,12 @@ func (handler *Handler) CleanUploads(ctx context.Context) error {
 			SELECT u.id FROM asset_uploads u WHERE u.expires_at <= now() AND ` + claimFree + `
 			ORDER BY u.expires_at LIMIT $2 FOR UPDATE SKIP LOCKED
 		)
-		RETURNING u.id, u.workspace_id, u.digest, u.size, EXISTS (SELECT 1 FROM asset_objects o WHERE o.id = u.id)`
+		RETURNING u.id, u.size, u.profile, u.key, EXISTS (SELECT 1 FROM asset_objects o WHERE o.id = u.id)`
 
 	const remove = "DELETE FROM asset_uploads WHERE id = $1 AND claim = $2"
 
 	scan := func(row pgx.CollectableRow) (found remnant, err error) {
-		err = row.Scan(&found.id, &found.workspace, &found.digest, &found.size, &found.kept)
+		err = row.Scan(&found.id, &found.size, &found.profile, &found.key, &found.kept)
 
 		return found, err
 	}
@@ -157,7 +157,13 @@ func (handler *Handler) discardObject(ctx context.Context, found object) error {
 
 	defer cancel()
 
-	return handler.store.Discard(limited, found.key())
+	place, err := handler.shelf.Find(limited, found.profile)
+
+	if err != nil {
+		return err
+	}
+
+	return place.Discard(limited, found.key)
 }
 
 // CollectAssets expires releases, marks what nothing reaches, and deletes what stayed unreachable for the grace period.
@@ -420,13 +426,13 @@ func retireObjects(ctx context.Context, tx pgx.Tx, workspace uuid.UUID) (int, er
 // deleteObjects removes bytes before the row that remembers them, so a crash in between only repeats the deletion.
 func (handler *Handler) deleteObjects(ctx context.Context, workspace uuid.UUID) error {
 	const list = `
-		SELECT id, workspace_id, digest, size FROM asset_objects
+		SELECT id, size, profile, key FROM asset_objects
 		WHERE workspace_id = $1 AND discarded_at IS NOT NULL ORDER BY discarded_at`
 
 	const remove = "DELETE FROM asset_objects WHERE id = $1 AND discarded_at IS NOT NULL"
 
 	scan := func(row pgx.CollectableRow) (found object, err error) {
-		err = row.Scan(&found.id, &found.workspace, &found.digest, &found.size)
+		err = row.Scan(&found.id, &found.size, &found.profile, &found.key)
 
 		return found, err
 	}

@@ -36,6 +36,7 @@ import (
 	"github.com/vontask/runtime/internal/control/secrets"
 	"github.com/vontask/runtime/internal/control/sessions"
 	"github.com/vontask/runtime/internal/control/settings"
+	"github.com/vontask/runtime/internal/control/storage"
 	"github.com/vontask/runtime/internal/control/templates"
 	"github.com/vontask/runtime/internal/control/webhooks"
 	"github.com/vontask/runtime/internal/control/workspace"
@@ -125,13 +126,17 @@ func New(
 	destinations := delivery.NewHandler(pool, vault, gate, settings.Networks)
 	listeners := webhooks.NewHandler(pool, vault, gate, settings.Networks)
 
-	store, err := openStore(settings.Assets)
+	depot, err := storage.New(pool, storage.Options{
+		Assets: settings.Assets, Storage: settings.Storage, Origin: settings.Origin.String(),
+		Holdings: map[asset.Purpose]storage.Holding{asset.PurposeAssets: assets.Holding},
+	}, logger)
 
 	if err != nil {
 		return nil, err
 	}
 
-	content := assets.NewHandler(pool, store, settings.Assets.Limit, gate, logger)
+	// Each domain gets only the shelf of its own purpose.
+	content := assets.NewHandler(pool, depot.Shelf(asset.PurposeAssets), settings.Assets.Limit, gate, logger)
 
 	exchange := sessions.NewExchange(pool, settings.Replica, settings.Masters, settings.Roots, logger)
 
@@ -181,6 +186,7 @@ func New(
 		webhooksHandler:   listeners,
 		registriesHandler: shelves,
 		templatesHandler:  templates.NewHandler(pool),
+		storageHandler:    storage.NewHandler(depot),
 		sessionsHandler: sessions.NewHandler(pool, exchange, sessions.Options{
 			Gate: gate, Hub: hub, Verify: verify, Closing: closing, Logger: logger,
 		}),
@@ -204,7 +210,7 @@ func New(
 	router.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 	})
-	router.HandleFunc("GET /readyz", ready(pool, closing))
+	router.HandleFunc("GET /readyz", ready(pool, depot, closing))
 	router.HandleFunc("GET /healthz/audit", records.Healthy)
 	router.HandleFunc("/api/", missing)
 	router.Handle("/agent/", agents.Gateway())
@@ -246,29 +252,10 @@ func New(
 		exchange: exchange,
 		loops: []func(context.Context){
 			hub.Run, journal.Run, ring.Run, sealer.Run, pump.Run, courier.Run, agents.RunLoops, content.Run, prune,
-			exchange.Run,
+			exchange.Run, depot.Run,
 		},
 		closing: closing,
 	}, nil
-}
-
-// openStore returns nil when the installation has no asset storage.
-func openStore(configured settings.Assets) (asset.Store, error) {
-	if configured.Remote != nil {
-		return asset.NewRemote(*configured.Remote), nil
-	}
-
-	if configured.Directory == "" {
-		return nil, nil
-	}
-
-	store, err := asset.NewLocal(configured.Directory)
-
-	if err != nil {
-		return nil, fmt.Errorf("open asset directory: %w", err)
-	}
-
-	return store, nil
 }
 
 // Handler returns the complete HTTP surface for tests that supply their own listener.
@@ -356,7 +343,7 @@ func (server *Server) Run(ctx context.Context, listener net.Listener) error {
 	return failure
 }
 
-func ready(pool *pgxpool.Pool, closing <-chan struct{}) http.HandlerFunc {
+func ready(pool *pgxpool.Pool, depot *storage.Depot, closing <-chan struct{}) http.HandlerFunc {
 	unready := fault.New(http.StatusServiceUnavailable, "not_ready", "The server is not ready.")
 
 	return func(w http.ResponseWriter, r *http.Request) {
@@ -373,6 +360,13 @@ func ready(pool *pgxpool.Pool, closing <-chan struct{}) http.HandlerFunc {
 		defer cancel()
 
 		if pool.Ping(limited) != nil {
+			httpapi.Fail(w, r, unready)
+
+			return
+		}
+
+		// Another server would store files where this one does not look for them.
+		if moved, err := depot.Moved(limited); err != nil || len(moved) > 0 {
 			httpapi.Fail(w, r, unready)
 
 			return

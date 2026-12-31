@@ -58,7 +58,7 @@ internal/resolve     inheritance, provenance, and substitution, no I/O
 internal/deploy      crash-safe release promotion on a filesystem
 internal/agent       agent process and its providers
 internal/telemetry   Prometheus registry and listener shared by server and agent
-internal/control     control-plane domains and their PostgreSQL stores
+internal/control     control-plane domains and their PostgreSQL stores. storage alone holds storage credentials
 internal/client      generated public API client
 web/                 dashboard
 ```

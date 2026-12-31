@@ -27,7 +27,7 @@ const (
 type transport struct {
 	client *http.Client
 
-	// patient serves file changes, which answer only when the agent has finished.
+	// patient serves requests that answer only when long work has finished, such as a file change by an agent.
 	patient *http.Client
 
 	credential credential
@@ -71,7 +71,7 @@ func (wire *transport) Do(request *http.Request) (*http.Response, error) {
 	repeatable := retryable(request)
 	sender := wire.client
 
-	if changesFiles(request) {
+	if takesLong(request) {
 		sender = wire.patient
 	}
 
@@ -181,6 +181,10 @@ func changesFiles(request *http.Request) bool {
 	path := request.URL.Path
 
 	return request.Method != http.MethodGet && strings.Contains(path, "/instances/") && strings.Contains(path, "/files/")
+}
+
+func takesLong(request *http.Request) bool {
+	return changesFiles(request) || strings.Contains(request.URL.Path, "/api/v1/storage/")
 }
 
 func transient(status int) bool {

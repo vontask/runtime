@@ -245,7 +245,7 @@ func deployDirectly(t *testing.T, size int64, patience time.Duration) {
 	})
 	f := (&fixture{
 		control: control, root: control.Setup(t),
-		handler: assets.NewHandler(control.Pool, asset.NewRemote(access), 10<<30, governance.Gate{}, slog.New(slog.DiscardHandler)),
+		handler: assets.NewHandler(control.Pool, shelf{asset.NewRemote(access)}, 10<<30, governance.Gate{}, slog.New(slog.DiscardHandler)),
 	}).tenant(t, "main")
 
 	started := time.Now()

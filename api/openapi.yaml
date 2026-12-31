@@ -24,6 +24,7 @@ tags:
   - name: configuration
   - name: templates
   - name: assets
+  - name: storage
   - name: secrets
   - name: releases
   - name: fleet
@@ -3072,6 +3073,51 @@ paths:
         '200': {description: Master keys, content: {application/json: {schema: {$ref: '#/components/schemas/MasterKeyList'}}}}
         default: {$ref: '#/components/responses/Error'}
 
+  /storage:
+    get:
+      operationId: listStorageProfiles
+      tags: [storage]
+      summary: List the storage profiles of the server that answers, and what each is used for.
+      description: Never returns a credential. Requires an installation administrator.
+      responses:
+        '200': {description: Storage profiles, content: {application/json: {schema: {$ref: '#/components/schemas/StorageProfileList'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /storage/checks:
+    post:
+      operationId: checkStorage
+      x-audit: storage.checked
+      x-rate-limit: expensive
+      tags: [storage]
+      summary: Test what the storage profiles can do.
+      description: >-
+        Writes, reads, and deletes test objects, and follows multipart uploads to their end. A profile that has
+        credentials only for `imports` is listed and read. A failed test does not fail the request. Requires an
+        installation administrator.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/StorageCheckRequest'}}}
+      responses:
+        '200': {description: Results, content: {application/json: {schema: {$ref: '#/components/schemas/StorageCheckList'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /storage/profiles/{profileName}/accept:
+    parameters:
+      - {name: profileName, in: path, required: true, schema: {type: string, minLength: 1, maxLength: 63}}
+    post:
+      operationId: acceptStorageProfile
+      x-audit: storage.accepted
+      x-rate-limit: expensive
+      tags: [storage]
+      summary: Accept the new location of a storage profile.
+      description: >-
+        Looks for every recorded object at the new location and compares its size. Fails with `storage_incomplete` when
+        any is missing or different, and with `storage_unmoved` when the settings of the server that answers have not
+        changed. Requires an installation administrator.
+      responses:
+        '204': {description: Accepted}
+        default: {$ref: '#/components/responses/Error'}
+
   /audit:
     get:
       operationId: listInstallationAudits
@@ -5951,6 +5997,87 @@ components:
           description: >-
             Give up the previous key because nobody holds it. What only it could decrypt is lost, and audit logs continue
             in a new segment.
+    StoragePurpose: {type: string, enum: [assets, transfers, backups, imports]}
+    StorageLocation:
+      type: object
+      required: [kind]
+      properties:
+        kind: {type: string, enum: [local, s3]}
+        directory: {type: string}
+        endpoint: {type: string, description: Absent for Amazon S3.}
+        bucket: {type: string}
+        prefix: {type: string}
+    StorageUse:
+      type: object
+      required: [purpose, assigned]
+      properties:
+        purpose: {$ref: '#/components/schemas/StoragePurpose'}
+        assigned: {type: boolean, description: Whether new objects of the purpose are stored here.}
+        objects: {type: integer, format: int64, description: Objects that the database records here.}
+        passed: {type: boolean, description: Whether the last self-test of this server passed. Absent before the first.}
+        directUploads: {type: boolean, description: Whether clients may upload here without passing through the server.}
+    StorageProfile:
+      type: object
+      required: [name, state, uses]
+      properties:
+        name: {type: string}
+        state:
+          type: string
+          description: >-
+            `ready` when the profile is where it was recorded, `unused` before its first use, `moved` when its settings
+            name another location, and `undefined` when this server has no settings for a profile that was used.
+          enum: [ready, unused, moved, undefined]
+        location: {$ref: '#/components/schemas/StorageLocation'}
+        recorded: {$ref: '#/components/schemas/StorageLocation'}
+        uses: {type: array, items: {$ref: '#/components/schemas/StorageUse'}}
+    StorageProfileList:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/StorageProfile'}}
+    StorageCheckRequest:
+      type: object
+      properties:
+        profile: {type: string, minLength: 1, maxLength: 63, description: The profile to test. The default is every one.}
+    StorageStep:
+      type: object
+      required: [name, outcome]
+      properties:
+        name: {type: string}
+        outcome:
+          type: string
+          description: '`unsupported` marks an ability that only some features need.'
+          enum: [passed, failed, skipped, unsupported]
+        code: {type: string}
+        message: {type: string}
+    StorageCorsRule:
+      type: object
+      description: The rule that a bucket needs before a browser can upload to it.
+      required: [allowedOrigins, allowedMethods, allowedHeaders, maxAgeSeconds]
+      properties:
+        allowedOrigins: {type: array, items: {type: string}}
+        allowedMethods: {type: array, items: {type: string}}
+        allowedHeaders: {type: array, items: {type: string}}
+        maxAgeSeconds: {type: integer}
+    StorageCheck:
+      type: object
+      required: [profile, purpose, passed, directUploads, steps]
+      properties:
+        profile: {type: string}
+        purpose: {$ref: '#/components/schemas/StoragePurpose'}
+        passed: {type: boolean}
+        directUploads: {type: boolean, description: Whether the settings allow direct uploads and the store proved able to verify them.}
+        unknownObjects:
+          type: integer
+          format: int64
+          description: Objects of the purpose that the database does not know. They are never deleted automatically.
+        steps: {type: array, items: {$ref: '#/components/schemas/StorageStep'}}
+        corsRule: {$ref: '#/components/schemas/StorageCorsRule'}
+    StorageCheckList:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/StorageCheck'}}
     SecretUsageState:
       type: string
       description: >-

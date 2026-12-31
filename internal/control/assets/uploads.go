@@ -22,6 +22,7 @@ import (
 	"github.com/vontask/runtime/internal/control/fault"
 	"github.com/vontask/runtime/internal/control/httpapi"
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
+	"github.com/vontask/runtime/internal/control/storage"
 )
 
 const (
@@ -73,6 +74,11 @@ type upload struct {
 
 	workspace uuid.UUID
 
+	// profile and key say where the content is stored.
+	profile string
+
+	key string
+
 	session *string
 
 	tags []string
@@ -83,10 +89,6 @@ type upload struct {
 	asset *uuid.UUID
 
 	version *int
-}
-
-func (upload upload) object() object {
-	return object{id: upload.ID, workspace: upload.workspace, digest: upload.Digest, size: upload.Size}
 }
 
 func (handler *Handler) ListUploads(
@@ -151,7 +153,9 @@ func (handler *Handler) CreateUpload(w http.ResponseWriter, r *http.Request, wor
 		return
 	}
 
-	if err := handler.requireStore(); err != nil {
+	place, err := handler.shelf.Assign(ctx)
+
+	if err != nil {
 		httpapi.Fail(w, r, err)
 
 		return
@@ -159,8 +163,8 @@ func (handler *Handler) CreateUpload(w http.ResponseWriter, r *http.Request, wor
 
 	var created generated.Upload
 
-	err := database.Transact(ctx, handler.pool, func(tx pgx.Tx) (err error) {
-		created, err = handler.createUpload(ctx, tx, workspace, body)
+	err = database.Transact(ctx, handler.pool, func(tx pgx.Tx) (err error) {
+		created, err = handler.createUpload(ctx, tx, workspace, place, body)
 
 		return err
 	})
@@ -178,6 +182,7 @@ func (handler *Handler) createUpload(
 	ctx context.Context,
 	tx pgx.Tx,
 	workspace uuid.UUID,
+	place storage.Place,
 	body generated.UploadCreate,
 ) (generated.Upload, error) {
 	const serialise = "SELECT pg_advisory_xact_lock(hashtextextended('asset_uploads' || $1::text, 0))"
@@ -197,8 +202,8 @@ func (handler *Handler) createUpload(
 
 	const insert = `
 		INSERT INTO asset_uploads AS u (id, workspace_id, scope_id, name, label, digest, size, part_size, author_kind,
-			author_id, author_name, expires_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, ` + lifetime + `)
+			author_id, author_name, profile, key, expires_at)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, ` + lifetime + `)
 		RETURNING ` + uploadColumns
 
 	if body.ScopeID == uuid.Nil {
@@ -260,7 +265,8 @@ func (handler *Handler) createUpload(
 
 	created, err := collect(
 		ctx, tx, scanUpload, insert, id, workspace, body.ScopeID, body.Name, body.Label, body.Digest, body.Size,
-		choosePart(body.Size), author.Kind, author.ID, author.Name,
+		choosePart(body.Size), author.Kind, author.ID, author.Name, place.Profile,
+		place.Key(workspace, body.Digest[:2], body.Digest, id.String()),
 	)
 
 	if err != nil {
@@ -391,10 +397,6 @@ func (handler *Handler) writePart(
 ) (generated.Upload, error) {
 	ctx := r.Context()
 
-	if err := handler.requireStore(); err != nil {
-		return generated.Upload{}, err
-	}
-
 	found, err := handler.findUpload(ctx, workspace, id)
 
 	if err != nil {
@@ -500,10 +502,14 @@ func (handler *Handler) storePart(
 
 	defer cancel()
 
-	key := found.object().key()
+	place, err := handler.shelf.Find(limited, found.profile)
+
+	if err != nil {
+		return generated.Upload{}, err
+	}
 
 	if found.session == nil {
-		session, err := handler.store.Begin(limited, key)
+		session, err := place.Begin(limited, found.key)
 
 		if err != nil {
 			return generated.Upload{}, unavailable(err)
@@ -532,8 +538,8 @@ func (handler *Handler) storePart(
 		return generated.Upload{}, fmt.Errorf("save digest: %w", err)
 	}
 
-	part := asset.Part{Key: key, Session: *found.session, Number: len(found.tags) + 1, Offset: found.Received}
-	tag, err := handler.store.Write(limited, part, content)
+	part := asset.Part{Key: found.key, Session: *found.session, Number: len(found.tags) + 1, Offset: found.Received}
+	tag, err := place.Write(limited, part, content)
 
 	if err != nil {
 		return generated.Upload{}, unavailable(err)
@@ -576,10 +582,6 @@ func (handler *Handler) completeUpload(
 	workspace uuid.UUID,
 	id uuid.UUID,
 ) (generated.AssetVersion, error) {
-	if err := handler.requireStore(); err != nil {
-		return generated.AssetVersion{}, err
-	}
-
 	found, err := handler.findUpload(ctx, workspace, id)
 
 	if err != nil {
@@ -688,9 +690,15 @@ func (handler *Handler) finishObject(ctx context.Context, found upload) error {
 
 	defer cancel()
 
-	whole := asset.Whole{Key: found.object().key(), Session: *found.session, Tags: found.tags, Size: found.Size}
+	place, err := handler.shelf.Find(limited, found.profile)
 
-	if err := handler.store.Finish(limited, whole); err != nil {
+	if err != nil {
+		return err
+	}
+
+	whole := asset.Whole{Key: found.key, Session: *found.session, Tags: found.tags, Size: found.Size}
+
+	if err := place.Finish(limited, whole); err != nil {
 		return unavailable(err)
 	}
 
@@ -707,7 +715,9 @@ func publishVersion(
 	finished bool,
 ) (generated.AssetVersion, error) {
 	const store = `
-		INSERT INTO asset_objects (id, workspace_id, digest, size) VALUES ($1, $2, $3, $4) ON CONFLICT DO NOTHING`
+		INSERT INTO asset_objects (id, workspace_id, digest, size, profile, key)
+		SELECT id, workspace_id, digest, size, profile, key FROM asset_uploads WHERE id = $1
+		ON CONFLICT DO NOTHING`
 
 	// The lock keeps collection away from content that only this transaction is about to reference.
 	const choose = `
@@ -723,7 +733,7 @@ func publishVersion(
 	}
 
 	if finished {
-		if _, err := tx.Exec(ctx, store, found.ID, found.workspace, found.Digest, found.Size); err != nil {
+		if _, err := tx.Exec(ctx, store, found.ID); err != nil {
 			return generated.AssetVersion{}, fmt.Errorf("record asset object: %w", err)
 		}
 	}
@@ -869,13 +879,15 @@ func permitUpload(ctx context.Context, source database.Source, found upload) err
 // findUpload returns only the caller's own uploads.
 func (handler *Handler) findUpload(ctx context.Context, workspace uuid.UUID, id uuid.UUID) (upload, error) {
 	const statement = `
-		SELECT ` + uploadColumns + `, u.session, u.tags, u.progress, u.asset_id, u.version FROM asset_uploads u
+		SELECT ` + uploadColumns + `, u.session, u.tags, u.progress, u.asset_id, u.version, u.profile,
+			u.key FROM asset_uploads u
 		WHERE u.workspace_id = $1 AND u.id = $2 AND u.author_id = $3 AND u.expires_at > now()`
 
 	found := upload{workspace: workspace}
 
 	fields := append(
 		uploadFields(&found.Upload), &found.session, &found.tags, &found.progress, &found.asset, &found.version,
+		&found.profile, &found.key,
 	)
 
 	err := handler.pool.QueryRow(ctx, statement, workspace, id, access.Current(ctx).ID).Scan(fields...)

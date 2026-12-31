@@ -36,6 +36,7 @@ services:
       # One key on each line. Follow +docs/key-rotation.md to replace the key.
       RUNTIME_MASTER_KEY_FILE: /run/secrets/master-key
       # S3-compatible storage lets agents download without passing through this server. See +docs/asset-storage.md.
+      # A later change of this location has to be accepted with runtime storage accept.
       RUNTIME_ASSET_DIRECTORY: /var/lib/runtime/assets
     secrets:
       - master-key

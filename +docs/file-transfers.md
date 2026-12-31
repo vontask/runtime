@@ -326,17 +326,22 @@ purposes:
   backups: local
 ```
 
+The region defaults to `us-east-1`, and both `path_style` and `direct_uploads` to `false`. A server that finds a mistake
+in the file refuses to start and names the profile and field without repeating what was written there.
+
 A purpose without a profile fails with `storage_missing` where it needs one, or `asset_storage_missing` for assets, and
-everything else keeps working. `transfers` is never required. Imports name a profile when they begin.
+everything else keeps working. `transfers` is never required. Imports name a profile when they begin, which must be a
+bucket.
 
 **Separation.** These rules hold even if purposes share a profile:
 
 - Credentials belong to a purpose within a profile. A purpose for which the profile has none cannot use it. The code of
   one purpose cannot obtain the credentials of another.
 - Every object is stored below `<prefix>/<purpose>/<workspace>/`. A cleanup or retention rule can delete only keys below
-  its own purpose that the database has recorded for it.
+  its own purpose that the database has recorded for it. Beside the workspaces, `<prefix>/<purpose>/` holds only the
+  `installation` marker and, while a self-test runs, its objects below `checks/`.
 - `assets` keeps what is reachable, `backups` what its own retention keeps, and `transfers` nothing after a transfer
-  ends. `imports` can only read.
+  ends. `imports` can only read, and does so directly below the prefix, because another system chose those keys.
 
 **Location.** The database records the profile and the key of each object, and the location of each profile. Assigning
 another profile to a purpose affects only new objects. If a profile's endpoint, bucket, or prefix changes, the server
@@ -344,23 +349,45 @@ refuses to use it with `storage_moved` until `runtime storage accept <profile>` 
 new location with the right size. A name can otherwise point to an empty bucket without anybody noticing. All servers
 need the same file. A server whose profiles differ from the recorded locations reports itself as not ready.
 
+To move a profile:
+
+1. Stop every server that uses the old location, because an object stored there after the copy would be lost. Unfinished
+   uploads do not survive the move, and accepting a location does not look for them.
+2. Copy the objects with their keys, and start a server with the new settings.
+3. Run `runtime storage accept <profile>` against that server's own address. A load balancer sends it nothing while it
+   is not ready, and a server with the old settings answers `storage_unmoved`.
+
+If an object is missing or has another size, the command fails with `storage_incomplete`, reports how many are affected,
+and changes nothing. It compares sizes and does not read the content.
+
 On first use, the server stores a small object with the installation's ID below each writable prefix. It refuses a
-prefix that belongs to another installation, whose objects it would otherwise treat as abandoned.
+prefix that belongs to another installation with `storage_foreign`, because it would otherwise treat that installation's
+objects as abandoned. The location is recorded only after this has succeeded, so a mistake in the settings of a new
+profile can be corrected without accepting anything.
 
 **Credentials** stay in files. They are never stored in the database, returned by an endpoint, or sent to an agent, so
-the master key protects nothing new. A changed secret file is read again within 10 seconds.
+the master key protects nothing new. A changed secret file is read again within 10 seconds. While the file is missing or
+empty, the server continues with the previous secret and logs a warning. A new `access_key_id` is a change to the
+configuration and takes effect when the server restarts.
 
-**Checks.** At start and on request, the server tests what a profile must be able to do: write, read, and delete an
-object, finish and abort a multipart upload, and refuse a part with a wrong digest. The last two decide whether direct
-uploads are offered. Behaviour is established by these tests and never derived from the name of a vendor. If a service
-needs an exception, it is a setting of the profile that describes the behaviour. A profile that has credentials only for
-`imports` is tested by listing and reading.
+**Checks.** At start and on request, the server tests what a profile must be able to do: list, write, read, and delete
+objects, and finish, inspect, and abort a multipart upload. A failed test is repeated every five minutes and after its
+secret changes. The result names the permission that the store appears to be missing, and never repeats the store's own
+message, which can contain an address.
+
+Two further tests can end as `unsupported`, which does not fail the check: whether the store refuses a part with a wrong
+digest, and whether it can refuse to replace an existing object. Direct uploads are offered only if the profile sets
+`direct_uploads: true` and the server has seen the store finish an upload, abort one, and refuse the wrong digest.
+
+Behaviour is established by these tests and never derived from the name of a vendor. If a service needs an exception, it
+is a setting of the profile that describes the behaviour. Credentials for `imports` are tested by listing and by reading
+one byte, so they need no permission to write.
 
 **Existing settings.** `RUNTIME_ASSET_DIRECTORY` or the `RUNTIME_ASSET_S3_*` settings define a profile named `assets`
 for the `assets` purpose alone. Its existing keys stay as they are, without the segment for the purpose. The settings
 can be combined with a file that assigns the other purposes. If the file assigns `assets` as well, the server does not
 start. An operator who moves the definition into the file keeps the name `assets` and the location, and nothing has to
-be copied.
+be copied. New objects then receive keys with the segment, and the older ones remain valid beside them.
 
 ### Permissions of a key
 
@@ -370,14 +397,17 @@ be copied.
 | `imports` | `s3:GetObject` | `s3:ListBucket` for the prefix |
 
 Creating, sending, and finishing a multipart upload are covered by `s3:PutObject`. Without `s3:ListBucket`, Amazon S3
-answers `403` for a missing object, which cannot be told apart from a wrong permission. Objects encrypted with a KMS key
-also need `kms:Decrypt`, and writing them `kms:GenerateDataKey`. In Cloudflare R2, the equivalents are tokens with
-"Object Read & Write" or "Object Read only" for chosen buckets. Such a token covers the whole bucket, so purposes that
-must be separated from each other by the store itself need separate buckets there.
+answers `403` for a missing object, which cannot be told apart from a wrong permission. The `RUNTIME_ASSET_S3_*`
+settings once required no such permission. A key without it continues to work with those settings, although its
+self-test fails, and needs it once the profile is defined in the file. Objects encrypted with a KMS key also need
+`kms:Decrypt`, and writing them `kms:GenerateDataKey`. In Cloudflare R2, the equivalents are tokens with "Object Read &
+Write" or "Object Read only" for chosen buckets. Such a token covers the whole bucket, so purposes that must be
+separated from each other by the store itself need separate buckets there.
 
 ## Store compatibility
 
-A dash means that the source consulted does not say. The self-test decides in every case.
+A dash means that the source consulted does not say. The self-test decides in every case. The automatic tests run it
+against Versity Gateway 1.12.0 and Garage 2.6.0. Both pass every required test and refuse a part with a wrong digest.
 
 | | Amazon S3 | Cloudflare R2 | Versity Gateway 1.12 | Garage 2.6 | SeaweedFS 4.60 |
 | --- | --- | --- | --- | --- | --- |
@@ -389,7 +419,7 @@ A dash means that the source consulted does not say. The self-test decides in ev
 | Presigned requests | Up to 7 days | Up to 7 days | Yes | Yes | Yes |
 | CORS rules for a bucket | Yes | Yes | Yes | Yes | Yes |
 | Rule that aborts multipart uploads | Yes | Yes, 7 days by default | No | Yes | Yes |
-| `If-None-Match` when finishing | Yes | Yes | Yes | - | Yes, for "all operations" |
+| `If-None-Match` when finishing | Yes | Yes | Yes | No, ignored | Yes, for "all operations" |
 | Region | The bucket's | `auto` or `us-east-1` | Configured | Configured | - |
 | Keys limited to a prefix | Yes | Only temporary credentials | - | - | - |
 | Licence | Service | Service | Apache-2.0 | AGPL-3.0 | Apache-2.0 |
@@ -403,8 +433,10 @@ These differences shape the contract:
 - A store can abort an old upload. When it reports one as unknown, the transfer begins again with a new one and sends
   every part.
 - A rule that aborts uploads is recommended as a second line of defence. Runtime's own cleanup does not depend on one.
-- Object keys are never reused, so the server does not depend on conditional requests. It uses them where the self-test
-  finds them.
+- Object keys are never reused, so the server does not depend on conditional requests. It makes one only to avoid
+  replacing an installation marker, which it reads back in any case.
+- Garage 2.6 leaves the file name out of its answer to a request for a range. A browser takes the name from the first,
+  complete answer, so only a client that begins with a range notices.
 - MinIO's repository is archived and no longer maintained. Its last releases are
   expected to work, but the automatic tests do not cover them.
 
@@ -584,6 +616,17 @@ progress.
 | `POST /transfers/{transferId}/pause`, `POST /transfers/{transferId}/resume` | Pause and continue |
 | `DELETE /transfers/{transferId}` | Cancel |
 
+Storage profiles belong to the installation, so their requests are below `/api/v1`:
+
+| Request | Purpose |
+| --- | --- |
+| `GET /storage` | List the profiles, their locations, and the purposes and objects of each, without credentials |
+| `POST /storage/checks` | Run the self-test for one profile or all, count unknown objects, and return the CORS rule |
+| `POST /storage/profiles/{profileName}/accept` | Accept a new location |
+
+Each describes the server that answers. The last two are audited as `storage.checked` and `storage.accepted`. On the
+command line they are `runtime storage list`, `check`, and `accept`, and `check` exits with 7 if a required test failed.
+
 Changes of state are events of the workspace. Progress is not stored as events, because it changes constantly. It is
 part of the record, which is updated at most every two seconds.
 
@@ -614,5 +657,6 @@ first keeps using file sessions, with their limits.
 | `transfer_too_large` | 413 | A limit of the operator, which `details` names |
 | `relay_elsewhere` | 503 | Another server holds the receiver and has no address |
 | `insufficient_space` | 507 | The destination's disk is too full |
-| `storage_missing`, `storage_moved`, `storage_unavailable` | 503 | The purpose has no usable profile |
+| `storage_missing`, `storage_moved`, `storage_foreign`, `storage_unavailable` | 503 | The purpose has no usable profile |
+| `storage_unmoved`, `storage_incomplete`, `storage_changed` | 409 | The new location of a profile was not accepted |
 | `backup_archived`, `backup_missing` | 409 | An external archive cannot be read at present |
