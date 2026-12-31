@@ -156,7 +156,7 @@ func (handler *Handler) acceptObservation(
 		WHERE i.workspace_id = $1 AND i.id = $2 AND i.agent_id = $3 AND i.removed_at IS NULL FOR KEY SHARE`
 
 	if uuid.Validate(observation.InstanceID) != nil || uuid.Validate(observation.ReleaseID) != nil {
-		return nil, nil
+		return nil, nil //nolint:nilerr // What names nothing is not acknowledged.
 	}
 
 	report := report{
@@ -404,6 +404,8 @@ func (handler *Handler) storeChange(
 		if err := handler.moveAll(access.Attach(ctx, principal), tx, []move{{former, replaced}}); err != nil {
 			return false, err
 		}
+
+		row.Ancestor = &former.ID
 
 		// Two writers that fight over a path do not stop doing so with the next change. A person's edit is not one.
 		if former.State == generated.LoopSuppressed && row.Form != generated.LoopFormWithheld && row.Session == nil {
@@ -660,9 +662,9 @@ func insertChange(ctx context.Context, tx pgx.Tx, row change) error {
 		INSERT INTO loop_changes (id, workspace_id, application_id, environment_id, instance_id, placement, release_id,
 			path, form, digest, baseline, size, executable, template, payload, patch, content, withheld, first_at,
 			latest_at, count, received_at, origin_kind, session_id, actor_kind, actor_id, actor_name, policy_id,
-			policy_version, mode, drift, action, due_at, state, reason, message, findings, updated_at)
+			policy_version, mode, drift, action, due_at, state, reason, message, findings, ancestor_id, updated_at)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22,
-			$23, $24, $25, $26, $27, $28, $29, $30, $31, $32, $33, $34, $35, $36, $37, $22)`
+			$23, $24, $25, $26, $27, $28, $29, $30, $31, $32, $33, $34, $35, $36, $37, $38, $22)`
 
 	var patch *json.RawMessage
 
@@ -675,7 +677,7 @@ func insertChange(ctx context.Context, tx pgx.Tx, row change) error {
 		row.Release, row.Path, row.Form, row.Digest, row.Baseline, row.Size, row.Executable, row.Template, row.Payload,
 		patch, row.Content, row.Withheld, row.First, row.Latest, row.Count, row.Received, row.OriginKind, row.Session,
 		row.ActorKind, row.ActorID, row.ActorName, row.Policy, row.PolicyVersion, row.Mode, row.Drift, row.Action,
-		row.Due, row.State, row.Reason, row.Message, row.Findings,
+		row.Due, row.State, row.Reason, row.Message, row.Findings, row.Ancestor,
 	)
 
 	if err != nil {

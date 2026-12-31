@@ -260,6 +260,10 @@ func (f *fixture) files(t *testing.T) map[string]string {
 	files := map[string]string{}
 
 	for _, item := range manifest.Files {
+		if item.Asset {
+			continue
+		}
+
 		files[item.Path] = string(query[[]byte](t, f, "SELECT content FROM blobs WHERE digest = $1", item.Digest))
 	}
 

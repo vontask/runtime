@@ -205,6 +205,35 @@ func TestFrequentChangesSlowDown(t *testing.T) {
 	}
 }
 
+// Editing a file again before a deployment is no conflict with what the first edit published. That includes taking back a
+// part of it.
+func TestLaterEditContinuesAnEarlierOne(t *testing.T) {
+	f := newFixture(t)
+
+	f.policy(t, generated.LoopDirect)
+
+	for _, content := range []string{
+		replace(replace(inherited, "motd: hi", "motd: live"), "cpu: 1", "cpu: 5"),
+		replace(inherited, "cpu: 1", "cpu: 5"),
+	} {
+		f.reach(t, f.edit(t, 0, "config.yml", content).ID, generated.LoopPublished, "")
+
+		if found := f.build(t)["config.yml"]; found != content {
+			t.Errorf("published %s", found)
+		}
+
+		// The instance still runs its first release.
+		f.release = query[uuid.UUID](t, f, "SELECT id FROM releases ORDER BY id LIMIT 1")
+	}
+
+	// A change of the source by somebody else still counts.
+	f.publish(t, f.root, file(f.base, "config.yml", replace(inherited, "motd: hi", "motd: other")))
+
+	found := f.edit(t, 0, "config.yml", replace(inherited, "motd: hi", "motd: mine"))
+
+	f.reach(t, found.ID, generated.LoopConflict, "source_changed")
+}
+
 func TestOscillationIsSuppressed(t *testing.T) {
 	f := newFixture(t)
 
