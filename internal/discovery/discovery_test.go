@@ -3,6 +3,8 @@ package discovery
 import (
 	"strings"
 	"testing"
+
+	"github.com/vontask/runtime/internal/protocol"
 )
 
 func TestPatterns(t *testing.T) {
@@ -28,16 +30,51 @@ func TestPatterns(t *testing.T) {
 		{"config/[a-c]*.json", "config/beta.json", true, false},
 		{"config/[a-c]*.json", "config/delta.json", false, false},
 	} {
-		patterns := ParsePatterns([]string{example.pattern})
+		parsed := parsePattern(example.pattern)
 
-		if Matches(patterns, example.name) != example.matches || Reaches(patterns, example.name) != example.reaches {
+		if parsed.matches(example.name) != example.matches || parsed.reaches(example.name) != example.reaches {
 			t.Errorf("%s against %s: matches %v, reaches %v", example.pattern, example.name,
-				Matches(patterns, example.name), Reaches(patterns, example.name))
+				parsed.matches(example.name), parsed.reaches(example.name))
+		}
+	}
+}
+
+func TestRules(t *testing.T) {
+	rules := ParseRules([]protocol.DiscoveryRule{
+		{Pattern: "["}, {Pattern: ""}, {Pattern: "../x"},
+		{Pattern: "**/*.yml", Content: true},
+		{Pattern: "plugins/**", Exclude: true},
+		{Pattern: "plugins/Kept/*.yml", Adopt: true},
+		{Pattern: "list/*"},
+	})
+
+	for name, expected := range map[string]Verdict{
+		"a.yml":                 {Listed: true, Content: true},
+		"plugins/X/a.yml":       {},
+		"plugins/Kept/a.yml":    {Listed: true, Content: true, Adopt: true},
+		"plugins/Kept/in/a.yml": {},
+		"list/a.bin":            {Listed: true},
+		"a.txt":                 {},
+	} {
+		if found := rules.Decide(name); found != expected {
+			t.Errorf("%s: %+v instead of %+v", name, found, expected)
 		}
 	}
 
-	if len(ParsePatterns([]string{"[", "", "a"})) != 1 {
-		t.Error("an invalid pattern was kept")
+	for folder, expected := range map[string][2]bool{
+		"deep/er":         {true, false},
+		"plugins":         {true, true},
+		"plugins/X":       {false, false},
+		"plugins/Kept":    {true, true},
+		"plugins/Kept/in": {false, false},
+	} {
+		if found := [2]bool{rules.Reaches(folder, false), rules.Reaches(folder, true)}; found != expected {
+			t.Errorf("%s: reaches %v instead of %v", folder, found, expected)
+		}
+	}
+
+	if !rules.Adopts() || len(rules) != 4 {
+		t.Errorf("%d rules were kept", len(rules))
 	}
 }
 

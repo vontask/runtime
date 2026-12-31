@@ -17,7 +17,7 @@ type Verdict struct {
 }
 
 type rule struct {
-	patterns []Pattern
+	pattern pattern
 
 	verdict Verdict
 }
@@ -30,9 +30,7 @@ func ParseRules(sources []protocol.DiscoveryRule) Rules {
 	rules := make(Rules, 0, len(sources))
 
 	for _, source := range sources {
-		patterns := ParsePatterns([]string{source.Pattern})
-
-		if len(patterns) == 0 {
+		if !protocol.ValidPattern(source.Pattern) {
 			continue
 		}
 
@@ -42,7 +40,7 @@ func ParseRules(sources []protocol.DiscoveryRule) Rules {
 			verdict = Verdict{Listed: true, Content: source.Content || source.Adopt, Adopt: source.Adopt}
 		}
 
-		rules = append(rules, rule{patterns: patterns, verdict: verdict})
+		rules = append(rules, rule{pattern: parsePattern(source.Pattern), verdict: verdict})
 	}
 
 	return rules
@@ -51,7 +49,7 @@ func ParseRules(sources []protocol.DiscoveryRule) Rules {
 // Decide returns nothing for a path that no rule matches.
 func (rules Rules) Decide(name string) Verdict {
 	for _, rule := range slices.Backward(rules) {
-		if Matches(rule.patterns, name) {
+		if rule.pattern.matches(name) {
 			return rule.verdict
 		}
 	}
@@ -62,12 +60,12 @@ func (rules Rules) Decide(name string) Verdict {
 // Reaches reports whether something inside the folder could be listed, or adopted if that is what the caller looks for.
 func (rules Rules) Reaches(folder string, adopt bool) bool {
 	for _, rule := range slices.Backward(rules) {
-		if rule.verdict.Listed && (rule.verdict.Adopt || !adopt) && Reaches(rule.patterns, folder) {
+		if rule.verdict.Listed && (rule.verdict.Adopt || !adopt) && rule.pattern.reaches(folder) {
 			return true
 		}
 
 		// Every earlier rule is overruled for the whole folder.
-		if fills(rule.patterns, folder) {
+		if rule.pattern.fills(folder) {
 			return false
 		}
 	}
@@ -78,20 +76,4 @@ func (rules Rules) Reaches(folder string, adopt bool) bool {
 // Adopts reports whether any rule asks for adoption.
 func (rules Rules) Adopts() bool {
 	return slices.ContainsFunc(rules, func(rule rule) bool { return rule.verdict.Adopt })
-}
-
-// fills reports whether one of the patterns covers everything inside the folder.
-func fills(patterns []Pattern, folder string) bool {
-	return slices.ContainsFunc(patterns, func(pattern Pattern) bool {
-		last := len(pattern.parts) - 1
-
-		if pattern.parts[last] != spread {
-			return false
-		}
-
-		// The folder has led to the final ** when the pattern without it may end there or earlier.
-		ended, _ := pattern.follow(folder)
-
-		return ended
-	})
 }
