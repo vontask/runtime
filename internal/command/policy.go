@@ -13,18 +13,18 @@ import (
 )
 
 var policies = view[client.Policy]{
-	titles: []string{"ID", "KIND", "SCOPE ID", "ENVIRONMENT ID", "PATH", "VERSION", "REQUIRES"},
+	titles: []string{"ID", "KIND", "SCOPE ID", "ENVIRONMENT ID", "INSTANCE ID", "PATH", "VERSION", "SETTINGS"},
 	row: func(item client.Policy) []string {
 		return []string{
 			item.ID.String(), string(item.Kind), item.ScopeID.String(), optional(item.EnvironmentID),
-			optional(item.Path), number(item.Version), summarise(item.Settings),
+			optional(item.InstanceID), optional(item.Path), number(item.Version), summarise(item.Settings),
 		}
 	},
 	name: func(item client.Policy) string { return item.ID.String() },
 }
 
 var policyVersions = view[client.PolicyVersion]{
-	titles: []string{"VERSION", "AT", "AUTHOR", "DELETED", "REQUIRES"},
+	titles: []string{"VERSION", "AT", "AUTHOR", "DELETED", "SETTINGS"},
 	row: func(item client.PolicyVersion) []string {
 		return []string{
 			number(item.Version), moment(item.CreatedAt), item.Author.Name, strconv.FormatBool(item.Deleted),
@@ -35,7 +35,7 @@ var policyVersions = view[client.PolicyVersion]{
 }
 
 var policySources = view[client.EffectivePolicy]{
-	titles: []string{"APPLIES", "REPLACED"},
+	titles: []string{"APPLIES", "REPLACED", "COMBINED"},
 	row: func(item client.EffectivePolicy) []string {
 		var applied, replaced []string
 
@@ -51,7 +51,15 @@ var policySources = view[client.EffectivePolicy]{
 			}
 		}
 
-		return []string{strings.Join(applied, "; "), strings.Join(replaced, "; ")}
+		combined := ""
+
+		if item.Loop != nil {
+			combined = summariseLoop(*item.Loop)
+		} else if item.Detection != nil {
+			combined = summariseDetection(*item.Detection)
+		}
+
+		return []string{strings.Join(applied, "; "), strings.Join(replaced, "; "), combined}
 	},
 	name: func(item client.EffectivePolicy) string {
 		var applied []string
@@ -67,6 +75,22 @@ var policySources = view[client.EffectivePolicy]{
 }
 
 func summarise(settings client.PolicySettings) string {
+	if settings.Loop != nil || settings.Detection != nil {
+		var text string
+
+		if settings.Loop != nil {
+			text = summariseLoop(*settings.Loop)
+		} else {
+			text = summariseDetection(*settings.Detection)
+		}
+
+		if settings.Mandatory {
+			text += ", mandatory"
+		}
+
+		return text
+	}
+
 	parts := []string{number(settings.Approvals) + " approvals"}
 
 	if settings.Mandatory {
@@ -95,6 +119,10 @@ type demand struct {
 	approvals int
 
 	mandatory, authors, publisher bool
+
+	loop reaction
+
+	detection recognition
 }
 
 func (choice *demand) bind(cmd *cobra.Command) {
@@ -107,6 +135,9 @@ func (choice *demand) bind(cmd *cobra.Command) {
 	flags.StringSliceVar(
 		&choice.reviewers, "reviewer", nil, "count only approvals from this member, repeatable, empty for anyone",
 	)
+
+	choice.loop.bind(cmd)
+	choice.detection.bind(cmd)
 }
 
 // amend replaces the settings whose flags were given.
@@ -131,6 +162,35 @@ func (cli *console) amend(
 
 	if publisher := changed(cmd, "separate-publisher", &choice.publisher); publisher != nil {
 		settings.SeparatePublisher = *publisher
+	}
+
+	live := client.LoopSettings{}
+
+	if settings.Loop != nil {
+		live = *settings.Loop
+	}
+
+	if err := choice.loop.amend(cli, cmd, &live); err != nil {
+		return err
+	}
+
+	// Settings of the wrong kind are sent as they are, so that the server names the mistake.
+	if settings.Loop != nil || live != (client.LoopSettings{}) {
+		settings.Loop = &live
+	}
+
+	detected := client.DetectionSettings{}
+
+	if settings.Detection != nil {
+		detected = *settings.Detection
+	}
+
+	if err := choice.detection.amend(cli, cmd, &detected); err != nil {
+		return err
+	}
+
+	if settings.Detection != nil || detected != (client.DetectionSettings{}) {
+		settings.Detection = &detected
 	}
 
 	if !cmd.Flags().Changed("reviewer") {
@@ -176,7 +236,7 @@ func (cli *console) policies() *cobra.Command {
 			return api.DeletePolicy(ctx, space, found)
 		})
 
-	return group("policy", "Manage approval policies.",
+	return group("policy", "Manage policies for approval, live changes, and detection of credentials.",
 		list, get, versions, cli.policyCreate(), cli.policyUpdate(), remove, cli.policyExplain())
 }
 
@@ -191,6 +251,17 @@ func (cli *console) located(ctx context.Context, reference string) (*client.Clie
 	api, space, err := cli.scoped(ctx)
 
 	return api, space, found, err
+}
+
+// chosen reads an optional ID.
+func chosen(reference string) (*uuid.UUID, error) {
+	if reference == "" {
+		return nil, nil
+	}
+
+	found, err := identifier(reference)
+
+	return &found, err
 }
 
 func (cli *console) policyReads() (*cobra.Command, *cobra.Command, *cobra.Command) {
@@ -221,7 +292,7 @@ func (cli *console) policyReads() (*cobra.Command, *cobra.Command, *cobra.Comman
 	})
 
 	list.Flags().StringVar(&scope, "scope", "", "only policies held at exactly this scope")
-	list.Flags().StringVar(&kind, "kind", "", "publication, deployment, or administration")
+	list.Flags().StringVar(&kind, "kind", "", kindText)
 
 	get := shown(cli, "get <policy-id>", "Show a policy.", 1, policies,
 		func(ctx context.Context, arguments []string) (*http.Response, error) {
@@ -253,11 +324,11 @@ func (cli *console) policyReads() (*cobra.Command, *cobra.Command, *cobra.Comman
 }
 
 func (cli *console) policyCreate() *cobra.Command {
-	var kind, scope, env, path string
+	var kind, scope, env, instance, path string
 	var choice demand
 	var cmd *cobra.Command
 
-	cmd = shown(cli, "create", "Require approval for a kind of change.", 0, policies,
+	cmd = shown(cli, "create", "Require approval for a kind of change, or set a rule for live changes or credentials.", 0, policies,
 		func(ctx context.Context, _ []string) (*http.Response, error) {
 			if kind == "" || scope == "" {
 				return nil, usage("--kind and --scope are required.")
@@ -275,12 +346,27 @@ func (cli *console) policyCreate() *cobra.Command {
 				return nil, err
 			}
 
+			target, err := chosen(instance)
+
+			if err != nil {
+				return nil, err
+			}
+
 			body := client.PolicyCreate{
 				Kind:          client.PolicyKind(kind),
 				ScopeID:       *holder,
 				EnvironmentID: stage,
+				InstanceID:    target,
 				Path:          changed(cmd, "path", &path),
 				Settings:      client.PolicySettings{Approvals: choice.approvals, SeparateAuthors: choice.authors},
+			}
+
+			if body.Kind == client.PolicyLoop {
+				body.Settings = client.PolicySettings{Loop: &client.LoopSettings{}}
+			}
+
+			if body.Kind == client.PolicyDetection {
+				body.Settings = client.PolicySettings{Detection: &client.DetectionSettings{}}
 			}
 
 			if err := cli.amend(ctx, cmd, space, &body.Settings, &choice); err != nil {
@@ -290,14 +376,16 @@ func (cli *console) policyCreate() *cobra.Command {
 			return api.CreatePolicy(ctx, space, body)
 		})
 
-	cmd.Flags().StringVar(&kind, "kind", "", "publication, deployment, or administration")
+	cmd.Flags().StringVar(&kind, "kind", "", kindText)
 	cmd.Flags().StringVar(&scope, "scope", "", "scope the policy covers, \".\" for the whole workspace")
 	cmd.Flags().StringVar(&env, "env", "", "limit the policy to one environment")
-	cmd.Flags().StringVar(&path, "path", "", "limit a publication policy to matching paths, such as plugins/**")
+	cmd.Flags().StringVar(&instance, "instance", "", "limit a loop policy to one instance of the application, by ID")
+	cmd.Flags().StringVar(&path, "path", "", "limit a publication or loop policy to matching paths, such as plugins/**")
 
 	choice.bind(cmd)
 
-	cmd.Example = "  runtime policy create --kind publication --scope bukkit --env production --approvals 2"
+	cmd.Example = "  runtime policy create --kind publication --scope bukkit --env production --approvals 2\n" +
+		"  runtime policy create --kind loop --scope bukkit --mode proposal --drift restore --path 'plugins/**'"
 
 	return cmd
 }
@@ -335,7 +423,7 @@ func (cli *console) policyUpdate() *cobra.Command {
 }
 
 func (cli *console) policyExplain() *cobra.Command {
-	var kind, env, path string
+	var kind, env, instance, path string
 	var cmd *cobra.Command
 
 	cmd = shown(cli, "explain <scope>", "Show which policies apply to a place, and why.", 1, policySources,
@@ -356,13 +444,21 @@ func (cli *console) policyExplain() *cobra.Command {
 				return nil, usage("Name a scope, or \".\" for the workspace root.")
 			}
 
+			target, err := chosen(instance)
+
+			if err != nil {
+				return nil, err
+			}
+
 			return api.GetEffectivePolicy(ctx, space, &client.GetEffectivePolicyParams{
-				Kind: client.PolicyKind(kind), ScopeID: *scope, EnvironmentID: stage, Path: changed(cmd, "path", &path),
+				Kind: client.PolicyKind(kind), ScopeID: *scope, EnvironmentID: stage, InstanceID: target,
+				Path: changed(cmd, "path", &path),
 			})
 		})
 
-	cmd.Flags().StringVar(&kind, "kind", "publication", "publication, deployment, or administration")
+	cmd.Flags().StringVar(&kind, "kind", "publication", kindText)
 	cmd.Flags().StringVar(&env, "env", "", "environment (default a change that covers every environment)")
+	cmd.Flags().StringVar(&instance, "instance", "", "instance ID, for loop policies")
 	cmd.Flags().StringVar(&path, "path", "", "file path, variable name, or workload")
 
 	return cmd

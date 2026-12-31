@@ -128,7 +128,8 @@ history or changing permissions unexpectedly.
 - [x] Encrypted secrets with immutable versions and audited reveal
 - [x] Secret rotation that identifies affected applications and creates their releases
 - [x] Master key rotation without downtime
-- [ ] Shared detection of credentials, with inherited rules, mappings, and exceptions
+- [ ] **Partial:** Shared detection of credentials, with inherited rules, mappings, and exceptions. The inherited rules
+  can be managed through the API and CLI, but the shared detector does not exist yet
 - [ ] Credentials caught in files, patches, variables, imports, and uploads before they are stored
 - [ ] Conversion of variables into secrets and back, one at a time and in bulk
 - [ ] External secret stores
@@ -274,11 +275,11 @@ placed using only public interfaces.
 
 ## 13. Loop and discovery
 
-- [ ] Direct, proposal, observe, authoritative, and disabled policies with separate drift actions
+- [ ] **Partial:** Direct, proposal, observe, authoritative, and disabled policies with separate drift actions. The
+  policies, their combination, and their management through the API and CLI work. The dashboard lists them but cannot
+  create or edit them, and nothing acts on them yet
 - [ ] Baselines and change detection on the agent
-- [ ] **Partial:** Inbound application of published configuration without a restart. Revisions are released and deployed
-  while the application keeps running, on the Docker provider and on panels. It has no effect until `loop` policies can
-  set `apply` to `live`
+- [x] Inbound application of published configuration without a restart
 - [ ] Live edits returned as scoped patches with provenance
 - [ ] Protected substitutions restored before publication
 - [ ] Ownership when several instances edit one resource

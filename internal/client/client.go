@@ -572,6 +572,42 @@ func (e DestinationStorageLockMode) Valid() bool {
 	}
 }
 
+// Defines values for DetectionIntake.
+const (
+	IntakeProtect DetectionIntake = "protect"
+	IntakeWarn    DetectionIntake = "warn"
+)
+
+// Valid indicates whether the value is a known member of the DetectionIntake enum.
+func (e DetectionIntake) Valid() bool {
+	switch e {
+	case IntakeProtect:
+		return true
+	case IntakeWarn:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DetectionTreatment.
+const (
+	TreatmentOrdinary DetectionTreatment = "ordinary"
+	TreatmentSecret   DetectionTreatment = "secret"
+)
+
+// Valid indicates whether the value is a known member of the DetectionTreatment enum.
+func (e DetectionTreatment) Valid() bool {
+	switch e {
+	case TreatmentOrdinary:
+		return true
+	case TreatmentSecret:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DiffStatus.
 const (
 	DiffStatusAdded   DiffStatus = "added"
@@ -962,6 +998,168 @@ func (e LiveApplicationState) Valid() bool {
 	}
 }
 
+// Defines values for LoopApply.
+const (
+	ApplyLive   LoopApply = "live"
+	ApplyManual LoopApply = "manual"
+)
+
+// Valid indicates whether the value is a known member of the LoopApply enum.
+func (e LoopApply) Valid() bool {
+	switch e {
+	case ApplyLive:
+		return true
+	case ApplyManual:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LoopCredentials.
+const (
+	CredentialsAdopt   LoopCredentials = "adopt"
+	CredentialsProtect LoopCredentials = "protect"
+)
+
+// Valid indicates whether the value is a known member of the LoopCredentials enum.
+func (e LoopCredentials) Valid() bool {
+	switch e {
+	case CredentialsAdopt:
+		return true
+	case CredentialsProtect:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LoopDestination.
+const (
+	DestinationApplication LoopDestination = "application"
+	DestinationEnvironment LoopDestination = "environment"
+)
+
+// Valid indicates whether the value is a known member of the LoopDestination enum.
+func (e LoopDestination) Valid() bool {
+	switch e {
+	case DestinationApplication:
+		return true
+	case DestinationEnvironment:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LoopDrift.
+const (
+	DriftEscalate LoopDrift = "escalate"
+	DriftRestore  LoopDrift = "restore"
+	DriftTolerate LoopDrift = "tolerate"
+)
+
+// Valid indicates whether the value is a known member of the LoopDrift enum.
+func (e LoopDrift) Valid() bool {
+	switch e {
+	case DriftEscalate:
+		return true
+	case DriftRestore:
+		return true
+	case DriftTolerate:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LoopFollowUp.
+const (
+	FollowEscalate LoopFollowUp = "escalate"
+	FollowRestore  LoopFollowUp = "restore"
+)
+
+// Valid indicates whether the value is a known member of the LoopFollowUp enum.
+func (e LoopFollowUp) Valid() bool {
+	switch e {
+	case FollowEscalate:
+		return true
+	case FollowRestore:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LoopMode.
+const (
+	LoopAuthoritative LoopMode = "authoritative"
+	LoopDirect        LoopMode = "direct"
+	LoopDisabled      LoopMode = "disabled"
+	LoopObserve       LoopMode = "observe"
+	LoopProposal      LoopMode = "proposal"
+)
+
+// Valid indicates whether the value is a known member of the LoopMode enum.
+func (e LoopMode) Valid() bool {
+	switch e {
+	case LoopAuthoritative:
+		return true
+	case LoopDirect:
+		return true
+	case LoopDisabled:
+		return true
+	case LoopObserve:
+		return true
+	case LoopProposal:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LoopRepresentation.
+const (
+	RepresentationFile  LoopRepresentation = "file"
+	RepresentationPatch LoopRepresentation = "patch"
+)
+
+// Valid indicates whether the value is a known member of the LoopRepresentation enum.
+func (e LoopRepresentation) Valid() bool {
+	switch e {
+	case RepresentationFile:
+		return true
+	case RepresentationPatch:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LoopResponse.
+const (
+	NoncomplianceContinue   LoopResponse = "continue"
+	NoncomplianceEscalate   LoopResponse = "escalate"
+	NoncomplianceQuarantine LoopResponse = "quarantine"
+	NoncomplianceShutdown   LoopResponse = "shutdown"
+)
+
+// Valid indicates whether the value is a known member of the LoopResponse enum.
+func (e LoopResponse) Valid() bool {
+	switch e {
+	case NoncomplianceContinue:
+		return true
+	case NoncomplianceEscalate:
+		return true
+	case NoncomplianceQuarantine:
+		return true
+	case NoncomplianceShutdown:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for MasterKeyState.
 const (
 	Abandoned MasterKeyState = "abandoned"
@@ -1197,6 +1395,8 @@ func (e Permission) Valid() bool {
 const (
 	PolicyAdministration PolicyKind = "administration"
 	PolicyDeployment     PolicyKind = "deployment"
+	PolicyDetection      PolicyKind = "detection"
+	PolicyLoop           PolicyKind = "loop"
 	PolicyPublication    PolicyKind = "publication"
 )
 
@@ -1207,6 +1407,10 @@ func (e PolicyKind) Valid() bool {
 		return true
 	case PolicyDeployment:
 		return true
+	case PolicyDetection:
+		return true
+	case PolicyLoop:
+		return true
 	case PolicyPublication:
 		return true
 	default:
@@ -1216,6 +1420,7 @@ func (e PolicyKind) Valid() bool {
 
 // Defines values for PolicyReason.
 const (
+	ReasonAdded        PolicyReason = "added"
 	ReasonMandatory    PolicyReason = "mandatory"
 	ReasonMostSpecific PolicyReason = "most_specific"
 	ReasonReplaced     PolicyReason = "replaced"
@@ -1224,6 +1429,8 @@ const (
 // Valid indicates whether the value is a known member of the PolicyReason enum.
 func (e PolicyReason) Valid() bool {
 	switch e {
+	case ReasonAdded:
+		return true
 	case ReasonMandatory:
 		return true
 	case ReasonMostSpecific:
@@ -2990,6 +3197,35 @@ type DestinationUpdate struct {
 	Name       *string `json:"name,omitempty"`
 }
 
+// DetectionIntake `protect` refuses content with a credential until somebody decides about it. `warn` only lists what was found. The most specific policy that sets it decides, `protect` of a mandatory one cannot be weakened, and the default is `protect`.
+type DetectionIntake string
+
+// DetectionRule defines model for DetectionRule.
+type DetectionRule struct {
+	// Key The fields from the root of the document. `*` matches one field and `**` any number of them. Omit it for the whole file.
+	Key *[]string `json:"key,omitempty"`
+
+	// Pattern The files it applies to. `*` matches within one segment and `**` matches any number of segments.
+	Pattern string `json:"pattern"`
+	Reason  string `json:"reason"`
+
+	// Treatment `secret` always is a credential. `ordinary` never is one, and needs `secret.reveal` as well as `policy.manage`.
+	Treatment DetectionTreatment `json:"treatment"`
+
+	// Variable The variable that a `secret` rule uses for the value.
+	Variable *string `json:"variable,omitempty"`
+}
+
+// DetectionSettings Rules about what is a credential. Those of all policies that apply to a place add up, from the workspace down, and the last one that matches decides. `secret` rules of a mandatory policy come after all others.
+type DetectionSettings struct {
+	// Intake `protect` refuses content with a credential until somebody decides about it. `warn` only lists what was found. The most specific policy that sets it decides, `protect` of a mandatory one cannot be weakened, and the default is `protect`.
+	Intake *DetectionIntake `json:"intake,omitempty"`
+	Rules  *[]DetectionRule `json:"rules,omitempty"`
+}
+
+// DetectionTreatment `secret` always is a credential. `ordinary` never is one, and needs `secret.reveal` as well as `policy.manage`.
+type DetectionTreatment string
+
 // Diff defines model for Diff.
 type Diff struct {
 	// AfterWorkload A partial workload combined with inherited layers by JSON Merge Patch. A null property removes the inherited value. The property `template`, an object with an `id` and a `version`, pins the template version that lies beneath every layer.
@@ -3130,8 +3366,13 @@ type EffectiveFile struct {
 	Template   bool         `json:"template"`
 }
 
-// EffectivePolicy Every policy that applies must be met. No approval is needed when none applies.
+// EffectivePolicy Every policy that applies must be met. No approval is needed when none applies. For the kind `loop`, the most specific policy decides, with the settings that a mandatory one fixes already in place in `loop`. It is absent when no loop policy covers the place. For the kind `detection`, `detection` holds the rules of all policies in order. Without an environment, both leave out what only one environment has.
 type EffectivePolicy struct {
+	// Detection Rules about what is a credential. Those of all policies that apply to a place add up, from the workspace down, and the last one that matches decides. `secret` rules of a mandatory policy come after all others.
+	Detection *DetectionSettings `json:"detection,omitempty"`
+
+	// Loop How Loop handles live changes. A request may leave out any property to get its default. Responses hold every property, except `toleranceMinutes` without a limit and `discovery` without rules. `loss`, `freshnessHours`, and `noncompliance` concern a whole instance, so they come from the most specific policy without a path wherever there is one.
+	Loop    *LoopSettings  `json:"loop,omitempty"`
 	Sources []PolicySource `json:"sources"`
 }
 
@@ -4166,6 +4407,125 @@ type LiveApplicationState string
 // LivePath A path below the instance's live directory, with forward slashes.
 type LivePath = string
 
+// LoopApply defines model for LoopApply.
+type LoopApply string
+
+// LoopChurn Slows a path down once `changes` of its changes were published within `windowMinutes`. Only its latest content is then published, once every `quietMinutes`.
+type LoopChurn struct {
+	Changes       int `json:"changes"`
+	QuietMinutes  int `json:"quietMinutes"`
+	WindowMinutes int `json:"windowMinutes"`
+}
+
+// LoopCredentials `protect` withholds credentials. `adopt` turns them into secrets without a person. It needs `secret.write` as well as `policy.manage`, and a policy limited to an environment or an instance.
+type LoopCredentials string
+
+// LoopDestination defines model for LoopDestination.
+type LoopDestination string
+
+// LoopDiscovery Lists files that no release owns. The rules of all policies that apply to a place add up, from the workspace down to the instance, and the last one that matches a file decides it. Exclusions of a mandatory policy come after all others. A policy limited to a path cannot have any.
+type LoopDiscovery struct {
+	Rules []LoopDiscoveryRule `json:"rules"`
+}
+
+// LoopDiscoveryRule defines model for LoopDiscoveryRule.
+type LoopDiscoveryRule struct {
+	// Adopt Import new matching files without a person. Needs a policy limited to an environment or an instance.
+	Adopt *bool `json:"adopt,omitempty"`
+
+	// Content Also collect the text of eligible files.
+	Content *bool `json:"content,omitempty"`
+
+	// Exclude Leave matching files out.
+	Exclude *bool  `json:"exclude,omitempty"`
+	Pattern string `json:"pattern"`
+}
+
+// LoopDrift What happens to the running file until the change is approved. `tolerate` leaves it, `restore` backs it up and replaces it with the published content, and `escalate` leaves it and raises an attention event.
+type LoopDrift string
+
+// LoopFollowUp defines model for LoopFollowUp.
+type LoopFollowUp string
+
+// LoopLoss Suspends publication once both this many and this share of the managed files of an instance are missing.
+type LoopLoss struct {
+	Files   int `json:"files"`
+	Percent int `json:"percent"`
+}
+
+// LoopMode What happens to the record of a live change. `direct` publishes it, unless a publication policy asks for approval. `proposal` always opens a proposal. `observe` records it. `authoritative` records it and restores the published content. `disabled` detects nothing.
+type LoopMode string
+
+// LoopNoncompliance defines model for LoopNoncompliance.
+type LoopNoncompliance struct {
+	Action LoopResponse `json:"action"`
+
+	// AfterMinutes The grace period. Every action except `continue` needs one.
+	AfterMinutes *int `json:"afterMinutes,omitempty"`
+}
+
+// LoopRepresentation `patch` records the changed keys in formats with semantic patches. `file` replaces whole files in every format.
+type LoopRepresentation string
+
+// LoopResponse defines model for LoopResponse.
+type LoopResponse string
+
+// LoopSettings How Loop handles live changes. A request may leave out any property to get its default. Responses hold every property, except `toleranceMinutes` without a limit and `discovery` without rules. `loss`, `freshnessHours`, and `noncompliance` concern a whole instance, so they come from the most specific policy without a path wherever there is one.
+type LoopSettings struct {
+	Apply *LoopApply `json:"apply,omitempty"`
+
+	// Assets Upload changed binaries of managed assets and treat them like other changes.
+	Assets *bool `json:"assets,omitempty"`
+
+	// Churn Slows a path down once `changes` of its changes were published within `windowMinutes`. Only its latest content is then published, once every `quietMinutes`.
+	Churn *LoopChurn `json:"churn,omitempty"`
+
+	// Credentials `protect` withholds credentials. `adopt` turns them into secrets without a person. It needs `secret.write` as well as `policy.manage`, and a policy limited to an environment or an instance.
+	Credentials *LoopCredentials `json:"credentials,omitempty"`
+	Destination *LoopDestination `json:"destination,omitempty"`
+
+	// Discovery Lists files that no release owns. The rules of all policies that apply to a place add up, from the workspace down to the instance, and the last one that matches a file decides it. Exclusions of a mandatory policy come after all others. A policy limited to a path cannot have any.
+	Discovery *LoopDiscovery `json:"discovery,omitempty"`
+
+	// Drift What happens to the running file until the change is approved. `tolerate` leaves it, `restore` backs it up and replaces it with the published content, and `escalate` leaves it and raises an attention event.
+	Drift    *LoopDrift    `json:"drift,omitempty"`
+	FollowUp *LoopFollowUp `json:"followUp,omitempty"`
+
+	// FreshnessHours How long an agent may use the policy without confirmation.
+	FreshnessHours *int `json:"freshnessHours,omitempty"`
+
+	// Loss Suspends publication once both this many and this share of the managed files of an instance are missing.
+	Loss *LoopLoss `json:"loss,omitempty"`
+
+	// Mode What happens to the record of a live change. `direct` publishes it, unless a publication policy asks for approval. `proposal` always opens a proposal. `observe` records it. `authoritative` records it and restores the published content. `disabled` detects nothing.
+	Mode          *LoopMode          `json:"mode,omitempty"`
+	Noncompliance *LoopNoncompliance `json:"noncompliance,omitempty"`
+
+	// Representation `patch` records the changed keys in formats with semantic patches. `file` replaces whole files in every format.
+	Representation *LoopRepresentation `json:"representation,omitempty"`
+
+	// SettleSeconds How long a file must stay the same before its content is used.
+	SettleSeconds *int `json:"settleSeconds,omitempty"`
+
+	// ToleranceMinutes How long a tolerated change may stay. Needs `followUp`. Omit it for no limit.
+	ToleranceMinutes *int `json:"toleranceMinutes,omitempty"`
+
+	// Volatile Keys that never count as a change.
+	Volatile *[]LoopVolatile `json:"volatile,omitempty"`
+}
+
+// LoopVolatile defines model for LoopVolatile.
+type LoopVolatile struct {
+	// Key The fields from the root of the document. A field called `*` matches any.
+	Key []string `json:"key"`
+
+	// Path The files it applies to, as a pattern like that of the policy.
+	Path string `json:"path"`
+
+	// Reason Why the key changes by itself.
+	Reason string `json:"reason"`
+}
+
 // ManagedFlag Allow a change to files that the active release owns. See `FileChange`.
 type ManagedFlag = bool
 
@@ -4382,14 +4742,17 @@ type Policy struct {
 	CreatedAt     time.Time           `json:"createdAt"`
 	EnvironmentID *openapi_types.UUID `json:"environmentId,omitempty"`
 	ID            openapi_types.UUID  `json:"id"`
+	InstanceID    *openapi_types.UUID `json:"instanceId,omitempty"`
 
-	// Kind `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, scope moves, and audit settings.
-	Kind      PolicyKind         `json:"kind"`
-	Path      *string            `json:"path,omitempty"`
-	ScopeID   openapi_types.UUID `json:"scopeId"`
-	Settings  PolicySettings     `json:"settings"`
-	UpdatedAt time.Time          `json:"updatedAt"`
-	Version   int                `json:"version"`
+	// Kind `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, scope moves, and audit settings. `loop` decides how live changes to managed files are handled. `detection` adds to the built-in recognition of credentials.
+	Kind    PolicyKind         `json:"kind"`
+	Path    *string            `json:"path,omitempty"`
+	ScopeID openapi_types.UUID `json:"scopeId"`
+
+	// Settings A `loop` policy needs `loop` and a `detection` policy needs `detection`. Neither asks for approvals or has reviewers or separation of duties. Every other kind leaves both out.
+	Settings  PolicySettings `json:"settings"`
+	UpdatedAt time.Time      `json:"updatedAt"`
+	Version   int            `json:"version"`
 }
 
 // PolicyCreate defines model for PolicyCreate.
@@ -4397,16 +4760,21 @@ type PolicyCreate struct {
 	// EnvironmentID Omit to cover every environment.
 	EnvironmentID *openapi_types.UUID `json:"environmentId,omitempty"`
 
-	// Kind `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, scope moves, and audit settings.
+	// InstanceID Limits a loop policy to one instance of the application that `scopeId` names. The policy then covers the environment of the instance.
+	InstanceID *openapi_types.UUID `json:"instanceId,omitempty"`
+
+	// Kind `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, scope moves, and audit settings. `loop` decides how live changes to managed files are handled. `detection` adds to the built-in recognition of credentials.
 	Kind PolicyKind `json:"kind"`
 
-	// Path Limits a publication policy to matching file paths, variable names, or `workload`. `*` matches within one segment and `**` matches any number of segments.
-	Path     *string            `json:"path,omitempty"`
-	ScopeID  openapi_types.UUID `json:"scopeId"`
-	Settings PolicySettings     `json:"settings"`
+	// Path Limits a publication policy to matching file paths, variable names, or `workload`, and a loop policy to matching file paths. `*` matches within one segment and `**` matches any number of segments.
+	Path    *string            `json:"path,omitempty"`
+	ScopeID openapi_types.UUID `json:"scopeId"`
+
+	// Settings A `loop` policy needs `loop` and a `detection` policy needs `detection`. Neither asks for approvals or has reviewers or separation of duties. Every other kind leaves both out.
+	Settings PolicySettings `json:"settings"`
 }
 
-// PolicyKind `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, scope moves, and audit settings.
+// PolicyKind `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, scope moves, and audit settings. `loop` decides how live changes to managed files are handled. `detection` adds to the built-in recognition of credentials.
 type PolicyKind string
 
 // PolicyPage defines model for PolicyPage.
@@ -4415,13 +4783,19 @@ type PolicyPage struct {
 	NextCursor *string  `json:"nextCursor,omitempty"`
 }
 
-// PolicyReason A `most_specific` or `mandatory` policy applies. A `replaced` one gives way to a more specific policy.
+// PolicyReason A `most_specific` or `mandatory` policy applies. A `replaced` one gives way to a more specific policy, although discovery rules of a `loop` policy still count. An `added` one contributes its `detection` rules.
 type PolicyReason string
 
-// PolicySettings defines model for PolicySettings.
+// PolicySettings A `loop` policy needs `loop` and a `detection` policy needs `detection`. Neither asks for approvals or has reviewers or separation of duties. Every other kind leaves both out.
 type PolicySettings struct {
 	// Approvals How many different people must approve.
 	Approvals int `json:"approvals"`
+
+	// Detection Rules about what is a credential. Those of all policies that apply to a place add up, from the workspace down, and the last one that matches decides. `secret` rules of a mandatory policy come after all others.
+	Detection *DetectionSettings `json:"detection,omitempty"`
+
+	// Loop How Loop handles live changes. A request may leave out any property to get its default. Responses hold every property, except `toleranceMinutes` without a limit and `discovery` without rules. `loss`, `freshnessHours`, and `noncompliance` concern a whole instance, so they come from the most specific policy without a path wherever there is one.
+	Loop *LoopSettings `json:"loop,omitempty"`
 
 	// Mandatory Keep these requirements for every more specific place as well.
 	Mandatory bool `json:"mandatory"`
@@ -4441,12 +4815,13 @@ type PolicySource struct {
 	Applies bool   `json:"applies"`
 	Policy  Policy `json:"policy"`
 
-	// Reason A `most_specific` or `mandatory` policy applies. A `replaced` one gives way to a more specific policy.
+	// Reason A `most_specific` or `mandatory` policy applies. A `replaced` one gives way to a more specific policy, although discovery rules of a `loop` policy still count. An `added` one contributes its `detection` rules.
 	Reason PolicyReason `json:"reason"`
 }
 
 // PolicyUpdate defines model for PolicyUpdate.
 type PolicyUpdate struct {
+	// Settings A `loop` policy needs `loop` and a `detection` policy needs `detection`. Neither asks for approvals or has reviewers or separation of duties. Every other kind leaves both out.
 	Settings PolicySettings `json:"settings"`
 
 	// Version The version being replaced.
@@ -4460,7 +4835,9 @@ type PolicyVersion struct {
 	CreatedAt time.Time `json:"createdAt"`
 
 	// Deleted The policy ended with this version.
-	Deleted  bool           `json:"deleted"`
+	Deleted bool `json:"deleted"`
+
+	// Settings A `loop` policy needs `loop` and a `detection` policy needs `detection`. Neither asks for approvals or has reviewers or separation of duties. Every other kind leaves both out.
 	Settings PolicySettings `json:"settings"`
 	Version  int            `json:"version"`
 }
@@ -4763,7 +5140,7 @@ type Requirement struct {
 	Approvals     int                 `json:"approvals"`
 	EnvironmentID *openapi_types.UUID `json:"environmentId,omitempty"`
 
-	// Kind `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, scope moves, and audit settings.
+	// Kind `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, scope moves, and audit settings. `loop` decides how live changes to managed files are handled. `detection` adds to the built-in recognition of credentials.
 	Kind      PolicyKind `json:"kind"`
 	Mandatory bool       `json:"mandatory"`
 	Met       bool       `json:"met"`
@@ -6481,7 +6858,10 @@ type GetEffectivePolicyParams struct {
 	// EnvironmentID Omit for a change that covers every environment.
 	EnvironmentID *openapi_types.UUID `form:"environmentId,omitempty" json:"environmentId,omitempty"`
 
-	// Path A file path, a variable name, or `workload`. Only publication policies use it.
+	// InstanceID An instance of the application that `scopeId` names. Only loop policies use it. It implies the environment.
+	InstanceID *openapi_types.UUID `form:"instanceId,omitempty" json:"instanceId,omitempty"`
+
+	// Path A file path, a variable name, or `workload`. Only publication and loop policies use it.
 	Path *string `form:"path,omitempty" json:"path,omitempty"`
 }
 
@@ -9014,18 +9394,18 @@ type ClientInterface interface {
 	// Corresponds with GET /workspaces/{workspaceId}/policies (the `ListPolicies` operationId).
 	ListPolicies(ctx context.Context, workspaceID WorkspaceID, params *ListPoliciesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// CreatePolicyWithBody Require approvals for one kind of change.
+	// CreatePolicyWithBody Require approvals for one kind of change, or decide how Loop handles live changes.
 	//
-	// Fails with `mandatory_policy` when it asks for less than a mandatory policy that covers the same place, and with `approval_required` when an administration policy covers it. Submit the change as a proposal instead.
+	// Fails with `mandatory_policy` when it asks for less than a mandatory policy that covers the same place, and with `approval_required` when an administration policy covers it. Submit the change as a proposal instead. A `loop` policy with the mode `direct` also needs `config.publish` for its place.
 	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with POST /workspaces/{workspaceId}/policies (the `CreatePolicy` operationId).
 	CreatePolicyWithBody(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// CreatePolicy Require approvals for one kind of change.
+	// CreatePolicy Require approvals for one kind of change, or decide how Loop handles live changes.
 	//
-	// Fails with `mandatory_policy` when it asks for less than a mandatory policy that covers the same place, and with `approval_required` when an administration policy covers it. Submit the change as a proposal instead.
+	// Fails with `mandatory_policy` when it asks for less than a mandatory policy that covers the same place, and with `approval_required` when an administration policy covers it. Submit the change as a proposal instead. A `loop` policy with the mode `direct` also needs `config.publish` for its place.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -9044,7 +9424,7 @@ type ClientInterface interface {
 
 	// UpdatePolicyWithBody Replace a policy's settings with a new version.
 	//
-	// Fails with `policy_changed` when the version is not the current one.
+	// Fails with `policy_changed` when the version is not the current one. Changing a `loop` policy whose mode is or becomes `direct` also needs `config.publish` for its place.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -9053,7 +9433,7 @@ type ClientInterface interface {
 
 	// UpdatePolicy Replace a policy's settings with a new version.
 	//
-	// Fails with `policy_changed` when the version is not the current one.
+	// Fails with `policy_changed` when the version is not the current one. Changing a `loop` policy whose mode is or becomes `direct` also needs `config.publish` for its place.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -13798,9 +14178,9 @@ func (c *Client) ListPolicies(ctx context.Context, workspaceID WorkspaceID, para
 	return c.Client.Do(req)
 }
 
-// CreatePolicyWithBody Require approvals for one kind of change.
+// CreatePolicyWithBody Require approvals for one kind of change, or decide how Loop handles live changes.
 //
-// Fails with `mandatory_policy` when it asks for less than a mandatory policy that covers the same place, and with `approval_required` when an administration policy covers it. Submit the change as a proposal instead.
+// Fails with `mandatory_policy` when it asks for less than a mandatory policy that covers the same place, and with `approval_required` when an administration policy covers it. Submit the change as a proposal instead. A `loop` policy with the mode `direct` also needs `config.publish` for its place.
 //
 // Takes any type of body and a specified content type.
 //
@@ -13817,9 +14197,9 @@ func (c *Client) CreatePolicyWithBody(ctx context.Context, workspaceID Workspace
 	return c.Client.Do(req)
 }
 
-// CreatePolicy Require approvals for one kind of change.
+// CreatePolicy Require approvals for one kind of change, or decide how Loop handles live changes.
 //
-// Fails with `mandatory_policy` when it asks for less than a mandatory policy that covers the same place, and with `approval_required` when an administration policy covers it. Submit the change as a proposal instead.
+// Fails with `mandatory_policy` when it asks for less than a mandatory policy that covers the same place, and with `approval_required` when an administration policy covers it. Submit the change as a proposal instead. A `loop` policy with the mode `direct` also needs `config.publish` for its place.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -13868,7 +14248,7 @@ func (c *Client) GetPolicy(ctx context.Context, workspaceID WorkspaceID, policyI
 
 // UpdatePolicyWithBody Replace a policy's settings with a new version.
 //
-// Fails with `policy_changed` when the version is not the current one.
+// Fails with `policy_changed` when the version is not the current one. Changing a `loop` policy whose mode is or becomes `direct` also needs `config.publish` for its place.
 //
 // Takes any type of body and a specified content type.
 //
@@ -13887,7 +14267,7 @@ func (c *Client) UpdatePolicyWithBody(ctx context.Context, workspaceID Workspace
 
 // UpdatePolicy Replace a policy's settings with a new version.
 //
-// Fails with `policy_changed` when the version is not the current one.
+// Fails with `policy_changed` when the version is not the current one. Changing a `loop` policy whose mode is or becomes `direct` also needs `config.publish` for its place.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -21959,6 +22339,18 @@ func NewGetEffectivePolicyRequest(server string, workspaceID WorkspaceID, params
 		if params.EnvironmentID != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "environmentId", *params.EnvironmentID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.InstanceID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "instanceId", *params.InstanceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -33010,18 +33402,18 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /workspaces/{workspaceId}/policies (the `ListPolicies` operationId).
 	ListPoliciesWithResponse(ctx context.Context, workspaceID WorkspaceID, params *ListPoliciesParams, reqEditors ...RequestEditorFn) (*ListPoliciesResponse, error)
 
-	// CreatePolicyWithBodyWithResponse Require approvals for one kind of change.
+	// CreatePolicyWithBodyWithResponse Require approvals for one kind of change, or decide how Loop handles live changes.
 	//
-	// Fails with `mandatory_policy` when it asks for less than a mandatory policy that covers the same place, and with `approval_required` when an administration policy covers it. Submit the change as a proposal instead.
+	// Fails with `mandatory_policy` when it asks for less than a mandatory policy that covers the same place, and with `approval_required` when an administration policy covers it. Submit the change as a proposal instead. A `loop` policy with the mode `direct` also needs `config.publish` for its place.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /workspaces/{workspaceId}/policies (the `CreatePolicy` operationId).
 	CreatePolicyWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreatePolicyResponse, error)
 
-	// CreatePolicyWithResponse Require approvals for one kind of change.
+	// CreatePolicyWithResponse Require approvals for one kind of change, or decide how Loop handles live changes.
 	//
-	// Fails with `mandatory_policy` when it asks for less than a mandatory policy that covers the same place, and with `approval_required` when an administration policy covers it. Submit the change as a proposal instead.
+	// Fails with `mandatory_policy` when it asks for less than a mandatory policy that covers the same place, and with `approval_required` when an administration policy covers it. Submit the change as a proposal instead. A `loop` policy with the mode `direct` also needs `config.publish` for its place.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -33044,7 +33436,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdatePolicyWithBodyWithResponse Replace a policy's settings with a new version.
 	//
-	// Fails with `policy_changed` when the version is not the current one.
+	// Fails with `policy_changed` when the version is not the current one. Changing a `loop` policy whose mode is or becomes `direct` also needs `config.publish` for its place.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -33053,7 +33445,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdatePolicyWithResponse Replace a policy's settings with a new version.
 	//
-	// Fails with `policy_changed` when the version is not the current one.
+	// Fails with `policy_changed` when the version is not the current one. Changing a `loop` policy whose mode is or becomes `direct` also needs `config.publish` for its place.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -49560,9 +49952,9 @@ func (c *ClientWithResponses) ListPoliciesWithResponse(ctx context.Context, work
 	return ParseListPoliciesResponse(rsp)
 }
 
-// CreatePolicyWithBodyWithResponse Require approvals for one kind of change.
+// CreatePolicyWithBodyWithResponse Require approvals for one kind of change, or decide how Loop handles live changes.
 //
-// Fails with `mandatory_policy` when it asks for less than a mandatory policy that covers the same place, and with `approval_required` when an administration policy covers it. Submit the change as a proposal instead.
+// Fails with `mandatory_policy` when it asks for less than a mandatory policy that covers the same place, and with `approval_required` when an administration policy covers it. Submit the change as a proposal instead. A `loop` policy with the mode `direct` also needs `config.publish` for its place.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -49575,9 +49967,9 @@ func (c *ClientWithResponses) CreatePolicyWithBodyWithResponse(ctx context.Conte
 	return ParseCreatePolicyResponse(rsp)
 }
 
-// CreatePolicyWithResponse Require approvals for one kind of change.
+// CreatePolicyWithResponse Require approvals for one kind of change, or decide how Loop handles live changes.
 //
-// Fails with `mandatory_policy` when it asks for less than a mandatory policy that covers the same place, and with `approval_required` when an administration policy covers it. Submit the change as a proposal instead.
+// Fails with `mandatory_policy` when it asks for less than a mandatory policy that covers the same place, and with `approval_required` when an administration policy covers it. Submit the change as a proposal instead. A `loop` policy with the mode `direct` also needs `config.publish` for its place.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -49618,7 +50010,7 @@ func (c *ClientWithResponses) GetPolicyWithResponse(ctx context.Context, workspa
 
 // UpdatePolicyWithBodyWithResponse Replace a policy's settings with a new version.
 //
-// Fails with `policy_changed` when the version is not the current one.
+// Fails with `policy_changed` when the version is not the current one. Changing a `loop` policy whose mode is or becomes `direct` also needs `config.publish` for its place.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -49633,7 +50025,7 @@ func (c *ClientWithResponses) UpdatePolicyWithBodyWithResponse(ctx context.Conte
 
 // UpdatePolicyWithResponse Replace a policy's settings with a new version.
 //
-// Fails with `policy_changed` when the version is not the current one.
+// Fails with `policy_changed` when the version is not the current one. Changing a `loop` policy whose mode is or becomes `direct` also needs `config.publish` for its place.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //

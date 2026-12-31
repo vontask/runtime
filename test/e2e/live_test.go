@@ -3,76 +3,10 @@
 package e2e
 
 import (
-	"context"
 	"encoding/json"
-	"strings"
+	"net/http"
 	"testing"
-
-	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5/pgxpool"
-
-	"github.com/vontask/runtime/internal/control/configuration"
-	"github.com/vontask/runtime/internal/control/database"
-	"github.com/vontask/runtime/internal/control/fleet"
-	"github.com/vontask/runtime/internal/control/governance"
-	"github.com/vontask/runtime/internal/control/releases"
-	"github.com/vontask/runtime/internal/release"
 )
-
-// everywhere applies every file of every application in one workspace, as a loop policy at its root would.
-type everywhere struct{ workspace uuid.UUID }
-
-func (everywhere everywhere) List(context.Context, database.Source) ([]uuid.UUID, error) {
-	return []uuid.UUID{everywhere.workspace}, nil
-}
-
-func (everywhere) Select(
-	_ context.Context, _ database.Source, _ uuid.UUID, places []fleet.Place,
-) (map[fleet.Place]fleet.Selector, error) {
-	selected := map[fleet.Place]fleet.Selector{}
-
-	for _, place := range places {
-		selected[place] = func(string) bool { return true }
-	}
-
-	return selected, nil
-}
-
-// follower is another server's live application on the installation's database. It brings its own answer to where
-// policy asks for it, and leaves everything after that to the installation.
-func (app *journey) follower() (*fleet.Handler, *pgxpool.Pool) {
-	t := app.t
-
-	t.Helper()
-
-	location, err := app.database.ConnectionString(app.ctx, "sslmode=disable")
-
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	pool, err := pgxpool.New(app.ctx, location)
-
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	t.Cleanup(pool.Close)
-
-	load := func(
-		ctx context.Context, source database.Source, workspace uuid.UUID, id uuid.UUID,
-	) (release.Manifest, string, error) {
-		stored, err := releases.LoadManifest(ctx, source, workspace, id)
-
-		return stored.Manifest, stored.Digest, err
-	}
-
-	workspace := uuid.MustParse(strings.TrimPrefix(app.workspace, "/workspaces/"))
-
-	return fleet.NewHandler(pool, fleet.Options{
-		Loader: load, Reader: configuration.ReadBlob, Gate: governance.Gate{}, Subscriptions: everywhere{workspace},
-	}), pool
-}
 
 func (app *journey) process() string {
 	return app.docker(
@@ -93,7 +27,18 @@ func TestLiveApplication(t *testing.T) {
 	app.enrol()
 	app.launch()
 
-	follower, pool := app.follower()
+	status, answer := app.call(http.MethodPost, app.workspace+"/policies", map[string]any{
+		"kind": "loop", "scopeId": app.must("", "workspace", "get").text("rootScopeId"),
+		"settings": map[string]any{
+			"mandatory": false, "approvals": 0, "separateAuthors": false, "separatePublisher": false,
+			"loop": map[string]any{"apply": "live"},
+		},
+	})
+
+	if status != http.StatusCreated {
+		t.Fatalf("creating the policy returned %d: %v", status, answer)
+	}
+
 	before := app.process()
 
 	active := func() string {
@@ -105,7 +50,7 @@ func TestLiveApplication(t *testing.T) {
 	app.must("changed\n", "apply", application, "index.txt", "-f", "-")
 
 	app.wait("the revision to be applied", func() (bool, error) {
-		return active() != first, follower.ApplyRevisions(app.ctx)
+		return active() != first, nil
 	})
 
 	second := active()
@@ -137,17 +82,9 @@ func TestLiveApplication(t *testing.T) {
 	app.must("", "draft", "publish", "Slower")
 
 	app.wait("the revision to be refused", func() (bool, error) {
-		const statement = "SELECT count(*) FROM audits WHERE action = 'target.live_blocked' AND code = 'restart_required'"
+		live := app.must("", "target", "get", application, "--env", environment).object("live")
 
-		if err := follower.ApplyRevisions(app.ctx); err != nil {
-			return false, err
-		}
-
-		var refusals int
-
-		err := pool.QueryRow(app.ctx, statement).Scan(&refusals)
-
-		return refusals > 0, err
+		return live.text("state") == "blocked" && live.text("code") == "restart_required", nil
 	})
 
 	app.expect("changed\n")

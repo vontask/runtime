@@ -19,9 +19,9 @@ import (
 )
 
 const describePolicy = `
-	SELECT p.id, p.kind, p.scope_id, p.environment_id, nullif(p.path, ''), p.version, v.mandatory, v.approvals,
-		v.reviewers, v.separate_authors, v.separate_publisher, v.author_kind, v.author_id, v.author_name, p.created_at,
-		v.created_at
+	SELECT p.id, p.kind, p.scope_id, p.environment_id, p.instance_id, nullif(p.path, ''), p.version, v.mandatory,
+		v.approvals, v.reviewers, v.separate_authors, v.separate_publisher, v.loop, v.detection, v.author_kind,
+		v.author_id, v.author_name, p.created_at, v.created_at
 	FROM policies p JOIN policy_versions v ON v.policy_id = p.id AND v.version = p.version
 	WHERE p.workspace_id = $1 AND p.deleted_at IS NULL`
 
@@ -115,8 +115,8 @@ func (handler *Handler) ListPolicyVersions(
 	const find = "SELECT scope_id, environment_id FROM policies WHERE workspace_id = $1 AND id = $2"
 
 	const list = `
-		SELECT version, mandatory, approvals, reviewers, separate_authors, separate_publisher, deleted, author_kind,
-			author_id, author_name, created_at
+		SELECT version, mandatory, approvals, reviewers, separate_authors, separate_publisher, loop, detection,
+			deleted, author_kind, author_id, author_name, created_at
 		FROM policy_versions WHERE policy_id = $1 AND ($2::integer IS NULL OR version < $2)
 		ORDER BY version DESC LIMIT $3`
 
@@ -183,14 +183,34 @@ func (handler *Handler) GetEffectivePolicy(
 ) {
 	ctx := r.Context()
 
+	asked := policy{scope: params.ScopeID, environment: params.EnvironmentID, instance: params.InstanceID}
+
+	known := true
+
+	if asked.instance != nil {
+		var err error
+
+		if known, err = locateInstance(ctx, handler.pool, workspace, &asked); err != nil {
+			httpapi.Fail(w, r, protectReading(err))
+
+			return
+		}
+	}
+
 	request := access.Request{
 		Workspace:   workspace,
 		Permission:  access.ConfigRead,
-		Scope:       params.ScopeID,
-		Environment: params.EnvironmentID,
+		Scope:       asked.scope,
+		Environment: asked.environment,
 	}
 
-	if err := access.Require(ctx, handler.pool, request); err != nil {
+	err := access.Require(ctx, handler.pool, request)
+
+	if err == nil && !known {
+		err = fault.Missing("instance")
+	}
+
+	if err != nil {
 		httpapi.Fail(w, r, err)
 
 		return
@@ -212,7 +232,7 @@ func (handler *Handler) GetEffectivePolicy(
 
 	sources := []generated.PolicySource{}
 
-	for _, source := range book.explainPlace(params.Kind, params.ScopeID, params.EnvironmentID, name) {
+	for _, source := range book.explainPlace(params.Kind, asked.scope, asked.environment, asked.instance, name) {
 		// An ancestor's policy decides here, so whoever reads this place may read it.
 		policy, err := readPolicy(ctx, handler.pool, workspace, source.policy.id)
 
@@ -227,7 +247,22 @@ func (handler *Handler) GetEffectivePolicy(
 		})
 	}
 
-	httpapi.Respond(w, r, http.StatusOK, generated.EffectivePolicy{Sources: sources})
+	effective := generated.EffectivePolicy{Sources: sources}
+
+	if params.Kind == generated.PolicyLoop {
+		combined := combineLoop(book.coverPlace(params.Kind, asked.scope, asked.environment, asked.instance))
+
+		if rule, found := combined.Match(name); found {
+			effective.Loop = &rule.Settings
+			effective.Loop.Discovery = describeDiscovery(combined.Discovery)
+		}
+	}
+
+	if params.Kind == generated.PolicyDetection {
+		effective.Detection = combineDetection(book.coverPlace(params.Kind, asked.scope, asked.environment, nil))
+	}
+
+	httpapi.Respond(w, r, http.StatusOK, effective)
 }
 
 func (handler *Handler) CreatePolicy(w http.ResponseWriter, r *http.Request, workspace generated.WorkspaceID) {
@@ -319,7 +354,8 @@ func (handler *Handler) addPolicy(
 	body generated.PolicyCreate,
 ) (generated.Policy, error) {
 	const insert = `
-		INSERT INTO policies (id, workspace_id, kind, scope_id, environment_id, path) VALUES ($1, $2, $3, $4, $5, $6)`
+		INSERT INTO policies (id, workspace_id, kind, scope_id, environment_id, instance_id, path)
+		VALUES ($1, $2, $3, $4, $5, $6, $7)`
 
 	if err := lockWorkspace(ctx, tx, workspace); err != nil {
 		return generated.Policy{}, err
@@ -329,24 +365,45 @@ func (handler *Handler) addPolicy(
 		return generated.Policy{}, fault.Missing("scope")
 	}
 
+	created := policy{
+		kind: body.Kind, scope: body.ScopeID, environment: body.EnvironmentID, instance: body.InstanceID, version: 1,
+	}
+
+	var known bool
+	var err error
+
+	if created.instance != nil {
+		if known, err = locateInstance(ctx, tx, workspace, &created); err != nil {
+			return generated.Policy{}, err
+		}
+	}
+
 	request := access.Request{
 		Workspace:   workspace,
 		Permission:  access.PolicyManage,
-		Scope:       body.ScopeID,
-		Environment: body.EnvironmentID,
+		Scope:       created.scope,
+		Environment: created.environment,
 	}
 
 	if err := access.Require(ctx, tx, request); err != nil {
 		return generated.Policy{}, err
 	}
 
-	created := policy{kind: body.Kind, scope: body.ScopeID, environment: body.EnvironmentID, version: 1}
+	if created.instance != nil {
+		if created.kind != generated.PolicyLoop {
+			return generated.Policy{}, fault.Invalid("Only a loop policy can be limited to an instance.")
+		}
+
+		if !known {
+			return generated.Policy{}, fault.Missing("instance")
+		}
+	}
 
 	if body.Path != nil {
 		created.path = *body.Path
 
-		if body.Kind != generated.PolicyPublication {
-			return generated.Policy{}, fault.Invalid("Only a publication policy can be limited to a path.")
+		if created.kind != generated.PolicyPublication && created.kind != generated.PolicyLoop {
+			return generated.Policy{}, fault.Invalid("Only a publication or loop policy can be limited to a path.")
 		}
 
 		if err := checkPattern(created.path); err != nil {
@@ -354,11 +411,17 @@ func (handler *Handler) addPolicy(
 		}
 	}
 
-	var err error
-
-	created.settings, err = checkSettings(ctx, tx, workspace, body.Settings)
+	created.settings, err = checkSettings(ctx, tx, workspace, created.kind, body.Settings)
 
 	if err != nil {
+		return generated.Policy{}, err
+	}
+
+	if err := admitDetection(ctx, tx, workspace, created); err != nil {
+		return generated.Policy{}, err
+	}
+
+	if err := admitLoop(ctx, tx, workspace, created, nil); err != nil {
 		return generated.Policy{}, err
 	}
 
@@ -378,7 +441,10 @@ func (handler *Handler) addPolicy(
 		return generated.Policy{}, fmt.Errorf("create policy ID: %w", err)
 	}
 
-	_, err = tx.Exec(ctx, insert, created.id, workspace, created.kind, created.scope, created.environment, created.path)
+	_, err = tx.Exec(
+		ctx, insert, created.id, workspace, created.kind, created.scope, created.environment, created.instance,
+		created.path,
+	)
 
 	if database.Constraint(err) == "policies_place" {
 		return generated.Policy{}, fault.Conflict("policy_exists", "A policy of this kind already covers this place.")
@@ -415,9 +481,17 @@ func (handler *Handler) changePolicy(
 	changed := restorePolicy(found)
 	before := changed.settings
 
-	changed.settings, err = checkSettings(ctx, tx, workspace, body.Settings)
+	changed.settings, err = checkSettings(ctx, tx, workspace, changed.kind, body.Settings)
 
 	if err != nil {
+		return generated.Policy{}, err
+	}
+
+	if err := admitDetection(ctx, tx, workspace, changed); err != nil {
+		return generated.Policy{}, err
+	}
+
+	if err := admitLoop(ctx, tx, workspace, changed, before.Loop); err != nil {
 		return generated.Policy{}, err
 	}
 
@@ -475,8 +549,8 @@ func finishPolicy(
 ) (generated.Policy, error) {
 	const insert = `
 		INSERT INTO policy_versions (policy_id, version, mandatory, approvals, reviewers, separate_authors,
-			separate_publisher, deleted, author_kind, author_id, author_name)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`
+			separate_publisher, loop, detection, deleted, author_kind, author_id, author_name)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`
 
 	const advance = "UPDATE policies SET version = $2, deleted_at = CASE WHEN $3 THEN now() END WHERE id = $1"
 
@@ -484,7 +558,8 @@ func finishPolicy(
 
 	_, err := tx.Exec(
 		ctx, insert, stored.id, stored.version, settings.Mandatory, settings.Approvals, settings.Reviewers,
-		settings.Authors, settings.Publisher, deleted, author.Kind, author.Identifier(), author.Name,
+		settings.Authors, settings.Publisher, settings.Loop, settings.Detection, deleted, author.Kind,
+		author.Identifier(), author.Name,
 	)
 
 	if err != nil {
@@ -495,6 +570,14 @@ func finishPolicy(
 		return generated.Policy{}, fmt.Errorf("advance policy: %w", err)
 	}
 
+	details := map[string]any{
+		"kind": stored.kind, "path": stored.path, "version": stored.version, "settings": settings,
+	}
+
+	if stored.instance != nil {
+		details["instanceId"] = stored.instance
+	}
+
 	err = audit.Write(ctx, tx, audit.Record{
 		Workspace:   workspace,
 		Action:      action,
@@ -502,9 +585,7 @@ func finishPolicy(
 		Resource:    stored.id,
 		Scope:       stored.scope,
 		Environment: stored.environment,
-		Details: map[string]any{
-			"kind": stored.kind, "path": stored.path, "version": stored.version, "settings": settings,
-		},
+		Details:     details,
 	})
 
 	if err != nil || deleted {
@@ -520,14 +601,21 @@ func (policy policy) describeChange(
 	before *settings,
 	after *settings,
 ) access.Change {
+	content := map[string]any{
+		"kind": policy.kind, "path": policy.path, "version": policy.version, "before": before, "after": after,
+	}
+
+	// Left out elsewhere, so that approvals from before policies had instances still count.
+	if policy.instance != nil {
+		content["instance"] = policy.instance
+	}
+
 	return access.Change{
 		Workspace: workspace,
 		Action:    action,
 		Resource:  policy.id,
 		Places:    []access.Place{{Scope: policy.scope, Environment: policy.environment}},
-		Content: map[string]any{
-			"kind": policy.kind, "path": policy.path, "version": policy.version, "before": before, "after": after,
-		},
+		Content:   content,
 	}
 }
 
@@ -535,6 +623,7 @@ func checkSettings(
 	ctx context.Context,
 	tx pgx.Tx,
 	workspace uuid.UUID,
+	kind generated.PolicyKind,
 	body generated.PolicySettings,
 ) (settings, error) {
 	const count = "SELECT count(*) FROM members WHERE workspace_id = $1 AND user_id = ANY ($2)"
@@ -547,7 +636,47 @@ func checkSettings(
 		Publisher: body.SeparatePublisher,
 	}
 
-	if body.Reviewers == nil || len(*body.Reviewers) == 0 {
+	named := body.Reviewers != nil && len(*body.Reviewers) > 0
+
+	if kind == generated.PolicyLoop || kind == generated.PolicyDetection {
+		if body.Approvals > 0 || body.SeparateAuthors || body.SeparatePublisher || named {
+			return settings{}, fault.Invalid(
+				"This kind of policy asks for no approvals. A publication policy decides what needs them.",
+			)
+		}
+	}
+
+	if kind != generated.PolicyLoop && body.Loop != nil {
+		return settings{}, fault.Invalid("Only a loop policy can have settings in loop.")
+	}
+
+	if kind != generated.PolicyDetection && body.Detection != nil {
+		return settings{}, fault.Invalid("Only a detection policy can have settings in detection.")
+	}
+
+	if kind == generated.PolicyDetection {
+		if body.Detection == nil {
+			return settings{}, fault.Invalid("A detection policy needs its settings in detection.")
+		}
+
+		completed, err := completeDetection(*body.Detection)
+		checked.Detection = &completed
+
+		return checked, err
+	}
+
+	if kind == generated.PolicyLoop {
+		if body.Loop == nil {
+			return settings{}, fault.Invalid("A loop policy needs its settings in loop.")
+		}
+
+		completed, err := completeLoop(*body.Loop)
+		checked.Loop = &completed
+
+		return checked, err
+	}
+
+	if !named {
 		return checked, nil
 	}
 
@@ -587,19 +716,23 @@ func checkFloors(ctx context.Context, tx pgx.Tx, workspace uuid.UUID, changed po
 		return err
 	}
 
-	lineage := book.lineages[changed.scope]
+	var floors []policy
 
-	for _, floor := range book.policies {
-		above := slices.Contains(lineage, floor.scope) && floor.id != changed.id && floor.settings.Mandatory
-
-		if !above || floor.path != "" && floor.path != changed.path {
-			continue
+	for _, floor := range book.coverPlace(changed.kind, changed.scope, changed.environment, changed.instance) {
+		if floor.settings.Mandatory && floor.id != changed.id && (floor.path == "" || floor.path == changed.path) {
+			floors = append(floors, floor)
 		}
+	}
 
-		if floor.environment != nil && (changed.environment == nil || *floor.environment != *changed.environment) {
-			continue
-		}
+	if changed.kind == generated.PolicyLoop {
+		return checkFixed(floors, *changed.settings.Loop)
+	}
 
+	if changed.kind == generated.PolicyDetection {
+		return checkIntake(floors, *changed.settings.Detection)
+	}
+
+	for _, floor := range floors {
 		if changed.settings.Approvals < floor.settings.Approvals || floor.settings.Authors && !changed.settings.Authors ||
 			floor.settings.Publisher && !changed.settings.Publisher {
 			return fault.Conflict(
@@ -672,6 +805,7 @@ func scanPolicy(row pgx.CollectableRow) (generated.Policy, error) {
 		&found.Kind,
 		&found.ScopeID,
 		&found.EnvironmentID,
+		&found.InstanceID,
 		&found.Path,
 		&found.Version,
 		&settings.Mandatory,
@@ -679,6 +813,8 @@ func scanPolicy(row pgx.CollectableRow) (generated.Policy, error) {
 		&reviewers,
 		&settings.SeparateAuthors,
 		&settings.SeparatePublisher,
+		&settings.Loop,
+		&settings.Detection,
 		&author.Kind,
 		&author.ID,
 		&author.Name,
@@ -706,6 +842,8 @@ func scanVersion(row pgx.CollectableRow) (generated.PolicyVersion, error) {
 		&reviewers,
 		&settings.SeparateAuthors,
 		&settings.SeparatePublisher,
+		&settings.Loop,
+		&settings.Detection,
 		&found.Deleted,
 		&author.Kind,
 		&author.ID,
@@ -727,12 +865,15 @@ func restorePolicy(found generated.Policy) policy {
 		kind:        found.Kind,
 		scope:       found.ScopeID,
 		environment: found.EnvironmentID,
+		instance:    found.InstanceID,
 		settings: settings{
 			Mandatory: found.Settings.Mandatory,
 			Approvals: found.Settings.Approvals,
 			Reviewers: []uuid.UUID{},
 			Authors:   found.Settings.SeparateAuthors,
 			Publisher: found.Settings.SeparatePublisher,
+			Loop:      found.Settings.Loop,
+			Detection: found.Settings.Detection,
 		},
 	}
 

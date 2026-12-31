@@ -37,7 +37,7 @@ satisfies a requirement. Behaviour while agents are disconnected is defined in `
 ## Policies
 
 A policy belongs to a scope and may be limited to an environment. A publication policy may also be limited to a path
-pattern, which matches file paths, variable names, or `workload`. `*` stays within one path segment and `**` spans any
+pattern, which matches file paths, variable names, or `workload`, and a `loop` policy to one that matches file paths. `*` stays within one path segment and `**` spans any
 number of them. Every edit creates an immutable policy version, and decisions record the versions they used.
 
 | Kind | Controls |
@@ -46,8 +46,11 @@ number of them. Every edit creates an immutable policy version, and decisions re
 | `deployment` | Approvals needed before a release is rolled out |
 | `administration` | Approvals needed for [administrative changes](#administrative-changes) |
 | `loop` | How detected live changes are handled |
+| `detection` | What counts as a credential, in addition to built-in detection |
 
-Only a `loop` policy can be limited to one instance. `loop-synchronisation.md` defines its settings and how they combine.
+Only a `loop` policy can be limited to one instance. `loop-synchronisation.md` defines its settings and how they combine. `sensitive-values.md` does so for `detection`,
+whose policies add up instead of replacing each other. Neither kind asks for approvals, and changing one is an
+[administrative change](#administrative-changes) like any other.
 
 | Setting | Effect |
 | --- | --- |
@@ -57,7 +60,7 @@ Only a `loop` policy can be limited to one instance. `loop-synchronisation.md` d
 | `separatePublisher` | Stop a person whose approval counts from carrying the change out |
 | `mandatory` | Keep the policy as a floor beneath more specific ones |
 
-The most specific policy applies: application over group over workspace, then environment, instance, and path in that
+The most specific policy applies: application over group over workspace, then instance, environment, and path in that
 order. Of two path patterns, the longer is the more specific. A mandatory policy is a floor. A more specific policy may
 add reviewers, raise the approval count, or enable separation of duties, but may not remove them. A mandatory `loop`
 policy fixes its mode and drift action, because those modes have no single order of strictness. Weakening attempts fail
@@ -74,7 +77,7 @@ environment. A change that reaches an archived environment also takes the polici
 restoring it would otherwise reveal content its policies never saw.
 
 `GET /effective-policy` lists the policies covering a place and whether each applies as the most specific, applies as a
-floor, or was replaced.
+floor, or was replaced. For `loop` it also returns the combined settings.
 
 ## Loop policy
 

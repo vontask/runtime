@@ -10,6 +10,7 @@ import (
 
 	"github.com/vontask/runtime/internal/control/database"
 	"github.com/vontask/runtime/internal/control/fleet"
+	"github.com/vontask/runtime/internal/control/httpapi/generated"
 )
 
 // Subscriptions tells the fleet where loop policies apply published configuration. Like Gate, it keeps no state.
@@ -82,5 +83,5 @@ func (subscriptions Subscriptions) Select(
 
 // applies reports whether published changes of the rule's paths are deployed without a request.
 func (rule LoopRule) applies() bool {
-	return string(rule.Settings.Apply) == "live" && string(rule.Settings.Mode) != "disabled"
+	return *rule.Settings.Apply == generated.ApplyLive && *rule.Settings.Mode != generated.LoopDisabled
 }
