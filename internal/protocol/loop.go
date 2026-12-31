@@ -281,9 +281,11 @@ type Change struct {
 }
 
 type Withholding struct {
-	// Reason is secret_changed, secret_present, binary, too_large, asset, or malformed.
+	// Reason is secret_changed, secret_present, binary, too_large, asset, malformed, or unsupported_document. The last
+	// one means that the format has semantic patches but none can express the change.
 	Reason string `json:"reason"`
 
+	// Key names the fields from the document's root. An item of a list appears as the value that identifies it.
 	Key []string `json:"key,omitempty"`
 }
 

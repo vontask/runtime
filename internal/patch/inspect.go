@@ -29,8 +29,11 @@ func (document *Document) Omit(key []string) bool {
 
 // Derive returns the operations that turn the document into target. It fails for a difference that no patch can
 // express.
+//
+// Unlike DerivePatch, it keeps the rest of a list open to inherited changes: an added item is appended, and an item
+// with an identity is changed by itself. It does so only where that gives exactly the target, including the order.
 func (document *Document) Derive(target *Document) (Patch, error) {
-	return deriveNodes(document.root, target.root)
+	return deriveNodes(document.root, target.root, true)
 }
 
 // Equals ignores formatting and the order of keys.
@@ -38,21 +41,38 @@ func (document *Document) Equals(other *Document) bool {
 	return equalNodes(document.root, other.root)
 }
 
-// Find follows keys as far as they exist and returns the value there with the number of keys followed.
-func (document *Document) Find(path []string) (*Document, int) {
-	current := document.root
-
-	for index, name := range path {
-		next := current.lookup(name)
-
-		if next == nil {
-			return &Document{root: current}, index
+// Step returns what a path segment selects, or nil. The number is the position of an item in its list.
+func (document *Document) Step(segment Segment) (*Document, int) {
+	if segment.Match == nil {
+		if value := document.root.lookup(segment.Key); value != nil {
+			return &Document{root: value}, 0
 		}
 
-		current = next
+		return nil, 0
 	}
 
-	return &Document{root: current}, len(path)
+	selected, _, err := compileSegment(segment, nil)
+
+	if err != nil {
+		return nil, 0
+	}
+
+	position, err := matchItem(document.root, selected.match, nil)
+
+	if err != nil {
+		return nil, 0
+	}
+
+	return document.Item(position), position
+}
+
+// Item returns one item of a list, or nil.
+func (document *Document) Item(position int) *Document {
+	if position < 0 || position >= len(document.root.items) {
+		return nil
+	}
+
+	return &Document{root: document.root.items[position]}
 }
 
 // Encode returns the value as JSON, or nil when JSON cannot express it.

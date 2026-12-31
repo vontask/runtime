@@ -191,20 +191,6 @@ func TestSecretThatChangesTheStructure(t *testing.T) {
 	}
 }
 
-func TestTemplateThatIsOnlyValidOnceRendered(t *testing.T) {
-	source := prepare(t, "a.json", "{\n  \"port\": ${port},\n  \"password\": \"${password}\",\n  \"log\": \"info\"\n}\n")
-	live := strings.Replace(string(source.Rendered), "info", "${debug}", 1)
-	result := compare(t, source, live)
-	want := "{\n  \"port\": ${port},\n  \"password\": \"${password}\",\n  \"log\": \"$${debug}\"\n}\n"
-	if result.Form != protocol.FormContent || string(result.Content) != want || !result.Template {
-		t.Fatalf("%s %s %v", result.Form, result.Content, result.Withheld)
-	}
-	result = compare(t, source, strings.Replace(live, "hunter2-Z", "other", 1))
-	if result.Form != protocol.FormContent || string(result.Content) != want || len(result.Withheld) != 1 || result.Withheld[0].Key[0] != "password" {
-		t.Fatalf("%s %s %v", result.Form, result.Content, result.Withheld)
-	}
-}
-
 func TestVolatile(t *testing.T) {
 	source := prepare(t, "plugins/a.yml", "worlds:\n  one:\n    seen: 1\n    size: 2\n  two:\n    seen: 1\nstamp: 1\nport: ${port}\n")
 	rules := []protocol.Volatile{
@@ -466,6 +452,12 @@ func TestRandomValuesAreReproduced(t *testing.T) {
 				live := string(write(tree))
 				result := compare(t, source, live)
 				forms[result.Form]++
+				if result.Form == protocol.FormContent {
+					t.Fatal("a structured file was sent as a whole")
+				}
+				if whole := transcribe(t, source, live); len(whole.Withheld) == 0 && !same(t, path, replay(t, source, whole), live) {
+					t.Fatalf("seed %d: %s", seed, whole.Content)
+				}
 				if len(result.Withheld) > 0 {
 					if result.Form == protocol.FormPatch {
 						partial++
@@ -501,6 +493,9 @@ func FuzzCompare(f *testing.F) {
 		result := compare(t, source, live)
 		if len(result.Withheld) > 0 || result.Form == "" {
 			return
+		}
+		if _, err := patch.DetectFormat(path); err == nil && result.Form == protocol.FormContent {
+			t.Fatal("a structured file was sent as a whole")
 		}
 		written := replay(t, source, result)
 		if _, err := patch.DetectFormat(path); err != nil && written != live {

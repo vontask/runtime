@@ -112,9 +112,10 @@ Applying the result to the template and substituting the same values therefore g
 for a patch, and byte for byte otherwise. A file that is not a template keeps such text as it is, because no patch turns
 a file into a template. Whoever stores the change must keep the template flag of the source.
 
-A structured file is compared by lines as well if no patch can express the change, for example because the template is
-valid only once its values are in place, or because a YAML anchor changed. In the second case, volatile keys cannot be
-left out. A live file that no longer parses although its baseline does is withheld as `malformed`.
+A change in a format with semantic patches is sent as a whole file only if `representation` is `file`. If no patch can
+express it otherwise, it is withheld as `unsupported_document`. Reasons are a YAML anchor or custom tag where the change
+is, a key that occurs twice, and a template that is valid only once its values are in place, such as JSON with an
+unquoted `${port}`. A live file that is not valid in its format is withheld as `malformed`.
 
 A changed key or line that held a secret substitution is withheld with `secret_changed`. Independently of the positions,
 the agent refuses to send any content that contains a secret value of the release, with `secret_present`, for example

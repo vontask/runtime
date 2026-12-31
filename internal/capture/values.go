@@ -1,7 +1,10 @@
 package capture
 
 import (
+	"bytes"
 	"encoding/json"
+	"errors"
+	"maps"
 	"slices"
 	"strings"
 
@@ -9,8 +12,7 @@ import (
 	"github.com/vontask/runtime/internal/protocol"
 )
 
-// compareValues compares a structured file key by key. When the change cannot be a patch of the template, for example
-// because the template is only valid once its values are in place, the file is compared line by line instead.
+// compareValues compares a structured file key by key.
 func (current *comparison) compareValues(
 	format patch.Format,
 	live []byte,
@@ -22,18 +24,32 @@ func (current *comparison) compareValues(
 	if err != nil {
 		current.result.Unmatched = rules
 
-		return current.compareLines(live)
+		return current.refuse(live)
 	}
 
 	after, err := patch.ReadDocument(format, live)
 
-	if err != nil {
-		return current.withhold(Malformed), nil //nolint:nilerr // The reason stands in for the error.
+	var failure *patch.Error
+
+	if errors.As(err, &failure) {
+		if failure.Malformed {
+			return current.withhold(Malformed), nil
+		}
+
+		return current.refuse(live)
 	}
+
+	if err != nil {
+		return Result{}, err
+	}
+
+	omitted := false
 
 	for _, rule := range rules {
 		former := before.Omit(rule.Key)
 		latter := after.Omit(rule.Key)
+
+		omitted = omitted || former || latter
 
 		if !former && !latter {
 			current.result.Unmatched = append(current.result.Unmatched, rule)
@@ -43,35 +59,36 @@ func (current *comparison) compareValues(
 	changes, err := before.Derive(after)
 
 	if err != nil {
-		return current.compareLines(live)
+		return current.refuse(live)
 	}
 
 	if len(changes.Operations) == 0 {
 		return Result{Unmatched: current.result.Unmatched}, nil
 	}
 
-	// A template that cannot be read leaves the values themselves as evidence, and the lines afterwards.
+	// The template may be valid only once its values are in place.
 	template, err := patch.ReadDocument(format, current.source.Template)
 
 	if err != nil {
 		template = nil
 	}
 
-	var kept []patch.Operation
+	var kept, restored []patch.Operation
 
 	for _, operation := range changes.Operations {
-		key := nameKeys(operation.Path)
-		reason := current.judge(before, template, key, operation)
+		place := current.follow(before, template, operation.Path)
+		reason := current.judge(place, operation)
 
 		if reason == "" {
 			kept = append(kept, operation)
+			restored = append(restored, current.restate(place, operation))
 
 			continue
 		}
 
 		current.result.Withheld = append(current.result.Withheld, protocol.Withholding{
 			Reason: reason,
-			Key:    current.detector.trim(key),
+			Key:    current.detector.trim(place.key),
 		})
 	}
 
@@ -81,60 +98,169 @@ func (current *comparison) compareValues(
 		return current.result, nil
 	}
 
-	target, err := apply(format, current.source.Rendered, kept)
-
-	if err != nil {
+	// The live file has the formatting and comments, but only the baseline can stand in for what must stay behind.
+	if current.whole && !omitted && len(current.result.Withheld) == 0 {
 		return current.compareLines(live)
 	}
 
-	if template != nil {
-		encoded, err := current.encode(format, template, target, kept)
+	target, err := apply(format, current.source.Rendered, kept)
 
-		if err == nil && len(encoded) > patch.MaxSize {
-			return current.withhold(TooLarge), nil
+	if err != nil {
+		return current.refuse(live)
+	}
+
+	if current.whole {
+		return current.compareLines(target)
+	}
+
+	encoded, exact := current.encode(format, target, restored)
+
+	if !exact {
+		return current.withhold(Unsupported), nil
+	}
+
+	if len(encoded) > patch.MaxSize {
+		return current.withhold(TooLarge), nil
+	}
+
+	current.result.Form = protocol.FormPatch
+	current.result.Patch = encoded
+
+	return current.result, nil
+}
+
+// refuse answers for a change that no patch can express.
+func (current *comparison) refuse(live []byte) (Result, error) {
+	if current.whole || bytes.Equal(live, current.source.Rendered) {
+		return current.compareLines(live)
+	}
+
+	return current.withhold(Unsupported), nil
+}
+
+// place is the target of an operation in the baseline and in its template.
+type place struct {
+	// former is nil when the baseline has nothing there.
+	former *patch.Document
+
+	// holder is the deepest value of the template on the way, or nil when the template cannot be read. If reached is
+	// true, it stands at the target itself.
+	holder *patch.Document
+
+	reached bool
+
+	// path selects the same place in the template.
+	path []patch.Segment
+
+	// key names the place for people.
+	key []string
+}
+
+// follow walks both documents at once. An item of a list is found by its position in the template, because its identity
+// may be a reference there.
+func (current *comparison) follow(before, template *patch.Document, path []patch.Segment) place {
+	found := place{former: before, holder: template, reached: template != nil, path: []patch.Segment{}}
+
+	for _, segment := range path {
+		position := 0
+
+		if found.former != nil {
+			found.former, position = found.former.Step(segment)
 		}
 
-		if err == nil && encoded != nil {
-			current.result.Form = protocol.FormPatch
-			current.result.Patch = encoded
+		if segment.Match == nil {
+			found.key = append(found.key, segment.Key)
 
-			return current.result, nil
+			segment.Key = string(current.source.escape([]byte(segment.Key)))
+		} else {
+			for _, value := range segment.Match {
+				found.key = append(found.key, readIdentity(value))
+			}
+
+			segment.Match = current.restore(found, segment.Match, position)
+		}
+
+		found.path = append(found.path, segment)
+
+		if !found.reached {
+			continue
+		}
+
+		if next, _ := found.holder.Step(segment); next == nil {
+			found.reached = false
+		} else {
+			found.holder = next
 		}
 	}
 
-	return current.compareLines(target)
+	return found
+}
+
+// restore returns the identity that an item has in the template.
+func (current *comparison) restore(
+	list place,
+	match map[string]json.RawMessage,
+	position int,
+) map[string]json.RawMessage {
+	restored := maps.Clone(match)
+
+	var item *patch.Document
+
+	if list.reached {
+		item = list.holder.Item(position)
+	}
+
+	for name, value := range match {
+		restored[name] = current.source.escape(value)
+
+		if item == nil {
+			continue
+		}
+
+		if field, _ := item.Step(patch.Segment{Key: name}); field != nil {
+			restored[name] = field.Encode()
+		}
+	}
+
+	return restored
+}
+
+// readIdentity returns the text of a string, and any other value as JSON.
+func readIdentity(value json.RawMessage) string {
+	var text string
+
+	if json.Unmarshal(value, &text) != nil {
+		return string(value)
+	}
+
+	return text
 }
 
 // judge returns why an operation must stay on the machine, or nothing.
-func (current *comparison) judge(
-	before *patch.Document,
-	template *patch.Document,
-	key []string,
-	operation patch.Operation,
-) string {
-	if !operation.Absent {
-		former, _ := before.Find(key)
+func (current *comparison) judge(place place, operation patch.Operation) string {
+	exposed := slices.ContainsFunc(place.key, current.detector.inValue)
 
-		if current.detector.inDocument(former) || slices.ContainsFunc(key, current.detector.inValue) {
-			return SecretChanged
-		}
-
-		if template != nil && current.holdsSecret(template, key) {
+	// An appended item replaces nothing, so it does not matter what the list holds already.
+	if place.former != nil && operation.Action != patch.ActionAppend {
+		if exposed || current.detector.inDocument(place.former) || current.holdsSecret(place.holder) {
 			return SecretChanged
 		}
 	}
 
-	if slices.ContainsFunc(key, current.detector.inValue) || current.detector.inEncoded(operation.Value) {
+	if exposed || current.detector.inEncoded(operation.Value) {
 		return SecretPresent
 	}
 
 	return ""
 }
 
-// holdsSecret reports whether a secret reference stands at or beneath a key of the template. If the key itself came from
-// a value, the nearest mapping that the template does have answers for it.
-func (current *comparison) holdsSecret(template *patch.Document, key []string) bool {
-	holder, _ := template.Find(key)
+// holdsSecret reports whether a secret reference stands in a value of the template. If a key came from a value itself,
+// the nearest mapping that the template does have answers for it.
+func (current *comparison) holdsSecret(holder *patch.Document) bool {
+	if holder == nil {
+		return false
+	}
+
 	found := false
 
 	holder.Visit(func(text string) {
@@ -150,70 +276,62 @@ func (current *comparison) holdsSecret(template *patch.Document, key []string) b
 	return found
 }
 
-// encode writes operations in terms of the template. It returns nothing unless rendering the patched template gives
-// exactly the values of target.
-func (current *comparison) encode(
-	format patch.Format,
-	template *patch.Document,
-	target []byte,
-	operations []patch.Operation,
-) (json.RawMessage, error) {
-	restored := make([]patch.Operation, 0, len(operations))
+// restate writes an operation in terms of the template.
+func (current *comparison) restate(place place, operation patch.Operation) patch.Operation {
+	operation.Path = place.path
+	operation.Expect = nil
 
-	for _, operation := range operations {
-		names := nameKeys(operation.Path)
-
-		operation.Path = make([]patch.Segment, 0, len(names))
-
-		for index, name := range names {
-			names[index] = string(current.source.escape([]byte(name)))
-			operation.Path = append(operation.Path, patch.Segment{Key: names[index]})
-		}
-
-		// In JSON text, a reference can only be part of a string, and none of its letters is ever escaped there.
-		if operation.Value != nil {
-			operation.Value = current.source.escape(operation.Value)
-		}
-
-		operation.Expect = nil
-
-		if former, reached := template.Find(names); !operation.Absent && reached == len(names) {
-			operation.Expect = former.Encode()
-		}
-
-		// Text of the template that merely equals a secret is not worth the expectation.
-		if current.detector.inEncoded(operation.Expect) {
-			operation.Expect = nil
-		}
-
-		restored = append(restored, operation)
+	// In JSON text, a reference can only be part of a string, and none of its letters is ever escaped there.
+	if operation.Value != nil {
+		operation.Value = current.source.escape(operation.Value)
 	}
 
-	content, err := apply(format, current.source.Template, restored)
+	if !place.reached || operation.Absent || operation.Action == patch.ActionAppend {
+		return operation
+	}
+
+	// Text of the template that merely equals a secret is not worth the expectation.
+	if former := place.holder.Encode(); !current.detector.inEncoded(former) {
+		operation.Expect = former
+	}
+
+	return operation
+}
+
+// encode reports whether rendering the patched template gives exactly the values of target.
+func (current *comparison) encode(
+	format patch.Format,
+	target []byte,
+	operations []patch.Operation,
+) (json.RawMessage, bool) {
+	changes := patch.Patch{Operations: operations}
+	content, err := patch.ApplyPatch(format, current.source.Template, changes)
 
 	if err != nil {
-		return nil, err
+		return nil, false
 	}
 
 	content, err = current.source.render(content)
 
 	if err != nil {
-		return nil, err
+		return nil, false
 	}
 
 	result, err := patch.ReadDocument(format, content)
 
 	if err != nil {
-		return nil, err
+		return nil, false
 	}
 
 	wanted, err := patch.ReadDocument(format, target)
 
 	if err != nil || !result.Equals(wanted) {
-		return nil, err
+		return nil, false
 	}
 
-	return json.Marshal(patch.Patch{Operations: restored})
+	encoded, err := json.Marshal(changes)
+
+	return encoded, err == nil
 }
 
 // apply ignores what the operations expect, because omitted keys are missing from it.
@@ -225,14 +343,4 @@ func apply(format patch.Format, content []byte, operations []patch.Operation) ([
 	}
 
 	return patch.ApplyPatch(format, content, patch.Patch{Operations: plain})
-}
-
-func nameKeys(path []patch.Segment) []string {
-	names := make([]string, 0, len(path))
-
-	for _, segment := range path {
-		names = append(names, segment.Key)
-	}
-
-	return names
 }

@@ -31,6 +31,9 @@ const (
 	Asset = "asset"
 
 	Malformed = "malformed"
+
+	// Unsupported means that the format has semantic patches, but none can express the change.
+	Unsupported = "unsupported_document"
 )
 
 // ErrSource reports positions that do not lead from the template to the rendered content.
@@ -100,15 +103,29 @@ type comparison struct {
 
 	detector detector
 
+	// whole asks for the content of a structured file instead of a patch.
+	whole bool
+
 	result Result
 }
 
 // Compare describes how a live file differs from its source. Rules whose pattern does not match the path are ignored.
 // An error means that the source itself is unusable, and never contains file content.
+//
+// In a format with semantic patches, the result is a patch and never the content, so that other keys keep inheriting.
 func Compare(source Source, live []byte, volatile []protocol.Volatile) (Result, error) {
+	return inspect(source, live, volatile, false)
+}
+
+// Transcribe does the same, but gives the content of a structured file as well.
+func Transcribe(source Source, live []byte, volatile []protocol.Volatile) (Result, error) {
+	return inspect(source, live, volatile, true)
+}
+
+func inspect(source Source, live []byte, volatile []protocol.Volatile, whole bool) (Result, error) {
 	source.Expanded = source.Expanded || len(source.Spans) > 0
 
-	current := &comparison{source: source, detector: newDetector(source.Secrets)}
+	current := &comparison{source: source, detector: newDetector(source.Secrets), whole: whole}
 	current.result.Template = source.Expanded
 
 	if source.Withheld != "" {
