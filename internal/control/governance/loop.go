@@ -2,6 +2,7 @@ package governance
 
 import (
 	"context"
+	"sync/atomic"
 
 	"github.com/google/uuid"
 
@@ -50,6 +51,9 @@ func (policy LoopPolicy) Match(path string) (LoopRule, bool) {
 	return LoopRule{}, false
 }
 
+// LoopStandIn answers instead of stored policies until there are any. Only tests set it.
+var LoopStandIn atomic.Pointer[func(place LoopPlace) LoopPolicy]
+
 // ResolveLoop returns the policy that is in effect at each place now.
 func ResolveLoop(
 	_ context.Context,
@@ -61,6 +65,10 @@ func ResolveLoop(
 
 	for _, place := range places {
 		policies[place] = LoopPolicy{}
+
+		if stand := LoopStandIn.Load(); stand != nil {
+			policies[place] = (*stand)(place)
+		}
 	}
 
 	return policies, nil

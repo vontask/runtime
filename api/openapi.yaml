@@ -3407,10 +3407,10 @@ paths:
         '200': {description: Changes, content: {application/json: {schema: {$ref: '#/components/schemas/LoopChangePage'}}}}
         default: {$ref: '#/components/responses/Error'}
 
-  /workspaces/{workspaceId}/loop/changes/{changeId}:
+  /workspaces/{workspaceId}/loop/changes/{loopChangeId}:
     parameters:
       - $ref: '#/components/parameters/WorkspaceId'
-      - {name: changeId, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: loopChangeId, in: path, required: true, schema: {type: string, format: uuid}}
     get:
       operationId: getLoopChange
       tags: [loop]
