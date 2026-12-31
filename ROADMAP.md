@@ -270,7 +270,9 @@ placed using only public interfaces.
 
 ## 13. Loop and discovery
 
-- [ ] Direct, proposal, observe, authoritative, and disabled policies with separate drift actions
+- [ ] **Partial:** Direct, proposal, observe, authoritative, and disabled policies with separate drift actions. The
+  policies, their combination, and their management through the API and CLI work. The dashboard lists them but cannot
+  create or edit them, and nothing acts on them yet
 - [ ] Baselines and change detection on the agent
 - [ ] Inbound application of published configuration without a restart
 - [ ] Live edits returned as scoped patches with provenance

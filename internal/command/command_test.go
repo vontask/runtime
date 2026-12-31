@@ -121,6 +121,8 @@ func TestEveryOperationMatchesContract(test *testing.T) {
 			"--reviewer", id},
 		{"policy", "update", id, "--mandatory", "--reviewer", ""}, {"policy", "delete", id},
 		{"policy", "explain", id, "--env", id, "--path", "a.txt"},
+		{"policy", "explain", id, "--kind", "loop", "--instance", id},
+		{"policy", "create", "--kind", "loop", "--scope", id, "--instance", id, "--mode", "proposal"},
 		{"proposal", "list", "--state", "open", "--kind", "publication", "--readiness"}, {"proposal", "get", id},
 		{"proposal", "history", id}, {"proposal", "submit", id, "--reason", "Why", "--ticket", "OPS-1"},
 		{"proposal", "approve", id, "--content", "a", "--impact", "b", "-m", "Good"},
