@@ -374,6 +374,7 @@ func completeLoop(given generated.LoopSettings) (generated.LoopSettings, error) 
 	fillValue(&complete.Apply, generated.ApplyManual)
 	fillValue(&complete.SettleSeconds, 3)
 	fillValue(&complete.Representation, generated.RepresentationPatch)
+	fillValue(&complete.Credentials, generated.CredentialsProtect)
 	fillValue(&complete.Assets, false)
 	fillValue(&complete.Volatile, []generated.LoopVolatile{})
 	fillValue(&complete.Churn, generated.LoopChurn{Changes: 5, WindowMinutes: 60, QuietMinutes: 30})
@@ -481,6 +482,11 @@ func adoptsFiles(settings generated.LoopSettings) bool {
 	)
 }
 
+// adoptsCredentials also accepts a version from before the setting existed.
+func adoptsCredentials(settings *generated.LoopSettings) bool {
+	return settings != nil && settings.Credentials != nil && *settings.Credentials == generated.CredentialsAdopt
+}
+
 // publishesAlone reports whether complete settings can lead to a publication without a person. Adoption counts by
 // itself, because the mode that covers an adopted file may come from another policy.
 func publishesAlone(settings *generated.LoopSettings) bool {
@@ -546,11 +552,25 @@ func admitLoop(
 		return fault.Invalid("Only a policy limited to an environment or an instance can adopt files.")
 	}
 
-	// Such a policy lets Loop publish, so nobody may hand out an authority that they lack.
-	if publishesAlone(chosen) || publishesAlone(previous) {
+	if adoptsCredentials(chosen) && changed.environment == nil {
+		return fault.Invalid("Only a policy limited to an environment or an instance can adopt credentials.")
+	}
+
+	// Such a policy lets Loop publish or store secrets, so nobody may hand out an authority that they lack.
+	for _, demand := range []struct {
+		permission access.Permission
+		needed     bool
+	}{
+		{access.ConfigPublish, publishesAlone(chosen) || publishesAlone(previous)},
+		{access.SecretWrite, adoptsCredentials(chosen) || adoptsCredentials(previous)},
+	} {
+		if !demand.needed {
+			continue
+		}
+
 		err := access.Require(ctx, tx, access.Request{
 			Workspace:   workspace,
-			Permission:  access.ConfigPublish,
+			Permission:  demand.permission,
 			Scope:       changed.scope,
 			Environment: changed.environment,
 		})

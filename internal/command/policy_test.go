@@ -5,8 +5,32 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
+
+// Both treatments share one order, because the last rule that matches decides.
+func TestDetectionPolicyFlags(test *testing.T) {
+	var sent string
+
+	stub := newFake(test, func(received call) reply {
+		sent = received.body
+
+		return automatic(received)
+	})
+
+	result := stub.session(test).exec("policy", "create", "--kind", "detection", "--scope", firstID, "--intake", "warn",
+		"--secret", "**:**.pin=Codes", "--ordinary", "a.yml:pin=A count", "--secret", "b.txt=Whole file")
+
+	const want = `"detection":{"intake":"warn","rules":[` +
+		`{"key":["**","pin"],"pattern":"**","reason":"Codes","treatment":"secret"},` +
+		`{"key":["pin"],"pattern":"a.yml","reason":"A count","treatment":"ordinary"},` +
+		`{"pattern":"b.txt","reason":"Whole file","treatment":"secret"}]}`
+
+	if result.code != 0 || !strings.Contains(sent, want) {
+		test.Fatalf("sent %s: %+v", sent, result)
+	}
+}
 
 // The server fills in defaults, so the client sends only what was chosen and keeps what it read.
 func TestLoopPolicyFlags(test *testing.T) {

@@ -21,6 +21,7 @@ import (
 	"github.com/vontask/runtime/internal/control/assets"
 	"github.com/vontask/runtime/internal/control/audit"
 	"github.com/vontask/runtime/internal/control/bulk"
+	"github.com/vontask/runtime/internal/control/bundles"
 	"github.com/vontask/runtime/internal/control/configuration"
 	"github.com/vontask/runtime/internal/control/database"
 	"github.com/vontask/runtime/internal/control/delivery"
@@ -162,6 +163,8 @@ func New(
 
 	members := membership.NewHandler(pool, gate)
 
+	mandates := bundles.NewHandler(pool, ring)
+
 	agents := fleet.NewHandler(pool, fleet.Options{
 		Settle: func(ctx context.Context, tx pgx.Tx, workspace uuid.UUID) error {
 			change := access.Change{Workspace: workspace, Action: "instance_access.approve"}
@@ -187,6 +190,7 @@ func New(
 		Gate:       gate,
 		Sessions:   exchange,
 		Transfers:  carrier,
+		Policies:   mandates,
 	})
 
 	scopes := workspace.NewHandler(pool, gate)

@@ -55,6 +55,8 @@ var policySources = view[client.EffectivePolicy]{
 
 		if item.Loop != nil {
 			combined = summariseLoop(*item.Loop)
+		} else if item.Detection != nil {
+			combined = summariseDetection(*item.Detection)
 		}
 
 		return []string{strings.Join(applied, "; "), strings.Join(replaced, "; "), combined}
@@ -73,8 +75,14 @@ var policySources = view[client.EffectivePolicy]{
 }
 
 func summarise(settings client.PolicySettings) string {
-	if settings.Loop != nil {
-		text := summariseLoop(*settings.Loop)
+	if settings.Loop != nil || settings.Detection != nil {
+		var text string
+
+		if settings.Loop != nil {
+			text = summariseLoop(*settings.Loop)
+		} else {
+			text = summariseDetection(*settings.Detection)
+		}
 
 		if settings.Mandatory {
 			text += ", mandatory"
@@ -113,6 +121,8 @@ type demand struct {
 	mandatory, authors, publisher bool
 
 	loop reaction
+
+	detection recognition
 }
 
 func (choice *demand) bind(cmd *cobra.Command) {
@@ -127,6 +137,7 @@ func (choice *demand) bind(cmd *cobra.Command) {
 	)
 
 	choice.loop.bind(cmd)
+	choice.detection.bind(cmd)
 }
 
 // amend replaces the settings whose flags were given.
@@ -166,6 +177,20 @@ func (cli *console) amend(
 	// Settings of the wrong kind are sent as they are, so that the server names the mistake.
 	if settings.Loop != nil || live != (client.LoopSettings{}) {
 		settings.Loop = &live
+	}
+
+	detected := client.DetectionSettings{}
+
+	if settings.Detection != nil {
+		detected = *settings.Detection
+	}
+
+	if err := choice.detection.amend(cli, cmd, &detected); err != nil {
+		return err
+	}
+
+	if settings.Detection != nil || detected != (client.DetectionSettings{}) {
+		settings.Detection = &detected
 	}
 
 	if !cmd.Flags().Changed("reviewer") {
@@ -211,7 +236,7 @@ func (cli *console) policies() *cobra.Command {
 			return api.DeletePolicy(ctx, space, found)
 		})
 
-	return group("policy", "Manage policies for approval and for live changes.",
+	return group("policy", "Manage policies for approval, live changes, and detection of credentials.",
 		list, get, versions, cli.policyCreate(), cli.policyUpdate(), remove, cli.policyExplain())
 }
 
@@ -303,7 +328,7 @@ func (cli *console) policyCreate() *cobra.Command {
 	var choice demand
 	var cmd *cobra.Command
 
-	cmd = shown(cli, "create", "Require approval for a kind of change, or set how live changes are handled.", 0, policies,
+	cmd = shown(cli, "create", "Require approval for a kind of change, or set a rule for live changes or credentials.", 0, policies,
 		func(ctx context.Context, _ []string) (*http.Response, error) {
 			if kind == "" || scope == "" {
 				return nil, usage("--kind and --scope are required.")
@@ -338,6 +363,10 @@ func (cli *console) policyCreate() *cobra.Command {
 
 			if body.Kind == client.PolicyLoop {
 				body.Settings = client.PolicySettings{Loop: &client.LoopSettings{}}
+			}
+
+			if body.Kind == client.PolicyDetection {
+				body.Settings = client.PolicySettings{Detection: &client.DetectionSettings{}}
 			}
 
 			if err := cli.amend(ctx, cmd, space, &body.Settings, &choice); err != nil {

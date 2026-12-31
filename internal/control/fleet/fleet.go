@@ -54,6 +54,17 @@ type Vault interface {
 	) (map[release.Secret]string, error)
 }
 
+// Policies supplies the signed policy that agents apply to live changes.
+type Policies interface {
+	// CurrentVersion returns zero for an agent without a bundle.
+	CurrentVersion(ctx context.Context, workspace uuid.UUID, agent uuid.UUID) (int64, error)
+
+	ReadBundle(ctx context.Context, agent uuid.UUID) (protocol.SignedBundle, error)
+
+	// PinKey returns the public key that signs bundles.
+	PinKey(ctx context.Context, tx pgx.Tx) (string, error)
+}
+
 // Registries opens the access to the registry an image comes from. It returns nil for a registry without one.
 type Registries interface {
 	Open(ctx context.Context, source database.Source, workspace uuid.UUID, image string) (*protocol.Registry, error)
@@ -84,6 +95,9 @@ type Options struct {
 
 	// Transfers moves large files. Without it, agents take part in none.
 	Transfers Transfers
+
+	// Policies supplies policy bundles. Without it, agents have none.
+	Policies Policies
 
 	// Settle decides about an instance that a change of its labels brought within reach of a grant on a group.
 	// Without it, such an instance waits for approval.
@@ -118,6 +132,8 @@ type Handler struct {
 
 	transfers Transfers
 
+	policies Policies
+
 	settle func(ctx context.Context, tx pgx.Tx, workspace uuid.UUID) error
 
 	refuse func(ctx context.Context, record audit.Record)
@@ -148,6 +164,7 @@ func NewHandler(pool *pgxpool.Pool, options Options) *Handler {
 		gate:       options.Gate,
 		sessions:   options.Sessions,
 		transfers:  options.Transfers,
+		policies:   options.Policies,
 		refuse:     options.Refuse,
 		closing:    options.Closing,
 		signals:    newSwitchboard(pool),

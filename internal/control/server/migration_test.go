@@ -197,7 +197,7 @@ func TestScopeMoveMigrationKeepsRevisions(t *testing.T) {
 	}
 }
 
-// The older version knows no loop policies. Its other policies must survive with their history.
+// The older version knows neither loop nor detection policies. Its other policies must survive with their history.
 func TestLoopPolicyMigrationMovesBothWays(t *testing.T) {
 	const before = 149
 
@@ -206,15 +206,18 @@ func TestLoopPolicyMigrationMovesBothWays(t *testing.T) {
 	workspace, prefix := controltest.Tenant(t, root, "main")
 	move := openMigrations(t, control.Pool)
 
-	for _, kind := range []string{"publication", "loop"} {
+	for _, kind := range []string{"publication", "loop", "detection"} {
 		settings := object{"mandatory": false, "approvals": 0, "separateAuthors": false, "separatePublisher": false}
 
-		if kind == "loop" {
+		switch kind {
+		case "loop":
 			settings["loop"] = object{}
+		case "detection":
+			settings["detection"] = object{"intake": "warn"}
 		}
 
 		succeed(t, root, 201, post, prefix+"/policies", object{
-			"kind": kind, "scopeId": workspace.RootScopeID, "path": "config/**", "settings": settings,
+			"kind": kind, "scopeId": workspace.RootScopeID, "settings": settings,
 		})
 	}
 
