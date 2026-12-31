@@ -874,6 +874,249 @@ func (e InstanceState) Valid() bool {
 	}
 }
 
+// Defines values for LoopApply.
+const (
+	LoopApplyLive   LoopApply = "live"
+	LoopApplyManual LoopApply = "manual"
+)
+
+// Valid indicates whether the value is a known member of the LoopApply enum.
+func (e LoopApply) Valid() bool {
+	switch e {
+	case LoopApplyLive:
+		return true
+	case LoopApplyManual:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LoopDecisionAction.
+const (
+	LoopKeep    LoopDecisionAction = "keep"
+	LoopPropose LoopDecisionAction = "propose"
+	LoopPublish LoopDecisionAction = "publish"
+	LoopRestore LoopDecisionAction = "restore"
+	LoopRetry   LoopDecisionAction = "retry"
+)
+
+// Valid indicates whether the value is a known member of the LoopDecisionAction enum.
+func (e LoopDecisionAction) Valid() bool {
+	switch e {
+	case LoopKeep:
+		return true
+	case LoopPropose:
+		return true
+	case LoopPublish:
+		return true
+	case LoopRestore:
+		return true
+	case LoopRetry:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LoopDestination.
+const (
+	LoopDestinationApplication LoopDestination = "application"
+	LoopDestinationEnvironment LoopDestination = "environment"
+)
+
+// Valid indicates whether the value is a known member of the LoopDestination enum.
+func (e LoopDestination) Valid() bool {
+	switch e {
+	case LoopDestinationApplication:
+		return true
+	case LoopDestinationEnvironment:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LoopDrift.
+const (
+	LoopDriftEscalate LoopDrift = "escalate"
+	LoopDriftRestore  LoopDrift = "restore"
+	LoopDriftTolerate LoopDrift = "tolerate"
+)
+
+// Valid indicates whether the value is a known member of the LoopDrift enum.
+func (e LoopDrift) Valid() bool {
+	switch e {
+	case LoopDriftEscalate:
+		return true
+	case LoopDriftRestore:
+		return true
+	case LoopDriftTolerate:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LoopForm.
+const (
+	LoopFormContent  LoopForm = "content"
+	LoopFormMissing  LoopForm = "missing"
+	LoopFormPatch    LoopForm = "patch"
+	LoopFormWithheld LoopForm = "withheld"
+)
+
+// Valid indicates whether the value is a known member of the LoopForm enum.
+func (e LoopForm) Valid() bool {
+	switch e {
+	case LoopFormContent:
+		return true
+	case LoopFormMissing:
+		return true
+	case LoopFormPatch:
+		return true
+	case LoopFormWithheld:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LoopMode.
+const (
+	LoopModeAuthoritative LoopMode = "authoritative"
+	LoopModeDirect        LoopMode = "direct"
+	LoopModeDisabled      LoopMode = "disabled"
+	LoopModeObserve       LoopMode = "observe"
+	LoopModeProposal      LoopMode = "proposal"
+)
+
+// Valid indicates whether the value is a known member of the LoopMode enum.
+func (e LoopMode) Valid() bool {
+	switch e {
+	case LoopModeAuthoritative:
+		return true
+	case LoopModeDirect:
+		return true
+	case LoopModeDisabled:
+		return true
+	case LoopModeObserve:
+		return true
+	case LoopModeProposal:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LoopNoncomplianceAction.
+const (
+	LoopContinue   LoopNoncomplianceAction = "continue"
+	LoopEscalate   LoopNoncomplianceAction = "escalate"
+	LoopQuarantine LoopNoncomplianceAction = "quarantine"
+	LoopShutdown   LoopNoncomplianceAction = "shutdown"
+)
+
+// Valid indicates whether the value is a known member of the LoopNoncomplianceAction enum.
+func (e LoopNoncomplianceAction) Valid() bool {
+	switch e {
+	case LoopContinue:
+		return true
+	case LoopEscalate:
+		return true
+	case LoopQuarantine:
+		return true
+	case LoopShutdown:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LoopOriginKind.
+const (
+	LoopOriginSession LoopOriginKind = "session"
+	LoopOriginUnknown LoopOriginKind = "unknown"
+)
+
+// Valid indicates whether the value is a known member of the LoopOriginKind enum.
+func (e LoopOriginKind) Valid() bool {
+	switch e {
+	case LoopOriginSession:
+		return true
+	case LoopOriginUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LoopState.
+const (
+	LoopConflict   LoopState = "conflict"
+	LoopHeld       LoopState = "held"
+	LoopKept       LoopState = "kept"
+	LoopObserved   LoopState = "observed"
+	LoopPending    LoopState = "pending"
+	LoopProposed   LoopState = "proposed"
+	LoopPublished  LoopState = "published"
+	LoopRejected   LoopState = "rejected"
+	LoopRestored   LoopState = "restored"
+	LoopSuperseded LoopState = "superseded"
+	LoopSuppressed LoopState = "suppressed"
+	LoopWithheld   LoopState = "withheld"
+)
+
+// Valid indicates whether the value is a known member of the LoopState enum.
+func (e LoopState) Valid() bool {
+	switch e {
+	case LoopConflict:
+		return true
+	case LoopHeld:
+		return true
+	case LoopKept:
+		return true
+	case LoopObserved:
+		return true
+	case LoopPending:
+		return true
+	case LoopProposed:
+		return true
+	case LoopPublished:
+		return true
+	case LoopRejected:
+		return true
+	case LoopRestored:
+		return true
+	case LoopSuperseded:
+		return true
+	case LoopSuppressed:
+		return true
+	case LoopWithheld:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LoopSuspensionCode.
+const (
+	LoopLost     LoopSuspensionCode = "loss"
+	LoopUnmarked LoopSuspensionCode = "unmarked"
+)
+
+// Valid indicates whether the value is a known member of the LoopSuspensionCode enum.
+func (e LoopSuspensionCode) Valid() bool {
+	switch e {
+	case LoopLost:
+		return true
+	case LoopUnmarked:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for MasterKeyState.
 const (
 	Abandoned MasterKeyState = "abandoned"
@@ -4012,6 +4255,330 @@ type LinkedIdentity struct {
 // LivePath A path below the instance's live directory, with forward slashes.
 type LivePath = string
 
+// LoopApply defines model for LoopApply.
+type LoopApply string
+
+// LoopChange One path of one instance with one content.
+type LoopChange struct {
+	Action        *LoopDrift         `json:"action,omitempty"`
+	ApplicationID openapi_types.UUID `json:"applicationId"`
+
+	// Count How often the file changed since it last agreed with its release.
+	Count     int        `json:"count"`
+	DecidedAt *time.Time `json:"decidedAt,omitempty"`
+
+	// DecidedBy Who performed an action. The name is the one recorded at the time.
+	DecidedBy *Actor `json:"decidedBy,omitempty"`
+
+	// Detail Source text with its references. It never holds a substituted value.
+	Detail *LoopDetail `json:"detail,omitempty"`
+
+	// Digest The SHA-256 of the live content. A missing file has none.
+	Digest  *string             `json:"digest,omitempty"`
+	DraftID *openapi_types.UUID `json:"draftId,omitempty"`
+
+	// DueAt When a tolerated change reaches its limit.
+	DueAt         *time.Time         `json:"dueAt,omitempty"`
+	EnvironmentID openapi_types.UUID `json:"environmentId"`
+	FirstAt       time.Time          `json:"firstAt"`
+
+	// Form How the change carries its content. `withheld` content never left the machine.
+	Form         LoopForm           `json:"form"`
+	ID           openapi_types.UUID `json:"id"`
+	InstanceID   openapi_types.UUID `json:"instanceId"`
+	InstanceName string             `json:"instanceName"`
+
+	// Instances Other instances of the application that made the same change.
+	Instances  *[]openapi_types.UUID `json:"instances,omitempty"`
+	LatestAt   time.Time             `json:"latestAt"`
+	Message    *string               `json:"message,omitempty"`
+	Origin     LoopOrigin            `json:"origin"`
+	Path       string                `json:"path"`
+	Policy     LoopPolicyReference   `json:"policy"`
+	ProposalID *openapi_types.UUID   `json:"proposalId,omitempty"`
+
+	// Reason A stable code that explains the state.
+	//
+	// Example: mandatory_configuration
+	Reason *string `json:"reason,omitempty"`
+
+	// ReleaseID The release that the live file was compared with.
+	ReleaseID openapi_types.UUID `json:"releaseId"`
+	Revision  *int64             `json:"revision,omitempty"`
+	Size      *int64             `json:"size,omitempty"`
+	State     LoopState          `json:"state"`
+	UpdatedAt time.Time          `json:"updatedAt"`
+
+	// Withheld What stayed on the machine.
+	Withheld *[]LoopWithheldPart `json:"withheld,omitempty"`
+}
+
+// LoopChangePage defines model for LoopChangePage.
+type LoopChangePage struct {
+	Items      []LoopChange `json:"items"`
+	NextCursor *string      `json:"nextCursor,omitempty"`
+}
+
+// LoopChurn defines model for LoopChurn.
+type LoopChurn struct {
+	Changes       int `json:"changes"`
+	QuietMinutes  int `json:"quietMinutes"`
+	WindowMinutes int `json:"windowMinutes"`
+}
+
+// LoopDecision defines model for LoopDecision.
+type LoopDecision struct {
+	// Action `publish` and `propose` turn the change into configuration. `restore` replaces the live content with the released one, `keep` leaves it in place, and `retry` asks Loop to look at the change again.
+	Action    LoopDecisionAction   `json:"action"`
+	ChangeIds []openapi_types.UUID `json:"changeIds"`
+	Reason    string               `json:"reason"`
+}
+
+// LoopDecisionAction `publish` and `propose` turn the change into configuration. `restore` replaces the live content with the released one, `keep` leaves it in place, and `retry` asks Loop to look at the change again.
+type LoopDecisionAction string
+
+// LoopDecisionResult defines model for LoopDecisionResult.
+type LoopDecisionResult struct {
+	Items []LoopVerdict `json:"items"`
+}
+
+// LoopDestination defines model for LoopDestination.
+type LoopDestination string
+
+// LoopDetail Source text with its references. It never holds a substituted value.
+type LoopDetail struct {
+	// After What the source would become.
+	After *string `json:"after,omitempty"`
+
+	// Before The source that the release was made from.
+	Before *string `json:"before,omitempty"`
+
+	// Conflicts Places that both sides changed. An empty path is the whole file.
+	Conflicts []struct {
+		Path string `json:"path"`
+	} `json:"conflicts"`
+	Destination LoopPlace `json:"destination"`
+
+	// Format Example: yaml
+	Format *string `json:"format,omitempty"`
+
+	// Patch The semantic patch from the released source to the live content.
+	Patch      *json.RawMessage `json:"patch,omitempty"`
+	Violations []Violation      `json:"violations"`
+}
+
+// LoopDiagnostic defines model for LoopDiagnostic.
+type LoopDiagnostic struct {
+	// Code Example: state_invalid
+	Code       string             `json:"code"`
+	InstanceID openapi_types.UUID `json:"instanceId"`
+	Message    string             `json:"message"`
+	Path       *string            `json:"path,omitempty"`
+}
+
+// LoopDiscovery defines model for LoopDiscovery.
+type LoopDiscovery struct {
+	Content bool     `json:"content"`
+	Exclude []string `json:"exclude"`
+	Include []string `json:"include"`
+}
+
+// LoopDrift defines model for LoopDrift.
+type LoopDrift string
+
+// LoopEvent One transition of a change. An event without a change concerns the whole application and environment.
+type LoopEvent struct {
+	// Actor Who performed an action. The name is the one recorded at the time.
+	Actor         Actor               `json:"actor"`
+	ApplicationID openapi_types.UUID  `json:"applicationId"`
+	At            time.Time           `json:"at"`
+	ChangeID      *openapi_types.UUID `json:"changeId,omitempty"`
+	EnvironmentID openapi_types.UUID  `json:"environmentId"`
+	ID            openapi_types.UUID  `json:"id"`
+	Message       *string             `json:"message,omitempty"`
+	Reason        *string             `json:"reason,omitempty"`
+
+	// State The state of the change, or `suspended` or `released` without one.
+	State string `json:"state"`
+}
+
+// LoopEventPage defines model for LoopEventPage.
+type LoopEventPage struct {
+	Items      []LoopEvent `json:"items"`
+	NextCursor *string     `json:"nextCursor,omitempty"`
+}
+
+// LoopForm How the change carries its content. `withheld` content never left the machine.
+type LoopForm string
+
+// LoopFreshness Placed instances by the policy their agent last used. `stale` ones reported with an earlier policy than the latest, or longer ago than policy allows. `missing` ones have not reported.
+type LoopFreshness struct {
+	Current int `json:"current"`
+	Missing int `json:"missing"`
+	Stale   int `json:"stale"`
+}
+
+// LoopLoss defines model for LoopLoss.
+type LoopLoss struct {
+	Files   int `json:"files"`
+	Percent int `json:"percent"`
+}
+
+// LoopMode defines model for LoopMode.
+type LoopMode string
+
+// LoopNoncompliance defines model for LoopNoncompliance.
+type LoopNoncompliance struct {
+	Action       LoopNoncomplianceAction `json:"action"`
+	AfterMinutes int                     `json:"afterMinutes"`
+}
+
+// LoopNoncomplianceAction defines model for LoopNoncompliance.Action.
+type LoopNoncomplianceAction string
+
+// LoopOrigin defines model for LoopOrigin.
+type LoopOrigin struct {
+	// Actor Who performed an action. The name is the one recorded at the time.
+	Actor *Actor `json:"actor,omitempty"`
+
+	// Kind `session` is an edit through Runtime. The author of any other edit is unknown.
+	Kind      LoopOriginKind      `json:"kind"`
+	SessionID *openapi_types.UUID `json:"sessionId,omitempty"`
+}
+
+// LoopOriginKind `session` is an edit through Runtime. The author of any other edit is unknown.
+type LoopOriginKind string
+
+// LoopPlace defines model for LoopPlace.
+type LoopPlace struct {
+	EnvironmentID *openapi_types.UUID `json:"environmentId,omitempty"`
+	ScopeID       openapi_types.UUID  `json:"scopeId"`
+}
+
+// LoopPolicyReference defines model for LoopPolicyReference.
+type LoopPolicyReference struct {
+	Drift    LoopDrift           `json:"drift"`
+	Mode     LoopMode            `json:"mode"`
+	PolicyID *openapi_types.UUID `json:"policyId,omitempty"`
+	Version  *int                `json:"version,omitempty"`
+}
+
+// LoopRelease defines model for LoopRelease.
+type LoopRelease struct {
+	Once    bool                  `json:"once"`
+	Reason  string                `json:"reason"`
+	Targets []LoopTargetReference `json:"targets"`
+}
+
+// LoopReleaseResult defines model for LoopReleaseResult.
+type LoopReleaseResult struct {
+	Items []LoopReleaseVerdict `json:"items"`
+}
+
+// LoopReleaseVerdict defines model for LoopReleaseVerdict.
+type LoopReleaseVerdict struct {
+	Accepted      bool               `json:"accepted"`
+	ApplicationID openapi_types.UUID `json:"applicationId"`
+	Code          *string            `json:"code,omitempty"`
+	EnvironmentID openapi_types.UUID `json:"environmentId"`
+	Message       *string            `json:"message,omitempty"`
+}
+
+// LoopSettings Settings of a loop policy. Requests may omit any of them, and responses hold all of them.
+type LoopSettings struct {
+	Apply          *LoopApply         `json:"apply,omitempty"`
+	Churn          *LoopChurn         `json:"churn,omitempty"`
+	Destination    *LoopDestination   `json:"destination,omitempty"`
+	Discovery      *LoopDiscovery     `json:"discovery,omitempty"`
+	Drift          *LoopDrift         `json:"drift,omitempty"`
+	FollowUp       *LoopDrift         `json:"followUp,omitempty"`
+	FreshnessHours *int               `json:"freshnessHours,omitempty"`
+	Loss           *LoopLoss          `json:"loss,omitempty"`
+	Mode           *LoopMode          `json:"mode,omitempty"`
+	Noncompliance  *LoopNoncompliance `json:"noncompliance,omitempty"`
+	SettleSeconds  *int               `json:"settleSeconds,omitempty"`
+
+	// ToleranceMinutes How long a tolerated change may stay. Omit it for no limit.
+	ToleranceMinutes *int            `json:"toleranceMinutes,omitempty"`
+	Volatile         *[]LoopVolatile `json:"volatile,omitempty"`
+}
+
+// LoopState defines model for LoopState.
+type LoopState string
+
+// LoopSuspension defines model for LoopSuspension.
+type LoopSuspension struct {
+	Code       LoopSuspensionCode `json:"code"`
+	InstanceID openapi_types.UUID `json:"instanceId"`
+	Managed    int                `json:"managed"`
+	Message    string             `json:"message"`
+	Missing    int                `json:"missing"`
+	Since      time.Time          `json:"since"`
+}
+
+// LoopSuspensionCode defines model for LoopSuspension.Code.
+type LoopSuspensionCode string
+
+// LoopTarget Loop in one application and environment.
+type LoopTarget struct {
+	// Agents Placed instances by the policy their agent last used. `stale` ones reported with an earlier policy than the latest, or longer ago than policy allows. `missing` ones have not reported.
+	Agents        LoopFreshness      `json:"agents"`
+	ApplicationID openapi_types.UUID `json:"applicationId"`
+	Apply         LoopApply          `json:"apply"`
+
+	// Counts Undecided and withheld changes by state.
+	Counts        map[string]int     `json:"counts"`
+	Diagnostics   []LoopDiagnostic   `json:"diagnostics"`
+	Drift         LoopDrift          `json:"drift"`
+	EnvironmentID openapi_types.UUID `json:"environmentId"`
+	Instances     int                `json:"instances"`
+	LatestAt      *time.Time         `json:"latestAt,omitempty"`
+	Mode          LoopMode           `json:"mode"`
+	Suspension    *LoopSuspension    `json:"suspension,omitempty"`
+}
+
+// LoopTargetPage defines model for LoopTargetPage.
+type LoopTargetPage struct {
+	Items      []LoopTarget `json:"items"`
+	NextCursor *string      `json:"nextCursor,omitempty"`
+}
+
+// LoopTargetReference defines model for LoopTargetReference.
+type LoopTargetReference struct {
+	ApplicationID openapi_types.UUID `json:"applicationId"`
+	EnvironmentID openapi_types.UUID `json:"environmentId"`
+}
+
+// LoopVerdict defines model for LoopVerdict.
+type LoopVerdict struct {
+	Accepted bool               `json:"accepted"`
+	ChangeID openapi_types.UUID `json:"changeId"`
+
+	// Code Why the decision was refused.
+	Code       *string             `json:"code,omitempty"`
+	DraftID    *openapi_types.UUID `json:"draftId,omitempty"`
+	Message    *string             `json:"message,omitempty"`
+	ProposalID *openapi_types.UUID `json:"proposalId,omitempty"`
+	Revision   *int64              `json:"revision,omitempty"`
+	State      *LoopState          `json:"state,omitempty"`
+}
+
+// LoopVolatile defines model for LoopVolatile.
+type LoopVolatile struct {
+	Key    []string `json:"key"`
+	Path   string   `json:"path"`
+	Reason string   `json:"reason"`
+}
+
+// LoopWithheldPart defines model for LoopWithheldPart.
+type LoopWithheldPart struct {
+	// Key The fields from the root of the document. Empty for the whole file.
+	Key []string `json:"key"`
+
+	// Reason Example: secret_changed
+	Reason string `json:"reason"`
+}
+
 // ManagedFlag Allow a change to files that the active release owns. See `FileChange`.
 type ManagedFlag = bool
 
@@ -6541,6 +7108,58 @@ type TakeVolumeParams struct {
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
+// ListLoopChangesParams defines parameters for ListLoopChanges.
+type ListLoopChangesParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// State Keep changes in any of these states.
+	State *[]LoopState `form:"state,omitempty" json:"state,omitempty"`
+
+	// ScopeID Covers everything beneath the scope.
+	ScopeID *openapi_types.UUID `form:"scopeId,omitempty" json:"scopeId,omitempty"`
+
+	// GroupID Also covers the members that the group includes.
+	GroupID       *openapi_types.UUID `form:"groupId,omitempty" json:"groupId,omitempty"`
+	EnvironmentID *openapi_types.UUID `form:"environmentId,omitempty" json:"environmentId,omitempty"`
+	InstanceID    *openapi_types.UUID `form:"instanceId,omitempty" json:"instanceId,omitempty"`
+
+	// Path Keep paths that contain this text.
+	Path *string `form:"path,omitempty" json:"path,omitempty"`
+
+	// Open Keep only changes that nobody and nothing has decided yet.
+	Open *bool `form:"open,omitempty" json:"open,omitempty"`
+}
+
+// ListLoopEventsParams defines parameters for ListLoopEvents.
+type ListLoopEventsParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor        *Cursor             `form:"cursor,omitempty" json:"cursor,omitempty"`
+	ChangeID      *openapi_types.UUID `form:"changeId,omitempty" json:"changeId,omitempty"`
+	ApplicationID *openapi_types.UUID `form:"applicationId,omitempty" json:"applicationId,omitempty"`
+	EnvironmentID *openapi_types.UUID `form:"environmentId,omitempty" json:"environmentId,omitempty"`
+}
+
+// ListLoopTargetsParams defines parameters for ListLoopTargets.
+type ListLoopTargetsParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// ScopeID Covers everything beneath the scope.
+	ScopeID *openapi_types.UUID `form:"scopeId,omitempty" json:"scopeId,omitempty"`
+
+	// GroupID Also covers the members that the group includes.
+	GroupID       *openapi_types.UUID `form:"groupId,omitempty" json:"groupId,omitempty"`
+	EnvironmentID *openapi_types.UUID `form:"environmentId,omitempty" json:"environmentId,omitempty"`
+	Suspended     *bool               `form:"suspended,omitempty" json:"suspended,omitempty"`
+}
+
 // ListMembersParams defines parameters for ListMembers.
 type ListMembersParams struct {
 	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
@@ -7035,6 +7654,12 @@ type SetInstanceLabelsJSONRequestBody = InstanceLabels
 
 // TakeVolumeJSONRequestBody defines body for TakeVolume for application/json ContentType.
 type TakeVolumeJSONRequestBody = VolumeTakeover
+
+// DecideLoopChangesJSONRequestBody defines body for DecideLoopChanges for application/json ContentType.
+type DecideLoopChangesJSONRequestBody = LoopDecision
+
+// ReleaseLoopJSONRequestBody defines body for ReleaseLoop for application/json ContentType.
+type ReleaseLoopJSONRequestBody = LoopRelease
 
 // CreateMemberJSONRequestBody defines body for CreateMember for application/json ContentType.
 type CreateMemberJSONRequestBody = MemberCreate
@@ -7602,6 +8227,24 @@ type ServerInterface interface {
 	// TakeVolume Give an instance a volume that a removed instance left.
 	// (POST /workspaces/{workspaceId}/instances/{instanceId}/volumes/{volume}/takeover)
 	TakeVolume(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, instanceID InstancePath, volume VolumePath, params TakeVolumeParams)
+	// ListLoopChanges List live changes to managed files, latest first.
+	// (GET /workspaces/{workspaceId}/loop/changes)
+	ListLoopChanges(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, params ListLoopChangesParams)
+	// GetLoopChange Read a live change with its content.
+	// (GET /workspaces/{workspaceId}/loop/changes/{changeId})
+	GetLoopChange(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, changeID openapi_types.UUID)
+	// DecideLoopChanges Decide what happens to several live changes.
+	// (POST /workspaces/{workspaceId}/loop/decisions)
+	DecideLoopChanges(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID)
+	// ListLoopEvents List what Loop and people decided, latest first.
+	// (GET /workspaces/{workspaceId}/loop/events)
+	ListLoopEvents(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, params ListLoopEventsParams)
+	// ReleaseLoop End the suspension of several applications.
+	// (POST /workspaces/{workspaceId}/loop/releases)
+	ReleaseLoop(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID)
+	// ListLoopTargets Summarise Loop for each application and environment.
+	// (GET /workspaces/{workspaceId}/loop/targets)
+	ListLoopTargets(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, params ListLoopTargetsParams)
 	// ListMembers List members.
 	// (GET /workspaces/{workspaceId}/members)
 	ListMembers(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, params ListMembersParams)
@@ -14632,6 +15275,440 @@ func (siw *ServerInterfaceWrapper) TakeVolume(w http.ResponseWriter, r *http.Req
 	handler.ServeHTTP(w, r)
 }
 
+// ListLoopChanges operation middleware
+func (siw *ServerInterfaceWrapper) ListLoopChanges(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListLoopChangesParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "state" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "state", r.URL.Query(), &params.State, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "state"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "state", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "scopeId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "scopeId", r.URL.Query(), &params.ScopeID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "scopeId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "scopeId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "groupId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "groupId", r.URL.Query(), &params.GroupID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "groupId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "groupId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "environmentId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "environmentId", r.URL.Query(), &params.EnvironmentID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "environmentId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "environmentId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "instanceId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "instanceId", r.URL.Query(), &params.InstanceID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "instanceId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "instanceId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "path" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "path", r.URL.Query(), &params.Path, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "path"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "path", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "open" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "open", r.URL.Query(), &params.Open, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "open"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "open", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListLoopChanges(w, r, workspaceID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetLoopChange operation middleware
+func (siw *ServerInterfaceWrapper) GetLoopChange(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "changeId" -------------
+	var changeID openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "changeId", r.PathValue("changeId"), &changeID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "changeId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetLoopChange(w, r, workspaceID, changeID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DecideLoopChanges operation middleware
+func (siw *ServerInterfaceWrapper) DecideLoopChanges(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DecideLoopChanges(w, r, workspaceID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListLoopEvents operation middleware
+func (siw *ServerInterfaceWrapper) ListLoopEvents(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListLoopEventsParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "changeId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "changeId", r.URL.Query(), &params.ChangeID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "changeId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "changeId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "applicationId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "applicationId", r.URL.Query(), &params.ApplicationID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "applicationId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "applicationId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "environmentId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "environmentId", r.URL.Query(), &params.EnvironmentID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "environmentId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "environmentId", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListLoopEvents(w, r, workspaceID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReleaseLoop operation middleware
+func (siw *ServerInterfaceWrapper) ReleaseLoop(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReleaseLoop(w, r, workspaceID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListLoopTargets operation middleware
+func (siw *ServerInterfaceWrapper) ListLoopTargets(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListLoopTargetsParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "scopeId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "scopeId", r.URL.Query(), &params.ScopeID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "scopeId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "scopeId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "groupId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "groupId", r.URL.Query(), &params.GroupID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "groupId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "groupId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "environmentId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "environmentId", r.URL.Query(), &params.EnvironmentID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "environmentId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "environmentId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "suspended" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "suspended", r.URL.Query(), &params.Suspended, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "suspended"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "suspended", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListLoopTargets(w, r, workspaceID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListMembers operation middleware
 func (siw *ServerInterfaceWrapper) ListMembers(w http.ResponseWriter, r *http.Request) {
 
@@ -19802,6 +20879,12 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/instances/{instanceId}/files/extract", wrapper.ExtractFile)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/agents/{agentId}/usage", wrapper.GetAgentUsage)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/capacity", wrapper.GetCapacity)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/loop/changes", wrapper.ListLoopChanges)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/loop/changes/{changeId}", wrapper.GetLoopChange)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/loop/decisions", wrapper.DecideLoopChanges)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/loop/targets", wrapper.ListLoopTargets)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/loop/releases", wrapper.ReleaseLoop)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/loop/events", wrapper.ListLoopEvents)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/audit", wrapper.ListAudits)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/audit/export", wrapper.ExportAudits)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/audit/verification", wrapper.VerifyAudits)

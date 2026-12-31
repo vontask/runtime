@@ -1,0 +1,897 @@
+package loop
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"net/http"
+	"slices"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+
+	"github.com/vontask/runtime/internal/control/access"
+	"github.com/vontask/runtime/internal/control/configuration"
+	"github.com/vontask/runtime/internal/control/database"
+	"github.com/vontask/runtime/internal/control/fault"
+	"github.com/vontask/runtime/internal/control/httpapi/generated"
+)
+
+const (
+	// claimPeriod outlasts any reconciliation. A target whose server disappeared is taken over after it.
+	claimPeriod = 5 * time.Minute
+
+	claimMargin = 30 * time.Second
+
+	firstDelay = time.Minute
+
+	lastDelay = time.Hour
+
+	extendedReason = "Live changes that policy does not let Loop publish by itself."
+)
+
+// errClaim means that another server took the target over.
+var errClaim = errors.New("another server works on this Loop target")
+
+// claim is the right to reconcile one target until it expires.
+type claim struct {
+	target target
+
+	id uuid.UUID
+
+	touched int64
+
+	attempts int
+
+	revision int64
+
+	policies int64
+}
+
+// policyStamp changes whenever a policy of the workspace does. Deleting one adds a version and keeps the row.
+const policyStamp = "(SELECT coalesce(sum(p.version), 0) + count(*) FROM policies p WHERE p.workspace_id = t.workspace_id)"
+
+// ReconcileNext works on one target that is due and returns false when none is. A failure delays the target, for longer
+// each time, and never blocks another one.
+func (handler *Handler) ReconcileNext(ctx context.Context) (bool, error) {
+	ctx = access.Attach(ctx, principal)
+	claimed, err := handler.claimTarget(ctx, nil)
+
+	if err != nil || claimed == nil {
+		return false, err
+	}
+
+	limited, cancel := context.WithTimeout(ctx, claimPeriod-claimMargin)
+
+	defer cancel()
+
+	next, failure := handler.reconcileTarget(limited, *claimed)
+
+	if errors.Is(failure, errClaim) {
+		return true, nil
+	}
+
+	return true, errors.Join(failure, handler.releaseClaim(ctx, *claimed, next, failure))
+}
+
+// claimTarget takes a due target, or the given one whether it is due or not. It returns nil when there is none or
+// another server has it.
+func (handler *Handler) claimTarget(ctx context.Context, wanted *target) (*claim, error) {
+	statement := `
+		WITH chosen AS (
+			SELECT t.application_id, t.environment_id, w.revision, ` + policyStamp + ` AS policies
+			FROM loop_targets t JOIN workspaces w ON w.id = t.workspace_id
+			WHERE (t.claimed_until IS NULL OR t.claimed_until < now())
+				AND CASE WHEN $1::uuid IS NOT NULL THEN t.application_id = $1 AND t.environment_id = $2
+					ELSE t.due_at <= now() OR (t.attempts = 0 AND (
+						((t.revision <> w.revision OR t.policies <> ` + policyStamp + `) AND EXISTS (
+							SELECT 1 FROM loop_changes c WHERE c.application_id = t.application_id
+								AND c.environment_id = t.environment_id AND c.current AND c.state IN ('observed', 'pending',
+								'held', 'conflict', 'proposed', 'suppressed')
+						)) OR EXISTS (
+							SELECT 1 FROM loop_changes c JOIN proposals p ON p.id = c.proposal_id
+							WHERE c.application_id = t.application_id AND c.environment_id = t.environment_id
+								AND c.state = 'proposed' AND p.state <> 'open'
+						) OR (t.suspended_at IS NOT NULL AND EXISTS (
+							SELECT 1 FROM deployments d WHERE d.application_id = t.application_id
+								AND d.environment_id = t.environment_id AND d.state = 'succeeded'
+								AND d.created_at > t.suspended_at
+						))
+					)) END
+			ORDER BY t.due_at NULLS LAST LIMIT 1 FOR UPDATE OF t SKIP LOCKED
+		)
+		UPDATE loop_targets t SET claim_id = $3, claimed_until = now() + $4 * interval '1 second'
+		FROM chosen WHERE t.application_id = chosen.application_id AND t.environment_id = chosen.environment_id
+		RETURNING t.workspace_id, t.application_id, t.environment_id, t.touched, t.attempts, chosen.revision,
+			chosen.policies`
+
+	var application, environment *uuid.UUID
+
+	if wanted != nil {
+		application, environment = &wanted.application, &wanted.environment
+	}
+
+	claimed := &claim{id: uuid.New()}
+
+	row := handler.pool.QueryRow(ctx, statement, application, environment, claimed.id, claimPeriod.Seconds())
+
+	err := row.Scan(
+		&claimed.target.workspace, &claimed.target.application, &claimed.target.environment, &claimed.touched,
+		&claimed.attempts, &claimed.revision, &claimed.policies,
+	)
+
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+
+	if err != nil {
+		return nil, fmt.Errorf("claim Loop target: %w", err)
+	}
+
+	return claimed, nil
+}
+
+// releaseClaim records what the reconciliation covered. Something that arrived in the meantime makes the target due at
+// once.
+func (handler *Handler) releaseClaim(ctx context.Context, claim claim, next time.Time, failure error) error {
+	const finish = `
+		UPDATE loop_targets SET claim_id = NULL, claimed_until = NULL, attempts = 0, revision = $4, policies = $5,
+			due_at = CASE WHEN touched = $6 THEN $7::timestamptz
+				ELSE least(due_at, coalesce($7::timestamptz, due_at)) END
+		WHERE application_id = $1 AND environment_id = $2 AND claim_id = $3`
+
+	const delay = `
+		UPDATE loop_targets SET claim_id = NULL, claimed_until = NULL, attempts = attempts + 1,
+			due_at = now() + $4 * interval '1 second'
+		WHERE application_id = $1 AND environment_id = $2 AND claim_id = $3`
+
+	target := claim.target
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), claimMargin)
+
+	defer cancel()
+
+	var err error
+
+	if failure == nil {
+		_, err = handler.pool.Exec(
+			ctx, finish, target.application, target.environment, claim.id, claim.revision, claim.policies,
+			claim.touched, optionalTime(next),
+		)
+	} else {
+		wait := min(lastDelay, firstDelay<<min(claim.attempts, 10))
+
+		_, err = handler.pool.Exec(ctx, delay, target.application, target.environment, claim.id, wait.Seconds())
+	}
+
+	if err != nil {
+		return fmt.Errorf("release Loop target: %w", err)
+	}
+
+	return nil
+}
+
+func optionalTime(at time.Time) *time.Time {
+	if at.IsZero() {
+		return nil
+	}
+
+	return &at
+}
+
+// hold locks the target and confirms that this server still has it.
+func (claim claim) hold(ctx context.Context, tx pgx.Tx) error {
+	const statement = `
+		SELECT claim_id IS NOT DISTINCT FROM $3 AND claimed_until > now() FROM loop_targets
+		WHERE application_id = $1 AND environment_id = $2 FOR UPDATE`
+
+	var held bool
+
+	row := tx.QueryRow(ctx, statement, claim.target.application, claim.target.environment, claim.id)
+
+	if err := row.Scan(&held); err != nil {
+		return fmt.Errorf("lock Loop target: %w", err)
+	}
+
+	if !held {
+		return errClaim
+	}
+
+	return nil
+}
+
+// reconcileTarget brings every open change of a target in line with current configuration and policy. It returns when to
+// look again, or zero when only something new makes that worthwhile.
+func (handler *Handler) reconcileTarget(ctx context.Context, claim claim) (time.Time, error) {
+	var changes []change
+	var suspended bool
+
+	err := database.Transact(ctx, handler.pool, func(tx pgx.Tx) (err error) {
+		if err := claim.hold(ctx, tx); err != nil {
+			return err
+		}
+
+		if err := handler.absorbDrafts(ctx, tx, claim.target); err != nil {
+			return err
+		}
+
+		if err := handler.dropStrays(ctx, tx, claim.target); err != nil {
+			return err
+		}
+
+		suspended, err = handler.reviewSuspension(ctx, tx, claim.target)
+
+		if err != nil {
+			return err
+		}
+
+		changes, err = readOpen(ctx, tx, claim.target)
+
+		return err
+	})
+
+	if err != nil {
+		return time.Time{}, err
+	}
+
+	if suspended {
+		return time.Time{}, handler.holdAll(ctx, claim, changes)
+	}
+
+	var planned plan
+
+	err = handler.readStage(ctx, func(tx pgx.Tx) error {
+		now, err := readClock(ctx, tx)
+
+		if err != nil {
+			return err
+		}
+
+		planned, err = handler.planTarget(ctx, tx, claim.target, changes, now)
+
+		return err
+	})
+
+	if err != nil {
+		return time.Time{}, err
+	}
+
+	err = database.Transact(ctx, handler.pool, func(tx pgx.Tx) error {
+		if err := claim.hold(ctx, tx); err != nil {
+			return err
+		}
+
+		moves, err := confirmMoves(ctx, tx, planned.moves)
+
+		if err != nil {
+			return err
+		}
+
+		return handler.moveAll(ctx, tx, moves)
+	})
+
+	if err != nil {
+		return time.Time{}, err
+	}
+
+	refused, err := handler.publishDirect(ctx, claim, planned.direct)
+
+	if err != nil {
+		return time.Time{}, err
+	}
+
+	return planned.next, handler.proposeRest(ctx, claim, append(planned.proposed, refused...), planned.settling)
+}
+
+// readOpen returns the current changes that Loop decides about. What a person proposed belongs to that proposal.
+func readOpen(ctx context.Context, source database.Source, target target) ([]change, error) {
+	statement := selectChanges(true) + `
+		LEFT JOIN drafts d ON d.id = c.draft_id
+		WHERE c.application_id = $1 AND c.environment_id = $2 AND c.current
+			AND c.state IN ('observed', 'pending', 'held', 'conflict', 'proposed', 'suppressed')
+			AND (c.state <> 'proposed' OR d.loop_application_id IS NOT NULL)
+		ORDER BY c.path, c.instance_id`
+
+	return readChanges(ctx, source, statement, target.application, target.environment)
+}
+
+// confirmMoves leaves out changes that newer content or a person's decision overtook.
+func confirmMoves(ctx context.Context, tx pgx.Tx, moves []move) ([]move, error) {
+	changes := make([]change, len(moves))
+
+	for index, move := range moves {
+		changes[index] = move.change
+	}
+
+	present, err := confirmChanges(ctx, tx, changes)
+
+	return slices.DeleteFunc(moves, func(move move) bool { return !present[move.change.ID] }), err
+}
+
+// confirmChanges returns which of the changes are still as they were read. The target must be locked.
+func confirmChanges(ctx context.Context, tx pgx.Tx, changes []change) (map[uuid.UUID]bool, error) {
+	const statement = `
+		SELECT c.id FROM loop_changes c JOIN unnest($1::uuid[], $2::text[], $3::text[]) AS seen (id, state, payload)
+			ON seen.id = c.id AND seen.state = c.state AND seen.payload = c.payload
+		WHERE c.current`
+
+	ids := make([]uuid.UUID, len(changes))
+	states := make([]string, len(changes))
+	payloads := make([]string, len(changes))
+
+	for index, change := range changes {
+		ids[index] = change.ID
+		states[index] = string(change.State)
+		payloads[index] = change.Payload
+	}
+
+	rows, err := tx.Query(ctx, statement, ids, states, payloads)
+
+	if err != nil {
+		return nil, fmt.Errorf("confirm live changes: %w", err)
+	}
+
+	found, err := pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
+
+	if err != nil {
+		return nil, fmt.Errorf("confirm live changes: %w", err)
+	}
+
+	present := make(map[uuid.UUID]bool, len(found))
+
+	for _, id := range found {
+		present[id] = true
+	}
+
+	return present, nil
+}
+
+// outcome is what became of a draft that holds live changes.
+type outcome struct {
+	draft uuid.UUID
+
+	state generated.DraftState
+
+	revision *int64
+
+	own bool
+
+	proposal *uuid.UUID
+
+	decision *generated.ProposalState
+}
+
+// absorbDrafts carries the result of every draft over to the changes in it. It also completes what a server that
+// stopped after creating or publishing a draft did not record.
+func (handler *Handler) absorbDrafts(ctx context.Context, tx pgx.Tx, target target) error {
+	const statement = `
+		SELECT d.id, d.state, d.revision, d.loop_application_id IS NOT NULL, p.id, p.state
+		FROM drafts d LEFT JOIN LATERAL (
+			SELECT p.id, p.state FROM proposals p WHERE p.draft_id = d.id ORDER BY p.id DESC LIMIT 1
+		) p ON true
+		WHERE d.id IN (
+			SELECT c.draft_id FROM loop_changes c WHERE c.application_id = $1 AND c.environment_id = $2
+				AND c.draft_id IS NOT NULL AND c.state IN ('pending', 'proposed', 'superseded')
+				AND c.updated_at > now() - interval '30 days'
+		)`
+
+	rows, err := tx.Query(ctx, statement, target.application, target.environment)
+
+	if err != nil {
+		return fmt.Errorf("read drafts of live changes: %w", err)
+	}
+
+	found, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (found outcome, err error) {
+		err = row.Scan(&found.draft, &found.state, &found.revision, &found.own, &found.proposal, &found.decision)
+
+		return found, err
+	})
+
+	if err != nil {
+		return fmt.Errorf("read drafts of live changes: %w", err)
+	}
+
+	for _, outcome := range found {
+		if err := handler.absorbDraft(ctx, tx, target, outcome); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+func (handler *Handler) absorbDraft(ctx context.Context, tx pgx.Tx, target target, outcome outcome) error {
+	statement := selectChanges(false) + `
+		WHERE c.application_id = $1 AND c.environment_id = $2 AND c.draft_id = $3
+			AND c.state IN ('pending', 'proposed', 'superseded')
+		ORDER BY c.id`
+
+	changes, err := readChanges(ctx, tx, statement, target.application, target.environment, outcome.draft)
+
+	if err != nil {
+		return err
+	}
+
+	rules, err := handler.readRules(ctx, tx, target, changes)
+
+	if err != nil {
+		return err
+	}
+
+	moves := make([]move, 0, len(changes))
+
+	for _, change := range changes {
+		// Replaced content only learns that it was published after all.
+		if change.State == generated.LoopSuperseded && outcome.state != generated.Published {
+			continue
+		}
+
+		next, changed := outcome.describe(change, rules[change.ID])
+
+		if changed {
+			moves = append(moves, move{change: change, verdict: next})
+		}
+	}
+
+	return handler.moveAll(ctx, tx, moves)
+}
+
+// describe returns what a change of the draft becomes, and false when it stays as it is.
+func (outcome outcome) describe(change change, rule rule) (verdict, bool) {
+	undecided := verdict{state: generated.LoopPending}
+
+	switch {
+	case outcome.state == generated.Published:
+		return verdict{
+			state: generated.LoopPublished, draft: &outcome.draft, proposal: outcome.proposal,
+			revision: outcome.revision, ruling: tolerate, carried: true, closed: !change.Current,
+		}, true
+	case outcome.decision == nil:
+		// A draft without a proposal was meant to be published at once, and was not.
+		return undecided, true
+	case *outcome.decision == generated.ProposalOpen:
+		proposed := verdict{
+			state: generated.LoopProposed, draft: &outcome.draft, proposal: outcome.proposal, ruling: tolerate,
+		}
+
+		if rule.drift == generated.LoopDriftRestore {
+			proposed.ruling = ""
+		}
+
+		return proposed, true
+	case *outcome.decision == generated.ProposalRejected:
+		rejected := verdict{
+			state: generated.LoopRejected, reason: "proposal_rejected", draft: &outcome.draft, proposal: outcome.proposal,
+		}
+
+		// Rejecting applies at once what policy provides for the end of a tolerated change.
+		if rule.followUp == generated.LoopDriftRestore || rule.drift == generated.LoopDriftRestore {
+			rejected.ruling = restore
+		} else {
+			rejected.alarmed = true
+		}
+
+		return rejected, true
+	default:
+		return undecided, true
+	}
+}
+
+// dropStrays ends changes of instances that were removed or that another machine took over.
+func (handler *Handler) dropStrays(ctx context.Context, tx pgx.Tx, target target) error {
+	statement := selectChanges(false) + `
+		JOIN instances i ON i.id = c.instance_id
+		WHERE c.application_id = $1 AND c.environment_id = $2 AND c.current
+			AND c.state IN ('observed', 'pending', 'held', 'conflict', 'suppressed', 'withheld')
+			AND (i.removed_at IS NOT NULL OR i.placement <> c.placement)`
+
+	strays, err := readChanges(ctx, tx, statement, target.application, target.environment)
+
+	if err != nil {
+		return err
+	}
+
+	moves := make([]move, len(strays))
+
+	for index, stray := range strays {
+		moves[index] = move{change: stray, verdict: verdict{
+			state: generated.LoopSuperseded, reason: "instance_moved", closed: true,
+		}}
+	}
+
+	return handler.moveAll(ctx, tx, moves)
+}
+
+// reviewSuspension ends a suspension once a later deployment was verified, and returns whether one remains.
+func (handler *Handler) reviewSuspension(ctx context.Context, tx pgx.Tx, target target) (bool, error) {
+	const statement = `
+		SELECT t.suspended_at IS NOT NULL, coalesce((
+			SELECT d.id FROM deployments d WHERE d.application_id = t.application_id
+				AND d.environment_id = t.environment_id AND d.state = 'succeeded' AND d.created_at > t.suspended_at
+			ORDER BY d.created_at DESC LIMIT 1
+		), '00000000-0000-0000-0000-000000000000')
+		FROM loop_targets t WHERE t.application_id = $1 AND t.environment_id = $2`
+
+	var suspended bool
+	var deployment uuid.UUID
+
+	err := tx.QueryRow(ctx, statement, target.application, target.environment).Scan(&suspended, &deployment)
+
+	if err != nil {
+		return false, fmt.Errorf("read suspension: %w", err)
+	}
+
+	if !suspended || deployment == uuid.Nil {
+		return suspended, nil
+	}
+
+	return false, handler.resumeTarget(
+		ctx, tx, target, "deployment_verified", "A later deployment succeeded, so the files are complete again.",
+	)
+}
+
+// holdAll keeps every change of a suspended target back and withdraws Loop's own proposal.
+func (handler *Handler) holdAll(ctx context.Context, claim claim, changes []change) error {
+	return database.Transact(ctx, handler.pool, func(tx pgx.Tx) error {
+		if err := claim.hold(ctx, tx); err != nil {
+			return err
+		}
+
+		if err := handler.retractDraft(ctx, tx, claim.target, "Loop was suspended."); err != nil {
+			return err
+		}
+
+		moves := []move{}
+
+		for _, change := range changes {
+			if change.State != generated.LoopObserved {
+				moves = append(moves, move{change: change, verdict: verdict{
+					state: generated.LoopHeld, reason: "suspended", quiet: true,
+					message: "Loop is suspended for this application and environment.",
+				}})
+			}
+		}
+
+		moves, err := confirmMoves(ctx, tx, moves)
+
+		if err != nil {
+			return err
+		}
+
+		return handler.moveAll(ctx, tx, moves)
+	})
+}
+
+func (handler *Handler) retractDraft(ctx context.Context, tx pgx.Tx, target target, comment string) error {
+	draft, _, err := findOwn(ctx, tx, target, generated.Submitted)
+
+	if err != nil || draft == uuid.Nil {
+		return err
+	}
+
+	return handler.proposals.RetractProposal(ctx, tx, target.workspace, draft, comment)
+}
+
+// findOwn returns Loop's draft of a target in a state, and the digest of what it was made from. The ID is zero when
+// there is none, and the database allows no second one.
+func findOwn(
+	ctx context.Context,
+	source database.Source,
+	target target,
+	state generated.DraftState,
+) (uuid.UUID, string, error) {
+	const statement = `
+		SELECT id, coalesce(provenance->>'digest', '') FROM drafts
+		WHERE loop_application_id = $1 AND loop_environment_id = $2 AND state = $3`
+
+	var draft uuid.UUID
+	var digest string
+
+	err := source.QueryRow(ctx, statement, target.application, target.environment, state).Scan(&draft, &digest)
+
+	if errors.Is(err, pgx.ErrNoRows) {
+		return uuid.Nil, "", nil
+	}
+
+	if err != nil {
+		return uuid.Nil, "", fmt.Errorf("read draft of Loop: %w", err)
+	}
+
+	return draft, digest, nil
+}
+
+func (handler *Handler) entrust(ctx context.Context, target target, items []item) context.Context {
+	contributors := map[string][]uuid.UUID{}
+
+	for _, change := range listChanges(items) {
+		contributors[change.Path] = append(contributors[change.Path], change.Instance)
+	}
+
+	return configuration.Entrust(ctx, mandate{handler: handler, target: target, instances: contributors})
+}
+
+// publishDirect publishes items in one revision. It returns the ones that need an approval, which are all or none.
+func (handler *Handler) publishDirect(ctx context.Context, claim claim, items []item) ([]item, error) {
+	if len(items) == 0 {
+		return nil, nil
+	}
+
+	ctx = handler.entrust(ctx, claim.target, items)
+	draft, err := handler.composeItems(ctx, claim, items, generated.Open)
+
+	if err != nil {
+		return nil, err
+	}
+
+	// The content changed in the meantime, so the target is already due again.
+	if draft == uuid.Nil {
+		return nil, nil
+	}
+
+	_, err = handler.drafts.Publish(ctx, configuration.Request{
+		Workspace: claim.target.workspace, Draft: draft, Origin: configuration.OriginLoop,
+	})
+
+	var refused *fault.Error
+
+	if errors.As(err, &refused) && refused.Status < http.StatusInternalServerError {
+		// The open draft stays and is used again, for the proposal or by the next attempt.
+		if refused.Code == "approval_required" {
+			return items, nil
+		}
+
+		if refused.Code == "violations" || refused.Status == http.StatusUnprocessableEntity {
+			return nil, handler.refuseItems(ctx, claim, items, refused)
+		}
+	}
+
+	if err != nil {
+		return nil, fmt.Errorf("publish live changes: %w", err)
+	}
+
+	return nil, handler.settleDrafts(ctx, claim)
+}
+
+// refuseItems holds changes that publication found a fault with which the evaluation could not see.
+func (handler *Handler) refuseItems(ctx context.Context, claim claim, items []item, refused *fault.Error) error {
+	return database.Transact(ctx, handler.pool, func(tx pgx.Tx) error {
+		if err := claim.hold(ctx, tx); err != nil {
+			return err
+		}
+
+		statement := selectChanges(false) + " WHERE c.id = ANY ($1) AND c.current AND c.state = 'pending'"
+		changes, err := readChanges(ctx, tx, statement, listIDs(listChanges(items)))
+
+		if err != nil {
+			return err
+		}
+
+		moves := make([]move, len(changes))
+
+		for index, change := range changes {
+			moves[index] = move{change: change, verdict: verdict{
+				state: generated.LoopHeld, reason: refused.Code, message: refused.Message,
+			}}
+		}
+
+		return handler.moveAll(ctx, tx, moves)
+	})
+}
+
+func (handler *Handler) settleDrafts(ctx context.Context, claim claim) error {
+	return database.Transact(ctx, handler.pool, func(tx pgx.Tx) error {
+		if err := claim.hold(ctx, tx); err != nil {
+			return err
+		}
+
+		return handler.absorbDrafts(ctx, tx, claim.target)
+	})
+}
+
+// proposeRest makes Loop's proposal hold exactly the items. Without any, the proposal ends.
+func (handler *Handler) proposeRest(ctx context.Context, claim claim, items []item, settling bool) error {
+	draft, digest, err := findOwn(ctx, handler.pool, claim.target, generated.Submitted)
+
+	if err != nil {
+		return err
+	}
+
+	// Newer content may be about to replace what the proposal holds. Changing it once spares its reviewers.
+	if draft != uuid.Nil && (settling || digest == digestItems(items)) {
+		return nil
+	}
+
+	if len(items) == 0 {
+		if draft == uuid.Nil {
+			return nil
+		}
+
+		return database.Transact(ctx, handler.pool, func(tx pgx.Tx) error {
+			if err := claim.hold(ctx, tx); err != nil {
+				return err
+			}
+
+			return handler.retractDraft(ctx, tx, claim.target, "Nothing in it is changed any more.")
+		})
+	}
+
+	ctx = handler.entrust(ctx, claim.target, items)
+	state := generated.Open
+
+	if draft != uuid.Nil {
+		state = generated.Submitted
+	}
+
+	draft, err = handler.composeItems(ctx, claim, items, state)
+
+	if err != nil || draft == uuid.Nil {
+		return err
+	}
+
+	if state == generated.Open {
+		if _, err := handler.proposals.ProposeDraft(ctx, claim.target.workspace, draft, extendedReason); err != nil {
+			return fmt.Errorf("propose live changes: %w", err)
+		}
+	}
+
+	return handler.settleDrafts(ctx, claim)
+}
+
+// composeItems writes the items to Loop's draft in a state, and creates an open one if there is none. It returns zero
+// when a change was overtaken.
+func (handler *Handler) composeItems(
+	ctx context.Context,
+	claim claim,
+	items []item,
+	state generated.DraftState,
+) (uuid.UUID, error) {
+	target := claim.target
+	changes := listChanges(items)
+
+	var draft uuid.UUID
+
+	err := database.Transact(ctx, handler.pool, func(tx pgx.Tx) error {
+		if err := claim.hold(ctx, tx); err != nil {
+			return err
+		}
+
+		// A path that nothing was said about yet is still observed.
+		moves := []move{}
+
+		present, err := confirmChanges(ctx, tx, changes)
+
+		if err != nil || len(present) < len(changes) {
+			return err
+		}
+
+		existing, _, err := findOwn(ctx, tx, target, state)
+
+		if err != nil {
+			return err
+		}
+
+		if existing == uuid.Nil && state == generated.Submitted {
+			return nil
+		}
+
+		draft, err = handler.composeDraft(ctx, tx, existing, target, items)
+
+		if err != nil {
+			return err
+		}
+
+		for _, change := range changes {
+			waiting := verdict{state: generated.LoopPending, draft: &draft}
+
+			if change.State == generated.LoopProposed {
+				waiting = verdict{
+					state: change.State, draft: &draft, proposal: change.Proposal, ruling: deref(change.Ruling),
+				}
+			}
+
+			moves = append(moves, move{change: change, verdict: waiting})
+		}
+
+		if err := handler.moveAll(ctx, tx, moves); err != nil {
+			return err
+		}
+
+		if state == generated.Submitted {
+			return handler.proposals.ExtendProposal(ctx, tx, target.workspace, draft)
+		}
+
+		return nil
+	})
+
+	return draft, err
+}
+
+func (handler *Handler) composeDraft(
+	ctx context.Context,
+	tx pgx.Tx,
+	draft uuid.UUID,
+	target target,
+	items []item,
+) (uuid.UUID, error) {
+	const record = "UPDATE loop_changes SET result = nullif($2, '') WHERE id = ANY ($1)"
+
+	const name = `
+		SELECT s.name || ' (' || e.name || ')' FROM scopes s, environments e WHERE s.id = $1 AND e.id = $2`
+
+	var title string
+
+	if err := tx.QueryRow(ctx, name, target.application, target.environment).Scan(&title); err != nil {
+		return uuid.Nil, fmt.Errorf("read name of target: %w", err)
+	}
+
+	changes := listChanges(items)
+
+	draft, err := handler.drafts.ComposeDraft(ctx, tx, draft, configuration.Composition{
+		Workspace:  target.workspace,
+		Title:      truncate("Live changes of "+title, 200),
+		Changes:    listEntries(items),
+		Authors:    authors(changes),
+		Provenance: provenance(changes, digestItems(items)),
+	})
+
+	if err != nil {
+		return uuid.Nil, err
+	}
+
+	for _, item := range items {
+		if _, err := tx.Exec(ctx, record, listIDs(item.changes), item.result); err != nil {
+			return uuid.Nil, fmt.Errorf("record result of live change: %w", err)
+		}
+	}
+
+	return draft, nil
+}
+
+func truncate(content string, limit int) string {
+	runes := []rune(content)
+
+	if len(runes) <= limit {
+		return content
+	}
+
+	return string(runes[:limit])
+}
+
+func listIDs(changes []change) []uuid.UUID {
+	ids := make([]uuid.UUID, len(changes))
+
+	for index, change := range changes {
+		ids[index] = change.ID
+	}
+
+	return ids
+}
+
+// PruneChanges removes content some time after a decision, and closed records later. It also makes targets due whose
+// instances are gone.
+func (handler *Handler) PruneChanges(ctx context.Context) error {
+	const purge = `
+		UPDATE loop_changes SET patch = NULL, content = NULL, purged_at = now()
+		WHERE updated_at < now() - interval '30 days' AND purged_at IS NULL
+			AND state NOT IN ('observed', 'pending', 'held', 'conflict', 'proposed', 'withheld', 'suppressed')`
+
+	const remove = `
+		DELETE FROM loop_changes WHERE updated_at < now() - interval '180 days' AND NOT current
+			AND state NOT IN ('observed', 'pending', 'held', 'conflict', 'proposed', 'withheld', 'suppressed')`
+
+	const revisit = `
+		UPDATE loop_targets t SET due_at = now() WHERE t.due_at IS NULL AND EXISTS (
+			SELECT 1 FROM loop_changes c JOIN instances i ON i.id = c.instance_id
+			WHERE c.application_id = t.application_id AND c.environment_id = t.environment_id AND c.current
+				AND c.state IN ('observed', 'pending', 'held', 'conflict', 'suppressed', 'withheld')
+				AND (i.removed_at IS NOT NULL OR i.placement <> c.placement)
+		)`
+
+	for _, statement := range []string{purge, remove, revisit} {
+		if _, err := handler.pool.Exec(ctx, statement); err != nil {
+			return fmt.Errorf("prune live changes: %w", err)
+		}
+	}
+
+	return nil
+}

@@ -85,6 +85,9 @@ type snapshot struct {
 
 	origins map[string]record
 
+	// supplied holds file contents that are not stored yet, by digest.
+	supplied map[string][]byte
+
 	// templates holds the pinned template versions. It is nil until the first resolution needs them.
 	templates map[template.Reference]template.Definition
 }
@@ -312,6 +315,8 @@ func (snapshot *snapshot) resolveTargets(
 	}
 
 	content := map[string][]byte{}
+
+	maps.Copy(content, snapshot.supplied)
 
 	for start := 0; start < len(targets); {
 		wanted, end := snapshot.selectBatch(targets, start)

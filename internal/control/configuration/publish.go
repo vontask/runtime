@@ -502,6 +502,24 @@ func writeRevision(
 		return fmt.Errorf("stored %d of %d entry versions", stored.RowsAffected(), count)
 	}
 
+	details := map[string]any{
+		"number":       number,
+		"origin":       request.Origin,
+		"baseRevision": validated.draft.BaseRevision,
+		"draftId":      validated.draft.ID,
+		"changeCount":  count,
+	}
+
+	provenance, err := readProvenance(ctx, tx, validated.draft.ID)
+
+	if err != nil {
+		return err
+	}
+
+	if provenance != nil {
+		details["loop"] = provenance
+	}
+
 	scope, environment := validated.commonPlace()
 
 	// A nil list would be stored as null instead of an array.
@@ -518,13 +536,7 @@ func writeRevision(
 		Scope:       scope,
 		Environment: environment,
 		Revision:    number,
-		Details: map[string]any{
-			"number":       number,
-			"origin":       request.Origin,
-			"baseRevision": validated.draft.BaseRevision,
-			"draftId":      validated.draft.ID,
-			"changeCount":  count,
-		},
+		Details:     details,
 	})
 }
 
