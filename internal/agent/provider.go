@@ -221,8 +221,8 @@ func (observation Observation) running() bool {
 // isolation changes whenever a provider creates instances in a new way, which existing ones must then adopt.
 const isolation = 2
 
-// Digest covers only what requires the instance to be recreated. Readiness, hooks, procedures, and names may change in
-// place.
+// Digest covers only what requires the instance to be recreated. Readiness, hooks, procedures, metrics, and names
+// may change in place.
 func (spec Spec) Digest() (string, error) {
 	workload := spec.Workload
 	workload.Readiness = release.Readiness{}
@@ -231,6 +231,7 @@ func (spec Spec) Digest() (string, error) {
 	workload.Rollout = release.Rollout{}
 	workload.Install = nil
 	workload.Upgrade = nil
+	workload.Metrics = nil
 	workload.Limits.DiskBytes = 0
 	workload.Volumes = slices.Clone(workload.Volumes)
 

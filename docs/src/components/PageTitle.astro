@@ -1,0 +1,33 @@
+---
+const PAGE_TITLE_ID = "_top";
+const data = Astro.locals.starlightRoute.entry.data;
+const status = data.status ?? "available";
+const statusLabel = status.charAt(0).toUpperCase() + status.slice(1);
+---
+
+<div class="page-heading">
+    <p class="page-status" data-status={status}>{statusLabel}</p>
+    <h1 id={PAGE_TITLE_ID}>{data.title}</h1>
+</div>
+
+<style>
+    @layer starlight.core {
+        .page-heading {
+            margin-top: 1rem;
+        }
+
+        .page-status {
+            margin: 0 0 0.85rem;
+        }
+
+        h1 {
+            margin: 0;
+            font-size: clamp(2.1rem, 3.2vw, 2.65rem);
+            font-weight: 600;
+            line-height: 1.08;
+            letter-spacing: -0.025em;
+            color: var(--sl-color-white);
+            text-wrap: balance;
+        }
+    }
+</style>

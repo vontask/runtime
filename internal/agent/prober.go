@@ -66,27 +66,36 @@ func (prober *prober) check(ctx context.Context, workload release.Workload, obse
 		return nil
 	}
 
-	index := slices.IndexFunc(observed.Ports, func(port release.Port) bool { return port.Name == readiness.Port })
+	address, err := prober.reach(ctx, readiness.Port, observed, host)
 
-	if index < 0 || observed.Ports[index].Host == 0 {
-		return fmt.Errorf("port %s is not published yet", readiness.Port)
+	if err != nil {
+		return err
 	}
-
-	if host == "" {
-		var err error
-
-		if host, err = prober.locate(ctx); err != nil {
-			return err
-		}
-	}
-
-	address := net.JoinHostPort(host, strconv.Itoa(observed.Ports[index].Host))
 
 	if readiness.Kind == "http" {
 		return prober.request(ctx, "http://"+address+"/"+strings.TrimPrefix(readiness.Path, "/"))
 	}
 
 	return probeSocket(ctx, address)
+}
+
+// reach returns the address and number of a published port. The host means the same as for check.
+func (prober *prober) reach(ctx context.Context, name string, observed Observation, host string) (string, error) {
+	index := slices.IndexFunc(observed.Ports, func(port release.Port) bool { return port.Name == name })
+
+	if index < 0 || observed.Ports[index].Host == 0 {
+		return "", fmt.Errorf("port %s is not published yet", name)
+	}
+
+	if host == "" {
+		var err error
+
+		if host, err = prober.locate(ctx); err != nil {
+			return "", err
+		}
+	}
+
+	return net.JoinHostPort(host, strconv.Itoa(observed.Ports[index].Host)), nil
 }
 
 func (prober *prober) locate(ctx context.Context) (string, error) {

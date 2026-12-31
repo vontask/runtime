@@ -21,6 +21,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/openapi.yaml": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read this document as the server uses it. */
+        get: operations["getContract"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/setup": {
         parameters: {
             query?: never;
@@ -3420,6 +3437,65 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/workspaces/{workspaceId}/instances/{instanceId}/metrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                instanceId: components["parameters"]["InstancePath"];
+            };
+            cookie?: never;
+        };
+        /** Report the application's own metrics of one instance, with their recent history. */
+        get: operations["getInstanceMetrics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/metrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /** Summarise the applications' own metrics over the instances the caller may read. */
+        get: operations["listMetrics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/metrics/{metricName}/instances": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                metricName: string;
+            };
+            cookie?: never;
+        };
+        /** List what each instance reports for one metric. */
+        get: operations["listMetricInstances"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/workspaces/{workspaceId}/instances/{instanceId}/console/stream": {
         parameters: {
             query?: never;
@@ -4978,7 +5054,7 @@ export interface components {
          */
         Role: "viewer" | "developer" | "operator" | "admin" | "auditor" | "custom";
         /** @enum {string} */
-        Permission: "config.read" | "release.read" | "instance.read" | "operation.read" | "agent.read" | "secret.read" | "config.write" | "config.publish" | "release.create" | "deployment.create" | "target.write" | "instance.control" | "secret.write" | "secret.reveal" | "access.manage" | "token.manage" | "workspace.manage" | "environment.manage" | "agent.manage" | "scope.manage" | "audit.read" | "proposal.review" | "policy.manage" | "governance.override" | "config.enforce" | "console.read" | "console.write" | "file.read" | "file.write" | "backup.read" | "backup.create" | "backup.restore" | "schedule.manage" | "group.manage";
+        Permission: "config.read" | "release.read" | "instance.read" | "operation.read" | "agent.read" | "secret.read" | "secret.use" | "secret.declassify" | "config.write" | "config.publish" | "release.create" | "deployment.create" | "target.write" | "instance.control" | "secret.write" | "secret.reveal" | "access.manage" | "token.manage" | "workspace.manage" | "environment.manage" | "agent.manage" | "scope.manage" | "audit.read" | "proposal.review" | "policy.manage" | "governance.override" | "config.enforce" | "console.read" | "console.write" | "file.read" | "file.write" | "backup.read" | "backup.create" | "backup.restore" | "schedule.manage" | "group.manage";
         Workspace: {
             /** Format: uuid */
             id: string;
@@ -5024,6 +5100,7 @@ export interface components {
             password?: components["schemas"]["NewPassword"];
         };
         Grant: {
+            warnings?: components["schemas"]["AccessWarnings"];
             /** Format: uuid */
             id: string;
             subject: components["schemas"]["Subject"];
@@ -5090,7 +5167,12 @@ export interface components {
             applicationIds?: string[];
             instanceIds?: string[];
         };
+        AccessWarnings: {
+            permission: components["schemas"]["Permission"];
+            message: string;
+        }[];
         RoleDefinition: {
+            warnings?: components["schemas"]["AccessWarnings"];
             role: components["schemas"]["Role"];
             /**
              * Format: uuid
@@ -5105,6 +5187,7 @@ export interface components {
             updatedAt?: string;
         };
         RoleList: {
+            warnings?: components["schemas"]["AccessWarnings"];
             items: components["schemas"]["RoleDefinition"][];
         };
         RolePermissions: components["schemas"]["Permission"][];
@@ -6299,10 +6382,22 @@ export interface components {
             rollout?: components["schemas"]["Rollout"];
             limits?: components["schemas"]["Limits"];
             volumes?: components["schemas"]["Volume"][];
+            settings?: components["schemas"]["WorkloadSetting"][];
+            metrics?: components["schemas"]["WorkloadMetrics"];
             crash?: components["schemas"]["CrashPolicy"];
             install?: components["schemas"]["Procedure"];
             upgrade?: components["schemas"]["Procedure"];
             stop?: components["schemas"]["StopRequest"];
+        };
+        /** @description Values that Runtime changes in a live file of the application before each start. */
+        WorkloadSetting: {
+            path: string;
+            /** @description One of `yaml`, `json`, `toml`, and `properties`. The file extension decides when absent. */
+            format?: string;
+            /** @description A semantic patch without expectations. */
+            patch: {
+                [key: string]: unknown;
+            };
         };
         /** @description A program that runs to its end in a container of its own. `install` fills an empty directory, whose content becomes part of the live files only as a whole. `upgrade` changes the live files and volumes once, while the application is stopped and before the release that defines it first starts. */
         Procedure: {
@@ -6578,10 +6673,10 @@ export interface components {
             releaseId: string;
         };
         /**
-         * @description `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, scope moves, and audit settings. `loop` decides how live changes to managed files are handled. `detection` adds to the built-in recognition of credentials.
+         * @description `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, scope moves, and audit settings. `loop` decides how live changes to managed files are handled. `detection` adds to the built-in recognition of credentials. `protected` restricts a live file or directory and its descendants. Supply a literal relative path.
          * @enum {string}
          */
-        PolicyKind: "publication" | "deployment" | "administration" | "loop" | "detection";
+        PolicyKind: "publication" | "deployment" | "administration" | "loop" | "detection" | "protected";
         /** @description A `loop` policy needs `loop` and a `detection` policy needs `detection`. Neither asks for approvals or has reviewers or separation of duties. Every other kind leaves both out. */
         PolicySettings: {
             /** @description Keep these requirements for every more specific place as well. */
@@ -6608,7 +6703,7 @@ export interface components {
          */
         DetectionIntake: "protect" | "warn";
         /**
-         * @description `secret` always is a credential. `ordinary` never is one, and needs `secret.reveal` as well as `policy.manage`.
+         * @description `secret` always is a credential. `ordinary` never is one, and needs `secret.declassify` as well as `policy.manage`.
          * @enum {string}
          */
         DetectionTreatment: "secret" | "ordinary";
@@ -6722,10 +6817,10 @@ export interface components {
             environmentId?: string;
             /**
              * Format: uuid
-             * @description Limits a loop policy to one instance of the application that `scopeId` names. The policy then covers the environment of the instance.
+             * @description Limits a loop or protected policy to one instance of the application that `scopeId` names. The policy then covers the environment of the instance.
              */
             instanceId?: string;
-            /** @description Limits a publication policy to matching file paths, variable names, or `workload`, and a loop policy to matching file paths. `*` matches within one segment and `**` matches any number of segments. */
+            /** @description Limits a publication policy to matching file paths, variable names, or `workload`, and a loop policy to matching file paths. `*` matches within one segment and `**` matches any number of segments. A protected policy requires a literal file or folder path and applies to the live directory and volumes. */
             path?: string;
             settings: components["schemas"]["PolicySettings"];
         };
@@ -7462,6 +7557,7 @@ export interface components {
         };
         /** @description A grant on one instance. */
         InstanceGrant: {
+            warnings?: components["schemas"]["AccessWarnings"];
             /** Format: uuid */
             id: string;
             instance: components["schemas"]["InstanceSummary"];
@@ -8007,8 +8103,9 @@ export interface components {
              */
             replace?: boolean;
         };
-        RetainedDataList: {
+        RetainedDataPage: {
             items: components["schemas"]["RetainedData"][];
+            nextCursor?: string;
         };
         Registry: {
             host: string;
@@ -8210,6 +8307,114 @@ export interface components {
             /** @description The last measurement of every five minutes for one day, oldest first. */
             points: components["schemas"]["Usage"][];
         };
+        /**
+         * @description A gauge rises and falls. A counter only rises until the application starts again.
+         * @enum {string}
+         */
+        MetricKind: "gauge" | "counter";
+        /**
+         * @description Whether the value describes the present. A `stale` value was true at `measuredAt`. A `missing` one was never read, which never appears as zero.
+         * @enum {string}
+         */
+        MetricState: "fresh" | "stale" | "missing";
+        /** @description Numbers that the application publishes about itself in the Prometheus text format. */
+        WorkloadMetrics: {
+            /** @description The name of a TCP port of the workload. */
+            port: string;
+            /** @description Defaults to `/metrics`. */
+            path?: string;
+            /** @description How often the agent reads them, from 10 to 3600. Defaults to 30. */
+            intervalSeconds?: number;
+            /** @description At most 20 metrics by the name they are shown under. Everything else the application publishes is ignored. */
+            values: {
+                [key: string]: components["schemas"]["WorkloadMetric"];
+            };
+        };
+        WorkloadMetric: {
+            /** @description The name that the application uses. Defaults to the metric's own name. */
+            series?: string;
+            /** @description Only series with all of these values. */
+            labels?: {
+                [key: string]: string;
+            };
+            /** @description Shown beside the value and never converted. */
+            unit?: string;
+            /** @description `gauge` or `counter`. Defaults to `gauge`. */
+            kind?: string;
+            /** @description Add every selected series. Without it, several are the problem `ambiguous`. */
+            sum?: boolean;
+        };
+        MetricPoint: {
+            /** Format: date-time */
+            measuredAt: string;
+            /** Format: double */
+            value: number;
+            /** Format: double */
+            ratePerSecond?: number;
+        };
+        InstanceMetric: {
+            /** Format: uuid */
+            instanceId: string;
+            instanceName: string;
+            /** Format: uuid */
+            applicationId: string;
+            /** Format: uuid */
+            environmentId: string;
+            name: string;
+            /** @description Empty when the workload names none. */
+            unit: string;
+            kind: components["schemas"]["MetricKind"];
+            intervalSeconds: number;
+            state: components["schemas"]["MetricState"];
+            /**
+             * Format: double
+             * @description The last value that was read. Absent when there is none.
+             */
+            value?: number;
+            /**
+             * Format: double
+             * @description The increase of a counter. Absent until one process has been read twice.
+             */
+            ratePerSecond?: number;
+            /** Format: date-time */
+            measuredAt?: string;
+            /** @description Why the last attempt failed: `unsupported`, `not_running`, `unreachable`, `timeout`, `status`, `too_large`, `malformed`, `absent`, `ambiguous`, or `out_of_range`. */
+            problem?: string;
+            /** @description The last value of every five minutes for six hours, oldest first. Only for a single instance. */
+            points?: components["schemas"]["MetricPoint"][];
+        };
+        InstanceMetricList: {
+            items: components["schemas"]["InstanceMetric"][];
+        };
+        InstanceMetricPage: {
+            items: components["schemas"]["InstanceMetric"][];
+            nextCursor?: string;
+        };
+        /** @description One metric over several instances. Metrics with the same name and another unit or kind are summarised apart. The four statistics use the values of gauges and the increase per second of counters, only from fresh instances. They are absent when `covered` is zero. */
+        MetricSummary: {
+            name: string;
+            unit: string;
+            kind: components["schemas"]["MetricKind"];
+            fresh: number;
+            stale: number;
+            missing: number;
+            /** @description How many instances the statistics include. Fewer than `fresh` only when a counter has no rate yet. */
+            covered: number;
+            /** Format: double */
+            sum?: number;
+            /** Format: double */
+            average?: number;
+            /** Format: double */
+            minimum?: number;
+            /** Format: double */
+            maximum?: number;
+        };
+        MetricPage: {
+            items: components["schemas"]["MetricSummary"][];
+            nextCursor?: string;
+            /** @description Whether the chosen scope has instances with metrics that the caller may not read. Their values are left out. */
+            incomplete: boolean;
+        };
         /** @enum {string} */
         AuditOutcome: "succeeded" | "failed" | "denied";
         /** @description Names are the ones recorded at the time. Records outlive the resources they describe. */
@@ -8369,6 +8574,8 @@ export interface components {
             drifted: boolean;
             /** @description Runtime wrote variables into the file, or into one inside the folder, so it may hold secrets. */
             rendered: boolean;
+            /** @description A masked preview in place of contents the caller cannot reveal. Never use it as an edit. */
+            preview?: string;
         };
         FileListing: {
             path: string;
@@ -9090,6 +9297,8 @@ export interface components {
         AuditFromFilter: string;
         /** @description The first time to exclude. */
         AuditToFilter: string;
+        /** @description Only instances of this application or group, including the members that a group includes. Absent means the whole workspace. */
+        MetricScopeFilter: string;
         BulkPath: string;
         /** @description Return what this scope and everything beneath it holds. */
         DiscoveryScopeFilter: string;
@@ -9122,6 +9331,37 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Build"];
                 };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getContract: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The OpenAPI document of this server version */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/yaml": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description The document still has the entity tag in `If-None-Match` */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             default: components["responses"]["Error"];
         };
@@ -14095,6 +14335,9 @@ export interface operations {
         parameters: {
             query?: {
                 agentId?: components["parameters"]["AgentFilter"];
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
             };
             header?: never;
             path: {
@@ -14110,7 +14353,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["RetainedDataList"];
+                    "application/json": components["schemas"]["RetainedDataPage"];
                 };
             };
             default: components["responses"]["Error"];
@@ -14470,6 +14713,92 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UsageHistory"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getInstanceMetrics: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                instanceId: components["parameters"]["InstancePath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Metrics */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstanceMetricList"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listMetrics: {
+        parameters: {
+            query?: {
+                /** @description Only instances of this application or group, including the members that a group includes. Absent means the whole workspace. */
+                scopeId?: components["parameters"]["MetricScopeFilter"];
+                environmentId?: components["parameters"]["EnvironmentFilter"];
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Metrics */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MetricPage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listMetricInstances: {
+        parameters: {
+            query?: {
+                /** @description Only instances of this application or group, including the members that a group includes. Absent means the whole workspace. */
+                scopeId?: components["parameters"]["MetricScopeFilter"];
+                environmentId?: components["parameters"]["EnvironmentFilter"];
+                state?: components["schemas"]["MetricState"];
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                metricName: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Instances */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstanceMetricPage"];
                 };
             };
             default: components["responses"]["Error"];

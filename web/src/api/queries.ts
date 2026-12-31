@@ -130,6 +130,18 @@ export function usageQuery(workspaceId: string, instanceId: string) {
     });
 }
 
+/** What the application publishes about itself, which its agent reads at an interval of its own. */
+export function metricsQuery(workspaceId: string, instanceId: string) {
+    return queryOptions({
+        queryKey: [workspaceId, "instance", "metrics", instanceId],
+        queryFn: ({signal}) => unwrap(api.GET("/workspaces/{workspaceId}/instances/{instanceId}/metrics", {
+            signal,
+            params: {path: {workspaceId, instanceId}},
+        })),
+        refetchInterval: MEASURE_PERIOD,
+    });
+}
+
 export function crashesQuery(workspaceId: string, instanceId: string) {
     return queryOptions({
         queryKey: [workspaceId, "instance", "crashes", instanceId],
@@ -143,10 +155,10 @@ export function crashesQuery(workspaceId: string, instanceId: string) {
 export function retainedQuery(workspaceId: string) {
     return queryOptions({
         queryKey: [workspaceId, "retained"],
-        queryFn: ({signal}) => unwrap(api.GET("/workspaces/{workspaceId}/retained-data", {
+        queryFn: ({signal}) => collect(cursor => unwrap(api.GET("/workspaces/{workspaceId}/retained-data", {
             signal,
-            params: {path: {workspaceId}},
-        })),
+            params: {path: {workspaceId}, query: {limit, cursor}},
+        }))),
     });
 }
 

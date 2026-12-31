@@ -527,7 +527,7 @@ func (record record) keyFamily() string {
 }
 
 // checkSecrets confirms that each referenced secret belongs to the entry's scope or an ancestor and to no narrower
-// environment, and that the caller may read it at its own scope. The application will receive the value, so inheriting
+// environment, and that the caller may use it at its own scope. The application will receive the value, so inheriting
 // the scope is not enough: a developer of one application must not obtain a secret shared by others.
 func checkSecrets(ctx context.Context, source database.Source, workspace uuid.UUID, changes []record) error {
 	statement := `
@@ -561,7 +561,7 @@ func checkSecrets(ctx context.Context, source database.Source, workspace uuid.UU
 	var usable int
 
 	subject := access.Current(ctx).ID
-	roles := access.Roles(access.SecretRead)
+	roles := access.Roles(access.SecretUse)
 	row := source.QueryRow(ctx, statement, workspace, secrets, scopes, environments, versions, subject, roles)
 
 	if err := row.Scan(&usable); err != nil {

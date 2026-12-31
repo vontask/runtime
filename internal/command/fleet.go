@@ -225,14 +225,15 @@ func (cli *console) instances() *cobra.Command {
 	crashed := cli.crashList(&app, &env)
 
 	label := cli.labelling(&app, &env)
+	metrics := cli.instanceMetrics(&app, &env)
 
-	for _, cmd := range []*cobra.Command{list, get, label, start, stop, restart, reinstall, crashed} {
+	for _, cmd := range []*cobra.Command{list, get, label, start, stop, restart, reinstall, crashed, metrics} {
 		cmd.Flags().StringVar(&app, "app", "", "only instances of this application")
 		cmd.Flags().StringVar(&env, "env", "", "only instances in this environment")
 	}
 
 	return group("instance", "Inspect and control instances.", list, get, label, start, stop, restart, reinstall,
-		crashed,
+		crashed, metrics,
 		cli.usageReport("instance", "Show what an instance uses now.",
 			func(ctx context.Context, api *client.Client, space, found uuid.UUID) (*http.Response, error) {
 				return api.GetInstanceUsage(ctx, space, found)

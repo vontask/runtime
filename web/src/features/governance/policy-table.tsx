@@ -225,6 +225,8 @@ function RemovalDialog({policy, onClose}: DialogProps): ReactElement {
                         && "The next policy above takes over here. Without one, Loop does not watch these files."}
                     {policy.kind === "detection"
                         && "Its rules stop counting here. Built-in detection and other policies still apply."}
+                    {policy.kind === "protected"
+                        && "People with file access may be able to read this path. Other protected paths still apply."}
                     {APPROVAL_KINDS.includes(policy.kind)
                         && "The next policy above takes over here. Without one, nothing needs approval. Whatever waits "
                             + "because of this policy no longer has to meet it."}

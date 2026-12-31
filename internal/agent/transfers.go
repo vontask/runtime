@@ -197,6 +197,7 @@ func (ends *fileEnds) session(current protocol.Transfer) protocol.Session {
 	return protocol.Session{
 		ID: current.ID, AgentID: ends.agent.id, InstanceID: file.InstanceID, Placement: file.Placement,
 		Reveal: file.Reveal, Managed: file.Managed, ExpiresAt: ends.agent.clock.Now().Add(time.Hour),
+		Protected: file.Protected,
 		File: &protocol.FileRequest{
 			Action: protocol.FileWrite, Path: file.Path, Volume: file.Volume, Entries: file.Entries,
 		},

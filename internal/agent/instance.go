@@ -138,6 +138,7 @@ type instance struct {
 	drifted   []string
 	observed  Observation
 	engaged   engagement
+	exposed   exposure
 
 	// audited and retry are readings of Clock.Elapsed.
 	audited  time.Duration
@@ -970,6 +971,8 @@ func (agent *Agent) refresh(item *instance, engine *deploy.Engine) error {
 		item.drifted = drifted
 		item.audited = agent.clock.Elapsed()
 	})
+
+	agent.learn(item, engine, state.Active.Release)
 
 	return nil
 }

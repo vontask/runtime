@@ -74,6 +74,10 @@ func (agent *Agent) location(item *instance, volume string) (string, error) {
 }
 
 func (agent *Agent) inside(item *instance, session protocol.Session) (*files.Tree, error) {
+	if session.Protected.Refuses(*session.File) {
+		return nil, &files.Refusal{Code: files.CodeSecret, Message: "This request reaches a protected file or folder."}
+	}
+
 	volume := session.File.Volume
 	location, err := agent.location(item, volume)
 
@@ -98,8 +102,9 @@ func (agent *Agent) inside(item *instance, session protocol.Session) (*files.Tre
 	// No release owns anything in a volume.
 	if volume != "" {
 		return files.Open(location, files.Options{
-			Claims: func() (map[string]bool, error) { return nil, nil },
-			Reveal: session.Reveal, Entries: agent.entries(session.File), Mark: mark,
+			Claims:    func() (map[string]bool, error) { return nil, nil },
+			Protected: session.Protected,
+			Reveal:    session.Reveal, Entries: agent.entries(session.File), Mark: mark,
 		})
 	}
 
@@ -110,12 +115,13 @@ func (agent *Agent) inside(item *instance, session protocol.Session) (*files.Tre
 	item.mutex.Unlock()
 
 	return files.Open(location, files.Options{
-		Claims:  func() (map[string]bool, error) { return deploy.Claims(item.directory) },
-		Drifted: drifted,
-		Reveal:  session.Reveal,
-		Managed: session.Managed,
-		Entries: agent.entries(session.File),
-		Mark:    mark,
+		Claims:    func() (map[string]bool, error) { return deploy.Claims(item.directory) },
+		Drifted:   drifted,
+		Protected: session.Protected,
+		Reveal:    session.Reveal,
+		Managed:   session.Managed,
+		Entries:   agent.entries(session.File),
+		Mark:      mark,
 	})
 }
 

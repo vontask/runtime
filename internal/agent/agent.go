@@ -143,6 +143,7 @@ type Agent struct {
 	barrier   *barrier
 	ports     *registry
 	meter     *meter
+	scraper   *scraper
 	tally     *tally
 	vigil     vigil
 	admission admission
@@ -223,6 +224,7 @@ func New(settings Settings) (*Agent, error) {
 		barrier:   newBarrier(),
 		ports:     newRegistry(settings.Ports),
 		meter:     &meter{},
+		scraper:   newScraper(),
 		tally:     &tally{operations: make(map[[2]string]int), available: make(map[string]bool)},
 		severed:   make(chan struct{}, 1),
 		changed:   make(chan struct{}, 1),
@@ -347,6 +349,7 @@ func (agent *Agent) Run(ctx context.Context) error {
 	background.Go(func() { agent.maintain(work) })
 	background.Go(func() { agent.gauge(work) })
 	background.Go(func() { agent.weigh(work) })
+	background.Go(func() { agent.scrape(work) })
 	background.Go(func() { agent.attune(work) })
 	background.Go(func() { agent.listen(work) })
 	background.Go(func() { agent.patrol(work) })

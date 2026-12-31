@@ -166,6 +166,9 @@ type Report struct {
 	// Usage is empty while nothing has been measured. It never affects what else the report says.
 	Usage []Usage `json:"usage,omitempty"`
 
+	// Metrics holds the numbers that applications publish about themselves. An older server ignores it.
+	Metrics []Metric `json:"metrics,omitempty"`
+
 	// Crashes lists the oldest ones that no report has delivered yet, up to CrashLimit.
 	Crashes []Crash `json:"crashes,omitempty"`
 

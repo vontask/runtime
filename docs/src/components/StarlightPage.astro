@@ -1,0 +1,14 @@
+---
+import DefaultStarlightPage from "../../node_modules/@astrojs/starlight/dist/components/StarlightPage.astro";
+
+const props = Astro.props;
+const frontmatter = {
+    description: "Reference for the Vontask Runtime HTTP API, generated from api/openapi.yaml.",
+    status: "available",
+    ...props.frontmatter,
+};
+---
+
+<DefaultStarlightPage {...props} frontmatter={frontmatter}>
+    <slot />
+</DefaultStarlightPage>

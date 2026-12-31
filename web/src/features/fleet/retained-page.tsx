@@ -78,7 +78,7 @@ export function RetainedPage(): ReactElement {
     const [chosen, setChosenItem] = useState<Retained>();
     const [taken, setTakenItem] = useState<Retained>();
 
-    const items: readonly Retained[] | undefined = data?.items.filter(({environmentId}) => environment === undefined
+    const items: readonly Retained[] | undefined = data?.filter(({environmentId}) => environment === undefined
         || environmentId === environment.id);
 
     return (

@@ -217,7 +217,7 @@ func (staged *Staged) Commit(replace bool, expected *string) error {
 	}
 
 	if expected != nil {
-		if err := compare(parent, staged.name, *expected); err != nil {
+		if err := tree.compare(parent, target, *expected); err != nil {
 			return err
 		}
 	}
@@ -239,14 +239,18 @@ func (staged *Staged) Commit(replace bool, expected *string) error {
 	return nil
 }
 
-func compare(parent *os.Root, name string, expected string) error {
-	file, _, err := openFile(parent, name)
+func (tree *Tree) compare(parent *os.Root, name string, expected string) error {
+	file, info, err := openFile(parent, path.Base(name))
 
 	if err != nil {
 		return err
 	}
 
 	defer file.Close()
+
+	if _, err := tree.vet(name, file, info); err != nil {
+		return err
+	}
 
 	hash := sha256.New()
 
@@ -313,6 +317,10 @@ func (tree *Tree) Create(name string) error {
 
 // obstruct refuses a folder at the path of an owned file, which the next deployment could not replace.
 func (tree *Tree) obstruct(name string) error {
+	if err := tree.Check(name, false); err != nil {
+		return err
+	}
+
 	owned, err := tree.claims()
 
 	if err != nil {
@@ -495,6 +503,10 @@ func Sweep(location string, name string) error {
 
 // Entry describes a path as it is now.
 func (tree *Tree) Entry(name string) (protocol.FileEntry, error) {
+	if err := tree.Check(name, false); err != nil {
+		return protocol.FileEntry{}, err
+	}
+
 	parent, err := tree.enter(path.Dir(name), false)
 
 	if err != nil {
