@@ -6,6 +6,7 @@ import (
 	"github.com/vontask/runtime/internal/control/bulk"
 	"github.com/vontask/runtime/internal/control/configuration"
 	"github.com/vontask/runtime/internal/control/delivery"
+	"github.com/vontask/runtime/internal/control/discovery"
 	"github.com/vontask/runtime/internal/control/events"
 	"github.com/vontask/runtime/internal/control/fleet"
 	"github.com/vontask/runtime/internal/control/governance"
@@ -50,6 +51,7 @@ type (
 	groupsHandler     = groups.Handler
 	bulkHandler       = bulk.Handler
 	loopHandler       = loop.Handler
+	discoveryHandler  = discovery.Handler
 )
 
 // handlers serves the whole contract. Each domain promotes its own endpoints.
@@ -76,6 +78,7 @@ type handlers struct {
 	*groupsHandler
 	*bulkHandler
 	*loopHandler
+	*discoveryHandler
 }
 
 var _ generated.ServerInterface = handlers{}

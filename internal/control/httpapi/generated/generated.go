@@ -592,6 +592,69 @@ func (e DiffStatus) Valid() bool {
 	}
 }
 
+// Defines values for DiscoveredState.
+const (
+	DiscoveredCandidate DiscoveredState = "candidate"
+	DiscoveredDismissed DiscoveredState = "dismissed"
+	DiscoveredGone      DiscoveredState = "gone"
+	DiscoveredImported  DiscoveredState = "imported"
+	DiscoveredManaged   DiscoveredState = "managed"
+)
+
+// Valid indicates whether the value is a known member of the DiscoveredState enum.
+func (e DiscoveredState) Valid() bool {
+	switch e {
+	case DiscoveredCandidate:
+		return true
+	case DiscoveredDismissed:
+		return true
+	case DiscoveredGone:
+		return true
+	case DiscoveredImported:
+		return true
+	case DiscoveredManaged:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DiscoveryLimit.
+const (
+	LimitBytes      DiscoveryLimit = "bytes"
+	LimitContent    DiscoveryLimit = "content"
+	LimitDepth      DiscoveryLimit = "depth"
+	LimitFiles      DiscoveryLimit = "files"
+	LimitFolders    DiscoveryLimit = "folders"
+	LimitStored     DiscoveryLimit = "stored"
+	LimitTime       DiscoveryLimit = "time"
+	LimitUnreadable DiscoveryLimit = "unreadable"
+)
+
+// Valid indicates whether the value is a known member of the DiscoveryLimit enum.
+func (e DiscoveryLimit) Valid() bool {
+	switch e {
+	case LimitBytes:
+		return true
+	case LimitContent:
+		return true
+	case LimitDepth:
+		return true
+	case LimitFiles:
+		return true
+	case LimitFolders:
+		return true
+	case LimitStored:
+		return true
+	case LimitTime:
+		return true
+	case LimitUnreadable:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DraftState.
 const (
 	Discarded DraftState = "discarded"
@@ -2044,6 +2107,39 @@ func (e WebhookState) Valid() bool {
 	}
 }
 
+// Defines values for WithheldReason.
+const (
+	WithheldBinary      WithheldReason = "binary"
+	WithheldCredentials WithheldReason = "credentials"
+	WithheldDatabase    WithheldReason = "database"
+	WithheldLog         WithheldReason = "log"
+	WithheldOff         WithheldReason = "off"
+	WithheldSession     WithheldReason = "session"
+	WithheldTooLarge    WithheldReason = "too_large"
+)
+
+// Valid indicates whether the value is a known member of the WithheldReason enum.
+func (e WithheldReason) Valid() bool {
+	switch e {
+	case WithheldBinary:
+		return true
+	case WithheldCredentials:
+		return true
+	case WithheldDatabase:
+		return true
+	case WithheldLog:
+		return true
+	case WithheldOff:
+		return true
+	case WithheldSession:
+		return true
+	case WithheldTooLarge:
+		return true
+	default:
+		return false
+	}
+}
+
 // AccessRequestState defines model for AccessRequestState.
 type AccessRequestState string
 
@@ -3246,6 +3342,105 @@ type DiffVariable struct {
 	Status DiffStatus      `json:"status"`
 }
 
+// DiscoveredContent defines model for DiscoveredContent.
+type DiscoveredContent struct {
+	Content   string    `json:"content"`
+	Digest    string    `json:"digest"`
+	ExpiresAt time.Time `json:"expiresAt"`
+}
+
+// DiscoveredFile defines model for DiscoveredFile.
+type DiscoveredFile struct {
+	ApplicationID openapi_types.UUID `json:"applicationId"`
+
+	// Content The content can be read and imported now.
+	Content bool `json:"content"`
+
+	// Digest The SHA-256 digest of the content. Absent for a file that looks like credentials or was too large to read.
+	Digest *string `json:"digest,omitempty"`
+
+	// DraftID The draft that holds the file, if the caller can read it.
+	DraftID       *openapi_types.UUID `json:"draftId,omitempty"`
+	EnvironmentID openapi_types.UUID  `json:"environmentId"`
+
+	// ExpiresAt When the collected content is deleted.
+	ExpiresAt *time.Time `json:"expiresAt,omitempty"`
+
+	// FirstAt When a search first found the file.
+	FirstAt      time.Time          `json:"firstAt"`
+	ID           openapi_types.UUID `json:"id"`
+	InstanceID   openapi_types.UUID `json:"instanceId"`
+	InstanceName string             `json:"instanceName"`
+
+	// Instances How many instances of the target that the caller can read hold this path with the same content, including this one.
+	Instances int `json:"instances"`
+
+	// LatestAt When a search last found the file.
+	LatestAt   time.Time `json:"latestAt"`
+	ModifiedAt time.Time `json:"modifiedAt"`
+	Path       string    `json:"path"`
+	Size       int64     `json:"size"`
+
+	// State `candidate` awaits a decision. `imported` is in a draft, or in a published revision that no active release holds yet. `managed` means the active release owns the path. `gone` means a complete search no longer found it.
+	State DiscoveredState `json:"state"`
+
+	// Withheld Why the content was not collected. `off` means that no policy asks for content.
+	Withheld *WithheldReason `json:"withheld,omitempty"`
+}
+
+// DiscoveredFilePage defines model for DiscoveredFilePage.
+type DiscoveredFilePage struct {
+	Items      []DiscoveredFile `json:"items"`
+	NextCursor *string          `json:"nextCursor,omitempty"`
+}
+
+// DiscoveredState `candidate` awaits a decision. `imported` is in a draft, or in a published revision that no active release holds yet. `managed` means the active release owns the path. `gone` means a complete search no longer found it.
+type DiscoveredState string
+
+// DiscoveryFolder defines model for DiscoveryFolder.
+type DiscoveryFolder struct {
+	Bytes int64 `json:"bytes"`
+	Files int   `json:"files"`
+
+	// Path Empty for the live directory itself.
+	Path string `json:"path"`
+}
+
+// DiscoveryInventory defines model for DiscoveryInventory.
+type DiscoveryInventory struct {
+	ApplicationID openapi_types.UUID `json:"applicationId"`
+
+	// At When the latest search ended. Absent until the first one arrives.
+	At *time.Time `json:"at,omitempty"`
+
+	// Complete False when a limit ended the search early, so other files may exist.
+	Complete      bool               `json:"complete"`
+	EnvironmentID openapi_types.UUID `json:"environmentId"`
+
+	// Files The files that the latest search reported.
+	Files int `json:"files"`
+
+	// Folders The folders that contributed most, largest first.
+	Folders      []DiscoveryFolder  `json:"folders"`
+	InstanceID   openapi_types.UUID `json:"instanceId"`
+	InstanceName string             `json:"instanceName"`
+
+	// Limit What kept the result from holding everything. `unreadable` means that a folder could not be opened. `stored` means that the control plane keeps no more files for the instance. `content` means that every file is listed, but the text of some was left out.
+	Limit *DiscoveryLimit `json:"limit,omitempty"`
+
+	// RequestedAt When somebody asked for a search that has not arrived yet.
+	RequestedAt *time.Time `json:"requestedAt,omitempty"`
+}
+
+// DiscoveryInventoryPage defines model for DiscoveryInventoryPage.
+type DiscoveryInventoryPage struct {
+	Items      []DiscoveryInventory `json:"items"`
+	NextCursor *string              `json:"nextCursor,omitempty"`
+}
+
+// DiscoveryLimit What kept the result from holding everything. `unreadable` means that a folder could not be opened. `stored` means that the control plane keeps no more files for the instance. `content` means that every file is listed, but the text of some was left out.
+type DiscoveryLimit string
+
 // DisplayName defines model for DisplayName.
 type DisplayName = string
 
@@ -3540,6 +3735,19 @@ type FileDelete struct {
 	Paths   []LivePath   `json:"paths"`
 }
 
+// FileDismissal defines model for FileDismissal.
+type FileDismissal struct {
+	// Dismissed False returns the files to the candidates.
+	Dismissed bool                 `json:"dismissed"`
+	FileIds   []openapi_types.UUID `json:"fileIds"`
+	Reason    string               `json:"reason"`
+}
+
+// FileDismissalResult defines model for FileDismissalResult.
+type FileDismissalResult struct {
+	Items []FileOutcome `json:"items"`
+}
+
 // FileEntry defines model for FileEntry.
 type FileEntry struct {
 	// Drifted The content differed from the active release when it was last compared.
@@ -3574,6 +3782,31 @@ type FileExtract struct {
 	Target *string `json:"target,omitempty"`
 }
 
+// FileImport defines model for FileImport.
+type FileImport struct {
+	// DraftID An open draft of the caller. A new one is created without it.
+	DraftID *openapi_types.UUID `json:"draftId,omitempty"`
+
+	// EnvironmentID The environment that receives the files. Without it, every environment does.
+	EnvironmentID *openapi_types.UUID  `json:"environmentId,omitempty"`
+	FileIds       []openapi_types.UUID `json:"fileIds"`
+
+	// ScopeID The application of the files, or a group or the workspace above it. Every application beneath receives the files. Without it, each file goes to its own application.
+	ScopeID *openapi_types.UUID `json:"scopeId,omitempty"`
+
+	// Template True keeps text such as `${name}` as references that a release resolves. Otherwise such text is escaped, so that a release contains exactly what the instance holds.
+	Template bool `json:"template"`
+
+	// Title The title of a new draft.
+	Title *string `json:"title,omitempty"`
+}
+
+// FileImportResult defines model for FileImportResult.
+type FileImportResult struct {
+	DraftID openapi_types.UUID `json:"draftId"`
+	Items   []FileOutcome      `json:"items"`
+}
+
 // FileInput Exactly one of `text` and `base64` is required. Content is limited to 1 MiB.
 type FileInput struct {
 	Base64     *string `json:"base64,omitempty"`
@@ -3605,6 +3838,19 @@ type FileMove struct {
 
 	// Target A path below the instance's live directory, with forward slashes.
 	Target LivePath `json:"target"`
+}
+
+// FileOutcome defines model for FileOutcome.
+type FileOutcome struct {
+	Accepted bool `json:"accepted"`
+
+	// Code Why the file was refused.
+	Code    *string            `json:"code,omitempty"`
+	FileID  openapi_types.UUID `json:"fileId"`
+	Message *string            `json:"message,omitempty"`
+
+	// OtherApplications How many applications beneath the scope of an import would receive the file as well. Those that replace or exclude the path themselves are not counted.
+	OtherApplications *int `json:"otherApplications,omitempty"`
 }
 
 // FileText defines model for FileText.
@@ -4756,7 +5002,7 @@ type MasterKeyUsage struct {
 	// AuditChains Audit logs whose newest signatures need the key.
 	AuditChains int64 `json:"auditChains"`
 
-	// Credentials Credentials of audit destinations and image registries, and signing secrets of webhooks.
+	// Credentials Credentials of audit destinations and image registries, signing secrets of webhooks, and the collected text of discovered files.
 	Credentials    int64 `json:"credentials"`
 	SecretVersions int64 `json:"secretVersions"`
 
@@ -5492,6 +5738,26 @@ type ScopeUpdate struct {
 
 	// Slug Lowercase letters, digits, and single hyphens between them.
 	Slug *Slug `json:"slug,omitempty"`
+}
+
+// SearchOutcome defines model for SearchOutcome.
+type SearchOutcome struct {
+	Accepted bool `json:"accepted"`
+
+	// Code Why the instance was refused.
+	Code       *string            `json:"code,omitempty"`
+	InstanceID openapi_types.UUID `json:"instanceId"`
+	Message    *string            `json:"message,omitempty"`
+}
+
+// SearchRequest defines model for SearchRequest.
+type SearchRequest struct {
+	InstanceIds []openapi_types.UUID `json:"instanceIds"`
+}
+
+// SearchResult defines model for SearchResult.
+type SearchResult struct {
+	Items []SearchOutcome `json:"items"`
 }
 
 // SecondFactor defines model for SecondFactor.
@@ -6485,6 +6751,9 @@ type WebhookUpdate struct {
 	Types   *[]WebhookEventType `json:"types,omitempty"`
 }
 
+// WithheldReason Why the content was not collected. `off` means that no policy asks for content.
+type WithheldReason string
+
 // Workload defines model for Workload.
 type Workload struct {
 	Command *[]string `json:"command,omitempty"`
@@ -6605,6 +6874,15 @@ type DeploymentPath = openapi_types.UUID
 
 // DestinationID defines model for DestinationId.
 type DestinationID = openapi_types.UUID
+
+// DiscoveryGroupFilter defines model for DiscoveryGroupFilter.
+type DiscoveryGroupFilter = openapi_types.UUID
+
+// DiscoveryInstanceFilter defines model for DiscoveryInstanceFilter.
+type DiscoveryInstanceFilter = openapi_types.UUID
+
+// DiscoveryScopeFilter defines model for DiscoveryScopeFilter.
+type DiscoveryScopeFilter = openapi_types.UUID
 
 // DraftFilter defines model for DraftFilter.
 type DraftFilter = openapi_types.UUID
@@ -6953,6 +7231,44 @@ type ListDeploymentsParams struct {
 type CreateDeploymentParams struct {
 	// IdempotencyKey Repeating a key returns the original result. Reusing one with a different request fails with `idempotency_mismatch`.
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
+// ListDiscoveredFilesParams defines parameters for ListDiscoveredFiles.
+type ListDiscoveredFilesParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// ScopeID Return what this scope and everything beneath it holds.
+	ScopeID *DiscoveryScopeFilter `form:"scopeId,omitempty" json:"scopeId,omitempty"`
+
+	// GroupID Return what the group and the groups beneath it hold, included members as well.
+	GroupID       *DiscoveryGroupFilter    `form:"groupId,omitempty" json:"groupId,omitempty"`
+	EnvironmentID *EnvironmentFilter       `form:"environmentId,omitempty" json:"environmentId,omitempty"`
+	InstanceID    *DiscoveryInstanceFilter `form:"instanceId,omitempty" json:"instanceId,omitempty"`
+
+	// Path Return paths that contain this text, regardless of letter case.
+	Path *string `form:"path,omitempty" json:"path,omitempty"`
+
+	// State Repeat it for several states. Without it, every state is returned.
+	State *[]DiscoveredState `form:"state,omitempty" json:"state,omitempty"`
+}
+
+// ListInventoriesParams defines parameters for ListInventories.
+type ListInventoriesParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// ScopeID Return what this scope and everything beneath it holds.
+	ScopeID *DiscoveryScopeFilter `form:"scopeId,omitempty" json:"scopeId,omitempty"`
+
+	// GroupID Return what the group and the groups beneath it hold, included members as well.
+	GroupID       *DiscoveryGroupFilter    `form:"groupId,omitempty" json:"groupId,omitempty"`
+	EnvironmentID *EnvironmentFilter       `form:"environmentId,omitempty" json:"environmentId,omitempty"`
+	InstanceID    *DiscoveryInstanceFilter `form:"instanceId,omitempty" json:"instanceId,omitempty"`
 }
 
 // ListDraftsParams defines parameters for ListDrafts.
@@ -7683,6 +7999,15 @@ type OverrideDeploymentJSONRequestBody = OverrideCreate
 // RejectDeploymentJSONRequestBody defines body for RejectDeployment for application/json ContentType.
 type RejectDeploymentJSONRequestBody = CommentCreate
 
+// DismissFilesJSONRequestBody defines body for DismissFiles for application/json ContentType.
+type DismissFilesJSONRequestBody = FileDismissal
+
+// ImportFilesJSONRequestBody defines body for ImportFiles for application/json ContentType.
+type ImportFilesJSONRequestBody = FileImport
+
+// RequestSearchJSONRequestBody defines body for RequestSearch for application/json ContentType.
+type RequestSearchJSONRequestBody = SearchRequest
+
 // CreateDraftJSONRequestBody defines body for CreateDraft for application/json ContentType.
 type CreateDraftJSONRequestBody = DraftCreate
 
@@ -8156,6 +8481,24 @@ type ServerInterface interface {
 	// ResumeDeployment Start a deployment that waited for approval.
 	// (POST /workspaces/{workspaceId}/deployments/{deploymentId}/start)
 	ResumeDeployment(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, deploymentID DeploymentPath)
+	// DismissFiles Dismiss discovered files, or bring them back.
+	// (POST /workspaces/{workspaceId}/discovery/dismissals)
+	DismissFiles(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID)
+	// ListDiscoveredFiles List files that exist on instances and belong to no release.
+	// (GET /workspaces/{workspaceId}/discovery/files)
+	ListDiscoveredFiles(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, params ListDiscoveredFilesParams)
+	// GetDiscoveredContent Read the collected text of a discovered file.
+	// (GET /workspaces/{workspaceId}/discovery/files/{fileId}/content)
+	GetDiscoveredContent(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, fileID openapi_types.UUID)
+	// ImportFiles Put discovered files into a draft.
+	// (POST /workspaces/{workspaceId}/discovery/imports)
+	ImportFiles(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID)
+	// ListInventories Read the latest search of each instance.
+	// (GET /workspaces/{workspaceId}/discovery/inventories)
+	ListInventories(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, params ListInventoriesParams)
+	// RequestSearch Ask instances to search for unmanaged files again.
+	// (POST /workspaces/{workspaceId}/discovery/searches)
+	RequestSearch(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID)
 	// ListDrafts List drafts, newest first.
 	// (GET /workspaces/{workspaceId}/drafts)
 	ListDrafts(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, params ListDraftsParams)
@@ -12453,6 +12796,359 @@ func (siw *ServerInterfaceWrapper) ResumeDeployment(w http.ResponseWriter, r *ht
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ResumeDeployment(w, r, workspaceID, deploymentID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DismissFiles operation middleware
+func (siw *ServerInterfaceWrapper) DismissFiles(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DismissFiles(w, r, workspaceID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListDiscoveredFiles operation middleware
+func (siw *ServerInterfaceWrapper) ListDiscoveredFiles(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListDiscoveredFilesParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "scopeId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "scopeId", r.URL.Query(), &params.ScopeID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "scopeId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "scopeId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "groupId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "groupId", r.URL.Query(), &params.GroupID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "groupId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "groupId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "environmentId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "environmentId", r.URL.Query(), &params.EnvironmentID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "environmentId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "environmentId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "instanceId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "instanceId", r.URL.Query(), &params.InstanceID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "instanceId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "instanceId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "path" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "path", r.URL.Query(), &params.Path, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "path"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "path", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "state" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "state", r.URL.Query(), &params.State, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "state"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "state", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListDiscoveredFiles(w, r, workspaceID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetDiscoveredContent operation middleware
+func (siw *ServerInterfaceWrapper) GetDiscoveredContent(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "fileId" -------------
+	var fileID openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "fileId", r.PathValue("fileId"), &fileID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "fileId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetDiscoveredContent(w, r, workspaceID, fileID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ImportFiles operation middleware
+func (siw *ServerInterfaceWrapper) ImportFiles(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ImportFiles(w, r, workspaceID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListInventories operation middleware
+func (siw *ServerInterfaceWrapper) ListInventories(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListInventoriesParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "scopeId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "scopeId", r.URL.Query(), &params.ScopeID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "scopeId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "scopeId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "groupId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "groupId", r.URL.Query(), &params.GroupID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "groupId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "groupId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "environmentId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "environmentId", r.URL.Query(), &params.EnvironmentID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "environmentId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "environmentId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "instanceId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "instanceId", r.URL.Query(), &params.InstanceID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "instanceId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "instanceId", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListInventories(w, r, workspaceID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RequestSearch operation middleware
+func (siw *ServerInterfaceWrapper) RequestSearch(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RequestSearch(w, r, workspaceID)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -21027,6 +21723,12 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/audit/retention", wrapper.SetInstallationRetention)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/audit/key", wrapper.GetAuditKey)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/audit/health", wrapper.GetAuditHealth)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/discovery/files", wrapper.ListDiscoveredFiles)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/discovery/files/{fileId}/content", wrapper.GetDiscoveredContent)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/discovery/inventories", wrapper.ListInventories)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/discovery/searches", wrapper.RequestSearch)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/discovery/imports", wrapper.ImportFiles)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/discovery/dismissals", wrapper.DismissFiles)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/events", wrapper.StreamEvents)
 
 	return m

@@ -593,6 +593,69 @@ func (e DiffStatus) Valid() bool {
 	}
 }
 
+// Defines values for DiscoveredState.
+const (
+	DiscoveredCandidate DiscoveredState = "candidate"
+	DiscoveredDismissed DiscoveredState = "dismissed"
+	DiscoveredGone      DiscoveredState = "gone"
+	DiscoveredImported  DiscoveredState = "imported"
+	DiscoveredManaged   DiscoveredState = "managed"
+)
+
+// Valid indicates whether the value is a known member of the DiscoveredState enum.
+func (e DiscoveredState) Valid() bool {
+	switch e {
+	case DiscoveredCandidate:
+		return true
+	case DiscoveredDismissed:
+		return true
+	case DiscoveredGone:
+		return true
+	case DiscoveredImported:
+		return true
+	case DiscoveredManaged:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DiscoveryLimit.
+const (
+	LimitBytes      DiscoveryLimit = "bytes"
+	LimitContent    DiscoveryLimit = "content"
+	LimitDepth      DiscoveryLimit = "depth"
+	LimitFiles      DiscoveryLimit = "files"
+	LimitFolders    DiscoveryLimit = "folders"
+	LimitStored     DiscoveryLimit = "stored"
+	LimitTime       DiscoveryLimit = "time"
+	LimitUnreadable DiscoveryLimit = "unreadable"
+)
+
+// Valid indicates whether the value is a known member of the DiscoveryLimit enum.
+func (e DiscoveryLimit) Valid() bool {
+	switch e {
+	case LimitBytes:
+		return true
+	case LimitContent:
+		return true
+	case LimitDepth:
+		return true
+	case LimitFiles:
+		return true
+	case LimitFolders:
+		return true
+	case LimitStored:
+		return true
+	case LimitTime:
+		return true
+	case LimitUnreadable:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DraftState.
 const (
 	Discarded DraftState = "discarded"
@@ -2045,6 +2108,39 @@ func (e WebhookState) Valid() bool {
 	}
 }
 
+// Defines values for WithheldReason.
+const (
+	WithheldBinary      WithheldReason = "binary"
+	WithheldCredentials WithheldReason = "credentials"
+	WithheldDatabase    WithheldReason = "database"
+	WithheldLog         WithheldReason = "log"
+	WithheldOff         WithheldReason = "off"
+	WithheldSession     WithheldReason = "session"
+	WithheldTooLarge    WithheldReason = "too_large"
+)
+
+// Valid indicates whether the value is a known member of the WithheldReason enum.
+func (e WithheldReason) Valid() bool {
+	switch e {
+	case WithheldBinary:
+		return true
+	case WithheldCredentials:
+		return true
+	case WithheldDatabase:
+		return true
+	case WithheldLog:
+		return true
+	case WithheldOff:
+		return true
+	case WithheldSession:
+		return true
+	case WithheldTooLarge:
+		return true
+	default:
+		return false
+	}
+}
+
 // AccessRequestState defines model for AccessRequestState.
 type AccessRequestState string
 
@@ -3247,6 +3343,105 @@ type DiffVariable struct {
 	Status DiffStatus      `json:"status"`
 }
 
+// DiscoveredContent defines model for DiscoveredContent.
+type DiscoveredContent struct {
+	Content   string    `json:"content"`
+	Digest    string    `json:"digest"`
+	ExpiresAt time.Time `json:"expiresAt"`
+}
+
+// DiscoveredFile defines model for DiscoveredFile.
+type DiscoveredFile struct {
+	ApplicationID openapi_types.UUID `json:"applicationId"`
+
+	// Content The content can be read and imported now.
+	Content bool `json:"content"`
+
+	// Digest The SHA-256 digest of the content. Absent for a file that looks like credentials or was too large to read.
+	Digest *string `json:"digest,omitempty"`
+
+	// DraftID The draft that holds the file, if the caller can read it.
+	DraftID       *openapi_types.UUID `json:"draftId,omitempty"`
+	EnvironmentID openapi_types.UUID  `json:"environmentId"`
+
+	// ExpiresAt When the collected content is deleted.
+	ExpiresAt *time.Time `json:"expiresAt,omitempty"`
+
+	// FirstAt When a search first found the file.
+	FirstAt      time.Time          `json:"firstAt"`
+	ID           openapi_types.UUID `json:"id"`
+	InstanceID   openapi_types.UUID `json:"instanceId"`
+	InstanceName string             `json:"instanceName"`
+
+	// Instances How many instances of the target that the caller can read hold this path with the same content, including this one.
+	Instances int `json:"instances"`
+
+	// LatestAt When a search last found the file.
+	LatestAt   time.Time `json:"latestAt"`
+	ModifiedAt time.Time `json:"modifiedAt"`
+	Path       string    `json:"path"`
+	Size       int64     `json:"size"`
+
+	// State `candidate` awaits a decision. `imported` is in a draft, or in a published revision that no active release holds yet. `managed` means the active release owns the path. `gone` means a complete search no longer found it.
+	State DiscoveredState `json:"state"`
+
+	// Withheld Why the content was not collected. `off` means that no policy asks for content.
+	Withheld *WithheldReason `json:"withheld,omitempty"`
+}
+
+// DiscoveredFilePage defines model for DiscoveredFilePage.
+type DiscoveredFilePage struct {
+	Items      []DiscoveredFile `json:"items"`
+	NextCursor *string          `json:"nextCursor,omitempty"`
+}
+
+// DiscoveredState `candidate` awaits a decision. `imported` is in a draft, or in a published revision that no active release holds yet. `managed` means the active release owns the path. `gone` means a complete search no longer found it.
+type DiscoveredState string
+
+// DiscoveryFolder defines model for DiscoveryFolder.
+type DiscoveryFolder struct {
+	Bytes int64 `json:"bytes"`
+	Files int   `json:"files"`
+
+	// Path Empty for the live directory itself.
+	Path string `json:"path"`
+}
+
+// DiscoveryInventory defines model for DiscoveryInventory.
+type DiscoveryInventory struct {
+	ApplicationID openapi_types.UUID `json:"applicationId"`
+
+	// At When the latest search ended. Absent until the first one arrives.
+	At *time.Time `json:"at,omitempty"`
+
+	// Complete False when a limit ended the search early, so other files may exist.
+	Complete      bool               `json:"complete"`
+	EnvironmentID openapi_types.UUID `json:"environmentId"`
+
+	// Files The files that the latest search reported.
+	Files int `json:"files"`
+
+	// Folders The folders that contributed most, largest first.
+	Folders      []DiscoveryFolder  `json:"folders"`
+	InstanceID   openapi_types.UUID `json:"instanceId"`
+	InstanceName string             `json:"instanceName"`
+
+	// Limit What kept the result from holding everything. `unreadable` means that a folder could not be opened. `stored` means that the control plane keeps no more files for the instance. `content` means that every file is listed, but the text of some was left out.
+	Limit *DiscoveryLimit `json:"limit,omitempty"`
+
+	// RequestedAt When somebody asked for a search that has not arrived yet.
+	RequestedAt *time.Time `json:"requestedAt,omitempty"`
+}
+
+// DiscoveryInventoryPage defines model for DiscoveryInventoryPage.
+type DiscoveryInventoryPage struct {
+	Items      []DiscoveryInventory `json:"items"`
+	NextCursor *string              `json:"nextCursor,omitempty"`
+}
+
+// DiscoveryLimit What kept the result from holding everything. `unreadable` means that a folder could not be opened. `stored` means that the control plane keeps no more files for the instance. `content` means that every file is listed, but the text of some was left out.
+type DiscoveryLimit string
+
 // DisplayName defines model for DisplayName.
 type DisplayName = string
 
@@ -3541,6 +3736,19 @@ type FileDelete struct {
 	Paths   []LivePath   `json:"paths"`
 }
 
+// FileDismissal defines model for FileDismissal.
+type FileDismissal struct {
+	// Dismissed False returns the files to the candidates.
+	Dismissed bool                 `json:"dismissed"`
+	FileIds   []openapi_types.UUID `json:"fileIds"`
+	Reason    string               `json:"reason"`
+}
+
+// FileDismissalResult defines model for FileDismissalResult.
+type FileDismissalResult struct {
+	Items []FileOutcome `json:"items"`
+}
+
 // FileEntry defines model for FileEntry.
 type FileEntry struct {
 	// Drifted The content differed from the active release when it was last compared.
@@ -3575,6 +3783,31 @@ type FileExtract struct {
 	Target *string `json:"target,omitempty"`
 }
 
+// FileImport defines model for FileImport.
+type FileImport struct {
+	// DraftID An open draft of the caller. A new one is created without it.
+	DraftID *openapi_types.UUID `json:"draftId,omitempty"`
+
+	// EnvironmentID The environment that receives the files. Without it, every environment does.
+	EnvironmentID *openapi_types.UUID  `json:"environmentId,omitempty"`
+	FileIds       []openapi_types.UUID `json:"fileIds"`
+
+	// ScopeID The application of the files, or a group or the workspace above it. Every application beneath receives the files. Without it, each file goes to its own application.
+	ScopeID *openapi_types.UUID `json:"scopeId,omitempty"`
+
+	// Template True keeps text such as `${name}` as references that a release resolves. Otherwise such text is escaped, so that a release contains exactly what the instance holds.
+	Template bool `json:"template"`
+
+	// Title The title of a new draft.
+	Title *string `json:"title,omitempty"`
+}
+
+// FileImportResult defines model for FileImportResult.
+type FileImportResult struct {
+	DraftID openapi_types.UUID `json:"draftId"`
+	Items   []FileOutcome      `json:"items"`
+}
+
 // FileInput Exactly one of `text` and `base64` is required. Content is limited to 1 MiB.
 type FileInput struct {
 	Base64     *string `json:"base64,omitempty"`
@@ -3606,6 +3839,19 @@ type FileMove struct {
 
 	// Target A path below the instance's live directory, with forward slashes.
 	Target LivePath `json:"target"`
+}
+
+// FileOutcome defines model for FileOutcome.
+type FileOutcome struct {
+	Accepted bool `json:"accepted"`
+
+	// Code Why the file was refused.
+	Code    *string            `json:"code,omitempty"`
+	FileID  openapi_types.UUID `json:"fileId"`
+	Message *string            `json:"message,omitempty"`
+
+	// OtherApplications How many applications beneath the scope of an import would receive the file as well. Those that replace or exclude the path themselves are not counted.
+	OtherApplications *int `json:"otherApplications,omitempty"`
 }
 
 // FileText defines model for FileText.
@@ -4757,7 +5003,7 @@ type MasterKeyUsage struct {
 	// AuditChains Audit logs whose newest signatures need the key.
 	AuditChains int64 `json:"auditChains"`
 
-	// Credentials Credentials of audit destinations and image registries, and signing secrets of webhooks.
+	// Credentials Credentials of audit destinations and image registries, signing secrets of webhooks, and the collected text of discovered files.
 	Credentials    int64 `json:"credentials"`
 	SecretVersions int64 `json:"secretVersions"`
 
@@ -5493,6 +5739,26 @@ type ScopeUpdate struct {
 
 	// Slug Lowercase letters, digits, and single hyphens between them.
 	Slug *Slug `json:"slug,omitempty"`
+}
+
+// SearchOutcome defines model for SearchOutcome.
+type SearchOutcome struct {
+	Accepted bool `json:"accepted"`
+
+	// Code Why the instance was refused.
+	Code       *string            `json:"code,omitempty"`
+	InstanceID openapi_types.UUID `json:"instanceId"`
+	Message    *string            `json:"message,omitempty"`
+}
+
+// SearchRequest defines model for SearchRequest.
+type SearchRequest struct {
+	InstanceIds []openapi_types.UUID `json:"instanceIds"`
+}
+
+// SearchResult defines model for SearchResult.
+type SearchResult struct {
+	Items []SearchOutcome `json:"items"`
 }
 
 // SecondFactor defines model for SecondFactor.
@@ -6486,6 +6752,9 @@ type WebhookUpdate struct {
 	Types   *[]WebhookEventType `json:"types,omitempty"`
 }
 
+// WithheldReason Why the content was not collected. `off` means that no policy asks for content.
+type WithheldReason string
+
 // Workload defines model for Workload.
 type Workload struct {
 	Command *[]string `json:"command,omitempty"`
@@ -6606,6 +6875,15 @@ type DeploymentPath = openapi_types.UUID
 
 // DestinationID defines model for DestinationId.
 type DestinationID = openapi_types.UUID
+
+// DiscoveryGroupFilter defines model for DiscoveryGroupFilter.
+type DiscoveryGroupFilter = openapi_types.UUID
+
+// DiscoveryInstanceFilter defines model for DiscoveryInstanceFilter.
+type DiscoveryInstanceFilter = openapi_types.UUID
+
+// DiscoveryScopeFilter defines model for DiscoveryScopeFilter.
+type DiscoveryScopeFilter = openapi_types.UUID
 
 // DraftFilter defines model for DraftFilter.
 type DraftFilter = openapi_types.UUID
@@ -6954,6 +7232,44 @@ type ListDeploymentsParams struct {
 type CreateDeploymentParams struct {
 	// IdempotencyKey Repeating a key returns the original result. Reusing one with a different request fails with `idempotency_mismatch`.
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
+// ListDiscoveredFilesParams defines parameters for ListDiscoveredFiles.
+type ListDiscoveredFilesParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// ScopeID Return what this scope and everything beneath it holds.
+	ScopeID *DiscoveryScopeFilter `form:"scopeId,omitempty" json:"scopeId,omitempty"`
+
+	// GroupID Return what the group and the groups beneath it hold, included members as well.
+	GroupID       *DiscoveryGroupFilter    `form:"groupId,omitempty" json:"groupId,omitempty"`
+	EnvironmentID *EnvironmentFilter       `form:"environmentId,omitempty" json:"environmentId,omitempty"`
+	InstanceID    *DiscoveryInstanceFilter `form:"instanceId,omitempty" json:"instanceId,omitempty"`
+
+	// Path Return paths that contain this text, regardless of letter case.
+	Path *string `form:"path,omitempty" json:"path,omitempty"`
+
+	// State Repeat it for several states. Without it, every state is returned.
+	State *[]DiscoveredState `form:"state,omitempty" json:"state,omitempty"`
+}
+
+// ListInventoriesParams defines parameters for ListInventories.
+type ListInventoriesParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// ScopeID Return what this scope and everything beneath it holds.
+	ScopeID *DiscoveryScopeFilter `form:"scopeId,omitempty" json:"scopeId,omitempty"`
+
+	// GroupID Return what the group and the groups beneath it hold, included members as well.
+	GroupID       *DiscoveryGroupFilter    `form:"groupId,omitempty" json:"groupId,omitempty"`
+	EnvironmentID *EnvironmentFilter       `form:"environmentId,omitempty" json:"environmentId,omitempty"`
+	InstanceID    *DiscoveryInstanceFilter `form:"instanceId,omitempty" json:"instanceId,omitempty"`
 }
 
 // ListDraftsParams defines parameters for ListDrafts.
@@ -7683,6 +7999,15 @@ type OverrideDeploymentJSONRequestBody = OverrideCreate
 
 // RejectDeploymentJSONRequestBody defines body for RejectDeployment for application/json ContentType.
 type RejectDeploymentJSONRequestBody = CommentCreate
+
+// DismissFilesJSONRequestBody defines body for DismissFiles for application/json ContentType.
+type DismissFilesJSONRequestBody = FileDismissal
+
+// ImportFilesJSONRequestBody defines body for ImportFiles for application/json ContentType.
+type ImportFilesJSONRequestBody = FileImport
+
+// RequestSearchJSONRequestBody defines body for RequestSearch for application/json ContentType.
+type RequestSearchJSONRequestBody = SearchRequest
 
 // CreateDraftJSONRequestBody defines body for CreateDraft for application/json ContentType.
 type CreateDraftJSONRequestBody = DraftCreate
@@ -8919,6 +9244,81 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /workspaces/{workspaceId}/deployments/{deploymentId}/start (the `ResumeDeployment` operationId).
 	ResumeDeployment(ctx context.Context, workspaceID WorkspaceID, deploymentID DeploymentPath, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DismissFilesWithBody Dismiss discovered files, or bring them back.
+	//
+	// Decides each file on its own. A dismissed file stays dismissed when later searches find it again.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/discovery/dismissals (the `DismissFiles` operationId).
+	DismissFilesWithBody(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DismissFiles Dismiss discovered files, or bring them back.
+	//
+	// Decides each file on its own. A dismissed file stays dismissed when later searches find it again.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/discovery/dismissals (the `DismissFiles` operationId).
+	DismissFiles(ctx context.Context, workspaceID WorkspaceID, body DismissFilesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListDiscoveredFiles List files that exist on instances and belong to no release.
+	//
+	// Covers every instance the caller can read, newest finds first. Filters combine. Nothing here takes part in a release until somebody imports it into a draft and publishes that draft.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/discovery/files (the `ListDiscoveredFiles` operationId).
+	ListDiscoveredFiles(ctx context.Context, workspaceID WorkspaceID, params *ListDiscoveredFilesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetDiscoveredContent Read the collected text of a discovered file.
+	//
+	// Requires permission to read the instance's files and the target's configuration. Fails with `content_unavailable` when nothing was collected or the content has expired. Every reading is recorded.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/discovery/files/{fileId}/content (the `GetDiscoveredContent` operationId).
+	GetDiscoveredContent(ctx context.Context, workspaceID WorkspaceID, fileID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ImportFilesWithBody Put discovered files into a draft.
+	//
+	// Adds the files to an open draft of the caller, or to a new one, at their application or at a scope above it. Each file is decided on its own. Runtime imports the text it collected. A binary or large file becomes a reference to an asset with the same digest, and is refused with `asset_missing` until somebody uploads one. A file that looks like credentials, a database, a log, or session data is never imported. When several of the files have the same path in one destination, their content must agree, or all of them are refused with `content_differs`. When every file is refused, the request fails with `nothing_imported`, `details.items` holds the results, and no draft is created.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/discovery/imports (the `ImportFiles` operationId).
+	ImportFilesWithBody(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ImportFiles Put discovered files into a draft.
+	//
+	// Adds the files to an open draft of the caller, or to a new one, at their application or at a scope above it. Each file is decided on its own. Runtime imports the text it collected. A binary or large file becomes a reference to an asset with the same digest, and is refused with `asset_missing` until somebody uploads one. A file that looks like credentials, a database, a log, or session data is never imported. When several of the files have the same path in one destination, their content must agree, or all of them are refused with `content_differs`. When every file is refused, the request fails with `nothing_imported`, `details.items` holds the results, and no draft is created.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/discovery/imports (the `ImportFiles` operationId).
+	ImportFiles(ctx context.Context, workspaceID WorkspaceID, body ImportFilesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListInventories Read the latest search of each instance.
+	//
+	// Instances that were never searched, and for which nobody requested a search, are absent.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/discovery/inventories (the `ListInventories` operationId).
+	ListInventories(ctx context.Context, workspaceID WorkspaceID, params *ListInventoriesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RequestSearchWithBody Ask instances to search for unmanaged files again.
+	//
+	// Decides each instance on its own. An agent searches when it next receives its policy, and only where a loop policy configures discovery.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/discovery/searches (the `RequestSearch` operationId).
+	RequestSearchWithBody(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RequestSearch Ask instances to search for unmanaged files again.
+	//
+	// Decides each instance on its own. An agent searches when it next receives its policy, and only where a loop policy configures discovery.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/discovery/searches (the `RequestSearch` operationId).
+	RequestSearch(ctx context.Context, workspaceID WorkspaceID, body RequestSearchJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListDrafts List drafts, newest first.
 	//
@@ -12854,6 +13254,171 @@ func (c *Client) RejectDeployment(ctx context.Context, workspaceID WorkspaceID, 
 // Corresponds with POST /workspaces/{workspaceId}/deployments/{deploymentId}/start (the `ResumeDeployment` operationId).
 func (c *Client) ResumeDeployment(ctx context.Context, workspaceID WorkspaceID, deploymentID DeploymentPath, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewResumeDeploymentRequest(c.Server, workspaceID, deploymentID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DismissFilesWithBody Dismiss discovered files, or bring them back.
+//
+// Decides each file on its own. A dismissed file stays dismissed when later searches find it again.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/discovery/dismissals (the `DismissFiles` operationId).
+func (c *Client) DismissFilesWithBody(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDismissFilesRequestWithBody(c.Server, workspaceID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DismissFiles Dismiss discovered files, or bring them back.
+//
+// Decides each file on its own. A dismissed file stays dismissed when later searches find it again.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/discovery/dismissals (the `DismissFiles` operationId).
+func (c *Client) DismissFiles(ctx context.Context, workspaceID WorkspaceID, body DismissFilesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDismissFilesRequest(c.Server, workspaceID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListDiscoveredFiles List files that exist on instances and belong to no release.
+//
+// Covers every instance the caller can read, newest finds first. Filters combine. Nothing here takes part in a release until somebody imports it into a draft and publishes that draft.
+//
+// Corresponds with GET /workspaces/{workspaceId}/discovery/files (the `ListDiscoveredFiles` operationId).
+func (c *Client) ListDiscoveredFiles(ctx context.Context, workspaceID WorkspaceID, params *ListDiscoveredFilesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListDiscoveredFilesRequest(c.Server, workspaceID, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetDiscoveredContent Read the collected text of a discovered file.
+//
+// Requires permission to read the instance's files and the target's configuration. Fails with `content_unavailable` when nothing was collected or the content has expired. Every reading is recorded.
+//
+// Corresponds with GET /workspaces/{workspaceId}/discovery/files/{fileId}/content (the `GetDiscoveredContent` operationId).
+func (c *Client) GetDiscoveredContent(ctx context.Context, workspaceID WorkspaceID, fileID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetDiscoveredContentRequest(c.Server, workspaceID, fileID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ImportFilesWithBody Put discovered files into a draft.
+//
+// Adds the files to an open draft of the caller, or to a new one, at their application or at a scope above it. Each file is decided on its own. Runtime imports the text it collected. A binary or large file becomes a reference to an asset with the same digest, and is refused with `asset_missing` until somebody uploads one. A file that looks like credentials, a database, a log, or session data is never imported. When several of the files have the same path in one destination, their content must agree, or all of them are refused with `content_differs`. When every file is refused, the request fails with `nothing_imported`, `details.items` holds the results, and no draft is created.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/discovery/imports (the `ImportFiles` operationId).
+func (c *Client) ImportFilesWithBody(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewImportFilesRequestWithBody(c.Server, workspaceID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ImportFiles Put discovered files into a draft.
+//
+// Adds the files to an open draft of the caller, or to a new one, at their application or at a scope above it. Each file is decided on its own. Runtime imports the text it collected. A binary or large file becomes a reference to an asset with the same digest, and is refused with `asset_missing` until somebody uploads one. A file that looks like credentials, a database, a log, or session data is never imported. When several of the files have the same path in one destination, their content must agree, or all of them are refused with `content_differs`. When every file is refused, the request fails with `nothing_imported`, `details.items` holds the results, and no draft is created.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/discovery/imports (the `ImportFiles` operationId).
+func (c *Client) ImportFiles(ctx context.Context, workspaceID WorkspaceID, body ImportFilesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewImportFilesRequest(c.Server, workspaceID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListInventories Read the latest search of each instance.
+//
+// Instances that were never searched, and for which nobody requested a search, are absent.
+//
+// Corresponds with GET /workspaces/{workspaceId}/discovery/inventories (the `ListInventories` operationId).
+func (c *Client) ListInventories(ctx context.Context, workspaceID WorkspaceID, params *ListInventoriesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListInventoriesRequest(c.Server, workspaceID, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RequestSearchWithBody Ask instances to search for unmanaged files again.
+//
+// Decides each instance on its own. An agent searches when it next receives its policy, and only where a loop policy configures discovery.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/discovery/searches (the `RequestSearch` operationId).
+func (c *Client) RequestSearchWithBody(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRequestSearchRequestWithBody(c.Server, workspaceID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RequestSearch Ask instances to search for unmanaged files again.
+//
+// Decides each instance on its own. An agent searches when it next receives its policy, and only where a loop policy configures discovery.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/discovery/searches (the `RequestSearch` operationId).
+func (c *Client) RequestSearch(ctx context.Context, workspaceID WorkspaceID, body RequestSearchJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRequestSearchRequest(c.Server, workspaceID, body)
 	if err != nil {
 		return nil, err
 	}
@@ -21928,6 +22493,454 @@ func NewResumeDeploymentRequest(server string, workspaceID WorkspaceID, deployme
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewDismissFilesRequest calls the generic DismissFiles builder with application/json body
+func NewDismissFilesRequest(server string, workspaceID WorkspaceID, body DismissFilesJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewDismissFilesRequestWithBody(server, workspaceID, "application/json", bodyReader)
+}
+
+// NewDismissFilesRequestWithBody constructs an http.Request for the DismissFiles method, with any body, and a specified content type
+func NewDismissFilesRequestWithBody(server string, workspaceID WorkspaceID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/discovery/dismissals"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewListDiscoveredFilesRequest constructs an http.Request for the ListDiscoveredFiles method
+func NewListDiscoveredFilesRequest(server string, workspaceID WorkspaceID, params *ListDiscoveredFilesParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/discovery/files"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ScopeID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "scopeId", *params.ScopeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.GroupID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "groupId", *params.GroupID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.EnvironmentID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "environmentId", *params.EnvironmentID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.InstanceID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "instanceId", *params.InstanceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Path != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "path", *params.Path, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.State != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "state", *params.State, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetDiscoveredContentRequest constructs an http.Request for the GetDiscoveredContent method
+func NewGetDiscoveredContentRequest(server string, workspaceID WorkspaceID, fileID openapi_types.UUID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "fileId", fileID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/discovery/files/" + pathParam1 + "/content"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewImportFilesRequest calls the generic ImportFiles builder with application/json body
+func NewImportFilesRequest(server string, workspaceID WorkspaceID, body ImportFilesJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewImportFilesRequestWithBody(server, workspaceID, "application/json", bodyReader)
+}
+
+// NewImportFilesRequestWithBody constructs an http.Request for the ImportFiles method, with any body, and a specified content type
+func NewImportFilesRequestWithBody(server string, workspaceID WorkspaceID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/discovery/imports"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewListInventoriesRequest constructs an http.Request for the ListInventories method
+func NewListInventoriesRequest(server string, workspaceID WorkspaceID, params *ListInventoriesParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/discovery/inventories"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ScopeID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "scopeId", *params.ScopeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.GroupID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "groupId", *params.GroupID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.EnvironmentID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "environmentId", *params.EnvironmentID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.InstanceID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "instanceId", *params.InstanceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewRequestSearchRequest calls the generic RequestSearch builder with application/json body
+func NewRequestSearchRequest(server string, workspaceID WorkspaceID, body RequestSearchJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewRequestSearchRequestWithBody(server, workspaceID, "application/json", bodyReader)
+}
+
+// NewRequestSearchRequestWithBody constructs an http.Request for the RequestSearch method, with any body, and a specified content type
+func NewRequestSearchRequestWithBody(server string, workspaceID WorkspaceID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/discovery/searches"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -33564,6 +34577,87 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /workspaces/{workspaceId}/deployments/{deploymentId}/start (the `ResumeDeployment` operationId).
 	ResumeDeploymentWithResponse(ctx context.Context, workspaceID WorkspaceID, deploymentID DeploymentPath, reqEditors ...RequestEditorFn) (*ResumeDeploymentResponse, error)
 
+	// DismissFilesWithBodyWithResponse Dismiss discovered files, or bring them back.
+	//
+	// Decides each file on its own. A dismissed file stays dismissed when later searches find it again.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/discovery/dismissals (the `DismissFiles` operationId).
+	DismissFilesWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DismissFilesResponse, error)
+
+	// DismissFilesWithResponse Dismiss discovered files, or bring them back.
+	//
+	// Decides each file on its own. A dismissed file stays dismissed when later searches find it again.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/discovery/dismissals (the `DismissFiles` operationId).
+	DismissFilesWithResponse(ctx context.Context, workspaceID WorkspaceID, body DismissFilesJSONRequestBody, reqEditors ...RequestEditorFn) (*DismissFilesResponse, error)
+
+	// ListDiscoveredFilesWithResponse List files that exist on instances and belong to no release.
+	//
+	// Covers every instance the caller can read, newest finds first. Filters combine. Nothing here takes part in a release until somebody imports it into a draft and publishes that draft.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/discovery/files (the `ListDiscoveredFiles` operationId).
+	ListDiscoveredFilesWithResponse(ctx context.Context, workspaceID WorkspaceID, params *ListDiscoveredFilesParams, reqEditors ...RequestEditorFn) (*ListDiscoveredFilesResponse, error)
+
+	// GetDiscoveredContentWithResponse Read the collected text of a discovered file.
+	//
+	// Requires permission to read the instance's files and the target's configuration. Fails with `content_unavailable` when nothing was collected or the content has expired. Every reading is recorded.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/discovery/files/{fileId}/content (the `GetDiscoveredContent` operationId).
+	GetDiscoveredContentWithResponse(ctx context.Context, workspaceID WorkspaceID, fileID openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetDiscoveredContentResponse, error)
+
+	// ImportFilesWithBodyWithResponse Put discovered files into a draft.
+	//
+	// Adds the files to an open draft of the caller, or to a new one, at their application or at a scope above it. Each file is decided on its own. Runtime imports the text it collected. A binary or large file becomes a reference to an asset with the same digest, and is refused with `asset_missing` until somebody uploads one. A file that looks like credentials, a database, a log, or session data is never imported. When several of the files have the same path in one destination, their content must agree, or all of them are refused with `content_differs`. When every file is refused, the request fails with `nothing_imported`, `details.items` holds the results, and no draft is created.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/discovery/imports (the `ImportFiles` operationId).
+	ImportFilesWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ImportFilesResponse, error)
+
+	// ImportFilesWithResponse Put discovered files into a draft.
+	//
+	// Adds the files to an open draft of the caller, or to a new one, at their application or at a scope above it. Each file is decided on its own. Runtime imports the text it collected. A binary or large file becomes a reference to an asset with the same digest, and is refused with `asset_missing` until somebody uploads one. A file that looks like credentials, a database, a log, or session data is never imported. When several of the files have the same path in one destination, their content must agree, or all of them are refused with `content_differs`. When every file is refused, the request fails with `nothing_imported`, `details.items` holds the results, and no draft is created.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/discovery/imports (the `ImportFiles` operationId).
+	ImportFilesWithResponse(ctx context.Context, workspaceID WorkspaceID, body ImportFilesJSONRequestBody, reqEditors ...RequestEditorFn) (*ImportFilesResponse, error)
+
+	// ListInventoriesWithResponse Read the latest search of each instance.
+	//
+	// Instances that were never searched, and for which nobody requested a search, are absent.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/discovery/inventories (the `ListInventories` operationId).
+	ListInventoriesWithResponse(ctx context.Context, workspaceID WorkspaceID, params *ListInventoriesParams, reqEditors ...RequestEditorFn) (*ListInventoriesResponse, error)
+
+	// RequestSearchWithBodyWithResponse Ask instances to search for unmanaged files again.
+	//
+	// Decides each instance on its own. An agent searches when it next receives its policy, and only where a loop policy configures discovery.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/discovery/searches (the `RequestSearch` operationId).
+	RequestSearchWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RequestSearchResponse, error)
+
+	// RequestSearchWithResponse Ask instances to search for unmanaged files again.
+	//
+	// Decides each instance on its own. An agent searches when it next receives its policy, and only where a loop policy configures discovery.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/discovery/searches (the `RequestSearch` operationId).
+	RequestSearchWithResponse(ctx context.Context, workspaceID WorkspaceID, body RequestSearchJSONRequestBody, reqEditors ...RequestEditorFn) (*RequestSearchResponse, error)
+
 	// ListDraftsWithResponse List drafts, newest first.
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -40132,6 +41226,294 @@ func (r ResumeDeploymentResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ResumeDeploymentResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DismissFilesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *FileDismissalResult
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r DismissFilesResponse) GetJSON200() *FileDismissalResult {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r DismissFilesResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r DismissFilesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DismissFilesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DismissFilesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DismissFilesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListDiscoveredFilesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DiscoveredFilePage
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListDiscoveredFilesResponse) GetJSON200() *DiscoveredFilePage {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListDiscoveredFilesResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListDiscoveredFilesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListDiscoveredFilesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListDiscoveredFilesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListDiscoveredFilesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetDiscoveredContentResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DiscoveredContent
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetDiscoveredContentResponse) GetJSON200() *DiscoveredContent {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetDiscoveredContentResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetDiscoveredContentResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetDiscoveredContentResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetDiscoveredContentResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetDiscoveredContentResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ImportFilesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *FileImportResult
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r ImportFilesResponse) GetJSON201() *FileImportResult {
+	return r.JSON201
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ImportFilesResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ImportFilesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ImportFilesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ImportFilesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ImportFilesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListInventoriesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DiscoveryInventoryPage
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListInventoriesResponse) GetJSON200() *DiscoveryInventoryPage {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListInventoriesResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListInventoriesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListInventoriesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListInventoriesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListInventoriesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RequestSearchResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON202 the response for an HTTP 202 `application/json` response
+	JSON202 *SearchResult
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON202 returns the response for an HTTP 202 `application/json` response
+func (r RequestSearchResponse) GetJSON202() *SearchResult {
+	return r.JSON202
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r RequestSearchResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r RequestSearchResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RequestSearchResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RequestSearchResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RequestSearchResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -49930,6 +51312,141 @@ func (c *ClientWithResponses) ResumeDeploymentWithResponse(ctx context.Context, 
 	return ParseResumeDeploymentResponse(rsp)
 }
 
+// DismissFilesWithBodyWithResponse Dismiss discovered files, or bring them back.
+//
+// Decides each file on its own. A dismissed file stays dismissed when later searches find it again.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/discovery/dismissals (the `DismissFiles` operationId).
+func (c *ClientWithResponses) DismissFilesWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DismissFilesResponse, error) {
+	rsp, err := c.DismissFilesWithBody(ctx, workspaceID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDismissFilesResponse(rsp)
+}
+
+// DismissFilesWithResponse Dismiss discovered files, or bring them back.
+//
+// Decides each file on its own. A dismissed file stays dismissed when later searches find it again.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/discovery/dismissals (the `DismissFiles` operationId).
+func (c *ClientWithResponses) DismissFilesWithResponse(ctx context.Context, workspaceID WorkspaceID, body DismissFilesJSONRequestBody, reqEditors ...RequestEditorFn) (*DismissFilesResponse, error) {
+	rsp, err := c.DismissFiles(ctx, workspaceID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDismissFilesResponse(rsp)
+}
+
+// ListDiscoveredFilesWithResponse List files that exist on instances and belong to no release.
+//
+// Covers every instance the caller can read, newest finds first. Filters combine. Nothing here takes part in a release until somebody imports it into a draft and publishes that draft.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/discovery/files (the `ListDiscoveredFiles` operationId).
+func (c *ClientWithResponses) ListDiscoveredFilesWithResponse(ctx context.Context, workspaceID WorkspaceID, params *ListDiscoveredFilesParams, reqEditors ...RequestEditorFn) (*ListDiscoveredFilesResponse, error) {
+	rsp, err := c.ListDiscoveredFiles(ctx, workspaceID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListDiscoveredFilesResponse(rsp)
+}
+
+// GetDiscoveredContentWithResponse Read the collected text of a discovered file.
+//
+// Requires permission to read the instance's files and the target's configuration. Fails with `content_unavailable` when nothing was collected or the content has expired. Every reading is recorded.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/discovery/files/{fileId}/content (the `GetDiscoveredContent` operationId).
+func (c *ClientWithResponses) GetDiscoveredContentWithResponse(ctx context.Context, workspaceID WorkspaceID, fileID openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetDiscoveredContentResponse, error) {
+	rsp, err := c.GetDiscoveredContent(ctx, workspaceID, fileID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetDiscoveredContentResponse(rsp)
+}
+
+// ImportFilesWithBodyWithResponse Put discovered files into a draft.
+//
+// Adds the files to an open draft of the caller, or to a new one, at their application or at a scope above it. Each file is decided on its own. Runtime imports the text it collected. A binary or large file becomes a reference to an asset with the same digest, and is refused with `asset_missing` until somebody uploads one. A file that looks like credentials, a database, a log, or session data is never imported. When several of the files have the same path in one destination, their content must agree, or all of them are refused with `content_differs`. When every file is refused, the request fails with `nothing_imported`, `details.items` holds the results, and no draft is created.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/discovery/imports (the `ImportFiles` operationId).
+func (c *ClientWithResponses) ImportFilesWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ImportFilesResponse, error) {
+	rsp, err := c.ImportFilesWithBody(ctx, workspaceID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseImportFilesResponse(rsp)
+}
+
+// ImportFilesWithResponse Put discovered files into a draft.
+//
+// Adds the files to an open draft of the caller, or to a new one, at their application or at a scope above it. Each file is decided on its own. Runtime imports the text it collected. A binary or large file becomes a reference to an asset with the same digest, and is refused with `asset_missing` until somebody uploads one. A file that looks like credentials, a database, a log, or session data is never imported. When several of the files have the same path in one destination, their content must agree, or all of them are refused with `content_differs`. When every file is refused, the request fails with `nothing_imported`, `details.items` holds the results, and no draft is created.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/discovery/imports (the `ImportFiles` operationId).
+func (c *ClientWithResponses) ImportFilesWithResponse(ctx context.Context, workspaceID WorkspaceID, body ImportFilesJSONRequestBody, reqEditors ...RequestEditorFn) (*ImportFilesResponse, error) {
+	rsp, err := c.ImportFiles(ctx, workspaceID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseImportFilesResponse(rsp)
+}
+
+// ListInventoriesWithResponse Read the latest search of each instance.
+//
+// Instances that were never searched, and for which nobody requested a search, are absent.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/discovery/inventories (the `ListInventories` operationId).
+func (c *ClientWithResponses) ListInventoriesWithResponse(ctx context.Context, workspaceID WorkspaceID, params *ListInventoriesParams, reqEditors ...RequestEditorFn) (*ListInventoriesResponse, error) {
+	rsp, err := c.ListInventories(ctx, workspaceID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListInventoriesResponse(rsp)
+}
+
+// RequestSearchWithBodyWithResponse Ask instances to search for unmanaged files again.
+//
+// Decides each instance on its own. An agent searches when it next receives its policy, and only where a loop policy configures discovery.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/discovery/searches (the `RequestSearch` operationId).
+func (c *ClientWithResponses) RequestSearchWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RequestSearchResponse, error) {
+	rsp, err := c.RequestSearchWithBody(ctx, workspaceID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRequestSearchResponse(rsp)
+}
+
+// RequestSearchWithResponse Ask instances to search for unmanaged files again.
+//
+// Decides each instance on its own. An agent searches when it next receives its policy, and only where a loop policy configures discovery.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/discovery/searches (the `RequestSearch` operationId).
+func (c *ClientWithResponses) RequestSearchWithResponse(ctx context.Context, workspaceID WorkspaceID, body RequestSearchJSONRequestBody, reqEditors ...RequestEditorFn) (*RequestSearchResponse, error) {
+	rsp, err := c.RequestSearch(ctx, workspaceID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRequestSearchResponse(rsp)
+}
+
 // ListDraftsWithResponse List drafts, newest first.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -56423,6 +57940,204 @@ func ParseResumeDeploymentResponse(rsp *http.Response) (*ResumeDeploymentRespons
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 202:
 		var dest Deployment
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON202 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDismissFilesResponse parses an HTTP response from a DismissFilesWithResponse call
+func ParseDismissFilesResponse(rsp *http.Response) (*DismissFilesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DismissFilesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest FileDismissalResult
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListDiscoveredFilesResponse parses an HTTP response from a ListDiscoveredFilesWithResponse call
+func ParseListDiscoveredFilesResponse(rsp *http.Response) (*ListDiscoveredFilesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListDiscoveredFilesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DiscoveredFilePage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetDiscoveredContentResponse parses an HTTP response from a GetDiscoveredContentWithResponse call
+func ParseGetDiscoveredContentResponse(rsp *http.Response) (*GetDiscoveredContentResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetDiscoveredContentResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DiscoveredContent
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseImportFilesResponse parses an HTTP response from a ImportFilesWithResponse call
+func ParseImportFilesResponse(rsp *http.Response) (*ImportFilesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ImportFilesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest FileImportResult
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListInventoriesResponse parses an HTTP response from a ListInventoriesWithResponse call
+func ParseListInventoriesResponse(rsp *http.Response) (*ListInventoriesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListInventoriesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DiscoveryInventoryPage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRequestSearchResponse parses an HTTP response from a RequestSearchWithResponse call
+func ParseRequestSearchResponse(rsp *http.Response) (*RequestSearchResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RequestSearchResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 202:
+		var dest SearchResult
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

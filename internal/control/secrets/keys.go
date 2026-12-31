@@ -67,7 +67,8 @@ func (handler *Handler) respondKeys(w http.ResponseWriter, r *http.Request) {
 func outlineUsage(counts map[string]int64) generated.MasterKeyUsage {
 	return generated.MasterKeyUsage{
 		SecretVersions: counts["secretVersions"], AuditChains: counts["auditChains"],
-		Credentials:   counts["credentials"] + counts["webhookSecrets"] + counts["registryPasswords"],
+		Credentials: counts["credentials"] + counts["webhookSecrets"] + counts["registryPasswords"] +
+			counts["discoveredContent"],
 		SignInSecrets: counts["clientSecrets"] + counts["authenticatorKeys"],
 	}
 }

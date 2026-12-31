@@ -25,6 +25,7 @@ import (
 	"github.com/vontask/runtime/internal/control/configuration"
 	"github.com/vontask/runtime/internal/control/database"
 	"github.com/vontask/runtime/internal/control/delivery"
+	"github.com/vontask/runtime/internal/control/discovery"
 	"github.com/vontask/runtime/internal/control/events"
 	"github.com/vontask/runtime/internal/control/fault"
 	"github.com/vontask/runtime/internal/control/fleet"
@@ -123,6 +124,7 @@ func New(
 		vault.Holding(pool, delivery.Credentials, logger),
 		vault.Holding(pool, webhooks.Secrets, logger),
 		vault.Holding(pool, registries.Passwords, logger),
+		vault.Holding(pool, discovery.Contents, logger),
 		vault.Holding(pool, identity.ClientSecrets, logger),
 		vault.Holding(pool, identity.AuthenticatorKeys, logger),
 		sealer.Holding(),
@@ -167,6 +169,9 @@ func New(
 	// The fleet's gateway hands observations over, and Loop publishes through handlers that need the fleet.
 	var live *loop.Handler
 
+	// It is also one of the sources of decisions for policy bundles.
+	inventories := discovery.NewHandler(pool, discovery.Options{Vault: vault, Logger: logger})
+
 	agents := fleet.NewHandler(pool, fleet.Options{
 		Settle: func(ctx context.Context, tx pgx.Tx, workspace uuid.UUID) error {
 			change := access.Change{Workspace: workspace, Action: "instance_access.approve"}
@@ -195,6 +200,8 @@ func New(
 		Observations: func(w http.ResponseWriter, r *http.Request, agent uuid.UUID, workspace uuid.UUID) error {
 			return live.ServeObservations(w, r, agent, workspace)
 		},
+
+		Inventories: inventories,
 	})
 
 	scopes := workspace.NewHandler(pool, gate)
@@ -238,6 +245,7 @@ func New(
 		groupsHandler:    collections,
 		bulkHandler:      batches,
 		loopHandler:      live,
+		discoveryHandler: inventories,
 	}
 
 	rules, err := newContract(ctx, pool, identities, journal)
@@ -302,7 +310,7 @@ func New(
 		loops: []func(context.Context){
 			hub.Run, journal.Run, ring.Run, sealer.Run, pump.Run, courier.Run, agents.RunLoops, content.Run, prune,
 			exchange.Run, depot.Run, carrier.Run, intake.Run, batches.Run,
-			live.Run,
+			live.Run, inventories.Run,
 		},
 		closing: closing,
 	}, nil

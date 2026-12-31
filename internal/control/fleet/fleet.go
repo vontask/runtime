@@ -88,6 +88,9 @@ type Options struct {
 	// Observations stores what agents found in live files. Without it, agents report none.
 	Observations Observations
 
+	// Inventories receives the results of searches for unmanaged files. Without it, agents cannot send any.
+	Inventories Inventories
+
 	// Settle decides about an instance that a change of its labels brought within reach of a grant on a group.
 	// Without it, such an instance waits for approval.
 	Settle func(ctx context.Context, tx pgx.Tx, workspace uuid.UUID) error
@@ -123,6 +126,8 @@ type Handler struct {
 
 	observations Observations
 
+	inventories Inventories
+
 	settle func(ctx context.Context, tx pgx.Tx, workspace uuid.UUID) error
 
 	refuse func(ctx context.Context, record audit.Record)
@@ -154,6 +159,7 @@ func NewHandler(pool *pgxpool.Pool, options Options) *Handler {
 		sessions:     options.Sessions,
 		transfers:    options.Transfers,
 		observations: options.Observations,
+		inventories:  options.Inventories,
 		refuse:       options.Refuse,
 		closing:      options.Closing,
 		signals:      newSwitchboard(pool),

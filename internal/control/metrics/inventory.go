@@ -70,6 +70,17 @@ var gauges = []counted{
 			WHERE state IN ('awaiting_approval', 'pending', 'running') GROUP BY 1`,
 	},
 	{
+		name: "runtime_discovered_files", help: "Files that agents found and no release owned, by state.", label: "state",
+		values: []string{"candidate", "imported", "dismissed", "managed", "gone"},
+		query:  "SELECT state, count(*) FROM discovery_files GROUP BY 1",
+	},
+	{
+		name: "runtime_discovery_searches", help: "Instances by the result of their latest search.", label: "result",
+		values: []string{"complete", "partial", "requested"},
+		query: `SELECT CASE WHEN requested_at IS NOT NULL THEN 'requested' WHEN complete THEN 'complete' ELSE 'partial' END,
+				count(*) FROM discovery_inventories GROUP BY 1`,
+	},
+	{
 		name: "runtime_webhooks", help: "Webhooks by state.", label: "state",
 		values: []string{"enabled", "failing", "disabled", "suspended"},
 		query: `SELECT CASE WHEN suspended_at IS NOT NULL THEN 'suspended' WHEN NOT enabled THEN 'disabled'
