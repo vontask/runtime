@@ -13,6 +13,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
+
 	"github.com/vontask/runtime/internal/protocol"
 	"github.com/vontask/runtime/internal/resolve"
 )
@@ -20,8 +22,9 @@ import (
 // start runs an agent and returns a function that shuts it down and waits.
 func (r *rig) start() func() {
 	r.t.Helper()
+	run := uuid.NewString()
 	agent, err := New(Settings{
-		Address: r.plane.server.URL, Token: "token", Directory: r.directory, Name: "host", Build: "test",
+		Address: r.plane.server.URL, Token: "token", Directory: r.directory, Name: "host", Build: "test", Transport: tagged(run),
 		Providers: []Provider{r.supplied(), Files{}}, Substitute: resolve.Substitute, Clock: r.clock, Concurrency: 2, Evidence: smallest, fault: r.fault, Location: r.location,
 		Commands: r.commands, Destinations: r.destinations, Metrics: r.metrics, booted: r.booted,
 		Logger: slog.New(slog.NewTextHandler(r.logs, nil)),
@@ -48,6 +51,7 @@ func (r *rig) start() func() {
 				return false
 			}
 		})
+		r.plane.with(func() { r.plane.gone[run] = true })
 		r.plane.server.CloseClientConnections()
 		if failure != nil {
 			r.t.Errorf("run: %v", failure)

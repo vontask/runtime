@@ -84,6 +84,18 @@ func (clock *fakeClock) advance(delay time.Duration) {
 	})
 }
 
+const headerRun = "X-Test-Run"
+
+// tagged names the run of the agent in every request.
+type tagged string
+
+func (run tagged) RoundTrip(request *http.Request) (*http.Response, error) {
+	request = request.Clone(request.Context())
+	request.Header.Set(headerRun, string(run))
+
+	return http.DefaultTransport.RoundTrip(request)
+}
+
 // plane is an in-process control plane that enforces attempts the way the real one must.
 type plane struct {
 	mutex    sync.Mutex
@@ -109,12 +121,14 @@ type plane struct {
 	lost    int
 	owner   string
 	onRenew func()
+	// gone names the runs of the agent that have ended. A request of theirs can still arrive.
+	gone map[string]bool
 }
 
 func newPlane(t *testing.T) *plane {
 	fake := &plane{
 		attempts: map[string]int{}, cancel: map[string]bool{}, renewals: map[string]int{},
-		results: map[string]protocol.Result{}, blobs: map[string][]byte{},
+		results: map[string]protocol.Result{}, blobs: map[string][]byte{}, gone: map[string]bool{},
 	}
 	fake.server = httptest.NewServer(fake)
 	t.Cleanup(fake.server.Close)
@@ -136,8 +150,9 @@ func refuse(writer http.ResponseWriter, status int, code string) {
 func (fake *plane) ServeHTTP(writer http.ResponseWriter, request *http.Request) {
 	fake.mutex.Lock()
 	defer fake.mutex.Unlock()
-	if request.Context().Err() != nil {
-		// A claim abandoned by a stopped agent must not take work from the next one.
+	if request.Context().Err() != nil || fake.gone[request.Header.Get(headerRun)] {
+		// A claim abandoned by a stopped agent must not take work from the next one. A real server would issue that work
+		// again when the lease ends, but this one has no leases.
 		return
 	}
 	if fake.down {

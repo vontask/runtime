@@ -115,7 +115,8 @@ func TestReportsCarryMeasurementsAndUnknowns(t *testing.T) {
 			}
 		}
 
-		return instance != nil && instance.DiskBytes != nil && machine.CPUMillis != nil
+		// The first measurement can precede the deployment, when there is nothing to weigh yet.
+		return instance != nil && instance.DiskBytes != nil && *instance.DiskBytes > 0 && machine.CPUMillis != nil
 	})
 	if instance == nil || instance.DiskBytes == nil || *instance.DiskBytes == 0 || instance.Source != "docker" {
 		t.Fatalf("got %+v for the instance", instance)

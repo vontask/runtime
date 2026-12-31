@@ -34,7 +34,9 @@ func TestArchivingAnEnvironmentInUseFails(t *testing.T) {
 
 	execute(t, control, insertTarget, workspace.ID, application.ID, environment.ID)
 	refuse(t, root, "environment_in_use", patch, path, object{"archived": true})
+	// The scheduler may have created the instance already, and nothing here would remove it.
 	execute(t, control, "UPDATE targets SET replicas = 0")
+	execute(t, control, "UPDATE instances SET removed_at = now(), desired_removed = true")
 	succeed(t, root, 200, patch, path, object{"archived": true})
 
 	if page := read[generated.EnvironmentPage](t, root, prefix+"/environments"); len(page.Items) != 0 {

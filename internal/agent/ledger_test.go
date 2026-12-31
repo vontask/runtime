@@ -141,7 +141,9 @@ func TestReissuedOperationsContinueFromRecordedEffects(t *testing.T) {
 			kept, _ := filepath.Glob(filepath.Join(r.directory, "retired", "*", "files", "world.dat"))
 			_, err := os.Stat(filepath.Join(r.directory, "instances", "i1"))
 			if len(retired) != 1 || len(kept) != 1 || !os.IsNotExist(err) || count(r.engine.history(), "remove one") != 1 {
-				return fmt.Errorf("retired = %v, kept = %v, err = %w", retired, kept, err)
+				left, _ := filepath.Glob(filepath.Join(r.directory, "instances", "i1", "*"))
+
+				return fmt.Errorf("retired = %v, kept = %v, left = %v", retired, kept, left)
 			}
 
 			return nil

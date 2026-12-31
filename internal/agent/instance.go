@@ -11,6 +11,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/vontask/runtime/internal/deploy"
@@ -23,6 +24,8 @@ const auditing = 5 * time.Minute
 
 // identifier limits what may become part of a local path or a provider label.
 var identifier = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9-]{0,63}$`)
+
+var errForgotten = errors.New("the instance was removed from this machine")
 
 // settlement is stored beside an instance's files. It lets a restarted agent resume an application that an interrupted
 // operation had stopped, without waiting for the control plane.
@@ -102,6 +105,10 @@ type instance struct {
 	// busy is held by whichever operation or maintenance task owns the directory and the provider object.
 	busy chan struct{}
 
+	// forgotten is set once the agent has let go of the instance. Whoever still refers to it can no longer occupy it, or
+	// opening its directory would create the directory again.
+	forgotten atomic.Bool
+
 	// vacant marks a placeholder that only excludes operations. It is never reported.
 	vacant bool
 
@@ -146,17 +153,31 @@ func (item *instance) acquire(ctx context.Context) error {
 	case <-ctx.Done():
 		return context.Cause(ctx)
 	case item.busy <- struct{}{}:
-		return nil
 	}
+
+	if item.forgotten.Load() {
+		item.free()
+
+		return errForgotten
+	}
+
+	return nil
 }
 
 func (item *instance) attempt() bool {
 	select {
 	case item.busy <- struct{}{}:
-		return true
 	default:
 		return false
 	}
+
+	if item.forgotten.Load() {
+		item.free()
+
+		return false
+	}
+
+	return true
 }
 
 func (item *instance) free() {
@@ -331,7 +352,13 @@ func (agent *Agent) hold(ctx context.Context, id string) (*instance, error) {
 	for {
 		item := agent.obtain(id)
 
-		if err := item.acquire(ctx); err != nil {
+		err := item.acquire(ctx)
+
+		if errors.Is(err, errForgotten) {
+			continue
+		}
+
+		if err != nil {
 			return nil, err
 		}
 
@@ -368,10 +395,13 @@ func (agent *Agent) snapshot() []*instance {
 }
 
 // forget drops an instance that has no local record and that its provider no longer lists.
+// forget requires the caller to hold busy.
 func (agent *Agent) forget(item *instance) {
 	agent.mutex.Lock()
 
 	defer agent.mutex.Unlock()
+
+	item.forgotten.Store(true)
 
 	if agent.instances[item.id] == item {
 		delete(agent.instances, item.id)
@@ -436,7 +466,13 @@ func (agent *Agent) discover(ctx context.Context) error {
 // recover finishes an interrupted promotion and restarts the application it had stopped. It returns an error only when
 // trying again could help. A damaged instance counts as recovered, because only a new release can repair it.
 func (agent *Agent) recover(ctx context.Context, item *instance) error {
-	if err := item.acquire(ctx); err != nil {
+	err := item.acquire(ctx)
+
+	if errors.Is(err, errForgotten) {
+		return nil
+	}
+
+	if err != nil {
 		return err
 	}
 
