@@ -95,6 +95,10 @@ func (handler *Handler) ComposeDraft(
 
 		id = draft.ID
 
+		if err := recordDraft(ctx, tx, workspace, id, "draft.created", nil); err != nil {
+			return uuid.Nil, err
+		}
+
 		if mandate, ok := entrusted(ctx); ok {
 			application, environment := mandate.Target()
 
@@ -161,7 +165,7 @@ func (handler *Handler) AbandonDraft(ctx context.Context, tx pgx.Tx, workspace u
 		return fmt.Errorf("discard draft: %w", err)
 	}
 
-	return recordDraft(ctx, tx, workspace, id, "draft.discarded")
+	return recordDraft(ctx, tx, workspace, id, "draft.discarded", nil)
 }
 
 // storeContents stores every file in digest order, as StoreBlob requires.

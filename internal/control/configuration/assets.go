@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/google/uuid"
@@ -100,32 +101,63 @@ func pinAsset(ctx context.Context, tx pgx.Tx, workspace uuid.UUID, change record
 // checkAssets confirms that every referenced version still has content, or is being verified, and that the caller may
 // read it. Referring to an asset delivers it to an application, so an ID learned elsewhere must not be enough.
 func checkAssets(ctx context.Context, source database.Source, workspace uuid.UUID, changes []record) error {
+	usable, err := usableAssets(ctx, source, workspace, changes)
+
+	if err != nil {
+		return err
+	}
+
+	if slices.Contains(usable, false) {
+		return refuseAsset()
+	}
+
+	return nil
+}
+
+// usableAssets tells for each change whether it may keep its reference. One without a reference always may.
+func usableAssets(
+	ctx context.Context,
+	source database.Source,
+	workspace uuid.UUID,
+	changes []record,
+) ([]bool, error) {
 	statement := `
-		SELECT count(*) FROM unnest($2::uuid[], $3::int[]) AS wanted (asset, version)
+		SELECT wanted.position FROM unnest($2::uuid[], $3::int[], $6::int[]) AS wanted (asset, version, position)
 		JOIN assets a ON a.workspace_id = $1 AND a.id = wanted.asset
 		JOIN asset_versions v ON v.asset_id = a.id AND v.version = wanted.version
 			AND (v.object_id IS NOT NULL OR v.verification = 'declared')
 		WHERE ` + ReadableAsset(4)
 
-	assets, versions := listAssets(changes)
+	var positions []int
 
-	if len(assets) == 0 {
-		return nil
+	usable := make([]bool, len(changes))
+
+	for index, change := range changes {
+		usable[index] = change.kind != generated.EntryKindAsset || change.deleted
+
+		if !usable[index] {
+			positions = append(positions, index)
+		}
 	}
 
-	var usable int
+	if len(positions) == 0 {
+		return usable, nil
+	}
 
+	assets, versions := listAssets(changes)
 	subject, roles := access.Current(ctx).ID, access.Roles(access.ConfigRead)
 
-	if err := source.QueryRow(ctx, statement, workspace, assets, versions, subject, roles).Scan(&usable); err != nil {
-		return fmt.Errorf("read referenced assets: %w", err)
+	rows, err := source.Query(ctx, statement, workspace, assets, versions, subject, roles, positions)
+
+	if err != nil {
+		return nil, fmt.Errorf("read referenced assets: %w", err)
 	}
 
-	if usable != len(assets) {
-		return refuseAsset()
+	if err := markUsable(rows, usable); err != nil {
+		return nil, fmt.Errorf("read referenced assets: %w", err)
 	}
 
-	return nil
+	return usable, nil
 }
 
 // listAssets returns the versions that the changes refer to.

@@ -343,7 +343,8 @@ func changedScopes(changes []record) []uuid.UUID {
 }
 
 // affectedTargets lists the applications beneath each change, in the environments the change covers. A scope without
-// applications becomes a partial target, so an override of a mandatory entry is rejected before one exists there.
+// applications becomes a partial target, so an override of a mandatory entry is rejected before one exists there. An
+// archived scope is left out, because restoring it resolves it again.
 func (snapshot *snapshot) affectedTargets(changes []record, environments []uuid.UUID) []target {
 	occupied := snapshot.tree.listOccupied()
 	selected := map[target]bool{}
@@ -366,7 +367,7 @@ func (snapshot *snapshot) affectedTargets(changes []record, environments []uuid.
 		for id, item := range snapshot.tree {
 			application := item.kind == generated.ScopeKindApplication
 
-			if !slices.Contains(item.lineage, change.scope) || !application && occupied[id] {
+			if item.archive != uuid.Nil || !slices.Contains(item.lineage, change.scope) || !application && occupied[id] {
 				continue
 			}
 
@@ -384,12 +385,12 @@ func (snapshot *snapshot) affectedTargets(changes []record, environments []uuid.
 	return snapshot.tree.orderTargets(selected)
 }
 
-// listOccupied returns the scopes that are or contain an application.
+// listOccupied returns the scopes that are or contain an application in use.
 func (tree hierarchy) listOccupied() map[uuid.UUID]bool {
 	occupied := map[uuid.UUID]bool{}
 
 	for _, item := range tree {
-		if item.kind == generated.ScopeKindApplication {
+		if item.kind == generated.ScopeKindApplication && item.archive == uuid.Nil {
 			for _, ancestor := range item.lineage {
 				occupied[ancestor] = true
 			}

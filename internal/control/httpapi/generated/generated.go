@@ -1732,7 +1732,10 @@ const (
 	ActionPolicyUpdate          ProposalAction = "policy.update"
 	ActionRetentionUpdate       ProposalAction = "retention.update"
 	ActionRoleUpdate            ProposalAction = "role.update"
+	ActionScopeArchive          ProposalAction = "scope.archive"
+	ActionScopeDelete           ProposalAction = "scope.delete"
 	ActionScopeMove             ProposalAction = "scope.move"
+	ActionScopeRestore          ProposalAction = "scope.restore"
 	ActionWebhookDelete         ProposalAction = "webhook.delete"
 	ActionWebhookUpdate         ProposalAction = "webhook.update"
 )
@@ -1778,7 +1781,13 @@ func (e ProposalAction) Valid() bool {
 		return true
 	case ActionRoleUpdate:
 		return true
+	case ActionScopeArchive:
+		return true
+	case ActionScopeDelete:
+		return true
 	case ActionScopeMove:
+		return true
+	case ActionScopeRestore:
 		return true
 	case ActionWebhookDelete:
 		return true
@@ -1849,6 +1858,24 @@ func (e ReadinessKind) Valid() bool {
 	case ReadinessKindRunning:
 		return true
 	case ReadinessKindTCP:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RevertMode.
+const (
+	RevertModeRestore RevertMode = "restore"
+	RevertModeUndo    RevertMode = "undo"
+)
+
+// Valid indicates whether the value is a known member of the RevertMode enum.
+func (e RevertMode) Valid() bool {
+	switch e {
+	case RevertModeRestore:
+		return true
+	case RevertModeUndo:
 		return true
 	default:
 		return false
@@ -5643,7 +5670,7 @@ type Policy struct {
 	ID            openapi_types.UUID  `json:"id"`
 	InstanceID    *openapi_types.UUID `json:"instanceId,omitempty"`
 
-	// Kind `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, scope moves, and audit settings. `loop` decides how live changes to managed files are handled. `detection` adds to the built-in recognition of credentials. `protected` restricts a live file or directory and its descendants. Supply a literal relative path.
+	// Kind `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, audit settings, and moving, archiving, restoring, or deleting a scope. `loop` decides how live changes to managed files are handled. `detection` adds to the built-in recognition of credentials. `protected` restricts a live file or directory and its descendants. Supply a literal relative path.
 	Kind    PolicyKind         `json:"kind"`
 	Path    *string            `json:"path,omitempty"`
 	ScopeID openapi_types.UUID `json:"scopeId"`
@@ -5662,7 +5689,7 @@ type PolicyCreate struct {
 	// InstanceID Limits a loop or protected policy to one instance of the application that `scopeId` names. The policy then covers the environment of the instance.
 	InstanceID *openapi_types.UUID `json:"instanceId,omitempty"`
 
-	// Kind `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, scope moves, and audit settings. `loop` decides how live changes to managed files are handled. `detection` adds to the built-in recognition of credentials. `protected` restricts a live file or directory and its descendants. Supply a literal relative path.
+	// Kind `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, audit settings, and moving, archiving, restoring, or deleting a scope. `loop` decides how live changes to managed files are handled. `detection` adds to the built-in recognition of credentials. `protected` restricts a live file or directory and its descendants. Supply a literal relative path.
 	Kind PolicyKind `json:"kind"`
 
 	// Path Limits a publication policy to matching file paths, variable names, or `workload`, and a loop policy to matching file paths. `*` matches within one segment and `**` matches any number of segments. A protected policy requires a literal file or folder path and applies to the live directory and volumes.
@@ -5673,7 +5700,7 @@ type PolicyCreate struct {
 	Settings PolicySettings `json:"settings"`
 }
 
-// PolicyKind `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, scope moves, and audit settings. `loop` decides how live changes to managed files are handled. `detection` adds to the built-in recognition of credentials. `protected` restricts a live file or directory and its descendants. Supply a literal relative path.
+// PolicyKind `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, audit settings, and moving, archiving, restoring, or deleting a scope. `loop` decides how live changes to managed files are handled. `detection` adds to the built-in recognition of credentials. `protected` restricts a live file or directory and its descendants. Supply a literal relative path.
 type PolicyKind string
 
 // PolicyPage defines model for PolicyPage.
@@ -5881,6 +5908,10 @@ type ProposalChange struct {
 
 	// Approval Takes either items or a filter.
 	Approval *InstanceAccessChoice `json:"approval,omitempty"`
+	Archival *ScopeArchival        `json:"archival,omitempty"`
+
+	// Confirmation The exact path of a scope to delete.
+	Confirmation *string `json:"confirmation,omitempty"`
 
 	// ContentRetention A release or revision is kept when either of its limits covers it. When both are absent, all are kept. Only releases that use assets expire. An expired release keeps its history but cannot be deployed.
 	ContentRetention *ContentRetention `json:"contentRetention,omitempty"`
@@ -5898,12 +5929,13 @@ type ProposalChange struct {
 	Policy   *PolicyCreate       `json:"policy,omitempty"`
 
 	// ResourceID The policy, grant, user, scope, audit destination, webhook, role, group mapping, group, or grant on an instance to change.
-	ResourceID *openapi_types.UUID `json:"resourceId,omitempty"`
-	Restart    *AuditRestart       `json:"restart,omitempty"`
-	Retention  *AuditRetentionPut  `json:"retention,omitempty"`
-	Role       *RoleUpdate         `json:"role,omitempty"`
-	Update     *PolicyUpdate       `json:"update,omitempty"`
-	Webhook    *WebhookUpdate      `json:"webhook,omitempty"`
+	ResourceID  *openapi_types.UUID `json:"resourceId,omitempty"`
+	Restart     *AuditRestart       `json:"restart,omitempty"`
+	Restoration *ScopeRestoration   `json:"restoration,omitempty"`
+	Retention   *AuditRetentionPut  `json:"retention,omitempty"`
+	Role        *RoleUpdate         `json:"role,omitempty"`
+	Update      *PolicyUpdate       `json:"update,omitempty"`
+	Webhook     *WebhookUpdate      `json:"webhook,omitempty"`
 }
 
 // ProposalCreate Takes either a draft or a change.
@@ -6039,7 +6071,7 @@ type Requirement struct {
 	Approvals     int                 `json:"approvals"`
 	EnvironmentID *openapi_types.UUID `json:"environmentId,omitempty"`
 
-	// Kind `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, scope moves, and audit settings. `loop` decides how live changes to managed files are handled. `detection` adds to the built-in recognition of credentials. `protected` restricts a live file or directory and its descendants. Supply a literal relative path.
+	// Kind `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, audit settings, and moving, archiving, restoring, or deleting a scope. `loop` decides how live changes to managed files are handled. `detection` adds to the built-in recognition of credentials. `protected` restricts a live file or directory and its descendants. Supply a literal relative path.
 	Kind      PolicyKind `json:"kind"`
 	Mandatory bool       `json:"mandatory"`
 	Met       bool       `json:"met"`
@@ -6111,6 +6143,43 @@ type RetentionPreview struct {
 
 	// Versions Asset versions that nothing would reach any more.
 	Versions int `json:"versions"`
+}
+
+// RevertMode `restore` returns to the content at the revision. `undo` takes back what this one revision wrote, and leaves out entries that were changed again since.
+type RevertMode string
+
+// RevertRequest defines model for RevertRequest.
+type RevertRequest struct {
+	// EnvironmentID Only entries limited to this environment.
+	EnvironmentID *openapi_types.UUID `json:"environmentId,omitempty"`
+
+	// Mode `restore` returns to the content at the revision. `undo` takes back what this one revision wrote, and leaves out entries that were changed again since.
+	Mode RevertMode `json:"mode"`
+
+	// ScopeID Only entries held at this scope or beneath it.
+	ScopeID *openapi_types.UUID `json:"scopeId,omitempty"`
+	Title   *string             `json:"title,omitempty"`
+}
+
+// RevertResult defines model for RevertResult.
+type RevertResult struct {
+	Draft Draft `json:"draft"`
+
+	// Incomplete Whether entries that the caller cannot read were left out as well.
+	Incomplete bool         `json:"incomplete"`
+	Skipped    []RevertSkip `json:"skipped"`
+}
+
+// RevertSkip defines model for RevertSkip.
+type RevertSkip struct {
+	// Code Example: changed_since
+	Code          string              `json:"code"`
+	EntryID       openapi_types.UUID  `json:"entryId"`
+	EnvironmentID *openapi_types.UUID `json:"environmentId,omitempty"`
+	Kind          EntryKind           `json:"kind"`
+	Message       string              `json:"message"`
+	Path          string              `json:"path"`
+	ScopeID       openapi_types.UUID  `json:"scopeId"`
 }
 
 // Revision defines model for Revision.
@@ -6195,7 +6264,14 @@ type Rollout struct {
 
 // Scope defines model for Scope.
 type Scope struct {
-	CreatedAt time.Time          `json:"createdAt"`
+	ArchivedAt *time.Time `json:"archivedAt,omitempty"`
+
+	// ArchivedWith The scope that was archived, which is this one or a group above it. Restoring that scope restores this one.
+	ArchivedWith *openapi_types.UUID `json:"archivedWith,omitempty"`
+	CreatedAt    time.Time           `json:"createdAt"`
+
+	// DeletedAt Only its history remains.
+	DeletedAt *time.Time         `json:"deletedAt,omitempty"`
 	ID        openapi_types.UUID `json:"id"`
 
 	// Includes Whether it includes members directly or has a rule. Listing its members shows them.
@@ -6209,6 +6285,27 @@ type Scope struct {
 	// Path Slugs from the root, such as `bukkit/practice/lobby`. Empty for the root.
 	Path string `json:"path"`
 	Slug string `json:"slug"`
+}
+
+// ScopeArchival defines model for ScopeArchival.
+type ScopeArchival struct {
+	// RetireInstances Scale every target beneath the scope to zero.
+	RetireInstances *bool `json:"retireInstances,omitempty"`
+}
+
+// ScopeArchive defines model for ScopeArchive.
+type ScopeArchive struct {
+	// Applications Applications that are covered, including the scope itself.
+	Applications int `json:"applications"`
+
+	// Groups Groups that are covered, including the scope itself.
+	Groups int `json:"groups"`
+
+	// Instances Instances that have not been removed.
+	Instances int `json:"instances"`
+
+	// Violations What stops the restoration. Empty for a scope that is not archived.
+	Violations []Violation `json:"violations"`
 }
 
 // ScopeCreate defines model for ScopeCreate.
@@ -6246,6 +6343,12 @@ type ScopeReference struct {
 	Kind ScopeKind          `json:"kind"`
 	Name string             `json:"name"`
 	Path string             `json:"path"`
+}
+
+// ScopeRestoration defines model for ScopeRestoration.
+type ScopeRestoration struct {
+	// AllowViolations Restore although the configuration cannot be resolved, for example to repair it.
+	AllowViolations *bool `json:"allowViolations,omitempty"`
 }
 
 // ScopeUpdate defines model for ScopeUpdate.
@@ -8321,6 +8424,18 @@ type ListScopesParams struct {
 
 	// Cursor The `nextCursor` of the previous page.
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// Archived Include archived scopes.
+	Archived *bool `form:"archived,omitempty" json:"archived,omitempty"`
+
+	// Deleted Include archived and deleted scopes. Several may have the same path.
+	Deleted *bool `form:"deleted,omitempty" json:"deleted,omitempty"`
+}
+
+// DeleteScopeParams defines parameters for DeleteScope.
+type DeleteScopeParams struct {
+	// Confirm The exact path of the scope, such as `bukkit/practice/lobby`.
+	Confirm string `form:"confirm" json:"confirm"`
 }
 
 // ListEntriesParams defines parameters for ListEntries.
@@ -8745,6 +8860,9 @@ type CreateReleaseJSONRequestBody = ReleaseCreate
 // SetContentRetentionJSONRequestBody defines body for SetContentRetention for application/json ContentType.
 type SetContentRetentionJSONRequestBody = ContentRetention
 
+// RevertRevisionJSONRequestBody defines body for RevertRevision for application/json ContentType.
+type RevertRevisionJSONRequestBody = RevertRequest
+
 // CreateRoleJSONRequestBody defines body for CreateRole for application/json ContentType.
 type CreateRoleJSONRequestBody = RoleCreate
 
@@ -8757,11 +8875,17 @@ type CreateScopeJSONRequestBody = ScopeCreate
 // UpdateScopeJSONRequestBody defines body for UpdateScope for application/json ContentType.
 type UpdateScopeJSONRequestBody = ScopeUpdate
 
+// ArchiveScopeJSONRequestBody defines body for ArchiveScope for application/json ContentType.
+type ArchiveScopeJSONRequestBody = ScopeArchival
+
 // UpdateGroupContentsJSONRequestBody defines body for UpdateGroupContents for application/json ContentType.
 type UpdateGroupContentsJSONRequestBody = GroupUpdate
 
 // PreviewGroupContentsJSONRequestBody defines body for PreviewGroupContents for application/json ContentType.
 type PreviewGroupContentsJSONRequestBody = GroupUpdate
+
+// RestoreScopeJSONRequestBody defines body for RestoreScope for application/json ContentType.
+type RestoreScopeJSONRequestBody = ScopeRestoration
 
 // CreateSecretJSONRequestBody defines body for CreateSecret for application/json ContentType.
 type CreateSecretJSONRequestBody = SecretCreate
@@ -9437,6 +9561,9 @@ type ServerInterface interface {
 	// InspectRevision List the entry versions a revision wrote, including deletions.
 	// (GET /workspaces/{workspaceId}/revisions/{number}/entries)
 	InspectRevision(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, number int64, params InspectRevisionParams)
+	// RevertRevision Start a draft that returns to an earlier revision, or undoes one.
+	// (POST /workspaces/{workspaceId}/revisions/{number}/revert)
+	RevertRevision(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, number int64)
 	// ListRoles List built-in and custom roles.
 	// (GET /workspaces/{workspaceId}/roles)
 	ListRoles(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID)
@@ -9455,15 +9582,21 @@ type ServerInterface interface {
 	// CreateScope Create a group or application.
 	// (POST /workspaces/{workspaceId}/scopes)
 	CreateScope(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID)
-	// DeleteScope Delete a group that nothing uses.
+	// DeleteScope Delete an archived application or group, and keep its history.
 	// (DELETE /workspaces/{workspaceId}/scopes/{scopeId})
-	DeleteScope(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, scopeID ScopeID)
+	DeleteScope(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, scopeID ScopeID, params DeleteScopeParams)
 	// GetScope Read a scope.
 	// (GET /workspaces/{workspaceId}/scopes/{scopeId})
 	GetScope(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, scopeID ScopeID)
 	// UpdateScope Rename or move a scope.
 	// (PATCH /workspaces/{workspaceId}/scopes/{scopeId})
 	UpdateScope(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, scopeID ScopeID)
+	// GetScopeArchive Read what archiving a scope would cover, or what stops its restoration.
+	// (GET /workspaces/{workspaceId}/scopes/{scopeId}/archive)
+	GetScopeArchive(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, scopeID ScopeID)
+	// ArchiveScope Archive an application or group, with everything beneath it.
+	// (POST /workspaces/{workspaceId}/scopes/{scopeId}/archive)
+	ArchiveScope(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, scopeID ScopeID)
 	// GetGroupContents Read what a group contains, as counts, and its rule.
 	// (GET /workspaces/{workspaceId}/scopes/{scopeId}/contents)
 	GetGroupContents(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, scopeID ScopeID)
@@ -9497,6 +9630,9 @@ type ServerInterface interface {
 	// PreviewMove List the applications and environments that moving a scope would affect.
 	// (GET /workspaces/{workspaceId}/scopes/{scopeId}/move/preview)
 	PreviewMove(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, scopeID ScopeID, params PreviewMoveParams)
+	// RestoreScope Restore an archived application or group.
+	// (POST /workspaces/{workspaceId}/scopes/{scopeId}/restore)
+	RestoreScope(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, scopeID ScopeID)
 	// ListSecrets List secret names.
 	// (GET /workspaces/{workspaceId}/secrets)
 	ListSecrets(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, params ListSecretsParams)
@@ -19142,6 +19278,41 @@ func (siw *ServerInterfaceWrapper) InspectRevision(w http.ResponseWriter, r *htt
 	handler.ServeHTTP(w, r)
 }
 
+// RevertRevision operation middleware
+func (siw *ServerInterfaceWrapper) RevertRevision(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "number" -------------
+	var number int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "number", r.PathValue("number"), &number, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "number", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RevertRevision(w, r, workspaceID, number)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListRoles operation middleware
 func (siw *ServerInterfaceWrapper) ListRoles(w http.ResponseWriter, r *http.Request) {
 
@@ -19308,6 +19479,32 @@ func (siw *ServerInterfaceWrapper) ListScopes(w http.ResponseWriter, r *http.Req
 		return
 	}
 
+	// ------------- Optional query parameter "archived" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "archived", r.URL.Query(), &params.Archived, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "archived"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "archived", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "deleted" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "deleted", r.URL.Query(), &params.Deleted, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "deleted"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "deleted", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListScopes(w, r, workspaceID, params)
 	}))
@@ -19369,8 +19566,24 @@ func (siw *ServerInterfaceWrapper) DeleteScope(w http.ResponseWriter, r *http.Re
 		return
 	}
 
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DeleteScopeParams
+
+	// ------------- Required query parameter "confirm" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "confirm", r.URL.Query(), &params.Confirm, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "confirm"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "confirm", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.DeleteScope(w, r, workspaceID, scopeID)
+		siw.Handler.DeleteScope(w, r, workspaceID, scopeID, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -19441,6 +19654,76 @@ func (siw *ServerInterfaceWrapper) UpdateScope(w http.ResponseWriter, r *http.Re
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateScope(w, r, workspaceID, scopeID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetScopeArchive operation middleware
+func (siw *ServerInterfaceWrapper) GetScopeArchive(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "scopeId" -------------
+	var scopeID ScopeID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "scopeId", r.PathValue("scopeId"), &scopeID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "scopeId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetScopeArchive(w, r, workspaceID, scopeID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ArchiveScope operation middleware
+func (siw *ServerInterfaceWrapper) ArchiveScope(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "scopeId" -------------
+	var scopeID ScopeID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "scopeId", r.PathValue("scopeId"), &scopeID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "scopeId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ArchiveScope(w, r, workspaceID, scopeID)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -20142,6 +20425,41 @@ func (siw *ServerInterfaceWrapper) PreviewMove(w http.ResponseWriter, r *http.Re
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.PreviewMove(w, r, workspaceID, scopeID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RestoreScope operation middleware
+func (siw *ServerInterfaceWrapper) RestoreScope(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "scopeId" -------------
+	var scopeID ScopeID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "scopeId", r.PathValue("scopeId"), &scopeID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "scopeId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RestoreScope(w, r, workspaceID, scopeID)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -22426,6 +22744,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/workspaces/{workspaceId}/scopes/{scopeId}", wrapper.DeleteScope)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/scopes/{scopeId}", wrapper.GetScope)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/workspaces/{workspaceId}/scopes/{scopeId}", wrapper.UpdateScope)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/scopes/{scopeId}/archive", wrapper.GetScopeArchive)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/scopes/{scopeId}/archive", wrapper.ArchiveScope)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/scopes/{scopeId}/restore", wrapper.RestoreScope)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/scopes/{scopeId}/contents", wrapper.GetGroupContents)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/workspaces/{workspaceId}/scopes/{scopeId}/contents", wrapper.UpdateGroupContents)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/scopes/{scopeId}/contents/preview", wrapper.PreviewGroupContents)
@@ -22455,6 +22776,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/revisions", wrapper.ListRevisions)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/revisions/{number}", wrapper.GetRevision)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/revisions/{number}/entries", wrapper.InspectRevision)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/revisions/{number}/revert", wrapper.RevertRevision)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/applications/{scopeId}/effective", wrapper.GetEffective)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/applications/{scopeId}/effective/content", wrapper.ReadEffective)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/templates", wrapper.ListTemplates)

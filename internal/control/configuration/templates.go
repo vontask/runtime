@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strconv"
 
 	"github.com/google/uuid"
@@ -41,9 +42,29 @@ func refuseTemplate() error {
 // checkTemplates confirms that every pinned version exists, and that its template belongs to the entry's scope or an
 // ancestor. An archived template can only stay where an entry has used it before.
 func checkTemplates(ctx context.Context, source database.Source, workspace uuid.UUID, changes []record) error {
+	usable, err := usableTemplates(ctx, source, workspace, changes)
+
+	if err != nil {
+		return err
+	}
+
+	if slices.Contains(usable, false) {
+		return refuseTemplate()
+	}
+
+	return nil
+}
+
+// usableTemplates tells for each change whether it may keep its pin. One without a pin always may.
+func usableTemplates(
+	ctx context.Context,
+	source database.Source,
+	workspace uuid.UUID,
+	changes []record,
+) ([]bool, error) {
 	const statement = `
-		SELECT count(*) FROM unnest($2::uuid[], $3::int[], $4::uuid[], $5::uuid[])
-			AS wanted (template, version, scope, environment)
+		SELECT wanted.position FROM unnest($2::uuid[], $3::int[], $4::uuid[], $5::uuid[], $6::int[])
+			AS wanted (template, version, scope, environment, position)
 		JOIN templates t ON t.workspace_id = $1 AND t.id = wanted.template
 		JOIN template_versions v ON v.template_id = t.id AND v.version = wanted.version
 		JOIN scopes s ON s.workspace_id = $1 AND s.id = wanted.scope
@@ -54,9 +75,13 @@ func checkTemplates(ctx context.Context, source database.Source, workspace uuid.
 
 	var templates, scopes []uuid.UUID
 	var environments []*uuid.UUID
-	var versions []int
+	var versions, positions []int
 
-	for _, change := range changes {
+	usable := make([]bool, len(changes))
+
+	for index, change := range changes {
+		usable[index] = true
+
 		if change.kind != generated.EntryKindWorkload || change.deleted {
 			continue
 		}
@@ -64,42 +89,43 @@ func checkTemplates(ctx context.Context, source database.Source, workspace uuid.
 		reference, err := resolve.ReadTemplate(change.workload)
 
 		if err != nil {
-			return fault.Unprocessable(resolve.CodeWorkload, "Invalid workload: "+err.Error()+".")
+			return nil, fault.Unprocessable(resolve.CodeWorkload, "Invalid workload: "+err.Error()+".")
 		}
 
 		if reference == nil {
 			continue
 		}
 
+		usable[index] = false
+
 		id, err := uuid.Parse(reference.ID)
 
 		if err != nil {
-			return refuseTemplate()
+			continue
 		}
 
 		templates = append(templates, id)
 		versions = append(versions, reference.Version)
 		scopes = append(scopes, change.scope)
 		environments = append(environments, change.environment)
+		positions = append(positions, index)
 	}
 
 	if len(templates) == 0 {
-		return nil
+		return usable, nil
 	}
 
-	var usable int
-
-	err := source.QueryRow(ctx, statement, workspace, templates, versions, scopes, environments).Scan(&usable)
+	rows, err := source.Query(ctx, statement, workspace, templates, versions, scopes, environments, positions)
 
 	if err != nil {
-		return fmt.Errorf("read pinned templates: %w", err)
+		return nil, fmt.Errorf("read pinned templates: %w", err)
 	}
 
-	if usable != len(templates) {
-		return refuseTemplate()
+	if err := markUsable(rows, usable); err != nil {
+		return nil, fmt.Errorf("read pinned templates: %w", err)
 	}
 
-	return nil
+	return usable, nil
 }
 
 // loadTemplates reads every template version that an entry of the snapshot pins. The resolver reports a pin that is

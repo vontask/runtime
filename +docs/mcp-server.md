@@ -42,6 +42,7 @@ its own.
 | `read_live_changes` | No | Live changes that Loop recorded, or one of them with its difference |
 | `search_audit`, `verify_audit` | No | Workspace audit history and its integrity |
 | `create_draft` | Adds | Start a draft |
+| `revert_revision` | Adds | Start a draft that returns to a revision or undoes one, with what was left out |
 | `edit_draft` | Destructive | Set, delete, or remove a change, including a reference to an uploaded asset, or discard the draft |
 | `publish_draft` | Destructive | Publish a draft, where no policy requires a proposal |
 | `submit_proposal` | Adds | Submit a draft for review |

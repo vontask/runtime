@@ -115,7 +115,11 @@ func (handler *Handler) CreateDraft(w http.ResponseWriter, r *http.Request, work
 	err := database.Transact(ctx, handler.pool, func(tx pgx.Tx) (err error) {
 		draft, err = startDraft(ctx, tx, workspace, body.Title)
 
-		return err
+		if err != nil {
+			return err
+		}
+
+		return recordDraft(ctx, tx, workspace, draft.ID, "draft.created", nil)
 	})
 
 	if err != nil {
@@ -127,6 +131,7 @@ func (handler *Handler) CreateDraft(w http.ResponseWriter, r *http.Request, work
 	httpapi.Respond(w, r, http.StatusCreated, draft)
 }
 
+// startDraft creates an empty draft. The caller records it with recordDraft.
 func startDraft(ctx context.Context, tx pgx.Tx, workspace uuid.UUID, title string) (generated.Draft, error) {
 	const statement = `
 		INSERT INTO drafts AS d (id, workspace_id, title, base_revision, author_kind, author_id, author_name)
@@ -160,7 +165,7 @@ func startDraft(ctx context.Context, tx pgx.Tx, workspace uuid.UUID, title strin
 		return generated.Draft{}, fmt.Errorf("create draft: %w", err)
 	}
 
-	return draft, recordDraft(ctx, tx, workspace, id, "draft.created")
+	return draft, nil
 }
 
 func (handler *Handler) GetDraft(
@@ -215,7 +220,7 @@ func (handler *Handler) DiscardDraft(
 			return fmt.Errorf("discard draft: %w", err)
 		}
 
-		return recordDraft(ctx, tx, workspace, id, "draft.discarded")
+		return recordDraft(ctx, tx, workspace, id, "draft.discarded", nil)
 	})
 
 	if err != nil {
@@ -289,10 +294,6 @@ func editDraft(
 	id uuid.UUID,
 	apply func() (record, error),
 ) error {
-	const contribute = `
-		INSERT INTO draft_contributors (workspace_id, draft_id, kind, principal_id, name)
-		VALUES ($1, $2, $3, $4, $5) ON CONFLICT DO NOTHING`
-
 	const touch = "UPDATE drafts SET updated_at = clock_timestamp() WHERE id = $1"
 
 	draft, err := lockDraft(ctx, tx, workspace, id)
@@ -318,10 +319,8 @@ func editDraft(
 		return err
 	}
 
-	editor := access.Current(ctx)
-
-	if _, err := tx.Exec(ctx, contribute, workspace, id, editor.Kind, editor.ID, editor.Name); err != nil {
-		return fmt.Errorf("record contributor: %w", err)
+	if err := creditEditor(ctx, tx, workspace, id); err != nil {
+		return err
 	}
 
 	if _, err := tx.Exec(ctx, touch, id); err != nil {
@@ -337,6 +336,21 @@ func editDraft(
 		Environment: change.environment,
 		Details:     map[string]any{"changeId": *change.change, "kind": change.kind, "path": change.path},
 	})
+}
+
+// creditEditor keeps the caller as a contributor to the draft.
+func creditEditor(ctx context.Context, tx pgx.Tx, workspace uuid.UUID, id uuid.UUID) error {
+	const statement = `
+		INSERT INTO draft_contributors (workspace_id, draft_id, kind, principal_id, name)
+		VALUES ($1, $2, $3, $4, $5) ON CONFLICT DO NOTHING`
+
+	editor := access.Current(ctx)
+
+	if _, err := tx.Exec(ctx, statement, workspace, id, editor.Kind, editor.ID, editor.Name); err != nil {
+		return fmt.Errorf("record contributor: %w", err)
+	}
+
+	return nil
 }
 
 func ownsDraft(ctx context.Context, draft generated.Draft) bool {
@@ -383,7 +397,14 @@ func requireChanges(
 }
 
 // recordDraft limits the record and its event to readers of the root, because a draft's content is not public.
-func recordDraft(ctx context.Context, tx pgx.Tx, workspace uuid.UUID, id uuid.UUID, action string) error {
+func recordDraft(
+	ctx context.Context,
+	tx pgx.Tx,
+	workspace uuid.UUID,
+	id uuid.UUID,
+	action string,
+	details map[string]any,
+) error {
 	var root uuid.UUID
 
 	err := tx.QueryRow(ctx, "SELECT root_scope_id FROM workspaces WHERE id = $1", workspace).Scan(&root)
@@ -398,6 +419,7 @@ func recordDraft(ctx context.Context, tx pgx.Tx, workspace uuid.UUID, id uuid.UU
 		Kind:      "draft",
 		Resource:  id,
 		Scope:     root,
+		Details:   details,
 	})
 }
 

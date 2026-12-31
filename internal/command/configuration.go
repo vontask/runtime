@@ -191,7 +191,80 @@ func (cli *console) revisions() *cobra.Command {
 			}, nil
 		})
 
-	return group("revision", "Read published revisions.", list, get, written)
+	return group("revision", "Read published revisions, and return to one.", list, get, written, cli.revert(parse))
+}
+
+func (cli *console) revert(parse func(string) (int64, error)) *cobra.Command {
+	var undo bool
+	var scope, env, title string
+
+	cmd := leaf("revert <number>", "Draft the return to a revision, or undo one with --undo.", 1,
+		func(ctx context.Context, arguments []string) error {
+			value, err := parse(arguments[0])
+
+			if err != nil {
+				return err
+			}
+
+			api, space, err := cli.scoped(ctx)
+
+			if err != nil {
+				return err
+			}
+
+			body := client.RevertRequest{Mode: client.RevertModeRestore}
+
+			if undo {
+				body.Mode = client.RevertModeUndo
+			}
+
+			if title != "" {
+				body.Title = &title
+			}
+
+			if scope != "" {
+				found, err := cli.scope(ctx, space, scope)
+
+				if err != nil {
+					return err
+				}
+
+				body.ScopeID = &found
+			}
+
+			if env != "" {
+				found, err := cli.environment(ctx, space, env)
+
+				if err != nil {
+					return err
+				}
+
+				body.EnvironmentID = &found
+			}
+
+			result, err := fetch[client.RevertResult](api.RevertRevision(ctx, space, value, body))
+
+			if err != nil {
+				return err
+			}
+
+			for _, skipped := range result.value.Skipped {
+				line := fmt.Sprintf("Left out: %s on %s: %s", skipped.Path, skipped.ScopeID, skipped.Message)
+
+				fmt.Fprintln(cli.streams.Errors, printable(line))
+			}
+
+			return show(cli, reverts, result)
+		})
+
+	flags := cmd.Flags()
+
+	flags.BoolVar(&undo, "undo", false, "take back what this revision wrote, instead of returning to it")
+	flags.StringVar(&scope, "scope", "", "only entries held at this scope or beneath it")
+	flags.StringVar(&env, "env", "", "only entries limited to this environment")
+	flags.StringVar(&title, "title", "", "title of the draft")
+
+	return cmd
 }
 
 // selector holds the flags that choose which effective configuration to resolve.

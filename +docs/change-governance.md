@@ -195,14 +195,15 @@ An `administration` policy covers these changes at its scope, beneath it, and ab
 - handing external backups over to Runtime's retention;
 - enabling, disabling, or deleting an audit destination;
 - enabling, disabling, or deleting a webhook, and changing the events that an enabled one gets;
-- moving a scope.
+- moving, archiving, restoring, or deleting a scope.
 
-Without such a policy they are made directly, except that a scope move always takes every policy of any kind above the
-scope, beneath it, and at its destination. A move could otherwise leave a requirement behind.
+Without such a policy they are made directly, except that these changes of a scope always take every policy of any kind
+above it, beneath it, and at the destination of a move. Any of them could otherwise leave a requirement behind.
 
 A move also publishes a revision, so its approvals cover an impact as those of a draft do: what each application beneath
 the scope would receive in each environment. A publication that alters this outcome invalidates them, and a violation
-that appears in the meantime blocks the proposal.
+that appears in the meantime blocks the proposal. The approvals of a restoration cover the same impact. Those of an
+archive or a deletion cover the scopes beneath it, so another application that is added there invalidates them.
 
 Renames, new members without grants, tokens, and archiving an environment are not covered. Neither are secret values and
 the access to image registries, which decide how an approved release is fetched and not what it contains. A new token has no permission

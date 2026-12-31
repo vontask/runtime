@@ -44,6 +44,9 @@ type scope struct {
 	slug string
 
 	lineage []uuid.UUID
+
+	// archive is the scope whose archiving covers this one, or zero while it is in use.
+	archive uuid.UUID
 }
 
 // hierarchy holds the scopes of one revision by ID.
@@ -99,8 +102,8 @@ type resolution struct {
 	violations []resolve.Violation
 }
 
-// loadTree reads the hierarchy as it was at a revision. Slugs and kinds are always the present ones: a slug only labels
-// provenance and messages, and a kind never changes. A scope created later appears where it was created, which has no
+// loadTree reads the hierarchy as it was at a revision. Slugs, kinds, and archiving are always the present ones: a slug
+// only labels provenance and messages, a kind never changes, and archiving decides only what must resolve now. A scope created later appears where it was created, which has no
 // effect on what the revision resolves to for any other scope.
 func loadTree(
 	ctx context.Context,
@@ -112,7 +115,7 @@ func loadTree(
 	// The stored lineages are those of the latest revision. Checking for later moves in the same statement keeps both
 	// parts consistent while another transaction moves something.
 	const present = `
-		SELECT id, kind, slug, lineage FROM scopes
+		SELECT id, kind, slug, lineage, coalesce(archive_id, '00000000-0000-0000-0000-000000000000') FROM scopes
 		WHERE workspace_id = $1 AND (lineage && $3 OR id IN (
 			SELECT unnest(seed.lineage) FROM scopes seed WHERE seed.workspace_id = $1 AND seed.id = ANY ($3 || $4)
 		)) AND NOT EXISTS (SELECT 1 FROM scope_moves WHERE workspace_id = $1 AND revision > $2)`
@@ -122,14 +125,15 @@ func loadTree(
 			SELECT DISTINCT ON (scope_id) scope_id, former_id FROM scope_moves
 			WHERE workspace_id = $1 AND revision > $2 ORDER BY scope_id, revision
 		), homes AS MATERIALIZED (
-			SELECT s.id, s.kind, s.slug, coalesce(f.former_id, s.parent_id) AS parent_id
+			SELECT s.id, s.kind, s.slug, coalesce(f.former_id, s.parent_id) AS parent_id,
+				coalesce(s.archive_id, '00000000-0000-0000-0000-000000000000') AS archive_id
 			FROM scopes s LEFT JOIN former f ON f.scope_id = s.id WHERE s.workspace_id = $1
 		), tree AS (
-			SELECT id, kind, slug, ARRAY[id] AS lineage FROM homes WHERE parent_id IS NULL
+			SELECT id, kind, slug, ARRAY[id] AS lineage, archive_id FROM homes WHERE parent_id IS NULL
 			UNION ALL
-			SELECT h.id, h.kind, h.slug, t.lineage || h.id FROM tree t JOIN homes h ON h.parent_id = t.id
+			SELECT h.id, h.kind, h.slug, t.lineage || h.id, h.archive_id FROM tree t JOIN homes h ON h.parent_id = t.id
 		)
-		SELECT id, kind, slug, lineage FROM tree
+		SELECT id, kind, slug, lineage, archive_id FROM tree
 		WHERE lineage && $3 OR id IN (SELECT unnest(seed.lineage) FROM tree seed WHERE seed.id = ANY ($3 || $4))`
 
 	// A nil list would be sent as null, which matches nothing.
@@ -158,7 +162,7 @@ func queryTree(ctx context.Context, source database.Source, statement string, ar
 
 	tree := hierarchy{}
 
-	_, err = pgx.ForEachRow(rows, []any{&id, &item.kind, &item.slug, &item.lineage}, func() error {
+	_, err = pgx.ForEachRow(rows, []any{&id, &item.kind, &item.slug, &item.lineage, &item.archive}, func() error {
 		item.lineage = slices.Clone(item.lineage)
 		tree[id] = item
 
@@ -295,10 +299,10 @@ func (tree hierarchy) layerKeys(target target) []layerKey {
 	return keys
 }
 
-// sameLineages reports whether two hierarchies hold the same scopes in the same places.
+// sameLineages reports whether two hierarchies hold the same scopes in the same places, archived alike.
 func (tree hierarchy) sameLineages(other hierarchy) bool {
 	return maps.EqualFunc(tree, other, func(left scope, right scope) bool {
-		return slices.Equal(left.lineage, right.lineage)
+		return left.archive == right.archive && slices.Equal(left.lineage, right.lineage)
 	})
 }
 

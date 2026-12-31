@@ -210,6 +210,9 @@ func admitDraft(
 		SELECT EXISTS (
 			SELECT 1 FROM draft_changes c JOIN environments e ON e.id = c.environment_id
 			WHERE c.draft_id = $1 AND NOT c.deleted AND e.archived_at IS NOT NULL
+		), EXISTS (
+			SELECT 1 FROM draft_changes c JOIN scopes s ON s.id = c.scope_id
+			WHERE c.draft_id = $1 AND s.archived_at IS NOT NULL
 		)`
 
 	workspace := request.Workspace
@@ -250,10 +253,14 @@ func admitDraft(
 		return err
 	}
 
-	var archived bool
+	var archived, frozen bool
 
-	if err := source.QueryRow(ctx, statement, draft.ID).Scan(&archived); err != nil {
-		return fmt.Errorf("read environments: %w", err)
+	if err := source.QueryRow(ctx, statement, draft.ID).Scan(&archived, &frozen); err != nil {
+		return fmt.Errorf("read places of draft: %w", err)
+	}
+
+	if frozen {
+		return access.RefuseScope("This draft changes an archived application or group.")
 	}
 
 	if archived {

@@ -80,6 +80,8 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
                 return detail === "diff" ? data.diff : {...data.preview, violations: [], conflicts: []};
             case "contents":
                 return contents(data.scopes, id ?? "");
+            case "archive":
+                return {groups: 0, applications: 1, instances: 2, violations: []};
             case "groups":
             case "members":
                 return {items: [], incomplete: false};

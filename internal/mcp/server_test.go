@@ -38,8 +38,8 @@ var (
 		"read_console", "read_file", "read_live_changes", "read_policies", "search_audit", "verify_audit",
 	}
 	changing = []string{
-		"control", "create_draft", "decide", "decide_live_changes", "deploy", "edit_draft", "publish_draft", "publish_proposal", "rollback",
-		"submit_proposal",
+		"control", "create_draft", "decide", "decide_live_changes", "deploy", "edit_draft", "publish_draft",
+		"publish_proposal", "revert_revision", "rollback", "submit_proposal",
 	}
 )
 
@@ -336,6 +336,10 @@ func TestToolsWorkThroughARealSession(t *testing.T) {
 	}
 
 	admin.call("publish_draft", object{"draft": draft})
+
+	undone := admin.call("revert_revision", object{"revision": 1, "mode": "undo", "scope": "app"})
+
+	admin.call("edit_draft", object{"draft": field(undone, "record", "draft", "id"), "action": "discard"})
 
 	effective := admin.call("read_configuration", object{"application": "app", "environment": "live"})
 

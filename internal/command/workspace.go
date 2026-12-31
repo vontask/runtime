@@ -29,11 +29,22 @@ var environments = view[client.Environment]{
 }
 
 var scopes = view[client.Scope]{
-	titles: []string{"PATH", "KIND", "NAME", "ID"},
+	titles: []string{"PATH", "KIND", "NAME", "STATE", "ID"},
 	row: func(item client.Scope) []string {
-		return []string{first(item.Path, "."), string(item.Kind), item.Name, item.ID.String()}
+		return []string{first(item.Path, "."), string(item.Kind), item.Name, standing(item), item.ID.String()}
 	},
 	name: func(item client.Scope) string { return first(item.Path, ".") },
+}
+
+func standing(item client.Scope) string {
+	switch {
+	case item.DeletedAt != nil:
+		return "deleted"
+	case item.ArchivedAt != nil:
+		return "archived"
+	default:
+		return "active"
+	}
 }
 
 func (cli *console) workspaces() *cobra.Command {
@@ -186,7 +197,7 @@ func (cli *console) environments() *cobra.Command {
 }
 
 func (cli *console) scopeListing(kind client.ScopeKind) *cobra.Command {
-	var tree bool
+	var tree, archived, deleted bool
 	var limit int
 
 	cmd := &cobra.Command{
@@ -206,7 +217,7 @@ func (cli *console) scopeListing(kind client.ScopeKind) *cobra.Command {
 				return err
 			}
 
-			items, err := cli.branches(ctx, space)
+			items, err := cli.branches(ctx, space, deleted)
 
 			if err != nil {
 				return err
@@ -215,7 +226,9 @@ func (cli *console) scopeListing(kind client.ScopeKind) *cobra.Command {
 			var result listing[client.Scope]
 
 			for _, item := range items {
-				if kind == "" || item.value.Kind == kind {
+				hidden := item.value.ArchivedAt != nil && !archived && !deleted
+
+				if !hidden && (kind == "" || item.value.Kind == kind) {
 					result.items = append(result.items, item)
 				}
 			}
@@ -238,7 +251,7 @@ func (cli *console) scopeListing(kind client.ScopeKind) *cobra.Command {
 
 					label := strings.Repeat("  ", depth) + first(item.Slug, ".")
 
-					return []string{label, string(item.Kind), item.Name, item.ID.String()}
+					return []string{label, string(item.Kind), item.Name, standing(item), item.ID.String()}
 				}
 			}
 
@@ -247,6 +260,8 @@ func (cli *console) scopeListing(kind client.ScopeKind) *cobra.Command {
 	}
 
 	cmd.Flags().IntVar(&limit, "limit", 0, "most items to print (default all)")
+	cmd.Flags().BoolVar(&archived, "archived", false, "include archived scopes")
+	cmd.Flags().BoolVar(&deleted, "deleted", false, "include archived and deleted scopes")
 
 	if kind == "" {
 		cmd.Flags().BoolVar(&tree, "tree", false, "indent scopes beneath their parents")
@@ -361,7 +376,8 @@ func (cli *console) scopes() *cobra.Command {
 	list, create := cli.scopeListing(""), cli.scopeCreation("")
 
 	return group("scope", "Manage the scope tree.", list, cli.scopeReading(), create, update, cli.scopeMove(),
-		cli.scopeGroups(), cli.movePreview(), cli.moveComparison())
+		cli.scopeGroups(), cli.movePreview(), cli.moveComparison(), cli.scopeArchival(), cli.scopeRestoration(),
+		cli.scopeDeletion())
 }
 
 func (cli *console) movePreview() *cobra.Command {
