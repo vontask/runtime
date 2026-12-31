@@ -15,7 +15,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/coder/websocket"
 	"github.com/google/uuid"
 
 	"github.com/vontask/runtime/internal/control/fault"
@@ -53,13 +52,7 @@ func (exchange *Exchange) forward(
 
 	defer cancel()
 
-	socket, response, err := websocket.Dial(limited, address+PathReplica, &websocket.DialOptions{
-		HTTPClient: exchange.client, HTTPHeader: http.Header{replicaHeader: {proof}},
-	})
-
-	if response != nil && response.Body != nil {
-		_ = response.Body.Close()
-	}
+	socket, err := channel.Dial(limited, address+PathReplica, exchange.client, http.Header{replicaHeader: {proof}})
 
 	if err != nil {
 		return nil, unreachable(fmt.Errorf("reach the server that holds the agent's channel: %w", err))
@@ -71,7 +64,7 @@ func (exchange *Exchange) forward(
 		return nil, stopping()
 	}
 
-	link := channel.New(socket, 1, nil)
+	link := channel.New(socket, 1, exchange.budget, nil)
 
 	go func() {
 		defer exchange.working.Done()
@@ -118,13 +111,13 @@ func (exchange *Exchange) ServeReplica(w http.ResponseWriter, r *http.Request) {
 
 	defer exchange.working.Done()
 
-	socket, err := websocket.Accept(w, r, nil)
+	socket, err := channel.Accept(w, r)
 
 	if err != nil {
 		return
 	}
 
-	link := channel.New(socket, 1, func(near *channel.Stream) {
+	link := channel.New(socket, 1, exchange.budget, func(near *channel.Stream) {
 		var session protocol.Session
 
 		if near.Opening(&session) != nil || session.AgentID != agent.String() {

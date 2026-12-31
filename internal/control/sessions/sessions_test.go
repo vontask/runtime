@@ -29,6 +29,7 @@ import (
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
 	"github.com/vontask/runtime/internal/control/sessions"
 	"github.com/vontask/runtime/internal/control/settings"
+	"github.com/vontask/runtime/internal/protocol/channel/channeltest"
 	"github.com/vontask/runtime/internal/resolve"
 )
 
@@ -59,14 +60,22 @@ type estate struct {
 	instance  string
 	directory string
 	token     string
+	route     channeltest.Route
 	stop      func()
 }
 
 func build(t *testing.T, options ...func(*settings.Settings)) *estate {
+	t.Helper()
+	return span(t, channeltest.Route{}, options...)
+}
+
+// span builds an estate whose agent reaches its server through a route.
+func span(t *testing.T, route channeltest.Route, options ...func(*settings.Settings)) *estate {
+	t.Helper()
 	if testing.Short() {
 		t.Skip("needs Docker")
 	}
-	e := &estate{T: t, near: controltest.Start(t, options...), directory: t.TempDir()}
+	e := &estate{T: t, near: controltest.Start(t, options...), directory: t.TempDir(), route: route}
 	e.far = controltest.Join(t, e.near)
 	t.Cleanup(e.remove)
 	e.root = e.far.Setup(t)
@@ -106,8 +115,12 @@ func (e *estate) join() {
 	if err != nil {
 		e.Fatal(err)
 	}
+	address := e.near.URL
+	if e.route != (channeltest.Route{}) {
+		address = "http://" + channeltest.Relay(e, strings.TrimPrefix(address, "http://"), e.route)
+	}
 	process, err := agent.New(agent.Settings{
-		Address: e.near.URL, Token: e.token, Directory: e.directory, Name: "agent", Substitute: resolve.Substitute,
+		Address: address, Token: e.token, Directory: e.directory, Name: "agent", Substitute: resolve.Substitute,
 		Providers: []agent.Provider{docker}, Logger: slog.New(slog.NewTextHandler(io.Discard, nil)),
 		Ports: agent.Range{First: 31000, Last: 31099}, Grace: 30 * time.Second,
 	})

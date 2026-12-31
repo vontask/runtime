@@ -12,7 +12,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/coder/websocket"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -28,6 +27,9 @@ const (
 
 	// agentLimit matches what an agent accepts.
 	agentLimit = 64
+
+	// storageLimit bounds the windows of all sessions of this server in bytes. It leaves room for 2,048 streams.
+	storageLimit = 512 << 20
 
 	refreshInterval = 5 * time.Second
 
@@ -46,6 +48,9 @@ type Exchange struct {
 	masters func() ([][]byte, error)
 
 	client *http.Client
+
+	// budget bounds what sessions store on this server.
+	budget *channel.Budget
 
 	logger *slog.Logger
 
@@ -83,7 +88,7 @@ func NewExchange(
 
 	return &Exchange{
 		pool: pool, address: address, masters: masters, client: &http.Client{Transport: transport}, logger: logger,
-		lines: map[uuid.UUID]*line{}, spent: map[string]time.Time{},
+		budget: channel.NewBudget(storageLimit), lines: map[uuid.UUID]*line{}, spent: map[string]time.Time{},
 	}
 }
 
@@ -204,7 +209,7 @@ func (exchange *Exchange) Hold(w http.ResponseWriter, r *http.Request, agent uui
 
 	defer exchange.working.Done()
 
-	socket, err := websocket.Accept(w, r, nil)
+	socket, err := channel.Accept(w, r)
 
 	if err != nil {
 		exchange.logger.DebugContext(r.Context(), "A session channel was not opened.", "agent", agent, "error", err)
@@ -212,7 +217,7 @@ func (exchange *Exchange) Hold(w http.ResponseWriter, r *http.Request, agent uui
 		return nil
 	}
 
-	line := &line{link: channel.New(socket, agentLimit, nil), connection: uuid.New()}
+	line := &line{link: channel.New(socket, agentLimit, exchange.budget, nil), connection: uuid.New()}
 
 	// The response has begun, so nothing after this can be reported to the agent. It connects again.
 	if _, err := exchange.pool.Exec(r.Context(), insert, agent, line.connection, exchange.address); err != nil {

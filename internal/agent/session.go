@@ -8,8 +8,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/coder/websocket"
-
 	"github.com/vontask/runtime/internal/agent/files"
 	"github.com/vontask/runtime/internal/protocol"
 	"github.com/vontask/runtime/internal/protocol/channel"
@@ -74,19 +72,14 @@ func (agent *Agent) converse(ctx context.Context) error {
 
 	defer cancel()
 
-	socket, response, err := websocket.Dial(limited, agent.client.address+protocol.PathSessions, &websocket.DialOptions{
-		HTTPClient: agent.client.http, HTTPHeader: header,
-	})
-
-	if response != nil && response.Body != nil {
-		_ = response.Body.Close()
-	}
+	socket, err := channel.Dial(limited, agent.client.address+protocol.PathSessions, agent.client.http, header)
 
 	if err != nil {
 		return err
 	}
 
-	link := channel.New(socket, sessions, func(stream *channel.Stream) { agent.serve(ctx, stream) })
+	budget := channel.NewBudget(channel.LinkLimit)
+	link := channel.New(socket, sessions, budget, func(stream *channel.Stream) { agent.serve(ctx, stream) })
 
 	return link.Run(ctx)
 }

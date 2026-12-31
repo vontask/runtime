@@ -34,8 +34,9 @@ while a session lasts, and within about half a second of an event in the workspa
 a sign-out, the revocation or expiry of a token, the loss of a grant or membership, or the instance's removal or move. A
 console stream lasts at most 12 hours, a transfer, archive, or deletion 6 hours, and any other request one minute.
 
-One person can have 16 sessions through each server. An agent serves 64 at once and 16 for each instance. Beyond any of
-these limits, a request fails with `session_limit`.
+One person can have 16 sessions through each server. An agent serves 64 at once and 16 for each instance. Each server
+also bounds the memory of all its sessions together, as `agent-protocol.md` describes. Beyond any of these limits, a
+request fails with `session_limit`.
 
 ## Console
 

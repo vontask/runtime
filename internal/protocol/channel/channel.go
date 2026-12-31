@@ -3,13 +3,16 @@
 package channel
 
 import (
+	"bytes"
 	"context"
 	"encoding/binary"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"math"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/coder/websocket"
@@ -19,15 +22,19 @@ const (
 	// FrameLimit bounds the payload of one frame, so that no stream holds up the others for long.
 	FrameLimit = 32 << 10
 
-	// Window is how much a sender may have in flight, and so how much one stream can make its receiver store.
-	Window = 256 << 10
-
 	// MessageLimit bounds one JSON message.
 	MessageLimit = 4 << 20
 
 	header = 5
 
+	// light is the largest frame in bytes that may overtake the content of transfers.
+	light = 4 << 10
+
 	heartbeat = 10 * time.Second
+
+	// allowance limits how much of a round trip may be time spent in queues. Transfers fill these themselves, so without
+	// a limit each larger window would call for the next. With none at all, other traffic would keep windows small.
+	allowance = 50 * time.Millisecond
 
 	// patience bounds a write to the socket and the wait for a heartbeat's answer.
 	patience = 15 * time.Second
@@ -78,13 +85,28 @@ type Link struct {
 
 	limit int
 
+	// share bounds the windows of this link, and budget those of all links that were given the same one.
+	share  *Budget
+	budget *Budget
+
+	// ceiling is how far a window may grow, which depends on what the peer understands.
+	ceiling int
+
+	// trip is the last round trip in nanoseconds, with at most the allowance for time spent in queues.
+	trip atomic.Int64
+
 	ctx    context.Context
 	cancel context.CancelCauseFunc
 
-	// writing is held for one frame at a time, so waiting senders take turns.
+	// writing is held for one frame at a time. Senders of large frames first take turns for heavy, so a small frame
+	// waits for one of them at most.
+	heavy   sync.Mutex
 	writing sync.Mutex
 
-	urgent chan []byte
+	// outgoing holds the frame that is being written.
+	outgoing []byte
+
+	refusals chan refusal
 
 	mutex    sync.Mutex
 	streams  map[uint32]*Stream
@@ -92,15 +114,29 @@ type Link struct {
 	handlers sync.WaitGroup
 }
 
-// New wraps a connected socket. Limit bounds the streams that may be open at once.
-func New(socket *websocket.Conn, limit int, accept func(stream *Stream)) *Link {
+// refusal answers a stream that was not accepted.
+type refusal struct {
+	id uint32
+
+	content []byte
+}
+
+// New wraps a socket from Accept or Dial. Limit bounds the streams that may be open at once, and the budget what they
+// may store together with those of other links.
+func New(socket *websocket.Conn, limit int, budget *Budget, accept func(stream *Stream)) *Link {
 	ctx, cancel := context.WithCancelCause(context.Background())
 
 	socket.SetReadLimit(FrameLimit + header)
 
+	ceiling := Window
+
+	if socket.Subprotocol() == Subprotocol {
+		ceiling = StreamLimit
+	}
+
 	return &Link{
-		socket: socket, accept: accept, limit: limit, ctx: ctx, cancel: cancel,
-		urgent: make(chan []byte, backlog), streams: make(map[uint32]*Stream),
+		socket: socket, accept: accept, limit: limit, share: NewBudget(LinkLimit), budget: budget, ceiling: ceiling,
+		ctx: ctx, cancel: cancel, refusals: make(chan refusal, backlog), streams: make(map[uint32]*Stream),
 	}
 }
 
@@ -172,6 +208,12 @@ func (link *Link) Open(ctx context.Context, opening any) (*Stream, error) {
 		return nil, &Fault{Code: CodeLimit, Message: "The agent has too many open sessions."}
 	}
 
+	if !link.reserve() {
+		link.mutex.Unlock()
+
+		return nil, &Fault{Code: CodeLimit, Message: "Too many sessions are open."}
+	}
+
 	link.last++
 
 	stream := newStream(link, link.last, content)
@@ -192,14 +234,25 @@ func (link *Link) Open(ctx context.Context, opening any) (*Stream, error) {
 }
 
 func (link *Link) receive() error {
+	// The library needs a message to be read to its end, which takes one byte more than the largest one has.
+	buffer := make([]byte, header+FrameLimit+1)
+
 	for {
-		kind, content, err := link.socket.Read(link.ctx)
+		kind, reader, err := link.socket.Reader(link.ctx)
 
 		if err != nil {
 			return err
 		}
 
-		if kind != websocket.MessageBinary || len(content) < header {
+		count, err := io.ReadFull(reader, buffer)
+
+		if err != nil && !errors.Is(err, io.EOF) && !errors.Is(err, io.ErrUnexpectedEOF) {
+			return err
+		}
+
+		content := buffer[:count]
+
+		if kind != websocket.MessageBinary || count < header || count > header+FrameLimit {
 			return ErrViolation
 		}
 
@@ -209,6 +262,7 @@ func (link *Link) receive() error {
 	}
 }
 
+// dispatch must copy whatever it keeps of the payload.
 func (link *Link) dispatch(kind byte, id uint32, payload []byte) error {
 	if kind == frameOpen {
 		return link.admit(id, payload)
@@ -261,11 +315,11 @@ func (link *Link) admit(id uint32, payload []byte) error {
 		return ErrViolation
 	}
 
-	if link.accept == nil || len(link.streams) >= link.limit {
+	if link.accept == nil || len(link.streams) >= link.limit || !link.reserve() {
 		return link.queue(id, Fault{Code: CodeLimit, Message: "The agent has too many open sessions."})
 	}
 
-	stream := newStream(link, id, payload)
+	stream := newStream(link, id, bytes.Clone(payload))
 
 	link.streams[id] = stream
 
@@ -287,7 +341,7 @@ func (link *Link) queue(id uint32, fault Fault) error {
 	}
 
 	select {
-	case link.urgent <- frame(frameEnd, id, content):
+	case link.refusals <- refusal{id: id, content: content}:
 		return nil
 	default:
 		return fmt.Errorf("%w: too many refused streams", ErrViolation)
@@ -299,25 +353,22 @@ func (link *Link) relay() {
 		select {
 		case <-link.ctx.Done():
 			return
-		case content := <-link.urgent:
-			_ = link.transmit(content)
+		case refusal := <-link.refusals:
+			_ = link.send(frameEnd, refusal.id, refusal.content)
 		}
 	}
 }
 
+// beat shows that the peer is there and measures the round trip, for the first time before most content is sent.
 func (link *Link) beat() {
+	shortest := time.Duration(math.MaxInt64) - allowance
 	ticker := time.NewTicker(heartbeat)
 
 	defer ticker.Stop()
 
 	for {
-		select {
-		case <-link.ctx.Done():
-			return
-		case <-ticker.C:
-		}
-
 		limited, cancel := context.WithTimeout(link.ctx, patience)
+		began := time.Now()
 		err := link.socket.Ping(limited)
 
 		cancel()
@@ -326,6 +377,18 @@ func (link *Link) beat() {
 			link.cancel(errors.Join(ErrClosed, err))
 
 			return
+		}
+
+		trip := time.Since(began)
+
+		shortest = min(shortest, trip)
+
+		link.trip.Store(int64(max(1, min(trip, shortest+allowance))))
+
+		select {
+		case <-link.ctx.Done():
+			return
+		case <-ticker.C:
 		}
 	}
 }
@@ -339,10 +402,12 @@ func (link *Link) forget(id uint32) {
 }
 
 func (link *Link) send(kind byte, id uint32, payload []byte) error {
-	return link.transmit(frame(kind, id, payload))
-}
+	if len(payload) > light {
+		link.heavy.Lock()
 
-func (link *Link) transmit(content []byte) error {
+		defer link.heavy.Unlock()
+	}
+
 	link.writing.Lock()
 
 	defer link.writing.Unlock()
@@ -357,23 +422,17 @@ func (link *Link) transmit(content []byte) error {
 
 	defer cancel()
 
-	if err := link.socket.Write(limited, websocket.MessageBinary, content); err != nil {
+	link.outgoing = append(link.outgoing[:0], kind)
+	link.outgoing = binary.BigEndian.AppendUint32(link.outgoing, id)
+	link.outgoing = append(link.outgoing, payload...)
+
+	if err := link.socket.Write(limited, websocket.MessageBinary, link.outgoing); err != nil {
 		link.cancel(errors.Join(ErrClosed, err))
 
 		return ErrClosed
 	}
 
 	return nil
-}
-
-func frame(kind byte, id uint32, payload []byte) []byte {
-	content := make([]byte, header, header+len(payload))
-
-	content[0] = kind
-
-	binary.BigEndian.PutUint32(content[1:], id)
-
-	return append(content, payload...)
 }
 
 // WriteMessage sends one JSON message, which ReadMessage returns whole.

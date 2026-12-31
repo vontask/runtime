@@ -13,16 +13,24 @@ import (
 	"testing/synctest"
 
 	"github.com/coder/websocket"
+
+	"github.com/vontask/runtime/internal/protocol/channel/channeltest"
 )
 
 // connect joins two links over a real socket. The second one accepts streams.
 func connect(t *testing.T, limit int, accept func(*Stream)) (*Link, *Link) {
 	t.Helper()
+	return bridge(t, channeltest.Route{}, limit, accept)
+}
+
+// bridge joins two links over a route. The one that accepts streams dialled, as an agent does.
+func bridge(t testing.TB, route channeltest.Route, limit int, accept func(*Stream)) (*Link, *Link) {
+	t.Helper()
 
 	accepted := make(chan *websocket.Conn, 1)
 	finish := make(chan struct{})
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		socket, err := websocket.Accept(w, r, nil)
+		socket, err := Accept(w, r)
 		if err != nil {
 			t.Error(err)
 			return
@@ -30,12 +38,15 @@ func connect(t *testing.T, limit int, accept func(*Stream)) (*Link, *Link) {
 		accepted <- socket
 		<-finish
 	}))
-	//nolint:bodyclose // The library owns the body of an upgraded connection.
-	socket, _, err := websocket.Dial(t.Context(), server.URL, nil)
+	address := server.URL
+	if route != (channeltest.Route{}) {
+		address = "http://" + channeltest.Relay(t, server.Listener.Addr().String(), route)
+	}
+	socket, err := Dial(t.Context(), address, http.DefaultClient, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	opener, acceptor := New(<-accepted, 100, nil), New(socket, limit, accept)
+	opener, acceptor := New(<-accepted, 100, NewBudget(1<<30), nil), New(socket, limit, NewBudget(1<<30), accept)
 	var running sync.WaitGroup
 	running.Go(func() { _ = opener.Run(context.Background()) })
 	running.Go(func() { _ = acceptor.Run(context.Background()) })
@@ -47,6 +58,11 @@ func connect(t *testing.T, limit int, accept func(*Stream)) (*Link, *Link) {
 		server.Close()
 	})
 	return opener, acceptor
+}
+
+// loose is a link without a socket, for tests that call a stream directly.
+func loose(ctx context.Context) *Link {
+	return &Link{ctx: ctx, streams: map[uint32]*Stream{}, ceiling: Window, share: NewBudget(LinkLimit), budget: NewBudget(1 << 30)}
 }
 
 func TestStreamsCarryContentBothWays(t *testing.T) {
@@ -218,7 +234,7 @@ func TestEndedStreamWakesItsSender(t *testing.T) {
 
 		defer cancel(nil)
 
-		stream := newStream(&Link{ctx: ctx, cancel: cancel, streams: map[uint32]*Stream{}}, 1, nil)
+		stream := newStream(loose(ctx), 1, nil)
 
 		stream.credit = 0
 
@@ -250,7 +266,7 @@ func TestEndedStreamWakesItsSender(t *testing.T) {
 }
 
 func TestPeerThatIgnoresCreditEndsTheLink(t *testing.T) {
-	stream := newStream(&Link{ctx: context.Background()}, 1, nil)
+	stream := newStream(loose(t.Context()), 1, nil)
 	var err error
 	for count := 0; count <= Window/FrameLimit && err == nil; count++ {
 		err = stream.take(make([]byte, FrameLimit))

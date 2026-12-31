@@ -13,7 +13,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/coder/websocket"
 	"github.com/google/uuid"
 
 	"github.com/vontask/runtime/internal/agent/console"
@@ -91,12 +90,12 @@ func newHost(t *testing.T) *host {
 		if release.HashContent([]byte(strings.TrimPrefix(request.Header.Get("Authorization"), "Bearer "))) != r.plane.owner {
 			t.Error("the channel was opened without the agent's credential")
 		}
-		socket, err := websocket.Accept(w, request, nil)
+		socket, err := channel.Accept(w, request)
 		if err != nil {
 			t.Error(err)
 			return
 		}
-		link := channel.New(socket, 1000, nil)
+		link := channel.New(socket, 1000, channel.NewBudget(1<<30), nil)
 		h.mutex.Lock()
 		h.link = link
 		h.mutex.Unlock()

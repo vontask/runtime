@@ -1,6 +1,7 @@
 package channel
 
 import (
+	"bytes"
 	"context"
 	"encoding/binary"
 	"encoding/json"
@@ -33,6 +34,8 @@ type Stream struct {
 	owed   int
 	credit int
 
+	window window
+
 	failure error
 
 	// concluded is true when the peer has sent everything, and finished when this end has.
@@ -50,6 +53,7 @@ func newStream(link *Link, id uint32, opening []byte) *Stream {
 
 	return &Stream{
 		id: id, link: link, opening: opening, ctx: ctx, cancel: cancel, credit: Window,
+		window:  window{size: Window, began: time.Now()},
 		release: func() bool { return true },
 		arrived: make(chan struct{}, 1), allowed: make(chan struct{}, 1),
 	}
@@ -115,6 +119,8 @@ func (stream *Stream) drain(target []byte) (int, int, error) {
 			return 0, 0, io.EOF
 		}
 
+		stream.window.waited = true
+
 		return 0, 0, nil
 	}
 
@@ -129,11 +135,15 @@ func (stream *Stream) drain(target []byte) (int, int, error) {
 
 	stream.stored -= count
 	stream.owed += count
+	stream.window.read += count
 
 	owed := 0
 
-	// Returning credit in larger steps keeps small reads from doubling the number of frames.
-	if stream.owed >= Window/2 && !stream.concluded {
+	// Returning credit in larger steps keeps small reads from doubling the number of frames. The steps stay the same
+	// when the window grows, so that a sender hears from a slow reader before it gives up.
+	if stream.owed >= Window/2 && !stream.concluded && !stream.closed {
+		stream.adapt()
+
 		owed, stream.owed = stream.owed, 0
 	}
 
@@ -235,6 +245,9 @@ func (stream *Stream) End(code string, message string) {
 
 	stream.closed = true
 
+	// The window does not change any more, so it is given back once.
+	stream.link.release(stream.window.size)
+
 	settled := stream.failure != nil || (stream.finished && stream.concluded)
 	release := stream.release
 
@@ -269,7 +282,7 @@ func (stream *Stream) take(payload []byte) error {
 		return nil
 	}
 
-	if stream.concluded || stream.stored+stream.owed+len(payload) > Window {
+	if stream.concluded || stream.stored+stream.owed+len(payload) > stream.window.size {
 		return ErrViolation
 	}
 
@@ -282,14 +295,14 @@ func (stream *Stream) take(payload []byte) error {
 	return nil
 }
 
-// store joins small payloads, whose bookkeeping would otherwise outweigh them.
+// store copies a payload. It joins small ones, whose bookkeeping would otherwise outweigh them.
 func (stream *Stream) store(payload []byte) {
 	last := len(stream.chunks) - 1
 
 	if last >= 0 && len(stream.chunks[last])+len(payload) <= FrameLimit/8 {
 		stream.chunks[last] = append(stream.chunks[last], payload...)
 	} else {
-		stream.chunks = append(stream.chunks, payload)
+		stream.chunks = append(stream.chunks, bytes.Clone(payload))
 	}
 
 	stream.stored += len(payload)
@@ -300,7 +313,7 @@ func (stream *Stream) allow(count int) error {
 
 	defer stream.mutex.Unlock()
 
-	if count < 0 || stream.credit+count > Window {
+	if count < 0 || count > stream.link.ceiling-stream.credit {
 		return ErrViolation
 	}
 

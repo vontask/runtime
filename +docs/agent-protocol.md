@@ -339,8 +339,30 @@ and the messages are in `internal/protocol/session.go`.
 
 **Multiplexing.** The channel carries many sessions as numbered streams. The server opens streams and the agent accepts
 or refuses each one. Frames hold at most 32 KiB, and each stream has its own credit in both directions, so a stalled
-file transfer cannot hold up a console. A stream buffers at most the credit it has given, 256 KiB. Senders take turns
-between streams.
+file transfer cannot hold up a console. Senders of large frames take turns. A frame of up to 4 KiB, such as a command, a
+line of output, or credit, waits for at most one of them.
+
+**Windows.** A receiver stores at most the credit it has given, which is the stream's window. Every window starts at
+256 KiB. The receiver enlarges it, at most twofold at a time, while the reader waits for content and a whole window
+arrives in less than about two round trips. It aims for twice what arrives within one round trip. More would not be
+faster and would only fill queues that consoles share. A window that is several times larger than that shrinks again.
+
+- **Bounds.** A window grows to at most 16 MiB. The windows of one channel hold at most 64 MiB together at each end, and
+  those of all sessions on one server 512 MiB. Growth may use half of each total, and each step at most half of what is
+  left of that. The remainder is for new streams, which fail with `session_limit` when even 256 KiB is not available. A
+  peer that sends more than its credit, or gives credit for more than 16 MiB, loses the channel.
+- **Round trips.** They are measured with heartbeats, beginning with one when the channel opens. The latest measurement
+  counts, but as at most 50 ms more than the shortest. Without this limit, the queues that transfers fill themselves
+  would keep enlarging the windows.
+- **Agreement.** Windows grow only if both ends offer the WebSocket subprotocol `vontask.sessions.v2`. Otherwise they
+  stay at 256 KiB, which is all that an older peer accepts. The change therefore needs no new protocol version. A
+  proxy that removes the subprotocol costs throughput and nothing else.
+
+**One TCP connection.** All sessions of an agent share it, so some limits remain. A lost packet delays every stream
+until it has been sent again. The congestion window and the socket buffers of both systems bound the total throughput,
+often below what the windows allow on long routes. Queues in the network delay consoles too. On Linux, each end leaves
+at most about 128 KiB of unsent content to the kernel, so that small frames can overtake the rest. Other systems, and
+proxies in between, may queue more.
 
 **Heartbeats.** Each side pings every 10 seconds and closes the channel when no answer arrives within 15. The agent then
 opens another one after a delay that grows while attempts fail. An agent has one channel: a new one replaces the old.
@@ -357,7 +379,8 @@ same ID.
 
 **Limits.** Sessions are limited for each person, instance, and agent, and refused beyond that with `session_limit`. The
 agent records console output on disk and sends it from there, so a slow reader delays nobody and needs no memory. File
-data waits for credit, and a stream that makes no progress for 30 seconds is closed.
+data waits for credit, and a stream that makes no progress for 30 seconds is closed. Credit is returned for every
+128 KiB that is read, whatever the size of the window, so a slow reader is not mistaken for a stalled one.
 
 **Independence.** Losing the channel ends its sessions and nothing else. It does not count as lost contact, and never
 touches leases, operations, evidence, or applications. Sessions hold no lock on the instance. The step that puts a file
@@ -367,5 +390,6 @@ position when it is opened again. Whatever has to survive a lost connection, suc
 requests of its own instead of the channel.
 
 **Several servers.** The server that holds an agent's channel records so in the database and confirms it every 5
-seconds. Another server that receives a session for that agent forwards it there. A record that has not been confirmed
-for 30 seconds is ignored. If the holder has gone, opening fails and the client retries.
+seconds. Another server that receives a session for that agent forwards it there, over a connection for that session
+alone with windows of its own. A record that has not been confirmed for 30 seconds is ignored. If the holder has gone,
+opening fails and the client retries.
