@@ -3913,8 +3913,8 @@ export interface paths {
         get: operations["listDestinations"];
         put?: never;
         /**
-         * Deliver sealed audit records to an HTTPS endpoint.
-         * @description Runtime sends batches of newline-delimited JSON with `POST`, starting with the oldest record kept. It repeats a batch until the endpoint answers with a 2xx status, so the endpoint must ignore records it already has. Each record is identified by `chain` and `sequence`. Requires `policy.manage` for the whole workspace.
+         * Deliver sealed audit records to an HTTPS endpoint or a bucket.
+         * @description Runtime sends batches, starting with the oldest record kept. It repeats a batch until the endpoint accepts it, so the endpoint must ignore records it already has. Each record is identified by `chain` and `sequence`. A bucket receives immutable gzip objects. Requires `policy.manage` for the whole workspace.
          */
         post: operations["createDestination"];
         delete?: never;
@@ -7742,18 +7742,44 @@ export interface components {
              */
             strays: number;
         };
+        /**
+         * @description Only the operator can configure a stream.
+         * @enum {string}
+         */
+        DestinationKind: "https" | "s3" | "stream";
+        /**
+         * @description How an HTTPS endpoint receives records: newline-delimited JSON, the envelope of the Splunk HTTP Event Collector, or newline-delimited Elastic Common Schema 9.6.0 documents. A bucket holds `ndjson`.
+         * @default ndjson
+         * @enum {string}
+         */
+        DestinationFormat: "ndjson" | "splunk_hec" | "ecs";
+        DestinationStorage: {
+            bucket: string;
+            region: string;
+            accessKeyId: string;
+            /** @description Below this prefix objects are named by chain and range of sequences. */
+            prefix?: string;
+            /** @description Address the bucket in the path, as most self-hosted servers need. */
+            pathStyle?: boolean;
+            /** @description Ask object lock to keep every object this long. */
+            lockDays?: number;
+            /**
+             * @default governance
+             * @enum {string}
+             */
+            lockMode?: "governance" | "compliance";
+        };
         /** @enum {string} */
         DestinationState: "current" | "pending" | "failing" | "disabled";
         Destination: {
             /** Format: uuid */
             id: string;
             name: string;
-            /**
-             * @description Only the operator can configure a stream.
-             * @enum {string}
-             */
-            kind: "https" | "stream";
+            kind: components["schemas"]["DestinationKind"];
+            format: components["schemas"]["DestinationFormat"];
+            /** @description The address of an endpoint, or of the storage that holds a bucket. */
             url?: string;
+            storage?: components["schemas"]["DestinationStorage"];
             enabled: boolean;
             /** @description Whether requests carry a credential. Its value is never returned. */
             authenticated: boolean;
@@ -7786,9 +7812,16 @@ export interface components {
         };
         DestinationCreate: {
             name: string;
-            /** @description An HTTPS address without a user, query, or fragment. */
+            /**
+             * @default https
+             * @enum {string}
+             */
+            kind?: "https" | "s3";
+            format?: components["schemas"]["DestinationFormat"];
+            /** @description An HTTPS address without a user, query, or fragment. For a bucket, the address of its storage. */
             url: string;
-            /** @description Sent as a bearer token. */
+            storage?: components["schemas"]["DestinationStorage"];
+            /** @description A bearer token, the token of a Splunk HTTP Event Collector, or the secret access key of a bucket. The last two are required. */
             credential?: string;
             /**
              * @description Create it disabled when a policy governs administration, and propose to enable it.
@@ -7799,8 +7832,10 @@ export interface components {
         DestinationUpdate: {
             name?: string;
             enabled?: boolean;
-            /** @description An empty value removes it. */
+            /** @description An empty value removes it, where none is required. */
             credential?: string;
+            /** @description The access key of a bucket, to replace it together with its secret. */
+            accessKeyId?: string;
         };
         /**
          * @description An event type such as `deployment.held`, or all types of one kind, as in `deployment.*`.

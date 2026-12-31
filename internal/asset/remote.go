@@ -3,6 +3,8 @@ package asset
 import (
 	"bytes"
 	"context"
+	"crypto/md5"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"io"
@@ -258,6 +260,56 @@ func (store *Remote) Save(ctx context.Context, key string, content []byte) error
 
 	if err != nil {
 		return fmt.Errorf("save object: %w", err)
+	}
+
+	return nil
+}
+
+// ErrExists reports a key that already holds an object.
+var ErrExists = errors.New("the object exists already")
+
+// Lock asks the store to keep an object from being deleted or replaced until a time.
+type Lock struct {
+	// Mode is GOVERNANCE or COMPLIANCE.
+	Mode string
+
+	Until time.Time
+}
+
+// Create stores a new small object and returns ErrExists for a key that is taken. A store that does not support
+// conditions replaces the object, so the caller must look first.
+func (store *Remote) Create(ctx context.Context, key string, content []byte, lock *Lock) error {
+	// A locked object needs a digest.
+	sum := md5.Sum(content)
+
+	put := func(condition *string) error {
+		input := &s3.PutObjectInput{
+			Bucket: &store.bucket, Key: store.locate(key), Body: bytes.NewReader(content), IfNoneMatch: condition,
+			ContentMD5: aws.String(base64.StdEncoding.EncodeToString(sum[:])),
+		}
+
+		if lock != nil {
+			input.ObjectLockMode = types.ObjectLockMode(lock.Mode)
+			input.ObjectLockRetainUntilDate = &lock.Until
+		}
+
+		_, err := store.current.Load().client.PutObject(ctx, input)
+
+		return err
+	}
+
+	err := put(aws.String("*"))
+
+	if hasCode(err, "PreconditionFailed", "ConditionalRequestConflict") {
+		return ErrExists
+	}
+
+	if hasCode(err, "NotImplemented") {
+		err = put(nil)
+	}
+
+	if err != nil {
+		return fmt.Errorf("create object: %w", err)
 	}
 
 	return nil

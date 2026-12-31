@@ -62,6 +62,7 @@ you are changing.
 - [`+docs/panel-providers.md`](+docs/panel-providers.md): Pterodactyl and Pelican contracts, races, and file access.
 - [`+docs/change-governance.md`](+docs/change-governance.md): policies, proposals, approvals, and live drift.
 - [`+docs/loop-synchronisation.md`](+docs/loop-synchronisation.md): live changes, safeguards, live application, and discovery.
+- [`+docs/sensitive-values.md`](+docs/sensitive-values.md): detecting and adopting credentials, and converting variables.
 - [`+docs/audit-log.md`](+docs/audit-log.md): coverage, attribution, integrity, and failure behaviour.
 - [`+docs/event-webhooks.md`](+docs/event-webhooks.md): messages, signatures, retries, and external approvals.
 - [`+docs/telemetry-metrics.md`](+docs/telemetry-metrics.md): Prometheus metrics, and measured use of machines and instances.
@@ -69,6 +70,7 @@ you are changing.
 - [`+docs/disconnected-operation.md`](+docs/disconnected-operation.md): retained policy, offline limits, evidence, and reconnection.
 - [`+docs/decision-log.md`](+docs/decision-log.md): settled decisions and open questions.
 - [`+docs/development-workflow.md`](+docs/development-workflow.md): tasks, test suites, and the local environment.
+- [`+docs/public-documentation.md`](+docs/public-documentation.md): the documentation for users in `docs/`, its checks, and publication.
 - [`+docs/mcp-server.md`](+docs/mcp-server.md): the MCP server's boundary, tools, results, and client setup.
 - [`+docs/release-management.md`](+docs/release-management.md): versions, tags, and published artifacts.
 - [`+docs/regression-catalogue.md`](+docs/regression-catalogue.md): failures from the reference implementation that must not return.
@@ -77,6 +79,7 @@ you are changing.
 ### Working rules
 
 - Change the owning guide in the same commit when a contract changes. Guides describe contracts. `ROADMAP.md` records status.
+- Change the public page in `docs/` together with behaviour that users see, as `+docs/public-documentation.md` requires.
 - Update the relevant roadmap entries when you complete functionality. An item is checked only when a working
   implementation has been verified by an executed test or an observed run. Interfaces, placeholders, and compilation do
   not count.

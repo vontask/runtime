@@ -263,6 +263,33 @@ request. Without this rule it would undo every rollback within seconds and repea
 **Loop writes for the edited environment unless policy says otherwise.** The machine shows only what that environment
 received, so the change says nothing about the others.
 
+**Frequent changes slow Loop down, and only oscillation suppresses a path.** The reference implementation once held back
+whatever changed often. That punished people who were editing a file, so it later allowed only reviewed key paths. Loop
+keeps that lesson, publishes the latest content less often, and suggests which keys to review.
+
+**A conflict between live and published content has no automatic winner.** The reference implementation lets the live file
+win. Runtime has several instances and reviewers for one source, so the losing side would often be another person's
+reviewed change.
+
+**Loop amends patches and never forks a file.** The reference implementation splits a shared file into complete `.dev` and
+`.prod` copies when environments differ, after which shared changes no longer reach either. Loop records the changed keys
+as operations in the ordinary patch of the edited place. It removes an operation when a live edit restores the inherited
+value, but only for keys that the edit touched, since an unrelated repeated value may be deliberate.
+
+**Loop adopts new files only in a named environment or instance.** Adoption is convenient where people work on the machine
+and dangerous elsewhere, and a workspace-wide rule would not show the difference.
+
+**Credentials are detected by one shared package, in favour of caution.** Loop, discovery, drafts, imports, and uploads
+would otherwise disagree about what is secret. A false positive costs a review and can be corrected by policy. A missed
+credential stays in an immutable revision.
+
+**Connection settings are configuration, and database files are state.** Discovery first left out everything around
+databases. That also excluded the settings that people most need to manage. The credential within them becomes a secret,
+and the rest is adopted like any other file.
+
+**Exposing a secret needs a confirmation that the server issued for that selection.** A flag in the request could become
+a habit or a default in a script. A token bound to the entries, secret versions, and caller cannot.
+
 ## Open questions
 
 - How an operator's declaration that a machine is lost is confirmed, and what happens if that machine returns.
