@@ -126,10 +126,6 @@ func (handler *Handler) CollectAssets(ctx context.Context) error {
 }
 
 func (handler *Handler) collectWorkspace(ctx context.Context, workspace uuid.UUID) error {
-	const mark = `
-		UPDATE asset_versions v SET unreferenced_at = CASE WHEN v.unreferenced_at IS NULL THEN now() END
-		WHERE v.workspace_id = $1 AND v.object_id IS NOT NULL AND (v.unreferenced_at IS NULL) <> ` + reached
-
 	rule, err := findRule(ctx, handler.pool, workspace)
 
 	if err != nil {
@@ -151,8 +147,12 @@ func (handler *Handler) collectWorkspace(ctx context.Context, workspace uuid.UUI
 		return err
 	}
 
-	if _, err := handler.pool.Exec(ctx, mark, workspace, oldest); err != nil {
-		return fmt.Errorf("mark unreferenced assets: %w", err)
+	err = handler.drain(ctx, func(tx pgx.Tx) (int, error) {
+		return markVersions(ctx, tx, workspace, oldest)
+	})
+
+	if err != nil {
+		return err
 	}
 
 	err = handler.drain(ctx, func(tx pgx.Tx) (int, error) {
@@ -262,6 +262,52 @@ func expireReleases(
 	}
 
 	return len(locked), writeRecords(ctx, tx, records)
+}
+
+// markVersions records which versions nothing reaches. It locks the rows before it decides, so that a reference
+// committed meanwhile is seen, and it skips rows that another transaction holds so that it never waits for them.
+func markVersions(
+	ctx context.Context,
+	tx pgx.Tx,
+	workspace uuid.UUID,
+	oldest int64,
+) (int, error) {
+	const lock = `
+		SELECT v.asset_id, v.version FROM asset_versions v
+		WHERE v.workspace_id = $1 AND v.object_id IS NOT NULL
+			AND (v.unreferenced_at IS NULL) <> ` + reached + `
+		ORDER BY v.asset_id, v.version LIMIT $3 FOR UPDATE OF v SKIP LOCKED`
+
+	const mark = `
+		UPDATE asset_versions v SET unreferenced_at = CASE WHEN v.unreferenced_at IS NULL THEN now() END
+		FROM unnest($3::uuid[], $4::int[]) AS locked (asset, version)
+		WHERE v.workspace_id = $1 AND v.asset_id = locked.asset AND v.version = locked.version
+			AND (v.unreferenced_at IS NULL) <> ` + reached
+
+	var assets []uuid.UUID
+	var versions []int
+
+	_, err := collect(ctx, tx, func(row pgx.CollectableRow) (int, error) {
+		var asset uuid.UUID
+		var version int
+
+		err := row.Scan(&asset, &version)
+
+		assets = append(assets, asset)
+		versions = append(versions, version)
+
+		return version, err
+	}, lock, workspace, oldest, batchSize)
+
+	if err != nil || len(assets) == 0 {
+		return 0, err
+	}
+
+	if _, err := tx.Exec(ctx, mark, workspace, oldest, assets, versions); err != nil {
+		return 0, fmt.Errorf("mark unreferenced assets: %w", err)
+	}
+
+	return len(assets), nil
 }
 
 // releaseVersions separates versions from content they no longer deserve. The versions themselves stay as history.
