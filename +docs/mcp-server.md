@@ -8,6 +8,7 @@ It lives in `internal/mcp` and is built on the official Go SDK, `github.com/mode
 - [Boundary](#boundary) - **Mandatory:** What the server may use and do.
 - [Tools](#tools) - **Reference:** The tool set.
 - [Results and errors](#results-and-errors) - **Mandatory:** Bounds, untrusted text, secrets, and refusals.
+- [Monitoring and usage](#monitoring-and-usage) - **Mandatory:** Overview, history, bounded live sampling, and permissions.
 - [Setup](#setup) - **Reference:** Connecting common clients.
 
 ## Boundary
@@ -40,6 +41,9 @@ its own.
 | `follow` | No | Wait for a deployment, operation, backup, restore, or workflow run, with progress |
 | `read_console` | No | Read or search an instance's recent console output |
 | `list_files`, `read_file` | No | A folder, or a text file, in an instance's live directory |
+| `read_monitoring` | No | Combined health, current use, attention, and members of a workspace, group, or application, with server filters and paging |
+| `read_usage` | No | One instance's current measurement and 24-hour history, with explicit range, bucket, and aggregation |
+| `sample_usage` | No | A bounded live sample of one instance's measurement stream, resumable from the last event ID |
 | `search_audit`, `verify_audit` | No | Workspace audit history and its integrity |
 | `create_draft` | Adds | Start a draft |
 | `edit_draft` | Destructive | Set, delete, or remove a change, including a reference to an uploaded asset, or discard the draft |
@@ -78,6 +82,35 @@ Use the command line for those, or the dashboard where it has them.
 - A failed call returns `{"error": {"code", "message", "nextStep", "requestId"}}`. A publication that needs approval
   fails with `approval_required` and names the proposal route. A deployment that needs approval is created as
   `awaiting_approval` and says who has to act.
+
+## Monitoring and usage
+
+The monitoring tools are clients of the public overview, usage, and usage-stream endpoints. They use the caller's
+credential for every request and never read the database or resolve members outside the server's permission checks.
+
+- `read_monitoring` accepts a workspace, an optional group or application `scope`, and the same `application`,
+  `environment`, `provider`, and `label` filters as the CLI. It pages members with `limit` and `cursor`; the default is
+  25 and the maximum is 100. It returns the server's overview unchanged apart from the ordinary result bounds, so
+  `attention`, `counts`, `usage`, `members`, `nextCursor`, and `incomplete` keep their meaning. An overview whose target
+  also matches instances the credential cannot read has `incomplete: true`; those instances are not named, counted, or
+  summed in the result.
+- `read_usage` needs an instance ID from `find`. It returns `current` and `points` from the instance history endpoint,
+  optionally with `from`, `to`, `bucket` (`5m`, `15m`, or `1h`), and `aggregate` (`last`, `avg`, or `max`). Times are
+  RFC 3339; the server clamps them to the 24-hour retention window and refuses a range that starts after it ends.
+  Points longer than the ordinary 200-item bound are cut and marked; choose a coarser bucket for a full day.
+- `sample_usage` opens the instance usage stream for a bounded wait. MCP over standard input and output answers each
+  call with one result and offers no server-pushed notifications, so this tool does not follow indefinitely. The wait
+  defaults to 5 seconds and is capped at 30 seconds, the call limit also applies, and at most 50 events are returned. The
+  result contains `events`, the latest complete `usage` measurement when one arrived, and `lastEventId`. Passing that
+  value as `after` resumes without duplicates. For continuous live output use `runtime instance usage --follow`; a
+  stream that ends because access or the credential was withdrawn returns a structured error carrying the server's
+  end code instead of a result.
+- Freshness and unknown values are passed through as the server reports them. A stale measurement keeps
+  `fresh: false` and its time; a value that could not be measured stays absent and named in `unknown`. Neither is ever
+  replaced with zero, and sums are never recalculated on the client.
+- `read_monitoring` needs `instance.read` somewhere the target reaches. `read_usage` and `sample_usage` need
+  `instance.read` on that instance, and the open stream repeats the check every five seconds. All three are read-only
+  tools and remain available with `--read-only`; a refusal still follows the server's permission decision.
 
 ## Setup
 

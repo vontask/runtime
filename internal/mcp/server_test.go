@@ -35,7 +35,8 @@ var (
 
 	reading = []string{
 		"find", "follow", "inspect", "inspect_proposal", "list_files", "preview_bulk", "preview_draft",
-		"read_configuration", "read_console", "read_file", "read_policies", "search_audit", "verify_audit",
+		"read_configuration", "read_console", "read_file", "read_monitoring", "read_policies", "read_usage",
+		"sample_usage", "search_audit", "verify_audit",
 	}
 	changing = []string{
 		"control", "create_draft", "decide", "deploy", "edit_draft", "manage_backup", "manage_bulk",
@@ -117,6 +118,8 @@ type harness struct {
 	root    *controltest.Caller
 	ben     *controltest.Caller
 	space   generated.Workspace
+	app     generated.Scope
+	live    generated.Environment
 	prefix  string
 	said    *strings.Builder
 }
@@ -149,8 +152,8 @@ func newHarness(t *testing.T) *harness {
 	})
 
 	return &harness{
-		t: t, control: control, root: root, ben: control.Enter(t, "ben@example.com"), space: space, prefix: prefix,
-		said: &strings.Builder{},
+		t: t, control: control, root: root, ben: control.Enter(t, "ben@example.com"), space: space,
+		app: application, live: live, prefix: prefix, said: &strings.Builder{},
 	}
 }
 

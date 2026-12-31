@@ -198,6 +198,7 @@ with the CLI, without either using an undocumented endpoint.
 - [x] Policies, proposals, approvals, and audit history in the CLI
 - [x] Policies, proposals, approvals, and audit history in the dashboard
 - [x] Policies, proposals, approvals, and audit history in the MCP server
+- [x] Monitoring overview, instance usage history, and bounded live usage sampling in the MCP server
 
 **Complete when** tests prove that no origin can bypass policy, authors cannot approve their own changes through any
 credential, stale approvals never publish, concurrent proposals cannot combine into an unreviewed result, tampering is
@@ -539,8 +540,9 @@ The API document and the ledger of audit actions are shared. The first workstrea
   work at workspace, group, application, and instance level, with per-target results and retries. Group resolution
   includes home, included, and rule-matched members
 - [ ] **Partial:** Monitoring for a workspace or group: combined health and use, comparison of members, and published
-  attention rules work through the overview API, CLI, and dashboard, with hidden members counted as incomplete and
-  bounded queries tested at 300 instances. Configurable alert policies and notifications are still planned
+  attention rules work through the overview API, CLI, dashboard, and MCP, with hidden members counted as incomplete and
+  bounded queries tested at 300 instances. MCP samples live usage for a bounded wait because its transport does not
+  push stream events. Configurable alert policies and notifications are still planned
 - [ ] Transfers for a workspace or group, and one file sent to many instances
 - [ ] Commands sent to many instances, with the answer of each
 - [ ] Lists and overviews tested with 5,000 instances, 500 groups, and 1,000 people
