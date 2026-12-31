@@ -188,6 +188,10 @@ Mark examples so that the checks can read them:
 - A fence marked `api` holds one HTTP request: a method and path under `/api/v1`, optional headers, a blank line, and an
   optional JSON body. The path, operation, query parameters, and body must match `api/openapi.yaml`.
 - A fence marked `runtime-config` holds YAML or JSON that must match the `PatchDocument` schema in `api/openapi.yaml`.
+- A fence marked with a format and `patch-base`, such as `yaml patch-base`, holds a document. The patches after it
+  are applied to it, until a `patch-result` fence in the same format holds the outcome, or a `text patch-error` fence
+  holds part of the expected error. The files in `docs/src/sample/` are the example on the landing page, checked in
+  the same way.
 
 The command-line reference in `docs/src/content/docs/reference/cli/` and its manifest in `docs/.generated/` are
 generated during each build and ignored by Git. Never edit them; a missing explanation belongs in the command

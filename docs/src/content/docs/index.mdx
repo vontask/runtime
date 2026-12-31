@@ -4,81 +4,13 @@ description: Documentation for Vontask Runtime, from installing it and configuri
 status: available
 template: splash
 hero:
-  title: Run applications on your own machines.
-  tagline: Vontask Runtime installs releases, keeps configuration in order, and shows what is running on every machine. These pages describe the development version, which has not been released yet.
+  title: Run and configure applications on your own machines
+  tagline: Runtime keeps the configuration of your applications in one history, builds releases from it, and installs them through a small service on each machine. Applications share what they have in common and override only what differs.
   actions:
-    - text: What Runtime is
+    - text: Getting started
       link: /docs/runtime/getting-started
       variant: primary
-    - text: Command-line and API reference
-      link: /docs/runtime/reference
+    - text: How configuration works
+      link: /docs/runtime/configuration
       variant: secondary
 ---
-
-import { CardGrid, LinkCard } from "@astrojs/starlight/components";
-
-<h2 class="route-heading" id="choose-a-task">Choose what you want to do</h2>
-
-<CardGrid>
-    <LinkCard
-        title="Install Runtime and deploy something"
-        description="Getting started: what Runtime is, how to install the server and an agent, and how to make a first deployment."
-        href="/docs/runtime/getting-started"
-    />
-    <LinkCard
-        title="Understand how Runtime is put together"
-        description="Concepts: workspaces, groups, applications, instances, environments, inheritance, revisions, and releases."
-        href="/docs/runtime/concepts"
-    />
-    <LinkCard
-        title="Describe an application's configuration"
-        description="Configuration: files, inheritance, patches, variables, secrets, assets, templates, and provenance."
-        href="/docs/runtime/configuration"
-    />
-    <LinkCard
-        title="Deploy a release and recover from a failure"
-        description="Deployment: releases, rollouts, readiness checks, hooks, rollback, recovery, and providers."
-        href="/docs/runtime/deployment"
-    />
-    <LinkCard
-        title="Run applications and reach them"
-        description="Applications: workloads, limits, networking, consoles, and files inside an instance."
-        href="/docs/runtime/applications"
-    />
-    <LinkCard
-        title="Manage many machines and instances"
-        description="Fleet: placement, moving instances, backups, workflows, datastores, and monitoring."
-        href="/docs/runtime/fleet"
-    />
-    <LinkCard
-        title="Control who can do what"
-        description="Security: sign-in, permissions, approvals, the audit log, and the agents that carry out work."
-        href="/docs/runtime/security"
-    />
-    <LinkCard
-        title="Connect Runtime to other tools"
-        description="Integrations: continuous integration, webhooks, object storage, panels, and the MCP server."
-        href="/docs/runtime/integrations"
-    />
-    <LinkCard
-        title="Keep live files and published configuration in agreement"
-        description="Loop: policies, ownership, safeguards, and discovery. Loop is planned and does not work yet."
-        href="/docs/runtime/loop"
-    />
-    <LinkCard
-        title="Look up a command, request, or limit"
-        description="Reference: the command-line client, the HTTP API, configuration documents, compatibility, limits, and error codes."
-        href="/docs/runtime/reference"
-    />
-</CardGrid>
-
-<h2 class="route-heading" id="how-to-read">How to read these pages</h2>
-
-Every page states how far the capability it describes has come. **Available** means it works and the roadmap entry is
-verified by a test or an observed run. **Experimental** means it works, but its verification is incomplete or its
-interface is likely to change. **Planned** means it does not work yet; those pages only explain what the capability is
-for, so that you do not try a procedure that cannot succeed.
-
-Runtime is pre-release software. It has no release, so installation means building it from source or from its container
-images locally. Start with [Getting started](/docs/runtime/getting-started) for the path from a checkout to a first
-deployment.

@@ -1,4 +1,4 @@
-import { createReadStream, existsSync, statSync } from "node:fs";
+import { createReadStream, existsSync, readFileSync, statSync } from "node:fs";
 import { createServer } from "node:http";
 import { extname, join, normalize, sep } from "node:path";
 
@@ -22,9 +22,22 @@ const types = {
 
 export const basePath = "/docs/runtime";
 
-/** Serves a built site under its production base path, as the website does. */
+/** The website's content security policy for the documentation, so that the checks meet the same limits. */
+function buildPolicy(root) {
+    const { scripts } = JSON.parse(readFileSync(join(root, "csp.json"), "utf8"));
+    const hashes = scripts.map((hash) => `'${hash}'`).join(" ");
+
+    return [
+        "default-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+        `script-src 'self' ${hashes} 'wasm-unsafe-eval'`,
+        "style-src-attr 'unsafe-inline'",
+    ].join("; ");
+}
+
+/** Serves a built site under its production base path and policy, as the website does. */
 export function startServer(distDirectory, port = 0) {
     const root = normalize(distDirectory);
+    const policy = buildPolicy(root);
 
     const server = createServer((request, response) => {
         const url = new URL(request.url ?? "/", "http://127.0.0.1");
@@ -57,7 +70,7 @@ export function startServer(distDirectory, port = 0) {
             const fallback = join(root, relative.endsWith(".html") ? relative : "404.html");
 
             if (existsSync(fallback) && !extname(relative)) {
-                response.writeHead(404, { "content-type": types[".html"] });
+                response.writeHead(404, { "content-type": types[".html"], "content-security-policy": policy });
                 createReadStream(fallback).pipe(response);
                 return;
             }
@@ -70,6 +83,7 @@ export function startServer(distDirectory, port = 0) {
         response.writeHead(200, {
             "content-type": types[extname(file)] ?? "application/octet-stream",
             "cache-control": "no-store",
+            "content-security-policy": policy,
         });
         createReadStream(file).pipe(response);
     });
