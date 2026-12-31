@@ -44,6 +44,8 @@ type world struct {
 	gate    *gate
 	logs    *buffer
 	main    *tenant
+	// follows is where published configuration is applied by itself, which is nowhere unless a test says so.
+	follows *follows
 }
 
 type tenant struct {
@@ -115,13 +117,22 @@ func (vault) Open(
 	return values, nil
 }
 
-// surface leaves every endpoint outside the fleet nil.
+// surface leaves every endpoint nil that neither the fleet nor published configuration needs.
 type surface struct {
 	others
 	*fleet.Handler
+	drafting
+	releasing
 }
 
-type others struct{ generated.ServerInterface }
+type drafting struct{ *configuration.Handler }
+
+type releasing struct{ *releases.Handler }
+
+type others struct{ absent }
+
+// absent lies deeper than every handler, so that it answers only for what none of them has.
+type absent struct{ generated.ServerInterface }
 
 func load(ctx context.Context, source database.Source, workspace, id uuid.UUID) (release.Manifest, string, error) {
 	stored, err := releases.LoadManifest(ctx, source, workspace, id)
@@ -131,8 +142,8 @@ func load(ctx context.Context, source database.Source, workspace, id uuid.UUID) 
 func newHandler(world *world, pool *pgxpool.Pool, judge fleet.Gate) *fleet.Handler {
 	return fleet.NewHandler(pool, fleet.Options{
 		Loader: load, Reader: configuration.ReadBlob, Vault: vault{}, Clock: world.clock.read, Gate: judge,
-		Registries: shelf{},
-		Refuse:     audit.NewJournal(pool, slog.Default()).Refuse,
+		Registries: shelf{}, Subscriptions: world.follows,
+		Refuse: audit.NewJournal(pool, slog.Default()).Refuse,
 	})
 }
 
@@ -144,6 +155,7 @@ func buildWorld(t *testing.T, governed bool) *world {
 	t.Helper()
 	world := &world{
 		pool: databasetest.Open(t), clock: &clock{now: time.Now().UTC().Truncate(time.Millisecond)}, logs: &buffer{},
+		follows: &follows{},
 	}
 	former := slog.Default()
 	slog.SetDefault(slog.New(slog.NewTextHandler(world.logs, &slog.HandlerOptions{Level: slog.LevelDebug})))
@@ -166,7 +178,11 @@ func buildWorld(t *testing.T, governed bool) *world {
 		})
 	}
 	router := http.NewServeMux()
-	generated.HandlerWithOptions(surface{Handler: world.handler}, generated.StdHTTPServerOptions{
+	generated.HandlerWithOptions(surface{
+		Handler:   world.handler,
+		drafting:  drafting{configuration.NewHandler(world.pool, nil)},
+		releasing: releasing{releases.NewHandler(world.pool)},
+	}, generated.StdHTTPServerOptions{
 		BaseURL: "/api/v1", BaseRouter: router, Middlewares: []generated.MiddlewareFunc{attach},
 	})
 	router.Handle("/agent/", world.handler.Gateway())
@@ -214,6 +230,7 @@ func (world *world) tenant(t *testing.T, slug string) *tenant {
 		made.id, made.user, made.root)
 	world.exec(t, `INSERT INTO revisions (id, workspace_id, number, message, origin, change_count, author_kind, author_name)
 		VALUES (gen_random_uuid(), $1, 1, '', 'system', 0, 'system', 'x')`, made.id)
+	world.exec(t, "UPDATE workspaces SET revision = 1 WHERE id = $1", made.id)
 	made.application = made.scope(t, "app")
 	made.env = uuid.New()
 	world.exec(t, "INSERT INTO environments (id, workspace_id, slug, name) VALUES ($1, $2, 'live', 'Live')", made.env, made.id)
@@ -399,6 +416,8 @@ type machine struct {
 	labels     map[string]string
 	providers  []protocol.Provider
 	instances  map[string]protocol.Instance
+	// capabilities are what the agent supports besides its providers.
+	capabilities []protocol.Capability
 }
 
 func docker() []protocol.Provider {
@@ -443,6 +462,7 @@ func (machine *machine) report(t *testing.T) {
 	report := protocol.Report{
 		Sequence: machine.sequence, Build: "test", Platform: "linux", Labels: machine.labels,
 		Capacity: release.Resources{MemoryBytes: machine.memory, CPUMillis: 100000}, Providers: machine.providers,
+		Capabilities: machine.capabilities,
 	}
 	for _, instance := range machine.instances {
 		report.Instances = append(report.Instances, instance)

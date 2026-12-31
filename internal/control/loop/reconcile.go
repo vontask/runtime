@@ -429,12 +429,35 @@ func (handler *Handler) absorbDraft(ctx context.Context, tx pgx.Tx, target targe
 
 		next, changed := outcome.describe(change, rules[change.ID])
 
-		if changed {
-			moves = append(moves, move{change: change, verdict: next})
+		if !changed {
+			continue
+		}
+
+		moves = append(moves, move{change: change, verdict: next})
+
+		// The keys that were left out are still undecided, so the change goes on as a conflict about them.
+		if next.state == generated.LoopPublished && len(change.Conflicts) > 0 && change.Current {
+			moves = append(moves, change.continueWith(next, deref(change.Reason), change.Conflicts))
 		}
 	}
 
 	return handler.moveAll(ctx, tx, moves)
+}
+
+// continueWith keeps a change open after its other keys were published, about the keys that were left out.
+func (change change) continueWith(published verdict, reason string, places []string) move {
+	change.State = published.state
+	change.Reason = optional(published.reason)
+	change.Message = optional(published.message)
+	change.Ruling = optional(published.ruling)
+
+	if reason == partlyWithheld {
+		return move{change: change, verdict: inspection{}.protect(places).verdict}
+	}
+
+	return move{change: change, verdict: inspection{}.conflict(
+		places, "The source changed in the same place since the release.",
+	).verdict}
 }
 
 // describe returns what a change of the draft becomes, and false when it stays as it is.
@@ -453,9 +476,10 @@ func (outcome outcome) describe(change change, rule rule) (verdict, bool) {
 	case *outcome.decision == generated.ProposalOpen:
 		proposed := verdict{
 			state: generated.LoopProposed, draft: &outcome.draft, proposal: outcome.proposal, ruling: tolerate,
+			reason: deref(change.Reason), message: deref(change.Message), conflicts: change.Conflicts,
 		}
 
-		if rule.drift == generated.LoopDriftRestore {
+		if rule.drift == generated.DriftRestore {
 			proposed.ruling = ""
 		}
 
@@ -466,7 +490,7 @@ func (outcome outcome) describe(change change, rule rule) (verdict, bool) {
 		}
 
 		// Rejecting applies at once what policy provides for the end of a tolerated change.
-		if rule.followUp == generated.LoopDriftRestore || rule.drift == generated.LoopDriftRestore {
+		if rule.followUp == generated.FollowRestore || rule.drift == generated.DriftRestore {
 			rejected.ruling = restore
 		}
 
@@ -805,16 +829,19 @@ func (handler *Handler) composeItems(
 
 		moves := make([]move, 0, len(changes))
 
-		for _, change := range changes {
-			waiting := verdict{state: generated.LoopPending, draft: &draft}
+		for _, item := range items {
+			for _, change := range item.changes {
+				waiting := item.waiting()
+				waiting.draft = &draft
 
-			if change.State == generated.LoopProposed {
-				waiting = verdict{
-					state: change.State, draft: &draft, proposal: change.Proposal, ruling: deref(change.Ruling),
+				if change.State == generated.LoopProposed {
+					waiting.state = change.State
+					waiting.proposal = change.Proposal
+					waiting.ruling = deref(change.Ruling)
 				}
-			}
 
-			moves = append(moves, move{change: change, verdict: waiting})
+				moves = append(moves, move{change: change, verdict: waiting})
+			}
 		}
 
 		if err := handler.moveAll(ctx, tx, moves); err != nil {
@@ -837,14 +864,16 @@ func (handler *Handler) composeItems(
 		for index := range item.changes {
 			change := &item.changes[index]
 
+			waiting := item.waiting()
+
 			change.Draft = &draft
+			change.Reason = optional(waiting.reason)
+			change.Message = optional(waiting.message)
+			change.Violations = nil
+			change.Conflicts = waiting.conflicts
 
 			if change.State != generated.LoopProposed {
-				change.State = generated.LoopPending
-				change.Reason = nil
-				change.Message = nil
-				change.Violations = nil
-				change.Conflicts = nil
+				change.State = waiting.state
 			}
 		}
 	}

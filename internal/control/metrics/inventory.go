@@ -81,6 +81,12 @@ var gauges = []counted{
 				count(*) FROM discovery_inventories GROUP BY 1`,
 	},
 	{
+		name: "runtime_live_targets",
+		help: "Targets to which published configuration is applied by itself, by state.", label: "state",
+		values: []string{"current", "applying", "waiting", "paused", "blocked"},
+		query:  "SELECT state, count(*) FROM live_applications GROUP BY 1",
+	},
+	{
 		name: "runtime_webhooks", help: "Webhooks by state.", label: "state",
 		values: []string{"enabled", "failing", "disabled", "suspended"},
 		query: `SELECT CASE WHEN suspended_at IS NOT NULL THEN 'suspended' WHEN NOT enabled THEN 'disabled'
@@ -91,6 +97,18 @@ var gauges = []counted{
 		name: "runtime_webhook_messages_pending", help: "Messages that enabled webhooks have not accepted yet.",
 		query: `SELECT '', count(*) FROM webhook_deliveries d JOIN webhooks w ON w.id = d.webhook_id
 			WHERE d.state = 'pending' AND w.enabled`,
+	},
+	{
+		name: "runtime_loop_changes", help: "Undecided live changes by state.", label: "state",
+		values: []string{"observed", "pending", "held", "conflict", "proposed", "withheld", "suppressed"},
+		query: `SELECT state, count(*) FROM loop_changes WHERE current AND state IN
+			('observed', 'pending', 'held', 'conflict', 'proposed', 'withheld', 'suppressed') GROUP BY 1`,
+	},
+	{
+		name: "runtime_loop_targets", help: "Applications in an environment that Loop cannot handle, by state.",
+		label: "state", values: []string{"suspended", "failing"},
+		query: `SELECT CASE WHEN suspended_at IS NOT NULL THEN 'suspended' ELSE 'failing' END, count(*)
+			FROM loop_targets WHERE suspended_at IS NOT NULL OR attempts > 0 GROUP BY 1`,
 	},
 	{
 		name: "runtime_audit_destinations_failing", help: "Enabled audit destinations that do not accept records.",

@@ -122,6 +122,9 @@ func (handler *Handler) createReversal(
 		digest:  digest,
 		author:  failed.author,
 		origin:  &failed.id,
+		live:    failed.live,
+		// Whatever decided about the failed deployment still holds, so live application does not try it again.
+		revision: &failed.revision,
 	})
 
 	if err != nil {

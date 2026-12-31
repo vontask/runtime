@@ -20,7 +20,7 @@ import (
 const describeDeployments = `
 	SELECT d.id, d.application_id, d.environment_id, d.release_id, d.previous_release_id, d.state, d.cancelling,
 		d.message, d.author_kind, d.author_id, d.author_name, d.created_at, d.finished_at, d.kind,
-		d.failure_threshold, d.automatic_rollback, d.rollback_of, counts.total, counts.succeeded, counts.failed
+		d.failure_threshold, d.automatic_rollback, d.rollback_of, d.live, counts.total, counts.succeeded, counts.failed
 	FROM deployments d
 	CROSS JOIN LATERAL (
 		SELECT count(*) AS total, count(*) FILTER (WHERE s.state = 'succeeded') AS succeeded,
@@ -433,6 +433,7 @@ func scanDeployment(row pgx.CollectableRow) (generated.Deployment, error) {
 		&deployment.FailureThreshold,
 		&deployment.AutomaticRollback,
 		&deployment.RollbackOf,
+		&deployment.Live,
 		&progress.Total,
 		&progress.Succeeded,
 		&progress.Failed,

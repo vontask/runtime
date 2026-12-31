@@ -85,7 +85,7 @@ func decodeJSON(source []byte) (*node, error) {
 		return nil, lineError(source, int(decoder.InputOffset()), "a key is defined twice")
 	}
 
-	return nil, lineError(source, int(decoder.InputOffset()), "the text is not a single valid JSON value")
+	return nil, malformedError(source, int(decoder.InputOffset()), "the text is not a single valid JSON value")
 }
 
 func readJSON(decoder *jsontext.Decoder, depth int) (*node, error) {
@@ -93,22 +93,20 @@ func readJSON(decoder *jsontext.Decoder, depth int) (*node, error) {
 		return nil, newError(CodeSize, nil, "the document nests more than 100 levels")
 	}
 
+	start := int(decoder.InputOffset())
 	token, err := decoder.ReadToken()
 
 	if err != nil {
 		return nil, err
 	}
 
-	switch token.Kind() {
-	case 'n':
-		return &node{kind: kindNull}, nil
-	case 't', 'f':
-		return &node{kind: kindBool, text: token.String()}, nil
-	case '0':
-		return newNumber(token.String()), nil
-	case '"':
-		return newString(token.String()), nil
-	case '[':
+	if value := readToken(token); value != nil {
+		value.source = span{start: start, end: int(decoder.InputOffset())}
+
+		return value, nil
+	}
+
+	if token.Kind() == '[' {
 		list := &node{kind: kindList}
 
 		for decoder.PeekKind() != ']' {
@@ -148,6 +146,22 @@ func readJSON(decoder *jsontext.Decoder, depth int) (*node, error) {
 	_, err = decoder.ReadToken()
 
 	return mapping, err
+}
+
+// readToken returns nil for a token that opens a container.
+func readToken(token jsontext.Token) *node {
+	switch token.Kind() {
+	case 'n':
+		return &node{kind: kindNull}
+	case 't', 'f':
+		return &node{kind: kindBool, text: token.String()}
+	case '0':
+		return newNumber(token.String())
+	case '"':
+		return newString(token.String())
+	default:
+		return nil
+	}
 }
 
 type jsonWriter struct {

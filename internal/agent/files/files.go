@@ -27,6 +27,9 @@ const (
 
 	// reserved begins the names of everything that Runtime writes beside live files and has yet to put in place.
 	reserved = ".runtime-"
+
+	// marker is the folder that shows whose live directory this is. Neither listings nor archives contain it.
+	marker = ".runtime"
 )
 
 const (
@@ -152,6 +155,10 @@ func checkOld(name string) error {
 		if strings.HasPrefix(strings.ToLower(segment), reserved) {
 			return refuse(CodePath, "Names that begin with %s are reserved.", reserved)
 		}
+	}
+
+	if first, _, _ := strings.Cut(name, "/"); strings.EqualFold(first, marker) {
+		return refuse(CodePath, "The folder %s is reserved.", marker)
 	}
 
 	// A colon names a hidden stream of another file there, and a trailing dot or space is dropped.
@@ -468,6 +475,10 @@ func (tree *Tree) List(name string) ([]protocol.FileEntry, bool, error) {
 	entries := make([]protocol.FileEntry, 0, len(names))
 
 	for _, item := range names {
+		if path.Join(name, item) == marker {
+			continue
+		}
+
 		info, err := opened.root.Lstat(item)
 
 		// It was deleted after the folder was read.

@@ -48,11 +48,13 @@ type rule struct {
 
 	drift generated.LoopDrift
 
-	followUp generated.LoopDrift
+	followUp generated.LoopFollowUp
 
 	destination generated.LoopDestination
 
 	apply generated.LoopApply
+
+	representation generated.LoopRepresentation
 
 	settle int
 
@@ -68,10 +70,10 @@ func chooseRule(policy governance.LoopPolicy, path string) rule {
 	found, ok := policy.Match(path)
 
 	if !ok {
-		return describeRule(governance.LoopRule{}, generated.LoopModeDisabled)
+		return describeRule(governance.LoopRule{}, generated.LoopDisabled)
 	}
 
-	return describeRule(found, generated.LoopModeObserve)
+	return describeRule(found, generated.LoopObserve)
 }
 
 // overallRule returns the settings that concern an instance as a whole. They come from the first policy that covers
@@ -79,30 +81,31 @@ func chooseRule(policy governance.LoopPolicy, path string) rule {
 func overallRule(policy governance.LoopPolicy) rule {
 	for _, found := range policy.Rules {
 		if found.Pattern == "" {
-			return describeRule(found, generated.LoopModeObserve)
+			return describeRule(found, generated.LoopObserve)
 		}
 	}
 
 	if len(policy.Rules) > 0 {
-		return describeRule(policy.Rules[0], generated.LoopModeObserve)
+		return describeRule(policy.Rules[0], generated.LoopObserve)
 	}
 
-	return describeRule(governance.LoopRule{}, generated.LoopModeDisabled)
+	return describeRule(governance.LoopRule{}, generated.LoopDisabled)
 }
 
 func describeRule(found governance.LoopRule, mode generated.LoopMode) rule {
 	settings := found.Settings
 
 	described := rule{
-		mode:        fill(settings.Mode, mode),
-		drift:       fill(settings.Drift, generated.LoopDriftTolerate),
-		followUp:    fill(settings.FollowUp, generated.LoopDriftEscalate),
-		destination: fill(settings.Destination, generated.LoopDestinationEnvironment),
-		apply:       fill(settings.Apply, generated.LoopApplyManual),
-		settle:      fill(settings.SettleSeconds, 3),
-		freshness:   fill(settings.FreshnessHours, 24),
-		churn:       fill(settings.Churn, generated.LoopChurn{Changes: 5, WindowMinutes: 60, QuietMinutes: 30}),
-		loss:        fill(settings.Loss, generated.LoopLoss{Files: 5, Percent: 50}),
+		mode:           fill(settings.Mode, mode),
+		drift:          fill(settings.Drift, generated.DriftTolerate),
+		followUp:       fill(settings.FollowUp, generated.FollowEscalate),
+		destination:    fill(settings.Destination, generated.DestinationEnvironment),
+		apply:          fill(settings.Apply, generated.ApplyManual),
+		representation: fill(settings.Representation, generated.RepresentationPatch),
+		settle:         fill(settings.SettleSeconds, 3),
+		freshness:      fill(settings.FreshnessHours, 24),
+		churn:          fill(settings.Churn, generated.LoopChurn{Changes: 5, WindowMinutes: 60, QuietMinutes: 30}),
+		loss:           fill(settings.Loss, generated.LoopLoss{Files: 5, Percent: 50}),
 	}
 
 	if found.ID != uuid.Nil {
@@ -123,7 +126,7 @@ func fill[Value any](value *Value, fallback Value) Value {
 
 // eligible reports whether Loop may turn the change into configuration by itself.
 func (rule rule) eligible() bool {
-	return rule.mode == generated.LoopModeDirect || rule.mode == generated.LoopModeProposal
+	return rule.mode == generated.LoopDirect || rule.mode == generated.LoopProposal
 }
 
 // mandate is Loop's authority over one target. It allows exactly what current policy says at the instances that a
@@ -187,8 +190,8 @@ func (mandate mandate) AdmitPlaces(
 	}
 
 	for _, mode := range modes {
-		allowed := mode == generated.LoopModeDirect
-		allowed = allowed || (permission == access.ConfigWrite && mode == generated.LoopModeProposal)
+		allowed := mode == generated.LoopDirect
+		allowed = allowed || (permission == access.ConfigWrite && mode == generated.LoopProposal)
 
 		if !allowed {
 			return fault.Conflict("loop_policy_changed", "The policy no longer lets Loop make this change by itself.")
@@ -267,7 +270,7 @@ func (handler *Handler) weighModes(
 	modes := make([]generated.LoopMode, len(requests))
 
 	for index, request := range requests {
-		modes[index] = generated.LoopModeDirect
+		modes[index] = generated.LoopDirect
 
 		for _, place := range covered[index] {
 			modes[index] = stricterMode(modes[index], chooseRule(policies[place], request.path).mode)
@@ -278,8 +281,8 @@ func (handler *Handler) weighModes(
 }
 
 var strictness = []generated.LoopMode{
-	generated.LoopModeDirect, generated.LoopModeProposal, generated.LoopModeObserve,
-	generated.LoopModeAuthoritative, generated.LoopModeDisabled,
+	generated.LoopDirect, generated.LoopProposal, generated.LoopObserve,
+	generated.LoopAuthoritative, generated.LoopDisabled,
 }
 
 func stricterMode(left generated.LoopMode, right generated.LoopMode) generated.LoopMode {

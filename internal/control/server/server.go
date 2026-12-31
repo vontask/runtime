@@ -172,6 +172,8 @@ func New(
 	// It is also one of the sources of decisions for policy bundles.
 	inventories := discovery.NewHandler(pool, discovery.Options{Vault: vault, Logger: logger})
 
+	mandates := bundles.NewHandler(pool, ring)
+
 	agents := fleet.NewHandler(pool, fleet.Options{
 		Settle: func(ctx context.Context, tx pgx.Tx, workspace uuid.UUID) error {
 			change := access.Change{Workspace: workspace, Action: "instance_access.approve"}
@@ -188,15 +190,17 @@ func New(
 
 			return stored.Manifest, stored.Digest, err
 		},
-		Reader:     configuration.ReadBlob,
-		Assets:     content,
-		Vault:      vault,
-		Registries: shelves,
-		Refuse:     journal.Refuse,
-		Closing:    closing,
-		Gate:       gate,
-		Sessions:   exchange,
-		Transfers:  carrier,
+		Reader:        configuration.ReadBlob,
+		Assets:        content,
+		Vault:         vault,
+		Registries:    shelves,
+		Refuse:        journal.Refuse,
+		Closing:       closing,
+		Gate:          gate,
+		Subscriptions: governance.Subscriptions{},
+		Sessions:      exchange,
+		Transfers:     carrier,
+		Policies:      mandates,
 		Observations: func(w http.ResponseWriter, r *http.Request, agent uuid.UUID, workspace uuid.UUID) error {
 			return live.ServeObservations(w, r, agent, workspace)
 		},
@@ -215,9 +219,11 @@ func New(
 	})
 
 	live = loop.NewHandler(pool, loop.Options{
-		Drafts: drafts, Proposals: rulers, Bundles: &bundles.Handler{}, Vault: vault, Resolver: governance.ResolveLoop,
+		Drafts: drafts, Proposals: rulers, Bundles: mandates, Vault: vault, Resolver: governance.ResolveLoop,
 		Logger: logger,
 	})
+
+	mandates.Register(live)
 
 	domains := handlers{
 		identityHandler:   identities,
@@ -308,7 +314,7 @@ func New(
 		registry: registry,
 		exchange: exchange,
 		loops: []func(context.Context){
-			hub.Run, journal.Run, ring.Run, sealer.Run, pump.Run, courier.Run, agents.RunLoops, content.Run, prune,
+			hub.Run, journal.Run, ring.Run, sealer.Run, pump.Run, courier.Run, agents.RunLoops, agents.RunLive, content.Run, prune,
 			exchange.Run, depot.Run, carrier.Run, intake.Run, batches.Run,
 			live.Run, inventories.Run,
 		},

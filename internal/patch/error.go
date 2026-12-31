@@ -41,6 +41,9 @@ type Error struct {
 	Line int
 
 	Reason string
+
+	// Malformed is true when the text is not valid in its format, and false when only patches do not support it.
+	Malformed bool
 }
 
 func (failure *Error) Error() string {
@@ -67,7 +70,18 @@ func newError(code Code, path []string, reason string) error {
 	return &Error{Code: code, Path: joinPath(path), Reason: reason}
 }
 
+func malformedError(source []byte, offset int, reason string) error {
+	failure := locateError(source, offset, reason)
+	failure.Malformed = true
+
+	return failure
+}
+
 func lineError(source []byte, offset int, reason string) error {
+	return locateError(source, offset, reason)
+}
+
+func locateError(source []byte, offset int, reason string) *Error {
 	line := 1 + bytes.Count(source[:min(max(offset, 0), len(source))], []byte("\n"))
 
 	return &Error{Code: CodeDocument, Line: line, Reason: reason}

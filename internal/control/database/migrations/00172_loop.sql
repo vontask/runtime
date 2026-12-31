@@ -80,6 +80,8 @@ CREATE TABLE loop_changes (
     patch json,
     content bytea CHECK (octet_length(content) <= 262144),
     withheld jsonb NOT NULL DEFAULT '[]' CHECK (jsonb_typeof(withheld) = 'array'),
+    -- Credentials that stayed on the machine, by place and without their values.
+    findings jsonb NOT NULL DEFAULT '[]' CHECK (jsonb_typeof(findings) = 'array'),
     first_at timestamptz NOT NULL,
     latest_at timestamptz NOT NULL,
     count integer NOT NULL CHECK (count > 0),

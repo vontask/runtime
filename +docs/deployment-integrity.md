@@ -34,11 +34,14 @@ machine can reach files containing substituted secrets. Inside the container eve
    disk, nothing is downloaded.
 2. Write the complete tree into a new staging directory and substitute variables.
 3. Record the digest, size, and mode of every rendered file in a tree manifest.
-4. Flush the tree to disk and write a `READY` marker containing the manifest digest.
+4. Keep a copy of every template in the tree, with the position of each substitution and whether it is secret, but
+   never its value. Loop needs both for as long as the tree exists, and the cache may evict the original.
+5. Flush the tree to disk and write a `READY` marker containing the manifest digest.
 
 A tree without a valid `READY` marker is never promoted and is deleted on recovery. A tree is reused only when its
 release, variable inputs, host ports, and renderer version match and all of its files still match the manifest. Of the
-values the agent supplies, only those the content refers to count. Timestamps are never evidence that a file is
+values the agent supplies, only those the content refers to count. A tree from before positions were recorded is still
+reused, because its files would not differ. Timestamps are never evidence that a file is
 unchanged.
 
 ## Procedures
@@ -75,15 +78,19 @@ to 2,000 bytes are kept, then only the end.
 
 ## Promotion
 
-The application is stopped first unless the workload declares that files may change while it runs. If the release has a
+The application is stopped first unless the workload declares that files may change while it runs, or the deployment is
+live as `deployment-rollouts.md` defines. Recovery and rollback of a live deployment do not stop it either. If the release has a
 `drain` hook, it runs before the stop, once staging has finished. The stop must also
 prevent the provider from restarting it before promotion ends. The `files` provider cannot stop anything, so choosing it
 accepts live promotion.
 
 1. Write the journal, naming the incoming and outgoing trees, and flush it.
 2. Delete files owned by the outgoing tree that the incoming tree does not contain, along with directories left empty.
-3. Copy each differing file to a temporary name in its destination directory, flush it, and rename it into place.
-4. Write `COMPLETE`, make the incoming tree active, and remove the journal.
+3. Copy each differing file to a temporary name in its destination directory, flush it, and rename it into place. A file
+   that already has the right content is not written and keeps its modification time.
+4. Create the directory `.runtime` among the live files if it is missing. Its absence later shows that they were wiped
+   or replaced as a whole. No release, listing, or archive contains it.
+5. Write `COMPLETE`, make the incoming tree active, and remove the journal.
 
 Every step can be repeated, so recovery reruns the whole sequence.
 
@@ -115,6 +122,12 @@ outside `files`.
 People can change live files through sessions, including owned ones under the conditions in `instance-sessions.md`. Such
 a change never alters the manifest, so the file counts as drifted. It takes the instance while files are put in place
 and therefore cannot overlap with a promotion.
+
+A single drifted file can also be restored without a promotion. The same rules for links and backups apply, and the
+backups count towards the same limits. Immediately before the rename, the live file is compared with its backup again.
+If it changed meanwhile, the newer content is backed up too, and after four such attempts the file is left as it is. A
+restoration needs no journal, because each file is replaced as a whole. Recovery deletes what an interrupted one left
+beside its destination.
 
 ## Recovery and rollback
 

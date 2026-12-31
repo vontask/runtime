@@ -2,103 +2,86 @@ package governance
 
 import (
 	"context"
-	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
-	"github.com/vontask/runtime/internal/control/access"
-	"github.com/vontask/runtime/internal/control/audit"
-	"github.com/vontask/runtime/internal/control/configuration"
-	"github.com/vontask/runtime/internal/control/events"
+	"github.com/vontask/runtime/internal/control/database"
+	"github.com/vontask/runtime/internal/control/fleet"
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
 )
 
-// ProposeDraft opens a proposal for a draft as the context's principal and returns its ID.
-func (handler *Handler) ProposeDraft(
-	ctx context.Context,
-	workspace uuid.UUID,
-	draft uuid.UUID,
-	reason string,
-) (uuid.UUID, error) {
-	return handler.submitProposal(ctx, workspace, generated.ProposalCreate{DraftID: &draft, Reason: reason})
-}
+// Subscriptions tells the fleet where loop policies apply published configuration. Like Gate, it keeps no state.
+type Subscriptions struct{}
 
-// ExtendProposal announces that Loop changed a draft under review. Earlier approvals name the former content, so they no
-// longer count.
-func (handler *Handler) ExtendProposal(ctx context.Context, tx pgx.Tx, workspace uuid.UUID, draft uuid.UUID) error {
-	extended, err := lockLive(ctx, tx, workspace, draft)
+var _ fleet.Subscriptions = Subscriptions{}
 
-	if err != nil || extended.proposal == uuid.Nil {
-		return err
-	}
+// List implements fleet.Subscriptions.
+func (subscriptions Subscriptions) List(ctx context.Context, source database.Source) ([]uuid.UUID, error) {
+	const statement = `
+		SELECT DISTINCT workspace_id FROM policies WHERE kind = 'loop' AND deleted_at IS NULL ORDER BY workspace_id`
 
-	record := extended.auditRecord(noticeProposal)
-
-	return events.Append(ctx, tx, events.Event{
-		Workspace:   workspace,
-		Type:        noticeProposal,
-		Resource:    record.Resource,
-		Scope:       record.Scope,
-		Environment: record.Environment,
-	})
-}
-
-// RetractProposal cancels Loop's own proposal once nothing in it is wanted any more. Its draft ends with it.
-func (handler *Handler) RetractProposal(
-	ctx context.Context,
-	tx pgx.Tx,
-	workspace uuid.UUID,
-	draft uuid.UUID,
-	comment string,
-) error {
-	const finish = "UPDATE proposals SET state = 'cancelled', closed_at = now() WHERE id = $1"
-
-	ctx = access.Attach(ctx, configuration.Loop)
-	closed, err := lockLive(ctx, tx, workspace, draft)
-
-	if err != nil || closed.proposal == uuid.Nil {
-		return err
-	}
-
-	if _, err := tx.Exec(ctx, finish, closed.proposal); err != nil {
-		return fmt.Errorf("cancel proposal: %w", err)
-	}
-
-	if err := handler.drafts.ReopenDraft(ctx, tx, workspace, draft); err != nil {
-		return err
-	}
-
-	if _, err := storeDecision(ctx, tx, closed, generated.DecisionCancelled, comment, nil); err != nil {
-		return err
-	}
-
-	return audit.Write(ctx, tx, closed.auditRecord("proposal.cancelled"))
-}
-
-// lockLive locks the open proposal of a draft that Loop wrote. The result has no proposal when there is none.
-func lockLive(ctx context.Context, tx pgx.Tx, workspace uuid.UUID, draft uuid.UUID) (matter, error) {
-	const find = `
-		SELECT p.id FROM proposals p JOIN drafts d ON d.id = p.draft_id
-		WHERE p.workspace_id = $1 AND p.draft_id = $2 AND p.state = 'open' AND d.loop_application_id IS NOT NULL`
-
-	found := matter{workspace: workspace}
-	err := tx.QueryRow(ctx, find, workspace, draft).Scan(&found.proposal)
-
-	if errors.Is(err, pgx.ErrNoRows) {
-		return found, nil
-	}
+	rows, err := source.Query(ctx, statement)
 
 	if err != nil {
-		return found, fmt.Errorf("read proposal of draft: %w", err)
+		return nil, fmt.Errorf("list workspaces with loop policies: %w", err)
 	}
 
-	if err := lockProposal(ctx, tx, found); err != nil {
-		return found, err
+	workspaces, err := pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
+
+	if err != nil {
+		return nil, fmt.Errorf("list workspaces with loop policies: %w", err)
 	}
 
-	found.places, err = readPlaces(ctx, tx, found)
+	return workspaces, nil
+}
 
-	return found, err
+// Select implements fleet.Subscriptions. A deployment reaches every instance of an application, so a policy that covers
+// only one instance does not decide here.
+func (subscriptions Subscriptions) Select(
+	ctx context.Context,
+	source database.Source,
+	workspace uuid.UUID,
+	places []fleet.Place,
+) (map[fleet.Place]fleet.Selector, error) {
+	if len(places) == 0 {
+		return nil, nil
+	}
+
+	wanted := make([]LoopPlace, len(places))
+
+	for index, place := range places {
+		wanted[index] = LoopPlace{Application: place.Application, Environment: place.Environment}
+	}
+
+	policies, err := ResolveLoop(ctx, source, workspace, wanted)
+
+	if err != nil {
+		return nil, err
+	}
+
+	selected := map[fleet.Place]fleet.Selector{}
+
+	for index, place := range places {
+		policy := policies[wanted[index]]
+
+		if !slices.ContainsFunc(policy.Rules, LoopRule.applies) {
+			continue
+		}
+
+		selected[place] = func(path string) bool {
+			rule, found := policy.Match(path)
+
+			return found && rule.applies()
+		}
+	}
+
+	return selected, nil
+}
+
+// applies reports whether published changes of the rule's paths are deployed without a request.
+func (rule LoopRule) applies() bool {
+	return *rule.Settings.Apply == generated.ApplyLive && *rule.Settings.Mode != generated.LoopDisabled
 }

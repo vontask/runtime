@@ -44,8 +44,11 @@ Questions about one workspace belong to the API, which checks permissions.
 | `runtime_agents`, `runtime_instances` | By `state`. Instances are those placed on an agent |
 | `runtime_unplaced_instances` | Instances that wait for an agent |
 | `runtime_operations`, `runtime_deployments` | Unfinished ones by `state` |
+| `runtime_live_targets` | Targets to which published configuration is applied by itself, by `state` |
 | `runtime_webhooks` | By `state` |
 | `runtime_webhook_messages_pending` | Messages that enabled webhooks have not accepted yet |
+| `runtime_loop_changes` | Undecided live changes by `state` |
+| `runtime_loop_targets` | Applications in an environment where Loop is `suspended`, or where its reconciliation is `failing` and repeated, by `state` |
 | `runtime_audit_destinations_failing` | Enabled audit destinations that do not accept records |
 | `runtime_audit_records_unsealed` | Audit records that wait to be sealed |
 | `runtime_inventory_up` | `0` when the numbers from the database could not be read |

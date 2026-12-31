@@ -121,6 +121,8 @@ func TestEveryOperationMatchesContract(test *testing.T) {
 			"--reviewer", id},
 		{"policy", "update", id, "--mandatory", "--reviewer", ""}, {"policy", "delete", id},
 		{"policy", "explain", id, "--env", id, "--path", "a.txt"},
+		{"policy", "explain", id, "--kind", "loop", "--instance", id},
+		{"policy", "create", "--kind", "loop", "--scope", id, "--instance", id, "--mode", "proposal"},
 		{"proposal", "list", "--state", "open", "--kind", "publication", "--readiness"}, {"proposal", "get", id},
 		{"proposal", "history", id}, {"proposal", "submit", id, "--reason", "Why", "--ticket", "OPS-1"},
 		{"proposal", "approve", id, "--content", "a", "--impact", "b", "-m", "Good"},
@@ -139,6 +141,11 @@ func TestEveryOperationMatchesContract(test *testing.T) {
 		{"audit", "destination", "update", id, "--enabled=false"},
 		{"audit", "destination", "update", id, "--no-credential", "--installation"},
 		{"audit", "destination", "delete", id}, {"audit", "destination", "delete", id, "--installation"},
+		{"loop", "changes", "--state", "held,conflict", "--scope", id, "--group", id, "--env", id, "--instance", id,
+			"--path", "config", "--open"},
+		{"loop", "show", id}, {"loop", "decide", id, otherID, "--action", "publish", "--reason", "Tested"},
+		{"loop", "targets", "--scope", id, "--suspended"}, {"loop", "events", "--change", id, "--app", id, "--env", id},
+		{"loop", "release", id, otherID, "--env", id, "--once", "--reason", "Checked"},
 		{"master-key", "list"}, {"master-key", "activate", "abcdef", "--reason", "Yearly", "--abandon"},
 		{"secret", "usage", id},
 		{"webhook", "list"}, {"webhook", "get", id}, {"webhook", "delete", id},
@@ -636,7 +643,7 @@ func TestBatchReportsEachInstance(test *testing.T) {
 func deployment(state string) map[string]any {
 	return map[string]any{
 		"id": firstID, "applicationId": firstID, "environmentId": firstID, "releaseId": otherID, "state": state,
-		"kind": "release", "failureThreshold": 1, "automaticRollback": false, "cancelling": false, "createdAt": "2026-12-31T00:00:00Z",
+		"kind": "release", "failureThreshold": 1, "automaticRollback": false, "live": false, "cancelling": false, "createdAt": "2026-12-31T00:00:00Z",
 		"author":   map[string]any{"kind": "user", "name": "Ada"},
 		"progress": map[string]any{"total": 2, "succeeded": 1, "failed": 0},
 	}

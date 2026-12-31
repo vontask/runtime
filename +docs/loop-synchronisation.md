@@ -47,7 +47,15 @@ instance counts as more specific than its application.
 
 A mandatory policy fixes `mode`, `drift`, `toleranceMinutes`, and `followUp` for everything beneath it. The outermost
 mandatory one wins. A more specific policy may still choose its other settings, except that it cannot allow a longer
-freshness limit or a weaker action for noncompliance. Weakening a mandatory policy fails with `mandatory_policy`.
+freshness limit or a weaker action for noncompliance. Weakening a mandatory policy fails with `mandatory_policy`. A
+mandatory policy added above weaker ones is accepted and prevails over them.
+
+`loss`, `freshnessHours`, and `noncompliance` concern a whole instance, not single files. They come from the most specific
+policy without a path wherever one applies, and every mandatory policy limits them, even one for a few paths.
+
+A policy stores complete settings. What the author left out takes the default, not the value of a policy above. Only
+[discovery](#discovery) rules add up, so a policy limited to a path cannot have any. `quarantine` and `shutdown` are
+refused with `noncompliance_unsupported` if the provider of an instance that the policy covers cannot carry them out.
 
 | Setting | Meaning | Default |
 | --- | --- | --- |
@@ -108,16 +116,32 @@ rendered file:
 - In a format with semantic patches, only changed keys are sent. An unchanged value that came from a substitution
   therefore never leaves the machine and keeps its reference in the source.
 - In any other text, the lines that did not change are taken from the template with their references. Only changed lines
-  are taken from the live file. Text in them that looks like a reference is escaped.
+  are taken from the live file. If a value spans several lines, they count as one.
+
+A patch applies to the template and not to the rendered file, so the values it expects are those of the template. Text
+in new values, keys, and lines that would be read as a reference is escaped before the change leaves the machine.
+Applying the result to the template and substituting the same values therefore gives the live content: equal by value
+for a patch, and byte for byte otherwise. A file that is not a template keeps such text as it is, because no patch turns
+a file into a template. Whoever stores the change must keep the template flag of the source.
+
+A change in a format with semantic patches is sent as a whole file only if `representation` is `file`. If no patch can
+express it otherwise, it is withheld as `unsupported_document`. Reasons are a YAML anchor or custom tag where the change
+is, a key that occurs twice, and a template that is valid only once its values are in place, such as JSON with an
+unquoted `${port}`. A live file that is not valid in its format is withheld as `malformed`.
 
 A changed key or line that held a secret substitution is withheld with `secret_changed`. Independently of the positions,
 the agent refuses to send any content that contains a secret value of the release, with `secret_present`, for example
-because the application copied it to another key. A value that [detection](sensitive-values.md) recognises is withheld
-with `credential`. Withheld changes are reported by path, key, and reason. They stay on the machine and never appear in
-a draft as they are. Where policy or a person allows it, credentials reach the vault on the separate path in
-`sensitive-values.md`, and the draft receives a reference.
+because the application copied it to another key. It searches the text, what the text means once its escapes are
+decoded, and every decoded key and value. Secrets of any length count, so a very short one withholds much that is
+harmless. If a secret has several lines, each line of at least eight characters counts by itself.
 
-Content that is not text, exceeds 256 KiB, or belongs to an asset is withheld as `binary`, `too_large`, or `asset`.
+A value that [detection](sensitive-values.md) recognises is withheld with `credential`. Withheld changes are reported by
+path, key, and reason. They stay on the machine and never appear in a draft as they are. Where policy or a person allows
+it, credentials reach the vault on the separate path in `sensitive-values.md`, and the draft receives a reference.
+
+Content that is not text, exceeds 256 KiB, or belongs to an asset is withheld as `binary`, `too_large`, or `asset`. A
+baseline or template above 1 MiB is `too_large` as well. A release that was prepared before positions were recorded has
+no usable source for its rendered files, so their changes stay on the machine until the next release.
 
 ## Observations
 
@@ -272,11 +296,56 @@ A suspension gives `keep` for everything. A ruling never applies to content with
 
 ## Applying published configuration
 
-With `apply` set to `live`, every revision that changes an application's managed files is released and deployed at once,
-whoever published it. The deployment passes the deployment gate. It replaces files while the application keeps running,
-so it is used only if the new release differs from the active one in nothing but files. Any other difference waits for
-an ordinary deployment and is reported as `restart_required`. An application that reads its files only on start needs a
-lifecycle hook to reload them.
+With `apply` set to `live`, every revision that changes an application's managed files is released and deployed within a
+few seconds, whoever published it. The deployment passes the deployment gate, so it waits for an approval where a policy
+requires one. It replaces files while the application keeps running and is therefore used only if the new release
+differs from the active one in nothing but files. An application that reads its files only on start has to be told to
+read them again, for which `deployment-rollouts.md` describes a hook.
+
+Runtime compares the active release with the newest revision when either of them changes, and looks again at targets
+that are waiting or blocked. Several revisions published in quick succession, or while a deployment is running, become
+one deployment of the newest. Turning `live` on also applies revisions that were published since the last deployment.
+
+The release and the deployment are created by the system under the name `Runtime Loop`, which holds no role. Its only
+authority is the policy, which is read again in the transaction that creates them. A deployment always covers all
+instances of an application in an environment, so a policy for a single instance cannot turn `live` on. When the policy
+no longer applies, or the environment is archived, a deployment that still waits for approval is cancelled.
+
+Every changed file must be covered by `live`. A file also counts as changed when a variable that its template uses has a
+new value, including a new version of a secret. A new secret version is picked up by the next revision and never causes
+a deployment by itself.
+
+The target shows the outcome in `live`:
+
+| State | Code | Meaning |
+| --- | --- | --- |
+| `current` | | The active release has everything that the newest revision contains |
+| `applying` | | A live deployment is in progress |
+| `waiting` | `release_missing` | The application has never been deployed here, which a person has to do once |
+| `waiting` | `deployment_running` | Another deployment has to finish first |
+| `waiting` | `approval_required` | The live deployment waits for approval |
+| `waiting` | `instance_unavailable` | An instance is not placed, not reachable, not ready, busy, or on another release |
+| `paused` | `deployment_succeeded`, `deployment_failed`, `deployment_cancelled` | A deployment that was requested when this configuration had already been published takes precedence |
+| `blocked` | `restart_required` | The revision changes the workload, a variable it uses, or a binary, which `path` then names, or the application defines an `upgrade` procedure |
+| `blocked` | `path_manual` | A changed file, named in `path`, is not covered by `live` |
+| `blocked` | `agent_unsupported` | An agent is too old and would restart the application |
+| `blocked` | `release_invalid` | The configuration does not resolve |
+| `blocked` | Code of the gate | A policy refuses the deployment |
+
+A blocked revision creates neither a release nor a deployment, not even for the files that could have been replaced,
+because a release is always applied whole. Entering this state is recorded in the audit log and announced as the event
+`target.live_blocked`.
+
+**Decisions of people come first.** Every deployment remembers the newest revision at the time it was requested. Live
+application leaves the target alone until a later revision changes what the application would receive. A rollback to an
+earlier release therefore stays in place, and a revision that failed, was cancelled, or was rejected is not tried again.
+A later revision that changes only other applications does not end the pause. To continue without a new revision, deploy
+the newest one.
+
+**Formatting is not preserved.** When a published live edit comes back to the instance it was made on, a file that is
+identical to the release byte for byte is not written, so its modification time stays the same. A file with the same
+meaning but another formatting is replaced once, after a backup. Ownership and baselines compare digests, and only the
+application's own parser could say whether two formattings mean the same to it.
 
 ## Discovery
 
@@ -309,7 +378,8 @@ receives it once the upload has been verified.
 
 A discovery rule with `adopt` imports new matching files without a person. It suits environments where people install
 and configure things directly on the machine, such as development servers. The policy must be limited to an environment
-or to one instance, so a rule for a whole workspace can never adopt files in production by accident.
+or to one instance, so a rule for a whole workspace can never adopt files in production by accident. Whoever creates or
+changes it needs `config.publish` there, as for a `direct` policy.
 
 An adopted file goes to the destination of the `loop` policy that covers its path. `direct` publishes it and `proposal`
 proposes it, through the same draft as other changes. Every other mode leaves it as a candidate. A file is adopted only

@@ -244,6 +244,23 @@ func (change change) present() generated.LoopChange {
 		item.Withheld = &parts
 	}
 
+	if len(change.Findings) > 0 {
+		findings := make([]generated.LoopFinding, len(change.Findings))
+
+		for index, finding := range change.Findings {
+			findings[index] = generated.LoopFinding{
+				Kind: finding.Kind, Confidence: generated.LoopFindingConfidence(finding.Confidence),
+				Key: append([]string{}, finding.Key...), Reference: optional(finding.Reference),
+			}
+
+			if finding.Line > 0 {
+				findings[index].Line = &finding.Line
+			}
+		}
+
+		item.Findings = &findings
+	}
+
 	return item
 }
 
@@ -337,9 +354,9 @@ func (handler *Handler) describeDetail(
 		return nil, err
 	}
 
-	destination := rules[change.ID].destination
+	route := rules[change.ID].route()
 
-	if destination == generated.LoopDestinationApplication {
+	if route.destination == generated.DestinationApplication {
 		detail.Destination.EnvironmentID = nil
 	}
 
@@ -363,7 +380,7 @@ func (handler *Handler) describeDetail(
 		return completeDetail(detail, conflicts), nil
 	}
 
-	found, err := evaluator.inspectChange(ctx, changes, destination)
+	found, err := evaluator.inspectChange(ctx, changes, route)
 
 	if err != nil {
 		return nil, err

@@ -78,6 +78,7 @@ func New(api *client.Client, options Options) *sdk.Server {
 	link.configuration()
 	link.drafting()
 	link.governance()
+	link.drift()
 	link.deployment()
 	link.auditing()
 	link.sessions()
