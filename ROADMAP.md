@@ -73,6 +73,8 @@ tasks, and CI runs every suite on `main`.
 - [x] Workspace isolation enforced by queries and by database constraints
 - [ ] Custom roles and separate control of mandatory configuration
 - [ ] Single sign-on through OpenID Connect
+- [ ] Second factor for password accounts, and recovery of a lost password or factor
+- [ ] API tokens limited to chosen network addresses
 - [ ] Rate limits for authentication and expensive requests. **Partial:** sign-in only
 
 **Complete when** tests exercise every public endpoint as another workspace's member, an out-of-scope member, and a
@@ -147,15 +149,15 @@ each operation end in a complete release with unmanaged files unchanged.
 
 - [ ] Product design system and application shell for the full information architecture. **Implemented:** not yet
   verified against the real server
-- [ ] Application, environment, instance, and agent management. **Implemented:** not yet verified against the real
-  server
-- [ ] Configuration workspace with origin, overrides, drafts, impact, and history. **Implemented:** not yet verified
-  against the real server
+- [ ] Application, environment, instance, and agent management. **Implemented:** setting a target, stopping and starting
+  an instance, and revoking an agent are not yet verified against the real server
+- [ ] Configuration workspace with origin, overrides, drafts, impact, and history. **Implemented:** origin and overrides
+  are not yet verified against the real server
 - [x] Deployment and operation progress with live updates
-- [ ] Members, grants, tokens, and audit activity. **Implemented:** not yet verified against the real server
+- [x] Members, grants, tokens, and audit activity
 - [x] CLI with structured output, stable exit codes, and non-interactive authentication
 - [x] CLI parity with every public API operation
-- [ ] MCP server using the caller's own Runtime permissions
+- [x] MCP server using the caller's own Runtime permissions
 - [ ] Accessibility audit against WCAG 2.2 AA
 
 **Complete when** an operator can perform every implemented workflow in the dashboard and an automation can perform it
@@ -183,9 +185,8 @@ with the CLI, without either using an undocumented endpoint.
 - [x] Audited emergency override
 - [ ] External approvals through the API, events, and webhooks
 - [x] Policies, proposals, approvals, and audit history in the CLI
-- [ ] Policies, proposals, approvals, and audit history in the dashboard. **Implemented:** not yet verified against the
-  real server
-- [ ] Policies, proposals, approvals, and audit history in the MCP server
+- [x] Policies, proposals, approvals, and audit history in the dashboard
+- [x] Policies, proposals, approvals, and audit history in the MCP server
 
 **Complete when** tests prove that no origin can bypass policy, authors cannot approve their own changes through any
 credential, stale approvals never publish, concurrent proposals cannot combine into an unreviewed result, tampering is
@@ -215,6 +216,8 @@ concurrent publication never removes a reachable object.
 - [ ] Orphan detection and safe adoption
 - [ ] Private registry authentication through Runtime secrets
 - [ ] Readiness probes addressed through the provider, including when the agent runs in a container
+- [ ] Contract support for external panels: a data directory supplied by the provider, waiting for installation, an
+  exclusive hold during promotion, and refusal of workload settings the provider cannot apply
 - [ ] Pterodactyl
 - [ ] Docker Compose
 - [ ] Kubernetes through its own controllers
@@ -228,6 +231,7 @@ an instance, and unsupported capabilities are refused before work begins.
 - [x] Rollouts limited by a target's maximum unavailable instances
 - [x] Readiness gates and a stop on failure
 - [ ] Rolling restarts
+- [ ] Lifecycle commands for several instances at once
 - [ ] Failure thresholds and automatic rollout rollback
 - [ ] Lifecycle hooks for drain, validation, and traffic restoration
 - [ ] Agent command, provider console, and HTTP hook adapters
@@ -242,6 +246,7 @@ release that never becomes ready stops within its configured limits.
 - [x] Resumable event stream
 - [ ] Capacity, reservations, pending demand, constraints, and machine health for external provisioners
 - [ ] Signed webhooks with event identity and retry
+- [ ] Email notices for events a person chooses
 - [ ] Prometheus metrics for the control plane and agents
 - [ ] CPU, memory, disk, and network use per instance and machine
 - [ ] Custom application metrics with unit, source, time, and freshness
@@ -327,9 +332,9 @@ first. The phases are ordered. This milestone is not part of any release stage u
 
 Depends on milestones 6 and 10. Finish it before designing the later phases.
 
-- [ ] Audit of current source and documentation for Pterodactyl v2 Panel and Wings, and Pelican Panel and Wings
-- [ ] Capability matrix: implemented, partial, planned, required, or excluded with a reason, and linked to this roadmap
-- [ ] Review of reusable MIT-licensed code, particularly Wings, with licence notices and a decision for each part
+- [x] Audit of current source and documentation for Pterodactyl v2 Panel and Wings, and Pelican Panel and Wings
+- [x] Capability matrix: implemented, partial, planned, required, or excluded with a reason, and linked to this roadmap
+- [x] Review of reusable MIT-licensed code, particularly Wings, with licence notices and a decision for each part
 - [ ] Every constraint in the native execution guide settled in the guide that owns it
 
 **Complete when** every capability of the four codebases, at recorded commits, has a classification and evidence, and
@@ -344,6 +349,8 @@ Depends on phase A and milestones 5, 9, 10, and 11.
 - [ ] Automatic port allocation, with allocated values available to the application
 - [ ] Private networks and address configuration
 - [ ] Persistent volumes with quotas, retention, and cleanup
+- [ ] Directories a machine's administrator shares with chosen instances
+- [ ] Crash policy with a restart limit, and a record of each crash with recent output
 - [ ] Installation and upgrade procedures in their own container, safe to repeat
 - [ ] Isolation suited to tenants who do not trust each other
 - [ ] Versioned templates for images, startup, typed variables, resources, networks, storage, health, and hooks
@@ -366,12 +373,18 @@ Depends on phase B and milestones 7, 8, 12, and 13.
 - [ ] File browsing and editing that shows which paths Runtime manages
 - [ ] Uploads, downloads, transfers, compression, and extraction
 - [ ] SFTP or an equivalent, using Runtime identities and permissions
+- [ ] Personal SSH keys for file access
+- [ ] Fetching a remote file into an instance, with internal addresses refused
+- [ ] Data paths a template or administrator protects from delegated users
 - [ ] Live file changes subject to ownership, permissions, Loop, and governance
 - [ ] Scheduled operations with time zones, missed-run rules, and recorded results
 - [ ] Backups with schedules, retention, verification, and restoration
+- [ ] Backups protected from retention and removal
 - [ ] External backup storage
 - [ ] Database provisioning through integrations, with credentials held as secrets
 - [ ] Settings for one instance, and delegated access to console, files, backups, or schedules alone
+- [ ] Quotas on what a delegated user can create
+- [ ] Administrative hold that keeps an instance stopped until it is released
 - [ ] Every operation available through the dashboard, API, and CLI, and through MCP where it is suitable
 
 **Complete when** someone with delegated access can run an application day to day without a panel or machine login,
