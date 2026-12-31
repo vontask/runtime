@@ -5,7 +5,6 @@ import (
 	"context"
 	"fmt"
 	"maps"
-	"path"
 	"slices"
 	"strings"
 
@@ -16,6 +15,7 @@ import (
 	"github.com/vontask/runtime/internal/control/database"
 	"github.com/vontask/runtime/internal/control/fault"
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
+	"github.com/vontask/runtime/internal/protocol"
 )
 
 // policy is the current version of one policy. An empty path covers every path.
@@ -29,6 +29,9 @@ type policy struct {
 	scope uuid.UUID
 
 	environment *uuid.UUID
+
+	// instance limits a loop policy to one instance, whose application and environment are the policy's own.
+	instance *uuid.UUID
 
 	path string
 
@@ -46,6 +49,9 @@ type settings struct {
 	Authors bool `json:"separateAuthors"`
 
 	Publisher bool `json:"separatePublisher"`
+
+	// Loop is complete for a loop policy and nil for every other kind.
+	Loop *generated.LoopSettings `json:"loop,omitempty"`
 }
 
 // rulebook holds the policies of a workspace with the parts of its structure that decide where they apply.
@@ -80,8 +86,8 @@ func loadRules(
 	kinds ...generated.PolicyKind,
 ) (rulebook, error) {
 	const find = `
-		SELECT p.id, p.version, p.kind, p.scope_id, p.environment_id, p.path, v.mandatory, v.approvals, v.reviewers,
-			v.separate_authors, v.separate_publisher
+		SELECT p.id, p.version, p.kind, p.scope_id, p.environment_id, p.instance_id, p.path, v.mandatory,
+			v.approvals, v.reviewers, v.separate_authors, v.separate_publisher, v.loop
 		FROM policies p JOIN policy_versions v ON v.policy_id = p.id AND v.version = p.version
 		WHERE p.workspace_id = $1 AND p.deleted_at IS NULL AND (cardinality($2::text[]) = 0 OR p.kind = ANY ($2))
 		ORDER BY p.id`
@@ -173,12 +179,14 @@ func scanRule(row pgx.CollectableRow) (policy, error) {
 		&found.kind,
 		&found.scope,
 		&found.environment,
+		&found.instance,
 		&found.path,
 		&found.settings.Mandatory,
 		&found.settings.Approvals,
 		&found.settings.Reviewers,
 		&found.settings.Authors,
 		&found.settings.Publisher,
+		&found.settings.Loop,
 	)
 
 	return found, err
@@ -190,6 +198,7 @@ func (book rulebook) explainPlace(
 	kind generated.PolicyKind,
 	scope uuid.UUID,
 	environment *uuid.UUID,
+	instance *uuid.UUID,
 	name string,
 ) []source {
 	covered := []*uuid.UUID{environment}
@@ -203,7 +212,7 @@ func (book rulebook) explainPlace(
 	var sources []source
 
 	for _, chosen := range covered {
-		for _, found := range book.rankPolicies(kind, scope, chosen, name) {
+		for _, found := range book.rankPolicies(kind, scope, chosen, instance, name) {
 			index := slices.IndexFunc(sources, func(known source) bool {
 				return known.policy.id == found.policy.id
 			})
@@ -220,14 +229,45 @@ func (book rulebook) explainPlace(
 	return sources
 }
 
-// rankPolicies orders policies by scope depth, then environment, then path. The first one applies, and so does every
+// rankPolicies returns the policies that cover the name, most specific first. The first one applies, and so does every
 // mandatory one, because a floor stays whatever a more specific policy says.
 func (book rulebook) rankPolicies(
 	kind generated.PolicyKind,
 	scope uuid.UUID,
 	environment *uuid.UUID,
+	instance *uuid.UUID,
 	name string,
 ) []source {
+	var sources []source
+
+	for _, policy := range book.coverPlace(kind, scope, environment, instance) {
+		if !protocol.MatchPath(policy.path, name) {
+			continue
+		}
+
+		reason := generated.ReasonReplaced
+
+		if policy.settings.Mandatory {
+			reason = generated.ReasonMandatory
+		}
+
+		if len(sources) == 0 {
+			reason = generated.ReasonMostSpecific
+		}
+
+		sources = append(sources, source{policy: policy, reason: reason})
+	}
+
+	return sources
+}
+
+// coverPlace orders the policies of a place, whatever their paths, by scope depth, then instance, environment, and path.
+func (book rulebook) coverPlace(
+	kind generated.PolicyKind,
+	scope uuid.UUID,
+	environment *uuid.UUID,
+	instance *uuid.UUID,
+) []policy {
 	lineage := book.lineages[scope]
 
 	var matching []policy
@@ -237,11 +277,7 @@ func (book rulebook) rankPolicies(
 			continue
 		}
 
-		if policy.environment != nil && (environment == nil || *policy.environment != *environment) {
-			continue
-		}
-
-		if policy.path == "" || matchPath(policy.path, name) {
+		if coversValue(policy.environment, environment) && coversValue(policy.instance, instance) {
 			matching = append(matching, policy)
 		}
 	}
@@ -249,27 +285,19 @@ func (book rulebook) rankPolicies(
 	slices.SortFunc(matching, func(left policy, right policy) int {
 		return cmp.Or(
 			cmp.Compare(slices.Index(lineage, right.scope), slices.Index(lineage, left.scope)),
+			compareFlags(left.instance != nil, right.instance != nil),
 			compareFlags(left.environment != nil, right.environment != nil),
 			cmp.Compare(len(right.path), len(left.path)),
 			strings.Compare(left.path, right.path),
 		)
 	})
 
-	sources := make([]source, len(matching))
+	return matching
+}
 
-	for index, policy := range matching {
-		sources[index] = source{policy: policy, reason: generated.ReasonReplaced}
-
-		if policy.settings.Mandatory {
-			sources[index].reason = generated.ReasonMandatory
-		}
-
-		if index == 0 {
-			sources[index].reason = generated.ReasonMostSpecific
-		}
-	}
-
-	return sources
+// coversValue reports whether a policy with this limit covers the value. No limit covers everything.
+func coversValue(limit *uuid.UUID, value *uuid.UUID) bool {
+	return limit == nil || (value != nil && *limit == *value)
 }
 
 func compareFlags(left bool, right bool) int {
@@ -288,7 +316,7 @@ func compareFlags(left bool, right bool) int {
 type collection map[uuid.UUID]policy
 
 func (found collection) addPlace(book rulebook, kind generated.PolicyKind, place access.Place, name string) {
-	for _, source := range book.explainPlace(kind, place.Scope, place.Environment, name) {
+	for _, source := range book.explainPlace(kind, place.Scope, place.Environment, nil, name) {
 		if source.reason != generated.ReasonReplaced {
 			found[source.policy.id] = source.policy
 		}
@@ -331,47 +359,9 @@ func describePolicies(policies []policy) []map[string]any {
 	return described
 }
 
-// matchPath compares segment by segment. A lone ** stands for any number of segments, including none.
-func matchPath(pattern string, name string) bool {
-	parts, names := strings.Split(pattern, "/"), strings.Split(name, "/")
-	part, index := 0, 0
-	resume, consumed := -1, 0
-
-	for index < len(names) {
-		if part < len(parts) && parts[part] == "**" {
-			resume, consumed = part, index
-			part++
-
-			continue
-		}
-
-		if part < len(parts) {
-			if matched, _ := path.Match(parts[part], names[index]); matched {
-				part++
-				index++
-
-				continue
-			}
-		}
-
-		if resume < 0 {
-			return false
-		}
-
-		consumed++
-		part, index = resume+1, consumed
-	}
-
-	for part < len(parts) && parts[part] == "**" {
-		part++
-	}
-
-	return part == len(parts)
-}
-
 func checkPattern(pattern string) error {
-	if _, err := path.Match(pattern, ""); err != nil || strings.HasPrefix(pattern, "/") {
-		return fault.Invalid("The path pattern is not valid.")
+	if !protocol.ValidPattern(pattern) {
+		return fault.Invalid("The path pattern is not valid. Use a relative path, in which * and ** stand for names.")
 	}
 
 	return nil

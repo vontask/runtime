@@ -10,6 +10,9 @@ import (
 // CapabilityLoop detects live changes, applies the policy bundle, and searches for unmanaged files.
 const CapabilityLoop Capability = "loop"
 
+// PathPolicies serves the policy bundle of the agent that asks for it.
+const PathPolicies = "/agent/v1/policies"
+
 // LoopMode is what happens to the record of a live change. The agent treats every mode except authoritative and
 // disabled alike.
 type LoopMode string
@@ -90,7 +93,7 @@ type Mandate struct {
 
 	Noncompliance Noncompliance `json:"noncompliance,omitzero"`
 
-	// Rules are ordered. The first one whose pattern matches a path decides it, and a path without one is not detected.
+	// Rules are ordered. The first one that covers a path decides it, and a path without one is not detected.
 	Rules []LoopRule `json:"rules"`
 
 	Rulings []Ruling `json:"rulings,omitempty"`
@@ -125,6 +128,10 @@ type LoopRule struct {
 	// Pattern is empty for every path. Otherwise * stays within one segment and ** spans any number of them.
 	Pattern string `json:"pattern,omitempty"`
 
+	// Within must match as well unless it is empty. It is the pattern of a mandatory policy that fixes some settings
+	// for a part of what the policy covers. One pattern cannot express what two of them have in common.
+	Within string `json:"within,omitempty"`
+
 	// Mandatory is true when the drift action continues although the mandate is stale.
 	Mandatory bool `json:"mandatory,omitempty"`
 
@@ -141,6 +148,9 @@ type LoopRule struct {
 
 	// Assets includes managed assets, which are otherwise not compared by Loop.
 	Assets bool `json:"assets,omitempty"`
+
+	// Replace sends whole files even in formats with semantic patches.
+	Replace bool `json:"replace,omitempty"`
 
 	// Credentials allows the agent to answer requests for secrets in matching files.
 	Credentials bool `json:"credentials,omitempty"`
@@ -389,6 +399,7 @@ type Discovery struct {
 	Request int64 `json:"request,omitempty"`
 }
 
+// DiscoveryRule lists or leaves out the files that match a pattern.
 type DiscoveryRule struct {
 	Pattern string `json:"pattern"`
 

@@ -47,7 +47,15 @@ instance counts as more specific than its application.
 
 A mandatory policy fixes `mode`, `drift`, `toleranceMinutes`, and `followUp` for everything beneath it. The outermost
 mandatory one wins. A more specific policy may still choose its other settings, except that it cannot allow a longer
-freshness limit or a weaker action for noncompliance. Weakening a mandatory policy fails with `mandatory_policy`.
+freshness limit or a weaker action for noncompliance. Weakening a mandatory policy fails with `mandatory_policy`. A
+mandatory policy added above weaker ones is accepted and prevails over them.
+
+`loss`, `freshnessHours`, and `noncompliance` concern a whole instance, not single files. They come from the most specific
+policy without a path wherever one applies, and every mandatory policy limits them, even one for a few paths.
+
+A policy stores complete settings. What the author left out takes the default, not the value of a policy above. Only
+[discovery](#discovery) rules add up, so a policy limited to a path cannot have any. `quarantine` and `shutdown` are
+refused with `noncompliance_unsupported` if the provider of an instance that the policy covers cannot carry them out.
 
 | Setting | Meaning | Default |
 | --- | --- | --- |
@@ -309,7 +317,8 @@ receives it once the upload has been verified.
 
 A discovery rule with `adopt` imports new matching files without a person. It suits environments where people install
 and configure things directly on the machine, such as development servers. The policy must be limited to an environment
-or to one instance, so a rule for a whole workspace can never adopt files in production by accident.
+or to one instance, so a rule for a whole workspace can never adopt files in production by accident. Whoever creates or
+changes it needs `config.publish` there, as for a `direct` policy.
 
 An adopted file goes to the destination of the `loop` policy that covers its path. `direct` publishes it and `proposal`
 proposes it, through the same draft as other changes. Every other mode leaves it as a candidate. A file is adopted only
