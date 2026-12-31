@@ -12,12 +12,14 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/prometheus/client_golang/prometheus"
 
 	"github.com/vontask/runtime/internal/asset"
 	"github.com/vontask/runtime/internal/control/assets"
 	"github.com/vontask/runtime/internal/control/audit"
+	"github.com/vontask/runtime/internal/control/backups"
 	"github.com/vontask/runtime/internal/control/configuration"
 	"github.com/vontask/runtime/internal/control/database"
 	"github.com/vontask/runtime/internal/control/datastores"
@@ -44,6 +46,7 @@ import (
 	"github.com/vontask/runtime/internal/control/webhooks"
 	"github.com/vontask/runtime/internal/control/workflows"
 	"github.com/vontask/runtime/internal/control/workspace"
+	"github.com/vontask/runtime/internal/protocol"
 	"github.com/vontask/runtime/internal/release"
 	"github.com/vontask/runtime/internal/telemetry"
 )
@@ -132,7 +135,9 @@ func New(
 
 	depot, err := storage.New(pool, storage.Options{
 		Assets: settings.Assets, Storage: settings.Storage, Origin: settings.Origin.String(),
-		Holdings: map[asset.Purpose]storage.Holding{asset.PurposeAssets: assets.Holding},
+		Holdings: map[asset.Purpose]storage.Holding{
+			asset.PurposeAssets: assets.Holding, asset.PurposeBackups: backups.Holding,
+		},
 	}, logger)
 
 	if err != nil {
@@ -181,6 +186,15 @@ func New(
 		Policy:     gate,
 	})
 
+	archives := backups.NewHandler(pool, backups.Options{
+		Shelf: depot.Shelf(asset.PurposeBackups), Transfers: carrier, Logger: logger,
+		QueueRestore: func(
+			ctx context.Context, tx pgx.Tx, workspace, instance uuid.UUID, payload protocol.Restore, running bool,
+		) (uuid.UUID, error) {
+			return agents.QueueRestore(ctx, tx, workspace, instance, payload, running)
+		},
+	})
+
 	members := membership.NewHandler(pool, gate)
 	scopes := workspace.NewHandler(pool, gate)
 	drafts := configuration.NewHandler(pool, gate)
@@ -211,6 +225,7 @@ func New(
 		}),
 		deliveryHandler:   destinations,
 		assetsHandler:     content,
+		backupsHandler:    archives,
 		webhooksHandler:   listeners,
 		registriesHandler: shelves,
 		templatesHandler:  templates.NewHandler(pool),
@@ -282,7 +297,7 @@ func New(
 		exchange: exchange,
 		loops: []func(context.Context){
 			hub.Run, journal.Run, ring.Run, sealer.Run, pump.Run, courier.Run, agents.RunLoops, content.Run, prune,
-			exchange.Run, depot.Run, carrier.Run, intake.Run, workflowHandler.Run,
+			exchange.Run, depot.Run, carrier.Run, intake.Run, workflowHandler.Run, archives.Run,
 		},
 		closing: closing,
 	}, nil

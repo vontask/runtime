@@ -176,6 +176,204 @@ func (e AuditOutcome) Valid() bool {
 	}
 }
 
+// Defines values for BackupOwner.
+const (
+	External BackupOwner = "external"
+	Runtime  BackupOwner = "runtime"
+)
+
+// Valid indicates whether the value is a known member of the BackupOwner enum.
+func (e BackupOwner) Valid() bool {
+	switch e {
+	case External:
+		return true
+	case Runtime:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BackupSource.
+const (
+	BackupSourceManual BackupSource = "manual"
+	BackupSourcePolicy BackupSource = "policy"
+)
+
+// Valid indicates whether the value is a known member of the BackupSource enum.
+func (e BackupSource) Valid() bool {
+	switch e {
+	case BackupSourceManual:
+		return true
+	case BackupSourcePolicy:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BackupState.
+const (
+	BackupStateAvailable BackupState = "available"
+	BackupStateCreating  BackupState = "creating"
+	BackupStateDeleting  BackupState = "deleting"
+	BackupStateFailed    BackupState = "failed"
+	BackupStateUploading BackupState = "uploading"
+	BackupStateVerifying BackupState = "verifying"
+)
+
+// Valid indicates whether the value is a known member of the BackupState enum.
+func (e BackupState) Valid() bool {
+	switch e {
+	case BackupStateAvailable:
+		return true
+	case BackupStateCreating:
+		return true
+	case BackupStateDeleting:
+		return true
+	case BackupStateFailed:
+		return true
+	case BackupStateUploading:
+		return true
+	case BackupStateVerifying:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BackupBatchAction.
+const (
+	BackupBatchActionBackup  BackupBatchAction = "backup"
+	BackupBatchActionRestore BackupBatchAction = "restore"
+)
+
+// Valid indicates whether the value is a known member of the BackupBatchAction enum.
+func (e BackupBatchAction) Valid() bool {
+	switch e {
+	case BackupBatchActionBackup:
+		return true
+	case BackupBatchActionRestore:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BackupBatchState.
+const (
+	BackupBatchStateCancelled BackupBatchState = "cancelled"
+	BackupBatchStateFailed    BackupBatchState = "failed"
+	BackupBatchStateRunning   BackupBatchState = "running"
+	BackupBatchStateSucceeded BackupBatchState = "succeeded"
+)
+
+// Valid indicates whether the value is a known member of the BackupBatchState enum.
+func (e BackupBatchState) Valid() bool {
+	switch e {
+	case BackupBatchStateCancelled:
+		return true
+	case BackupBatchStateFailed:
+		return true
+	case BackupBatchStateRunning:
+		return true
+	case BackupBatchStateSucceeded:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BackupBatchCreateAction.
+const (
+	BackupBatchCreateActionBackup  BackupBatchCreateAction = "backup"
+	BackupBatchCreateActionRestore BackupBatchCreateAction = "restore"
+)
+
+// Valid indicates whether the value is a known member of the BackupBatchCreateAction enum.
+func (e BackupBatchCreateAction) Valid() bool {
+	switch e {
+	case BackupBatchCreateActionBackup:
+		return true
+	case BackupBatchCreateActionRestore:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BackupBatchItemState.
+const (
+	BackupBatchItemStateCancelled BackupBatchItemState = "cancelled"
+	BackupBatchItemStateFailed    BackupBatchItemState = "failed"
+	BackupBatchItemStatePending   BackupBatchItemState = "pending"
+	BackupBatchItemStateRefused   BackupBatchItemState = "refused"
+	BackupBatchItemStateRunning   BackupBatchItemState = "running"
+	BackupBatchItemStateSkipped   BackupBatchItemState = "skipped"
+	BackupBatchItemStateSucceeded BackupBatchItemState = "succeeded"
+)
+
+// Valid indicates whether the value is a known member of the BackupBatchItemState enum.
+func (e BackupBatchItemState) Valid() bool {
+	switch e {
+	case BackupBatchItemStateCancelled:
+		return true
+	case BackupBatchItemStateFailed:
+		return true
+	case BackupBatchItemStatePending:
+		return true
+	case BackupBatchItemStateRefused:
+		return true
+	case BackupBatchItemStateRunning:
+		return true
+	case BackupBatchItemStateSkipped:
+		return true
+	case BackupBatchItemStateSucceeded:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BackupRestoreState.
+const (
+	BackupRestoreStateAccepted  BackupRestoreState = "accepted"
+	BackupRestoreStateAccepting BackupRestoreState = "accepting"
+	BackupRestoreStateCancelled BackupRestoreState = "cancelled"
+	BackupRestoreStateFailed    BackupRestoreState = "failed"
+	BackupRestoreStateManifest  BackupRestoreState = "manifest"
+	BackupRestoreStateQueued    BackupRestoreState = "queued"
+	BackupRestoreStateRestored  BackupRestoreState = "restored"
+	BackupRestoreStateRestoring BackupRestoreState = "restoring"
+	BackupRestoreStateStaging   BackupRestoreState = "staging"
+)
+
+// Valid indicates whether the value is a known member of the BackupRestoreState enum.
+func (e BackupRestoreState) Valid() bool {
+	switch e {
+	case BackupRestoreStateAccepted:
+		return true
+	case BackupRestoreStateAccepting:
+		return true
+	case BackupRestoreStateCancelled:
+		return true
+	case BackupRestoreStateFailed:
+		return true
+	case BackupRestoreStateManifest:
+		return true
+	case BackupRestoreStateQueued:
+		return true
+	case BackupRestoreStateRestored:
+		return true
+	case BackupRestoreStateRestoring:
+		return true
+	case BackupRestoreStateStaging:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CapacityCause.
 const (
 	CauseAgentsUnavailable CapacityCause = "agents_unavailable"
@@ -736,19 +934,19 @@ func (e HookPassageState) Valid() bool {
 
 // Defines values for HookPhase.
 const (
-	Drain    HookPhase = "drain"
-	Restore  HookPhase = "restore"
-	Validate HookPhase = "validate"
+	HookPhaseDrain    HookPhase = "drain"
+	HookPhaseRestore  HookPhase = "restore"
+	HookPhaseValidate HookPhase = "validate"
 )
 
 // Valid indicates whether the value is a known member of the HookPhase enum.
 func (e HookPhase) Valid() bool {
 	switch e {
-	case Drain:
+	case HookPhaseDrain:
 		return true
-	case Restore:
+	case HookPhaseRestore:
 		return true
-	case Validate:
+	case HookPhaseValidate:
 		return true
 	default:
 		return false
@@ -898,25 +1096,25 @@ func (e InstanceState) Valid() bool {
 
 // Defines values for MasterKeyState.
 const (
-	Abandoned MasterKeyState = "abandoned"
-	Active    MasterKeyState = "active"
-	Available MasterKeyState = "available"
-	Retired   MasterKeyState = "retired"
-	Retiring  MasterKeyState = "retiring"
+	MasterKeyStateAbandoned MasterKeyState = "abandoned"
+	MasterKeyStateActive    MasterKeyState = "active"
+	MasterKeyStateAvailable MasterKeyState = "available"
+	MasterKeyStateRetired   MasterKeyState = "retired"
+	MasterKeyStateRetiring  MasterKeyState = "retiring"
 )
 
 // Valid indicates whether the value is a known member of the MasterKeyState enum.
 func (e MasterKeyState) Valid() bool {
 	switch e {
-	case Abandoned:
+	case MasterKeyStateAbandoned:
 		return true
-	case Active:
+	case MasterKeyStateActive:
 		return true
-	case Available:
+	case MasterKeyStateAvailable:
 		return true
-	case Retired:
+	case MasterKeyStateRetired:
 		return true
-	case Retiring:
+	case MasterKeyStateRetiring:
 		return true
 	default:
 		return false
@@ -1020,6 +1218,7 @@ const (
 	PermissionAgentRead          Permission = "agent.read"
 	PermissionAuditRead          Permission = "audit.read"
 	PermissionBackupCreate       Permission = "backup.create"
+	PermissionBackupDelete       Permission = "backup.delete"
 	PermissionBackupRead         Permission = "backup.read"
 	PermissionBackupRestore      Permission = "backup.restore"
 	PermissionConfigEnforce      Permission = "config.enforce"
@@ -1066,6 +1265,8 @@ func (e Permission) Valid() bool {
 	case PermissionAuditRead:
 		return true
 	case PermissionBackupCreate:
+		return true
+	case PermissionBackupDelete:
 		return true
 	case PermissionBackupRead:
 		return true
@@ -1951,19 +2152,79 @@ func (e WorkflowTargetKind) Valid() bool {
 
 // Defines values for WorkflowTrigger.
 const (
-	Manual   WorkflowTrigger = "manual"
-	Retry    WorkflowTrigger = "retry"
-	Schedule WorkflowTrigger = "schedule"
+	WorkflowTriggerManual   WorkflowTrigger = "manual"
+	WorkflowTriggerRetry    WorkflowTrigger = "retry"
+	WorkflowTriggerSchedule WorkflowTrigger = "schedule"
 )
 
 // Valid indicates whether the value is a known member of the WorkflowTrigger enum.
 func (e WorkflowTrigger) Valid() bool {
 	switch e {
-	case Manual:
+	case WorkflowTriggerManual:
 		return true
-	case Retry:
+	case WorkflowTriggerRetry:
 		return true
-	case Schedule:
+	case WorkflowTriggerSchedule:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BackupStateFilter.
+const (
+	BackupStateFilterAvailable BackupStateFilter = "available"
+	BackupStateFilterCreating  BackupStateFilter = "creating"
+	BackupStateFilterDeleting  BackupStateFilter = "deleting"
+	BackupStateFilterFailed    BackupStateFilter = "failed"
+	BackupStateFilterUploading BackupStateFilter = "uploading"
+	BackupStateFilterVerifying BackupStateFilter = "verifying"
+)
+
+// Valid indicates whether the value is a known member of the BackupStateFilter enum.
+func (e BackupStateFilter) Valid() bool {
+	switch e {
+	case BackupStateFilterAvailable:
+		return true
+	case BackupStateFilterCreating:
+		return true
+	case BackupStateFilterDeleting:
+		return true
+	case BackupStateFilterFailed:
+		return true
+	case BackupStateFilterUploading:
+		return true
+	case BackupStateFilterVerifying:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ListBackupsParamsState.
+const (
+	ListBackupsParamsStateAvailable ListBackupsParamsState = "available"
+	ListBackupsParamsStateCreating  ListBackupsParamsState = "creating"
+	ListBackupsParamsStateDeleting  ListBackupsParamsState = "deleting"
+	ListBackupsParamsStateFailed    ListBackupsParamsState = "failed"
+	ListBackupsParamsStateUploading ListBackupsParamsState = "uploading"
+	ListBackupsParamsStateVerifying ListBackupsParamsState = "verifying"
+)
+
+// Valid indicates whether the value is a known member of the ListBackupsParamsState enum.
+func (e ListBackupsParamsState) Valid() bool {
+	switch e {
+	case ListBackupsParamsStateAvailable:
+		return true
+	case ListBackupsParamsStateCreating:
+		return true
+	case ListBackupsParamsStateDeleting:
+		return true
+	case ListBackupsParamsStateFailed:
+		return true
+	case ListBackupsParamsStateUploading:
+		return true
+	case ListBackupsParamsStateVerifying:
 		return true
 	default:
 		return false
@@ -2459,6 +2720,264 @@ type AuditVerification struct {
 
 	// Valid Whether everything that the log claims to prove holds.
 	Valid bool `json:"valid"`
+}
+
+// Backup defines model for Backup.
+type Backup struct {
+	ApplicationID     openapi_types.UUID  `json:"applicationId"`
+	ArchiveDigest     *string             `json:"archiveDigest,omitempty"`
+	ArchiveProfile    *string             `json:"archiveProfile,omitempty"`
+	ArchiveSize       *int64              `json:"archiveSize,omitempty"`
+	ArchiveTransferID *openapi_types.UUID `json:"archiveTransferId,omitempty"`
+
+	// Author Who performed an action. The name is the one recorded at the time.
+	Author             Actor               `json:"author"`
+	Code               *string             `json:"code,omitempty"`
+	CompletedAt        *time.Time          `json:"completedAt,omitempty"`
+	CreatedAt          time.Time           `json:"createdAt"`
+	EnvironmentID      openapi_types.UUID  `json:"environmentId"`
+	ID                 openapi_types.UUID  `json:"id"`
+	InstanceID         openapi_types.UUID  `json:"instanceId"`
+	Label              *string             `json:"label,omitempty"`
+	ManifestDigest     *string             `json:"manifestDigest,omitempty"`
+	ManifestProfile    *string             `json:"manifestProfile,omitempty"`
+	ManifestSize       *int64              `json:"manifestSize,omitempty"`
+	ManifestTransferID *openapi_types.UUID `json:"manifestTransferId,omitempty"`
+	Owner              BackupOwner         `json:"owner"`
+	PolicyID           *openapi_types.UUID `json:"policyId,omitempty"`
+	Protected          bool                `json:"protected"`
+	ProtectedAt        *time.Time          `json:"protectedAt,omitempty"`
+	ProtectedBy        *string             `json:"protectedBy,omitempty"`
+	Running            bool                `json:"running"`
+	Source             BackupSource        `json:"source"`
+	State              BackupState         `json:"state"`
+	UpdatedAt          time.Time           `json:"updatedAt"`
+	WorkspaceID        openapi_types.UUID  `json:"workspaceId"`
+}
+
+// BackupOwner defines model for Backup.Owner.
+type BackupOwner string
+
+// BackupSource defines model for Backup.Source.
+type BackupSource string
+
+// BackupState defines model for Backup.State.
+type BackupState string
+
+// BackupBatch defines model for BackupBatch.
+type BackupBatch struct {
+	Action       BackupBatchAction `json:"action"`
+	AllOrNothing bool              `json:"allOrNothing"`
+
+	// Author Who performed an action. The name is the one recorded at the time.
+	Author     Actor               `json:"author"`
+	BackupID   *openapi_types.UUID `json:"backupId,omitempty"`
+	CreatedAt  time.Time           `json:"createdAt"`
+	FinishedAt *time.Time          `json:"finishedAt,omitempty"`
+	ID         openapi_types.UUID  `json:"id"`
+	Items      []BackupBatchItem   `json:"items"`
+	State      BackupBatchState    `json:"state"`
+}
+
+// BackupBatchAction defines model for BackupBatch.Action.
+type BackupBatchAction string
+
+// BackupBatchState defines model for BackupBatch.State.
+type BackupBatchState string
+
+// BackupBatchCreate defines model for BackupBatchCreate.
+type BackupBatchCreate struct {
+	Action       BackupBatchCreateAction `json:"action"`
+	AllOrNothing *bool                   `json:"allOrNothing,omitempty"`
+	BackupID     *openapi_types.UUID     `json:"backupId,omitempty"`
+	InstanceIds  *[]openapi_types.UUID   `json:"instanceIds,omitempty"`
+	ScopeID      *openapi_types.UUID     `json:"scopeId,omitempty"`
+}
+
+// BackupBatchCreateAction defines model for BackupBatchCreate.Action.
+type BackupBatchCreateAction string
+
+// BackupBatchItem defines model for BackupBatchItem.
+type BackupBatchItem struct {
+	ApplicationID openapi_types.UUID   `json:"applicationId"`
+	BackupID      *openapi_types.UUID  `json:"backupId,omitempty"`
+	Code          *string              `json:"code,omitempty"`
+	EnvironmentID openapi_types.UUID   `json:"environmentId"`
+	InstanceID    openapi_types.UUID   `json:"instanceId"`
+	Message       *string              `json:"message,omitempty"`
+	Position      int                  `json:"position"`
+	RestoreID     *openapi_types.UUID  `json:"restoreId,omitempty"`
+	State         BackupBatchItemState `json:"state"`
+}
+
+// BackupBatchItemState defines model for BackupBatchItem.State.
+type BackupBatchItemState string
+
+// BackupBatchPage defines model for BackupBatchPage.
+type BackupBatchPage struct {
+	Items []BackupBatch `json:"items"`
+}
+
+// BackupCreate defines model for BackupCreate.
+type BackupCreate struct {
+	Exclude    *[]string          `json:"exclude,omitempty"`
+	InstanceID openapi_types.UUID `json:"instanceId"`
+	Label      *string            `json:"label,omitempty"`
+	Protect    *bool              `json:"protect,omitempty"`
+}
+
+// BackupCreateOptions defines model for BackupCreateOptions.
+type BackupCreateOptions struct {
+	Exclude *[]string `json:"exclude,omitempty"`
+	Label   *string   `json:"label,omitempty"`
+	Protect *bool     `json:"protect,omitempty"`
+}
+
+// BackupExemption defines model for BackupExemption.
+type BackupExemption struct {
+	// Author Who performed an action. The name is the one recorded at the time.
+	Author       Actor              `json:"author"`
+	CreatedAt    time.Time          `json:"createdAt"`
+	EndsAt       *time.Time         `json:"endsAt,omitempty"`
+	ID           openapi_types.UUID `json:"id"`
+	InstanceID   openapi_types.UUID `json:"instanceId"`
+	InstanceName string             `json:"instanceName"`
+	PolicyID     openapi_types.UUID `json:"policyId"`
+	Reason       string             `json:"reason"`
+}
+
+// BackupExemptionCreate defines model for BackupExemptionCreate.
+type BackupExemptionCreate struct {
+	EndsAt     *time.Time         `json:"endsAt,omitempty"`
+	InstanceID openapi_types.UUID `json:"instanceId"`
+	Reason     string             `json:"reason"`
+}
+
+// BackupExemptionList defines model for BackupExemptionList.
+type BackupExemptionList struct {
+	Items []BackupExemption `json:"items"`
+}
+
+// BackupInstanceRef defines model for BackupInstanceRef.
+type BackupInstanceRef struct {
+	ApplicationID openapi_types.UUID `json:"applicationId"`
+	EnvironmentID openapi_types.UUID `json:"environmentId"`
+	ID            openapi_types.UUID `json:"id"`
+	Name          string             `json:"name"`
+}
+
+// BackupPage defines model for BackupPage.
+type BackupPage struct {
+	Items      []Backup `json:"items"`
+	NextCursor *string  `json:"nextCursor,omitempty"`
+}
+
+// BackupPolicy defines model for BackupPolicy.
+type BackupPolicy struct {
+	// Author Who performed an action. The name is the one recorded at the time.
+	Author         Actor               `json:"author"`
+	CreatedAt      time.Time           `json:"createdAt"`
+	Enabled        bool                `json:"enabled"`
+	Exclude        []string            `json:"exclude"`
+	ID             openapi_types.UUID  `json:"id"`
+	InstanceID     *openapi_types.UUID `json:"instanceId,omitempty"`
+	Name           string              `json:"name"`
+	Protect        bool                `json:"protect"`
+	RetentionCount int                 `json:"retentionCount"`
+	RetentionDays  int                 `json:"retentionDays"`
+	ScopeID        *openapi_types.UUID `json:"scopeId,omitempty"`
+	UpdatedAt      time.Time           `json:"updatedAt"`
+}
+
+// BackupPolicyInput defines model for BackupPolicyInput.
+type BackupPolicyInput struct {
+	Enabled        bool                `json:"enabled"`
+	Exclude        *[]string           `json:"exclude,omitempty"`
+	InstanceID     *openapi_types.UUID `json:"instanceId,omitempty"`
+	Name           string              `json:"name"`
+	Protect        *bool               `json:"protect,omitempty"`
+	RetentionCount int                 `json:"retentionCount"`
+	RetentionDays  int                 `json:"retentionDays"`
+	ScopeID        *openapi_types.UUID `json:"scopeId,omitempty"`
+}
+
+// BackupPolicyList defines model for BackupPolicyList.
+type BackupPolicyList struct {
+	Items []BackupPolicy `json:"items"`
+}
+
+// BackupPolicyPreview defines model for BackupPolicyPreview.
+type BackupPolicyPreview struct {
+	Gained []BackupInstanceRef `json:"gained"`
+	Lost   []BackupInstanceRef `json:"lost"`
+}
+
+// BackupPolicyPreviewInput defines model for BackupPolicyPreviewInput.
+type BackupPolicyPreviewInput struct {
+	Enabled        bool                `json:"enabled"`
+	Exclude        *[]string           `json:"exclude,omitempty"`
+	ID             *openapi_types.UUID `json:"id,omitempty"`
+	InstanceID     *openapi_types.UUID `json:"instanceId,omitempty"`
+	Name           string              `json:"name"`
+	Protect        *bool               `json:"protect,omitempty"`
+	RetentionCount int                 `json:"retentionCount"`
+	RetentionDays  int                 `json:"retentionDays"`
+	ScopeID        *openapi_types.UUID `json:"scopeId,omitempty"`
+}
+
+// BackupProtection defines model for BackupProtection.
+type BackupProtection struct {
+	Protected bool `json:"protected"`
+}
+
+// BackupRestore defines model for BackupRestore.
+type BackupRestore struct {
+	AcceptedAt        *time.Time          `json:"acceptedAt,omitempty"`
+	AcceptedBy        *string             `json:"acceptedBy,omitempty"`
+	ApplicationID     openapi_types.UUID  `json:"applicationId"`
+	ArchiveTransferID *openapi_types.UUID `json:"archiveTransferId,omitempty"`
+
+	// Author Who performed an action. The name is the one recorded at the time.
+	Author             Actor               `json:"author"`
+	BackupID           openapi_types.UUID  `json:"backupId"`
+	Code               *string             `json:"code,omitempty"`
+	CreatedAt          time.Time           `json:"createdAt"`
+	EnvironmentID      openapi_types.UUID  `json:"environmentId"`
+	FinishedAt         *time.Time          `json:"finishedAt,omitempty"`
+	ID                 openapi_types.UUID  `json:"id"`
+	InstanceID         openapi_types.UUID  `json:"instanceId"`
+	ManifestTransferID *openapi_types.UUID `json:"manifestTransferId,omitempty"`
+	OperationID        *openapi_types.UUID `json:"operationId,omitempty"`
+	Running            bool                `json:"running"`
+	State              BackupRestoreState  `json:"state"`
+	UpdatedAt          time.Time           `json:"updatedAt"`
+	WorkspaceID        openapi_types.UUID  `json:"workspaceId"`
+}
+
+// BackupRestoreState defines model for BackupRestore.State.
+type BackupRestoreState string
+
+// BackupRestoreCreate defines model for BackupRestoreCreate.
+type BackupRestoreCreate struct {
+	// InstanceID Target instance. Defaults to the backup's own instance.
+	InstanceID *openapi_types.UUID `json:"instanceId,omitempty"`
+}
+
+// BackupRestorePage defines model for BackupRestorePage.
+type BackupRestorePage struct {
+	Items []BackupRestore `json:"items"`
+}
+
+// BackupSummary defines model for BackupSummary.
+type BackupSummary struct {
+	Available     int64 `json:"available"`
+	Covered       int64 `json:"covered"`
+	Failed        int64 `json:"failed"`
+	InProgress    int64 `json:"inProgress"`
+	Instances     int64 `json:"instances"`
+	Protected     int64 `json:"protected"`
+	StorageBytes  int64 `json:"storageBytes"`
+	WithoutBackup int64 `json:"withoutBackup"`
 }
 
 // Blocker defines model for Blocker.
@@ -3227,6 +3746,24 @@ type Effective struct {
 	// Workload A partial workload combined with inherited layers by JSON Merge Patch. A null property removes the inherited value. The property `template`, an object with an `id` and a `version`, pins the template version that lies beneath every layer.
 	Workload           WorkloadDocument `json:"workload"`
 	WorkloadProvenance []Provenance     `json:"workloadProvenance"`
+}
+
+// EffectiveBackupPolicies defines model for EffectiveBackupPolicies.
+type EffectiveBackupPolicies struct {
+	Exempt bool                    `json:"exempt"`
+	Items  []EffectiveBackupPolicy `json:"items"`
+}
+
+// EffectiveBackupPolicy defines model for EffectiveBackupPolicy.
+type EffectiveBackupPolicy struct {
+	Exclude        []string            `json:"exclude"`
+	ID             openapi_types.UUID  `json:"id"`
+	InstanceID     *openapi_types.UUID `json:"instanceId,omitempty"`
+	Name           string              `json:"name"`
+	Protect        bool                `json:"protect"`
+	RetentionCount int                 `json:"retentionCount"`
+	RetentionDays  int                 `json:"retentionDays"`
+	ScopeID        *openapi_types.UUID `json:"scopeId,omitempty"`
 }
 
 // EffectiveFile defines model for EffectiveFile.
@@ -6149,6 +6686,9 @@ type AuditScopeFilter = openapi_types.UUID
 // AuditToFilter defines model for AuditToFilter.
 type AuditToFilter = time.Time
 
+// BackupStateFilter defines model for BackupStateFilter.
+type BackupStateFilter string
+
 // Cursor defines model for Cursor.
 type Cursor = string
 
@@ -6188,6 +6728,9 @@ type IdempotencyKey = string
 // ImportPath defines model for ImportPath.
 type ImportPath = openapi_types.UUID
 
+// InstanceFilter defines model for InstanceFilter.
+type InstanceFilter = openapi_types.UUID
+
 // InstancePath defines model for InstancePath.
 type InstancePath = openapi_types.UUID
 
@@ -6202,6 +6745,9 @@ type PolicyPath = openapi_types.UUID
 
 // ProposalPath defines model for ProposalPath.
 type ProposalPath = openapi_types.UUID
+
+// ProtectedFilter defines model for ProtectedFilter.
+type ProtectedFilter = bool
 
 // RegistryHost Example: registry.example.com
 type RegistryHost = string
@@ -6468,6 +7014,32 @@ type VerifyAuditsParams struct {
 
 	// Hash The hash of that checkpoint. Requires `sequence`.
 	Hash *AuditHash `form:"hash,omitempty" json:"hash,omitempty"`
+}
+
+// ListBackupPoliciesParams defines parameters for ListBackupPolicies.
+type ListBackupPoliciesParams struct {
+	InstanceID *InstanceFilter `form:"instanceId,omitempty" json:"instanceId,omitempty"`
+}
+
+// ListBackupsParams defines parameters for ListBackups.
+type ListBackupsParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor     *Cursor                 `form:"cursor,omitempty" json:"cursor,omitempty"`
+	InstanceID *InstanceFilter         `form:"instanceId,omitempty" json:"instanceId,omitempty"`
+	ScopeID    *ScopeFilter            `form:"scopeId,omitempty" json:"scopeId,omitempty"`
+	State      *ListBackupsParamsState `form:"state,omitempty" json:"state,omitempty"`
+	Protected  *ProtectedFilter        `form:"protected,omitempty" json:"protected,omitempty"`
+}
+
+// ListBackupsParamsState defines parameters for ListBackups.
+type ListBackupsParamsState string
+
+// GetBackupSummaryParams defines parameters for GetBackupSummary.
+type GetBackupSummaryParams struct {
+	InstanceID *InstanceFilter `form:"instanceId,omitempty" json:"instanceId,omitempty"`
+	ScopeID    *ScopeFilter    `form:"scopeId,omitempty" json:"scopeId,omitempty"`
 }
 
 // ListDatastoresParams defines parameters for ListDatastores.
@@ -6842,6 +7414,12 @@ type ReadReleaseParams struct {
 	Path FilePath `form:"path" json:"path"`
 }
 
+// ListRestoresParams defines parameters for ListRestores.
+type ListRestoresParams struct {
+	InstanceID *InstanceFilter     `form:"instanceId,omitempty" json:"instanceId,omitempty"`
+	BackupID   *openapi_types.UUID `form:"backupId,omitempty" json:"backupId,omitempty"`
+}
+
 // ListRetainedDataParams defines parameters for ListRetainedData.
 type ListRetainedDataParams struct {
 	AgentID *AgentFilter `form:"agentId,omitempty" json:"agentId,omitempty"`
@@ -7189,6 +7767,30 @@ type RestartAuditsJSONRequestBody = AuditRestart
 // SetRetentionJSONRequestBody defines body for SetRetention for application/json ContentType.
 type SetRetentionJSONRequestBody = AuditRetentionPut
 
+// CreateBackupBatchJSONRequestBody defines body for CreateBackupBatch for application/json ContentType.
+type CreateBackupBatchJSONRequestBody = BackupBatchCreate
+
+// CreateBackupPolicyJSONRequestBody defines body for CreateBackupPolicy for application/json ContentType.
+type CreateBackupPolicyJSONRequestBody = BackupPolicyInput
+
+// PreviewBackupPolicyJSONRequestBody defines body for PreviewBackupPolicy for application/json ContentType.
+type PreviewBackupPolicyJSONRequestBody = BackupPolicyPreviewInput
+
+// UpdateBackupPolicyJSONRequestBody defines body for UpdateBackupPolicy for application/json ContentType.
+type UpdateBackupPolicyJSONRequestBody = BackupPolicyInput
+
+// CreateBackupPolicyExemptionJSONRequestBody defines body for CreateBackupPolicyExemption for application/json ContentType.
+type CreateBackupPolicyExemptionJSONRequestBody = BackupExemptionCreate
+
+// CreateBackupJSONRequestBody defines body for CreateBackup for application/json ContentType.
+type CreateBackupJSONRequestBody = BackupCreate
+
+// ProtectBackupJSONRequestBody defines body for ProtectBackup for application/json ContentType.
+type ProtectBackupJSONRequestBody = BackupProtection
+
+// RestoreBackupJSONRequestBody defines body for RestoreBackup for application/json ContentType.
+type RestoreBackupJSONRequestBody = BackupRestoreCreate
+
 // CreateDatastoreJSONRequestBody defines body for CreateDatastore for application/json ContentType.
 type CreateDatastoreJSONRequestBody = DatastoreCreate
 
@@ -7254,6 +7856,9 @@ type CreateInstanceMigrationJSONRequestBody = InstanceMigrationCreate
 
 // CommandInstancesJSONRequestBody defines body for CommandInstances for application/json ContentType.
 type CommandInstancesJSONRequestBody = InstanceBatch
+
+// CreateInstanceBackupJSONRequestBody defines body for CreateInstanceBackup for application/json ContentType.
+type CreateInstanceBackupJSONRequestBody = BackupCreateOptions
 
 // CommandInstanceJSONRequestBody defines body for CommandInstance for application/json ContentType.
 type CommandInstanceJSONRequestBody = InstanceCommand
@@ -8270,6 +8875,178 @@ type ClientInterface interface {
 	// Corresponds with GET /workspaces/{workspaceId}/audit/verification (the `VerifyAudits` operationId).
 	VerifyAudits(ctx context.Context, workspaceID WorkspaceID, params *VerifyAuditsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListBackupBatches List backup and restore batches.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/backup-batches (the `ListBackupBatches` operationId).
+	ListBackupBatches(ctx context.Context, workspaceID WorkspaceID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateBackupBatchWithBody Back up or restore many instances with fixed targets.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/backup-batches (the `CreateBackupBatch` operationId).
+	CreateBackupBatchWithBody(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateBackupBatch Back up or restore many instances with fixed targets.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/backup-batches (the `CreateBackupBatch` operationId).
+	CreateBackupBatch(ctx context.Context, workspaceID WorkspaceID, body CreateBackupBatchJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetBackupBatch Read a batch and the result of every target.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/backup-batches/{batchId} (the `GetBackupBatch` operationId).
+	GetBackupBatch(ctx context.Context, workspaceID WorkspaceID, batchID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RetryBackupBatch Retry the failed or refused items of a batch.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/backup-batches/{batchId}/retry (the `RetryBackupBatch` operationId).
+	RetryBackupBatch(ctx context.Context, workspaceID WorkspaceID, batchID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListBackupPolicies List backup policies the caller may read.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/backup-policies (the `ListBackupPolicies` operationId).
+	ListBackupPolicies(ctx context.Context, workspaceID WorkspaceID, params *ListBackupPoliciesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateBackupPolicyWithBody Create a shared backup policy.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/backup-policies (the `CreateBackupPolicy` operationId).
+	CreateBackupPolicyWithBody(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateBackupPolicy Create a shared backup policy.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/backup-policies (the `CreateBackupPolicy` operationId).
+	CreateBackupPolicy(ctx context.Context, workspaceID WorkspaceID, body CreateBackupPolicyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PreviewBackupPolicyWithBody Show which instances gain or lose a proposed backup policy.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/backup-policies/preview (the `PreviewBackupPolicy` operationId).
+	PreviewBackupPolicyWithBody(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PreviewBackupPolicy Show which instances gain or lose a proposed backup policy.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/backup-policies/preview (the `PreviewBackupPolicy` operationId).
+	PreviewBackupPolicy(ctx context.Context, workspaceID WorkspaceID, body PreviewBackupPolicyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteBackupPolicy Delete a backup policy.
+	//
+	// Corresponds with DELETE /workspaces/{workspaceId}/backup-policies/{policyId} (the `DeleteBackupPolicy` operationId).
+	DeleteBackupPolicy(ctx context.Context, workspaceID WorkspaceID, policyID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetBackupPolicy Read one backup policy.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/backup-policies/{policyId} (the `GetBackupPolicy` operationId).
+	GetBackupPolicy(ctx context.Context, workspaceID WorkspaceID, policyID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateBackupPolicyWithBody Change a backup policy.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /workspaces/{workspaceId}/backup-policies/{policyId} (the `UpdateBackupPolicy` operationId).
+	UpdateBackupPolicyWithBody(ctx context.Context, workspaceID WorkspaceID, policyID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateBackupPolicy Change a backup policy.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /workspaces/{workspaceId}/backup-policies/{policyId} (the `UpdateBackupPolicy` operationId).
+	UpdateBackupPolicy(ctx context.Context, workspaceID WorkspaceID, policyID openapi_types.UUID, body UpdateBackupPolicyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListBackupPolicyExemptions List exemptions of a policy.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/backup-policies/{policyId}/exemptions (the `ListBackupPolicyExemptions` operationId).
+	ListBackupPolicyExemptions(ctx context.Context, workspaceID WorkspaceID, policyID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateBackupPolicyExemptionWithBody Excuse one instance from one policy.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/backup-policies/{policyId}/exemptions (the `CreateBackupPolicyExemption` operationId).
+	CreateBackupPolicyExemptionWithBody(ctx context.Context, workspaceID WorkspaceID, policyID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateBackupPolicyExemption Excuse one instance from one policy.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/backup-policies/{policyId}/exemptions (the `CreateBackupPolicyExemption` operationId).
+	CreateBackupPolicyExemption(ctx context.Context, workspaceID WorkspaceID, policyID openapi_types.UUID, body CreateBackupPolicyExemptionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteBackupPolicyExemption Remove an exemption.
+	//
+	// Corresponds with DELETE /workspaces/{workspaceId}/backup-policies/{policyId}/exemptions/{exemptionId} (the `DeleteBackupPolicyExemption` operationId).
+	DeleteBackupPolicyExemption(ctx context.Context, workspaceID WorkspaceID, policyID openapi_types.UUID, exemptionID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListBackups List backups the caller may read.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/backups (the `ListBackups` operationId).
+	ListBackups(ctx context.Context, workspaceID WorkspaceID, params *ListBackupsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateBackupWithBody Back up one instance.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/backups (the `CreateBackup` operationId).
+	CreateBackupWithBody(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateBackup Back up one instance.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/backups (the `CreateBackup` operationId).
+	CreateBackup(ctx context.Context, workspaceID WorkspaceID, body CreateBackupJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetBackupSummary Count backups and storage for the workspace, a scope, or an instance.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/backups/summary (the `GetBackupSummary` operationId).
+	GetBackupSummary(ctx context.Context, workspaceID WorkspaceID, params *GetBackupSummaryParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteBackup Delete a backup unless it is protected.
+	//
+	// Corresponds with DELETE /workspaces/{workspaceId}/backups/{backupId} (the `DeleteBackup` operationId).
+	DeleteBackup(ctx context.Context, workspaceID WorkspaceID, backupID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetBackup Read one backup.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/backups/{backupId} (the `GetBackup` operationId).
+	GetBackup(ctx context.Context, workspaceID WorkspaceID, backupID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ProtectBackupWithBody Protect or unprotect a backup.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/backups/{backupId}/protect (the `ProtectBackup` operationId).
+	ProtectBackupWithBody(ctx context.Context, workspaceID WorkspaceID, backupID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ProtectBackup Protect or unprotect a backup.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/backups/{backupId}/protect (the `ProtectBackup` operationId).
+	ProtectBackup(ctx context.Context, workspaceID WorkspaceID, backupID openapi_types.UUID, body ProtectBackupJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RestoreBackupWithBody Restore a backup onto its instance or another instance.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/backups/{backupId}/restore (the `RestoreBackup` operationId).
+	RestoreBackupWithBody(ctx context.Context, workspaceID WorkspaceID, backupID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RestoreBackup Restore a backup onto its instance or another instance.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/backups/{backupId}/restore (the `RestoreBackup` operationId).
+	RestoreBackup(ctx context.Context, workspaceID WorkspaceID, backupID openapi_types.UUID, body RestoreBackupJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetCapacity Report agent capacity and instances that could not be placed.
 	//
 	// Everything that a system outside Runtime needs to add or remove machines. A deployment that waits for approval is not demand yet.
@@ -8892,6 +9669,30 @@ type ClientInterface interface {
 	// Corresponds with GET /workspaces/{workspaceId}/instances/{instanceId} (the `GetInstance` operationId).
 	GetInstance(ctx context.Context, workspaceID WorkspaceID, instanceID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetInstanceBackupPolicies List policies that apply to one instance.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/instances/{instanceId}/backup-policies (the `GetInstanceBackupPolicies` operationId).
+	GetInstanceBackupPolicies(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListInstanceBackups List one instance's backups.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/instances/{instanceId}/backups (the `ListInstanceBackups` operationId).
+	ListInstanceBackups(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateInstanceBackupWithBody Back up one instance.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/backups (the `CreateInstanceBackup` operationId).
+	CreateInstanceBackupWithBody(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateInstanceBackup Back up one instance.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/backups (the `CreateInstanceBackup` operationId).
+	CreateInstanceBackup(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, body CreateInstanceBackupJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// CommandInstanceWithBody Start, stop, restart, or reinstall an instance.
 	//
 	// `reinstall` runs the installation procedure of the active release again and replaces the files that it produced before. Volumes and files that nothing manages stay. The instance keeps its previous files when the procedure fails, and returns to its previous desired state.
@@ -9386,6 +10187,21 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /workspaces/{workspaceId}/releases/{releaseId}/manifest (the `GetManifest` operationId).
 	GetManifest(ctx context.Context, workspaceID WorkspaceID, releaseID ReleaseID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListRestores List restores the caller may read.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/restores (the `ListRestores` operationId).
+	ListRestores(ctx context.Context, workspaceID WorkspaceID, params *ListRestoresParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetRestore Read one restore.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/restores/{restoreId} (the `GetRestore` operationId).
+	GetRestore(ctx context.Context, workspaceID WorkspaceID, restoreID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AcceptRestore Accept a restored instance and delete the data it replaced.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/restores/{restoreId}/accept (the `AcceptRestore` operationId).
+	AcceptRestore(ctx context.Context, workspaceID WorkspaceID, restoreID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListRetainedData List the data that removed instances and relocations left on their machines.
 	//
@@ -12067,6 +12883,458 @@ func (c *Client) VerifyAudits(ctx context.Context, workspaceID WorkspaceID, para
 	return c.Client.Do(req)
 }
 
+// ListBackupBatches List backup and restore batches.
+//
+// Corresponds with GET /workspaces/{workspaceId}/backup-batches (the `ListBackupBatches` operationId).
+func (c *Client) ListBackupBatches(ctx context.Context, workspaceID WorkspaceID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListBackupBatchesRequest(c.Server, workspaceID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateBackupBatchWithBody Back up or restore many instances with fixed targets.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/backup-batches (the `CreateBackupBatch` operationId).
+func (c *Client) CreateBackupBatchWithBody(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateBackupBatchRequestWithBody(c.Server, workspaceID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateBackupBatch Back up or restore many instances with fixed targets.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/backup-batches (the `CreateBackupBatch` operationId).
+func (c *Client) CreateBackupBatch(ctx context.Context, workspaceID WorkspaceID, body CreateBackupBatchJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateBackupBatchRequest(c.Server, workspaceID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetBackupBatch Read a batch and the result of every target.
+//
+// Corresponds with GET /workspaces/{workspaceId}/backup-batches/{batchId} (the `GetBackupBatch` operationId).
+func (c *Client) GetBackupBatch(ctx context.Context, workspaceID WorkspaceID, batchID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetBackupBatchRequest(c.Server, workspaceID, batchID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RetryBackupBatch Retry the failed or refused items of a batch.
+//
+// Corresponds with POST /workspaces/{workspaceId}/backup-batches/{batchId}/retry (the `RetryBackupBatch` operationId).
+func (c *Client) RetryBackupBatch(ctx context.Context, workspaceID WorkspaceID, batchID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRetryBackupBatchRequest(c.Server, workspaceID, batchID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListBackupPolicies List backup policies the caller may read.
+//
+// Corresponds with GET /workspaces/{workspaceId}/backup-policies (the `ListBackupPolicies` operationId).
+func (c *Client) ListBackupPolicies(ctx context.Context, workspaceID WorkspaceID, params *ListBackupPoliciesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListBackupPoliciesRequest(c.Server, workspaceID, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateBackupPolicyWithBody Create a shared backup policy.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/backup-policies (the `CreateBackupPolicy` operationId).
+func (c *Client) CreateBackupPolicyWithBody(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateBackupPolicyRequestWithBody(c.Server, workspaceID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateBackupPolicy Create a shared backup policy.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/backup-policies (the `CreateBackupPolicy` operationId).
+func (c *Client) CreateBackupPolicy(ctx context.Context, workspaceID WorkspaceID, body CreateBackupPolicyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateBackupPolicyRequest(c.Server, workspaceID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PreviewBackupPolicyWithBody Show which instances gain or lose a proposed backup policy.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/backup-policies/preview (the `PreviewBackupPolicy` operationId).
+func (c *Client) PreviewBackupPolicyWithBody(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPreviewBackupPolicyRequestWithBody(c.Server, workspaceID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PreviewBackupPolicy Show which instances gain or lose a proposed backup policy.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/backup-policies/preview (the `PreviewBackupPolicy` operationId).
+func (c *Client) PreviewBackupPolicy(ctx context.Context, workspaceID WorkspaceID, body PreviewBackupPolicyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPreviewBackupPolicyRequest(c.Server, workspaceID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteBackupPolicy Delete a backup policy.
+//
+// Corresponds with DELETE /workspaces/{workspaceId}/backup-policies/{policyId} (the `DeleteBackupPolicy` operationId).
+func (c *Client) DeleteBackupPolicy(ctx context.Context, workspaceID WorkspaceID, policyID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteBackupPolicyRequest(c.Server, workspaceID, policyID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetBackupPolicy Read one backup policy.
+//
+// Corresponds with GET /workspaces/{workspaceId}/backup-policies/{policyId} (the `GetBackupPolicy` operationId).
+func (c *Client) GetBackupPolicy(ctx context.Context, workspaceID WorkspaceID, policyID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetBackupPolicyRequest(c.Server, workspaceID, policyID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateBackupPolicyWithBody Change a backup policy.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /workspaces/{workspaceId}/backup-policies/{policyId} (the `UpdateBackupPolicy` operationId).
+func (c *Client) UpdateBackupPolicyWithBody(ctx context.Context, workspaceID WorkspaceID, policyID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateBackupPolicyRequestWithBody(c.Server, workspaceID, policyID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateBackupPolicy Change a backup policy.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /workspaces/{workspaceId}/backup-policies/{policyId} (the `UpdateBackupPolicy` operationId).
+func (c *Client) UpdateBackupPolicy(ctx context.Context, workspaceID WorkspaceID, policyID openapi_types.UUID, body UpdateBackupPolicyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateBackupPolicyRequest(c.Server, workspaceID, policyID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListBackupPolicyExemptions List exemptions of a policy.
+//
+// Corresponds with GET /workspaces/{workspaceId}/backup-policies/{policyId}/exemptions (the `ListBackupPolicyExemptions` operationId).
+func (c *Client) ListBackupPolicyExemptions(ctx context.Context, workspaceID WorkspaceID, policyID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListBackupPolicyExemptionsRequest(c.Server, workspaceID, policyID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateBackupPolicyExemptionWithBody Excuse one instance from one policy.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/backup-policies/{policyId}/exemptions (the `CreateBackupPolicyExemption` operationId).
+func (c *Client) CreateBackupPolicyExemptionWithBody(ctx context.Context, workspaceID WorkspaceID, policyID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateBackupPolicyExemptionRequestWithBody(c.Server, workspaceID, policyID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateBackupPolicyExemption Excuse one instance from one policy.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/backup-policies/{policyId}/exemptions (the `CreateBackupPolicyExemption` operationId).
+func (c *Client) CreateBackupPolicyExemption(ctx context.Context, workspaceID WorkspaceID, policyID openapi_types.UUID, body CreateBackupPolicyExemptionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateBackupPolicyExemptionRequest(c.Server, workspaceID, policyID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteBackupPolicyExemption Remove an exemption.
+//
+// Corresponds with DELETE /workspaces/{workspaceId}/backup-policies/{policyId}/exemptions/{exemptionId} (the `DeleteBackupPolicyExemption` operationId).
+func (c *Client) DeleteBackupPolicyExemption(ctx context.Context, workspaceID WorkspaceID, policyID openapi_types.UUID, exemptionID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteBackupPolicyExemptionRequest(c.Server, workspaceID, policyID, exemptionID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListBackups List backups the caller may read.
+//
+// Corresponds with GET /workspaces/{workspaceId}/backups (the `ListBackups` operationId).
+func (c *Client) ListBackups(ctx context.Context, workspaceID WorkspaceID, params *ListBackupsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListBackupsRequest(c.Server, workspaceID, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateBackupWithBody Back up one instance.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/backups (the `CreateBackup` operationId).
+func (c *Client) CreateBackupWithBody(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateBackupRequestWithBody(c.Server, workspaceID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateBackup Back up one instance.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/backups (the `CreateBackup` operationId).
+func (c *Client) CreateBackup(ctx context.Context, workspaceID WorkspaceID, body CreateBackupJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateBackupRequest(c.Server, workspaceID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetBackupSummary Count backups and storage for the workspace, a scope, or an instance.
+//
+// Corresponds with GET /workspaces/{workspaceId}/backups/summary (the `GetBackupSummary` operationId).
+func (c *Client) GetBackupSummary(ctx context.Context, workspaceID WorkspaceID, params *GetBackupSummaryParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetBackupSummaryRequest(c.Server, workspaceID, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteBackup Delete a backup unless it is protected.
+//
+// Corresponds with DELETE /workspaces/{workspaceId}/backups/{backupId} (the `DeleteBackup` operationId).
+func (c *Client) DeleteBackup(ctx context.Context, workspaceID WorkspaceID, backupID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteBackupRequest(c.Server, workspaceID, backupID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetBackup Read one backup.
+//
+// Corresponds with GET /workspaces/{workspaceId}/backups/{backupId} (the `GetBackup` operationId).
+func (c *Client) GetBackup(ctx context.Context, workspaceID WorkspaceID, backupID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetBackupRequest(c.Server, workspaceID, backupID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ProtectBackupWithBody Protect or unprotect a backup.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/backups/{backupId}/protect (the `ProtectBackup` operationId).
+func (c *Client) ProtectBackupWithBody(ctx context.Context, workspaceID WorkspaceID, backupID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewProtectBackupRequestWithBody(c.Server, workspaceID, backupID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ProtectBackup Protect or unprotect a backup.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/backups/{backupId}/protect (the `ProtectBackup` operationId).
+func (c *Client) ProtectBackup(ctx context.Context, workspaceID WorkspaceID, backupID openapi_types.UUID, body ProtectBackupJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewProtectBackupRequest(c.Server, workspaceID, backupID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RestoreBackupWithBody Restore a backup onto its instance or another instance.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/backups/{backupId}/restore (the `RestoreBackup` operationId).
+func (c *Client) RestoreBackupWithBody(ctx context.Context, workspaceID WorkspaceID, backupID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRestoreBackupRequestWithBody(c.Server, workspaceID, backupID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RestoreBackup Restore a backup onto its instance or another instance.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/backups/{backupId}/restore (the `RestoreBackup` operationId).
+func (c *Client) RestoreBackup(ctx context.Context, workspaceID WorkspaceID, backupID openapi_types.UUID, body RestoreBackupJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRestoreBackupRequest(c.Server, workspaceID, backupID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetCapacity Report agent capacity and instances that could not be placed.
 //
 // Everything that a system outside Runtime needs to add or remove machines. A deployment that waits for approval is not demand yet.
@@ -13549,6 +14817,70 @@ func (c *Client) GetInstance(ctx context.Context, workspaceID WorkspaceID, insta
 	return c.Client.Do(req)
 }
 
+// GetInstanceBackupPolicies List policies that apply to one instance.
+//
+// Corresponds with GET /workspaces/{workspaceId}/instances/{instanceId}/backup-policies (the `GetInstanceBackupPolicies` operationId).
+func (c *Client) GetInstanceBackupPolicies(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetInstanceBackupPoliciesRequest(c.Server, workspaceID, instanceID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListInstanceBackups List one instance's backups.
+//
+// Corresponds with GET /workspaces/{workspaceId}/instances/{instanceId}/backups (the `ListInstanceBackups` operationId).
+func (c *Client) ListInstanceBackups(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListInstanceBackupsRequest(c.Server, workspaceID, instanceID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateInstanceBackupWithBody Back up one instance.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/backups (the `CreateInstanceBackup` operationId).
+func (c *Client) CreateInstanceBackupWithBody(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateInstanceBackupRequestWithBody(c.Server, workspaceID, instanceID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateInstanceBackup Back up one instance.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/backups (the `CreateInstanceBackup` operationId).
+func (c *Client) CreateInstanceBackup(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, body CreateInstanceBackupJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateInstanceBackupRequest(c.Server, workspaceID, instanceID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // CommandInstanceWithBody Start, stop, restart, or reinstall an instance.
 //
 // `reinstall` runs the installation procedure of the active release again and replaces the files that it produced before. Volumes and files that nothing manages stay. The instance keeps its previous files when the procedure fails, and returns to its previous desired state.
@@ -14704,6 +16036,51 @@ func (c *Client) ReadRelease(ctx context.Context, workspaceID WorkspaceID, relea
 // Corresponds with GET /workspaces/{workspaceId}/releases/{releaseId}/manifest (the `GetManifest` operationId).
 func (c *Client) GetManifest(ctx context.Context, workspaceID WorkspaceID, releaseID ReleaseID, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetManifestRequest(c.Server, workspaceID, releaseID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListRestores List restores the caller may read.
+//
+// Corresponds with GET /workspaces/{workspaceId}/restores (the `ListRestores` operationId).
+func (c *Client) ListRestores(ctx context.Context, workspaceID WorkspaceID, params *ListRestoresParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListRestoresRequest(c.Server, workspaceID, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetRestore Read one restore.
+//
+// Corresponds with GET /workspaces/{workspaceId}/restores/{restoreId} (the `GetRestore` operationId).
+func (c *Client) GetRestore(ctx context.Context, workspaceID WorkspaceID, restoreID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetRestoreRequest(c.Server, workspaceID, restoreID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AcceptRestore Accept a restored instance and delete the data it replaced.
+//
+// Corresponds with POST /workspaces/{workspaceId}/restores/{restoreId}/accept (the `AcceptRestore` operationId).
+func (c *Client) AcceptRestore(ctx context.Context, workspaceID WorkspaceID, restoreID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAcceptRestoreRequest(c.Server, workspaceID, restoreID)
 	if err != nil {
 		return nil, err
 	}
@@ -20766,6 +22143,1034 @@ func NewVerifyAuditsRequest(server string, workspaceID WorkspaceID, params *Veri
 	return req, nil
 }
 
+// NewListBackupBatchesRequest constructs an http.Request for the ListBackupBatches method
+func NewListBackupBatchesRequest(server string, workspaceID WorkspaceID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/backup-batches"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreateBackupBatchRequest calls the generic CreateBackupBatch builder with application/json body
+func NewCreateBackupBatchRequest(server string, workspaceID WorkspaceID, body CreateBackupBatchJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateBackupBatchRequestWithBody(server, workspaceID, "application/json", bodyReader)
+}
+
+// NewCreateBackupBatchRequestWithBody constructs an http.Request for the CreateBackupBatch method, with any body, and a specified content type
+func NewCreateBackupBatchRequestWithBody(server string, workspaceID WorkspaceID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/backup-batches"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetBackupBatchRequest constructs an http.Request for the GetBackupBatch method
+func NewGetBackupBatchRequest(server string, workspaceID WorkspaceID, batchID openapi_types.UUID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "batchId", batchID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/backup-batches/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewRetryBackupBatchRequest constructs an http.Request for the RetryBackupBatch method
+func NewRetryBackupBatchRequest(server string, workspaceID WorkspaceID, batchID openapi_types.UUID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "batchId", batchID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/backup-batches/" + pathParam1 + "/retry"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListBackupPoliciesRequest constructs an http.Request for the ListBackupPolicies method
+func NewListBackupPoliciesRequest(server string, workspaceID WorkspaceID, params *ListBackupPoliciesParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/backup-policies"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.InstanceID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "instanceId", *params.InstanceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreateBackupPolicyRequest calls the generic CreateBackupPolicy builder with application/json body
+func NewCreateBackupPolicyRequest(server string, workspaceID WorkspaceID, body CreateBackupPolicyJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateBackupPolicyRequestWithBody(server, workspaceID, "application/json", bodyReader)
+}
+
+// NewCreateBackupPolicyRequestWithBody constructs an http.Request for the CreateBackupPolicy method, with any body, and a specified content type
+func NewCreateBackupPolicyRequestWithBody(server string, workspaceID WorkspaceID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/backup-policies"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewPreviewBackupPolicyRequest calls the generic PreviewBackupPolicy builder with application/json body
+func NewPreviewBackupPolicyRequest(server string, workspaceID WorkspaceID, body PreviewBackupPolicyJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPreviewBackupPolicyRequestWithBody(server, workspaceID, "application/json", bodyReader)
+}
+
+// NewPreviewBackupPolicyRequestWithBody constructs an http.Request for the PreviewBackupPolicy method, with any body, and a specified content type
+func NewPreviewBackupPolicyRequestWithBody(server string, workspaceID WorkspaceID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/backup-policies/preview"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDeleteBackupPolicyRequest constructs an http.Request for the DeleteBackupPolicy method
+func NewDeleteBackupPolicyRequest(server string, workspaceID WorkspaceID, policyID openapi_types.UUID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "policyId", policyID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/backup-policies/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetBackupPolicyRequest constructs an http.Request for the GetBackupPolicy method
+func NewGetBackupPolicyRequest(server string, workspaceID WorkspaceID, policyID openapi_types.UUID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "policyId", policyID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/backup-policies/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewUpdateBackupPolicyRequest calls the generic UpdateBackupPolicy builder with application/json body
+func NewUpdateBackupPolicyRequest(server string, workspaceID WorkspaceID, policyID openapi_types.UUID, body UpdateBackupPolicyJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewUpdateBackupPolicyRequestWithBody(server, workspaceID, policyID, "application/json", bodyReader)
+}
+
+// NewUpdateBackupPolicyRequestWithBody constructs an http.Request for the UpdateBackupPolicy method, with any body, and a specified content type
+func NewUpdateBackupPolicyRequestWithBody(server string, workspaceID WorkspaceID, policyID openapi_types.UUID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "policyId", policyID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/backup-policies/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewListBackupPolicyExemptionsRequest constructs an http.Request for the ListBackupPolicyExemptions method
+func NewListBackupPolicyExemptionsRequest(server string, workspaceID WorkspaceID, policyID openapi_types.UUID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "policyId", policyID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/backup-policies/" + pathParam1 + "/exemptions"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreateBackupPolicyExemptionRequest calls the generic CreateBackupPolicyExemption builder with application/json body
+func NewCreateBackupPolicyExemptionRequest(server string, workspaceID WorkspaceID, policyID openapi_types.UUID, body CreateBackupPolicyExemptionJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateBackupPolicyExemptionRequestWithBody(server, workspaceID, policyID, "application/json", bodyReader)
+}
+
+// NewCreateBackupPolicyExemptionRequestWithBody constructs an http.Request for the CreateBackupPolicyExemption method, with any body, and a specified content type
+func NewCreateBackupPolicyExemptionRequestWithBody(server string, workspaceID WorkspaceID, policyID openapi_types.UUID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "policyId", policyID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/backup-policies/" + pathParam1 + "/exemptions"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDeleteBackupPolicyExemptionRequest constructs an http.Request for the DeleteBackupPolicyExemption method
+func NewDeleteBackupPolicyExemptionRequest(server string, workspaceID WorkspaceID, policyID openapi_types.UUID, exemptionID openapi_types.UUID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "policyId", policyID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "exemptionId", exemptionID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/backup-policies/" + pathParam1 + "/exemptions/" + pathParam2
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListBackupsRequest constructs an http.Request for the ListBackups method
+func NewListBackupsRequest(server string, workspaceID WorkspaceID, params *ListBackupsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/backups"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.InstanceID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "instanceId", *params.InstanceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ScopeID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "scopeId", *params.ScopeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.State != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "state", *params.State, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Protected != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "protected", *params.Protected, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreateBackupRequest calls the generic CreateBackup builder with application/json body
+func NewCreateBackupRequest(server string, workspaceID WorkspaceID, body CreateBackupJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateBackupRequestWithBody(server, workspaceID, "application/json", bodyReader)
+}
+
+// NewCreateBackupRequestWithBody constructs an http.Request for the CreateBackup method, with any body, and a specified content type
+func NewCreateBackupRequestWithBody(server string, workspaceID WorkspaceID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/backups"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetBackupSummaryRequest constructs an http.Request for the GetBackupSummary method
+func NewGetBackupSummaryRequest(server string, workspaceID WorkspaceID, params *GetBackupSummaryParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/backups/summary"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.InstanceID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "instanceId", *params.InstanceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ScopeID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "scopeId", *params.ScopeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewDeleteBackupRequest constructs an http.Request for the DeleteBackup method
+func NewDeleteBackupRequest(server string, workspaceID WorkspaceID, backupID openapi_types.UUID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "backupId", backupID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/backups/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetBackupRequest constructs an http.Request for the GetBackup method
+func NewGetBackupRequest(server string, workspaceID WorkspaceID, backupID openapi_types.UUID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "backupId", backupID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/backups/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewProtectBackupRequest calls the generic ProtectBackup builder with application/json body
+func NewProtectBackupRequest(server string, workspaceID WorkspaceID, backupID openapi_types.UUID, body ProtectBackupJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewProtectBackupRequestWithBody(server, workspaceID, backupID, "application/json", bodyReader)
+}
+
+// NewProtectBackupRequestWithBody constructs an http.Request for the ProtectBackup method, with any body, and a specified content type
+func NewProtectBackupRequestWithBody(server string, workspaceID WorkspaceID, backupID openapi_types.UUID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "backupId", backupID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/backups/" + pathParam1 + "/protect"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewRestoreBackupRequest calls the generic RestoreBackup builder with application/json body
+func NewRestoreBackupRequest(server string, workspaceID WorkspaceID, backupID openapi_types.UUID, body RestoreBackupJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewRestoreBackupRequestWithBody(server, workspaceID, backupID, "application/json", bodyReader)
+}
+
+// NewRestoreBackupRequestWithBody constructs an http.Request for the RestoreBackup method, with any body, and a specified content type
+func NewRestoreBackupRequestWithBody(server string, workspaceID WorkspaceID, backupID openapi_types.UUID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "backupId", backupID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/backups/" + pathParam1 + "/restore"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewGetCapacityRequest constructs an http.Request for the GetCapacity method
 func NewGetCapacityRequest(server string, workspaceID WorkspaceID) (*http.Request, error) {
 	var err error
@@ -24460,6 +26865,142 @@ func NewGetInstanceRequest(server string, workspaceID WorkspaceID, instanceID op
 	return req, nil
 }
 
+// NewGetInstanceBackupPoliciesRequest constructs an http.Request for the GetInstanceBackupPolicies method
+func NewGetInstanceBackupPoliciesRequest(server string, workspaceID WorkspaceID, instanceID InstancePath) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "instanceId", instanceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/instances/" + pathParam1 + "/backup-policies"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListInstanceBackupsRequest constructs an http.Request for the ListInstanceBackups method
+func NewListInstanceBackupsRequest(server string, workspaceID WorkspaceID, instanceID InstancePath) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "instanceId", instanceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/instances/" + pathParam1 + "/backups"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreateInstanceBackupRequest calls the generic CreateInstanceBackup builder with application/json body
+func NewCreateInstanceBackupRequest(server string, workspaceID WorkspaceID, instanceID InstancePath, body CreateInstanceBackupJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateInstanceBackupRequestWithBody(server, workspaceID, instanceID, "application/json", bodyReader)
+}
+
+// NewCreateInstanceBackupRequestWithBody constructs an http.Request for the CreateInstanceBackup method, with any body, and a specified content type
+func NewCreateInstanceBackupRequestWithBody(server string, workspaceID WorkspaceID, instanceID InstancePath, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "instanceId", instanceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/instances/" + pathParam1 + "/backups"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewCommandInstanceRequest calls the generic CommandInstance builder with application/json body
 func NewCommandInstanceRequest(server string, workspaceID WorkspaceID, instanceID openapi_types.UUID, params *CommandInstanceParams, body CommandInstanceJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -27550,6 +30091,161 @@ func NewGetManifestRequest(server string, workspaceID WorkspaceID, releaseID Rel
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListRestoresRequest constructs an http.Request for the ListRestores method
+func NewListRestoresRequest(server string, workspaceID WorkspaceID, params *ListRestoresParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/restores"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.InstanceID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "instanceId", *params.InstanceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.BackupID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "backupId", *params.BackupID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetRestoreRequest constructs an http.Request for the GetRestore method
+func NewGetRestoreRequest(server string, workspaceID WorkspaceID, restoreID openapi_types.UUID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "restoreId", restoreID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/restores/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewAcceptRestoreRequest constructs an http.Request for the AcceptRestore method
+func NewAcceptRestoreRequest(server string, workspaceID WorkspaceID, restoreID openapi_types.UUID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "restoreId", restoreID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/restores/" + pathParam1 + "/accept"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -33452,6 +36148,202 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /workspaces/{workspaceId}/audit/verification (the `VerifyAudits` operationId).
 	VerifyAuditsWithResponse(ctx context.Context, workspaceID WorkspaceID, params *VerifyAuditsParams, reqEditors ...RequestEditorFn) (*VerifyAuditsResponse, error)
 
+	// ListBackupBatchesWithResponse List backup and restore batches.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/backup-batches (the `ListBackupBatches` operationId).
+	ListBackupBatchesWithResponse(ctx context.Context, workspaceID WorkspaceID, reqEditors ...RequestEditorFn) (*ListBackupBatchesResponse, error)
+
+	// CreateBackupBatchWithBodyWithResponse Back up or restore many instances with fixed targets.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/backup-batches (the `CreateBackupBatch` operationId).
+	CreateBackupBatchWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateBackupBatchResponse, error)
+
+	// CreateBackupBatchWithResponse Back up or restore many instances with fixed targets.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/backup-batches (the `CreateBackupBatch` operationId).
+	CreateBackupBatchWithResponse(ctx context.Context, workspaceID WorkspaceID, body CreateBackupBatchJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateBackupBatchResponse, error)
+
+	// GetBackupBatchWithResponse Read a batch and the result of every target.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/backup-batches/{batchId} (the `GetBackupBatch` operationId).
+	GetBackupBatchWithResponse(ctx context.Context, workspaceID WorkspaceID, batchID openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetBackupBatchResponse, error)
+
+	// RetryBackupBatchWithResponse Retry the failed or refused items of a batch.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/backup-batches/{batchId}/retry (the `RetryBackupBatch` operationId).
+	RetryBackupBatchWithResponse(ctx context.Context, workspaceID WorkspaceID, batchID openapi_types.UUID, reqEditors ...RequestEditorFn) (*RetryBackupBatchResponse, error)
+
+	// ListBackupPoliciesWithResponse List backup policies the caller may read.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/backup-policies (the `ListBackupPolicies` operationId).
+	ListBackupPoliciesWithResponse(ctx context.Context, workspaceID WorkspaceID, params *ListBackupPoliciesParams, reqEditors ...RequestEditorFn) (*ListBackupPoliciesResponse, error)
+
+	// CreateBackupPolicyWithBodyWithResponse Create a shared backup policy.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/backup-policies (the `CreateBackupPolicy` operationId).
+	CreateBackupPolicyWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateBackupPolicyResponse, error)
+
+	// CreateBackupPolicyWithResponse Create a shared backup policy.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/backup-policies (the `CreateBackupPolicy` operationId).
+	CreateBackupPolicyWithResponse(ctx context.Context, workspaceID WorkspaceID, body CreateBackupPolicyJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateBackupPolicyResponse, error)
+
+	// PreviewBackupPolicyWithBodyWithResponse Show which instances gain or lose a proposed backup policy.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/backup-policies/preview (the `PreviewBackupPolicy` operationId).
+	PreviewBackupPolicyWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PreviewBackupPolicyResponse, error)
+
+	// PreviewBackupPolicyWithResponse Show which instances gain or lose a proposed backup policy.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/backup-policies/preview (the `PreviewBackupPolicy` operationId).
+	PreviewBackupPolicyWithResponse(ctx context.Context, workspaceID WorkspaceID, body PreviewBackupPolicyJSONRequestBody, reqEditors ...RequestEditorFn) (*PreviewBackupPolicyResponse, error)
+
+	// DeleteBackupPolicyWithResponse Delete a backup policy.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /workspaces/{workspaceId}/backup-policies/{policyId} (the `DeleteBackupPolicy` operationId).
+	DeleteBackupPolicyWithResponse(ctx context.Context, workspaceID WorkspaceID, policyID openapi_types.UUID, reqEditors ...RequestEditorFn) (*DeleteBackupPolicyResponse, error)
+
+	// GetBackupPolicyWithResponse Read one backup policy.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/backup-policies/{policyId} (the `GetBackupPolicy` operationId).
+	GetBackupPolicyWithResponse(ctx context.Context, workspaceID WorkspaceID, policyID openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetBackupPolicyResponse, error)
+
+	// UpdateBackupPolicyWithBodyWithResponse Change a backup policy.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /workspaces/{workspaceId}/backup-policies/{policyId} (the `UpdateBackupPolicy` operationId).
+	UpdateBackupPolicyWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, policyID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateBackupPolicyResponse, error)
+
+	// UpdateBackupPolicyWithResponse Change a backup policy.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /workspaces/{workspaceId}/backup-policies/{policyId} (the `UpdateBackupPolicy` operationId).
+	UpdateBackupPolicyWithResponse(ctx context.Context, workspaceID WorkspaceID, policyID openapi_types.UUID, body UpdateBackupPolicyJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateBackupPolicyResponse, error)
+
+	// ListBackupPolicyExemptionsWithResponse List exemptions of a policy.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/backup-policies/{policyId}/exemptions (the `ListBackupPolicyExemptions` operationId).
+	ListBackupPolicyExemptionsWithResponse(ctx context.Context, workspaceID WorkspaceID, policyID openapi_types.UUID, reqEditors ...RequestEditorFn) (*ListBackupPolicyExemptionsResponse, error)
+
+	// CreateBackupPolicyExemptionWithBodyWithResponse Excuse one instance from one policy.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/backup-policies/{policyId}/exemptions (the `CreateBackupPolicyExemption` operationId).
+	CreateBackupPolicyExemptionWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, policyID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateBackupPolicyExemptionResponse, error)
+
+	// CreateBackupPolicyExemptionWithResponse Excuse one instance from one policy.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/backup-policies/{policyId}/exemptions (the `CreateBackupPolicyExemption` operationId).
+	CreateBackupPolicyExemptionWithResponse(ctx context.Context, workspaceID WorkspaceID, policyID openapi_types.UUID, body CreateBackupPolicyExemptionJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateBackupPolicyExemptionResponse, error)
+
+	// DeleteBackupPolicyExemptionWithResponse Remove an exemption.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /workspaces/{workspaceId}/backup-policies/{policyId}/exemptions/{exemptionId} (the `DeleteBackupPolicyExemption` operationId).
+	DeleteBackupPolicyExemptionWithResponse(ctx context.Context, workspaceID WorkspaceID, policyID openapi_types.UUID, exemptionID openapi_types.UUID, reqEditors ...RequestEditorFn) (*DeleteBackupPolicyExemptionResponse, error)
+
+	// ListBackupsWithResponse List backups the caller may read.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/backups (the `ListBackups` operationId).
+	ListBackupsWithResponse(ctx context.Context, workspaceID WorkspaceID, params *ListBackupsParams, reqEditors ...RequestEditorFn) (*ListBackupsResponse, error)
+
+	// CreateBackupWithBodyWithResponse Back up one instance.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/backups (the `CreateBackup` operationId).
+	CreateBackupWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateBackupResponse, error)
+
+	// CreateBackupWithResponse Back up one instance.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/backups (the `CreateBackup` operationId).
+	CreateBackupWithResponse(ctx context.Context, workspaceID WorkspaceID, body CreateBackupJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateBackupResponse, error)
+
+	// GetBackupSummaryWithResponse Count backups and storage for the workspace, a scope, or an instance.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/backups/summary (the `GetBackupSummary` operationId).
+	GetBackupSummaryWithResponse(ctx context.Context, workspaceID WorkspaceID, params *GetBackupSummaryParams, reqEditors ...RequestEditorFn) (*GetBackupSummaryResponse, error)
+
+	// DeleteBackupWithResponse Delete a backup unless it is protected.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /workspaces/{workspaceId}/backups/{backupId} (the `DeleteBackup` operationId).
+	DeleteBackupWithResponse(ctx context.Context, workspaceID WorkspaceID, backupID openapi_types.UUID, reqEditors ...RequestEditorFn) (*DeleteBackupResponse, error)
+
+	// GetBackupWithResponse Read one backup.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/backups/{backupId} (the `GetBackup` operationId).
+	GetBackupWithResponse(ctx context.Context, workspaceID WorkspaceID, backupID openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetBackupResponse, error)
+
+	// ProtectBackupWithBodyWithResponse Protect or unprotect a backup.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/backups/{backupId}/protect (the `ProtectBackup` operationId).
+	ProtectBackupWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, backupID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ProtectBackupResponse, error)
+
+	// ProtectBackupWithResponse Protect or unprotect a backup.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/backups/{backupId}/protect (the `ProtectBackup` operationId).
+	ProtectBackupWithResponse(ctx context.Context, workspaceID WorkspaceID, backupID openapi_types.UUID, body ProtectBackupJSONRequestBody, reqEditors ...RequestEditorFn) (*ProtectBackupResponse, error)
+
+	// RestoreBackupWithBodyWithResponse Restore a backup onto its instance or another instance.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/backups/{backupId}/restore (the `RestoreBackup` operationId).
+	RestoreBackupWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, backupID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RestoreBackupResponse, error)
+
+	// RestoreBackupWithResponse Restore a backup onto its instance or another instance.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/backups/{backupId}/restore (the `RestoreBackup` operationId).
+	RestoreBackupWithResponse(ctx context.Context, workspaceID WorkspaceID, backupID openapi_types.UUID, body RestoreBackupJSONRequestBody, reqEditors ...RequestEditorFn) (*RestoreBackupResponse, error)
+
 	// GetCapacityWithResponse Report agent capacity and instances that could not be placed.
 	//
 	// Everything that a system outside Runtime needs to add or remove machines. A deployment that waits for approval is not demand yet.
@@ -34158,6 +37050,34 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /workspaces/{workspaceId}/instances/{instanceId} (the `GetInstance` operationId).
 	GetInstanceWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetInstanceResponse, error)
 
+	// GetInstanceBackupPoliciesWithResponse List policies that apply to one instance.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/instances/{instanceId}/backup-policies (the `GetInstanceBackupPolicies` operationId).
+	GetInstanceBackupPoliciesWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, reqEditors ...RequestEditorFn) (*GetInstanceBackupPoliciesResponse, error)
+
+	// ListInstanceBackupsWithResponse List one instance's backups.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/instances/{instanceId}/backups (the `ListInstanceBackups` operationId).
+	ListInstanceBackupsWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, reqEditors ...RequestEditorFn) (*ListInstanceBackupsResponse, error)
+
+	// CreateInstanceBackupWithBodyWithResponse Back up one instance.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/backups (the `CreateInstanceBackup` operationId).
+	CreateInstanceBackupWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateInstanceBackupResponse, error)
+
+	// CreateInstanceBackupWithResponse Back up one instance.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/backups (the `CreateInstanceBackup` operationId).
+	CreateInstanceBackupWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, body CreateInstanceBackupJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateInstanceBackupResponse, error)
+
 	// CommandInstanceWithBodyWithResponse Start, stop, restart, or reinstall an instance.
 	//
 	// `reinstall` runs the installation procedure of the active release again and replaces the files that it produced before. Volumes and files that nothing manages stay. The instance keeps its previous files when the procedure fails, and returns to its previous desired state.
@@ -34704,6 +37624,27 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /workspaces/{workspaceId}/releases/{releaseId}/manifest (the `GetManifest` operationId).
 	GetManifestWithResponse(ctx context.Context, workspaceID WorkspaceID, releaseID ReleaseID, reqEditors ...RequestEditorFn) (*GetManifestResponse, error)
+
+	// ListRestoresWithResponse List restores the caller may read.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/restores (the `ListRestores` operationId).
+	ListRestoresWithResponse(ctx context.Context, workspaceID WorkspaceID, params *ListRestoresParams, reqEditors ...RequestEditorFn) (*ListRestoresResponse, error)
+
+	// GetRestoreWithResponse Read one restore.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/restores/{restoreId} (the `GetRestore` operationId).
+	GetRestoreWithResponse(ctx context.Context, workspaceID WorkspaceID, restoreID openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetRestoreResponse, error)
+
+	// AcceptRestoreWithResponse Accept a restored instance and delete the data it replaced.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/restores/{restoreId}/accept (the `AcceptRestore` operationId).
+	AcceptRestoreWithResponse(ctx context.Context, workspaceID WorkspaceID, restoreID openapi_types.UUID, reqEditors ...RequestEditorFn) (*AcceptRestoreResponse, error)
 
 	// ListRetainedDataWithResponse List the data that removed instances and relocations left on their machines.
 	//
@@ -39438,6 +42379,945 @@ func (r VerifyAuditsResponse) ContentType() string {
 	return ""
 }
 
+type ListBackupBatchesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *BackupBatchPage
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListBackupBatchesResponse) GetJSON200() *BackupBatchPage {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListBackupBatchesResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListBackupBatchesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListBackupBatchesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListBackupBatchesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListBackupBatchesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CreateBackupBatchResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *BackupBatch
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CreateBackupBatchResponse) GetJSON201() *BackupBatch {
+	return r.JSON201
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r CreateBackupBatchResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateBackupBatchResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateBackupBatchResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateBackupBatchResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateBackupBatchResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetBackupBatchResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *BackupBatch
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetBackupBatchResponse) GetJSON200() *BackupBatch {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetBackupBatchResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetBackupBatchResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetBackupBatchResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetBackupBatchResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetBackupBatchResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RetryBackupBatchResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *BackupBatch
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r RetryBackupBatchResponse) GetJSON200() *BackupBatch {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r RetryBackupBatchResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r RetryBackupBatchResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RetryBackupBatchResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RetryBackupBatchResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RetryBackupBatchResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListBackupPoliciesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *BackupPolicyList
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListBackupPoliciesResponse) GetJSON200() *BackupPolicyList {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListBackupPoliciesResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListBackupPoliciesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListBackupPoliciesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListBackupPoliciesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListBackupPoliciesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CreateBackupPolicyResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *BackupPolicy
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CreateBackupPolicyResponse) GetJSON201() *BackupPolicy {
+	return r.JSON201
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r CreateBackupPolicyResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateBackupPolicyResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateBackupPolicyResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateBackupPolicyResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateBackupPolicyResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PreviewBackupPolicyResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *BackupPolicyPreview
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PreviewBackupPolicyResponse) GetJSON200() *BackupPolicyPreview {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r PreviewBackupPolicyResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r PreviewBackupPolicyResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PreviewBackupPolicyResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PreviewBackupPolicyResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PreviewBackupPolicyResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeleteBackupPolicyResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r DeleteBackupPolicyResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteBackupPolicyResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteBackupPolicyResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteBackupPolicyResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteBackupPolicyResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetBackupPolicyResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *BackupPolicy
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetBackupPolicyResponse) GetJSON200() *BackupPolicy {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetBackupPolicyResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetBackupPolicyResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetBackupPolicyResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetBackupPolicyResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetBackupPolicyResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type UpdateBackupPolicyResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *BackupPolicy
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r UpdateBackupPolicyResponse) GetJSON200() *BackupPolicy {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r UpdateBackupPolicyResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r UpdateBackupPolicyResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UpdateBackupPolicyResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UpdateBackupPolicyResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UpdateBackupPolicyResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListBackupPolicyExemptionsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *BackupExemptionList
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListBackupPolicyExemptionsResponse) GetJSON200() *BackupExemptionList {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListBackupPolicyExemptionsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListBackupPolicyExemptionsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListBackupPolicyExemptionsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListBackupPolicyExemptionsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListBackupPolicyExemptionsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CreateBackupPolicyExemptionResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *BackupExemption
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CreateBackupPolicyExemptionResponse) GetJSON201() *BackupExemption {
+	return r.JSON201
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r CreateBackupPolicyExemptionResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateBackupPolicyExemptionResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateBackupPolicyExemptionResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateBackupPolicyExemptionResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateBackupPolicyExemptionResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeleteBackupPolicyExemptionResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r DeleteBackupPolicyExemptionResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteBackupPolicyExemptionResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteBackupPolicyExemptionResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteBackupPolicyExemptionResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteBackupPolicyExemptionResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListBackupsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *BackupPage
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListBackupsResponse) GetJSON200() *BackupPage {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListBackupsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListBackupsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListBackupsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListBackupsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListBackupsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CreateBackupResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *Backup
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CreateBackupResponse) GetJSON201() *Backup {
+	return r.JSON201
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r CreateBackupResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateBackupResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateBackupResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateBackupResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateBackupResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetBackupSummaryResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *BackupSummary
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetBackupSummaryResponse) GetJSON200() *BackupSummary {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetBackupSummaryResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetBackupSummaryResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetBackupSummaryResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetBackupSummaryResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetBackupSummaryResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeleteBackupResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r DeleteBackupResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteBackupResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteBackupResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteBackupResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteBackupResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetBackupResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Backup
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetBackupResponse) GetJSON200() *Backup {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetBackupResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetBackupResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetBackupResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetBackupResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetBackupResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ProtectBackupResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Backup
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ProtectBackupResponse) GetJSON200() *Backup {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ProtectBackupResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ProtectBackupResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ProtectBackupResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ProtectBackupResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ProtectBackupResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RestoreBackupResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *BackupRestore
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r RestoreBackupResponse) GetJSON201() *BackupRestore {
+	return r.JSON201
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r RestoreBackupResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r RestoreBackupResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RestoreBackupResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RestoreBackupResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RestoreBackupResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetCapacityResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -42454,6 +46334,150 @@ func (r GetInstanceResponse) ContentType() string {
 	return ""
 }
 
+type GetInstanceBackupPoliciesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *EffectiveBackupPolicies
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetInstanceBackupPoliciesResponse) GetJSON200() *EffectiveBackupPolicies {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetInstanceBackupPoliciesResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetInstanceBackupPoliciesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetInstanceBackupPoliciesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetInstanceBackupPoliciesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetInstanceBackupPoliciesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListInstanceBackupsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *BackupPage
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListInstanceBackupsResponse) GetJSON200() *BackupPage {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListInstanceBackupsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListInstanceBackupsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListInstanceBackupsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListInstanceBackupsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListInstanceBackupsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CreateInstanceBackupResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *Backup
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CreateInstanceBackupResponse) GetJSON201() *Backup {
+	return r.JSON201
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r CreateInstanceBackupResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateInstanceBackupResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateInstanceBackupResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateInstanceBackupResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateInstanceBackupResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type CommandInstanceResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -44669,6 +48693,150 @@ func (r GetManifestResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetManifestResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListRestoresResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *BackupRestorePage
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListRestoresResponse) GetJSON200() *BackupRestorePage {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListRestoresResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListRestoresResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListRestoresResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListRestoresResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListRestoresResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetRestoreResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *BackupRestore
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetRestoreResponse) GetJSON200() *BackupRestore {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetRestoreResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetRestoreResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetRestoreResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetRestoreResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetRestoreResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type AcceptRestoreResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *BackupRestore
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r AcceptRestoreResponse) GetJSON200() *BackupRestore {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r AcceptRestoreResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r AcceptRestoreResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r AcceptRestoreResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r AcceptRestoreResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r AcceptRestoreResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -50199,6 +54367,370 @@ func (c *ClientWithResponses) VerifyAuditsWithResponse(ctx context.Context, work
 	return ParseVerifyAuditsResponse(rsp)
 }
 
+// ListBackupBatchesWithResponse List backup and restore batches.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/backup-batches (the `ListBackupBatches` operationId).
+func (c *ClientWithResponses) ListBackupBatchesWithResponse(ctx context.Context, workspaceID WorkspaceID, reqEditors ...RequestEditorFn) (*ListBackupBatchesResponse, error) {
+	rsp, err := c.ListBackupBatches(ctx, workspaceID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListBackupBatchesResponse(rsp)
+}
+
+// CreateBackupBatchWithBodyWithResponse Back up or restore many instances with fixed targets.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/backup-batches (the `CreateBackupBatch` operationId).
+func (c *ClientWithResponses) CreateBackupBatchWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateBackupBatchResponse, error) {
+	rsp, err := c.CreateBackupBatchWithBody(ctx, workspaceID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateBackupBatchResponse(rsp)
+}
+
+// CreateBackupBatchWithResponse Back up or restore many instances with fixed targets.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/backup-batches (the `CreateBackupBatch` operationId).
+func (c *ClientWithResponses) CreateBackupBatchWithResponse(ctx context.Context, workspaceID WorkspaceID, body CreateBackupBatchJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateBackupBatchResponse, error) {
+	rsp, err := c.CreateBackupBatch(ctx, workspaceID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateBackupBatchResponse(rsp)
+}
+
+// GetBackupBatchWithResponse Read a batch and the result of every target.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/backup-batches/{batchId} (the `GetBackupBatch` operationId).
+func (c *ClientWithResponses) GetBackupBatchWithResponse(ctx context.Context, workspaceID WorkspaceID, batchID openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetBackupBatchResponse, error) {
+	rsp, err := c.GetBackupBatch(ctx, workspaceID, batchID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetBackupBatchResponse(rsp)
+}
+
+// RetryBackupBatchWithResponse Retry the failed or refused items of a batch.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/backup-batches/{batchId}/retry (the `RetryBackupBatch` operationId).
+func (c *ClientWithResponses) RetryBackupBatchWithResponse(ctx context.Context, workspaceID WorkspaceID, batchID openapi_types.UUID, reqEditors ...RequestEditorFn) (*RetryBackupBatchResponse, error) {
+	rsp, err := c.RetryBackupBatch(ctx, workspaceID, batchID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRetryBackupBatchResponse(rsp)
+}
+
+// ListBackupPoliciesWithResponse List backup policies the caller may read.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/backup-policies (the `ListBackupPolicies` operationId).
+func (c *ClientWithResponses) ListBackupPoliciesWithResponse(ctx context.Context, workspaceID WorkspaceID, params *ListBackupPoliciesParams, reqEditors ...RequestEditorFn) (*ListBackupPoliciesResponse, error) {
+	rsp, err := c.ListBackupPolicies(ctx, workspaceID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListBackupPoliciesResponse(rsp)
+}
+
+// CreateBackupPolicyWithBodyWithResponse Create a shared backup policy.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/backup-policies (the `CreateBackupPolicy` operationId).
+func (c *ClientWithResponses) CreateBackupPolicyWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateBackupPolicyResponse, error) {
+	rsp, err := c.CreateBackupPolicyWithBody(ctx, workspaceID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateBackupPolicyResponse(rsp)
+}
+
+// CreateBackupPolicyWithResponse Create a shared backup policy.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/backup-policies (the `CreateBackupPolicy` operationId).
+func (c *ClientWithResponses) CreateBackupPolicyWithResponse(ctx context.Context, workspaceID WorkspaceID, body CreateBackupPolicyJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateBackupPolicyResponse, error) {
+	rsp, err := c.CreateBackupPolicy(ctx, workspaceID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateBackupPolicyResponse(rsp)
+}
+
+// PreviewBackupPolicyWithBodyWithResponse Show which instances gain or lose a proposed backup policy.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/backup-policies/preview (the `PreviewBackupPolicy` operationId).
+func (c *ClientWithResponses) PreviewBackupPolicyWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PreviewBackupPolicyResponse, error) {
+	rsp, err := c.PreviewBackupPolicyWithBody(ctx, workspaceID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePreviewBackupPolicyResponse(rsp)
+}
+
+// PreviewBackupPolicyWithResponse Show which instances gain or lose a proposed backup policy.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/backup-policies/preview (the `PreviewBackupPolicy` operationId).
+func (c *ClientWithResponses) PreviewBackupPolicyWithResponse(ctx context.Context, workspaceID WorkspaceID, body PreviewBackupPolicyJSONRequestBody, reqEditors ...RequestEditorFn) (*PreviewBackupPolicyResponse, error) {
+	rsp, err := c.PreviewBackupPolicy(ctx, workspaceID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePreviewBackupPolicyResponse(rsp)
+}
+
+// DeleteBackupPolicyWithResponse Delete a backup policy.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /workspaces/{workspaceId}/backup-policies/{policyId} (the `DeleteBackupPolicy` operationId).
+func (c *ClientWithResponses) DeleteBackupPolicyWithResponse(ctx context.Context, workspaceID WorkspaceID, policyID openapi_types.UUID, reqEditors ...RequestEditorFn) (*DeleteBackupPolicyResponse, error) {
+	rsp, err := c.DeleteBackupPolicy(ctx, workspaceID, policyID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteBackupPolicyResponse(rsp)
+}
+
+// GetBackupPolicyWithResponse Read one backup policy.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/backup-policies/{policyId} (the `GetBackupPolicy` operationId).
+func (c *ClientWithResponses) GetBackupPolicyWithResponse(ctx context.Context, workspaceID WorkspaceID, policyID openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetBackupPolicyResponse, error) {
+	rsp, err := c.GetBackupPolicy(ctx, workspaceID, policyID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetBackupPolicyResponse(rsp)
+}
+
+// UpdateBackupPolicyWithBodyWithResponse Change a backup policy.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /workspaces/{workspaceId}/backup-policies/{policyId} (the `UpdateBackupPolicy` operationId).
+func (c *ClientWithResponses) UpdateBackupPolicyWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, policyID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateBackupPolicyResponse, error) {
+	rsp, err := c.UpdateBackupPolicyWithBody(ctx, workspaceID, policyID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateBackupPolicyResponse(rsp)
+}
+
+// UpdateBackupPolicyWithResponse Change a backup policy.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /workspaces/{workspaceId}/backup-policies/{policyId} (the `UpdateBackupPolicy` operationId).
+func (c *ClientWithResponses) UpdateBackupPolicyWithResponse(ctx context.Context, workspaceID WorkspaceID, policyID openapi_types.UUID, body UpdateBackupPolicyJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateBackupPolicyResponse, error) {
+	rsp, err := c.UpdateBackupPolicy(ctx, workspaceID, policyID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateBackupPolicyResponse(rsp)
+}
+
+// ListBackupPolicyExemptionsWithResponse List exemptions of a policy.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/backup-policies/{policyId}/exemptions (the `ListBackupPolicyExemptions` operationId).
+func (c *ClientWithResponses) ListBackupPolicyExemptionsWithResponse(ctx context.Context, workspaceID WorkspaceID, policyID openapi_types.UUID, reqEditors ...RequestEditorFn) (*ListBackupPolicyExemptionsResponse, error) {
+	rsp, err := c.ListBackupPolicyExemptions(ctx, workspaceID, policyID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListBackupPolicyExemptionsResponse(rsp)
+}
+
+// CreateBackupPolicyExemptionWithBodyWithResponse Excuse one instance from one policy.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/backup-policies/{policyId}/exemptions (the `CreateBackupPolicyExemption` operationId).
+func (c *ClientWithResponses) CreateBackupPolicyExemptionWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, policyID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateBackupPolicyExemptionResponse, error) {
+	rsp, err := c.CreateBackupPolicyExemptionWithBody(ctx, workspaceID, policyID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateBackupPolicyExemptionResponse(rsp)
+}
+
+// CreateBackupPolicyExemptionWithResponse Excuse one instance from one policy.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/backup-policies/{policyId}/exemptions (the `CreateBackupPolicyExemption` operationId).
+func (c *ClientWithResponses) CreateBackupPolicyExemptionWithResponse(ctx context.Context, workspaceID WorkspaceID, policyID openapi_types.UUID, body CreateBackupPolicyExemptionJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateBackupPolicyExemptionResponse, error) {
+	rsp, err := c.CreateBackupPolicyExemption(ctx, workspaceID, policyID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateBackupPolicyExemptionResponse(rsp)
+}
+
+// DeleteBackupPolicyExemptionWithResponse Remove an exemption.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /workspaces/{workspaceId}/backup-policies/{policyId}/exemptions/{exemptionId} (the `DeleteBackupPolicyExemption` operationId).
+func (c *ClientWithResponses) DeleteBackupPolicyExemptionWithResponse(ctx context.Context, workspaceID WorkspaceID, policyID openapi_types.UUID, exemptionID openapi_types.UUID, reqEditors ...RequestEditorFn) (*DeleteBackupPolicyExemptionResponse, error) {
+	rsp, err := c.DeleteBackupPolicyExemption(ctx, workspaceID, policyID, exemptionID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteBackupPolicyExemptionResponse(rsp)
+}
+
+// ListBackupsWithResponse List backups the caller may read.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/backups (the `ListBackups` operationId).
+func (c *ClientWithResponses) ListBackupsWithResponse(ctx context.Context, workspaceID WorkspaceID, params *ListBackupsParams, reqEditors ...RequestEditorFn) (*ListBackupsResponse, error) {
+	rsp, err := c.ListBackups(ctx, workspaceID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListBackupsResponse(rsp)
+}
+
+// CreateBackupWithBodyWithResponse Back up one instance.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/backups (the `CreateBackup` operationId).
+func (c *ClientWithResponses) CreateBackupWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateBackupResponse, error) {
+	rsp, err := c.CreateBackupWithBody(ctx, workspaceID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateBackupResponse(rsp)
+}
+
+// CreateBackupWithResponse Back up one instance.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/backups (the `CreateBackup` operationId).
+func (c *ClientWithResponses) CreateBackupWithResponse(ctx context.Context, workspaceID WorkspaceID, body CreateBackupJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateBackupResponse, error) {
+	rsp, err := c.CreateBackup(ctx, workspaceID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateBackupResponse(rsp)
+}
+
+// GetBackupSummaryWithResponse Count backups and storage for the workspace, a scope, or an instance.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/backups/summary (the `GetBackupSummary` operationId).
+func (c *ClientWithResponses) GetBackupSummaryWithResponse(ctx context.Context, workspaceID WorkspaceID, params *GetBackupSummaryParams, reqEditors ...RequestEditorFn) (*GetBackupSummaryResponse, error) {
+	rsp, err := c.GetBackupSummary(ctx, workspaceID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetBackupSummaryResponse(rsp)
+}
+
+// DeleteBackupWithResponse Delete a backup unless it is protected.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /workspaces/{workspaceId}/backups/{backupId} (the `DeleteBackup` operationId).
+func (c *ClientWithResponses) DeleteBackupWithResponse(ctx context.Context, workspaceID WorkspaceID, backupID openapi_types.UUID, reqEditors ...RequestEditorFn) (*DeleteBackupResponse, error) {
+	rsp, err := c.DeleteBackup(ctx, workspaceID, backupID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteBackupResponse(rsp)
+}
+
+// GetBackupWithResponse Read one backup.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/backups/{backupId} (the `GetBackup` operationId).
+func (c *ClientWithResponses) GetBackupWithResponse(ctx context.Context, workspaceID WorkspaceID, backupID openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetBackupResponse, error) {
+	rsp, err := c.GetBackup(ctx, workspaceID, backupID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetBackupResponse(rsp)
+}
+
+// ProtectBackupWithBodyWithResponse Protect or unprotect a backup.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/backups/{backupId}/protect (the `ProtectBackup` operationId).
+func (c *ClientWithResponses) ProtectBackupWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, backupID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ProtectBackupResponse, error) {
+	rsp, err := c.ProtectBackupWithBody(ctx, workspaceID, backupID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseProtectBackupResponse(rsp)
+}
+
+// ProtectBackupWithResponse Protect or unprotect a backup.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/backups/{backupId}/protect (the `ProtectBackup` operationId).
+func (c *ClientWithResponses) ProtectBackupWithResponse(ctx context.Context, workspaceID WorkspaceID, backupID openapi_types.UUID, body ProtectBackupJSONRequestBody, reqEditors ...RequestEditorFn) (*ProtectBackupResponse, error) {
+	rsp, err := c.ProtectBackup(ctx, workspaceID, backupID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseProtectBackupResponse(rsp)
+}
+
+// RestoreBackupWithBodyWithResponse Restore a backup onto its instance or another instance.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/backups/{backupId}/restore (the `RestoreBackup` operationId).
+func (c *ClientWithResponses) RestoreBackupWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, backupID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RestoreBackupResponse, error) {
+	rsp, err := c.RestoreBackupWithBody(ctx, workspaceID, backupID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRestoreBackupResponse(rsp)
+}
+
+// RestoreBackupWithResponse Restore a backup onto its instance or another instance.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/backups/{backupId}/restore (the `RestoreBackup` operationId).
+func (c *ClientWithResponses) RestoreBackupWithResponse(ctx context.Context, workspaceID WorkspaceID, backupID openapi_types.UUID, body RestoreBackupJSONRequestBody, reqEditors ...RequestEditorFn) (*RestoreBackupResponse, error) {
+	rsp, err := c.RestoreBackup(ctx, workspaceID, backupID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRestoreBackupResponse(rsp)
+}
+
 // GetCapacityWithResponse Report agent capacity and instances that could not be placed.
 //
 // Everything that a system outside Runtime needs to add or remove machines. A deployment that waits for approval is not demand yet.
@@ -51421,6 +55953,58 @@ func (c *ClientWithResponses) GetInstanceWithResponse(ctx context.Context, works
 	return ParseGetInstanceResponse(rsp)
 }
 
+// GetInstanceBackupPoliciesWithResponse List policies that apply to one instance.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/instances/{instanceId}/backup-policies (the `GetInstanceBackupPolicies` operationId).
+func (c *ClientWithResponses) GetInstanceBackupPoliciesWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, reqEditors ...RequestEditorFn) (*GetInstanceBackupPoliciesResponse, error) {
+	rsp, err := c.GetInstanceBackupPolicies(ctx, workspaceID, instanceID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetInstanceBackupPoliciesResponse(rsp)
+}
+
+// ListInstanceBackupsWithResponse List one instance's backups.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/instances/{instanceId}/backups (the `ListInstanceBackups` operationId).
+func (c *ClientWithResponses) ListInstanceBackupsWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, reqEditors ...RequestEditorFn) (*ListInstanceBackupsResponse, error) {
+	rsp, err := c.ListInstanceBackups(ctx, workspaceID, instanceID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListInstanceBackupsResponse(rsp)
+}
+
+// CreateInstanceBackupWithBodyWithResponse Back up one instance.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/backups (the `CreateInstanceBackup` operationId).
+func (c *ClientWithResponses) CreateInstanceBackupWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateInstanceBackupResponse, error) {
+	rsp, err := c.CreateInstanceBackupWithBody(ctx, workspaceID, instanceID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateInstanceBackupResponse(rsp)
+}
+
+// CreateInstanceBackupWithResponse Back up one instance.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/backups (the `CreateInstanceBackup` operationId).
+func (c *ClientWithResponses) CreateInstanceBackupWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, body CreateInstanceBackupJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateInstanceBackupResponse, error) {
+	rsp, err := c.CreateInstanceBackup(ctx, workspaceID, instanceID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateInstanceBackupResponse(rsp)
+}
+
 // CommandInstanceWithBodyWithResponse Start, stop, restart, or reinstall an instance.
 //
 // `reinstall` runs the installation procedure of the active release again and replaces the files that it produced before. Volumes and files that nothing manages stay. The instance keeps its previous files when the procedure fails, and returns to its previous desired state.
@@ -52368,6 +56952,45 @@ func (c *ClientWithResponses) GetManifestWithResponse(ctx context.Context, works
 		return nil, err
 	}
 	return ParseGetManifestResponse(rsp)
+}
+
+// ListRestoresWithResponse List restores the caller may read.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/restores (the `ListRestores` operationId).
+func (c *ClientWithResponses) ListRestoresWithResponse(ctx context.Context, workspaceID WorkspaceID, params *ListRestoresParams, reqEditors ...RequestEditorFn) (*ListRestoresResponse, error) {
+	rsp, err := c.ListRestores(ctx, workspaceID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListRestoresResponse(rsp)
+}
+
+// GetRestoreWithResponse Read one restore.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/restores/{restoreId} (the `GetRestore` operationId).
+func (c *ClientWithResponses) GetRestoreWithResponse(ctx context.Context, workspaceID WorkspaceID, restoreID openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetRestoreResponse, error) {
+	rsp, err := c.GetRestore(ctx, workspaceID, restoreID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetRestoreResponse(rsp)
+}
+
+// AcceptRestoreWithResponse Accept a restored instance and delete the data it replaced.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/restores/{restoreId}/accept (the `AcceptRestore` operationId).
+func (c *ClientWithResponses) AcceptRestoreWithResponse(ctx context.Context, workspaceID WorkspaceID, restoreID openapi_types.UUID, reqEditors ...RequestEditorFn) (*AcceptRestoreResponse, error) {
+	rsp, err := c.AcceptRestore(ctx, workspaceID, restoreID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAcceptRestoreResponse(rsp)
 }
 
 // ListRetainedDataWithResponse List the data that removed instances and relocations left on their machines.
@@ -56634,6 +61257,654 @@ func ParseVerifyAuditsResponse(rsp *http.Response) (*VerifyAuditsResponse, error
 	return response, nil
 }
 
+// ParseListBackupBatchesResponse parses an HTTP response from a ListBackupBatchesWithResponse call
+func ParseListBackupBatchesResponse(rsp *http.Response) (*ListBackupBatchesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListBackupBatchesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest BackupBatchPage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreateBackupBatchResponse parses an HTTP response from a CreateBackupBatchWithResponse call
+func ParseCreateBackupBatchResponse(rsp *http.Response) (*CreateBackupBatchResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateBackupBatchResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest BackupBatch
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetBackupBatchResponse parses an HTTP response from a GetBackupBatchWithResponse call
+func ParseGetBackupBatchResponse(rsp *http.Response) (*GetBackupBatchResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetBackupBatchResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest BackupBatch
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRetryBackupBatchResponse parses an HTTP response from a RetryBackupBatchWithResponse call
+func ParseRetryBackupBatchResponse(rsp *http.Response) (*RetryBackupBatchResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RetryBackupBatchResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest BackupBatch
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListBackupPoliciesResponse parses an HTTP response from a ListBackupPoliciesWithResponse call
+func ParseListBackupPoliciesResponse(rsp *http.Response) (*ListBackupPoliciesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListBackupPoliciesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest BackupPolicyList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreateBackupPolicyResponse parses an HTTP response from a CreateBackupPolicyWithResponse call
+func ParseCreateBackupPolicyResponse(rsp *http.Response) (*CreateBackupPolicyResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateBackupPolicyResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest BackupPolicy
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePreviewBackupPolicyResponse parses an HTTP response from a PreviewBackupPolicyWithResponse call
+func ParsePreviewBackupPolicyResponse(rsp *http.Response) (*PreviewBackupPolicyResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PreviewBackupPolicyResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest BackupPolicyPreview
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteBackupPolicyResponse parses an HTTP response from a DeleteBackupPolicyWithResponse call
+func ParseDeleteBackupPolicyResponse(rsp *http.Response) (*DeleteBackupPolicyResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteBackupPolicyResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetBackupPolicyResponse parses an HTTP response from a GetBackupPolicyWithResponse call
+func ParseGetBackupPolicyResponse(rsp *http.Response) (*GetBackupPolicyResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetBackupPolicyResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest BackupPolicy
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseUpdateBackupPolicyResponse parses an HTTP response from a UpdateBackupPolicyWithResponse call
+func ParseUpdateBackupPolicyResponse(rsp *http.Response) (*UpdateBackupPolicyResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UpdateBackupPolicyResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest BackupPolicy
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListBackupPolicyExemptionsResponse parses an HTTP response from a ListBackupPolicyExemptionsWithResponse call
+func ParseListBackupPolicyExemptionsResponse(rsp *http.Response) (*ListBackupPolicyExemptionsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListBackupPolicyExemptionsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest BackupExemptionList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreateBackupPolicyExemptionResponse parses an HTTP response from a CreateBackupPolicyExemptionWithResponse call
+func ParseCreateBackupPolicyExemptionResponse(rsp *http.Response) (*CreateBackupPolicyExemptionResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateBackupPolicyExemptionResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest BackupExemption
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteBackupPolicyExemptionResponse parses an HTTP response from a DeleteBackupPolicyExemptionWithResponse call
+func ParseDeleteBackupPolicyExemptionResponse(rsp *http.Response) (*DeleteBackupPolicyExemptionResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteBackupPolicyExemptionResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListBackupsResponse parses an HTTP response from a ListBackupsWithResponse call
+func ParseListBackupsResponse(rsp *http.Response) (*ListBackupsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListBackupsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest BackupPage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreateBackupResponse parses an HTTP response from a CreateBackupWithResponse call
+func ParseCreateBackupResponse(rsp *http.Response) (*CreateBackupResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateBackupResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest Backup
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetBackupSummaryResponse parses an HTTP response from a GetBackupSummaryWithResponse call
+func ParseGetBackupSummaryResponse(rsp *http.Response) (*GetBackupSummaryResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetBackupSummaryResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest BackupSummary
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteBackupResponse parses an HTTP response from a DeleteBackupWithResponse call
+func ParseDeleteBackupResponse(rsp *http.Response) (*DeleteBackupResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteBackupResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetBackupResponse parses an HTTP response from a GetBackupWithResponse call
+func ParseGetBackupResponse(rsp *http.Response) (*GetBackupResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetBackupResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Backup
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseProtectBackupResponse parses an HTTP response from a ProtectBackupWithResponse call
+func ParseProtectBackupResponse(rsp *http.Response) (*ProtectBackupResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ProtectBackupResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Backup
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRestoreBackupResponse parses an HTTP response from a RestoreBackupWithResponse call
+func ParseRestoreBackupResponse(rsp *http.Response) (*RestoreBackupResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RestoreBackupResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest BackupRestore
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetCapacityResponse parses an HTTP response from a GetCapacityWithResponse call
 func ParseGetCapacityResponse(rsp *http.Response) (*GetCapacityResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -58723,6 +63994,105 @@ func ParseGetInstanceResponse(rsp *http.Response) (*GetInstanceResponse, error) 
 	return response, nil
 }
 
+// ParseGetInstanceBackupPoliciesResponse parses an HTTP response from a GetInstanceBackupPoliciesWithResponse call
+func ParseGetInstanceBackupPoliciesResponse(rsp *http.Response) (*GetInstanceBackupPoliciesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetInstanceBackupPoliciesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest EffectiveBackupPolicies
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListInstanceBackupsResponse parses an HTTP response from a ListInstanceBackupsWithResponse call
+func ParseListInstanceBackupsResponse(rsp *http.Response) (*ListInstanceBackupsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListInstanceBackupsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest BackupPage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreateInstanceBackupResponse parses an HTTP response from a CreateInstanceBackupWithResponse call
+func ParseCreateInstanceBackupResponse(rsp *http.Response) (*CreateInstanceBackupResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateInstanceBackupResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest Backup
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseCommandInstanceResponse parses an HTTP response from a CommandInstanceWithResponse call
 func ParseCommandInstanceResponse(rsp *http.Response) (*CommandInstanceResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -60240,6 +65610,105 @@ func ParseGetManifestResponse(rsp *http.Response) (*GetManifestResponse, error) 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest Manifest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListRestoresResponse parses an HTTP response from a ListRestoresWithResponse call
+func ParseListRestoresResponse(rsp *http.Response) (*ListRestoresResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListRestoresResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest BackupRestorePage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetRestoreResponse parses an HTTP response from a GetRestoreWithResponse call
+func ParseGetRestoreResponse(rsp *http.Response) (*GetRestoreResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetRestoreResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest BackupRestore
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseAcceptRestoreResponse parses an HTTP response from a AcceptRestoreWithResponse call
+func ParseAcceptRestoreResponse(rsp *http.Response) (*AcceptRestoreResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &AcceptRestoreResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest BackupRestore
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

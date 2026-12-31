@@ -13,6 +13,7 @@ interface Area {
         | "/$workspace/templates"
         | "/$workspace/datastores"
         | "/$workspace/assets"
+        | "/$workspace/backups"
         | "/$workspace/transfers"
         | "/$workspace/activity"
         | "/$workspace/settings";
@@ -46,6 +47,7 @@ export const AREAS: readonly Area[] = [
     {to: "/$workspace/templates", icon: "template", label: "Templates", needs: "config.read"},
     {to: "/$workspace/datastores", icon: "database", label: "Datastores", needs: "datastore.use"},
     {to: "/$workspace/assets", icon: "asset", label: "Assets", needs: "config.read"},
+    {to: "/$workspace/backups", icon: "archive", label: "Backups", needs: "backup.read"},
     {to: "/$workspace/transfers", icon: "transfer", label: "Transfers"},
     {to: "/$workspace/activity", icon: "activity", label: "Activity", needs: "audit.read"},
     {to: "/$workspace/settings", icon: "settings", label: "Settings"},

@@ -1,0 +1,238 @@
+# Backups
+
+A backup is a verified `.tar.gz` archive of an instance's data plus a JSON Lines list of the files it contains, both kept as
+objects of the `backups` purpose. [file-transfers.md](file-transfers.md) defines how their bytes travel, how they are
+verified, and how backups imported from a panel differ. This guide owns the backup domain: policies, records, retention,
+protection, restore, access, and the answers that [fleet-management.md](fleet-management.md#designing-a-capability)
+requires.
+
+## Annotated Contents
+
+- [What exists](#what-exists) - **Mandatory:** Policies, exemptions, backups, restores, and batches.
+- [Content](#content) - **Mandatory:** What is archived, what is left out, and what the list records.
+- [Creating a backup](#creating-a-backup) - **Mandatory:** Transfers, running and stopped, verification, and failure.
+- [Restoring](#restoring) - **Mandatory:** Staging, stopping, swapping, acceptance, and recovery.
+- [Retention and protection](#retention-and-protection) - **Mandatory:** What may be deleted and what never is.
+- [Storage profiles](#storage-profiles) - **Mandatory:** The `backups` purpose and local storage.
+- [Fleet management](#fleet-management) - **Mandatory:** Workspace, group, instance, policies, exemptions, and bulk work.
+- [Access and auditing](#access-and-auditing) - **Mandatory:** Permissions, isolation, and audit actions.
+- [Interfaces](#interfaces) - **Mandatory:** Public API, CLI, dashboard, and events.
+- [Panel backups](#panel-backups) - **Mandatory:** Ownership of external records.
+- [Limits and unknowns](#limits-and-unknowns) - **Mandatory:** What is not promised yet.
+
+## What exists
+
+- **Backup policy.** A named rule attached to a workspace, a group, an application scope, or one instance. It selects
+  content exclusions, how many backups and for how long they are kept, and whether backups it creates start protected.
+  Every enabled policy that reaches an instance applies. A policy reached in several ways applies once.
+- **Exemption.** Removes one instance from one policy without leaving the group. It records its author, a reason, and an
+  optional end. Only a holder of `schedule.manage` at the policy's target may add or remove one, and every change is
+  audited. An expired exemption stops applying at its end time and remains in history until removed.
+- **Backup.** One archive and its list. The record names the instance, policy or manual origin, author, state, size,
+  digests, storage location, whether it was taken from a running application, and whether it is protected. External
+  backups have `owner: external` and are never selected by retention.
+- **Restore.** One request to put a backup on an instance. It records the backup, target instance, staged transfers, the
+  restore operation, state, and acceptance. Replaced data stays on the machine until the restore is accepted.
+- **Backup batch.** A bulk backup or restore with targets fixed when the batch is created. Every target gets one item
+  with its own state and result.
+
+Lists of backups are ordinary domain records. A backup shown on a group or in the workspace is the same record as the one
+shown on the instance.
+
+## Content
+
+A backup archives the instance's live data directory, which is what the file provider exposes and what a container sees
+as its files directory. Volumes are separate data and are not yet included.
+
+Left out and recorded as such in the list:
+
+- **Runtime-managed files.** Releases reproduce their files, including rendered files. Managed files are never stored in
+  an archive. A rendered path is named in the list with `rendered: true` and no digest.
+- **Reserved names.** Runtime temporary names beginning with `.runtime-` are never included.
+- **Excluded paths.** The policy or request's `exclude` patterns. `*` matches within one path segment and `**` spans
+  segments; a pattern naming a directory excludes everything below it.
+- **Links and special files.** They are not followed. Counted as skipped.
+
+Each regular file is listed with path, size, permissions, modification time, SHA-256 digest of the archived bytes, and
+`changed` when the file changed while it was packed. A file that disappeared is omitted and counted. The backup record
+says whether the instance was observed running (`running: true`) or stopped when it was created; the desktop and JSON
+fields show both plainly. If a file changes while it is packed in a way the archive cannot continue, the transfer fails
+with `source_changed` rather than storing a mixed copy.
+
+Archives are packed on the agent in sections as [file-transfers.md](file-transfers.md#files-of-an-instance) defines, so
+the machine needs no space for a whole copy and an interrupted upload continues. The list is packed beside the archive and
+sent as a second object of its own after the archive verifies.
+
+## Creating a backup
+
+Creation is one record with two transfers of purpose `backups`, the archive first and the list second. The source is the
+agent, the destination is an object in the storage profile assigned to `backups`. The server requests parts from the
+agent through the relay, stores parts in the profile, reads the object back to verify the digest, and only then marks the
+archive available. The list is verified the same way. Until both are available the backup is `creating`, `uploading`, or
+`verifying`. Failure records `failed` with a stable code and removes the unfinished object.
+
+- **Running versus stopped.** A backup taken while the application runs is marked `running`. Files that changed during
+  packing are flagged. A stopped backup uses the normal operation machinery to stop the instance, packs, and starts it
+  again if it was running. An instance that cannot be stopped fails with its operation's code.
+- **Resuming.** Every part, digest calculation, and object upload belongs to the transfer record, so another server
+  continues an interrupted backup. The agent keeps sections until the transfer ends.
+- **Wrong digest or damage.** A part mismatch is refused and sent again. A whole object whose digest differs from the
+  agent's is rejected, deleted, and recorded as failed with `digest_mismatch`.
+- **Lost connection.** The transfer waits with `participant_away`; nothing is marked available until verification
+  succeeds.
+- **Two servers.** Only the target claim holder writes each part to storage. Another request gets `transfer_busy` and
+  retries; no part is written twice.
+- **Permission withdrawn.** Every renewal and part rechecks `backup.create` in the author's name. Loss cancels the
+  transfer with `forbidden` and fails the backup.
+- **Insufficient space.** The agent reports `insufficient_space`; the backup waits if the transfer can continue later or
+  fails with that code and leaves no object.
+
+## Restoring
+
+A restore downloads the archive and list from the `backups` profile into the target instance's agent staging area using
+ordinary upload transfers, with the server as the sender. The archive digest and size are fixed from the backup record.
+The manifest object's digest is verified too. The transfer resumes after restarts on either side.
+
+Once both are staged, a restore operation is queued for the instance. The agent:
+
+1. stops the application when its provider controls a process, and records that it must stay stopped;
+2. verifies the archive and list digest and size again on the machine;
+3. unpacks the archive beside the live data, inside the operator's archive limits, refusing links, special files, and
+   paths outside the archive;
+4. verifies every extracted file against the list, ignoring rendered entries that are absent by design;
+5. preserves the current Runtime-managed files, including rendered ones, in the unpacked tree;
+6. swaps the complete verified tree into place as one rename, keeping the replaced data beside it as
+   `files.replaced-<restoreId>`.
+
+The application is started again only if it was running before and the operation was queued with that intent, and only
+after the swap. Until the restore is accepted through `POST /restores/{restoreId}/accept`, the replaced directory stays
+on the machine. Accepting deletes it and the staged archive and list. A failed or cancelled restore before the swap leaves
+the live data untouched and removes only its staging. A restore interrupted during staging resumes; one interrupted after
+the swap finds its completion marker and resumes without swapping twice. If the machine lacks space for staging beside
+the live data, the operation fails with `insufficient_space` before anything is replaced.
+
+## Retention
+
+Retention is evaluated for each instance and its policies.
+
+- A runtime-owned backup is kept while it is younger than the strictest applicable `retention_days` or within the largest
+  applicable `retention_count` newest available backups for that instance. When several policies reach an instance, all
+  add work, so keeping the union of their rules means one policy cannot delete what another expects to keep. The most
+  protective values therefore win: the longest day count and the largest count. When no enabled policy reaches an
+  instance, the defaults are 30 days and 10 newest backups.
+- A backup that is `protected` is never deleted by retention, by deleting its policy, or by ordinary deletion. It must be
+  unprotected first, which needs `backup.delete` and is audited.
+- External backups are ignored by retention completely. Runtime never deletes their original archive. Deleting an
+  external record deletes only the record.
+- Deletion removes the stored archive and manifest objects first, then the record, and writes `backup.deleted` with the
+  actor and reason. A protected backup answers `backup_protected`.
+- Failed or unfinished backups are removed after 30 days along with any unfinished object they left.
+- The daily retention sweep is safe to run on every server: each deletion claims its row in a transaction and repeats the
+  object deletion until it is confirmed.
+
+## Storage profiles
+
+Backups use the purpose `backups` and use the same profile rules as every other object: a local directory or an
+S3-compatible bucket, separate credentials by purpose, keys under `<prefix>/backups/<workspace>/`, and location records
+that refuse a moved profile until accepted. No part of backup or restore requires object storage; a local filesystem
+profile works on several machines when the directory is shared or the server is the single control plane. The database
+records each object's profile, key, size, and digest, and the backup retention query is the `backups` purpose's source of
+truth for `storage check`.
+
+## Fleet management
+
+- **Workspace.** Shows coverage of every visible instance, failures first, available backup count, protection, storage
+  used, policies, and batches. A workspace-level policy applies to every instance in the workspace through the resolver.
+  Bulk backup and restore can target the whole workspace.
+- **Group or application scope.** Shows the same picture for instances that live in or are included in it, and lets an
+  operator create policies on it, back up all its instances, restore a backup to its instances, and see exemptions. A
+  group policy reaches instances through the resolver below. Access still comes from grants: seeing a group gives no
+  permission to back up its members.
+- **Instance.** Shows its backups, which policies reach it and from where, active exemptions, protection, restore
+  history, and actions to create, protect, restore, and delete.
+
+**Policy targets and included groups.** The base commit has the scope tree but not the included-groups graph. Policy and
+batch targets are therefore resolved through one small interface:
+
+```go
+type Resolver interface {
+    Instances(ctx context.Context, source database.Source, workspace uuid.UUID, scope uuid.UUID) ([]InstanceRef, error)
+}
+```
+
+The default resolver walks the scope tree as it exists now (a scope covers applications beneath it through lineage).
+When included members land, replacing this resolver adds them in one place; no policy, batch, or API code changes. Every
+list or batch response records the resolved sets at the moment of the request, and batches store their targets fixed.
+
+- **Joining or leaving.** A policy on a group starts applying to a new member at its next evaluation and appears in that
+  instance's effective policies. Leaving stops it; backups already created remain with the instance and are subject to
+  the remaining applicable policies. An exemption belongs to one policy and one instance and ends when the instance
+  leaves, because the policy no longer applies.
+- **Bulk backup and restore.** A batch fixes its targets at creation: explicit instance IDs, a scope (workspace, group, or
+  application) resolved once, or both. Each instance is authorised by itself; a caller lacking permission for one gets a
+  `refused` item for it while the others proceed unless `allOrNothing` is set. Work runs in bounded parallel batches.
+  Every item ends `succeeded`, `failed`, `refused`, `skipped`, or `cancelled`. A failed item can be retried without
+  repeating successful ones. The batch survives restarts.
+- **Preview.** Before saving a policy, a preview reports the instances that gain or lose it, taking existing exemptions
+  and other policies into account. Updating a policy shows the same difference.
+
+## Access and auditing
+
+| Action | Permission |
+| --- | --- |
+| List and read backups, policies, restores, batches | `backup.read` at the instance's scope, or on any scope that contains it |
+| Create a backup, create a batch of backups | `backup.create` for each instance |
+| Restore a backup, accept a restore | `backup.restore` at the target instance, and `backup.read` at the backup |
+| Delete or unprotect a backup, delete an external record | `backup.delete` |
+| Protect a backup | `backup.delete` |
+| Create, change, or delete a policy or exemption, preview a policy | `schedule.manage` at the policy target, and `backup.read` there |
+
+Each request authorises against the instance's application and environment, so environment-limited grants work and a
+grant at one application cannot reach another. A backup whose instance and backup are in another workspace is
+`not_found`. Rows carry the workspace constraint in the database, and queries always filter by workspace. Background work
+runs in the author's name and stops with `forbidden` when the author's permission or token ends.
+
+Audit actions: `backup.policy_created`, `backup.policy_updated`, `backup.policy_deleted`, `backup.exemption_added`,
+`backup.exemption_removed`, `backup.created`, `backup.completed`, `backup.failed`, `backup.deleted`,
+`backup.protected`, `backup.unprotected`, `backup.restore_requested`, `backup.restore_staged`,
+`backup.restoring`, `backup.restored`, `backup.restore_failed`, `backup.restore_accepted`,
+`backup.batch_created`, `backup.batch_retried`, `backup.batch_finished`, `backup.policy_previewed`. Failed and denied
+actions carry their code and never carry file contents or credentials. Events of the workspace announce state changes: `backup.changed`, `backup.restore_changed`.
+
+## Interfaces
+
+Everything is below `/api/v1/workspaces/{workspaceId}`.
+
+| Request | Purpose |
+| --- | --- |
+| `GET/POST /backup-policies`, `GET/PUT/DELETE /backup-policies/{policyId}` | Shared backup policies |
+| `POST /backup-policies/preview` | Coverage gained or lost by a proposed policy |
+| `GET/POST /backup-policies/{policyId}/exemptions`, `DELETE .../{exemptionId}` | Exemptions |
+| `GET /backups`, `GET /backups/summary` | Backups and counts, filtered by instance, scope, state, protection |
+| `POST /backups`, `POST /instances/{instanceId}/backups` | Create one backup |
+| `GET /backups/{backupId}` | One backup |
+| `DELETE /backups/{backupId}` | Delete unless protected |
+| `POST /backups/{backupId}/protect` | Set or clear protection |
+| `POST /backups/{backupId}/restore` | Restore to the same or another instance |
+| `GET /restores`, `GET /restores/{restoreId}`, `POST /restores/{restoreId}/accept` | Restore records and acceptance |
+| `GET /backup-batches`, `GET /backup-batches/{batchId}`, `POST /backup-batches/{batchId}/retry` | Bulk work and retries |
+
+On the command line: `runtime backup policies ...`, `runtime backup list|show|create|delete|protect|restore|restores|accept`,
+and `runtime backup batch ...`. The dashboard has a Backups area and instance, group, and workspace views using the same
+records. The dashboard never sends one request per instance to imitate a batch.
+
+## Panel backups
+
+An imported Pterodactyl or Pelican backup is recorded with `owner: external`, its panel metadata, original archive
+reference, and checksum as [file-transfers.md](file-transfers.md#backups-of-a-panel) defines. The core schema reserves
+the owner, external reference, and handover fields now; import endpoints, panel metadata synchronisation, and the
+handover operation are remaining work recorded in the roadmap.
+
+## Limits and unknowns
+
+- Backups of volumes, scheduled automatic runs, incremental or deduplicated storage, and panel backup import are not
+  implemented yet. Policies store exclusions and retention; there is no scheduler loop creating backups automatically.
+- `running` is known from how the archive was taken. The byte count shown during creation comes from the transfer record;
+  a total of zero means nothing has been verified yet and is never presented as an empty backup.
+- Storage used sums verified archive and list sizes. Unknown size, unavailable storage, and instances without a visible
+  backup are reported separately by the summary rather than as zero.

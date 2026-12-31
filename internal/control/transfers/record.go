@@ -103,6 +103,12 @@ type Details struct {
 
 	// Disclosed is set once the audit log says that a client receives the content.
 	Disclosed bool `json:"disclosed,omitempty"`
+
+	// ManifestOf names the archive transfer whose file list a backup sends as a separate object.
+	ManifestOf string `json:"manifestOf,omitempty"`
+
+	// Exclude lists paths left out of a backup archive.
+	Exclude []string `json:"exclude,omitempty"`
 }
 
 // End is one of the two sides of a transfer. Agent, Instance, and Placement are set only for an agent. An end without a

@@ -489,9 +489,12 @@ The API document and the ledger of audit actions are shared. The first workstrea
 - [x] Live file changes subject to ownership, permissions, and governance
 - [ ] Live file changes subject to Loop
 - [x] Console and file screens in the dashboard
-- [ ] Backups with schedules, retention, verification, and restoration, moved by the transfer subsystem
-- [ ] Backups protected from retention and removal
-- [ ] Backups in a storage profile of their own, on a local filesystem or in S3-compatible storage
+- [ ] **Partial:** Manual and batch backups, verification, retention, restoration and acceptance, moved by the transfer
+  subsystem and covered by executed tests. Scheduled policies are stored and evaluated for retention but no scheduler
+  loop creates backups automatically yet
+- [x] Backups protected from retention and removal
+- [ ] **Partial:** Backups use a storage profile of their own on a local filesystem, tested with the local store. The
+  S3-compatible route is implemented through the same store but has not been executed
 - [ ] Settings for one instance, and delegated access to console, files, backups, or schedules alone
 - [ ] Quotas on what a delegated user can create
 - [ ] Administrative hold that keeps an instance stopped until it is released
@@ -506,8 +509,11 @@ The API document and the ledger of audit actions are shared. The first workstrea
 - [ ] Selection of every match, not only of those on a page, which can be turned into a group
 - [ ] One bulk operation with a fixed list of targets, batches, a failure limit, a result for each instance, and a retry
   of those that failed
-- [ ] Policies shared by many instances, with a preview, a visible origin, and recorded exemptions
-- [ ] Backups for a workspace or group: shared policies, coverage, storage used, and bulk backup and restoration
+- [ ] **Partial:** Backup policies can be shared by workspace, group, or instance targets, with coverage previews and
+  recorded exemptions. The other policy families still use the earlier governance shape
+- [ ] **Partial:** Backup policies, coverage, storage used, and bulk backup and restore batches work at workspace,
+  group, and instance level, with per-target results and retries. Group resolution uses the base scope tree through the
+  resolver interface until the included-groups workstream replaces it
 - [ ] Monitoring for a workspace or group: combined health and use, comparison of members, and alert policies
 - [ ] Transfers for a workspace or group, and one file sent to many instances
 - [ ] Commands sent to many instances, with the answer of each

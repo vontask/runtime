@@ -301,7 +301,7 @@ func (handler *Handler) assign(transfer *Transfer, end *End) *protocol.Transfer 
 			InstanceID: end.Instance.String(), Placement: end.Placement, Volume: details.Volume, Path: details.Path,
 			Reveal: details.Reveal, Managed: details.Managed, Replace: details.Replace, Expected: details.Expected,
 			Snapshot: details.Snapshot, Archive: details.Archive, Entries: handler.archives.Entries,
-			Bytes: handler.archives.Bytes,
+			Bytes: handler.archives.Bytes, ManifestOf: details.ManifestOf, Exclude: details.Exclude,
 		},
 	}
 }
@@ -702,18 +702,34 @@ func (handler *Handler) want(
 	answer := protocol.TransferOffsets{Offsets: []int64{}}
 
 	for {
-		if _, err := handler.lookup(ctx, caller, id, wanted.Attempt, protocol.TransferSource); err != nil {
+		found, err := handler.lookup(ctx, caller, id, wanted.Attempt, protocol.TransferSource)
+
+		if err != nil {
 			return answer, err
 		}
 
-		found, err := collect(
-			ctx, handler.pool, pgx.RowTo[int64], statement, id, wanted.Sending, max(handler.limits.Parts, 1),
-		)
+		if found.Target.Kind == KindObject {
+			offsets, err := handler.objectWanted(ctx, found, wanted.Sending)
 
-		if err != nil || len(found) > 0 {
-			answer.Offsets = found
+			if err != nil {
+				return answer, err
+			}
 
-			return answer, err
+			if len(offsets) > 0 {
+				answer.Offsets = offsets
+
+				return answer, nil
+			}
+		} else {
+			positions, err := collect(
+				ctx, handler.pool, pgx.RowTo[int64], statement, id, wanted.Sending, max(handler.limits.Parts, 1),
+			)
+
+			if err != nil || len(positions) > 0 {
+				answer.Offsets = positions
+
+				return answer, err
+			}
 		}
 
 		again, err := handler.wait(ctx, signal, deadline)
@@ -811,6 +827,16 @@ func (handler *Handler) servePart(
 
 	if !exists || (r.ContentLength >= 0 && r.ContentLength != size) {
 		return missized(size)
+	}
+
+	if found.Target.Kind == KindObject {
+		if err := handler.receiveObjectPart(r.Context(), w, r, found, offset, digest); err != nil {
+			return err
+		}
+
+		w.WriteHeader(http.StatusNoContent)
+
+		return nil
 	}
 
 	err = handler.carry(r.Context(), w, r, found, passage{offset: offset, size: size, digest: digest, wait: 5 * time.Second})

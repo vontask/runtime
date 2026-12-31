@@ -3,6 +3,7 @@ package server
 import (
 	"github.com/vontask/runtime/internal/control/assets"
 	"github.com/vontask/runtime/internal/control/audit"
+	"github.com/vontask/runtime/internal/control/backups"
 	"github.com/vontask/runtime/internal/control/configuration"
 	"github.com/vontask/runtime/internal/control/datastores"
 	"github.com/vontask/runtime/internal/control/delivery"
@@ -40,6 +41,7 @@ type (
 	governanceHandler = governance.Handler
 	deliveryHandler   = delivery.Handler
 	assetsHandler     = assets.Handler
+	backupsHandler    = backups.Handler
 	webhooksHandler   = webhooks.Handler
 	registriesHandler = registries.Handler
 	templatesHandler  = templates.Handler
@@ -65,6 +67,7 @@ type handlers struct {
 	*governanceHandler
 	*deliveryHandler
 	*assetsHandler
+	*backupsHandler
 	*webhooksHandler
 	*registriesHandler
 	*templatesHandler

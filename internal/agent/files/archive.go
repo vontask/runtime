@@ -137,6 +137,14 @@ type collection struct {
 
 	// rendered is true once something was included that may hold a secret.
 	rendered bool
+
+	// skipManaged leaves out all files a release owns.
+	skipManaged bool
+
+	exclude []string
+
+	// note records an entry that was left out, such as a rendered path of a backup.
+	note func(PackedFile) error
 }
 
 // Compress stages an archive of files and folders. It returns how many entries were left out: links, special files, and
@@ -236,6 +244,12 @@ func (collection *collection) include(parent *os.Root, name string, label string
 		return nil
 	}
 
+	if collection.excluded(location) {
+		collection.skipped++
+
+		return nil
+	}
+
 	if collection.members++; collection.members > collection.tree.entries() {
 		return refuse(CodeArchive, "An archive can hold at most %d files and folders.", collection.tree.entries())
 	}
@@ -269,16 +283,31 @@ func (collection *collection) include(parent *os.Root, name string, label string
 
 	defer file.Close()
 
-	_, secret := collection.owned.covers(location)
+	managed, secret := collection.owned.covers(location)
 
 	if secret || collection.tree.identifies(collection.owned, info) {
 		if !collection.tree.options.Reveal {
+			if collection.skipManaged && collection.note != nil {
+				if err := collection.note(PackedFile{
+					Path: location, Size: info.Size(), Mode: info.Mode().Perm(),
+					ModifiedAt: info.ModTime().UTC(), Rendered: true,
+				}); err != nil {
+					return err
+				}
+			}
+
 			collection.skipped++
 
 			return nil
 		}
 
 		collection.rendered = true
+	}
+
+	if collection.skipManaged && managed {
+		collection.skipped++
+
+		return nil
 	}
 
 	// Reading more than the output may hold would let sparse files keep the machine busy for hours.
@@ -293,6 +322,65 @@ func (collection *collection) include(parent *os.Root, name string, label string
 	content := io.NewSectionReader(file, 0, info.Size())
 
 	return collection.packer.add(label, info, excerpt{contextual{collection.ctx, content}, content})
+}
+
+// excluded reports whether a path matches one of the collection's patterns. A pattern naming a folder excludes
+// everything below it.
+func (collection *collection) excluded(location string) bool {
+	for _, pattern := range collection.exclude {
+		if matchPath(pattern, location) || matchPath(strings.TrimSuffix(pattern, "/")+"/**", location) {
+			return true
+		}
+
+		if strings.HasSuffix(pattern, "/") && (location == strings.TrimSuffix(pattern, "/") ||
+			strings.HasPrefix(location, pattern)) {
+			return true
+		}
+
+		if !strings.ContainsAny(pattern, "*?[") && (location == pattern || strings.HasPrefix(location, pattern+"/")) {
+			return true
+		}
+	}
+
+	return false
+}
+
+// matchPath matches a glob against a slash-separated path. * stays in one segment and ** spans any number of them.
+func matchPath(pattern, name string) bool {
+	patternParts := strings.Split(pattern, "/")
+	nameParts := strings.Split(name, "/")
+
+	var match func(int, int) bool
+
+	match = func(pi, ni int) bool {
+		if pi == len(patternParts) {
+			return ni == len(nameParts)
+		}
+
+		if patternParts[pi] == "**" {
+			for skip := ni; skip <= len(nameParts); skip++ {
+				if match(pi+1, skip) {
+					return true
+				}
+			}
+
+			return false
+		}
+
+		if ni == len(nameParts) {
+			return false
+		}
+
+		ok, err := path.Match(patternParts[pi], nameParts[ni])
+
+		if err != nil || !ok {
+			return false
+		}
+
+		return match(pi+1, ni+1)
+	}
+
+	return match(0, 0)
 }
 
 func (collection *collection) walk(directory *os.Root, label string, location string) error {

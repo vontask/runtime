@@ -4562,6 +4562,369 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/workspaces/{workspaceId}/backup-policies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /** List backup policies the caller may read. */
+        get: operations["listBackupPolicies"];
+        put?: never;
+        /** Create a shared backup policy. */
+        post: operations["createBackupPolicy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/backup-policies/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Show which instances gain or lose a proposed backup policy. */
+        post: operations["previewBackupPolicy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/backup-policies/{policyId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                policyId: string;
+            };
+            cookie?: never;
+        };
+        /** Read one backup policy. */
+        get: operations["getBackupPolicy"];
+        /** Change a backup policy. */
+        put: operations["updateBackupPolicy"];
+        post?: never;
+        /** Delete a backup policy. */
+        delete: operations["deleteBackupPolicy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/backup-policies/{policyId}/exemptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                policyId: string;
+            };
+            cookie?: never;
+        };
+        /** List exemptions of a policy. */
+        get: operations["listBackupPolicyExemptions"];
+        put?: never;
+        /** Excuse one instance from one policy. */
+        post: operations["createBackupPolicyExemption"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/backup-policies/{policyId}/exemptions/{exemptionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                policyId: string;
+                exemptionId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove an exemption. */
+        delete: operations["deleteBackupPolicyExemption"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/backups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /** List backups the caller may read. */
+        get: operations["listBackups"];
+        put?: never;
+        /** Back up one instance. */
+        post: operations["createBackup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/backups/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /** Count backups and storage for the workspace, a scope, or an instance. */
+        get: operations["getBackupSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/backups/{backupId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                backupId: string;
+            };
+            cookie?: never;
+        };
+        /** Read one backup. */
+        get: operations["getBackup"];
+        put?: never;
+        post?: never;
+        /** Delete a backup unless it is protected. */
+        delete: operations["deleteBackup"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/backups/{backupId}/protect": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                backupId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Protect or unprotect a backup. */
+        post: operations["protectBackup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/backups/{backupId}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                backupId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Restore a backup onto its instance or another instance. */
+        post: operations["restoreBackup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/instances/{instanceId}/backups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                instanceId: components["parameters"]["InstancePath"];
+            };
+            cookie?: never;
+        };
+        /** List one instance's backups. */
+        get: operations["listInstanceBackups"];
+        put?: never;
+        /** Back up one instance. */
+        post: operations["createInstanceBackup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/instances/{instanceId}/backup-policies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                instanceId: components["parameters"]["InstancePath"];
+            };
+            cookie?: never;
+        };
+        /** List policies that apply to one instance. */
+        get: operations["getInstanceBackupPolicies"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/restores": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /** List restores the caller may read. */
+        get: operations["listRestores"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/restores/{restoreId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                restoreId: string;
+            };
+            cookie?: never;
+        };
+        /** Read one restore. */
+        get: operations["getRestore"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/restores/{restoreId}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                restoreId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Accept a restored instance and delete the data it replaced. */
+        post: operations["acceptRestore"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/backup-batches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /** List backup and restore batches. */
+        get: operations["listBackupBatches"];
+        put?: never;
+        /** Back up or restore many instances with fixed targets. */
+        post: operations["createBackupBatch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/backup-batches/{batchId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                batchId: string;
+            };
+            cookie?: never;
+        };
+        /** Read a batch and the result of every target. */
+        get: operations["getBackupBatch"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/backup-batches/{batchId}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                batchId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Retry the failed or refused items of a batch. */
+        post: operations["retryBackupBatch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -4854,7 +5217,7 @@ export interface components {
          */
         Role: "viewer" | "developer" | "operator" | "admin" | "auditor" | "custom";
         /** @enum {string} */
-        Permission: "config.read" | "release.read" | "instance.read" | "operation.read" | "agent.read" | "secret.read" | "config.write" | "config.publish" | "release.create" | "deployment.create" | "target.write" | "instance.control" | "secret.write" | "secret.reveal" | "access.manage" | "token.manage" | "workspace.manage" | "environment.manage" | "agent.manage" | "scope.manage" | "audit.read" | "proposal.review" | "policy.manage" | "governance.override" | "config.enforce" | "console.read" | "console.write" | "file.read" | "file.write" | "backup.read" | "backup.create" | "backup.restore" | "schedule.manage" | "datastore.use" | "datastore.reveal" | "datastore.create" | "datastore.destroy";
+        Permission: "config.read" | "release.read" | "instance.read" | "operation.read" | "agent.read" | "secret.read" | "config.write" | "config.publish" | "release.create" | "deployment.create" | "target.write" | "instance.control" | "secret.write" | "secret.reveal" | "access.manage" | "token.manage" | "workspace.manage" | "environment.manage" | "agent.manage" | "scope.manage" | "audit.read" | "proposal.review" | "policy.manage" | "governance.override" | "config.enforce" | "console.read" | "console.write" | "file.read" | "file.write" | "backup.read" | "backup.create" | "backup.restore" | "backup.delete" | "schedule.manage" | "datastore.use" | "datastore.reveal" | "datastore.create" | "datastore.destroy";
         Workspace: {
             /** Format: uuid */
             id: string;
@@ -8335,6 +8698,282 @@ export interface components {
             /** Format: date-time */
             at: string;
         };
+        BackupPolicyInput: {
+            name: string;
+            enabled: boolean;
+            retentionDays: number;
+            retentionCount: number;
+            exclude?: string[];
+            /** @default false */
+            protect?: boolean;
+            /** Format: uuid */
+            scopeId?: string;
+            /** Format: uuid */
+            instanceId?: string;
+        };
+        BackupPolicyPreviewInput: {
+            /** Format: uuid */
+            id?: string;
+            name: string;
+            enabled: boolean;
+            retentionDays: number;
+            retentionCount: number;
+            exclude?: string[];
+            protect?: boolean;
+            /** Format: uuid */
+            scopeId?: string;
+            /** Format: uuid */
+            instanceId?: string;
+        };
+        BackupPolicy: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            scopeId?: string;
+            /** Format: uuid */
+            instanceId?: string;
+            name: string;
+            enabled: boolean;
+            retentionDays: number;
+            retentionCount: number;
+            exclude: string[];
+            protect: boolean;
+            author: components["schemas"]["Actor"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        BackupPolicyList: {
+            items: components["schemas"]["BackupPolicy"][];
+        };
+        BackupInstanceRef: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            applicationId: string;
+            /** Format: uuid */
+            environmentId: string;
+            name: string;
+        };
+        BackupPolicyPreview: {
+            gained: components["schemas"]["BackupInstanceRef"][];
+            lost: components["schemas"]["BackupInstanceRef"][];
+        };
+        BackupExemptionCreate: {
+            /** Format: uuid */
+            instanceId: string;
+            reason: string;
+            /** Format: date-time */
+            endsAt?: string;
+        };
+        BackupExemption: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            policyId: string;
+            /** Format: uuid */
+            instanceId: string;
+            instanceName: string;
+            reason: string;
+            /** Format: date-time */
+            endsAt?: string;
+            author: components["schemas"]["Actor"];
+            /** Format: date-time */
+            createdAt: string;
+        };
+        BackupExemptionList: {
+            items: components["schemas"]["BackupExemption"][];
+        };
+        BackupCreateOptions: {
+            label?: string;
+            exclude?: string[];
+            protect?: boolean;
+        };
+        BackupCreate: components["schemas"]["BackupCreateOptions"] & {
+            /** Format: uuid */
+            instanceId: string;
+        };
+        Backup: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            workspaceId: string;
+            /** Format: uuid */
+            instanceId: string;
+            /** Format: uuid */
+            applicationId: string;
+            /** Format: uuid */
+            environmentId: string;
+            /** Format: uuid */
+            policyId?: string;
+            /** @enum {string} */
+            source: "manual" | "policy";
+            /** @enum {string} */
+            owner: "runtime" | "external";
+            label?: string;
+            protected: boolean;
+            /** Format: date-time */
+            protectedAt?: string;
+            protectedBy?: string;
+            /** @enum {string} */
+            state: "creating" | "uploading" | "verifying" | "available" | "failed" | "deleting";
+            code?: string;
+            running: boolean;
+            /** Format: uuid */
+            archiveTransferId?: string;
+            /** Format: uuid */
+            manifestTransferId?: string;
+            archiveDigest?: string;
+            /** Format: int64 */
+            archiveSize?: number;
+            archiveProfile?: string;
+            manifestDigest?: string;
+            /** Format: int64 */
+            manifestSize?: number;
+            manifestProfile?: string;
+            author: components["schemas"]["Actor"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            /** Format: date-time */
+            completedAt?: string;
+        };
+        BackupPage: {
+            items: components["schemas"]["Backup"][];
+            nextCursor?: string;
+        };
+        BackupSummary: {
+            /** Format: int64 */
+            instances: number;
+            /** Format: int64 */
+            covered: number;
+            /** Format: int64 */
+            withoutBackup: number;
+            /** Format: int64 */
+            available: number;
+            /** Format: int64 */
+            failed: number;
+            /** Format: int64 */
+            inProgress: number;
+            /** Format: int64 */
+            protected: number;
+            /** Format: int64 */
+            storageBytes: number;
+        };
+        BackupProtection: {
+            protected: boolean;
+        };
+        BackupRestoreCreate: {
+            /**
+             * Format: uuid
+             * @description Target instance. Defaults to the backup's own instance.
+             */
+            instanceId?: string;
+        };
+        BackupRestore: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            workspaceId: string;
+            /** Format: uuid */
+            backupId: string;
+            /** Format: uuid */
+            instanceId: string;
+            /** Format: uuid */
+            applicationId: string;
+            /** Format: uuid */
+            environmentId: string;
+            /** Format: uuid */
+            archiveTransferId?: string;
+            /** Format: uuid */
+            manifestTransferId?: string;
+            /** Format: uuid */
+            operationId?: string;
+            /** @enum {string} */
+            state: "staging" | "manifest" | "queued" | "restoring" | "restored" | "accepting" | "accepted" | "failed" | "cancelled";
+            code?: string;
+            running: boolean;
+            author: components["schemas"]["Actor"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            /** Format: date-time */
+            finishedAt?: string;
+            /** Format: date-time */
+            acceptedAt?: string;
+            acceptedBy?: string;
+        };
+        BackupRestorePage: {
+            items: components["schemas"]["BackupRestore"][];
+        };
+        BackupBatchCreate: {
+            /** @enum {string} */
+            action: "backup" | "restore";
+            /** Format: uuid */
+            backupId?: string;
+            instanceIds?: string[];
+            /** Format: uuid */
+            scopeId?: string;
+            /** @default false */
+            allOrNothing?: boolean;
+        };
+        BackupBatchItem: {
+            /** Format: uuid */
+            instanceId: string;
+            /** Format: uuid */
+            applicationId: string;
+            /** Format: uuid */
+            environmentId: string;
+            position: number;
+            /** @enum {string} */
+            state: "pending" | "running" | "succeeded" | "failed" | "refused" | "skipped" | "cancelled";
+            code?: string;
+            message?: string;
+            /** Format: uuid */
+            backupId?: string;
+            /** Format: uuid */
+            restoreId?: string;
+        };
+        BackupBatch: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            action: "backup" | "restore";
+            /** Format: uuid */
+            backupId?: string;
+            /** @enum {string} */
+            state: "running" | "succeeded" | "failed" | "cancelled";
+            allOrNothing: boolean;
+            author: components["schemas"]["Actor"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            finishedAt?: string;
+            items: components["schemas"]["BackupBatchItem"][];
+        };
+        BackupBatchPage: {
+            items: components["schemas"]["BackupBatch"][];
+        };
+        EffectiveBackupPolicy: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** Format: uuid */
+            scopeId?: string;
+            /** Format: uuid */
+            instanceId?: string;
+            retentionDays: number;
+            retentionCount: number;
+            exclude: string[];
+            protect: boolean;
+        };
+        EffectiveBackupPolicies: {
+            items: components["schemas"]["EffectiveBackupPolicy"][];
+            exempt: boolean;
+        };
     };
     responses: {
         /** @description Request failed */
@@ -8383,6 +9022,9 @@ export interface components {
         DestinationId: string;
         SecretId: string;
         ReleaseId: string;
+        InstanceFilter: string;
+        BackupStateFilter: "creating" | "uploading" | "verifying" | "available" | "failed" | "deleting";
+        ProtectedFilter: boolean;
         Limit: number;
         /** @description The `nextCursor` of the previous page. */
         Cursor: string;
@@ -15678,6 +16320,668 @@ export interface operations {
                 };
                 content: {
                     "text/event-stream": string;
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listBackupPolicies: {
+        parameters: {
+            query?: {
+                instanceId?: components["parameters"]["InstanceFilter"];
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Policies */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupPolicyList"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    createBackupPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BackupPolicyInput"];
+            };
+        };
+        responses: {
+            /** @description Policy */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupPolicy"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    previewBackupPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BackupPolicyPreviewInput"];
+            };
+        };
+        responses: {
+            /** @description Preview */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupPolicyPreview"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getBackupPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                policyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Policy */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupPolicy"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    updateBackupPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                policyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BackupPolicyInput"];
+            };
+        };
+        responses: {
+            /** @description Policy */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupPolicy"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    deleteBackupPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                policyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listBackupPolicyExemptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                policyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Exemptions */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupExemptionList"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    createBackupPolicyExemption: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                policyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BackupExemptionCreate"];
+            };
+        };
+        responses: {
+            /** @description Exemption */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupExemption"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    deleteBackupPolicyExemption: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                policyId: string;
+                exemptionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listBackups: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                instanceId?: components["parameters"]["InstanceFilter"];
+                scopeId?: components["parameters"]["ScopeFilter"];
+                state?: components["parameters"]["BackupStateFilter"];
+                protected?: components["parameters"]["ProtectedFilter"];
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Backups */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupPage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    createBackup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BackupCreate"];
+            };
+        };
+        responses: {
+            /** @description Backup */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Backup"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getBackupSummary: {
+        parameters: {
+            query?: {
+                instanceId?: components["parameters"]["InstanceFilter"];
+                scopeId?: components["parameters"]["ScopeFilter"];
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Summary */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupSummary"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getBackup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                backupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Backup */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Backup"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    deleteBackup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                backupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    protectBackup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                backupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BackupProtection"];
+            };
+        };
+        responses: {
+            /** @description Backup */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Backup"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    restoreBackup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                backupId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BackupRestoreCreate"];
+            };
+        };
+        responses: {
+            /** @description Restore */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupRestore"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listInstanceBackups: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                instanceId: components["parameters"]["InstancePath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Backups */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupPage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    createInstanceBackup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                instanceId: components["parameters"]["InstancePath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["BackupCreateOptions"];
+            };
+        };
+        responses: {
+            /** @description Backup */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Backup"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getInstanceBackupPolicies: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                instanceId: components["parameters"]["InstancePath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Effective policies */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EffectiveBackupPolicies"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listRestores: {
+        parameters: {
+            query?: {
+                instanceId?: components["parameters"]["InstanceFilter"];
+                backupId?: string;
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Restores */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupRestorePage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getRestore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                restoreId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Restore */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupRestore"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    acceptRestore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                restoreId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Restore */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupRestore"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listBackupBatches: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Batches */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupBatchPage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    createBackupBatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BackupBatchCreate"];
+            };
+        };
+        responses: {
+            /** @description Batch */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupBatch"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getBackupBatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                batchId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Batch */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupBatch"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    retryBackupBatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                batchId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Batch */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupBatch"];
                 };
             };
             default: components["responses"]["Error"];

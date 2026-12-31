@@ -23,6 +23,9 @@ const (
 	// KindErase deletes the data that a removed instance left on its agent.
 	KindErase Kind = "erase"
 
+	// KindRestore replaces an instance's data with a verified backup, or accepts the replaced data's removal.
+	KindRestore Kind = "restore"
+
 	// ActionCrash reports that an application exited by itself.
 	ActionCrash = "instance.crashed"
 

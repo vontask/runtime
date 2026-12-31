@@ -6,6 +6,7 @@ import type {ReactElement} from "react";
 import {ApiError} from "@/api/client";
 import {principalQuery} from "@/api/queries";
 import {AssetsPage} from "@/features/assets/assets-page";
+import {BackupsPage} from "@/features/backups/backups-page";
 import {DatastoresPage} from "@/features/datastores/datastores-page";
 import {ChangesPage} from "@/features/drafts/changes-page";
 import {DraftPage} from "@/features/drafts/draft-page";
@@ -204,6 +205,7 @@ const pages = [
     createRoute({getParentRoute, path: "/secrets", component: SecretsPage, staticData}),
     createRoute({getParentRoute, path: "/datastores", component: DatastoresPage}),
     createRoute({getParentRoute, path: "/assets", component: AssetsPage}),
+    createRoute({getParentRoute, path: "/backups", component: BackupsPage}),
     createRoute({getParentRoute, path: "/transfers", component: TransfersPage}),
     createRoute({getParentRoute, path: "/templates", component: ListPage}),
     createRoute({getParentRoute, path: "/templates/new", component: EditPage}),

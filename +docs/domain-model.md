@@ -104,12 +104,11 @@ Each role includes the ones above it. The separate `auditor` role reads configur
 nothing. Permission names, rather than role names, are checked in code. `GET /workspaces/{workspaceId}/roles` lists
 every role with its permissions.
 
-`instance-sessions.md` defines `console.read`, `console.write`, `file.read`, and `file.write`. `backup.read`,
-`backup.create`, `backup.restore`, `backup.delete`, and `schedule.manage` are reserved for the capabilities in
-`native-execution.md`. No endpoint checks those five. `file-transfers.md` lists the permission that each transfer needs.
-`datastores.md` defines `datastore.use`, `datastore.reveal`, `datastore.create`, and `datastore.destroy`; the developer
-role includes `datastore.use`, and the admin role includes all four. Reveal, create, and destroy also need a recent
-sign-in.
+`instance-sessions.md` defines `console.read`, `console.write`, `file.read`, and `file.write`. `backups.md` defines
+`backup.read`, `backup.create`, `backup.restore`, `backup.delete`, and `schedule.manage` for backups and their policies.
+`file-transfers.md` lists the permission that each transfer needs. `datastores.md` defines `datastore.use`,
+`datastore.reveal`, `datastore.create`, and `datastore.destroy`; the developer role includes `datastore.use`, and the
+admin role includes all four. Reveal, create, and destroy also need a recent sign-in.
 
 ### Custom roles
 

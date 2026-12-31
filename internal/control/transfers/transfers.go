@@ -227,6 +227,7 @@ func (handler *Handler) Run(ctx context.Context) {
 	var tasks sync.WaitGroup
 
 	tasks.Go(func() { handler.signals.run(ctx) })
+	tasks.Go(func() { handler.objectLoop(ctx) })
 
 	for range verifiers {
 		tasks.Go(func() { handler.verify(ctx) })

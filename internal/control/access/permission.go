@@ -46,6 +46,7 @@ const (
 	BackupRead     = generated.PermissionBackupRead
 	BackupCreate   = generated.PermissionBackupCreate
 	BackupRestore  = generated.PermissionBackupRestore
+	BackupDelete   = generated.PermissionBackupDelete
 	ScheduleManage = generated.PermissionScheduleManage
 
 	DatastoreUse     = generated.PermissionDatastoreUse
@@ -67,7 +68,7 @@ var ranks = []struct {
 	{"developer", []Permission{ConfigWrite, ConfigPublish, ReleaseCreate, ProposalReview, ConfigEnforce, DatastoreUse}},
 	{"operator", []Permission{
 		DeploymentCreate, TargetWrite, InstanceControl, SecretWrite, ConsoleRead, ConsoleWrite, FileRead, FileWrite,
-		BackupRead, BackupCreate, BackupRestore, ScheduleManage,
+		BackupRead, BackupCreate, BackupRestore, BackupDelete, ScheduleManage,
 	}},
 	{"admin", []Permission{
 		SecretReveal, AccessManage, TokenManage, WorkspaceManage, EnvironmentManage,

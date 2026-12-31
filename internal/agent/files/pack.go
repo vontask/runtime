@@ -52,6 +52,13 @@ type Bundle struct {
 
 	// Bytes limits the content before compression. Zero means no limit.
 	Bytes int64
+
+	// SkipManaged leaves out every file a release owns, including rendered ones. A backup records the rendered paths
+	// in its list instead.
+	SkipManaged bool
+
+	// Exclude lists path patterns left out of the archive.
+	Exclude []string
 }
 
 // PackedFile describes one file as an archive holds it.
@@ -66,6 +73,12 @@ type PackedFile struct {
 
 	// Digest is the SHA-256 digest of the bytes in the archive, whatever has become of the file since.
 	Digest string `json:"digest"`
+
+	// Rendered marks a path a release renders, which is left out of a backup and rendered again on restore.
+	Rendered bool `json:"rendered,omitempty"`
+
+	// Changed marks a file that changed while it was packed.
+	Changed bool `json:"changed,omitempty"`
 }
 
 // section is a run of the compressed archive in a file of its own. Every one is complete in itself, and readers of gzip
@@ -224,7 +237,10 @@ func (packing *Packing) gather(ctx context.Context, packer packer) (*collection,
 		limit = math.MaxInt64
 	}
 
-	current := &collection{ctx: ctx, tree: packing.tree, owned: owned, limit: limit, packer: packer}
+	current := &collection{
+		ctx: ctx, tree: packing.tree, owned: owned, limit: limit, packer: packer,
+		skipManaged: packing.bundle.SkipManaged, exclude: packing.bundle.Exclude, note: packing.noteSkipped,
+	}
 
 	return current, translate(current.start(packing.name))
 }
@@ -535,6 +551,25 @@ func (packing *Packing) finish() error {
 
 	packing.listed += int64(len(line))
 	packing.cursor = cursor{Path: current.Path}
+
+	return nil
+}
+
+// noteSkipped records a path left out of a backup because Runtime renders it.
+func (packing *Packing) noteSkipped(file PackedFile) error {
+	line, err := json.Marshal(file)
+
+	if err != nil {
+		return err
+	}
+
+	line = append(line, '\n')
+
+	if _, err := packing.list.WriteAt(line, packing.listed); err != nil {
+		return err
+	}
+
+	packing.listed += int64(len(line))
 
 	return nil
 }

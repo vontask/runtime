@@ -321,6 +321,39 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
 
         return id === undefined ? page(data.assets) : find(data.assets, id);
     },
+    backups: (address, [, id, part]) => {
+        if (id === "summary") {
+            return data.backupSummary;
+        }
+
+        if (id !== undefined && part === "protect") {
+            const found = data.backups.find(item => item.id === id);
+
+            return found === undefined ? refuse(404, "not_found", "Not found.") : {...found, protected: true};
+        }
+
+        if (id !== undefined) {
+            return find(data.backups, id);
+        }
+
+        const state = address.searchParams.get("state");
+        const instance = address.searchParams.get("instanceId");
+        const protectedOnly = address.searchParams.get("protected");
+
+        return page(data.backups.filter(item =>
+            (state === null || item.state === state)
+            && (instance === null || item.instanceId === instance)
+            && (protectedOnly === null || String(item.protected) === protectedOnly)));
+    },
+    "backup-policies": (_, [, id, part]) => {
+        if (id !== undefined && part === "exemptions") {
+            return page(data.backupExemptions.filter(item => item.policyId === id));
+        }
+
+        return id === undefined ? page(data.backupPolicies) : find(data.backupPolicies, id);
+    },
+    restores: (_, [, id]) => id === undefined ? page(data.backupRestores) : find(data.backupRestores, id),
+    "backup-batches": (_, [, id]) => id === undefined ? page(data.backupBatches) : find(data.backupBatches, id),
     members: () => page(data.members),
     "group-mappings": () => page(data.mappings),
     grants: () => page(data.grants),

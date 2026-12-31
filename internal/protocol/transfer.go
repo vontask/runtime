@@ -123,6 +123,12 @@ type TransferFile struct {
 	Entries int `json:"entries,omitempty"`
 
 	Bytes int64 `json:"bytes,omitempty"`
+
+	// ManifestOf names the archive transfer whose file list this transfer reads on the agent.
+	ManifestOf string `json:"manifestOf,omitempty"`
+
+	// Exclude lists paths left out of a backup archive.
+	Exclude []string `json:"exclude,omitempty"`
 }
 
 // TransferSpan is a run of received bytes.

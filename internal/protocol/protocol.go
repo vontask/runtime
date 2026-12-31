@@ -280,6 +280,9 @@ type Operation struct {
 
 	// Erase is present only for KindErase of moved data on a former agent.
 	Erase *Erase `json:"erase,omitempty"`
+
+	// Restore is present only for KindRestore.
+	Restore *Restore `json:"restore,omitempty"`
 }
 
 // Erase names the moved data of a former placement that the operation deletes.

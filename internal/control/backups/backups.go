@@ -1,0 +1,546 @@
+// Package backups owns backup policies, backup records, restoration, and their retention.
+//
+// Archives and their file lists are objects of the backups storage purpose. They move through the ordinary transfer
+// subsystem as transfers of purpose backups; this package only decides what to back up, when to keep it, and how a
+// verified archive is put back.
+package backups
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"log/slog"
+	"strings"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/vontask/runtime/internal/asset"
+	"github.com/vontask/runtime/internal/control/access"
+	"github.com/vontask/runtime/internal/control/audit"
+	"github.com/vontask/runtime/internal/control/database"
+	"github.com/vontask/runtime/internal/control/events"
+	"github.com/vontask/runtime/internal/control/fault"
+	"github.com/vontask/runtime/internal/control/storage"
+	"github.com/vontask/runtime/internal/control/transfers"
+	"github.com/vontask/runtime/internal/protocol"
+)
+
+const (
+	purpose = "backups"
+
+	defaultRetentionDays = 30
+
+	defaultRetentionCount = 10
+
+	pollInterval = time.Second
+
+	retentionInterval = time.Hour
+)
+
+// Shelf is the storage of backups. New objects go to the assigned profile, existing ones stay where they are.
+type Shelf interface {
+	Assigned() bool
+
+	Assign(ctx context.Context) (storage.Place, error)
+
+	Find(ctx context.Context, profile string) (storage.Place, error)
+}
+
+// Holding finds the recorded backup objects for storage checks.
+var Holding = storage.Holding{
+	Live: `SELECT key, coalesce(size, 0) FROM (
+			SELECT archive_key AS key, archive_size AS size FROM backups WHERE archive_profile = $1 AND archive_key IS NOT NULL
+			UNION ALL
+			SELECT manifest_key AS key, manifest_size AS size FROM backups WHERE manifest_profile = $1 AND manifest_key IS NOT NULL
+		) objects`,
+	Known: `SELECT key FROM (
+			SELECT archive_key AS key FROM backups WHERE archive_profile = $1 AND archive_key IS NOT NULL
+			UNION ALL
+			SELECT manifest_key AS key FROM backups WHERE manifest_profile = $1 AND manifest_key IS NOT NULL
+		) objects`,
+}
+
+// Options holds what backups borrow from the rest of the control plane.
+type Options struct {
+	Shelf Shelf
+
+	Transfers *transfers.Handler
+
+	// QueueRestore records a KindRestore operation for an instance.
+	QueueRestore func(
+		ctx context.Context, tx pgx.Tx, workspace, instance uuid.UUID, payload protocol.Restore, running bool,
+	) (uuid.UUID, error)
+
+	Logger *slog.Logger
+}
+
+// Handler serves backups, policies, restores, and batches, and runs their background work.
+type Handler struct {
+	pool *pgxpool.Pool
+
+	shelf Shelf
+
+	core *transfers.Handler
+
+	queueRestore func(
+		ctx context.Context, tx pgx.Tx, workspace, instance uuid.UUID, payload protocol.Restore, running bool,
+	) (uuid.UUID, error)
+
+	logger *slog.Logger
+
+	resolver Resolver
+}
+
+func NewHandler(pool *pgxpool.Pool, options Options) *Handler {
+	handler := &Handler{
+		pool: pool, shelf: options.Shelf, core: options.Transfers, logger: options.Logger,
+		queueRestore: options.QueueRestore, resolver: HomeResolver{},
+	}
+
+	if options.Transfers != nil {
+		options.Transfers.Adopt(purpose, handler)
+	}
+
+	return handler
+}
+
+// SetResolver replaces how a scope is expanded to instances. When included groups are available, their resolver is
+// installed here and no policy or batch code changes.
+func (handler *Handler) SetResolver(resolver Resolver) {
+	if resolver != nil {
+		handler.resolver = resolver
+	}
+}
+
+// Store returns a storage place of the backups purpose.
+func (handler *Handler) Store(ctx context.Context, profile string) (asset.Store, error) {
+	place, err := handler.place(ctx, profile)
+
+	if err != nil {
+		return nil, err
+	}
+
+	return place, nil
+}
+
+func (handler *Handler) place(ctx context.Context, profile string) (storage.Place, error) {
+	if handler.shelf == nil {
+		return storage.Place{}, fault.Unavailable(
+			"storage_missing", "This installation has no storage configured for backups.", nil,
+		)
+	}
+
+	if profile == "" {
+		return handler.shelf.Assign(ctx)
+	}
+
+	return handler.shelf.Find(ctx, profile)
+}
+
+// Present reports that backups never reuse another backup's object.
+func (handler *Handler) Present(context.Context, database.Source, *transfers.Transfer) (bool, error) {
+	return false, nil
+}
+
+// Publish records a verified object of a backup. The server calculated the digest from the bytes it received, and the
+// store finished the object before this runs. Finishing the list makes the backup available.
+func (handler *Handler) Publish(
+	ctx context.Context,
+	tx pgx.Tx,
+	transfer *transfers.Transfer,
+	_ bool,
+) (bool, error) {
+	const archive = `
+		UPDATE backups SET archive_digest = $2, archive_size = $3, updated_at = now()
+		WHERE workspace_id = $4 AND archive_transfer_id = $1 AND state NOT IN ('available', 'failed')`
+
+	const manifest = `
+		UPDATE backups SET manifest_digest = $2, manifest_size = $3, state = 'available', completed_at = now(),
+			updated_at = now()
+		WHERE workspace_id = $4 AND manifest_transfer_id = $1 AND state NOT IN ('available', 'failed')
+		RETURNING id, instance_id, application_id, environment_id, archive_size, manifest_size, protected`
+
+	ctx = access.Attach(ctx, access.System)
+
+	tag, err := tx.Exec(ctx, archive, transfer.ID, value(transfer.Digest), value(transfer.Size), transfer.Workspace)
+
+	if err != nil {
+		return false, err
+	}
+
+	if tag.RowsAffected() > 0 {
+		return false, nil
+	}
+
+	var id, instance, app, env uuid.UUID
+	var archiveSize, manifestSize *int64
+	var protected bool
+
+	err = tx.QueryRow(ctx, manifest, transfer.ID, value(transfer.Digest), value(transfer.Size), transfer.Workspace).Scan(
+		&id, &instance, &app, &env, &archiveSize, &manifestSize, &protected,
+	)
+
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+
+	if err != nil {
+		return false, err
+	}
+
+	if err := audit.Write(ctx, tx, audit.Record{
+		Workspace: transfer.Workspace, Action: "backup.completed", Kind: "backup", Resource: id,
+		Scope: app, Environment: &env,
+		Details: map[string]any{
+			"instanceId": instance, "size": value(archiveSize) + value(manifestSize), "protected": protected,
+			"digest": value(transfer.Digest),
+		},
+	}); err != nil {
+		return false, err
+	}
+
+	return false, events.Append(ctx, tx, events.Event{
+		Workspace: transfer.Workspace, Type: "backup.changed", Resource: id, Scope: app, Environment: &env,
+	})
+}
+
+// Offers reports that clients never upload backup objects directly to storage.
+func (handler *Handler) Offers(context.Context, string) (bool, error) {
+	return false, nil
+}
+
+// Declare records that an object for a backup is complete and waits for the server to verify it.
+func (handler *Handler) Declare(ctx context.Context, tx pgx.Tx, transfer *transfers.Transfer) error {
+	return nil
+}
+
+// Confirm records the verified object and finishes the backup once its list is stored too.
+func (handler *Handler) Confirm(ctx context.Context, tx pgx.Tx, transfer *transfers.Transfer) (bool, error) {
+	const archive = `
+		UPDATE backups SET archive_digest = $2, archive_size = $3, updated_at = now()
+		WHERE archive_transfer_id = $1 AND workspace_id = $4 AND state <> 'available'`
+
+	const manifest = `
+		UPDATE backups SET manifest_digest = $2, manifest_size = $3, state = 'available', completed_at = now(),
+			updated_at = now()
+		WHERE manifest_transfer_id = $1 AND workspace_id = $4 AND state <> 'available'
+		RETURNING id, instance_id, application_id, environment_id, archive_size, manifest_size, protected`
+
+	ctx = access.Attach(ctx, access.System)
+
+	tag, err := tx.Exec(ctx, archive, transfer.ID, value(transfer.Digest), value(transfer.Size), transfer.Workspace)
+
+	if err != nil {
+		return false, err
+	}
+
+	if tag.RowsAffected() > 0 {
+		return false, nil
+	}
+
+	var id, instance, app, env uuid.UUID
+	var archiveSize, manifestSize *int64
+	var protected bool
+
+	err = tx.QueryRow(ctx, manifest, transfer.ID, value(transfer.Digest), value(transfer.Size), transfer.Workspace).Scan(
+		&id, &instance, &app, &env, &archiveSize, &manifestSize, &protected,
+	)
+
+	if errors.Is(err, pgx.ErrNoRows) {
+		return false, nil
+	}
+
+	if err != nil {
+		return false, err
+	}
+
+	if err := audit.Write(ctx, tx, audit.Record{
+		Workspace: transfer.Workspace, Action: "backup.completed", Kind: "backup", Resource: id,
+		Scope: app, Environment: &env,
+		Details: map[string]any{
+			"instanceId": instance, "size": value(archiveSize) + value(manifestSize), "protected": protected,
+			"digest": value(transfer.Digest),
+		},
+	}); err != nil {
+		return false, err
+	}
+
+	return true, events.Append(ctx, tx, events.Event{
+		Workspace: transfer.Workspace, Type: "backup.changed", Resource: id, Scope: app, Environment: &env,
+	})
+}
+
+// Reject marks a backup failed when its archive or list fails verification.
+func (handler *Handler) Reject(ctx context.Context, tx pgx.Tx, transfer *transfers.Transfer, code string) error {
+	const statement = `
+		UPDATE backups SET state = 'failed', code = $2, updated_at = now()
+		WHERE (archive_transfer_id = $1 OR manifest_transfer_id = $1) AND workspace_id = $3 AND state <> 'available'`
+
+	_, err := tx.Exec(ctx, statement, transfer.ID, code, transfer.Workspace)
+
+	return err
+}
+
+func value[Value any](pointer *Value) Value {
+	if pointer == nil {
+		var zero Value
+
+		return zero
+	}
+
+	return *pointer
+}
+
+func collect[Item any](
+	ctx context.Context,
+	source database.Source,
+	scan pgx.RowToFunc[Item],
+	statement string,
+	arguments ...any,
+) ([]Item, error) {
+	rows, err := source.Query(ctx, statement, arguments...)
+
+	if err != nil {
+		return nil, err
+	}
+
+	items, err := pgx.CollectRows(rows, scan)
+
+	if err != nil {
+		return nil, err
+	}
+
+	return items, nil
+}
+
+// instanceInfo is what a backup needs to know about its instance.
+type instanceInfo struct {
+	ID uuid.UUID
+
+	Application uuid.UUID
+
+	Environment uuid.UUID
+
+	Agent *uuid.UUID
+
+	Placement int64
+
+	Name string
+
+	Removed bool
+
+	State string
+
+	Running bool
+
+	DesiredRunning bool
+}
+
+func loadInstance(
+	ctx context.Context,
+	source database.Source,
+	workspace uuid.UUID,
+	instance uuid.UUID,
+) (instanceInfo, error) {
+	const statement = `
+		SELECT i.id, i.application_id, i.environment_id, i.agent_id, i.placement, i.name, i.removed_at IS NOT NULL,
+			coalesce(o.state, 'unknown'), coalesce(o.state = 'running', false), i.desired_running
+		FROM instances i
+		LEFT JOIN instance_observations o ON o.instance_id = i.id AND o.agent_id = i.agent_id
+		WHERE i.workspace_id = $1 AND i.id = $2`
+
+	var found instanceInfo
+	var state sql.NullString
+
+	err := source.QueryRow(ctx, statement, workspace, instance).Scan(
+		&found.ID, &found.Application, &found.Environment, &found.Agent, &found.Placement, &found.Name,
+		&found.Removed, &state, &found.Running, &found.DesiredRunning,
+	)
+
+	if errors.Is(err, pgx.ErrNoRows) {
+		return instanceInfo{}, fault.Missing("instance")
+	}
+
+	if err != nil {
+		return instanceInfo{}, err
+	}
+
+	found.State = state.String
+
+	return found, nil
+}
+
+// backupRow is one backup as stored.
+type backupRow struct {
+	ID uuid.UUID
+
+	Workspace uuid.UUID
+
+	Instance uuid.UUID
+
+	Application uuid.UUID
+
+	Environment uuid.UUID
+
+	Policy *uuid.UUID
+
+	Source string
+
+	Owner string
+
+	Label *string
+
+	Protected bool
+
+	State string
+
+	Code *string
+
+	Running bool
+
+	ArchiveTransfer *uuid.UUID
+
+	ManifestTransfer *uuid.UUID
+
+	ArchiveDigest *string
+
+	ArchiveSize *int64
+
+	ArchiveProfile *string
+
+	ArchiveKey *string
+
+	ManifestDigest *string
+
+	ManifestSize *int64
+
+	ManifestProfile *string
+
+	ManifestKey *string
+
+	AuthorKind string
+
+	AuthorID uuid.UUID
+
+	AuthorName string
+
+	CreatedAt time.Time
+
+	UpdatedAt time.Time
+
+	CompletedAt *time.Time
+}
+
+const backupColumns = `
+	b.id, b.workspace_id, b.instance_id, b.application_id, b.environment_id, b.policy_id, b.source, b.owner, b.label,
+	b.protected, b.state, b.code, b.running, b.archive_transfer_id, b.manifest_transfer_id, b.archive_digest,
+	b.archive_size, b.archive_profile, b.archive_key, b.manifest_digest, b.manifest_size, b.manifest_profile,
+	b.manifest_key, b.author_kind, b.author_id, b.author_name, b.created_at, b.updated_at, b.completed_at`
+
+func scanBackup(row pgx.CollectableRow) (*backupRow, error) {
+	found := &backupRow{}
+
+	err := row.Scan(
+		&found.ID, &found.Workspace, &found.Instance, &found.Application, &found.Environment, &found.Policy,
+		&found.Source, &found.Owner, &found.Label, &found.Protected, &found.State, &found.Code, &found.Running,
+		&found.ArchiveTransfer, &found.ManifestTransfer, &found.ArchiveDigest, &found.ArchiveSize,
+		&found.ArchiveProfile, &found.ArchiveKey, &found.ManifestDigest, &found.ManifestSize,
+		&found.ManifestProfile, &found.ManifestKey, &found.AuthorKind, &found.AuthorID, &found.AuthorName,
+		&found.CreatedAt, &found.UpdatedAt, &found.CompletedAt,
+	)
+
+	return found, err
+}
+
+func findBackup(
+	ctx context.Context,
+	source database.Source,
+	workspace uuid.UUID,
+	id uuid.UUID,
+	lock bool,
+) (*backupRow, error) {
+	statement := "SELECT " + backupColumns + " FROM backups b WHERE b.workspace_id = $1 AND b.id = $2"
+
+	if lock {
+		statement += " FOR UPDATE OF b"
+	}
+
+	found, err := collect(ctx, source, scanBackup, statement, workspace, id)
+
+	if err != nil {
+		return nil, err
+	}
+
+	if len(found) == 0 {
+		return nil, fault.Missing("backup")
+	}
+
+	return found[0], nil
+}
+
+func requireInstance(
+	ctx context.Context,
+	source database.Source,
+	workspace uuid.UUID,
+	instance instanceInfo,
+	permission access.Permission,
+) error {
+	return access.Require(ctx, source, access.Request{
+		Workspace: workspace, Permission: permission, Scope: instance.Application, Environment: &instance.Environment,
+	})
+}
+
+// requireBackup checks a permission at the backup's own instance.
+func requireBackup(
+	ctx context.Context,
+	source database.Source,
+	backup *backupRow,
+	permission access.Permission,
+) error {
+	return access.Require(ctx, source, access.Request{
+		Workspace: backup.Workspace, Permission: permission, Scope: backup.Application, Environment: &backup.Environment,
+	})
+}
+
+func isCode(err error, code string) bool {
+	var failure *fault.Error
+
+	return errors.As(err, &failure) && failure.Code == code
+}
+
+func storageUnavailable(err error) error {
+	return storage.Unavailable("storage_unavailable", "Backup storage could not complete the request. Try again.", err)
+}
+
+func normaliseExcludes(patterns []string) []string {
+	out := make([]string, 0, len(patterns))
+
+	for _, pattern := range patterns {
+		pattern = strings.TrimSpace(strings.ReplaceAll(pattern, "\\", "/"))
+
+		if pattern == "" {
+			continue
+		}
+
+		out = append(out, pattern)
+	}
+
+	return out
+}
+
+func (handler *Handler) appendChanged(
+	ctx context.Context,
+	tx pgx.Tx,
+	workspace uuid.UUID,
+	kind string,
+	resource uuid.UUID,
+	scope uuid.UUID,
+	environment *uuid.UUID,
+) error {
+	return events.Append(ctx, tx, events.Event{
+		Workspace: workspace, Type: kind, Resource: resource, Scope: scope, Environment: environment,
+	})
+}

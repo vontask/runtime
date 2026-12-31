@@ -47,6 +47,9 @@ func (agent *Agent) exchange(ctx context.Context) {
 		runner.Register(purpose, &treeEnds{agent: agent})
 	}
 
+	runner.Register(purposeBackup, &backupEnds{fileEnds{agent: agent}})
+	runner.Register(purposeRestore, &restoreEnds{agent: agent})
+
 	runner.Run(ctx)
 }
 

@@ -920,6 +920,45 @@ const SCREENS: readonly Screen[] = [
     },
     {name: "assets", path: `${base}/assets`},
     {name: "assets-empty", path: `${base}/assets`, overrides: {assets: EMPTY}},
+    {name: "backups", path: `${base}/backups`},
+    {
+        name: "backups-empty",
+        path: `${base}/backups`,
+        overrides: {
+            backups: EMPTY,
+            "backup-policies": EMPTY,
+            restores: EMPTY,
+            "backup-batches": EMPTY,
+            "backups/summary": {
+                instances: 8, covered: 0, withoutBackup: 8, available: 0, failed: 0, inProgress: 0, protected: 0,
+                storageBytes: 0,
+            },
+        },
+    },
+    {
+        name: "backups-restore-dialog",
+        path: `${base}/backups`,
+        act: async page => {
+            await page.getByRole("button", {name: "Restore"}).first().click();
+            await expect(page.getByRole("dialog")).toBeVisible();
+        },
+    },
+    {
+        name: "backups-delete-dialog",
+        path: `${base}/backups`,
+        act: async page => {
+            await page.getByRole("button", {name: "Delete"}).first().click();
+            await expect(page.getByRole("dialog")).toBeVisible();
+        },
+    },
+    {
+        name: "backups-policy-form",
+        path: `${base}/backups`,
+        act: async page => {
+            await page.getByRole("button", {name: "New policy"}).click();
+            await expect(page.getByLabel("Name", {exact: true}).last()).toBeVisible();
+        },
+    },
     {
         name: "asset",
         path: `${base}/assets`,

@@ -109,7 +109,7 @@ func (handler *Handler) takeOpening(ctx context.Context, caller agentIdentity, f
 			started_at = coalesce(o.started_at, $3)
 		FROM instances i WHERE o.id = $1 AND i.id = o.instance_id
 		RETURNING o.id::text, o.attempt, o.kind, i.id::text, o.placement, i.name, i.ordinal, i.provider, o.running,
-			o.release_id, o.release_digest, o.takeover, o.erase`
+			o.release_id, o.release_digest, o.takeover, o.erase, o.restore`
 
 	const record = `
 		INSERT INTO operation_attempts (workspace_id, operation_id, attempt, agent_id, started_at)
@@ -159,6 +159,7 @@ func (handler *Handler) takeOpening(ctx context.Context, caller agentIdentity, f
 			&taken.digest,
 			&message.Takeover,
 			&message.Erase,
+			&message.Restore,
 		)
 
 		if err != nil {

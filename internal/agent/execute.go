@@ -543,6 +543,10 @@ func (task *errand) perform() error {
 		return err
 	}
 
+	if task.operation.Kind == protocol.KindRestore {
+		return task.restoreBackup()
+	}
+
 	engine, err := task.agent.open(task.item)
 
 	if err != nil {

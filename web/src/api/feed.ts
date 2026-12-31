@@ -63,6 +63,7 @@ export function createParser(emit: (message: FeedMessage) => void): (chunk: stri
 const DEPENDANTS: Readonly<Record<string, readonly string[]>> = {
     attention: [],
     audit: ["retention"],
+    backup: [],
     governance: ["proposal", "deployment"],
     policy: ["proposal", "deployment", "draft"],
     proposal: ["draft"],

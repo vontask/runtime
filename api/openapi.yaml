@@ -4153,6 +4153,329 @@ paths:
         '200': {description: Event stream, content: {text/event-stream: {schema: {type: string}}}}
         default: {$ref: '#/components/responses/Error'}
 
+  /workspaces/{workspaceId}/backup-policies:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: listBackupPolicies
+      tags: [backups]
+      summary: List backup policies the caller may read.
+      parameters:
+        - $ref: '#/components/parameters/InstanceFilter'
+      responses:
+        '200': {description: Policies, content: {application/json: {schema: {$ref: '#/components/schemas/BackupPolicyList'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: createBackupPolicy
+      x-audit: backup.policy_created
+      tags: [backups]
+      summary: Create a shared backup policy.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/BackupPolicyInput'}}}
+      responses:
+        '201': {description: Policy, content: {application/json: {schema: {$ref: '#/components/schemas/BackupPolicy'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/backup-policies/preview:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    post:
+      operationId: previewBackupPolicy
+      x-audit: backup.policy_previewed
+      tags: [backups]
+      summary: Show which instances gain or lose a proposed backup policy.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/BackupPolicyPreviewInput'}}}
+      responses:
+        '200': {description: Preview, content: {application/json: {schema: {$ref: '#/components/schemas/BackupPolicyPreview'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/backup-policies/{policyId}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - {name: policyId, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      operationId: getBackupPolicy
+      tags: [backups]
+      summary: Read one backup policy.
+      responses:
+        '200': {description: Policy, content: {application/json: {schema: {$ref: '#/components/schemas/BackupPolicy'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    put:
+      operationId: updateBackupPolicy
+      x-audit: backup.policy_updated
+      tags: [backups]
+      summary: Change a backup policy.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/BackupPolicyInput'}}}
+      responses:
+        '200': {description: Policy, content: {application/json: {schema: {$ref: '#/components/schemas/BackupPolicy'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    delete:
+      operationId: deleteBackupPolicy
+      x-audit: backup.policy_deleted
+      tags: [backups]
+      summary: Delete a backup policy.
+      responses:
+        '204': {description: Deleted}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/backup-policies/{policyId}/exemptions:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - {name: policyId, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      operationId: listBackupPolicyExemptions
+      tags: [backups]
+      summary: List exemptions of a policy.
+      responses:
+        '200': {description: Exemptions, content: {application/json: {schema: {$ref: '#/components/schemas/BackupExemptionList'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: createBackupPolicyExemption
+      x-audit: backup.exemption_added
+      tags: [backups]
+      summary: Excuse one instance from one policy.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/BackupExemptionCreate'}}}
+      responses:
+        '201': {description: Exemption, content: {application/json: {schema: {$ref: '#/components/schemas/BackupExemption'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/backup-policies/{policyId}/exemptions/{exemptionId}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - {name: policyId, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: exemptionId, in: path, required: true, schema: {type: string, format: uuid}}
+    delete:
+      operationId: deleteBackupPolicyExemption
+      x-audit: backup.exemption_removed
+      tags: [backups]
+      summary: Remove an exemption.
+      responses:
+        '204': {description: Removed}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/backups:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: listBackups
+      tags: [backups]
+      summary: List backups the caller may read.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/InstanceFilter'
+        - $ref: '#/components/parameters/ScopeFilter'
+        - $ref: '#/components/parameters/BackupStateFilter'
+        - $ref: '#/components/parameters/ProtectedFilter'
+      responses:
+        '200': {description: Backups, content: {application/json: {schema: {$ref: '#/components/schemas/BackupPage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: createBackup
+      x-audit: backup.created
+      tags: [backups]
+      summary: Back up one instance.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/BackupCreate'}}}
+      responses:
+        '201': {description: Backup, content: {application/json: {schema: {$ref: '#/components/schemas/Backup'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/backups/summary:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: getBackupSummary
+      tags: [backups]
+      summary: Count backups and storage for the workspace, a scope, or an instance.
+      parameters:
+        - $ref: '#/components/parameters/InstanceFilter'
+        - $ref: '#/components/parameters/ScopeFilter'
+      responses:
+        '200': {description: Summary, content: {application/json: {schema: {$ref: '#/components/schemas/BackupSummary'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/backups/{backupId}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - {name: backupId, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      operationId: getBackup
+      tags: [backups]
+      summary: Read one backup.
+      responses:
+        '200': {description: Backup, content: {application/json: {schema: {$ref: '#/components/schemas/Backup'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    delete:
+      operationId: deleteBackup
+      x-audit: backup.deleted
+      tags: [backups]
+      summary: Delete a backup unless it is protected.
+      responses:
+        '204': {description: Deleted}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/backups/{backupId}/protect:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - {name: backupId, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      operationId: protectBackup
+      x-audit: backup.protected
+      tags: [backups]
+      summary: Protect or unprotect a backup.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/BackupProtection'}}}
+      responses:
+        '200': {description: Backup, content: {application/json: {schema: {$ref: '#/components/schemas/Backup'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/backups/{backupId}/restore:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - {name: backupId, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      operationId: restoreBackup
+      x-audit: backup.restore_requested
+      tags: [backups]
+      summary: Restore a backup onto its instance or another instance.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/BackupRestoreCreate'}}}
+      responses:
+        '201': {description: Restore, content: {application/json: {schema: {$ref: '#/components/schemas/BackupRestore'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/instances/{instanceId}/backups:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/InstancePath'
+    get:
+      operationId: listInstanceBackups
+      tags: [backups]
+      summary: List one instance's backups.
+      responses:
+        '200': {description: Backups, content: {application/json: {schema: {$ref: '#/components/schemas/BackupPage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: createInstanceBackup
+      x-audit: backup.created
+      tags: [backups]
+      summary: Back up one instance.
+      requestBody:
+        required: false
+        content: {application/json: {schema: {$ref: '#/components/schemas/BackupCreateOptions'}}}
+      responses:
+        '201': {description: Backup, content: {application/json: {schema: {$ref: '#/components/schemas/Backup'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/instances/{instanceId}/backup-policies:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/InstancePath'
+    get:
+      operationId: getInstanceBackupPolicies
+      tags: [backups]
+      summary: List policies that apply to one instance.
+      responses:
+        '200': {description: Effective policies, content: {application/json: {schema: {$ref: '#/components/schemas/EffectiveBackupPolicies'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/restores:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: listRestores
+      tags: [backups]
+      summary: List restores the caller may read.
+      parameters:
+        - $ref: '#/components/parameters/InstanceFilter'
+        - {name: backupId, in: query, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: Restores, content: {application/json: {schema: {$ref: '#/components/schemas/BackupRestorePage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/restores/{restoreId}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - {name: restoreId, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      operationId: getRestore
+      tags: [backups]
+      summary: Read one restore.
+      responses:
+        '200': {description: Restore, content: {application/json: {schema: {$ref: '#/components/schemas/BackupRestore'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/restores/{restoreId}/accept:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - {name: restoreId, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      operationId: acceptRestore
+      x-audit: backup.restore_accepted
+      tags: [backups]
+      summary: Accept a restored instance and delete the data it replaced.
+      responses:
+        '200': {description: Restore, content: {application/json: {schema: {$ref: '#/components/schemas/BackupRestore'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/backup-batches:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: listBackupBatches
+      tags: [backups]
+      summary: List backup and restore batches.
+      responses:
+        '200': {description: Batches, content: {application/json: {schema: {$ref: '#/components/schemas/BackupBatchPage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: createBackupBatch
+      x-audit: backup.batch_created
+      tags: [backups]
+      summary: Back up or restore many instances with fixed targets.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/BackupBatchCreate'}}}
+      responses:
+        '201': {description: Batch, content: {application/json: {schema: {$ref: '#/components/schemas/BackupBatch'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/backup-batches/{batchId}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - {name: batchId, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      operationId: getBackupBatch
+      tags: [backups]
+      summary: Read a batch and the result of every target.
+      responses:
+        '200': {description: Batch, content: {application/json: {schema: {$ref: '#/components/schemas/BackupBatch'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/backup-batches/{batchId}/retry:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - {name: batchId, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      operationId: retryBackupBatch
+      x-audit: backup.batch_retried
+      tags: [backups]
+      summary: Retry the failed or refused items of a batch.
+      responses:
+        '200': {description: Batch, content: {application/json: {schema: {$ref: '#/components/schemas/BackupBatch'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
 components:
   securitySchemes:
     bearer: {type: http, scheme: bearer}
@@ -4191,6 +4514,9 @@ components:
     DestinationId: {name: destinationId, in: path, required: true, schema: {type: string, format: uuid}}
     SecretId: {name: secretId, in: path, required: true, schema: {type: string, format: uuid}}
     ReleaseId: {name: releaseId, in: path, required: true, schema: {type: string, format: uuid}}
+    InstanceFilter: {name: instanceId, in: query, schema: {type: string, format: uuid}}
+    BackupStateFilter: {name: state, in: query, schema: {type: string, enum: [creating, uploading, verifying, available, failed, deleting]}}
+    ProtectedFilter: {name: protected, in: query, schema: {type: boolean}}
     Limit: {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 200, default: 50}}
     Cursor: {name: cursor, in: query, description: The `nextCursor` of the previous page., schema: {type: string, maxLength: 1024}}
     ScopeFilter: {name: scopeId, in: query, schema: {type: string, format: uuid}}
@@ -4594,6 +4920,7 @@ components:
         - backup.read
         - backup.create
         - backup.restore
+        - backup.delete
         - schedule.manage
         - datastore.use
         - datastore.reveal
@@ -7820,3 +8147,244 @@ components:
         scopeId: {type: string, format: uuid}
         environmentId: {type: string, format: uuid}
         at: {type: string, format: date-time}
+
+    BackupPolicyInput:
+      type: object
+      required: [name, enabled, retentionDays, retentionCount]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 120}
+        enabled: {type: boolean}
+        retentionDays: {type: integer, minimum: 1, maximum: 3650}
+        retentionCount: {type: integer, minimum: 1, maximum: 1000}
+        exclude: {type: array, items: {type: string}}
+        protect: {type: boolean, default: false}
+        scopeId: {type: string, format: uuid}
+        instanceId: {type: string, format: uuid}
+    BackupPolicyPreviewInput:
+      type: object
+      required: [name, enabled, retentionDays, retentionCount]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        enabled: {type: boolean}
+        retentionDays: {type: integer}
+        retentionCount: {type: integer}
+        exclude: {type: array, items: {type: string}}
+        protect: {type: boolean}
+        scopeId: {type: string, format: uuid}
+        instanceId: {type: string, format: uuid}
+    BackupPolicy:
+      type: object
+      required: [id, name, enabled, retentionDays, retentionCount, exclude, protect, author, createdAt, updatedAt]
+      properties:
+        id: {type: string, format: uuid}
+        scopeId: {type: string, format: uuid}
+        instanceId: {type: string, format: uuid}
+        name: {type: string}
+        enabled: {type: boolean}
+        retentionDays: {type: integer}
+        retentionCount: {type: integer}
+        exclude: {type: array, items: {type: string}}
+        protect: {type: boolean}
+        author: {$ref: '#/components/schemas/Actor'}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+    BackupPolicyList:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/BackupPolicy'}}
+    BackupInstanceRef:
+      type: object
+      required: [id, applicationId, environmentId, name]
+      properties:
+        id: {type: string, format: uuid}
+        applicationId: {type: string, format: uuid}
+        environmentId: {type: string, format: uuid}
+        name: {type: string}
+    BackupPolicyPreview:
+      type: object
+      required: [gained, lost]
+      properties:
+        gained: {type: array, items: {$ref: '#/components/schemas/BackupInstanceRef'}}
+        lost: {type: array, items: {$ref: '#/components/schemas/BackupInstanceRef'}}
+    BackupExemptionCreate:
+      type: object
+      required: [instanceId, reason]
+      properties:
+        instanceId: {type: string, format: uuid}
+        reason: {type: string, minLength: 1, maxLength: 500}
+        endsAt: {type: string, format: date-time}
+    BackupExemption:
+      type: object
+      required: [id, policyId, instanceId, instanceName, reason, author, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        policyId: {type: string, format: uuid}
+        instanceId: {type: string, format: uuid}
+        instanceName: {type: string}
+        reason: {type: string}
+        endsAt: {type: string, format: date-time}
+        author: {$ref: '#/components/schemas/Actor'}
+        createdAt: {type: string, format: date-time}
+    BackupExemptionList:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/BackupExemption'}}
+    BackupCreateOptions:
+      type: object
+      properties:
+        label: {type: string, maxLength: 200}
+        exclude: {type: array, items: {type: string}}
+        protect: {type: boolean}
+    BackupCreate:
+      allOf:
+        - $ref: '#/components/schemas/BackupCreateOptions'
+        - type: object
+          required: [instanceId]
+          properties:
+            instanceId: {type: string, format: uuid}
+    Backup:
+      type: object
+      required: [id, workspaceId, instanceId, applicationId, environmentId, source, owner, protected, state, running, author, createdAt, updatedAt]
+      properties:
+        id: {type: string, format: uuid}
+        workspaceId: {type: string, format: uuid}
+        instanceId: {type: string, format: uuid}
+        applicationId: {type: string, format: uuid}
+        environmentId: {type: string, format: uuid}
+        policyId: {type: string, format: uuid}
+        source: {type: string, enum: [manual, policy]}
+        owner: {type: string, enum: [runtime, external]}
+        label: {type: string}
+        protected: {type: boolean}
+        protectedAt: {type: string, format: date-time}
+        protectedBy: {type: string}
+        state: {type: string, enum: [creating, uploading, verifying, available, failed, deleting]}
+        code: {type: string}
+        running: {type: boolean}
+        archiveTransferId: {type: string, format: uuid}
+        manifestTransferId: {type: string, format: uuid}
+        archiveDigest: {type: string}
+        archiveSize: {type: integer, format: int64}
+        archiveProfile: {type: string}
+        manifestDigest: {type: string}
+        manifestSize: {type: integer, format: int64}
+        manifestProfile: {type: string}
+        author: {$ref: '#/components/schemas/Actor'}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+        completedAt: {type: string, format: date-time}
+    BackupPage:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Backup'}}
+        nextCursor: {type: string}
+    BackupSummary:
+      type: object
+      required: [instances, covered, withoutBackup, available, failed, inProgress, protected, storageBytes]
+      properties:
+        instances: {type: integer, format: int64}
+        covered: {type: integer, format: int64}
+        withoutBackup: {type: integer, format: int64}
+        available: {type: integer, format: int64}
+        failed: {type: integer, format: int64}
+        inProgress: {type: integer, format: int64}
+        protected: {type: integer, format: int64}
+        storageBytes: {type: integer, format: int64}
+    BackupProtection:
+      type: object
+      required: [protected]
+      properties:
+        protected: {type: boolean}
+    BackupRestoreCreate:
+      type: object
+      properties:
+        instanceId: {type: string, format: uuid, description: Target instance. Defaults to the backup's own instance.}
+    BackupRestore:
+      type: object
+      required: [id, workspaceId, backupId, instanceId, applicationId, environmentId, state, running, author, createdAt, updatedAt]
+      properties:
+        id: {type: string, format: uuid}
+        workspaceId: {type: string, format: uuid}
+        backupId: {type: string, format: uuid}
+        instanceId: {type: string, format: uuid}
+        applicationId: {type: string, format: uuid}
+        environmentId: {type: string, format: uuid}
+        archiveTransferId: {type: string, format: uuid}
+        manifestTransferId: {type: string, format: uuid}
+        operationId: {type: string, format: uuid}
+        state: {type: string, enum: [staging, manifest, queued, restoring, restored, accepting, accepted, failed, cancelled]}
+        code: {type: string}
+        running: {type: boolean}
+        author: {$ref: '#/components/schemas/Actor'}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+        finishedAt: {type: string, format: date-time}
+        acceptedAt: {type: string, format: date-time}
+        acceptedBy: {type: string}
+    BackupRestorePage:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/BackupRestore'}}
+    BackupBatchCreate:
+      type: object
+      required: [action]
+      properties:
+        action: {type: string, enum: [backup, restore]}
+        backupId: {type: string, format: uuid}
+        instanceIds: {type: array, items: {type: string, format: uuid}}
+        scopeId: {type: string, format: uuid}
+        allOrNothing: {type: boolean, default: false}
+    BackupBatchItem:
+      type: object
+      required: [instanceId, applicationId, environmentId, position, state]
+      properties:
+        instanceId: {type: string, format: uuid}
+        applicationId: {type: string, format: uuid}
+        environmentId: {type: string, format: uuid}
+        position: {type: integer}
+        state: {type: string, enum: [pending, running, succeeded, failed, refused, skipped, cancelled]}
+        code: {type: string}
+        message: {type: string}
+        backupId: {type: string, format: uuid}
+        restoreId: {type: string, format: uuid}
+    BackupBatch:
+      type: object
+      required: [id, action, state, allOrNothing, author, createdAt, items]
+      properties:
+        id: {type: string, format: uuid}
+        action: {type: string, enum: [backup, restore]}
+        backupId: {type: string, format: uuid}
+        state: {type: string, enum: [running, succeeded, failed, cancelled]}
+        allOrNothing: {type: boolean}
+        author: {$ref: '#/components/schemas/Actor'}
+        createdAt: {type: string, format: date-time}
+        finishedAt: {type: string, format: date-time}
+        items: {type: array, items: {$ref: '#/components/schemas/BackupBatchItem'}}
+    BackupBatchPage:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/BackupBatch'}}
+    EffectiveBackupPolicy:
+      type: object
+      required: [id, name, retentionDays, retentionCount, exclude, protect]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        scopeId: {type: string, format: uuid}
+        instanceId: {type: string, format: uuid}
+        retentionDays: {type: integer}
+        retentionCount: {type: integer}
+        exclude: {type: array, items: {type: string}}
+        protect: {type: boolean}
+    EffectiveBackupPolicies:
+      type: object
+      required: [items, exempt]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/EffectiveBackupPolicy'}}
+        exempt: {type: boolean}

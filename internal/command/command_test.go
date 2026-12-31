@@ -154,6 +154,19 @@ func TestEveryOperationMatchesContract(test *testing.T) {
 		{"workflow", "schedule", "get", id},
 		{"workflow", "schedule", "update", id, "--cron", "0 * * * *", "--time-zone", "UTC", "--enabled=false"},
 		{"workflow", "schedule", "delete", id}, {"workflow", "schedule", "next", id, "--count", "3"},
+		{"backup", "summary"}, {"backup", "list"}, {"backup", "show", id}, {"backup", "create", id},
+		{"backup", "delete", id}, {"backup", "protect", id}, {"backup", "unprotect", id},
+		{"backup", "restore", id}, {"backup", "restores"}, {"backup", "restore-status", id},
+		{"backup", "accept", id},
+		{"backup", "policies", "list"}, {"backup", "policies", "get", id},
+		{"backup", "policies", "create", "--name", "Nightly", "--scope", "."},
+		{"backup", "policies", "update", id, "--name", "Nightly"},
+		{"backup", "policies", "delete", id}, {"backup", "policies", "preview", "--name", "Nightly"},
+		{"backup", "policies", "exemptions", "list", id},
+		{"backup", "policies", "exemptions", "add", id, id, "--reason", "maintenance"},
+		{"backup", "policies", "exemptions", "remove", id, id},
+		{"backup", "batch", "backup", id}, {"backup", "batch", "restore", id, id},
+		{"backup", "batch", "list"}, {"backup", "batch", "show", id}, {"backup", "batch", "retry", id},
 	}
 
 	for _, format := range []string{"table", "json", "yaml", "name"} {

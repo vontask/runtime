@@ -1051,3 +1051,73 @@ export function destinationsQuery(chain: Chain) {
             })),
     });
 }
+
+export interface BackupFilter {
+    readonly instanceId?: string;
+    readonly scopeId?: string;
+    readonly state?: "creating" | "uploading" | "verifying" | "available" | "failed" | "deleting";
+    readonly protected?: boolean;
+}
+
+export function backupsQuery(workspaceId: string, filter: BackupFilter = {}) {
+    return queryOptions({
+        queryKey: [workspaceId, "backup", "list", filter],
+        queryFn: ({signal}) => collect(cursor => unwrap(api.GET("/workspaces/{workspaceId}/backups", {
+            signal,
+            params: {path: {workspaceId}, query: {limit, cursor, ...filter}},
+        }))),
+    });
+}
+
+export function backupSummaryQuery(
+    workspaceId: string,
+    filter: {readonly instanceId?: string; readonly scopeId?: string} = {},
+) {
+    return queryOptions({
+        queryKey: [workspaceId, "backup", "summary", filter],
+        queryFn: ({signal}) => unwrap(api.GET("/workspaces/{workspaceId}/backups/summary", {
+            signal,
+            params: {path: {workspaceId}, query: filter},
+        })),
+    });
+}
+
+export function backupPoliciesQuery(workspaceId: string) {
+    return queryOptions({
+        queryKey: [workspaceId, "backup", "policy"],
+        queryFn: ({signal}) => unwrap(api.GET("/workspaces/{workspaceId}/backup-policies", {
+            signal,
+            params: {path: {workspaceId}},
+        })).then(page => page.items),
+    });
+}
+
+export function backupExemptionsQuery(workspaceId: string, policyId: string) {
+    return queryOptions({
+        queryKey: [workspaceId, "backup", "exemption", policyId],
+        queryFn: ({signal}) => unwrap(api.GET(
+            "/workspaces/{workspaceId}/backup-policies/{policyId}/exemptions",
+            {signal, params: {path: {workspaceId, policyId}}},
+        )).then(page => page.items),
+    });
+}
+
+export function restoresQuery(workspaceId: string) {
+    return queryOptions({
+        queryKey: [workspaceId, "backup", "restore"],
+        queryFn: ({signal}) => unwrap(api.GET("/workspaces/{workspaceId}/restores", {
+            signal,
+            params: {path: {workspaceId}},
+        })).then(page => page.items),
+    });
+}
+
+export function backupBatchesQuery(workspaceId: string) {
+    return queryOptions({
+        queryKey: [workspaceId, "backup", "batch"],
+        queryFn: ({signal}) => unwrap(api.GET("/workspaces/{workspaceId}/backup-batches", {
+            signal,
+            params: {path: {workspaceId}},
+        })).then(page => page.items),
+    });
+}
