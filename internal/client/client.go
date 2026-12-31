@@ -2222,12 +2222,17 @@ type CommentCreate struct {
 	Comment string `json:"comment"`
 }
 
-// Conflict An entry published after the draft's base revision.
+// Conflict Something published after the draft's base revision that the draft cannot be combined with. Either the entry was published again, or a scope moved and the change now has another effect.
 type Conflict struct {
 	ChangeID openapi_types.UUID `json:"changeId"`
-	EntryID  openapi_types.UUID `json:"entryId"`
-	Path     string             `json:"path"`
-	Revision int64              `json:"revision"`
+
+	// EntryID The entry that was published again. Omitted for a move.
+	EntryID *openapi_types.UUID `json:"entryId,omitempty"`
+
+	// MovedScopeID The scope that moved. Omitted for an entry, and when the caller cannot see the scope.
+	MovedScopeID *openapi_types.UUID `json:"movedScopeId,omitempty"`
+	Path         string              `json:"path"`
+	Revision     int64               `json:"revision"`
 }
 
 // ConsoleCommand defines model for ConsoleCommand.
@@ -3966,7 +3971,17 @@ type Revision struct {
 	DraftID     *openapi_types.UUID `json:"draftId,omitempty"`
 	ID          openapi_types.UUID  `json:"id"`
 	Message     string              `json:"message"`
-	Number      int64               `json:"number"`
+
+	// Move The move that published a revision. Such a revision changes no entries. A home that the caller cannot see is omitted.
+	Move   *RevisionMove `json:"move,omitempty"`
+	Number int64         `json:"number"`
+}
+
+// RevisionMove The move that published a revision. Such a revision changes no entries. A home that the caller cannot see is omitted.
+type RevisionMove struct {
+	FormerParentID *openapi_types.UUID `json:"formerParentId,omitempty"`
+	ParentID       *openapi_types.UUID `json:"parentId,omitempty"`
+	ScopeID        openapi_types.UUID  `json:"scopeId"`
 }
 
 // RevisionPage defines model for RevisionPage.
@@ -4905,7 +4920,7 @@ type VersionRevealed struct {
 	Version int    `json:"version"`
 }
 
-// Violation A resolution failure. Introduced violations prevent publication. Existing ones are already present without the draft and do not.
+// Violation A resolution failure. Introduced violations prevent publication or a move. Existing ones are already present without it and do not.
 type Violation struct {
 	ApplicationID *openapi_types.UUID `json:"applicationId,omitempty"`
 	ChangeID      *openapi_types.UUID `json:"changeId,omitempty"`
@@ -5860,6 +5875,22 @@ type ListEntriesParams struct {
 	// Revision Defaults to the latest revision.
 	Revision *RevisionFilter `form:"revision,omitempty" json:"revision,omitempty"`
 	Kind     *EntryKind      `form:"kind,omitempty" json:"kind,omitempty"`
+}
+
+// DiffMoveParams defines parameters for DiffMove.
+type DiffMoveParams struct {
+	ParentID      openapi_types.UUID `form:"parentId" json:"parentId"`
+	ApplicationID openapi_types.UUID `form:"applicationId" json:"applicationId"`
+	EnvironmentID openapi_types.UUID `form:"environmentId" json:"environmentId"`
+}
+
+// PreviewMoveParams defines parameters for PreviewMove.
+type PreviewMoveParams struct {
+	ParentID openapi_types.UUID `form:"parentId" json:"parentId"`
+	Limit    *Limit             `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
 // ListSecretsParams defines parameters for ListSecrets.
@@ -7296,7 +7327,7 @@ type ClientInterface interface {
 
 	// PublishDraftWithBody Publish a draft as the next revision.
 	//
-	// Fails with `conflict` when an entry the draft changes was published after the draft's base revision. The error details list those entries.
+	// Fails with `conflict` when an entry the draft changes was published after the draft's base revision, or when a scope moved since then in a way that alters what the draft does. The error details list both.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -7305,7 +7336,7 @@ type ClientInterface interface {
 
 	// PublishDraft Publish a draft as the next revision.
 	//
-	// Fails with `conflict` when an entry the draft changes was published after the draft's base revision. The error details list those entries.
+	// Fails with `conflict` when an entry the draft changes was published after the draft's base revision, or when a scope moved since then in a way that alters what the draft does. The error details list both.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -8138,7 +8169,7 @@ type ClientInterface interface {
 
 	// UpdateScopeWithBody Rename or move a scope.
 	//
-	// Moving a scope changes the configuration and grants that everything beneath it inherits.
+	// Moving a scope changes the configuration and grants that everything beneath it inherits, so a new `parentId` publishes a revision. It needs `config.publish` at the scope as well as `scope.manage` at the scope, its present parent, and the new one. It is refused if it would introduce a violation, exactly as a publication is. Renaming publishes nothing.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -8147,7 +8178,7 @@ type ClientInterface interface {
 
 	// UpdateScope Rename or move a scope.
 	//
-	// Moving a scope changes the configuration and grants that everything beneath it inherits.
+	// Moving a scope changes the configuration and grants that everything beneath it inherits, so a new `parentId` publishes a revision. It needs `config.publish` at the scope as well as `scope.manage` at the scope, its present parent, and the new one. It is refused if it would introduce a violation, exactly as a publication is. Renaming publishes nothing.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -8160,6 +8191,20 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /workspaces/{workspaceId}/scopes/{scopeId}/entries (the `ListEntries` operationId).
 	ListEntries(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, params *ListEntriesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DiffMove Compare the effective configuration of one application before and after moving a scope.
+	//
+	// The application must be the scope itself or beneath it.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/scopes/{scopeId}/move/diff (the `DiffMove` operationId).
+	DiffMove(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, params *DiffMoveParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PreviewMove List the applications and environments that moving a scope would affect.
+	//
+	// Needs `config.read` at the scope and at the new parent. Violations are repeated on every page. A move never has conflicts.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/scopes/{scopeId}/move/preview (the `PreviewMove` operationId).
+	PreviewMove(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, params *PreviewMoveParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListSecrets List secret names.
 	//
@@ -10915,7 +10960,7 @@ func (c *Client) PreviewDraft(ctx context.Context, workspaceID WorkspaceID, draf
 
 // PublishDraftWithBody Publish a draft as the next revision.
 //
-// Fails with `conflict` when an entry the draft changes was published after the draft's base revision. The error details list those entries.
+// Fails with `conflict` when an entry the draft changes was published after the draft's base revision, or when a scope moved since then in a way that alters what the draft does. The error details list both.
 //
 // Takes any type of body and a specified content type.
 //
@@ -10934,7 +10979,7 @@ func (c *Client) PublishDraftWithBody(ctx context.Context, workspaceID Workspace
 
 // PublishDraft Publish a draft as the next revision.
 //
-// Fails with `conflict` when an entry the draft changes was published after the draft's base revision. The error details list those entries.
+// Fails with `conflict` when an entry the draft changes was published after the draft's base revision, or when a scope moved since then in a way that alters what the draft does. The error details list both.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -12917,7 +12962,7 @@ func (c *Client) GetScope(ctx context.Context, workspaceID WorkspaceID, scopeID 
 
 // UpdateScopeWithBody Rename or move a scope.
 //
-// Moving a scope changes the configuration and grants that everything beneath it inherits.
+// Moving a scope changes the configuration and grants that everything beneath it inherits, so a new `parentId` publishes a revision. It needs `config.publish` at the scope as well as `scope.manage` at the scope, its present parent, and the new one. It is refused if it would introduce a violation, exactly as a publication is. Renaming publishes nothing.
 //
 // Takes any type of body and a specified content type.
 //
@@ -12936,7 +12981,7 @@ func (c *Client) UpdateScopeWithBody(ctx context.Context, workspaceID WorkspaceI
 
 // UpdateScope Rename or move a scope.
 //
-// Moving a scope changes the configuration and grants that everything beneath it inherits.
+// Moving a scope changes the configuration and grants that everything beneath it inherits, so a new `parentId` publishes a revision. It needs `config.publish` at the scope as well as `scope.manage` at the scope, its present parent, and the new one. It is refused if it would introduce a violation, exactly as a publication is. Renaming publishes nothing.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -12960,6 +13005,40 @@ func (c *Client) UpdateScope(ctx context.Context, workspaceID WorkspaceID, scope
 // Corresponds with GET /workspaces/{workspaceId}/scopes/{scopeId}/entries (the `ListEntries` operationId).
 func (c *Client) ListEntries(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, params *ListEntriesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListEntriesRequest(c.Server, workspaceID, scopeID, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DiffMove Compare the effective configuration of one application before and after moving a scope.
+//
+// The application must be the scope itself or beneath it.
+//
+// Corresponds with GET /workspaces/{workspaceId}/scopes/{scopeId}/move/diff (the `DiffMove` operationId).
+func (c *Client) DiffMove(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, params *DiffMoveParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDiffMoveRequest(c.Server, workspaceID, scopeID, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PreviewMove List the applications and environments that moving a scope would affect.
+//
+// Needs `config.read` at the scope and at the new parent. Violations are repeated on every page. A move never has conflicts.
+//
+// Corresponds with GET /workspaces/{workspaceId}/scopes/{scopeId}/move/preview (the `PreviewMove` operationId).
+func (c *Client) PreviewMove(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, params *PreviewMoveParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPreviewMoveRequest(c.Server, workspaceID, scopeID, params)
 	if err != nil {
 		return nil, err
 	}
@@ -24693,6 +24772,174 @@ func NewListEntriesRequest(server string, workspaceID WorkspaceID, scopeID Scope
 	return req, nil
 }
 
+// NewDiffMoveRequest constructs an http.Request for the DiffMove method
+func NewDiffMoveRequest(server string, workspaceID WorkspaceID, scopeID ScopeID, params *DiffMoveParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "scopeId", scopeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/scopes/" + pathParam1 + "/move/diff"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "parentId", params.ParentID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "applicationId", params.ApplicationID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "environmentId", params.EnvironmentID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewPreviewMoveRequest constructs an http.Request for the PreviewMove method
+func NewPreviewMoveRequest(server string, workspaceID WorkspaceID, scopeID ScopeID, params *PreviewMoveParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "scopeId", scopeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/scopes/" + pathParam1 + "/move/preview"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "parentId", params.ParentID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewListSecretsRequest constructs an http.Request for the ListSecrets method
 func NewListSecretsRequest(server string, workspaceID WorkspaceID, params *ListSecretsParams) (*http.Request, error) {
 	var err error
@@ -28516,7 +28763,7 @@ type ClientWithResponsesInterface interface {
 
 	// PublishDraftWithBodyWithResponse Publish a draft as the next revision.
 	//
-	// Fails with `conflict` when an entry the draft changes was published after the draft's base revision. The error details list those entries.
+	// Fails with `conflict` when an entry the draft changes was published after the draft's base revision, or when a scope moved since then in a way that alters what the draft does. The error details list both.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -28525,7 +28772,7 @@ type ClientWithResponsesInterface interface {
 
 	// PublishDraftWithResponse Publish a draft as the next revision.
 	//
-	// Fails with `conflict` when an entry the draft changes was published after the draft's base revision. The error details list those entries.
+	// Fails with `conflict` when an entry the draft changes was published after the draft's base revision, or when a scope moved since then in a way that alters what the draft does. The error details list both.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -29460,7 +29707,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateScopeWithBodyWithResponse Rename or move a scope.
 	//
-	// Moving a scope changes the configuration and grants that everything beneath it inherits.
+	// Moving a scope changes the configuration and grants that everything beneath it inherits, so a new `parentId` publishes a revision. It needs `config.publish` at the scope as well as `scope.manage` at the scope, its present parent, and the new one. It is refused if it would introduce a violation, exactly as a publication is. Renaming publishes nothing.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -29469,7 +29716,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateScopeWithResponse Rename or move a scope.
 	//
-	// Moving a scope changes the configuration and grants that everything beneath it inherits.
+	// Moving a scope changes the configuration and grants that everything beneath it inherits, so a new `parentId` publishes a revision. It needs `config.publish` at the scope as well as `scope.manage` at the scope, its present parent, and the new one. It is refused if it would introduce a violation, exactly as a publication is. Renaming publishes nothing.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -29484,6 +29731,24 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /workspaces/{workspaceId}/scopes/{scopeId}/entries (the `ListEntries` operationId).
 	ListEntriesWithResponse(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, params *ListEntriesParams, reqEditors ...RequestEditorFn) (*ListEntriesResponse, error)
+
+	// DiffMoveWithResponse Compare the effective configuration of one application before and after moving a scope.
+	//
+	// The application must be the scope itself or beneath it.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/scopes/{scopeId}/move/diff (the `DiffMove` operationId).
+	DiffMoveWithResponse(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, params *DiffMoveParams, reqEditors ...RequestEditorFn) (*DiffMoveResponse, error)
+
+	// PreviewMoveWithResponse List the applications and environments that moving a scope would affect.
+	//
+	// Needs `config.read` at the scope and at the new parent. Violations are repeated on every page. A move never has conflicts.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/scopes/{scopeId}/move/preview (the `PreviewMove` operationId).
+	PreviewMoveWithResponse(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, params *PreviewMoveParams, reqEditors ...RequestEditorFn) (*PreviewMoveResponse, error)
 
 	// ListSecretsWithResponse List secret names.
 	//
@@ -38800,6 +39065,102 @@ func (r ListEntriesResponse) ContentType() string {
 	return ""
 }
 
+type DiffMoveResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Diff
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r DiffMoveResponse) GetJSON200() *Diff {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r DiffMoveResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r DiffMoveResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DiffMoveResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DiffMoveResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DiffMoveResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PreviewMoveResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Preview
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PreviewMoveResponse) GetJSON200() *Preview {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r PreviewMoveResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r PreviewMoveResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PreviewMoveResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PreviewMoveResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PreviewMoveResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListSecretsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -42889,7 +43250,7 @@ func (c *ClientWithResponses) PreviewDraftWithResponse(ctx context.Context, work
 
 // PublishDraftWithBodyWithResponse Publish a draft as the next revision.
 //
-// Fails with `conflict` when an entry the draft changes was published after the draft's base revision. The error details list those entries.
+// Fails with `conflict` when an entry the draft changes was published after the draft's base revision, or when a scope moved since then in a way that alters what the draft does. The error details list both.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -42904,7 +43265,7 @@ func (c *ClientWithResponses) PublishDraftWithBodyWithResponse(ctx context.Conte
 
 // PublishDraftWithResponse Publish a draft as the next revision.
 //
-// Fails with `conflict` when an entry the draft changes was published after the draft's base revision. The error details list those entries.
+// Fails with `conflict` when an entry the draft changes was published after the draft's base revision, or when a scope moved since then in a way that alters what the draft does. The error details list both.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -44529,7 +44890,7 @@ func (c *ClientWithResponses) GetScopeWithResponse(ctx context.Context, workspac
 
 // UpdateScopeWithBodyWithResponse Rename or move a scope.
 //
-// Moving a scope changes the configuration and grants that everything beneath it inherits.
+// Moving a scope changes the configuration and grants that everything beneath it inherits, so a new `parentId` publishes a revision. It needs `config.publish` at the scope as well as `scope.manage` at the scope, its present parent, and the new one. It is refused if it would introduce a violation, exactly as a publication is. Renaming publishes nothing.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -44544,7 +44905,7 @@ func (c *ClientWithResponses) UpdateScopeWithBodyWithResponse(ctx context.Contex
 
 // UpdateScopeWithResponse Rename or move a scope.
 //
-// Moving a scope changes the configuration and grants that everything beneath it inherits.
+// Moving a scope changes the configuration and grants that everything beneath it inherits, so a new `parentId` publishes a revision. It needs `config.publish` at the scope as well as `scope.manage` at the scope, its present parent, and the new one. It is refused if it would introduce a violation, exactly as a publication is. Renaming publishes nothing.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -44570,6 +44931,36 @@ func (c *ClientWithResponses) ListEntriesWithResponse(ctx context.Context, works
 		return nil, err
 	}
 	return ParseListEntriesResponse(rsp)
+}
+
+// DiffMoveWithResponse Compare the effective configuration of one application before and after moving a scope.
+//
+// The application must be the scope itself or beneath it.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/scopes/{scopeId}/move/diff (the `DiffMove` operationId).
+func (c *ClientWithResponses) DiffMoveWithResponse(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, params *DiffMoveParams, reqEditors ...RequestEditorFn) (*DiffMoveResponse, error) {
+	rsp, err := c.DiffMove(ctx, workspaceID, scopeID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDiffMoveResponse(rsp)
+}
+
+// PreviewMoveWithResponse List the applications and environments that moving a scope would affect.
+//
+// Needs `config.read` at the scope and at the new parent. Violations are repeated on every page. A move never has conflicts.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/scopes/{scopeId}/move/preview (the `PreviewMove` operationId).
+func (c *ClientWithResponses) PreviewMoveWithResponse(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, params *PreviewMoveParams, reqEditors ...RequestEditorFn) (*PreviewMoveResponse, error) {
+	rsp, err := c.PreviewMove(ctx, workspaceID, scopeID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePreviewMoveResponse(rsp)
 }
 
 // ListSecretsWithResponse List secret names.
@@ -51559,6 +51950,72 @@ func ParseListEntriesResponse(rsp *http.Response) (*ListEntriesResponse, error) 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest EntryPage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDiffMoveResponse parses an HTTP response from a DiffMoveWithResponse call
+func ParseDiffMoveResponse(rsp *http.Response) (*DiffMoveResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DiffMoveResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Diff
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePreviewMoveResponse parses an HTTP response from a PreviewMoveWithResponse call
+func ParsePreviewMoveResponse(rsp *http.Response) (*PreviewMoveResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PreviewMoveResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Preview
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

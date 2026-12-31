@@ -30,7 +30,7 @@ const (
 	diffLimit = 4 << 20
 )
 
-// focus is one application resolved in one environment, with and without a draft.
+// focus is one application resolved in one environment, with and without a draft or move.
 type focus struct {
 	snapshot *snapshot
 
@@ -198,7 +198,7 @@ func (handler *Handler) focusRequest(
 ) (focus, error) {
 	var focused focus
 
-	err := readSnapshot(ctx, handler.pool, func(tx pgx.Tx) error {
+	err := ReadSnapshot(ctx, handler.pool, func(tx pgx.Tx) error {
 		err := RequireApplication(ctx, tx, access.Request{
 			Workspace:   workspace,
 			Permission:  access.ConfigRead,
@@ -242,7 +242,7 @@ func focusTarget(
 	revision int64,
 	changes []record,
 ) (focus, error) {
-	tree, err := loadTree(ctx, source, workspace, []uuid.UUID{chosen.scope})
+	tree, err := loadTree(ctx, source, workspace, revision, region{places: []uuid.UUID{chosen.scope}})
 
 	if err != nil {
 		return focus{}, err

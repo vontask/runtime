@@ -723,9 +723,7 @@ func (handler *Handler) carryProposal(
 		return err
 	}
 
-	return database.Transact(ctx, handler.pool, func(tx pgx.Tx) error {
-		return handler.performChange(ctx, tx, workspace, *found.Change)
-	})
+	return handler.runChange(ctx, workspace, *found.Change, nil)
 }
 
 // rehearseChange runs an administrative change up to the gate and undoes it, so a proposal describes exactly what
@@ -738,19 +736,36 @@ func (handler *Handler) rehearseChange(
 	trial := &pass{describing: true}
 	ctx = context.WithValue(ctx, passKey{}, trial)
 
-	err := database.Transact(ctx, handler.pool, func(tx pgx.Tx) error {
-		if err := handler.performChange(ctx, tx, workspace, change); err != nil {
-			return err
-		}
-
-		return fault.Unprocessable("nothing_to_change", "This request would change nothing that policies govern.")
-	})
+	unchanged := fault.Unprocessable("nothing_to_change", "This request would change nothing that policies govern.")
+	err := handler.runChange(ctx, workspace, change, unchanged)
 
 	if errors.Is(err, errDescribed) {
 		return trial.change, nil
 	}
 
 	return access.Change{}, err
+}
+
+// runChange makes a change in a transaction that commits only when the conclusion is nil. A move validates everything
+// beneath the scope before it locks anything, so it opens its own transactions. The gate ends its trial run as well, and
+// a move that would change nothing fails without the conclusion.
+func (handler *Handler) runChange(
+	ctx context.Context,
+	workspace uuid.UUID,
+	change generated.ProposalChange,
+	conclusion error,
+) error {
+	if change.Action == generated.ActionScopeMove && change.ResourceID != nil && change.ParentID != nil {
+		return handler.scopes.MoveScope(ctx, workspace, *change.ResourceID, *change.ParentID)
+	}
+
+	return database.Transact(ctx, handler.pool, func(tx pgx.Tx) error {
+		if err := handler.performChange(ctx, tx, workspace, change); err != nil {
+			return err
+		}
+
+		return conclusion
+	})
 }
 
 func (handler *Handler) performChange(
@@ -780,8 +795,6 @@ func (handler *Handler) performChange(
 		err = handler.members.RemoveGrant(ctx, tx, workspace, resource)
 	case change.Action == generated.ActionMemberDelete:
 		err = handler.members.RemoveMember(ctx, tx, workspace, resource)
-	case change.Action == generated.ActionScopeMove && change.ParentID != nil:
-		_, err = handler.scopes.ChangeScope(ctx, tx, workspace, resource, generated.ScopeUpdate{ParentID: change.ParentID})
 	case change.Action == generated.ActionRetentionUpdate && change.Retention != nil:
 		err = handler.records.ChangeRetention(ctx, tx, workspace, change.Retention.Days)
 	case change.Action == generated.ActionContentRetention && change.ContentRetention != nil:
@@ -945,9 +958,14 @@ func describeBlockers(review configuration.Review) []generated.Blocker {
 	blockers := []generated.Blocker{}
 
 	for _, conflict := range review.Conflicts {
+		message := "%s was published by someone else in revision %d."
+
+		if conflict.EntryID == nil {
+			message = "%s has another effect since a scope moved in revision %d."
+		}
+
 		blockers = append(blockers, generated.Blocker{
-			Code:    "conflict",
-			Message: fmt.Sprintf("%s was published by someone else in revision %d.", conflict.Path, conflict.Revision),
+			Code: "conflict", Message: fmt.Sprintf(message, conflict.Path, conflict.Revision),
 		})
 	}
 

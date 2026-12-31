@@ -25,8 +25,8 @@ import (
 // change to their scopes, committed first.
 const attemptLimit = 20
 
-// errMoved means the validated snapshot no longer describes what publication would produce.
-var errMoved = errors.New("the configuration changed during validation")
+// ErrMoved means that a validated snapshot no longer describes what publishing would produce. Retry starts over on it.
+var ErrMoved = errors.New("the configuration changed during validation")
 
 // proposal is a draft that passed validation against one snapshot.
 type proposal struct {
@@ -38,6 +38,21 @@ type proposal struct {
 	effective []uuid.UUID
 
 	impact impact
+}
+
+// edition describes a new revision. The draft is nil for a move.
+type edition struct {
+	workspace uuid.UUID
+
+	number int64
+
+	message string
+
+	draft *uuid.UUID
+
+	changes int
+
+	origin Origin
 }
 
 func (handler *Handler) PublishDraft(
@@ -80,37 +95,45 @@ func (handler *Handler) PublishDraft(
 	httpapi.Respond(w, r, http.StatusCreated, revision)
 }
 
-// Publish turns a draft into a revision as the context's principal. Nothing else creates revisions.
+// Publish turns a draft into a revision as the context's principal. Only this and moving a scope create revisions.
 //
 // It validates without holding a lock, then commits under the workspace lock only if nothing that could change the
 // outcome was committed in between.
 func (handler *Handler) Publish(ctx context.Context, request Request) (generated.Revision, error) {
-	for range attemptLimit {
-		var validated proposal
-		var revision generated.Revision
+	var revision generated.Revision
 
-		err := readSnapshot(ctx, handler.pool, func(tx pgx.Tx) (err error) {
+	err := Retry(func() error {
+		var validated proposal
+
+		err := ReadSnapshot(ctx, handler.pool, func(tx pgx.Tx) (err error) {
 			validated, err = validateDraft(ctx, tx, request)
 
 			return err
 		})
 
 		if err != nil {
-			return generated.Revision{}, err
+			return err
 		}
 
-		err = database.Transact(ctx, handler.pool, func(tx pgx.Tx) (err error) {
+		return database.Transact(ctx, handler.pool, func(tx pgx.Tx) (err error) {
 			revision, err = handler.commitDraft(ctx, tx, request, validated)
 
 			return err
 		})
+	})
 
-		if !errors.Is(err, errMoved) {
-			return revision, err
+	return revision, err
+}
+
+// Retry repeats an attempt to validate and commit for as long as it returns ErrMoved, up to a limit.
+func Retry(attempt func() error) error {
+	for range attemptLimit {
+		if err := attempt(); !errors.Is(err, ErrMoved) {
+			return err
 		}
 	}
 
-	return generated.Revision{}, fault.Conflict(
+	return fault.Conflict(
 		"publication_busy", "Other changes to the same applications kept being published first. Try again.",
 	)
 }
@@ -143,6 +166,16 @@ func validateDraft(ctx context.Context, tx pgx.Tx, request Request) (proposal, e
 	validated.impact, err = measureImpact(ctx, tx, workspace, changes)
 
 	if err != nil {
+		return proposal{}, err
+	}
+
+	conflicts, err := traceMoves(ctx, tx, workspace, id, changes, validated.impact)
+
+	if err != nil {
+		return proposal{}, err
+	}
+
+	if err := refuseConflicts(conflicts); err != nil {
 		return proposal{}, err
 	}
 
@@ -213,10 +246,8 @@ func admitDraft(
 		return err
 	}
 
-	if len(conflicts) > 0 {
-		return fault.Conflict(
-			"conflict", "Entries in this draft were published by someone else after the draft was started.",
-		).Detailed(map[string]any{"conflicts": conflicts})
+	if err := refuseConflicts(conflicts); err != nil {
+		return err
 	}
 
 	var archived bool
@@ -284,7 +315,7 @@ func (handler *Handler) commitDraft(
 	}
 
 	if !draft.UpdatedAt.Equal(validated.draft.UpdatedAt) {
-		return generated.Revision{}, errMoved
+		return generated.Revision{}, ErrMoved
 	}
 
 	assets, versions := listAssets(validated.changes)
@@ -294,7 +325,7 @@ func (handler *Handler) commitDraft(
 		return generated.Revision{}, err
 	}
 
-	if err := confirmImpact(ctx, tx, workspace, validated, head); err != nil {
+	if err := validated.confirmImpact(ctx, tx, head); err != nil {
 		return generated.Revision{}, err
 	}
 
@@ -332,13 +363,20 @@ func (handler *Handler) commitDraft(
 	return findRevision(ctx, tx, workspace, number)
 }
 
-// confirmImpact returns errMoved unless every input of the validated result is unchanged: the scopes and
-// environments it covered, and the entries that reach them.
-func confirmImpact(
+func (proposal proposal) confirmImpact(ctx context.Context, tx pgx.Tx, head int64) error {
+	covered := region{subtrees: changedScopes(proposal.changes)}
+
+	return confirmSnapshot(ctx, tx, proposal.impact.snapshot, proposal.impact.environments, covered, head)
+}
+
+// confirmSnapshot returns ErrMoved unless every input of a validated result is unchanged: the scopes and environments
+// it covered, and the entries that reach them.
+func confirmSnapshot(
 	ctx context.Context,
 	tx pgx.Tx,
-	workspace uuid.UUID,
-	validated proposal,
+	validated *snapshot,
+	stages []uuid.UUID,
+	covered region,
 	head int64,
 ) error {
 	const statement = `
@@ -347,8 +385,8 @@ func confirmImpact(
 			WHERE v.workspace_id = $1 AND v.revision > $2 AND e.scope_id = ANY ($3)
 		)`
 
-	snapshot := validated.impact.snapshot
-	tree, err := loadTree(ctx, tx, workspace, changedScopes(validated.changes))
+	workspace := validated.workspace
+	tree, err := loadTree(ctx, tx, workspace, head, covered)
 
 	if err != nil {
 		return err
@@ -360,15 +398,11 @@ func confirmImpact(
 		return err
 	}
 
-	same := maps.EqualFunc(tree, snapshot.tree, func(left scope, right scope) bool {
-		return slices.Equal(left.lineage, right.lineage)
-	})
-
-	if !same || !slices.Equal(environments, validated.impact.environments) {
-		return errMoved
+	if !tree.sameLineages(validated.former) || !slices.Equal(environments, stages) {
+		return ErrMoved
 	}
 
-	if head == snapshot.revision {
+	if head == validated.revision {
 		return nil
 	}
 
@@ -376,12 +410,12 @@ func confirmImpact(
 
 	scopes := slices.Collect(maps.Keys(tree))
 
-	if err := tx.QueryRow(ctx, statement, workspace, snapshot.revision, scopes).Scan(&affected); err != nil {
+	if err := tx.QueryRow(ctx, statement, workspace, validated.revision, scopes).Scan(&affected); err != nil {
 		return fmt.Errorf("read newer revisions: %w", err)
 	}
 
 	if affected {
-		return errMoved
+		return ErrMoved
 	}
 
 	return nil
@@ -396,11 +430,6 @@ func writeRevision(
 	number int64,
 	policies []map[string]any,
 ) error {
-	const create = `
-		INSERT INTO revisions (id, workspace_id, number, message, draft_id, change_count, author_kind, author_id,
-			author_name, origin)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`
-
 	const claim = `
 		INSERT INTO entries AS e (id, workspace_id, scope_id, environment_id, family, path, revision)
 		SELECT wanted.entry, c.workspace_id, c.scope_id, c.environment_id, c.family, c.path, $3
@@ -425,23 +454,17 @@ func writeRevision(
 		) ended ON true
 		WHERE c.id = ANY ($1)`
 
-	const advance = "UPDATE workspaces SET revision = $2 WHERE id = $1"
-
 	workspace, message := request.Workspace, request.Message
-	id, err := uuid.NewV7()
-
-	if err != nil {
-		return fmt.Errorf("create revision ID: %w", err)
-	}
-
 	entries := make([]uuid.UUID, len(validated.effective))
 
 	for index := range entries {
-		entries[index], err = uuid.NewV7()
+		id, err := uuid.NewV7()
 
 		if err != nil {
 			return fmt.Errorf("create entry ID: %w", err)
 		}
+
+		entries[index] = id
 	}
 
 	text := validated.draft.Title
@@ -450,26 +473,19 @@ func writeRevision(
 		text = *message
 	}
 
-	author := access.Current(ctx)
 	count := len(validated.effective)
 
-	_, err = tx.Exec(
-		ctx,
-		create,
-		id,
-		workspace,
-		number,
-		text,
-		validated.draft.ID,
-		count,
-		author.Kind,
-		author.Identifier(),
-		author.Name,
-		request.Origin,
-	)
+	id, err := insertRevision(ctx, tx, edition{
+		workspace: workspace,
+		number:    number,
+		message:   text,
+		draft:     &validated.draft.ID,
+		changes:   count,
+		origin:    request.Origin,
+	})
 
 	if err != nil {
-		return fmt.Errorf("create revision: %w", err)
+		return err
 	}
 
 	if _, err := tx.Exec(ctx, claim, validated.effective, entries, number); err != nil {
@@ -484,10 +500,6 @@ func writeRevision(
 
 	if stored.RowsAffected() != int64(count) {
 		return fmt.Errorf("stored %d of %d entry versions", stored.RowsAffected(), count)
-	}
-
-	if _, err := tx.Exec(ctx, advance, workspace, number); err != nil {
-		return fmt.Errorf("advance workspace: %w", err)
 	}
 
 	scope, environment := validated.commonPlace()
@@ -514,6 +526,49 @@ func writeRevision(
 			"changeCount":  count,
 		},
 	})
+}
+
+// insertRevision creates the next revision of a locked workspace, by the context's principal.
+func insertRevision(ctx context.Context, tx pgx.Tx, edition edition) (uuid.UUID, error) {
+	const create = `
+		INSERT INTO revisions (id, workspace_id, number, message, draft_id, change_count, author_kind, author_id,
+			author_name, origin)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`
+
+	const advance = "UPDATE workspaces SET revision = $2 WHERE id = $1"
+
+	id, err := uuid.NewV7()
+
+	if err != nil {
+		return uuid.Nil, fmt.Errorf("create revision ID: %w", err)
+	}
+
+	author := access.Current(ctx)
+
+	_, err = tx.Exec(
+		ctx,
+		create,
+		id,
+		edition.workspace,
+		edition.number,
+		edition.message,
+		edition.draft,
+		edition.changes,
+		author.Kind,
+		author.Identifier(),
+		author.Name,
+		edition.origin,
+	)
+
+	if err != nil {
+		return uuid.Nil, fmt.Errorf("create revision: %w", err)
+	}
+
+	if _, err := tx.Exec(ctx, advance, edition.workspace, edition.number); err != nil {
+		return uuid.Nil, fmt.Errorf("advance workspace: %w", err)
+	}
+
+	return id, nil
 }
 
 // commonPlace returns the deepest scope that contains every effective change, and their environment when they share

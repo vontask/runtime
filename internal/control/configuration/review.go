@@ -26,7 +26,7 @@ type Review struct {
 func (handler *Handler) ReviewDraft(ctx context.Context, workspace uuid.UUID, id uuid.UUID) (Review, error) {
 	var review Review
 
-	err := readSnapshot(ctx, handler.pool, func(tx pgx.Tx) error {
+	err := ReadSnapshot(ctx, handler.pool, func(tx pgx.Tx) error {
 		changes, err := openChanges(ctx, tx, workspace, id)
 
 		if err != nil {
@@ -44,6 +44,14 @@ func (handler *Handler) ReviewDraft(ctx context.Context, workspace uuid.UUID, id
 		if err != nil {
 			return err
 		}
+
+		moved, err := traceMoves(ctx, tx, workspace, id, changes, measured)
+
+		if err != nil {
+			return err
+		}
+
+		review.Conflicts = append(review.Conflicts, moved...)
 
 		review.Violations = slices.DeleteFunc(measured.violations, func(violation generated.Violation) bool {
 			return !violation.Introduced

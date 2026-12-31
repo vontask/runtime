@@ -71,9 +71,13 @@ const INSTALLATION: Readonly<Record<string, unknown>> = {
 
 const HANDLERS: Readonly<Record<string, Handler>> = {
     "": () => data.workspace,
-    scopes: (_, [, id]) => id === undefined
-        ? page(data.scopes)
-        : page(data.entries.filter(item => item.scopeId === id)),
+    scopes: (_, [, id, part, detail]) => {
+        if (part === "move") {
+            return detail === "diff" ? data.diff : {...data.preview, violations: [], conflicts: []};
+        }
+
+        return id === undefined ? page(data.scopes) : page(data.entries.filter(item => item.scopeId === id));
+    },
     environments: () => page(data.environments),
     agents: () => page(data.agents),
     capacity: () => data.capacity,

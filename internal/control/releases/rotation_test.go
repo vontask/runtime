@@ -166,3 +166,48 @@ func TestRotationNeedsPermissions(t *testing.T) {
 		t.Errorf("a developer got %+v", got)
 	}
 }
+
+// Releases and rotations of an old revision keep the home that the application had at it.
+func TestReleasesKeepTheTreeOfTheirRevision(t *testing.T) {
+	f := newFixture(t)
+	group := controltest.Expect[generated.Scope](t, f.root, 201, "POST", f.prefix+"/scopes",
+		object{"parentId": f.workspace.RootScopeID, "kind": "group", "slug": "group", "name": "Group"}).ID
+
+	f.publish(t, object{"scopeId": group, "kind": "file", "path": "group.txt", "file": object{"text": "group"}})
+
+	_, first, _ := f.create(t, "", f.body(3))
+
+	f.deploy(t, first.ID)
+
+	path := f.prefix + "/scopes/" + f.application.String()
+
+	controltest.Expect[any](t, f.root, 200, "PATCH", path, object{"parentId": group})
+	controltest.Expect[any](t, f.root, 200, "PATCH", path, object{"slug": "renamed", "name": "Renamed"})
+
+	if _, second, _ := f.create(t, "", f.body(3)); second.Digest != first.Digest {
+		t.Errorf("revision 3 released %s before the move and %s after it", first.Digest, second.Digest)
+	}
+
+	_, moved, _ := f.create(t, "", f.body(4))
+
+	if moved.Digest == first.Digest || moved.FileCount != first.FileCount+1 {
+		t.Errorf("the move released %+v", moved)
+	}
+
+	// No slug reaches a release, so renaming everything above and including the application alters nothing.
+	controltest.Expect[any](t, f.root, 200, "PATCH", path, object{"slug": "again"})
+	controltest.Expect[any](t, f.root, 200, "PATCH", f.prefix+"/scopes/"+group.String(), object{"slug": "other"})
+
+	if _, renamed, _ := f.create(t, "", f.body(4)); renamed.Digest != moved.Digest {
+		t.Errorf("a rename changed the release from %s to %s", moved.Digest, renamed.Digest)
+	}
+
+	f.renew(t, "second-value")
+
+	rotated := f.release(t, f.root)
+
+	if len(rotated) != 1 || rotated[0].Release == nil || rotated[0].Release.Revision != 3 ||
+		rotated[0].Release.FileCount != first.FileCount {
+		t.Errorf("rotated %+v", rotated)
+	}
+}

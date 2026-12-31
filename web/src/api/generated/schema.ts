@@ -794,9 +794,55 @@ export interface paths {
         head?: never;
         /**
          * Rename or move a scope.
-         * @description Moving a scope changes the configuration and grants that everything beneath it inherits.
+         * @description Moving a scope changes the configuration and grants that everything beneath it inherits, so a new `parentId` publishes a revision. It needs `config.publish` at the scope as well as `scope.manage` at the scope, its present parent, and the new one. It is refused if it would introduce a violation, exactly as a publication is. Renaming publishes nothing.
          */
         patch: operations["updateScope"];
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/scopes/{scopeId}/move/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                scopeId: components["parameters"]["ScopeId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List the applications and environments that moving a scope would affect.
+         * @description Needs `config.read` at the scope and at the new parent. Violations are repeated on every page. A move never has conflicts.
+         */
+        get: operations["previewMove"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/scopes/{scopeId}/move/diff": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                scopeId: components["parameters"]["ScopeId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Compare the effective configuration of one application before and after moving a scope.
+         * @description The application must be the scope itself or beneath it.
+         */
+        get: operations["diffMove"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/workspaces/{workspaceId}/scopes/{scopeId}/entries": {
@@ -1072,7 +1118,7 @@ export interface paths {
         put?: never;
         /**
          * Publish a draft as the next revision.
-         * @description Fails with `conflict` when an entry the draft changes was published after the draft's base revision. The error details list those entries.
+         * @description Fails with `conflict` when an entry the draft changes was published after the draft's base revision, or when a scope moved since then in a way that alters what the draft does. The error details list both.
          */
         post: operations["publishDraft"];
         delete?: never;
@@ -5221,7 +5267,7 @@ export interface components {
             changedVariables: number;
             workloadChanged: boolean;
         };
-        /** @description A resolution failure. Introduced violations prevent publication. Existing ones are already present without the draft and do not. */
+        /** @description A resolution failure. Introduced violations prevent publication or a move. Existing ones are already present without it and do not. */
         Violation: {
             introduced: boolean;
             /** @example mandatory_override */
@@ -5235,12 +5281,20 @@ export interface components {
             /** Format: uuid */
             environmentId?: string;
         };
-        /** @description An entry published after the draft's base revision. */
+        /** @description Something published after the draft's base revision that the draft cannot be combined with. Either the entry was published again, or a scope moved and the change now has another effect. */
         Conflict: {
             /** Format: uuid */
             changeId: string;
-            /** Format: uuid */
-            entryId: string;
+            /**
+             * Format: uuid
+             * @description The entry that was published again. Omitted for a move.
+             */
+            entryId?: string;
+            /**
+             * Format: uuid
+             * @description The scope that moved. Omitted for an entry, and when the caller cannot see the scope.
+             */
+            movedScopeId?: string;
             path: string;
             /** Format: int64 */
             revision: number;
@@ -5286,8 +5340,18 @@ export interface components {
             /** Format: uuid */
             draftId?: string;
             changeCount: number;
+            move?: components["schemas"]["RevisionMove"];
             /** Format: date-time */
             createdAt: string;
+        };
+        /** @description The move that published a revision. Such a revision changes no entries. A home that the caller cannot see is omitted. */
+        RevisionMove: {
+            /** Format: uuid */
+            scopeId: string;
+            /** Format: uuid */
+            formerParentId?: string;
+            /** Format: uuid */
+            parentId?: string;
         };
         RevisionPage: {
             items: components["schemas"]["Revision"][];
@@ -8532,6 +8596,63 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Scope"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    previewMove: {
+        parameters: {
+            query: {
+                parentId: string;
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                scopeId: components["parameters"]["ScopeId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Preview */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Preview"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    diffMove: {
+        parameters: {
+            query: {
+                parentId: string;
+                applicationId: string;
+                environmentId: string;
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                scopeId: components["parameters"]["ScopeId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Differences */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Diff"];
                 };
             };
             default: components["responses"]["Error"];

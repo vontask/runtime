@@ -10,6 +10,7 @@ import {refreshResources} from "@/api/refresh";
 import {useWorkspace} from "@/app/workspace";
 import {ChangeReview} from "@/features/drafts/change-review";
 import {ImpactList} from "@/features/drafts/impact-list";
+import {MoveImpact} from "@/features/scopes/move-impact";
 import {Button, buttonClass} from "@/ui/button";
 import {Dialog, Form} from "@/ui/dialog";
 import {Field, Textarea} from "@/ui/field";
@@ -240,6 +241,14 @@ function ProposalView({proposal, decisions, draft, changes}: ViewProps): ReactEl
                     <ChangeFacts change={change} directory={directory} open={open} />
                 </Section>
             )}
+            {open && change?.resourceId !== undefined && change.parentId !== undefined && (
+                <Section
+                    title="Affected applications"
+                    note="What would differ once the scope has moved and each application is deployed."
+                >
+                    <MoveImpact scopeId={change.resourceId} parentId={change.parentId} />
+                </Section>
+            )}
             {open && draft !== undefined && <DraftSections draftId={draft.id} changes={changes} />}
             <Section title="History">
                 <DecisionList decisions={decisions} lapses={open ? findLapses(decisions, readiness) : new Map()} />
@@ -373,7 +382,10 @@ function DraftSections({draftId, changes}: SectionsProps): ReactElement {
                     && <Failure error={preview.error} subject="the impact" retry={preview.refetch} />}
                 {preview.isPending && <Pending rows={3} label="Working out the impact" />}
                 {preview.isSuccess && (
-                    <ImpactList draftId={draftId} items={preview.data.pages.flatMap(page => page.items)} />
+                    <ImpactList
+                        source={{kind: "draft", draftId}}
+                        items={preview.data.pages.flatMap(page => page.items)}
+                    />
                 )}
                 <More query={preview} />
             </Section>

@@ -165,6 +165,37 @@ func TestScopeMoveCannotEscapePolicies(t *testing.T) {
 	f.publish(t, f.ada, file(f.app, "a.txt", "a"))
 }
 
+// An approval of a move covers what the applications would receive, not only the two homes.
+func TestMoveApprovalIsBoundToItsOutcome(t *testing.T) {
+	f := newFixture(t)
+	f.publish(t, f.root, file(f.right, "a.txt", "one"))
+	f.policy(t, "administration", f.base, asks(1))
+
+	proposal := f.request(t, f.root, object{"action": "scope.move", "resourceId": f.app, "parentId": f.right})
+	approve(t, f.ben, proposal)
+	f.publish(t, f.root, file(f.left, "other.txt", "gone after the move"), file(f.far, "b.txt", "unrelated"))
+	refuse(t, f.root, "approval_required", post, proposal+"/publish", nil)
+
+	approve(t, f.ben, proposal)
+	f.publish(t, f.root, file(f.far, "b.txt", "still unrelated"))
+	expect[any](t, f.root, 200, post, proposal+"/publish", nil)
+
+	if f.count(t, "SELECT count(*) FROM scope_moves WHERE scope_id = $1 AND parent_id = $2", f.app, f.right) != 1 {
+		t.Fatal("the approved move published no revision")
+	}
+
+	// A violation that appears later blocks the proposal instead of waiting for whoever carries it out.
+	proposal = f.request(t, f.root, object{"action": "scope.move", "resourceId": f.app, "parentId": f.left})
+	f.publish(t, f.root, file(f.left, "a.txt", "required", object{"mandatory": true}))
+	f.publish(t, f.root, file(f.app, "a.txt", "own"))
+
+	blockers := read(t, f.root, proposal).Readiness.Blockers
+
+	if len(blockers) != 1 || blockers[0].Code != "mandatory_override" {
+		t.Fatalf("the proposal is blocked by %+v", blockers)
+	}
+}
+
 // A stricter policy beneath the changed place counts too, because a grant above it creates reviewers there.
 func TestAdministrationCoversDescendants(t *testing.T) {
 	f := newFixture(t)

@@ -111,6 +111,10 @@ type Entry struct {
 	// Digest is the SHA-256 of Content. An empty digest skips the integrity check.
 	Digest string
 
+	// Verified is the SHA-256 of Content if the caller has already checked it. It saves hashing a shared file again for
+	// every target, and an empty one is calculated.
+	Verified string
+
 	// Content is a file's bytes, an encoded patch, or a workload object.
 	Content []byte
 
@@ -211,6 +215,9 @@ type Violation struct {
 // file is the state of one path while layers apply.
 type file struct {
 	content []byte
+
+	// digest is empty when the content has not been hashed.
+	digest string
 
 	// asset replaces content when it is set.
 	asset *Asset
@@ -452,13 +459,19 @@ func (resolver *resolver) place(entry Entry, origin Origin) (string, string) {
 	switch entry.Kind {
 	case KindFile:
 		content := entry.Content
+		digest := entry.Verified
 
 		if _, err := patch.DetectFormat(entry.Path); err == nil {
 			content = patch.TrimMark(content)
 		}
 
+		if len(content) != len(entry.Content) {
+			digest = ""
+		}
+
 		resolver.files[entry.Path] = &file{
 			content:    content,
+			digest:     digest,
 			executable: entry.Executable,
 			template:   entry.Template,
 			origins:    []Origin{origin},
@@ -506,6 +519,7 @@ func (resolver *resolver) modify(entry Entry, origin Origin) (string, string) {
 
 	if err == nil {
 		target.content = content
+		target.digest = ""
 		target.origins = append(target.origins, origin)
 
 		return "", ""
@@ -589,7 +603,11 @@ func (resolver *resolver) finish() Result {
 			continue
 		}
 
-		digest := release.HashContent(file.content)
+		digest := file.digest
+
+		if digest == "" {
+			digest = release.HashContent(file.content)
+		}
 
 		result.Content[digest] = file.content
 		result.Files[path] = file.origins

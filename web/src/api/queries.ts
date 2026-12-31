@@ -522,6 +522,33 @@ export function diffQuery(workspaceId: string, draftId: string, request: DiffReq
     });
 }
 
+export interface MoveRequest {
+    readonly scopeId: string;
+    readonly parentId: string;
+}
+
+export function movePreviewQuery(workspaceId: string, {scopeId, parentId}: MoveRequest) {
+    return infiniteQueryOptions({
+        queryKey: [workspaceId, "scope", "preview", scopeId, parentId],
+        queryFn: ({signal, pageParam}) => unwrap(api.GET("/workspaces/{workspaceId}/scopes/{scopeId}/move/preview", {
+            signal,
+            params: {path: {workspaceId, scopeId}, query: {parentId, limit, cursor: pageParam}},
+        })),
+        ...paging,
+    });
+}
+
+export function moveDiffQuery(workspaceId: string, {scopeId, parentId}: MoveRequest, request: DiffRequest) {
+    return queryOptions({
+        queryKey: [workspaceId, "scope", "diff", scopeId, parentId, request],
+        queryFn: ({signal}) => unwrap(api.GET("/workspaces/{workspaceId}/scopes/{scopeId}/move/diff", {
+            signal,
+            params: {path: {workspaceId, scopeId}, query: {parentId, ...request}},
+        })),
+        retry: false,
+    });
+}
+
 export function revisionsQuery(workspaceId: string) {
     return infiniteQueryOptions({
         queryKey: [workspaceId, "revision", "list"],

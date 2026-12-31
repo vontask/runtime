@@ -150,15 +150,42 @@ export function RevisionPage(): ReactElement {
                 </Button>
             )}
         >
-            <Section title="What it wrote">
-                {written.error !== null
-                    && <Failure error={written.error} subject="its entries" retry={written.refetch} />}
-                {written.isPending && <Pending />}
-                <ol className="border-t border-edge">
-                    {entries.map(entry => <WrittenEntry key={entry.id} entry={entry} revision={number} />)}
-                </ol>
-            </Section>
+            {data.move === undefined
+                ? (
+                    <Section
+                        title="What it wrote"
+                        note="A revert drafts the previous version of these entries. It never moves a scope back."
+                    >
+                        {written.error !== null
+                            && <Failure error={written.error} subject="its entries" retry={written.refetch} />}
+                        {written.isPending && <Pending />}
+                        <ol className="border-t border-edge">
+                            {entries.map(entry => <WrittenEntry key={entry.id} entry={entry} revision={number} />)}
+                        </ol>
+                    </Section>
+                )
+                : <MoveRecord move={data.move} />}
         </Page>
+    );
+}
+
+function MoveRecord({move}: {readonly move: Schema<"RevisionMove">}): ReactElement {
+    const {scopeId, formerParentId, parentId} = move;
+
+    return (
+        <Section
+            title="What it moved"
+            note="Earlier revisions still resolve with the former home. To move it back, change its home again."
+        >
+            <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-1.5 border-t border-edge pt-3">
+                <dt className="text-ink-mute">Scope</dt>
+                <dd><ScopeLink scopeId={scopeId} /></dd>
+                <dt className="text-ink-mute">Former home</dt>
+                <dd><ScopeLink scopeId={formerParentId ?? ""} /></dd>
+                <dt className="text-ink-mute">New home</dt>
+                <dd><ScopeLink scopeId={parentId ?? ""} /></dd>
+            </dl>
+        </Section>
     );
 }
 

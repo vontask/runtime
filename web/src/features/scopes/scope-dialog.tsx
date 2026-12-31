@@ -13,6 +13,8 @@ import {Callout} from "@/ui/notice";
 import {createSlug} from "@/ui/slug";
 import {useToast} from "@/ui/toast";
 
+import {MoveImpact} from "./move-impact";
+
 export interface ScopeIntent {
     readonly kind: "application" | "group" | "edit";
     /** The parent of a new scope, or the scope being edited. */
@@ -99,7 +101,7 @@ export function ScopeDialog({intent, onClose}: DialogProps): ReactElement {
     }
 
     return (
-        <Dialog open title={TITLES[kind]} onClose={onClose}>
+        <Dialog open wide={moved} title={TITLES[kind]} onClose={onClose}>
             <Form
                 action={editing ? "Save" : `Create ${kind}`}
                 busy={mutation.isPending}
@@ -144,11 +146,17 @@ export function ScopeDialog({intent, onClose}: DialogProps): ReactElement {
                     )}
                 </Field>
                 {moved && (
-                    <Callout tone="warning">
-                        Moving changes the inherited configuration and access of {node.scope.name}
-                        {node.scope.kind === "group" ? " and everything inside it" : ""}. Running instances keep their
-                        release until the next deployment.
-                    </Callout>
+                    <>
+                        <Callout tone="warning">
+                            Moving changes the inherited configuration and access of {node.scope.name}
+                            {node.scope.kind === "group" ? " and everything inside it" : ""}, and publishes a revision.
+                            Running instances keep their release until the next deployment.
+                        </Callout>
+                        <section>
+                            <h3 className="mb-1.5 font-semibold">Affected applications</h3>
+                            <MoveImpact scopeId={node.scope.id} parentId={parent} />
+                        </section>
+                    </>
                 )}
             </Form>
         </Dialog>

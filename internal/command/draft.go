@@ -282,7 +282,7 @@ type preview struct {
 }
 
 // review reads every page of a preview. Violations and conflicts repeat on each page, so one copy is kept.
-func (cli *console) review(ctx context.Context, space, draft uuid.UUID) (preview, error) {
+func (cli *console) review(open pager) (preview, error) {
 	var result preview
 	var cursor *string
 	var violations, conflicts, pending json.RawMessage
@@ -290,15 +290,13 @@ func (cli *console) review(ctx context.Context, space, draft uuid.UUID) (preview
 	for {
 		size := pageSize
 
-		params := &client.PreviewDraftParams{Limit: &size, Cursor: cursor}
-
 		page, err := fetch[struct {
 			Items      []json.RawMessage `json:"items"`
 			Violations json.RawMessage   `json:"violations"`
 			Conflicts  json.RawMessage   `json:"conflicts"`
 			Pending    json.RawMessage   `json:"pendingAssets"`
 			Cursor     string            `json:"nextCursor"`
-		}](cli.api.PreviewDraft(ctx, space, draft, params))
+		}](open(&size, cursor))
 
 		if err != nil {
 			return result, err
@@ -344,6 +342,13 @@ func (cli *console) review(ctx context.Context, space, draft uuid.UUID) (preview
 	result.raw = content
 
 	return result, err
+}
+
+// previewDraft opens the preview of a draft for review.
+func (cli *console) previewDraft(ctx context.Context, space, draft uuid.UUID) pager {
+	return func(limit *int, cursor *string) (*http.Response, error) {
+		return cli.api.PreviewDraft(ctx, space, draft, &client.PreviewDraftParams{Limit: limit, Cursor: cursor})
+	}
 }
 
 // blocked reports why a previewed draft cannot be published.
@@ -402,6 +407,12 @@ func (cli *console) summarise(result preview, progress bool) error {
 
 	for _, conflict := range result.conflicts {
 		line := fmt.Sprintf("Conflict: %s changed in revision %d", conflict.Path, conflict.Revision)
+
+		if conflict.EntryID == nil {
+			line = fmt.Sprintf(
+				"Conflict: %s has another effect since a scope moved in revision %d", conflict.Path, conflict.Revision,
+			)
+		}
 
 		fmt.Fprintln(output, printable(line))
 	}
@@ -564,7 +575,7 @@ func (cli *console) drafts() *cobra.Command {
 				return err
 			}
 
-			result, err := cli.review(ctx, space, found)
+			result, err := cli.review(cli.previewDraft(ctx, space, found))
 
 			if err != nil {
 				return err
@@ -793,7 +804,7 @@ func (cli *console) apply() *cobra.Command {
 				return err
 			}
 
-			result, err := cli.review(ctx, space, draft.value.ID)
+			result, err := cli.review(cli.previewDraft(ctx, space, draft.value.ID))
 
 			if err != nil {
 				return err

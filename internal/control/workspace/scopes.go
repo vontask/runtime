@@ -12,6 +12,7 @@ import (
 
 	"github.com/vontask/runtime/internal/control/access"
 	"github.com/vontask/runtime/internal/control/audit"
+	"github.com/vontask/runtime/internal/control/configuration"
 	"github.com/vontask/runtime/internal/control/database"
 	"github.com/vontask/runtime/internal/control/fault"
 	"github.com/vontask/runtime/internal/control/httpapi"
@@ -229,13 +230,7 @@ func (handler *Handler) UpdateScope(
 		return
 	}
 
-	var updated generated.Scope
-
-	err := database.Transact(ctx, handler.pool, func(tx pgx.Tx) (err error) {
-		updated, err = handler.ChangeScope(ctx, tx, workspaceID, scopeID, body)
-
-		return err
-	})
+	updated, err := handler.changeScope(ctx, workspaceID, scopeID, body)
 
 	if err != nil {
 		httpapi.Fail(w, r, err)
@@ -246,13 +241,46 @@ func (handler *Handler) UpdateScope(
 	httpapi.Respond(w, r, http.StatusOK, updated)
 }
 
-// ChangeScope renames or moves a scope, as the context's principal.
-func (handler *Handler) ChangeScope(
+// changeScope renames or moves a scope, as the context's principal.
+func (handler *Handler) changeScope(
+	ctx context.Context,
+	workspaceID uuid.UUID,
+	scopeID uuid.UUID,
+	requestBody generated.ScopeUpdate,
+) (generated.Scope, error) {
+	var updatedScope generated.Scope
+
+	err := configuration.Retry(func() error {
+		var plannedMove *configuration.Movement
+
+		if requestBody.ParentID != nil {
+			var err error
+
+			plannedMove, err = handler.planMove(ctx, workspaceID, scopeID, *requestBody.ParentID)
+
+			if err != nil {
+				return err
+			}
+		}
+
+		return database.Transact(ctx, handler.pool, func(tx pgx.Tx) (err error) {
+			updatedScope, err = handler.applyUpdate(ctx, tx, workspaceID, scopeID, requestBody, plannedMove)
+
+			return err
+		})
+	})
+
+	return updatedScope, err
+}
+
+// applyUpdate returns configuration.ErrMoved when a plan made without the lock no longer fits.
+func (handler *Handler) applyUpdate(
 	ctx context.Context,
 	tx pgx.Tx,
 	workspaceID uuid.UUID,
 	scopeID uuid.UUID,
 	requestBody generated.ScopeUpdate,
+	plannedMove *configuration.Movement,
 ) (generated.Scope, error) {
 	const renameScope = "UPDATE scopes SET slug = coalesce($2, slug), name = coalesce($3, name) WHERE id = $1"
 
@@ -273,13 +301,18 @@ func (handler *Handler) ChangeScope(
 	}
 
 	if current.ParentID == nil {
-		return generated.Scope{}, fault.Conflict("root_scope", "The root scope cannot be renamed or moved.")
+		return generated.Scope{}, refuseRoot()
 	}
 
 	eventAction := "scope.updated"
+	relocates := requestBody.ParentID != nil && *requestBody.ParentID != *current.ParentID
 
-	if requestBody.ParentID != nil && *requestBody.ParentID != *current.ParentID {
-		if err := handler.moveScope(ctx, tx, workspaceID, current, *requestBody.ParentID); err != nil {
+	if relocates != (plannedMove != nil) {
+		return generated.Scope{}, configuration.ErrMoved
+	}
+
+	if relocates {
+		if err := handler.moveScope(ctx, tx, current, *plannedMove); err != nil {
 			return generated.Scope{}, err
 		}
 
@@ -290,50 +323,36 @@ func (handler *Handler) ChangeScope(
 		return generated.Scope{}, translateSlug(err, "rename scope")
 	}
 
-	return finishScope(ctx, tx, workspaceID, scopeID, eventAction)
+	updatedScope, err := finishScope(ctx, tx, workspaceID, scopeID, eventAction)
+
+	if err != nil || !relocates {
+		return updatedScope, err
+	}
+
+	return updatedScope, plannedMove.Publish(ctx, tx, updatedScope.Name)
 }
 
-// moveScope needs permission at both parents: descendants stop inheriting from one and start inheriting from the other.
+// moveScope changes the tree as planned, if everything that the plan relied on still holds.
 func (handler *Handler) moveScope(
 	ctx context.Context,
 	tx pgx.Tx,
-	workspace uuid.UUID,
 	current scopeRecord,
-	parent uuid.UUID,
+	movement configuration.Movement,
 ) error {
-	const measureTree = "SELECT max(cardinality(lineage)) FROM scopes WHERE workspace_id = $1 AND $2 = ANY (lineage)"
-
 	const updateTree = `
 		UPDATE scopes SET lineage = $3::uuid[] || lineage[$4::int:],
 			parent_id = CASE WHEN id = $2 THEN $5 ELSE parent_id END
 		WHERE workspace_id = $1 AND $2 = ANY (lineage)`
 
-	request := access.Request{Workspace: workspace, Permission: access.ScopeManage, Scope: *current.ParentID}
-
-	if err := access.Require(ctx, tx, request); err != nil {
-		return err
-	}
-
-	parentScope, err := lockParent(ctx, tx, workspace, parent)
+	workspace, parent := movement.Workspace, movement.Parent
+	parentScope, err := admitMove(ctx, tx, workspace, current, parent)
 
 	if err != nil {
 		return err
 	}
 
-	if slices.Contains(parentScope.lineage, current.ID) {
-		return fault.Conflict("scope_cycle", "A scope cannot move beneath itself.")
-	}
-
-	var deepest int
-
-	if err := tx.QueryRow(ctx, measureTree, workspace, current.ID).Scan(&deepest); err != nil {
-		return fmt.Errorf("measure scope tree: %w", err)
-	}
-
-	depth := len(current.lineage)
-
-	if len(parentScope.lineage)+deepest-depth+1 > depthLimit {
-		return exceedDepth()
+	if err := movement.Confirm(ctx, tx); err != nil {
+		return err
 	}
 
 	err = handler.gate.AdmitChange(ctx, tx, access.Change{
@@ -343,13 +362,14 @@ func (handler *Handler) moveScope(
 		Places:    []access.Place{{Scope: current.ID}, {Scope: parent}},
 		Relocates: true,
 		Content:   map[string]any{"from": current.lineage, "to": parentScope.lineage},
+		Impact:    movement.Impact,
 	})
 
 	if err != nil {
 		return err
 	}
 
-	_, err = tx.Exec(ctx, updateTree, workspace, current.ID, parentScope.lineage, depth, parent)
+	_, err = tx.Exec(ctx, updateTree, workspace, current.ID, parentScope.lineage, len(current.lineage), parent)
 
 	if err != nil {
 		return translateSlug(err, "move scope")
@@ -364,16 +384,14 @@ func lockParent(ctx context.Context, tx pgx.Tx, workspace uuid.UUID, parent uuid
 		return scopeRecord{}, err
 	}
 
-	if parent == uuid.Nil {
-		return scopeRecord{}, fault.Missing("scope")
-	}
-
-	request := access.Request{Workspace: workspace, Permission: access.ScopeManage, Scope: parent}
-
-	if err := access.Require(ctx, tx, request); err != nil {
+	if err := requireScope(ctx, tx, workspace, parent, access.ScopeManage); err != nil {
 		return scopeRecord{}, err
 	}
 
+	return readParent(ctx, tx, workspace, parent)
+}
+
+func readParent(ctx context.Context, tx pgx.Tx, workspace uuid.UUID, parent uuid.UUID) (scopeRecord, error) {
 	record, err := readScope(ctx, tx, workspace, parent)
 
 	if err != nil {

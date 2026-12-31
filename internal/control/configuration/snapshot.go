@@ -46,6 +46,16 @@ type scope struct {
 	lineage []uuid.UUID
 }
 
+// hierarchy holds the scopes of one revision by ID.
+type hierarchy map[uuid.UUID]scope
+
+// region selects part of a hierarchy: every scope beneath the subtrees, and the ancestors of those and of the places.
+type region struct {
+	subtrees []uuid.UUID
+
+	places []uuid.UUID
+}
+
 // target is one application in one environment. A partial target is a scope without applications or a workspace without
 // environments. Only overrides of mandatory entries are meaningful there, because lower layers are missing.
 type target struct {
@@ -63,7 +73,10 @@ type snapshot struct {
 
 	revision int64
 
-	tree map[uuid.UUID]scope
+	tree hierarchy
+
+	// former is the hierarchy that the published layers apply to. It is the same tree unless a scope is about to move.
+	former hierarchy
 
 	published map[layerKey][]record
 
@@ -83,20 +96,55 @@ type resolution struct {
 	violations []resolve.Violation
 }
 
-// loadTree reads the seeds, everything beneath them, and their ancestors.
+// loadTree reads the hierarchy as it was at a revision. Slugs and kinds are always the present ones: a slug only labels
+// provenance and messages, and a kind never changes. A scope created later appears where it was created, which has no
+// effect on what the revision resolves to for any other scope.
 func loadTree(
 	ctx context.Context,
 	source database.Source,
 	workspace uuid.UUID,
-	seeds []uuid.UUID,
-) (map[uuid.UUID]scope, error) {
-	const statement = `
+	revision int64,
+	covered region,
+) (hierarchy, error) {
+	// The stored lineages are those of the latest revision. Checking for later moves in the same statement keeps both
+	// parts consistent while another transaction moves something.
+	const present = `
 		SELECT id, kind, slug, lineage FROM scopes
-		WHERE workspace_id = $1 AND (lineage && $2 OR id IN (
-			SELECT unnest(seed.lineage) FROM scopes seed WHERE seed.workspace_id = $1 AND seed.id = ANY ($2)
-		))`
+		WHERE workspace_id = $1 AND (lineage && $3 OR id IN (
+			SELECT unnest(seed.lineage) FROM scopes seed WHERE seed.workspace_id = $1 AND seed.id = ANY ($3 || $4)
+		)) AND NOT EXISTS (SELECT 1 FROM scope_moves WHERE workspace_id = $1 AND revision > $2)`
 
-	rows, err := source.Query(ctx, statement, workspace, seeds)
+	const past = `
+		WITH RECURSIVE former AS (
+			SELECT DISTINCT ON (scope_id) scope_id, former_id FROM scope_moves
+			WHERE workspace_id = $1 AND revision > $2 ORDER BY scope_id, revision
+		), homes AS MATERIALIZED (
+			SELECT s.id, s.kind, s.slug, coalesce(f.former_id, s.parent_id) AS parent_id
+			FROM scopes s LEFT JOIN former f ON f.scope_id = s.id WHERE s.workspace_id = $1
+		), tree AS (
+			SELECT id, kind, slug, ARRAY[id] AS lineage FROM homes WHERE parent_id IS NULL
+			UNION ALL
+			SELECT h.id, h.kind, h.slug, t.lineage || h.id FROM tree t JOIN homes h ON h.parent_id = t.id
+		)
+		SELECT id, kind, slug, lineage FROM tree
+		WHERE lineage && $3 OR id IN (SELECT unnest(seed.lineage) FROM tree seed WHERE seed.id = ANY ($3 || $4))`
+
+	// A nil list would be sent as null, which matches nothing.
+	subtrees, places := append([]uuid.UUID{}, covered.subtrees...), append([]uuid.UUID{}, covered.places...)
+
+	for _, statement := range []string{present, past} {
+		tree, err := queryTree(ctx, source, statement, workspace, revision, subtrees, places)
+
+		if err != nil || len(tree) > 0 {
+			return tree, err
+		}
+	}
+
+	return hierarchy{}, nil
+}
+
+func queryTree(ctx context.Context, source database.Source, statement string, arguments ...any) (hierarchy, error) {
+	rows, err := source.Query(ctx, statement, arguments...)
 
 	if err != nil {
 		return nil, fmt.Errorf("read scope tree: %w", err)
@@ -105,7 +153,7 @@ func loadTree(
 	var id uuid.UUID
 	var item scope
 
-	tree := map[uuid.UUID]scope{}
+	tree := hierarchy{}
 
 	_, err = pgx.ForEachRow(rows, []any{&id, &item.kind, &item.slug, &item.lineage}, func() error {
 		item.lineage = slices.Clone(item.lineage)
@@ -126,7 +174,7 @@ func loadSnapshot(
 	source database.Source,
 	workspace uuid.UUID,
 	revision int64,
-	tree map[uuid.UUID]scope,
+	tree hierarchy,
 	environments []uuid.UUID,
 ) (*snapshot, error) {
 	statement := `
@@ -145,6 +193,7 @@ func loadSnapshot(
 		workspace: workspace,
 		revision:  revision,
 		tree:      tree,
+		former:    tree,
 		published: map[layerKey][]record{},
 		origins:   make(map[string]record, len(records)),
 	}
@@ -211,8 +260,8 @@ func (snapshot *snapshot) findPublished(change record) (record, bool) {
 }
 
 // scopePath returns the readable path that the API shows, which is empty for the root.
-func (snapshot *snapshot) scopePath(id uuid.UUID) string {
-	lineage := snapshot.tree[id].lineage
+func (tree hierarchy) scopePath(id uuid.UUID) string {
+	lineage := tree[id].lineage
 
 	if len(lineage) == 0 {
 		return ""
@@ -221,15 +270,15 @@ func (snapshot *snapshot) scopePath(id uuid.UUID) string {
 	slugs := make([]string, 0, len(lineage))
 
 	for _, ancestor := range lineage[1:] {
-		slugs = append(slugs, snapshot.tree[ancestor].slug)
+		slugs = append(slugs, tree[ancestor].slug)
 	}
 
 	return strings.Join(slugs, "/")
 }
 
 // layerKeys lists a target's layers from least to most specific.
-func (snapshot *snapshot) layerKeys(target target) []layerKey {
-	lineage := snapshot.tree[target.scope].lineage
+func (tree hierarchy) layerKeys(target target) []layerKey {
+	lineage := tree[target.scope].lineage
 	keys := make([]layerKey, 0, 2*len(lineage))
 
 	for _, ancestor := range lineage {
@@ -243,7 +292,14 @@ func (snapshot *snapshot) layerKeys(target target) []layerKey {
 	return keys
 }
 
-// resolveTargets resolves each target with and without the draft. Visit runs concurrently and receives each index
+// sameLineages reports whether two hierarchies hold the same scopes in the same places.
+func (tree hierarchy) sameLineages(other hierarchy) bool {
+	return maps.EqualFunc(tree, other, func(left scope, right scope) bool {
+		return slices.Equal(left.lineage, right.lineage)
+	})
+}
+
+// resolveTargets resolves each target with and without the draft or move. Visit runs concurrently and receives each index
 // once. A caller with many targets must not keep a resolution, which would keep its content in memory.
 func (snapshot *snapshot) resolveTargets(
 	ctx context.Context,
@@ -264,8 +320,8 @@ func (snapshot *snapshot) resolveTargets(
 			return err
 		}
 
-		published := snapshot.buildLayers(snapshot.published, targets[start:end], content)
-		drafted := snapshot.buildLayers(snapshot.drafted, targets[start:end], content)
+		published := snapshot.former.buildLayers(snapshot.published, targets[start:end], content)
+		drafted := snapshot.tree.buildLayers(snapshot.drafted, targets[start:end], content)
 
 		var workers sync.WaitGroup
 
@@ -279,8 +335,8 @@ func (snapshot *snapshot) resolveTargets(
 					<-slots
 				}()
 
-				before := snapshot.resolveTarget(targets[index], published)
-				after := snapshot.resolveTarget(targets[index], drafted)
+				before := snapshot.resolveTarget(snapshot.former, targets[index], published)
+				after := snapshot.resolveTarget(snapshot.tree, targets[index], drafted)
 
 				visit(index, before, after)
 			})
@@ -309,8 +365,10 @@ func (snapshot *snapshot) selectBatch(targets []target, start int) (map[string]b
 		added := map[string]int64{}
 		fresh := []layerKey{}
 
-		for _, key := range snapshot.layerKeys(targets[index]) {
-			if counted[key] {
+		keys := append(snapshot.former.layerKeys(targets[index]), snapshot.tree.layerKeys(targets[index])...)
+
+		for _, key := range keys {
+			if counted[key] || slices.Contains(fresh, key) {
 				continue
 			}
 
@@ -381,6 +439,10 @@ func loadContent(
 	var file []byte
 
 	_, err = pgx.ForEachRow(rows, []any{&digest, &file}, func() error {
+		if release.HashContent(file) != digest {
+			return fmt.Errorf("the stored content of %s is damaged", digest)
+		}
+
 		content[digest] = file
 
 		return nil
@@ -398,7 +460,7 @@ func loadContent(
 }
 
 // buildLayers converts each layer once, so targets that inherit it share the result.
-func (snapshot *snapshot) buildLayers(
+func (tree hierarchy) buildLayers(
 	layers map[layerKey][]record,
 	targets []target,
 	content map[string][]byte,
@@ -406,14 +468,14 @@ func (snapshot *snapshot) buildLayers(
 	built := map[layerKey]resolve.Layer{}
 
 	for _, target := range targets {
-		for _, key := range snapshot.layerKeys(target) {
+		for _, key := range tree.layerKeys(target) {
 			if _, ok := built[key]; ok || len(layers[key]) == 0 {
 				continue
 			}
 
 			layer := resolve.Layer{
 				ScopeID:     key.scope.String(),
-				ScopePath:   snapshot.scopePath(key.scope),
+				ScopePath:   tree.scopePath(key.scope),
 				Environment: key.environment != uuid.Nil,
 				Entries:     make([]resolve.Entry, 0, len(layers[key])),
 			}
@@ -429,12 +491,14 @@ func (snapshot *snapshot) buildLayers(
 	return built
 }
 
-func (snapshot *snapshot) resolveTarget(target target, layers map[layerKey]resolve.Layer) resolution {
-	input := resolve.Input{
-		Chain: renderIDs(snapshot.tree[target.scope].lineage), Templates: snapshot.templates,
-	}
+func (snapshot *snapshot) resolveTarget(
+	tree hierarchy,
+	target target,
+	layers map[layerKey]resolve.Layer,
+) resolution {
+	input := resolve.Input{Chain: renderIDs(tree[target.scope].lineage), Templates: snapshot.templates}
 
-	for _, key := range snapshot.layerKeys(target) {
+	for _, key := range tree.layerKeys(target) {
 		if layer, ok := layers[key]; ok {
 			input.Layers = append(input.Layers, layer)
 		}
@@ -493,9 +557,10 @@ func (record record) resolverEntry(content map[string][]byte) resolve.Entry {
 
 	switch record.kind {
 	case generated.EntryKindFile:
-		// The digest is left out because PostgreSQL returned these bytes for it, and hashing them for every target
-		// that inherits the file would dominate the time a large preview takes.
+		// Loading the content checked the digest. Hashing it for every target that inherits the file would dominate
+		// the time a large preview or move takes.
 		entry.Content = content[*record.digest]
+		entry.Verified = *record.digest
 	case generated.EntryKindPatch:
 		entry.Content = record.patch
 	case generated.EntryKindWorkload:

@@ -360,7 +360,108 @@ func (cli *console) scopes() *cobra.Command {
 
 	list, create := cli.scopeListing(""), cli.scopeCreation("")
 
-	return group("scope", "Manage the scope tree.", list, cli.scopeReading(), create, update)
+	return group("scope", "Manage the scope tree.", list, cli.scopeReading(), create, update, cli.movePreview(),
+		cli.moveComparison())
+}
+
+func (cli *console) movePreview() *cobra.Command {
+	var parent string
+
+	cmd := leaf("preview <scope>", "Show the applications that moving a scope would affect.", 1,
+		func(ctx context.Context, arguments []string) error {
+			api, space, found, target, err := cli.relocation(ctx, arguments[0], parent)
+
+			if err != nil {
+				return err
+			}
+
+			result, err := cli.review(func(limit *int, cursor *string) (*http.Response, error) {
+				params := &client.PreviewMoveParams{ParentID: target, Limit: limit, Cursor: cursor}
+
+				return api.PreviewMove(ctx, space, found, params)
+			})
+
+			if err != nil {
+				return err
+			}
+
+			if done, err := cli.structured(result.raw); done {
+				return err
+			}
+
+			return cli.summarise(result, false)
+		})
+
+	cmd.Flags().StringVar(&parent, "parent", "", "new parent scope")
+
+	cmd.Example = "  runtime scope preview practice/lobby --parent events"
+
+	return cmd
+}
+
+func (cli *console) moveComparison() *cobra.Command {
+	var parent, app, env string
+
+	cmd := leaf("diff <scope>", "Compare an application's configuration before and after moving a scope.", 1,
+		func(ctx context.Context, arguments []string) error {
+			if app == "" {
+				return usage("--app and --env are required.")
+			}
+
+			api, space, found, target, err := cli.relocation(ctx, arguments[0], parent)
+
+			if err != nil {
+				return err
+			}
+
+			scope, stage, err := cli.pair(ctx, space, app, env)
+
+			if err != nil {
+				return err
+			}
+
+			params := &client.DiffMoveParams{ParentID: target, ApplicationID: scope, EnvironmentID: stage}
+
+			result, err := fetch[client.Diff](api.DiffMove(ctx, space, found, params))
+
+			if err != nil {
+				return err
+			}
+
+			return cli.difference(result)
+		})
+
+	cmd.Flags().StringVar(&parent, "parent", "", "new parent scope")
+	cmd.Flags().StringVar(&app, "app", "", "application path or ID")
+	cmd.Flags().StringVar(&env, "env", "", "environment")
+
+	return cmd
+}
+
+// relocation resolves the scope to move and its new parent.
+func (cli *console) relocation(
+	ctx context.Context,
+	name, parent string,
+) (api *client.Client, space, scope, target uuid.UUID, err error) {
+	if parent == "" {
+		return nil, space, scope, target, usage("--parent is required.")
+	}
+
+	api, space, err = cli.scoped(ctx)
+
+	if err != nil {
+		return nil, space, scope, target, err
+	}
+
+	scope, err = cli.scope(ctx, space, name)
+
+	if err != nil {
+		return nil, space, scope, target, err
+	}
+
+	target, err = cli.scope(ctx, space, parent)
+
+	return api, space, scope, target, err
 }
 
 func (cli *console) applications() *cobra.Command {

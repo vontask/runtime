@@ -515,7 +515,7 @@ The API document and the ledger of audit actions are shared. The first workstrea
 - [ ] A preview of what a change adds or removes in a group and those above it
 - [ ] Grants whose effect on included members is automatic, needs approval, or is absent
 - [ ] Changes that would widen somebody's access refused, or held for approval, unless their author may grant it
-- [ ] Moves that publish a revision, with a preview of changed settings, so that old revisions stay reproducible
+- [x] Moves that publish a revision, with a preview of changed settings, so that old revisions stay reproducible
 - [ ] A permission to organise groups without changing configuration
 - [ ] A page for each group with its state, members, access, and activity, and with every capability as it arrives
 - [ ] Workflows and bulk operations that cover everything in a group and act on each instance once

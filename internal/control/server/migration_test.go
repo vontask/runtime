@@ -7,17 +7,19 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/jackc/pgx/v5/stdlib"
 	"github.com/pressly/goose/v3"
 
+	"github.com/vontask/runtime/internal/control/controltest"
 	"github.com/vontask/runtime/internal/control/databasetest"
+	"github.com/vontask/runtime/internal/control/httpapi/generated"
 )
 
-// Downgrading keeps built-in grants, drops what the older version cannot represent, and never widens access.
-func TestAccessMigrationsMoveBothWays(t *testing.T) {
-	const before, after = 60, 71
+// openMigrations returns a function that moves a database to another version.
+func openMigrations(t *testing.T, pool *pgxpool.Pool) func(version int64, up bool) {
+	t.Helper()
 
-	pool := databasetest.Open(t)
 	connection := stdlib.OpenDBFromPool(pool)
 
 	t.Cleanup(func() { _ = connection.Close() })
@@ -28,7 +30,7 @@ func TestAccessMigrationsMoveBothWays(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	move := func(version int64, up bool) {
+	return func(version int64, up bool) {
 		t.Helper()
 
 		if up {
@@ -43,6 +45,14 @@ func TestAccessMigrationsMoveBothWays(t *testing.T) {
 			t.Fatalf("move to %d: %v", version, err)
 		}
 	}
+}
+
+// Downgrading keeps built-in grants, drops what the older version cannot represent, and never widens access.
+func TestAccessMigrationsMoveBothWays(t *testing.T) {
+	const before, after = 60, 71
+
+	pool := databasetest.Open(t)
+	move := openMigrations(t, pool)
 
 	run := func(statement string, arguments ...any) {
 		t.Helper()
@@ -124,4 +134,64 @@ func TestAccessMigrationsMoveBothWays(t *testing.T) {
 	}
 
 	move(after, true)
+}
+
+// Upgrading records nothing about earlier moves, so old revisions use the tree of the upgrade. Downgrading loses the
+// recorded homes in the same way but keeps every revision.
+func TestScopeMoveMigrationKeepsRevisions(t *testing.T) {
+	const before, after = 147, 148
+
+	control := controltest.Start(t)
+	root := control.Setup(t)
+	workspace, prefix := controltest.Tenant(t, root, "main")
+	move := openMigrations(t, control.Pool)
+	left := addScope(t, root, prefix, workspace.RootScopeID, "group", "left").ID
+	right := addScope(t, root, prefix, workspace.RootScopeID, "group", "right").ID
+	application := addScope(t, root, prefix, left, "application", "app").ID
+	environment := addEnvironment(t, root, prefix, "live").ID
+	draft := create[generated.Draft](t, root, prefix+"/drafts", object{"title": "First"}).ID.String()
+
+	for name, scope := range map[string]uuid.UUID{"left": left, "right": right} {
+		succeed(t, root, 200, put, prefix+"/drafts/"+draft+"/changes", object{
+			"scopeId": scope, "kind": "file", "path": "name.txt", "file": object{"text": name},
+		})
+	}
+
+	succeed(t, root, 201, post, prefix+"/drafts/"+draft+"/publish", object{})
+
+	digest := func(revision string) string {
+		return read[generated.Effective](t, root, prefix+"/applications/"+application.String()+"/effective?environmentId="+
+			environment.String()+"&revision="+revision).Digest
+	}
+
+	relocate := func(parent uuid.UUID) {
+		succeed(t, root, 200, patch, prefix+"/scopes/"+application.String(), object{"parentId": parent})
+	}
+
+	inLeft := digest("1")
+
+	relocate(right)
+
+	inRight := digest("2")
+
+	if digest("1") != inLeft || inLeft == inRight {
+		t.Fatal("the move is not recorded")
+	}
+
+	move(before, false)
+	move(after, true)
+
+	if digest("1") != inRight || digest("2") != inRight {
+		t.Error("revisions without a recorded move do not use the tree of the upgrade")
+	}
+
+	relocate(left)
+
+	if digest("1") != inRight || digest("2") != inRight || digest("3") != inLeft {
+		t.Error("a move after the upgrade changed earlier revisions")
+	}
+
+	if found := read[generated.RevisionPage](t, root, prefix+"/revisions").Items; len(found) != 2 {
+		t.Errorf("listed %d revisions", len(found))
+	}
 }

@@ -1,7 +1,7 @@
 // Package configuration owns drafts, publication, revisions, and effective configuration.
 //
 // The releases domain resolves a revision through ResolveRevision and stores content through StoreBlob. Every revision
-// is created by Handler.Publish, whatever its origin.
+// is created by Handler.Publish, whatever its origin, or by Movement.Publish when a scope moves.
 package configuration
 
 import (
@@ -33,8 +33,8 @@ func NewHandler(pool *pgxpool.Pool, gate Gate) *Handler {
 	return &Handler{pool: pool, gate: gate}
 }
 
-// readSnapshot runs work against one consistent view of the database, so that several queries agree.
-func readSnapshot(ctx context.Context, pool *pgxpool.Pool, work func(pgx.Tx) error) error {
+// ReadSnapshot runs work against one consistent view of the database, so that several queries agree.
+func ReadSnapshot(ctx context.Context, pool *pgxpool.Pool, work func(pgx.Tx) error) error {
 	options := pgx.TxOptions{IsoLevel: pgx.RepeatableRead, AccessMode: pgx.ReadOnly}
 
 	return pgx.BeginTxFunc(ctx, pool, options, work)

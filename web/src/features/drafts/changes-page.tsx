@@ -98,7 +98,7 @@ function Revisions(): ReactElement {
                                     {revision.message}
                                 </Link>
                             </Cell>
-                            <Cell label="Changes">{revision.changeCount}</Cell>
+                            <Cell label="Changes">{revision.move === undefined ? revision.changeCount : "Move"}</Cell>
                             <Cell label="Published">
                                 <Moment at={revision.createdAt} />{" "}
                                 <span className="text-ink-mute">by {revision.author.name}</span>

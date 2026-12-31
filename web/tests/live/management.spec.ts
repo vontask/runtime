@@ -67,6 +67,9 @@ test("creates, renames, and moves a group and an application", async ({ada}) => 
     await dialog.getByLabel("Inside").selectOption("storefront");
 
     await expect(dialog.getByText("Moving changes the inherited configuration")).toBeVisible();
+    await expect(dialog.getByRole("heading", {name: "Affected applications"})).toBeVisible();
+    await expect(dialog.getByText("Working out the impact")).toBeHidden();
+    await expect(dialog.getByRole("alert")).toBeHidden();
 
     await capture(ada, "move-scope");
     await dialog.getByRole("button", {name: "Save"}).click();

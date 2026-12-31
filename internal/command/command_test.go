@@ -48,6 +48,7 @@ func TestEveryOperationMatchesContract(test *testing.T) {
 		{"environment", "update", id, "--archive"},
 		{"scope", "list", "--tree"}, {"scope", "get", id}, {"scope", "create", "sample/lobby", "--kind", "group"},
 		{"scope", "update", id, "--slug", "hub"}, {"application", "list"},
+		{"scope", "preview", id, "--parent", id}, {"scope", "diff", id, "--parent", id, "--app", id, "--env", id},
 		{"entry", "list", id, "--env", id, "--kind", "file", "--revision", "1"}, {"entry", "get", id},
 		{"entry", "content", id},
 		{"draft", "list", "--state", "open"}, {"draft", "get", id}, {"draft", "create", "Limits"},

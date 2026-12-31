@@ -36,7 +36,7 @@ func (handler *Handler) ListEntries(
 
 	ctx := r.Context()
 
-	err := readSnapshot(ctx, handler.pool, func(tx pgx.Tx) (err error) {
+	err := ReadSnapshot(ctx, handler.pool, func(tx pgx.Tx) (err error) {
 		page, err = listEntries(ctx, tx, workspace, scope, params)
 
 		return err

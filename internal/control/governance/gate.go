@@ -428,11 +428,17 @@ func describeChange(change access.Change, proposal uuid.UUID) (matter, error) {
 		"content":  change.Content,
 	})
 
+	impact := change.Impact
+
+	if impact == "" {
+		impact = content
+	}
+
 	return matter{
 		workspace:      change.Workspace,
 		proposal:       proposal,
 		content:        content,
-		impact:         content,
+		impact:         impact,
 		places:         change.Places,
 		administrative: true,
 	}, err

@@ -50,6 +50,9 @@ a parent directory of another, because such trees cannot be written identically 
 A shared entry may list scope IDs to include or exclude. An ID covers its whole subtree. An unselected
 entry is skipped for that application and does not hide anything beneath it. An entry cannot use both lists.
 
+Layers and selectors follow the scope tree of the revision being resolved. A selected scope that moves away from the
+entry's own scope stops inheriting the entry, and the ID stays in the list without effect until the scope returns.
+
 A mandatory entry cannot be replaced, patched, excluded, or redefined by a more specific scope. Publication rejects
 the attempt with `mandatory_override`. Resolution enforces the rule again. The entry's own scope may still vary it by
 environment. Making, changing, or removing a mandatory entry needs `config.enforce`.

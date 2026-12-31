@@ -223,6 +223,34 @@ func TestResolveRejectsContentThatDoesNotMatchItsDigest(t *testing.T) {
 	}
 }
 
+func TestResolveKeepsVerifiedDigestsExact(t *testing.T) {
+	verified := func(entry Entry) Entry {
+		entry.Verified = release.HashContent(entry.Content)
+
+		return entry
+	}
+
+	result, violations := Resolve(Input{Chain: chain, Layers: []Layer{
+		layer(
+			"root",
+			verified(document("plain.txt", "x")),
+			verified(document("marked.yml", "\ufeffa: 1")),
+			verified(document("patched.yml", "a: 1")),
+		),
+		layer("app", change("patched.yml", `{"op":"set","path":["a"],"value":2}`)),
+	}})
+
+	if len(violations) != 0 || len(result.Manifest.Files) != 3 {
+		t.Fatalf("got %d files and violations %v", len(result.Manifest.Files), violations)
+	}
+
+	for _, file := range result.Manifest.Files {
+		if file.Digest != release.HashContent(result.Content[file.Digest]) {
+			t.Errorf("the digest of %s does not match its content", file.Path)
+		}
+	}
+}
+
 func TestResolveVariables(t *testing.T) {
 	secret := Entry{ID: "secret", Kind: KindVariable, Path: "database.password", Secret: &release.Secret{ID: "s", Version: 3}}
 	result, violations := Resolve(Input{Chain: chain, Layers: []Layer{

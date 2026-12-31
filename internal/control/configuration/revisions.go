@@ -16,19 +16,26 @@ import (
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
 )
 
-// selectRevisions counts only the entries the caller may read, and omits a revision with none of them. Otherwise its
-// message and author would describe changes to scopes the caller cannot see. Parameters are the workspace, the
+// selectRevisions counts only the entries the caller may read, and omits a revision with none of them unless it moved a
+// scope that they can see. Otherwise its message and author would describe changes to scopes the caller cannot see. Parameters are the workspace, the
 // caller's ID, and their roles.
 func selectRevisions(condition string) string {
 	return `
 		SELECT r.id, r.number, r.message, r.author_kind, r.author_id, r.author_name, r.draft_id, readable.count,
-			r.created_at
+			r.created_at, moved.scope_id, moved.former_id, moved.parent_id
 		FROM revisions r
 		JOIN LATERAL (
 			SELECT count(*) FROM entry_versions x JOIN entries e ON e.id = x.entry_id
 			WHERE x.workspace_id = r.workspace_id AND x.revision = r.number AND ` + readableEntry(2) + `
-		) readable ON readable.count > 0
-		WHERE r.workspace_id = $1 AND ` + condition
+		) readable ON true
+		LEFT JOIN LATERAL (
+			SELECT m.scope_id, CASE WHEN ` + access.Visible("former", 2) + ` THEN former.id END AS former_id,
+				CASE WHEN ` + access.Visible("parent", 2) + ` THEN parent.id END AS parent_id
+			FROM scope_moves m JOIN scopes s ON s.id = m.scope_id
+			JOIN scopes former ON former.id = m.former_id JOIN scopes parent ON parent.id = m.parent_id
+			WHERE m.workspace_id = r.workspace_id AND m.revision = r.number AND ` + access.Visible("s", 2) + `
+		) moved ON true
+		WHERE r.workspace_id = $1 AND (readable.count > 0 OR moved.scope_id IS NOT NULL) AND ` + condition
 }
 
 func (handler *Handler) ListRevisions(
@@ -164,10 +171,13 @@ func (handler *Handler) InspectRevision(
 		return
 	}
 
+	// A move writes no entries, so only a revision that the caller cannot see at all is missing.
 	if len(records) == 0 && position == nil {
-		httpapi.Fail(w, r, fault.Missing("revision"))
+		if _, err := findRevision(ctx, handler.pool, workspace, number); err != nil {
+			httpapi.Fail(w, r, err)
 
-		return
+			return
+		}
 	}
 
 	page, err := pageEntries(ctx, handler.pool, records, limit, number)
@@ -211,6 +221,7 @@ func findRevision(
 
 func scanRevision(row pgx.CollectableRow) (generated.Revision, error) {
 	var revision generated.Revision
+	var moved, former, parent *uuid.UUID
 
 	err := row.Scan(
 		&revision.ID,
@@ -222,7 +233,14 @@ func scanRevision(row pgx.CollectableRow) (generated.Revision, error) {
 		&revision.DraftID,
 		&revision.ChangeCount,
 		&revision.CreatedAt,
+		&moved,
+		&former,
+		&parent,
 	)
+
+	if moved != nil {
+		revision.Move = &generated.RevisionMove{ScopeID: *moved, FormerParentID: former, ParentID: parent}
+	}
 
 	return revision, err
 }

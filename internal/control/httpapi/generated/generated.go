@@ -2221,12 +2221,17 @@ type CommentCreate struct {
 	Comment string `json:"comment"`
 }
 
-// Conflict An entry published after the draft's base revision.
+// Conflict Something published after the draft's base revision that the draft cannot be combined with. Either the entry was published again, or a scope moved and the change now has another effect.
 type Conflict struct {
 	ChangeID openapi_types.UUID `json:"changeId"`
-	EntryID  openapi_types.UUID `json:"entryId"`
-	Path     string             `json:"path"`
-	Revision int64              `json:"revision"`
+
+	// EntryID The entry that was published again. Omitted for a move.
+	EntryID *openapi_types.UUID `json:"entryId,omitempty"`
+
+	// MovedScopeID The scope that moved. Omitted for an entry, and when the caller cannot see the scope.
+	MovedScopeID *openapi_types.UUID `json:"movedScopeId,omitempty"`
+	Path         string              `json:"path"`
+	Revision     int64               `json:"revision"`
 }
 
 // ConsoleCommand defines model for ConsoleCommand.
@@ -3965,7 +3970,17 @@ type Revision struct {
 	DraftID     *openapi_types.UUID `json:"draftId,omitempty"`
 	ID          openapi_types.UUID  `json:"id"`
 	Message     string              `json:"message"`
-	Number      int64               `json:"number"`
+
+	// Move The move that published a revision. Such a revision changes no entries. A home that the caller cannot see is omitted.
+	Move   *RevisionMove `json:"move,omitempty"`
+	Number int64         `json:"number"`
+}
+
+// RevisionMove The move that published a revision. Such a revision changes no entries. A home that the caller cannot see is omitted.
+type RevisionMove struct {
+	FormerParentID *openapi_types.UUID `json:"formerParentId,omitempty"`
+	ParentID       *openapi_types.UUID `json:"parentId,omitempty"`
+	ScopeID        openapi_types.UUID  `json:"scopeId"`
 }
 
 // RevisionPage defines model for RevisionPage.
@@ -4904,7 +4919,7 @@ type VersionRevealed struct {
 	Version int    `json:"version"`
 }
 
-// Violation A resolution failure. Introduced violations prevent publication. Existing ones are already present without the draft and do not.
+// Violation A resolution failure. Introduced violations prevent publication or a move. Existing ones are already present without it and do not.
 type Violation struct {
 	ApplicationID *openapi_types.UUID `json:"applicationId,omitempty"`
 	ChangeID      *openapi_types.UUID `json:"changeId,omitempty"`
@@ -5861,6 +5876,22 @@ type ListEntriesParams struct {
 	Kind     *EntryKind      `form:"kind,omitempty" json:"kind,omitempty"`
 }
 
+// DiffMoveParams defines parameters for DiffMove.
+type DiffMoveParams struct {
+	ParentID      openapi_types.UUID `form:"parentId" json:"parentId"`
+	ApplicationID openapi_types.UUID `form:"applicationId" json:"applicationId"`
+	EnvironmentID openapi_types.UUID `form:"environmentId" json:"environmentId"`
+}
+
+// PreviewMoveParams defines parameters for PreviewMove.
+type PreviewMoveParams struct {
+	ParentID openapi_types.UUID `form:"parentId" json:"parentId"`
+	Limit    *Limit             `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
 // ListSecretsParams defines parameters for ListSecrets.
 type ListSecretsParams struct {
 	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
@@ -6794,6 +6825,12 @@ type ServerInterface interface {
 	// ListEntries List entries held at a scope.
 	// (GET /workspaces/{workspaceId}/scopes/{scopeId}/entries)
 	ListEntries(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, scopeID ScopeID, params ListEntriesParams)
+	// DiffMove Compare the effective configuration of one application before and after moving a scope.
+	// (GET /workspaces/{workspaceId}/scopes/{scopeId}/move/diff)
+	DiffMove(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, scopeID ScopeID, params DiffMoveParams)
+	// PreviewMove List the applications and environments that moving a scope would affect.
+	// (GET /workspaces/{workspaceId}/scopes/{scopeId}/move/preview)
+	PreviewMove(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, scopeID ScopeID, params PreviewMoveParams)
 	// ListSecrets List secret names.
 	// (GET /workspaces/{workspaceId}/secrets)
 	ListSecrets(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, params ListSecretsParams)
@@ -14952,6 +14989,160 @@ func (siw *ServerInterfaceWrapper) ListEntries(w http.ResponseWriter, r *http.Re
 	handler.ServeHTTP(w, r)
 }
 
+// DiffMove operation middleware
+func (siw *ServerInterfaceWrapper) DiffMove(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "scopeId" -------------
+	var scopeID ScopeID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "scopeId", r.PathValue("scopeId"), &scopeID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "scopeId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DiffMoveParams
+
+	// ------------- Required query parameter "parentId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "parentId", r.URL.Query(), &params.ParentID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "parentId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "parentId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Required query parameter "applicationId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "applicationId", r.URL.Query(), &params.ApplicationID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "applicationId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "applicationId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Required query parameter "environmentId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "environmentId", r.URL.Query(), &params.EnvironmentID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "environmentId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "environmentId", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DiffMove(w, r, workspaceID, scopeID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PreviewMove operation middleware
+func (siw *ServerInterfaceWrapper) PreviewMove(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "scopeId" -------------
+	var scopeID ScopeID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "scopeId", r.PathValue("scopeId"), &scopeID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "scopeId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params PreviewMoveParams
+
+	// ------------- Required query parameter "parentId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "parentId", r.URL.Query(), &params.ParentID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "parentId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "parentId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PreviewMove(w, r, workspaceID, scopeID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListSecrets operation middleware
 func (siw *ServerInterfaceWrapper) ListSecrets(w http.ResponseWriter, r *http.Request) {
 
@@ -17218,6 +17409,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/scopes", wrapper.CreateScope)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/scopes/{scopeId}", wrapper.GetScope)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/workspaces/{workspaceId}/scopes/{scopeId}", wrapper.UpdateScope)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/scopes/{scopeId}/move/preview", wrapper.PreviewMove)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/scopes/{scopeId}/move/diff", wrapper.DiffMove)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/scopes/{scopeId}/entries", wrapper.ListEntries)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/entries/{entryId}", wrapper.GetEntry)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/entries/{entryId}/content", wrapper.ReadEntry)

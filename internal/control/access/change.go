@@ -24,6 +24,10 @@ type Change struct {
 	// Content is what an approval covers besides the fields above. It holds the previous state where there is one and
 	// leaves out generated IDs and times. It must never contain a secret value.
 	Content map[string]any
+
+	// Impact identifies what the change does beyond its content, such as what applications would receive after a move.
+	// An approval lapses when it differs. It is empty for a change that does nothing else.
+	Impact string
 }
 
 // Place is where a change takes effect. A zero scope means the workspace root, and no environment means all of them.

@@ -770,12 +770,54 @@ paths:
       x-audit: scope.updated
       tags: [workspaces]
       summary: Rename or move a scope.
-      description: Moving a scope changes the configuration and grants that everything beneath it inherits.
+      description: >-
+        Moving a scope changes the configuration and grants that everything beneath it inherits, so a new `parentId`
+        publishes a revision. It needs `config.publish` at the scope as well as `scope.manage` at the scope, its present
+        parent, and the new one. It is refused if it would introduce a violation, exactly as a publication is. Renaming
+        publishes nothing.
       requestBody:
         required: true
         content: {application/json: {schema: {$ref: '#/components/schemas/ScopeUpdate'}}}
       responses:
         '200': {description: Scope, content: {application/json: {schema: {$ref: '#/components/schemas/Scope'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/scopes/{scopeId}/move/preview:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/ScopeId'
+    get:
+      operationId: previewMove
+      x-rate-limit: expensive
+      tags: [workspaces]
+      summary: List the applications and environments that moving a scope would affect.
+      description: >-
+        Needs `config.read` at the scope and at the new parent. Violations are repeated on every page. A move never has
+        conflicts.
+      parameters:
+        - {name: parentId, in: query, required: true, schema: {type: string, format: uuid}}
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200': {description: Preview, content: {application/json: {schema: {$ref: '#/components/schemas/Preview'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/scopes/{scopeId}/move/diff:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/ScopeId'
+    get:
+      operationId: diffMove
+      x-rate-limit: expensive
+      tags: [workspaces]
+      summary: Compare the effective configuration of one application before and after moving a scope.
+      description: The application must be the scope itself or beneath it.
+      parameters:
+        - {name: parentId, in: query, required: true, schema: {type: string, format: uuid}}
+        - {name: applicationId, in: query, required: true, schema: {type: string, format: uuid}}
+        - {name: environmentId, in: query, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: Differences, content: {application/json: {schema: {$ref: '#/components/schemas/Diff'}}}}
         default: {$ref: '#/components/responses/Error'}
 
   /workspaces/{workspaceId}/scopes/{scopeId}/entries:
@@ -1007,8 +1049,8 @@ paths:
       tags: [configuration]
       summary: Publish a draft as the next revision.
       description: >-
-        Fails with `conflict` when an entry the draft changes was published after the draft's base revision. The error
-        details list those entries.
+        Fails with `conflict` when an entry the draft changes was published after the draft's base revision, or when a
+        scope moved since then in a way that alters what the draft does. The error details list both.
       requestBody:
         required: true
         content: {application/json: {schema: {$ref: '#/components/schemas/DraftPublish'}}}
@@ -4936,8 +4978,8 @@ components:
     Violation:
       type: object
       description: >-
-        A resolution failure. Introduced violations prevent publication. Existing ones are already present without the
-        draft and do not.
+        A resolution failure. Introduced violations prevent publication or a move. Existing ones are already present
+        without it and do not.
       required: [code, message, introduced]
       properties:
         introduced: {type: boolean}
@@ -4949,11 +4991,17 @@ components:
         environmentId: {type: string, format: uuid}
     Conflict:
       type: object
-      description: An entry published after the draft's base revision.
-      required: [changeId, entryId, path, revision]
+      description: >-
+        Something published after the draft's base revision that the draft cannot be combined with. Either the entry was
+        published again, or a scope moved and the change now has another effect.
+      required: [changeId, path, revision]
       properties:
         changeId: {type: string, format: uuid}
-        entryId: {type: string, format: uuid}
+        entryId: {type: string, format: uuid, description: The entry that was published again. Omitted for a move.}
+        movedScopeId:
+          type: string
+          format: uuid
+          description: The scope that moved. Omitted for an entry, and when the caller cannot see the scope.
         path: {type: string}
         revision: {type: integer, format: int64}
     DiffStatus: {type: string, enum: [added, changed, removed]}
@@ -5002,7 +5050,18 @@ components:
         author: {$ref: '#/components/schemas/Actor'}
         draftId: {type: string, format: uuid}
         changeCount: {type: integer}
+        move: {$ref: '#/components/schemas/RevisionMove'}
         createdAt: {type: string, format: date-time}
+    RevisionMove:
+      type: object
+      description: >-
+        The move that published a revision. Such a revision changes no entries. A home that the caller cannot see is
+        omitted.
+      required: [scopeId]
+      properties:
+        scopeId: {type: string, format: uuid}
+        formerParentId: {type: string, format: uuid}
+        parentId: {type: string, format: uuid}
     RevisionPage:
       type: object
       required: [items]

@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"maps"
 	"net/http"
 	"reflect"
 	"slices"
@@ -32,7 +33,8 @@ type impact struct {
 	outcomes []Outcome
 }
 
-type previewPosition struct {
+// PreviewPosition is where a page of a preview ends.
+type PreviewPosition struct {
 	Path string `json:"p"`
 
 	Application uuid.UUID `json:"a"`
@@ -48,7 +50,7 @@ func (handler *Handler) PreviewDraft(
 	params generated.PreviewDraftParams,
 ) {
 	ctx := r.Context()
-	position, err := httpapi.Position[previewPosition](params.Cursor)
+	position, err := httpapi.Position[PreviewPosition](params.Cursor)
 
 	if err != nil {
 		httpapi.Fail(w, r, err)
@@ -58,7 +60,7 @@ func (handler *Handler) PreviewDraft(
 
 	var preview generated.Preview
 
-	err = readSnapshot(ctx, handler.pool, func(tx pgx.Tx) error {
+	err = ReadSnapshot(ctx, handler.pool, func(tx pgx.Tx) error {
 		changes, err := openChanges(ctx, tx, workspace, draft)
 
 		if err != nil {
@@ -83,7 +85,11 @@ func (handler *Handler) PreviewDraft(
 		preview.PendingAssets = &pending
 		preview.Violations = append(failed, measured.violations...)
 
-		return nil
+		moved, err := traceMoves(ctx, tx, workspace, draft, changes, measured)
+
+		preview.Conflicts = append(preview.Conflicts, moved...)
+
+		return err
 	})
 
 	if err != nil {
@@ -92,13 +98,26 @@ func (handler *Handler) PreviewDraft(
 		return
 	}
 
+	RespondPreview(w, r, preview, position, httpapi.Limit(params.Limit))
+}
+
+// RespondPreview sends one page of a complete preview.
+func RespondPreview(
+	w http.ResponseWriter,
+	r *http.Request,
+	preview generated.Preview,
+	position *PreviewPosition,
+	limit int,
+) {
 	if position != nil {
 		preview.Items = slices.DeleteFunc(preview.Items, func(item generated.PreviewItem) bool {
 			return comparePositions(positionItem(item), *position) <= 0
 		})
 	}
 
-	preview.Items, preview.NextCursor, err = httpapi.Paginate(preview.Items, httpapi.Limit(params.Limit), positionItem)
+	var err error
+
+	preview.Items, preview.NextCursor, err = httpapi.Paginate(preview.Items, limit, positionItem)
 
 	if err != nil {
 		httpapi.Fail(w, r, err)
@@ -109,15 +128,15 @@ func (handler *Handler) PreviewDraft(
 	httpapi.Respond(w, r, http.StatusOK, preview)
 }
 
-func positionItem(item generated.PreviewItem) previewPosition {
-	return previewPosition{
+func positionItem(item generated.PreviewItem) PreviewPosition {
+	return PreviewPosition{
 		Path:        item.ApplicationPath,
 		Application: item.ApplicationID,
 		Environment: item.EnvironmentID,
 	}
 }
 
-func comparePositions(left previewPosition, right previewPosition) int {
+func comparePositions(left PreviewPosition, right PreviewPosition) int {
 	return cmp.Or(
 		strings.Compare(left.Path, right.Path),
 		slices.Compare(left.Application[:], right.Application[:]),
@@ -201,7 +220,8 @@ func measureImpact(
 	workspace uuid.UUID,
 	changes []record,
 ) (impact, error) {
-	measured := impact{items: []generated.PreviewItem{}, violations: []generated.Violation{}}
+	var measured impact
+
 	revision, err := chooseRevision(ctx, source, workspace, nil)
 
 	if err != nil {
@@ -214,7 +234,7 @@ func measureImpact(
 		return impact{}, err
 	}
 
-	tree, err := loadTree(ctx, source, workspace, changedScopes(changes))
+	tree, err := loadTree(ctx, source, workspace, revision, region{subtrees: changedScopes(changes)})
 
 	if err != nil {
 		return impact{}, err
@@ -228,49 +248,67 @@ func measureImpact(
 
 	measured.snapshot.applyDraft(changes)
 
-	type outcome struct {
-		item generated.PreviewItem
-
-		violations []generated.Violation
-
-		results []Outcome
-	}
-
 	targets := measured.snapshot.affectedTargets(changes, measured.environments)
-	outcomes := make([]outcome, len(targets))
+	compared := make([][]Outcome, len(targets))
 
-	visit := func(index int, before resolution, after resolution) {
-		target := targets[index]
+	items, violations, err := measured.snapshot.measureTargets(
+		ctx, source, targets, func(index int, before resolution, after resolution) {
+			compared[index] = measured.snapshot.compareOutcomes(targets[index], before.result, after.result)
+		},
+	)
 
-		outcomes[index] = outcome{
-			item:       measured.snapshot.summariseTarget(target, before, after),
-			violations: measured.snapshot.describeViolations(target, after.violations, before.violations),
-			results:    measured.snapshot.compareOutcomes(target, before.result, after.result),
-		}
-	}
-
-	if err := measured.snapshot.resolveTargets(ctx, source, targets, visit); err != nil {
+	if err != nil {
 		return impact{}, err
 	}
 
-	for index, outcome := range outcomes {
-		measured.violations = append(measured.violations, outcome.violations...)
-		measured.outcomes = append(measured.outcomes, outcome.results...)
+	measured.items = items
+	measured.violations = violations
+	measured.outcomes = slices.Concat(compared...)
 
-		introduced := slices.ContainsFunc(outcome.violations, func(violation generated.Violation) bool {
+	return measured, nil
+}
+
+// measureTargets summarises every target that changes and describes every violation. Inspect runs concurrently and must
+// not keep a resolution.
+func (snapshot *snapshot) measureTargets(
+	ctx context.Context,
+	source database.Source,
+	targets []target,
+	inspect func(index int, before resolution, after resolution),
+) ([]generated.PreviewItem, []generated.Violation, error) {
+	summaries := make([]generated.PreviewItem, len(targets))
+	problems := make([][]generated.Violation, len(targets))
+
+	visit := func(index int, before resolution, after resolution) {
+		summaries[index] = snapshot.summariseTarget(targets[index], before, after)
+		problems[index] = snapshot.describeViolations(targets[index], after.violations, before.violations)
+
+		inspect(index, before, after)
+	}
+
+	if err := snapshot.resolveTargets(ctx, source, targets, visit); err != nil {
+		return nil, nil, err
+	}
+
+	items, violations := []generated.PreviewItem{}, []generated.Violation{}
+
+	for index, summary := range summaries {
+		violations = append(violations, problems[index]...)
+
+		introduced := slices.ContainsFunc(problems[index], func(violation generated.Violation) bool {
 			return violation.Introduced
 		})
 
-		if !targets[index].partial && (introduced || changesItem(outcome.item)) {
-			measured.items = append(measured.items, outcome.item)
+		if !targets[index].partial && (introduced || changesItem(summary)) {
+			items = append(items, summary)
 		}
 	}
 
-	slices.SortFunc(measured.items, func(left generated.PreviewItem, right generated.PreviewItem) int {
+	slices.SortFunc(items, func(left generated.PreviewItem, right generated.PreviewItem) int {
 		return comparePositions(positionItem(left), positionItem(right))
 	})
 
-	return measured, nil
+	return items, violations, nil
 }
 
 // listEnvironments leaves out archived environments, which receive no releases.
@@ -307,16 +345,7 @@ func changedScopes(changes []record) []uuid.UUID {
 // affectedTargets lists the applications beneath each change, in the environments the change covers. A scope without
 // applications becomes a partial target, so an override of a mandatory entry is rejected before one exists there.
 func (snapshot *snapshot) affectedTargets(changes []record, environments []uuid.UUID) []target {
-	occupied := map[uuid.UUID]bool{}
-
-	for _, item := range snapshot.tree {
-		if item.kind == generated.ScopeKindApplication {
-			for _, ancestor := range item.lineage {
-				occupied[ancestor] = true
-			}
-		}
-	}
-
+	occupied := snapshot.tree.listOccupied()
 	selected := map[target]bool{}
 
 	for _, change := range changes {
@@ -352,16 +381,31 @@ func (snapshot *snapshot) affectedTargets(changes []record, environments []uuid.
 		}
 	}
 
-	targets := make([]target, 0, len(selected))
+	return snapshot.tree.orderTargets(selected)
+}
 
-	for chosen := range selected {
-		targets = append(targets, chosen)
+// listOccupied returns the scopes that are or contain an application.
+func (tree hierarchy) listOccupied() map[uuid.UUID]bool {
+	occupied := map[uuid.UUID]bool{}
+
+	for _, item := range tree {
+		if item.kind == generated.ScopeKindApplication {
+			for _, ancestor := range item.lineage {
+				occupied[ancestor] = true
+			}
+		}
 	}
 
-	// Neighbouring targets share ancestors, so a batch reuses more content and pages stay stable.
+	return occupied
+}
+
+// orderTargets places neighbours together. They share ancestors, so a batch reuses more content and pages stay stable.
+func (tree hierarchy) orderTargets(selected map[target]bool) []target {
+	targets := slices.Collect(maps.Keys(selected))
+
 	slices.SortFunc(targets, func(left target, right target) int {
 		return cmp.Or(
-			strings.Compare(snapshot.scopePath(left.scope), snapshot.scopePath(right.scope)),
+			strings.Compare(tree.scopePath(left.scope), tree.scopePath(right.scope)),
 			slices.Compare(left.environment[:], right.environment[:]),
 		)
 	})
@@ -388,7 +432,7 @@ func (record record) selectsLineage(lineage []uuid.UUID) bool {
 func (snapshot *snapshot) summariseTarget(target target, before resolution, after resolution) generated.PreviewItem {
 	item := generated.PreviewItem{
 		ApplicationID:    target.scope,
-		ApplicationPath:  snapshot.scopePath(target.scope),
+		ApplicationPath:  snapshot.tree.scopePath(target.scope),
 		EnvironmentID:    target.environment,
 		ChangedVariables: len(changedVariables(before.result.Variables, after.result.Variables)),
 		WorkloadChanged:  !reflect.DeepEqual(before.result.Manifest.Workload, after.result.Manifest.Workload),

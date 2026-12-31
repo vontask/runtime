@@ -58,13 +58,19 @@ The parent of a scope is its home. A group can also include scopes and instances
 affects configuration. [groups.md](groups.md) defines both.
 
 Moving a scope changes what it inherits, so it publishes a revision and is authorised as an edit to everything beneath
-it. A revision includes the tree as it was. Permissions and governance always use the present tree.
+it. A revision includes the tree as it was. Permissions and governance always use the present tree. Renaming a scope
+changes no configuration and publishes nothing, because releases contain no slugs.
 
 ## Drafts and revisions
 
 A draft records the workspace revision it began from. Publishing takes the workspace's publication lock, rejects the
 draft with `conflict` if any entry it touches changed after that base, and then writes all of its changes under the next
 revision number. Changes to entries the draft did not touch never conflict.
+
+A move since the base also conflicts if it changes what the draft does, for example because another application now
+inherits the drafted file. The conflict names the change and the revision of the move. It is found by resolving the
+draft in both trees, so a draft whose outcome is the same in both is published as usual. As with any conflict, the change
+has to be made again in a new draft, whose author then sees its effect in the present tree.
 
 Publication also resolves every affected application and environment. It rejects a draft that introduces a violation,
 but allows one that leaves an existing violation in place so that unrelated work is not blocked. Archived environments
@@ -75,8 +81,8 @@ Only its author can edit a draft, and only while it is `open`. A `submitted` dra
 removed a change is kept as a contributor, even after that change is replaced.
 
 The configuration at revision `N` is, for each entry, its latest version numbered `N` or lower, in the tree as revision
-`N` left it. Reverting publishes a
-new revision with the earlier content. Revisions are never rewritten or removed.
+`N` left it. Reverting publishes a new revision with the earlier content. It restores entries and never homes, and is
+validated against the present tree like any other draft. Revisions are never rewritten or removed.
 
 An entry's key is its scope, optional environment, kind, and path. At one scope and environment, a path has at
 most one of `file`, `asset`, `patch`, or `exclusion`. Those kinds share one conflict key, so replacing a file with a
@@ -169,7 +175,10 @@ People can always see their own access and its reasons, but only names of groups
 - An entry may reference only a secret held at its own scope or an ancestor. A secret limited to an environment needs an
   entry limited to the same one. Whoever adds the reference and whoever publishes it need `secret.read` where the secret
   is held. Otherwise anyone who can edit one application could read another's secrets.
-- Moving a scope requires `scope.manage` at its current parent and at the new one.
+- Moving a scope requires `scope.manage` at the scope, its current parent, and the new one, and `config.publish` at the
+  scope for every environment. Previewing a move requires only `config.read` at the scope and the new parent.
+- An old revision is read with today's permissions. Whoever can read an application now can read what it inherited at
+  that revision, including from a former home.
 - Only an installation administrator can create a workspace, which makes them its first `admin`. That status gives no
   access to other workspaces.
 - A workspace always keeps at least one user with a directly granted `admin` role at its root for every environment.

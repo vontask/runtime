@@ -63,9 +63,14 @@ The root is the group of the whole workspace. It has no home and cannot be inclu
 **Moving** gives a group or application another home, so it changes settings. It is a publication:
 
 - It creates a revision, which records the new path. The configuration at any revision uses the path of that revision,
-  so a release built from an old revision is the same whatever has moved since.
+  so a release built from an old revision is the same whatever has moved since. Selectors follow that path as well.
 - Everything beneath is resolved as for a draft. The preview shows which settings change, and a move that introduces a
-  violation is refused.
+  violation is refused. So is one that would leave behind the group that holds a secret or template which an entry
+  beneath the moved scope uses, because no publication could create such an entry.
+- It is never undone by a revert, which restores entries and leaves every home as it is now. Moving something back is
+  another move, with its own validation.
+- Moves made before Runtime recorded them are unknown. Every revision from that time uses the homes as they were when
+  the installation was upgraded.
 - It needs `scope.manage` at the thing moved and at both homes, `config.publish` at the thing moved, and the approvals
   that `change-governance.md` requires.
 

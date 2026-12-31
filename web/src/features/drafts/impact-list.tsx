@@ -3,7 +3,7 @@ import {useState} from "react";
 import type {ReactElement, ReactNode} from "react";
 
 import type {Schema} from "@/api/client";
-import {diffQuery, type DiffRequest} from "@/api/queries";
+import {diffQuery, moveDiffQuery, type DiffRequest} from "@/api/queries";
 import {useWorkspace} from "@/app/workspace";
 import {VariableValue} from "@/features/configuration/item-pane";
 import {CodeView} from "@/ui/code";
@@ -24,13 +24,18 @@ function describeImpact(item: Schema<"PreviewItem">): string {
     return parts.length === 0 ? "No effective change" : parts.join(", ");
 }
 
+/** What a comparison is about: a draft that is not published, or a move that has not happened. */
+export type ImpactSource =
+    | {readonly kind: "draft"; readonly draftId: string}
+    | {readonly kind: "move"; readonly scopeId: string; readonly parentId: string};
+
 interface ListProps {
-    readonly draftId: string;
+    readonly source: ImpactSource;
     readonly items: readonly Schema<"PreviewItem">[];
 }
 
 /** Shows what each application would receive, with the differences in its text. */
-export function ImpactList({draftId, items}: ListProps): ReactElement {
+export function ImpactList({source, items}: ListProps): ReactElement {
     const {findScope, findEnvironment} = useWorkspace();
     const [chosen, setChosenKey] = useState<string>();
 
@@ -61,7 +66,7 @@ export function ImpactList({draftId, items}: ListProps): ReactElement {
                             <span className="text-ink-mute">{findEnvironment(environmentId)?.name}</span>
                             <span className="ml-auto text-ink-soft max-sm:basis-full max-sm:pl-7">{describeImpact(item)}</span>
                         </button>
-                        {open && <Difference draftId={draftId} request={{applicationId, environmentId}} />}
+                        {open && <Difference source={source} request={{applicationId, environmentId}} />}
                     </li>
                 );
             })}
@@ -70,7 +75,7 @@ export function ImpactList({draftId, items}: ListProps): ReactElement {
 }
 
 interface DifferenceProps {
-    readonly draftId: string;
+    readonly source: ImpactSource;
     readonly request: DiffRequest;
 }
 
@@ -100,9 +105,20 @@ function DifferenceEntry({name, status, children}: EntryProps): ReactElement {
     );
 }
 
-function Difference({draftId, request}: DifferenceProps): ReactElement {
+function Difference({source, request}: DifferenceProps): ReactElement {
     const {id} = useWorkspace();
-    const {data, error, refetch} = useQuery(diffQuery(id, draftId, request));
+
+    const drafted = useQuery({
+        ...diffQuery(id, source.kind === "draft" ? source.draftId : "", request),
+        enabled: source.kind === "draft",
+    });
+
+    const moved = useQuery({
+        ...moveDiffQuery(id, source.kind === "move" ? source : {scopeId: "", parentId: ""}, request),
+        enabled: source.kind === "move",
+    });
+
+    const {data, error, refetch} = source.kind === "draft" ? drafted : moved;
 
     if (error !== null) {
         return <Failure error={error} subject="this comparison" retry={refetch} />;

@@ -23,6 +23,7 @@ import {useToast} from "@/ui/toast";
 
 import {ChangeTable} from "./change-table";
 import {ImpactList} from "./impact-list";
+import {Violations} from "./violations";
 import {useDraft} from "./working-draft";
 
 type Change = Schema<"Change">;
@@ -198,7 +199,10 @@ export function DraftPage(): ReactElement {
                         && <Failure error={preview.error} subject="the impact" retry={preview.refetch} />}
                     {preview.isPending && <Pending rows={3} label="Working out the impact" />}
                     {preview.isSuccess && (
-                        <ImpactList draftId={draftId} items={preview.data.pages.flatMap(page => page.items)} />
+                        <ImpactList
+                            source={{kind: "draft", draftId}}
+                            items={preview.data.pages.flatMap(page => page.items)}
+                        />
                     )}
                     <More query={preview} />
                 </Section>
@@ -223,9 +227,12 @@ function Conflicts({conflicts}: {readonly conflicts: readonly Schema<"Conflict">
             <Callout tone="warning">
                 <p className="font-semibold">Another publication changed part of this draft</p>
                 <ul className="mt-1">
-                    {conflicts.map(({changeId, path, revision}) => (
-                        <li key={changeId}>
-                            <code className="font-mono text-code">{path}</code> changed in{" "}
+                    {conflicts.map(({changeId, entryId, path, revision}) => (
+                        <li key={`${changeId}/${entryId ?? "move"}`}>
+                            <code className="font-mono text-code">{path}</code>{" "}
+                            {entryId === undefined
+                                ? "affects other applications, or affects them differently, since a move in"
+                                : "changed in"}{" "}
                             <Link
                                 to="/$workspace/revisions/$number"
                                 params={{workspace: slug, number: String(revision)}}
@@ -261,41 +268,6 @@ function PendingAssets({assets}: {readonly assets: readonly Schema<"AssetReferen
                             </Status>
                         </li>
                     ))}
-                </ul>
-            </Callout>
-        </div>
-    );
-}
-
-interface ViolationProps {
-    readonly title: string;
-    readonly violations: readonly Schema<"Violation">[];
-}
-
-function Violations({title, violations}: ViolationProps): ReactElement {
-    const {findScope, findEnvironment} = useWorkspace();
-
-    return (
-        <div className="mb-3">
-            <Callout tone="warning">
-                <p className="font-semibold">{title}</p>
-                <ul className="mt-1 grid gap-1">
-                    {violations.map(({code, message, path, applicationId, environmentId}, index) => {
-                        const application = applicationId === undefined
-                            ? undefined
-                            : findScope(applicationId)?.scope.name;
-
-                        const environment = findEnvironment(environmentId)?.name;
-
-                        return (
-                            <li key={`${code}/${path ?? ""}/${applicationId ?? ""}/${index}`}>
-                                {message}
-                                {application !== undefined && (
-                                    <span> ({application}{environment === undefined ? "" : ` in ${environment}`})</span>
-                                )}
-                            </li>
-                        );
-                    })}
                 </ul>
             </Callout>
         </div>

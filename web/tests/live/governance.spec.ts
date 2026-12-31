@@ -80,7 +80,7 @@ test("publishes a changed draft and deploys it only after someone else approves 
 
     // Nothing reloads Ada's page, so the approval reaches it as an event.
     await ada.getByRole("button", {name: "Publish"}).click();
-    await ada.waitForURL("**/revisions/3**");
+    await ada.waitForURL("**/revisions/4**");
 
     await ada.getByRole("link", {name: "web", exact: true}).first().click();
     await ada.getByRole("navigation", {name: "Environment"}).getByRole("link", {name: "Harbour trial"}).click();
@@ -120,7 +120,7 @@ test("overrides a requirement only with a reason", async ({ada}) => {
     await capture(ada, "override");
     await dialog.getByRole("button", {name: "Override"}).click();
 
-    await expect(ada.getByRole("link", {name: "Open r4"})).toBeVisible();
+    await expect(ada.getByRole("link", {name: "Open r5"})).toBeVisible();
     await expect(ada.getByRole("list", {name: "History"})).toContainText("Visitors are sent to the wrong berth");
 });
 
