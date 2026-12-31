@@ -134,21 +134,35 @@ func (handler *Handler) Accept(
 		return fault.Missing("release")
 	}
 
+	spot := place{workspace: workspace, instance: instance}
+
+	var detector *sensitive.Detector
+
+	err = database.Transact(ctx, handler.pool, func(tx pgx.Tx) (err error) {
+		spot, err = locate(ctx, tx, spot, agent, inventory.Placement, source)
+
+		if err != nil {
+			return err
+		}
+
+		detector, err = handler.detect(ctx, tx, spot)
+
+		return err
+	})
+
+	if err != nil {
+		return err
+	}
+
+	// Examining megabytes of text takes a while, so nothing is locked meanwhile.
+	findings, err := checkInventory(detector, &inventory)
+
+	if err != nil {
+		return err
+	}
+
 	return database.Transact(ctx, handler.pool, func(tx pgx.Tx) error {
-		spot := place{workspace: workspace, instance: instance}
 		spot, err := locate(ctx, tx, spot, agent, inventory.Placement, source)
-
-		if err != nil {
-			return err
-		}
-
-		detector, err := handler.detect(ctx, tx, spot)
-
-		if err != nil {
-			return err
-		}
-
-		findings, err := checkInventory(detector, &inventory)
 
 		if err != nil {
 			return err

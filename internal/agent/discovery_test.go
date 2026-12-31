@@ -270,6 +270,8 @@ func TestNewFilesForAdoptionCauseASearch(t *testing.T) {
 	}
 
 	r.place("plugins/a.yml", "a: b\n")
+	// The pause after a look grows with its length, which these steps shorten.
+	r.step = 5 * time.Second
 	if _, files := r.inventory(1); string(files["plugins/a.yml"].Content) != "a: b\n" {
 		t.Fatalf("%+v", files)
 	}
