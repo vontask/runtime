@@ -208,6 +208,20 @@ skipping the factor would let the weakest provider decide how well an account is
 **Password sign-in cannot be switched off.** An installation that accepted only provider sign-ins would be unreachable
 during an outage of the provider. The cost is that a password remains something to protect.
 
+**Datastores are recorded without knowing their engine.** Support for a fixed list of engines, or a service that every
+installation must run beside its databases, would tie Runtime to one infrastructure. The registry therefore stores an
+endpoint and named outputs, which any service can supply. What differs between engines belongs to drivers, and an
+installation without a suitable one enters credentials by hand. The cost is that Runtime cannot create or rotate
+anything there.
+
+**A database administrator's password stays with an agent.** A control plane that held it could change every database,
+and the database would have to be reachable from it. An agent already makes only outgoing connections and accepts a
+fixed set of operations.
+
+**A new member of an instance set gets no access by itself.** A rule that matches labels would otherwise let whoever
+sets a label decide who can use an instance. Workflows include it at once, because a server missing from its nightly
+restart or backup is the more likely mistake.
+
 ## Open questions
 
 - How an operator's declaration that a machine is lost is confirmed, and what happens if that machine returns.

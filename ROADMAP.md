@@ -468,15 +468,47 @@ The API document and the ledger of audit actions are shared. The first workstrea
 - [x] Live file changes subject to ownership, permissions, and governance
 - [ ] Live file changes subject to Loop
 - [x] Console and file screens in the dashboard
-- [ ] Scheduled operations with time zones, missed-run rules, and recorded results
 - [ ] Backups with schedules, retention, verification, and restoration, moved by the transfer subsystem
 - [ ] Backups protected from retention and removal
 - [ ] Backups in a storage profile of their own, on a local filesystem or in S3-compatible storage
-- [ ] Database provisioning through integrations, with credentials held as secrets
 - [ ] Settings for one instance, and delegated access to console, files, backups, or schedules alone
 - [ ] Quotas on what a delegated user can create
 - [ ] Administrative hold that keeps an instance stopped until it is released
 - [ ] Every operation available through the dashboard, API, and CLI, and through MCP where it is suitable
+
+#### Instance sets
+
+- [ ] Named sets of instances, chosen one by one or by rules on application, environment, provider, and labels
+- [ ] A preview of what a rule matches, and of what a change to it adds or removes
+- [ ] Access granted to a set, where a new match waits for approval before anyone's access grows
+- [ ] Workflows that include a new match at once, unless their author requires approval
+
+#### Workflows
+
+These build on instance sets.
+
+- [ ] Workflows defined once for an instance, a set, or a workspace, instead of a schedule for every server
+- [ ] Steps for power, commands, backups, deployments, and waiting, which end only when the work itself has ended
+- [ ] Schedules with time zones, rules for missed and overlapping runs, and a preview of the next runs
+- [ ] A recorded result for every run, step, and instance, with retries, time limits, and cancellation
+- [ ] Batches and a failure limit, so that one workflow does not stop every instance at once
+
+#### Datastores
+
+A datastore is any service that keeps data for applications. Runtime can record and bind one of any kind. Creating
+databases and accounts is an optional ability of a driver.
+
+- [ ] A registry of datastores of any engine, each with an endpoint, named outputs, an owner, and the scopes that can
+  use it
+- [ ] Bindings that give an application a datastore's outputs as variables or files, with credentials held as secrets
+- [ ] A list of everything that uses a datastore, checked before its removal or rotation
+- [ ] Drivers for PostgreSQL, MariaDB and MySQL, MongoDB, and Redis and Valkey, which create, adopt, archive, and remove
+  databases and accounts
+- [ ] Drivers that run on an agent near the datastore, so that neither its port nor its administrator password leaves
+  that network
+- [ ] A documented protocol for external drivers, for other engines, hosted services, and existing tools
+- [ ] Credential rotation that keeps the old password valid until every application uses the new one
+- [ ] Separate permissions to use, reveal, create, and destroy, with fresh authentication for the last three
 
 **Complete when** someone with delegated access can run an application day to day without a panel or machine login,
 tests prove that no console, file, transfer, or schedule route bypasses permissions, policies, or auditing, a
@@ -522,4 +554,5 @@ machine failure without the panel, and no capability in the matrix is unresolved
 2. Native execution (milestone 17, phase B), together with the live console and file management from phase C, which also
    serve the existing Docker provider. The [transfer core](#large-file-transfers) comes before instances move between
    machines.
-3. Signed policy bundles and drift observation, in preparation for Loop.
+3. Backups, then instance sets, workflows, and datastores, in that order.
+4. Signed policy bundles and drift observation, in preparation for Loop.

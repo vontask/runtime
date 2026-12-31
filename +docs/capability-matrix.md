@@ -179,9 +179,9 @@ neither fits, these are the choices for the console, files, and hosting:
 | Ignore patterns | `W:server/backup.go` | **Planned** | Template data paths in [17B](../ROADMAP.md#phase-b-native-execution-parity) |
 | S3 storage | `W:server/backup/backup_s3.go`, `P2:config/backups.php` | **Planned** | External storage in [17C](../ROADMAP.md#phase-c-operational-management), under [storage profiles](file-transfers.md#storage-profiles) |
 | Several backup hosts | `LP:app/Models/BackupHost.php` | **Planned** | Pelican only. External storage in [17C](../ROADMAP.md#phase-c-operational-management) |
-| Create databases and rotate passwords | `P2:app/Actions/Databases/CreateDatabase.php` | **Planned** | [17C](../ROADMAP.md#phase-c-operational-management) |
-| Database hosts of several kinds | `LP:app/Enums/DatabaseDriver.php` | **Planned** | Integrations in [17C](../ROADMAP.md#phase-c-operational-management) |
-| Schedules of power, command, and backup tasks | `P2:app/Jobs/Schedule/RunTaskJob.php` | **Planned** | [17C](../ROADMAP.md#phase-c-operational-management). The panels keep no result for each run |
+| Create databases and rotate passwords | `P2:app/Actions/Databases/CreateDatabase.php` | **Planned** | Datastore drivers in [17C](../ROADMAP.md#datastores) |
+| Database hosts of several kinds | `LP:app/Enums/DatabaseDriver.php` | **Planned** | Datastore drivers in [17C](../ROADMAP.md#datastores) |
+| Schedules of power, command, and backup tasks | `P2:app/Jobs/Schedule/RunTaskJob.php` | **Planned** | Workflows in [17C](../ROADMAP.md#workflows). The panels keep no result for each run |
 | Schedules in a time zone | `LP:app/Models/Schedule.php` | **Planned** | Pelican only. [17C](../ROADMAP.md#phase-c-operational-management) |
 | Share a schedule as a file | `LP:app/Services/Schedules/Sharing` | **Excluded** | Templates and the API can copy schedules |
 | Limits on databases, allocations, and backups for each server | `P2:app/Models/Server.php` | **Required** | Delegated access has no quota to stay within |
