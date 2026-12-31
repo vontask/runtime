@@ -9,6 +9,7 @@ It lives in `internal/mcp` and is built on the official Go SDK, `github.com/mode
 - [Tools](#tools) - **Reference:** The tool set.
 - [Results and errors](#results-and-errors) - **Mandatory:** Bounds, untrusted text, secrets, and refusals.
 - [Monitoring and usage](#monitoring-and-usage) - **Mandatory:** Overview, history, bounded live sampling, and permissions.
+- [Delegated quotas](#delegated-quotas) - **Mandatory:** Listing, previewing, and managing quota limits with permission and visibility rules.
 - [Setup](#setup) - **Reference:** Connecting common clients.
 
 ## Boundary
@@ -38,6 +39,8 @@ its own.
 | `preview_bulk` | No | Resolve bulk operation targets and return the digest needed to start one |
 | `inspect_proposal` | No | A proposal, its digests and requirements, changes, and decisions |
 | `read_policies` | No | Policies, or those that apply at one place |
+| `read_quotas` | No | Delegated quotas at visible scopes, optionally filtered by scope, principal, or resource |
+| `preview_quotas` | No | Effective limits, current use, and remaining room at a scope for one principal |
 | `follow` | No | Wait for a deployment, operation, backup, restore, or workflow run, with progress |
 | `read_console` | No | Read or search an instance's recent console output |
 | `list_files`, `read_file` | No | A folder, or a text file, in an instance's live directory |
@@ -55,6 +58,7 @@ its own.
 | `control` | Destructive | Start or cancel a deployment, start, stop, or restart one or several instances, or restart an application within its limits |
 | `manage_backup` | Destructive | Create, restore, delete, protect or unprotect a backup, or accept a completed restore |
 | `manage_bulk` | Destructive | Start, pause, resume, cancel, or retry a bulk operation |
+| `manage_quotas` | Destructive | Create a delegated quota, change its limit, or remove it |
 | `manage_workflow` | Destructive | Start a workflow run, or cancel or retry a run |
 
 Each tool declares input and output schemas and read-only and destructive annotations. Annotations are hints for the
@@ -111,6 +115,31 @@ credential for every request and never read the database or resolve members outs
 - `read_monitoring` needs `instance.read` somewhere the target reaches. `read_usage` and `sample_usage` need
   `instance.read` on that instance, and the open stream repeats the check every five seconds. All three are read-only
   tools and remain available with `--read-only`; a refusal still follows the server's permission decision.
+
+## Delegated quotas
+
+The quota tools are clients of the public quota endpoints. They use the caller's credential and never read the
+database or resolve members outside the server's permission checks. [administrative-holds.md](administrative-holds.md)
+defines resources, units, inheritance, enforcement, and the safe fields of a refusal.
+
+- `read_quotas` lists quota definitions newest first, optionally filtered by a scope path or ID, a principal kind and
+  ID, or a resource. It pages with `limit` and `cursor`; the default is 25 and the maximum is 100. The server returns
+  only quotas at scopes where the caller holds `policy.manage`, so hidden scopes are absent rather than blanked.
+- `preview_quotas` previews a scope and principal, defaulting to the workspace root and caller. It returns every
+  resource with the applicable limits the caller may manage, including each limit's source scope, source principal,
+  limit, current use, and remaining room. Limits on scopes where the caller lacks `policy.manage` are absent from the
+  preview while still enforcing the limit; neither those limits nor their usage are exposed.
+- `manage_quotas` with action `set` creates a quota from a scope, resource, non-negative limit, and optional principal;
+  `update` changes a limit by quota ID; `delete` removes a quota by quota ID. Removing a quota stops future enforcement
+  and leaves existing resources in place. The server requires `policy.manage` at the quota's scope and records
+  `quota.created`, `quota.updated`, and `quota.deleted` under the credential's actor.
+- A principal requires both `principalKind` (`user` or `token`) and a UUID `principalId`, and must belong to the
+  workspace; the server refuses an unknown principal. Resources, principal kinds, scope references, quota IDs, and
+  limits are validated before the quota request is sent. Limits are non-negative integers, and zero refuses all new
+  use of the resource.
+- `read_quotas` and `preview_quotas` are read-only tools and remain available with `--read-only`; `manage_quotas` is
+  a destructive management tool and is not registered with `--read-only`. Every refusal follows the server's
+  permission decision.
 
 ## Setup
 

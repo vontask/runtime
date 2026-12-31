@@ -84,6 +84,7 @@ func New(api *client.Client, options Options) *sdk.Server {
 	link.operations()
 	link.bulk()
 	link.monitoring()
+	link.quotas()
 
 	return server
 }

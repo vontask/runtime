@@ -547,10 +547,10 @@ The API document and the ledger of audit actions are shared. The first workstrea
 - [x] Quotas on what a delegated user can create, covering instances, backups and backup storage, applications,
   environments, groups, templates, assets and asset storage, datastores, and workflows, at workspace, group, and
   application scopes and optionally for one user or token, with inheritance, tightest-room combination, concurrent
-  reservations, previews with sources, audited management, CLI, and dashboard. **Verified:** package, server,
-  backup-completion, CLI contract, and dashboard tests cover inheritance and principal kinds, concurrent last slots,
-  asset and backup byte reservations and release, refusals and audit, permissions and workspace isolation, system
-  exemption, and scaling reconciliation
+  reservations, previews with sources, audited management, CLI, dashboard, and MCP. **Verified:** package, server,
+  backup-completion, CLI contract, MCP session, and dashboard tests cover inheritance and principal kinds, concurrent
+  last slots, asset and backup byte reservations and release, refusals and audit, permissions and workspace isolation,
+  system exemption, hidden-scope preview omission with continued enforcement, and scaling reconciliation
 - [x] Administrative hold that keeps an instance stopped until it is released, at workspace, group, application, and
   instance levels with optional expiry, bulk hold and release, and enforcement on starts, restarts, deployments,
   sessions, backups, schedules, and workflows. **Verified:** fleet, server, backup, CLI contract, and web unit tests

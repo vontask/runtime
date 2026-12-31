@@ -35,12 +35,12 @@ var (
 
 	reading = []string{
 		"find", "follow", "inspect", "inspect_proposal", "list_files", "preview_bulk", "preview_draft",
-		"read_configuration", "read_console", "read_file", "read_monitoring", "read_policies", "read_usage",
-		"sample_usage", "search_audit", "verify_audit",
+		"preview_quotas", "read_configuration", "read_console", "read_file", "read_monitoring", "read_policies",
+		"read_quotas", "read_usage", "sample_usage", "search_audit", "verify_audit",
 	}
 	changing = []string{
 		"control", "create_draft", "decide", "deploy", "edit_draft", "manage_backup", "manage_bulk",
-		"manage_workflow", "publish_draft", "publish_proposal", "rollback", "submit_proposal",
+		"manage_quotas", "manage_workflow", "publish_draft", "publish_proposal", "rollback", "submit_proposal",
 	}
 )
 
