@@ -112,23 +112,8 @@ func (handler *Handler) CreateGrant(w http.ResponseWriter, r *http.Request, work
 
 	var grant generated.Grant
 
-	err := database.Transact(ctx, handler.pool, func(tx pgx.Tx) error {
-		if err := delegate(ctx, tx, workspace, body); err != nil {
-			return err
-		}
-
-		subject, err := find(ctx, tx, workspace, body)
-
-		if err != nil {
-			return err
-		}
-
-		grant, err = Award(ctx, tx, workspace, generated.Grant{
-			Subject:       subject,
-			Role:          body.Role,
-			ScopeID:       body.ScopeID,
-			EnvironmentID: body.EnvironmentID,
-		})
+	err := database.Transact(ctx, handler.pool, func(tx pgx.Tx) (err error) {
+		grant, err = handler.AddGrant(ctx, tx, workspace, body)
 
 		return err
 	})
@@ -140,6 +125,47 @@ func (handler *Handler) CreateGrant(w http.ResponseWriter, r *http.Request, work
 	}
 
 	httpapi.Respond(w, r, http.StatusCreated, grant)
+}
+
+// AddGrant gives a member or token a role, as the context's principal.
+func (handler *Handler) AddGrant(
+	ctx context.Context,
+	tx pgx.Tx,
+	workspace uuid.UUID,
+	body generated.GrantCreate,
+) (generated.Grant, error) {
+	if err := serialise(ctx, tx, workspace); err != nil {
+		return generated.Grant{}, err
+	}
+
+	if err := delegate(ctx, tx, workspace, body); err != nil {
+		return generated.Grant{}, err
+	}
+
+	subject, err := find(ctx, tx, workspace, body)
+
+	if err != nil {
+		return generated.Grant{}, err
+	}
+
+	err = handler.gate.AdmitChange(ctx, tx, access.Change{
+		Workspace: workspace,
+		Action:    "grant.create",
+		Resource:  body.SubjectID,
+		Places:    []access.Place{{Scope: body.ScopeID, Environment: body.EnvironmentID}},
+		Content:   map[string]any{"subjectKind": body.SubjectKind, "role": body.Role},
+	})
+
+	if err != nil {
+		return generated.Grant{}, err
+	}
+
+	return Award(ctx, tx, workspace, generated.Grant{
+		Subject:       subject,
+		Role:          body.Role,
+		ScopeID:       body.ScopeID,
+		EnvironmentID: body.EnvironmentID,
+	})
 }
 
 // delegate allows a grant only when the caller manages access there and holds everything the role includes.
@@ -261,11 +287,7 @@ func (handler *Handler) DeleteGrant(
 	ctx := r.Context()
 
 	err := database.Transact(ctx, handler.pool, func(tx pgx.Tx) error {
-		if err := serialise(ctx, tx, workspace); err != nil {
-			return err
-		}
-
-		return revoke(ctx, tx, workspace, id)
+		return handler.RemoveGrant(ctx, tx, workspace, id)
 	})
 
 	if err != nil {
@@ -277,10 +299,15 @@ func (handler *Handler) DeleteGrant(
 	httpapi.Respond(w, r, http.StatusNoContent, nil)
 }
 
-func revoke(ctx context.Context, tx pgx.Tx, workspace uuid.UUID, id uuid.UUID) error {
+// RemoveGrant takes a role away, as the context's principal.
+func (handler *Handler) RemoveGrant(ctx context.Context, tx pgx.Tx, workspace uuid.UUID, id uuid.UUID) error {
 	const read = `
 		SELECT scope_id, environment_id, subject_id, role FROM grants
 		WHERE workspace_id = $1 AND id = $2 FOR UPDATE`
+
+	if err := serialise(ctx, tx, workspace); err != nil {
+		return err
+	}
 
 	var subject uuid.UUID
 	var role string
@@ -305,6 +332,18 @@ func revoke(ctx context.Context, tx pgx.Tx, workspace uuid.UUID, id uuid.UUID) e
 			return fault.Missing("grant")
 		}
 
+		return err
+	}
+
+	err = handler.gate.AdmitChange(ctx, tx, access.Change{
+		Workspace: workspace,
+		Action:    "grant.delete",
+		Resource:  id,
+		Places:    []access.Place{{Scope: request.Scope, Environment: request.Environment}},
+		Content:   map[string]any{"subjectId": subject, "role": role},
+	})
+
+	if err != nil {
 		return err
 	}
 

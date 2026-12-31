@@ -84,6 +84,9 @@ type Ruling struct {
 	Code string
 
 	Message string
+
+	// Policies describes the policy versions that decided, for the audit log.
+	Policies []map[string]any
 }
 
 // createDeployment is the only way a deployment comes to exist. It returns the deployment and the target to reconcile,
@@ -180,7 +183,7 @@ func (handler *Handler) createDeployment(
 
 	requested := Candidate{Deployment: id, Release: release}
 
-	err = recordDeployment(ctx, tx, owner, requested, "deployment.created", nil)
+	err = recordDeployment(ctx, tx, owner, requested, "deployment.created", nil, nil)
 
 	if err != nil {
 		return uuid.Nil, uuid.Nil, err
@@ -232,7 +235,7 @@ func (handler *Handler) StartDeployment(ctx context.Context, tx pgx.Tx, workspac
 			return err
 		}
 
-		return recordDeployment(ctx, tx, owner, candidate, "deployment.held", nil)
+		return recordDeployment(ctx, tx, owner, candidate, "deployment.held", ruling.Policies, nil)
 	}
 
 	now, err := handler.clock(ctx, tx)
@@ -257,10 +260,65 @@ func (handler *Handler) StartDeployment(ctx context.Context, tx pgx.Tx, workspac
 		return err
 	}
 
-	return recordDeployment(ctx, tx, owner, candidate, "deployment.started", map[string]any{
+	return recordDeployment(ctx, tx, owner, candidate, "deployment.started", ruling.Policies, map[string]any{
 		"previousReleaseId": owner.active,
 		"requestedBy":       describeActor(candidate.Author),
 	})
+}
+
+// LaunchDeployment starts a waiting deployment or fails, for a caller who expects its requirements to be met. The
+// caller authorises the current principal.
+func (handler *Handler) LaunchDeployment(ctx context.Context, tx pgx.Tx, workspace uuid.UUID, id uuid.UUID) error {
+	const read = "SELECT state, coalesce(message, '') FROM deployments WHERE id = $1"
+
+	if err := handler.StartDeployment(ctx, tx, workspace, id); err != nil {
+		return err
+	}
+
+	var state, message string
+
+	if err := tx.QueryRow(ctx, read, id).Scan(&state, &message); err != nil {
+		return fmt.Errorf("read deployment: %w", err)
+	}
+
+	if state == awaiting {
+		return fault.New(http.StatusForbidden, "approval_required", message)
+	}
+
+	return nil
+}
+
+// DescribeCandidate reads what the gate would judge, with the deployment's state. It locks and authorises nothing.
+func DescribeCandidate(ctx context.Context, tx pgx.Tx, workspace uuid.UUID, id uuid.UUID) (Candidate, string, error) {
+	const read = `
+		SELECT t.id, d.application_id, d.environment_id, d.state, d.release_id, d.release_digest, d.settings
+		FROM deployments d
+		JOIN targets t ON t.application_id = d.application_id AND t.environment_id = d.environment_id
+		WHERE d.workspace_id = $1 AND d.id = $2`
+
+	candidate := Candidate{Workspace: workspace, Deployment: id}
+
+	var state string
+
+	err := tx.QueryRow(ctx, read, workspace, id).Scan(
+		&candidate.Target,
+		&candidate.Application,
+		&candidate.Environment,
+		&state,
+		&candidate.Release,
+		&candidate.Digest,
+		&candidate.Settings,
+	)
+
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Candidate{}, "", fault.Missing("deployment")
+	}
+
+	if err != nil {
+		return Candidate{}, "", fmt.Errorf("read deployment: %w", err)
+	}
+
+	return candidate, state, nil
 }
 
 // judgeCandidate treats a gate that fails or answers unclearly as unreadable policy, never as the absence of policy.
@@ -425,7 +483,7 @@ func suspendRollout(
 		return err
 	}
 
-	return recordDeployment(ctx, tx, owner, candidate, "deployment.held", nil)
+	return recordDeployment(ctx, tx, owner, candidate, "deployment.held", ruling.Policies, nil)
 }
 
 func (owner *target) settings() Settings {
@@ -468,8 +526,14 @@ func recordDeployment(
 	owner *target,
 	candidate Candidate,
 	action string,
+	policies []map[string]any,
 	details map[string]any,
 ) error {
+	// A nil list would be stored as null instead of an array.
+	if policies == nil {
+		policies = []map[string]any{}
+	}
+
 	return audit.Write(ctx, tx, audit.Record{
 		Workspace:   owner.workspace,
 		Action:      action,
@@ -478,6 +542,7 @@ func recordDeployment(
 		Scope:       owner.application,
 		Environment: &owner.environment,
 		Release:     candidate.Release,
+		Policies:    policies,
 		Details:     details,
 	})
 }

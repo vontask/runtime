@@ -31,10 +31,10 @@ func (gate *recorder) AdmitPublication(
 	_ context.Context,
 	_ pgx.Tx,
 	publication configuration.Publication,
-) error {
+) ([]map[string]any, error) {
 	gate.seen = publication
 
-	return gate.refusal
+	return nil, gate.refusal
 }
 
 func (f *fixture) rootContext(t *testing.T) context.Context {
@@ -158,13 +158,9 @@ func TestOnlyOnePlaceCreatesRevisions(t *testing.T) {
 	)
 	found := []string{}
 
-	err := filepath.WalkDir("../../..", func(path string, entry os.DirEntry, err error) error {
+	inspect := func(path string, entry os.DirEntry, err error) error {
 		if err != nil {
 			return err
-		}
-
-		if entry.IsDir() && (entry.Name() == "node_modules" || entry.Name() == ".git") {
-			return filepath.SkipDir
 		}
 
 		if entry.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
@@ -178,10 +174,13 @@ func TestOnlyOnePlaceCreatesRevisions(t *testing.T) {
 		}
 
 		return err
-	})
+	}
 
-	if err != nil {
-		t.Fatal(err)
+	// Only source directories. Others hold copies and files that builds remove while this runs.
+	for _, root := range []string{"../../../cmd", "../../../internal"} {
+		if err := filepath.WalkDir(root, inspect); err != nil {
+			t.Fatal(err)
+		}
 	}
 
 	const owner = "../../../internal/control/configuration/publish.go"

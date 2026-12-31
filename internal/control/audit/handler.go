@@ -1,122 +1,106 @@
 package audit
 
 import (
+	"context"
+	"encoding/json"
 	"fmt"
+	"log/slog"
 	"net/http"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/vontask/runtime/internal/control/access"
+	"github.com/vontask/runtime/internal/control/database"
+	"github.com/vontask/runtime/internal/control/fault"
 	"github.com/vontask/runtime/internal/control/httpapi"
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
+	"github.com/vontask/runtime/internal/ledger"
 )
 
-// Handler serves the audit history.
+const (
+	verifyTimeout = 30 * time.Minute
+
+	writeTimeout = 2 * time.Minute
+)
+
+// Handler serves the audit history of workspaces and of the installation.
 type Handler struct {
 	pool *pgxpool.Pool
+
+	sealer *Sealer
+
+	journal *Journal
+
+	gate access.Gate
 }
 
-func NewHandler(pool *pgxpool.Pool) *Handler {
-	return &Handler{pool: pool}
+func NewHandler(pool *pgxpool.Pool, sealer *Sealer, journal *Journal, gate access.Gate) *Handler {
+	return &Handler{pool: pool, sealer: sealer, journal: journal, gate: gate}
 }
 
-func (handler *Handler) ListAudits(
-	w http.ResponseWriter,
-	r *http.Request,
-	workspace generated.WorkspaceID,
-	params generated.ListAuditsParams,
-) {
-	// The current lineage follows a scope that has moved. The recorded one serves a scope that no longer exists.
+// admit allows an action on a whole chain. Records of the installation belong to its administrators alone.
+func admit(ctx context.Context, source database.Source, chain uuid.UUID, permission access.Permission) error {
+	if chain != installation {
+		return access.Require(ctx, source, access.Request{Workspace: chain, Permission: permission})
+	}
+
+	if !access.Current(ctx).Administrator {
+		return fault.Forbidden("Only an installation administrator can use the installation's audit log.")
+	}
+
+	return nil
+}
+
+func (handler *Handler) list(
+	ctx context.Context,
+	chain uuid.UUID,
+	filter filter,
+	cursor *string,
+	bound *int,
+) ([]generated.Audit, *string, error) {
 	statement := `
 		SELECT a.id, a.at, a.actor_kind, a.actor_id, a.actor_name, a.owner_id, a.owner_name, a.reporter_id, a.action,
-			a.outcome, a.code, a.occurrences, a.repeats_id, a.resource_kind, a.resource_id, a.scope_id,
-			a.environment_id, a.revision, a.release_id, a.operation_id, a.policies, a.request_id, a.details
+			a.outcome, a.code, a.occurrences, a.repeats_id, a.resource_kind, a.resource_id,
+			coalesce(a.scope_id, '00000000-0000-0000-0000-000000000000'), a.environment_id, a.revision, a.release_id,
+			a.operation_id, a.policies, a.request_id, a.details
 		FROM audits a LEFT JOIN scopes s ON s.id = a.scope_id
-		WHERE a.workspace_id = $1 AND ($2::uuid IS NULL OR a.id < $2)
-			AND ($3::uuid IS NULL OR a.actor_id = $3 OR a.owner_id = $3)
-			AND ($4::text IS NULL OR a.actor_kind = $4)
-			AND ($5::uuid IS NULL OR a.resource_id = $5)
-			AND ($6::text IS NULL OR a.action = $6)
-			AND ($7::text IS NULL OR a.outcome = $7)
-			AND ($8::uuid IS NULL OR $8 = ANY (coalesce(s.lineage, a.lineage)))
-			AND ($9::uuid IS NULL OR a.environment_id = $9
-				OR (a.resource_kind = 'environment' AND a.resource_id = $9))
-			AND ($10::text IS NULL OR a.request_id = $10)
-			AND ($11::timestamptz IS NULL OR a.at >= $11)
-			AND ($12::timestamptz IS NULL OR a.at < $12)
-			AND EXISTS (
-				SELECT 1 FROM grants g
-				WHERE g.workspace_id = $1 AND g.subject_id = $13 AND g.role = ANY ($14)
-					AND g.scope_id = ANY (coalesce(s.lineage, a.lineage))
-					AND (g.environment_id IS NULL OR g.environment_id = a.environment_id)
-			)
-		ORDER BY a.id DESC LIMIT $15`
+		WHERE ` + owned(chain) + " AND " + matching
 
-	ctx := r.Context()
-
-	if err := access.Anywhere(ctx, handler.pool, workspace, access.AuditRead); err != nil {
-		httpapi.Fail(w, r, err)
-
-		return
+	if chain == installation {
+		statement += unrestricted
+	} else {
+		statement += permitted
 	}
 
-	before, err := httpapi.Position[uuid.UUID](params.Cursor)
+	before, err := httpapi.Position[uuid.UUID](cursor)
 
 	if err != nil {
-		httpapi.Fail(w, r, err)
-
-		return
+		return nil, nil, err
 	}
 
-	limit := httpapi.Limit(params.Limit)
+	limit := httpapi.Limit(bound)
+	arguments := append(filter.arguments(ctx, chain), before, limit+1)
 
-	rows, err := handler.pool.Query(
-		ctx,
-		statement,
-		workspace,
-		before,
-		params.PrincipalID,
-		params.ActorKind,
-		params.ResourceID,
-		params.Action,
-		params.Outcome,
-		params.ScopeID,
-		params.EnvironmentID,
-		params.RequestID,
-		params.From,
-		params.To,
-		access.Current(ctx).ID,
-		access.Roles(access.AuditRead),
-		limit+1,
-	)
+	statement += " AND ($14::uuid IS NULL OR a.id < $14) ORDER BY a.id DESC LIMIT $15"
+
+	rows, err := handler.pool.Query(ctx, statement, arguments...)
 
 	if err != nil {
-		httpapi.Fail(w, r, fmt.Errorf("list audit records: %w", err))
-
-		return
+		return nil, nil, fmt.Errorf("list audit records: %w", err)
 	}
 
 	records, err := pgx.CollectRows(rows, scan)
 
 	if err != nil {
-		httpapi.Fail(w, r, fmt.Errorf("list audit records: %w", err))
-
-		return
+		return nil, nil, fmt.Errorf("list audit records: %w", err)
 	}
 
-	items, next, err := httpapi.Paginate(records, limit, func(record generated.Audit) uuid.UUID {
+	return httpapi.Paginate(records, limit, func(record generated.Audit) uuid.UUID {
 		return record.ID
 	})
-
-	if err != nil {
-		httpapi.Fail(w, r, err)
-
-		return
-	}
-
-	httpapi.Respond(w, r, http.StatusOK, generated.AuditPage{Items: items, NextCursor: next})
 }
 
 func scan(row pgx.CollectableRow) (generated.Audit, error) {
@@ -157,4 +141,286 @@ func scan(row pgx.CollectableRow) (generated.Audit, error) {
 	}
 
 	return record, err
+}
+
+func (handler *Handler) verify(
+	w http.ResponseWriter,
+	r *http.Request,
+	chain uuid.UUID,
+	sequence *int64,
+	digest *string,
+) {
+	ctx := r.Context()
+
+	if err := admit(ctx, handler.pool, chain, access.AuditRead); err != nil {
+		httpapi.Fail(w, r, err)
+
+		return
+	}
+
+	known, err := parseKnown(sequence, digest)
+
+	if err != nil {
+		httpapi.Fail(w, r, err)
+
+		return
+	}
+
+	select {
+	case handler.sealer.slots <- struct{}{}:
+	default:
+		httpapi.Fail(w, r, fault.New(
+			http.StatusTooManyRequests, "verification_busy", "Other verifications are running. Try again later.",
+		))
+
+		return
+	}
+
+	defer func() {
+		<-handler.sealer.slots
+	}()
+
+	limited, cancel := context.WithTimeout(ctx, verifyTimeout)
+
+	defer cancel()
+
+	started := false
+
+	// A long chain takes minutes, so the response starts at once. JSON allows spaces before the value.
+	result, err := handler.sealer.Verify(limited, chain, known, func() error {
+		if !started {
+			w.Header().Set("Content-Type", "application/json")
+			w.Header().Set("Cache-Control", "no-store")
+			w.WriteHeader(http.StatusOK)
+
+			started = true
+		}
+
+		return deliver(w, []byte(" "))
+	})
+
+	if err != nil {
+		if started {
+			abort(ctx, "An audit verification stopped before it finished.", chain, err)
+		}
+
+		httpapi.Fail(w, r, err)
+
+		return
+	}
+
+	content, err := json.Marshal(generated.AuditVerification{
+		Valid:      result.Problem == nil,
+		Checked:    result.Checked,
+		Pending:    result.Pending,
+		Problem:    present(result.Problem),
+		Checkpoint: convert(result.Head),
+		Pruned:     convert(result.Pruned),
+	})
+
+	if err != nil {
+		abort(ctx, "An audit verification could not be encoded.", chain, err)
+	}
+
+	// The client has gone if this fails, and the status is already sent.
+	_ = deliver(w, content)
+}
+
+func parseKnown(sequence *int64, digest *string) (*ledger.Link, error) {
+	if sequence == nil && digest == nil {
+		return nil, nil
+	}
+
+	if sequence == nil || digest == nil {
+		return nil, fault.Invalid("A checkpoint needs both its sequence and its hash.")
+	}
+
+	known := &ledger.Link{Sequence: *sequence}
+
+	if err := known.Hash.UnmarshalText([]byte(*digest)); err != nil {
+		return nil, fault.Invalid("The hash is not valid.")
+	}
+
+	return known, nil
+}
+
+func (handler *Handler) checkpoint(w http.ResponseWriter, r *http.Request, chain uuid.UUID) {
+	ctx := r.Context()
+
+	if err := admit(ctx, handler.pool, chain, access.AuditRead); err != nil {
+		httpapi.Fail(w, r, err)
+
+		return
+	}
+
+	current, _, err := readState(ctx, handler.pool, chain, "")
+
+	if err != nil {
+		httpapi.Fail(w, r, err)
+
+		return
+	}
+
+	if current.head.Sequence == 0 {
+		httpapi.Fail(w, r, fault.Missing("checkpoint"))
+
+		return
+	}
+
+	httpapi.Respond(w, r, http.StatusOK, convert(&current.head))
+}
+
+func (handler *Handler) retention(w http.ResponseWriter, r *http.Request, chain uuid.UUID) {
+	ctx := r.Context()
+
+	if err := admit(ctx, handler.pool, chain, access.AuditRead); err != nil {
+		httpapi.Fail(w, r, err)
+
+		return
+	}
+
+	setting, err := readRetention(ctx, handler.pool, chain)
+
+	if err != nil {
+		httpapi.Fail(w, r, err)
+
+		return
+	}
+
+	httpapi.Respond(w, r, http.StatusOK, setting)
+}
+
+func (handler *Handler) replace(w http.ResponseWriter, r *http.Request, chain uuid.UUID) {
+	ctx := r.Context()
+
+	var body generated.AuditRetentionPut
+	var setting generated.AuditRetention
+
+	if err := httpapi.Decode(r, &body); err != nil {
+		httpapi.Fail(w, r, err)
+
+		return
+	}
+
+	err := database.Transact(ctx, handler.pool, func(tx pgx.Tx) (err error) {
+		if err := handler.ChangeRetention(ctx, tx, chain, body.Days); err != nil {
+			return err
+		}
+
+		setting, err = readRetention(ctx, tx, chain)
+
+		return err
+	})
+
+	if err != nil {
+		httpapi.Fail(w, r, err)
+
+		return
+	}
+
+	httpapi.Respond(w, r, http.StatusOK, setting)
+}
+
+// ChangeRetention changes how long a chain's records are kept, as the context's principal.
+func (handler *Handler) ChangeRetention(ctx context.Context, tx pgx.Tx, chain uuid.UUID, days *int) error {
+	if err := admit(ctx, tx, chain, access.PolicyManage); err != nil {
+		return err
+	}
+
+	return handler.sealer.retain(ctx, tx, chain, days, func(details map[string]any) error {
+		// Policies belong to workspaces, so none can govern the installation.
+		if chain == installation {
+			return nil
+		}
+
+		return handler.gate.AdmitChange(ctx, tx, access.Change{
+			Workspace: chain,
+			Action:    "retention.update",
+			Places:    []access.Place{{}},
+			Content:   details,
+		})
+	})
+}
+
+func readRetention(
+	ctx context.Context,
+	source database.Source,
+	chain uuid.UUID,
+) (generated.AuditRetention, error) {
+	var setting generated.AuditRetention
+
+	current, _, err := readState(ctx, source, chain, "")
+
+	if err != nil {
+		return setting, err
+	}
+
+	anchor, err := readAnchor(ctx, source, chain)
+
+	if err != nil {
+		return setting, err
+	}
+
+	if current.retention != nil {
+		days := int(current.retention.Sequence)
+
+		setting.Days = &days
+		setting.ChangedAt = &current.retention.At
+	}
+
+	if anchor.Sequence > 0 {
+		setting.Pruned = convert(&anchor)
+	}
+
+	return setting, nil
+}
+
+func convert(checkpoint *ledger.Checkpoint) *generated.AuditCheckpoint {
+	if checkpoint == nil {
+		return nil
+	}
+
+	return &generated.AuditCheckpoint{
+		Purpose:   checkpoint.Purpose,
+		Chain:     checkpoint.Chain,
+		Sequence:  checkpoint.Sequence,
+		Hash:      checkpoint.Hash.String(),
+		At:        checkpoint.At,
+		KeyID:     checkpoint.KeyID,
+		Signature: checkpoint.Signature,
+	}
+}
+
+func present(problem *ledger.Problem) *generated.AuditProblem {
+	if problem == nil {
+		return nil
+	}
+
+	return &generated.AuditProblem{Code: problem.Code, Sequence: problem.Sequence, Message: problem.Message}
+}
+
+// deliver sends part of a long response and gives a slow client a limited time to take it.
+func deliver(w http.ResponseWriter, content []byte) error {
+	controller := http.NewResponseController(w)
+
+	if err := controller.SetWriteDeadline(time.Now().Add(writeTimeout)); err != nil {
+		return fmt.Errorf("extend response: %w", err)
+	}
+
+	if _, err := w.Write(content); err != nil {
+		return fmt.Errorf("write response: %w", err)
+	}
+
+	return controller.Flush()
+}
+
+// abort closes the connection because the success status is already sent. It does not return.
+func abort(ctx context.Context, message string, chain uuid.UUID, err error) {
+	if ctx.Err() == nil {
+		slog.ErrorContext(
+			ctx, message, "chain", title(chain), "error", err, "requestId", httpapi.Correlation(ctx),
+		)
+	}
+
+	panic(http.ErrAbortHandler)
 }

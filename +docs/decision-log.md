@@ -43,7 +43,8 @@ keeps publication transactional. Larger content belongs in asset storage.
 publication. Binding only to the draft would miss an ancestor change that alters what reviewers saw.
 
 **Audit sealing after commit.** Extending a hash chain inside each change would serialise a workspace's operations
-and invite deadlocks. The cost is a short unsealed interval.
+and invite deadlocks. The cost is a short unsealed interval. Writers queue their records instead of the sealer following
+transaction IDs, because one long transaction would hold back every chain and a restored database restarts those IDs.
 
 **Governance is opt-in and never restricted by edition.** An installation without policies behaves as if the feature did
 not exist.

@@ -133,6 +133,39 @@ func (e CapacityReasonCode) Valid() bool {
 	}
 }
 
+// Defines values for DecisionAction.
+const (
+	DecisionApproved   DecisionAction = "approved"
+	DecisionCancelled  DecisionAction = "cancelled"
+	DecisionCommented  DecisionAction = "commented"
+	DecisionOverridden DecisionAction = "overridden"
+	DecisionPublished  DecisionAction = "published"
+	DecisionRejected   DecisionAction = "rejected"
+	DecisionSubmitted  DecisionAction = "submitted"
+)
+
+// Valid indicates whether the value is a known member of the DecisionAction enum.
+func (e DecisionAction) Valid() bool {
+	switch e {
+	case DecisionApproved:
+		return true
+	case DecisionCancelled:
+		return true
+	case DecisionCommented:
+		return true
+	case DecisionOverridden:
+		return true
+	case DecisionPublished:
+		return true
+	case DecisionRejected:
+		return true
+	case DecisionSubmitted:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DeploymentState.
 const (
 	DeploymentStateAwaitingApproval DeploymentState = "awaiting_approval"
@@ -216,6 +249,7 @@ const (
 	Discarded DraftState = "discarded"
 	Open      DraftState = "open"
 	Published DraftState = "published"
+	Submitted DraftState = "submitted"
 )
 
 // Valid indicates whether the value is a known member of the DraftState enum.
@@ -226,6 +260,8 @@ func (e DraftState) Valid() bool {
 	case Open:
 		return true
 	case Published:
+		return true
+	case Submitted:
 		return true
 	default:
 		return false
@@ -481,6 +517,126 @@ func (e Permission) Valid() bool {
 	}
 }
 
+// Defines values for PolicyKind.
+const (
+	PolicyAdministration PolicyKind = "administration"
+	PolicyDeployment     PolicyKind = "deployment"
+	PolicyPublication    PolicyKind = "publication"
+)
+
+// Valid indicates whether the value is a known member of the PolicyKind enum.
+func (e PolicyKind) Valid() bool {
+	switch e {
+	case PolicyAdministration:
+		return true
+	case PolicyDeployment:
+		return true
+	case PolicyPublication:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PolicyReason.
+const (
+	ReasonMandatory    PolicyReason = "mandatory"
+	ReasonMostSpecific PolicyReason = "most_specific"
+	ReasonReplaced     PolicyReason = "replaced"
+)
+
+// Valid indicates whether the value is a known member of the PolicyReason enum.
+func (e PolicyReason) Valid() bool {
+	switch e {
+	case ReasonMandatory:
+		return true
+	case ReasonMostSpecific:
+		return true
+	case ReasonReplaced:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProposalAction.
+const (
+	ActionGrantCreate     ProposalAction = "grant.create"
+	ActionGrantDelete     ProposalAction = "grant.delete"
+	ActionMemberDelete    ProposalAction = "member.delete"
+	ActionPolicyCreate    ProposalAction = "policy.create"
+	ActionPolicyDelete    ProposalAction = "policy.delete"
+	ActionPolicyUpdate    ProposalAction = "policy.update"
+	ActionRetentionUpdate ProposalAction = "retention.update"
+	ActionScopeMove       ProposalAction = "scope.move"
+)
+
+// Valid indicates whether the value is a known member of the ProposalAction enum.
+func (e ProposalAction) Valid() bool {
+	switch e {
+	case ActionGrantCreate:
+		return true
+	case ActionGrantDelete:
+		return true
+	case ActionMemberDelete:
+		return true
+	case ActionPolicyCreate:
+		return true
+	case ActionPolicyDelete:
+		return true
+	case ActionPolicyUpdate:
+		return true
+	case ActionRetentionUpdate:
+		return true
+	case ActionScopeMove:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProposalKind.
+const (
+	ProposalAdministration ProposalKind = "administration"
+	ProposalPublication    ProposalKind = "publication"
+)
+
+// Valid indicates whether the value is a known member of the ProposalKind enum.
+func (e ProposalKind) Valid() bool {
+	switch e {
+	case ProposalAdministration:
+		return true
+	case ProposalPublication:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProposalState.
+const (
+	ProposalCancelled ProposalState = "cancelled"
+	ProposalOpen      ProposalState = "open"
+	ProposalPublished ProposalState = "published"
+	ProposalRejected  ProposalState = "rejected"
+)
+
+// Valid indicates whether the value is a known member of the ProposalState enum.
+func (e ProposalState) Valid() bool {
+	switch e {
+	case ProposalCancelled:
+		return true
+	case ProposalOpen:
+		return true
+	case ProposalPublished:
+		return true
+	case ProposalRejected:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ReadinessKind.
 const (
 	ReadinessKindHTTP    ReadinessKind = "http"
@@ -638,6 +794,27 @@ type AgentUpdate struct {
 	Name     *DisplayName `json:"name,omitempty"`
 }
 
+// ApprovalCreate defines model for ApprovalCreate.
+type ApprovalCreate struct {
+	Comment *string `json:"comment,omitempty"`
+	Content string  `json:"content"`
+	Impact  string  `json:"impact"`
+}
+
+// ApprovalReadiness Calculated for the caller when it is read. It is never stored.
+type ApprovalReadiness struct {
+	// Blockers Problems that approval cannot resolve.
+	Blockers []Blocker `json:"blockers"`
+
+	// Content Identifies what would be published. Send it back to approve.
+	Content *string `json:"content,omitempty"`
+
+	// Impact Identifies the outcome of publishing now. Send it back to approve.
+	Impact       *string       `json:"impact,omitempty"`
+	Ready        bool          `json:"ready"`
+	Requirements []Requirement `json:"requirements"`
+}
+
 // Audit Names are the ones recorded at the time. Records outlive the resources they describe.
 type Audit struct {
 	// Action Example: grant.created
@@ -679,6 +856,55 @@ type Audit struct {
 	ScopeID      openapi_types.UUID `json:"scopeId"`
 }
 
+// AuditCheckpoint A signed statement that the chain had this hash at this sequence.
+type AuditCheckpoint struct {
+	At time.Time `json:"at"`
+
+	// Chain The workspace ID, or `installation`.
+	Chain string    `json:"chain"`
+	Hash  AuditHash `json:"hash"`
+	KeyID string    `json:"keyId"`
+
+	// Purpose `head` for the newest sealed record, or `prune` for the last one pruned.
+	//
+	// Example: head
+	Purpose  string `json:"purpose"`
+	Sequence int64  `json:"sequence"`
+
+	// Signature An Ed25519 signature encoded as base64.
+	Signature []byte `json:"signature"`
+}
+
+// AuditHash defines model for AuditHash.
+type AuditHash = string
+
+// AuditHealth defines model for AuditHealth.
+type AuditHealth struct {
+	// BrokenChains Chains whose latest check found a problem.
+	BrokenChains int64 `json:"brokenChains"`
+	Healthy      bool  `json:"healthy"`
+
+	// LostRefusals Refusals this server process could not record since it started.
+	LostRefusals   int64 `json:"lostRefusals"`
+	PendingRecords int64 `json:"pendingRecords"`
+
+	// SealingLagSeconds Age of the oldest record that is not sealed.
+	SealingLagSeconds int64 `json:"sealingLagSeconds"`
+
+	// VerificationFailures Problems this server process found since it started.
+	VerificationFailures int64 `json:"verificationFailures"`
+}
+
+// AuditKey defines model for AuditKey.
+type AuditKey struct {
+	// Algorithm Example: Ed25519
+	Algorithm string `json:"algorithm"`
+	KeyID     string `json:"keyId"`
+
+	// PublicKey The 32-byte key encoded as base64.
+	PublicKey []byte `json:"publicKey"`
+}
+
 // AuditOutcome defines model for AuditOutcome.
 type AuditOutcome string
 
@@ -686,6 +912,58 @@ type AuditOutcome string
 type AuditPage struct {
 	Items      []Audit `json:"items"`
 	NextCursor *string `json:"nextCursor,omitempty"`
+}
+
+// AuditProblem defines model for AuditProblem.
+type AuditProblem struct {
+	// Code Stable identifier. New codes may be added.
+	//
+	// Example: record_altered
+	Code    string `json:"code"`
+	Message string `json:"message"`
+
+	// Sequence Where the chain stops matching. Zero when no sequence applies.
+	Sequence int64 `json:"sequence"`
+}
+
+// AuditRetention defines model for AuditRetention.
+type AuditRetention struct {
+	ChangedAt *time.Time `json:"changedAt,omitempty"`
+
+	// Days Absent when every record is kept.
+	Days *int `json:"days,omitempty"`
+
+	// Pruned A signed statement that the chain had this hash at this sequence.
+	Pruned *AuditCheckpoint `json:"pruned,omitempty"`
+}
+
+// AuditRetentionPut defines model for AuditRetentionPut.
+type AuditRetentionPut struct {
+	// Days Omit to keep every record.
+	Days *int `json:"days,omitempty"`
+}
+
+// AuditVerification defines model for AuditVerification.
+type AuditVerification struct {
+	// Checked Records whose hash was recalculated.
+	Checked int64 `json:"checked"`
+
+	// Checkpoint A signed statement that the chain had this hash at this sequence.
+	Checkpoint *AuditCheckpoint `json:"checkpoint,omitempty"`
+
+	// Pending Records that are not sealed yet and so not protected.
+	Pending int64         `json:"pending"`
+	Problem *AuditProblem `json:"problem,omitempty"`
+
+	// Pruned A signed statement that the chain had this hash at this sequence.
+	Pruned *AuditCheckpoint `json:"pruned,omitempty"`
+	Valid  bool             `json:"valid"`
+}
+
+// Blocker defines model for Blocker.
+type Blocker struct {
+	Code    string `json:"code"`
+	Message string `json:"message"`
 }
 
 // Build defines model for Build.
@@ -792,12 +1070,45 @@ type ChangePut struct {
 	Workload *WorkloadDocument `json:"workload,omitempty"`
 }
 
+// CommentCreate defines model for CommentCreate.
+type CommentCreate struct {
+	Comment string `json:"comment"`
+}
+
 // Conflict An entry published after the draft's base revision.
 type Conflict struct {
 	ChangeID openapi_types.UUID `json:"changeId"`
 	EntryID  openapi_types.UUID `json:"entryId"`
 	Path     string             `json:"path"`
 	Revision int64              `json:"revision"`
+}
+
+// Decision defines model for Decision.
+type Decision struct {
+	Action DecisionAction `json:"action"`
+
+	// Actor Who performed an action. The name is the one recorded at the time.
+	Actor   Actor              `json:"actor"`
+	At      time.Time          `json:"at"`
+	Comment *string            `json:"comment,omitempty"`
+	Content *string            `json:"content,omitempty"`
+	ID      openapi_types.UUID `json:"id"`
+	Impact  *string            `json:"impact,omitempty"`
+
+	// PersonID The user responsible, also when a token acted.
+	PersonID openapi_types.UUID `json:"personId"`
+
+	// Requirements The policy versions that were met or overridden.
+	Requirements []RequirementReference `json:"requirements"`
+}
+
+// DecisionAction defines model for DecisionAction.
+type DecisionAction string
+
+// DecisionPage defines model for DecisionPage.
+type DecisionPage struct {
+	Items      []Decision `json:"items"`
+	NextCursor *string    `json:"nextCursor,omitempty"`
 }
 
 // Deployment defines model for Deployment.
@@ -823,6 +1134,18 @@ type Deployment struct {
 
 	// Steps Progress on each instance. Present only when reading one deployment.
 	Steps *[]DeploymentStep `json:"steps,omitempty"`
+}
+
+// DeploymentApproval defines model for DeploymentApproval.
+type DeploymentApproval struct {
+	Decisions    []Decision         `json:"decisions"`
+	DeploymentID openapi_types.UUID `json:"deploymentId"`
+
+	// Readiness Calculated for the caller when it is read. It is never stored.
+	Readiness ApprovalReadiness `json:"readiness"`
+
+	// State `awaiting_approval` has started nothing and holds back no other deployment. Starting it needs an approval.
+	State DeploymentState `json:"state"`
 }
 
 // DeploymentCreate defines model for DeploymentCreate.
@@ -911,7 +1234,9 @@ type Draft struct {
 	ID           openapi_types.UUID `json:"id"`
 
 	// Revision The revision this draft was published as.
-	Revision  *int64     `json:"revision,omitempty"`
+	Revision *int64 `json:"revision,omitempty"`
+
+	// State A `submitted` draft belongs to a proposal and cannot be edited.
 	State     DraftState `json:"state"`
 	Title     string     `json:"title"`
 	UpdatedAt time.Time  `json:"updatedAt"`
@@ -934,7 +1259,7 @@ type DraftPublish struct {
 	Message *string `json:"message,omitempty"`
 }
 
-// DraftState defines model for DraftState.
+// DraftState A `submitted` draft belongs to a proposal and cannot be edited.
 type DraftState string
 
 // Effective defines model for Effective.
@@ -964,6 +1289,11 @@ type EffectiveFile struct {
 	Provenance []Provenance `json:"provenance"`
 	Size       int64        `json:"size"`
 	Template   bool         `json:"template"`
+}
+
+// EffectivePolicy Every policy that applies must be met. No approval is needed when none applies.
+type EffectivePolicy struct {
+	Sources []PolicySource `json:"sources"`
 }
 
 // EffectiveVariable defines model for EffectiveVariable.
@@ -1154,6 +1484,45 @@ type GrantPage struct {
 	NextCursor *string `json:"nextCursor,omitempty"`
 }
 
+// InstallationAudit A record that belongs to no workspace.
+type InstallationAudit struct {
+	// Action Example: grant.created
+	Action string `json:"action"`
+
+	// Actor Who performed an action. The name is the one recorded at the time.
+	Actor Actor     `json:"actor"`
+	At    time.Time `json:"at"`
+
+	// Code The stable error code of a denied or failed action.
+	Code    *string            `json:"code,omitempty"`
+	Details *map[string]any    `json:"details,omitempty"`
+	ID      openapi_types.UUID `json:"id"`
+
+	// Occurrences How many identical attempts this record stands for.
+	Occurrences int          `json:"occurrences"`
+	Outcome     AuditOutcome `json:"outcome"`
+
+	// Owner Who performed an action. The name is the one recorded at the time.
+	Owner *Actor `json:"owner,omitempty"`
+
+	// RepeatsID The first record of the attempts that this record counts. The first is not included in the count.
+	RepeatsID *openapi_types.UUID `json:"repeatsId,omitempty"`
+
+	// ReporterID The agent that found a change with an unknown actor.
+	ReporterID *openapi_types.UUID `json:"reporterId,omitempty"`
+	RequestID  *string             `json:"requestId,omitempty"`
+	ResourceID *openapi_types.UUID `json:"resourceId,omitempty"`
+
+	// ResourceKind Example: grant
+	ResourceKind string `json:"resourceKind"`
+}
+
+// InstallationAuditPage defines model for InstallationAuditPage.
+type InstallationAuditPage struct {
+	Items      []InstallationAudit `json:"items"`
+	NextCursor *string             `json:"nextCursor,omitempty"`
+}
+
 // Instance defines model for Instance.
 type Instance struct {
 	AgentID       *openapi_types.UUID `json:"agentId,omitempty"`
@@ -1334,6 +1703,12 @@ type OperationPage struct {
 // OperationState defines model for OperationState.
 type OperationState string
 
+// OverrideCreate defines model for OverrideCreate.
+type OverrideCreate struct {
+	Reason       string                 `json:"reason"`
+	Requirements []RequirementReference `json:"requirements"`
+}
+
 // PasswordChange defines model for PasswordChange.
 type PasswordChange struct {
 	CurrentPassword string      `json:"currentPassword"`
@@ -1351,6 +1726,102 @@ type PatchOperation = json.RawMessage
 
 // Permission defines model for Permission.
 type Permission string
+
+// Policy defines model for Policy.
+type Policy struct {
+	// Author Who performed an action. The name is the one recorded at the time.
+	Author        Actor               `json:"author"`
+	CreatedAt     time.Time           `json:"createdAt"`
+	EnvironmentID *openapi_types.UUID `json:"environmentId,omitempty"`
+	ID            openapi_types.UUID  `json:"id"`
+
+	// Kind `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, scope moves, and audit settings.
+	Kind      PolicyKind         `json:"kind"`
+	Path      *string            `json:"path,omitempty"`
+	ScopeID   openapi_types.UUID `json:"scopeId"`
+	Settings  PolicySettings     `json:"settings"`
+	UpdatedAt time.Time          `json:"updatedAt"`
+	Version   int                `json:"version"`
+}
+
+// PolicyCreate defines model for PolicyCreate.
+type PolicyCreate struct {
+	// EnvironmentID Omit to cover every environment.
+	EnvironmentID *openapi_types.UUID `json:"environmentId,omitempty"`
+
+	// Kind `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, scope moves, and audit settings.
+	Kind PolicyKind `json:"kind"`
+
+	// Path Limits a publication policy to matching file paths, variable names, or `workload`. `*` matches within one segment and `**` matches any number of segments.
+	Path     *string            `json:"path,omitempty"`
+	ScopeID  openapi_types.UUID `json:"scopeId"`
+	Settings PolicySettings     `json:"settings"`
+}
+
+// PolicyKind `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, scope moves, and audit settings.
+type PolicyKind string
+
+// PolicyPage defines model for PolicyPage.
+type PolicyPage struct {
+	Items      []Policy `json:"items"`
+	NextCursor *string  `json:"nextCursor,omitempty"`
+}
+
+// PolicyReason A `most_specific` or `mandatory` policy applies. A `replaced` one gives way to a more specific policy.
+type PolicyReason string
+
+// PolicySettings defines model for PolicySettings.
+type PolicySettings struct {
+	// Approvals How many different people must approve.
+	Approvals int `json:"approvals"`
+
+	// Mandatory Keep these requirements for every more specific place as well.
+	Mandatory bool `json:"mandatory"`
+
+	// Reviewers Count only approvals from these members. Omit it to count every reviewer.
+	Reviewers *[]openapi_types.UUID `json:"reviewers,omitempty"`
+
+	// SeparateAuthors Ignore approvals from anyone who wrote or submitted the change.
+	SeparateAuthors bool `json:"separateAuthors"`
+
+	// SeparatePublisher Stop anyone who approved the change from carrying it out.
+	SeparatePublisher bool `json:"separatePublisher"`
+}
+
+// PolicySource defines model for PolicySource.
+type PolicySource struct {
+	Applies bool   `json:"applies"`
+	Policy  Policy `json:"policy"`
+
+	// Reason A `most_specific` or `mandatory` policy applies. A `replaced` one gives way to a more specific policy.
+	Reason PolicyReason `json:"reason"`
+}
+
+// PolicyUpdate defines model for PolicyUpdate.
+type PolicyUpdate struct {
+	Settings PolicySettings `json:"settings"`
+
+	// Version The version being replaced.
+	Version int `json:"version"`
+}
+
+// PolicyVersion defines model for PolicyVersion.
+type PolicyVersion struct {
+	// Author Who performed an action. The name is the one recorded at the time.
+	Author    Actor     `json:"author"`
+	CreatedAt time.Time `json:"createdAt"`
+
+	// Deleted The policy ended with this version.
+	Deleted  bool           `json:"deleted"`
+	Settings PolicySettings `json:"settings"`
+	Version  int            `json:"version"`
+}
+
+// PolicyVersionPage defines model for PolicyVersionPage.
+type PolicyVersionPage struct {
+	Items      []PolicyVersion `json:"items"`
+	NextCursor *string         `json:"nextCursor,omitempty"`
+}
 
 // Port defines model for Port.
 type Port struct {
@@ -1411,6 +1882,70 @@ type PrincipalGrant struct {
 	ScopeID openapi_types.UUID `json:"scopeId"`
 }
 
+// Proposal A listing leaves out the readiness.
+type Proposal struct {
+	// Change One administrative request, with the properties its own endpoint takes.
+	Change    *ProposalChange     `json:"change,omitempty"`
+	ClosedAt  *time.Time          `json:"closedAt,omitempty"`
+	CreatedAt time.Time           `json:"createdAt"`
+	DraftID   *openapi_types.UUID `json:"draftId,omitempty"`
+	ID        openapi_types.UUID  `json:"id"`
+	Kind      ProposalKind        `json:"kind"`
+
+	// Readiness Calculated for the caller when it is read. It is never stored.
+	Readiness *ApprovalReadiness `json:"readiness,omitempty"`
+	Reason    string             `json:"reason"`
+
+	// Revision The revision its draft was published as.
+	Revision *int64        `json:"revision,omitempty"`
+	State    ProposalState `json:"state"`
+
+	// Submitter Who performed an action. The name is the one recorded at the time.
+	Submitter Actor    `json:"submitter"`
+	Tickets   []string `json:"tickets"`
+}
+
+// ProposalAction defines model for ProposalAction.
+type ProposalAction string
+
+// ProposalChange One administrative request, with the properties its own endpoint takes.
+type ProposalChange struct {
+	Action ProposalAction `json:"action"`
+	Grant  *GrantCreate   `json:"grant,omitempty"`
+
+	// ParentID The new parent of a moved scope.
+	ParentID *openapi_types.UUID `json:"parentId,omitempty"`
+	Policy   *PolicyCreate       `json:"policy,omitempty"`
+
+	// ResourceID The policy, grant, user, or scope to change.
+	ResourceID *openapi_types.UUID `json:"resourceId,omitempty"`
+	Retention  *AuditRetentionPut  `json:"retention,omitempty"`
+	Update     *PolicyUpdate       `json:"update,omitempty"`
+}
+
+// ProposalCreate Takes either a draft or a change.
+type ProposalCreate struct {
+	// Change One administrative request, with the properties its own endpoint takes.
+	Change  *ProposalChange     `json:"change,omitempty"`
+	DraftID *openapi_types.UUID `json:"draftId,omitempty"`
+	Reason  string              `json:"reason"`
+
+	// Tickets References to an external tracker.
+	Tickets *[]string `json:"tickets,omitempty"`
+}
+
+// ProposalKind defines model for ProposalKind.
+type ProposalKind string
+
+// ProposalPage defines model for ProposalPage.
+type ProposalPage struct {
+	Items      []Proposal `json:"items"`
+	NextCursor *string    `json:"nextCursor,omitempty"`
+}
+
+// ProposalState defines model for ProposalState.
+type ProposalState string
+
 // Provenance defines model for Provenance.
 type Provenance struct {
 	// ChangeID Present when the draft supplied this layer.
@@ -1466,6 +2001,37 @@ type ReleaseCreate struct {
 type ReleasePage struct {
 	Items      []Release `json:"items"`
 	NextCursor *string   `json:"nextCursor,omitempty"`
+}
+
+// Requirement What one policy version asks of this change when the caller carries it out.
+type Requirement struct {
+	// Approvals How many people must approve.
+	Approvals     int                 `json:"approvals"`
+	EnvironmentID *openapi_types.UUID `json:"environmentId,omitempty"`
+
+	// Kind `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, scope moves, and audit settings.
+	Kind      PolicyKind `json:"kind"`
+	Mandatory bool       `json:"mandatory"`
+	Met       bool       `json:"met"`
+
+	// Overridden An emergency override stands in for the missing approvals.
+	Overridden *bool              `json:"overridden,omitempty"`
+	Path       *string            `json:"path,omitempty"`
+	PolicyID   openapi_types.UUID `json:"policyId"`
+
+	// Received How many approvals count now.
+	Received          int                   `json:"received"`
+	Reviewers         *[]openapi_types.UUID `json:"reviewers,omitempty"`
+	ScopeID           openapi_types.UUID    `json:"scopeId"`
+	SeparateAuthors   bool                  `json:"separateAuthors"`
+	SeparatePublisher bool                  `json:"separatePublisher"`
+	Version           int                   `json:"version"`
+}
+
+// RequirementReference defines model for RequirementReference.
+type RequirementReference struct {
+	PolicyID openapi_types.UUID `json:"policyId"`
+	Version  int                `json:"version"`
 }
 
 // Resources defines model for Resources.
@@ -1802,8 +2368,38 @@ type AgentFilter = openapi_types.UUID
 // ApplicationFilter defines model for ApplicationFilter.
 type ApplicationFilter = openapi_types.UUID
 
+// AuditActionFilter defines model for AuditActionFilter.
+type AuditActionFilter = string
+
+// AuditActorFilter defines model for AuditActorFilter.
+type AuditActorFilter = ActorKind
+
+// AuditFromFilter defines model for AuditFromFilter.
+type AuditFromFilter = time.Time
+
+// AuditOutcomeFilter defines model for AuditOutcomeFilter.
+type AuditOutcomeFilter = AuditOutcome
+
+// AuditPrincipalFilter defines model for AuditPrincipalFilter.
+type AuditPrincipalFilter = openapi_types.UUID
+
+// AuditRequestFilter defines model for AuditRequestFilter.
+type AuditRequestFilter = string
+
+// AuditResourceFilter defines model for AuditResourceFilter.
+type AuditResourceFilter = openapi_types.UUID
+
+// AuditScopeFilter defines model for AuditScopeFilter.
+type AuditScopeFilter = openapi_types.UUID
+
+// AuditToFilter defines model for AuditToFilter.
+type AuditToFilter = time.Time
+
 // Cursor defines model for Cursor.
 type Cursor = string
+
+// DeploymentPath defines model for DeploymentPath.
+type DeploymentPath = openapi_types.UUID
 
 // DraftFilter defines model for DraftFilter.
 type DraftFilter = openapi_types.UUID
@@ -1826,6 +2422,12 @@ type IdempotencyKey = string
 // Limit defines model for Limit.
 type Limit = int
 
+// PolicyPath defines model for PolicyPath.
+type PolicyPath = openapi_types.UUID
+
+// ProposalPath defines model for ProposalPath.
+type ProposalPath = openapi_types.UUID
+
 // ReleaseID defines model for ReleaseId.
 type ReleaseID = openapi_types.UUID
 
@@ -1846,6 +2448,61 @@ type WorkspaceID = openapi_types.UUID
 
 // Error defines model for Error.
 type Error = ErrorBody
+
+// ListInstallationAuditsParams defines parameters for ListInstallationAudits.
+type ListInstallationAuditsParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// PrincipalID Return what this user or their tokens did.
+	PrincipalID *AuditPrincipalFilter `form:"principalId,omitempty" json:"principalId,omitempty"`
+	ResourceID  *AuditResourceFilter  `form:"resourceId,omitempty" json:"resourceId,omitempty"`
+	ActorKind   *AuditActorFilter     `form:"actorKind,omitempty" json:"actorKind,omitempty"`
+
+	// Action An exact action, such as `grant.created`.
+	Action    *AuditActionFilter  `form:"action,omitempty" json:"action,omitempty"`
+	Outcome   *AuditOutcomeFilter `form:"outcome,omitempty" json:"outcome,omitempty"`
+	RequestID *AuditRequestFilter `form:"requestId,omitempty" json:"requestId,omitempty"`
+
+	// From The earliest time to include.
+	From *AuditFromFilter `form:"from,omitempty" json:"from,omitempty"`
+
+	// To The first time to exclude.
+	To *AuditToFilter `form:"to,omitempty" json:"to,omitempty"`
+}
+
+// ExportInstallationAuditsParams defines parameters for ExportInstallationAudits.
+type ExportInstallationAuditsParams struct {
+	// After Start after this sequence. Fails with `sequence_pruned` when later records have already been pruned. Without it the export starts at the oldest record kept.
+	After *int64 `form:"after,omitempty" json:"after,omitempty"`
+
+	// PrincipalID Return what this user or their tokens did.
+	PrincipalID *AuditPrincipalFilter `form:"principalId,omitempty" json:"principalId,omitempty"`
+	ResourceID  *AuditResourceFilter  `form:"resourceId,omitempty" json:"resourceId,omitempty"`
+	ActorKind   *AuditActorFilter     `form:"actorKind,omitempty" json:"actorKind,omitempty"`
+
+	// Action An exact action, such as `grant.created`.
+	Action    *AuditActionFilter  `form:"action,omitempty" json:"action,omitempty"`
+	Outcome   *AuditOutcomeFilter `form:"outcome,omitempty" json:"outcome,omitempty"`
+	RequestID *AuditRequestFilter `form:"requestId,omitempty" json:"requestId,omitempty"`
+
+	// From The earliest time to include.
+	From *AuditFromFilter `form:"from,omitempty" json:"from,omitempty"`
+
+	// To The first time to exclude.
+	To *AuditToFilter `form:"to,omitempty" json:"to,omitempty"`
+}
+
+// VerifyInstallationAuditsParams defines parameters for VerifyInstallationAudits.
+type VerifyInstallationAuditsParams struct {
+	// Sequence The sequence of a checkpoint kept elsewhere. Requires `hash`.
+	Sequence *int64 `form:"sequence,omitempty" json:"sequence,omitempty"`
+
+	// Hash The hash of that checkpoint. Requires `sequence`.
+	Hash *AuditHash `form:"hash,omitempty" json:"hash,omitempty"`
+}
 
 // ListWorkspacesParams defines parameters for ListWorkspaces.
 type ListWorkspacesParams struct {
@@ -1894,25 +2551,62 @@ type ListAuditsParams struct {
 	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
 
 	// Cursor The `nextCursor` of the previous page.
-	Cursor      *Cursor             `form:"cursor,omitempty" json:"cursor,omitempty"`
-	PrincipalID *openapi_types.UUID `form:"principalId,omitempty" json:"principalId,omitempty"`
-	ResourceID  *openapi_types.UUID `form:"resourceId,omitempty" json:"resourceId,omitempty"`
-	ActorKind   *ActorKind          `form:"actorKind,omitempty" json:"actorKind,omitempty"`
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// PrincipalID Return what this user or their tokens did.
+	PrincipalID *AuditPrincipalFilter `form:"principalId,omitempty" json:"principalId,omitempty"`
+	ResourceID  *AuditResourceFilter  `form:"resourceId,omitempty" json:"resourceId,omitempty"`
+	ActorKind   *AuditActorFilter     `form:"actorKind,omitempty" json:"actorKind,omitempty"`
 
 	// Action An exact action, such as `grant.created`.
-	Action  *string       `form:"action,omitempty" json:"action,omitempty"`
-	Outcome *AuditOutcome `form:"outcome,omitempty" json:"outcome,omitempty"`
+	Action  *AuditActionFilter  `form:"action,omitempty" json:"action,omitempty"`
+	Outcome *AuditOutcomeFilter `form:"outcome,omitempty" json:"outcome,omitempty"`
 
 	// ScopeID Return records for this scope and everything beneath it.
-	ScopeID       *openapi_types.UUID `form:"scopeId,omitempty" json:"scopeId,omitempty"`
-	EnvironmentID *openapi_types.UUID `form:"environmentId,omitempty" json:"environmentId,omitempty"`
-	RequestID     *string             `form:"requestId,omitempty" json:"requestId,omitempty"`
+	ScopeID       *AuditScopeFilter   `form:"scopeId,omitempty" json:"scopeId,omitempty"`
+	EnvironmentID *EnvironmentFilter  `form:"environmentId,omitempty" json:"environmentId,omitempty"`
+	RequestID     *AuditRequestFilter `form:"requestId,omitempty" json:"requestId,omitempty"`
 
 	// From The earliest time to include.
-	From *time.Time `form:"from,omitempty" json:"from,omitempty"`
+	From *AuditFromFilter `form:"from,omitempty" json:"from,omitempty"`
 
 	// To The first time to exclude.
-	To *time.Time `form:"to,omitempty" json:"to,omitempty"`
+	To *AuditToFilter `form:"to,omitempty" json:"to,omitempty"`
+}
+
+// ExportAuditsParams defines parameters for ExportAudits.
+type ExportAuditsParams struct {
+	// After Start after this sequence. Fails with `sequence_pruned` when later records have already been pruned. Without it the export starts at the oldest record kept.
+	After *int64 `form:"after,omitempty" json:"after,omitempty"`
+
+	// PrincipalID Return what this user or their tokens did.
+	PrincipalID *AuditPrincipalFilter `form:"principalId,omitempty" json:"principalId,omitempty"`
+	ResourceID  *AuditResourceFilter  `form:"resourceId,omitempty" json:"resourceId,omitempty"`
+	ActorKind   *AuditActorFilter     `form:"actorKind,omitempty" json:"actorKind,omitempty"`
+
+	// Action An exact action, such as `grant.created`.
+	Action  *AuditActionFilter  `form:"action,omitempty" json:"action,omitempty"`
+	Outcome *AuditOutcomeFilter `form:"outcome,omitempty" json:"outcome,omitempty"`
+
+	// ScopeID Return records for this scope and everything beneath it.
+	ScopeID       *AuditScopeFilter   `form:"scopeId,omitempty" json:"scopeId,omitempty"`
+	EnvironmentID *EnvironmentFilter  `form:"environmentId,omitempty" json:"environmentId,omitempty"`
+	RequestID     *AuditRequestFilter `form:"requestId,omitempty" json:"requestId,omitempty"`
+
+	// From The earliest time to include.
+	From *AuditFromFilter `form:"from,omitempty" json:"from,omitempty"`
+
+	// To The first time to exclude.
+	To *AuditToFilter `form:"to,omitempty" json:"to,omitempty"`
+}
+
+// VerifyAuditsParams defines parameters for VerifyAudits.
+type VerifyAuditsParams struct {
+	// Sequence The sequence of a checkpoint kept elsewhere. Requires `hash`.
+	Sequence *int64 `form:"sequence,omitempty" json:"sequence,omitempty"`
+
+	// Hash The hash of that checkpoint. Requires `sequence`.
+	Hash *AuditHash `form:"hash,omitempty" json:"hash,omitempty"`
 }
 
 // ListDeploymentsParams defines parameters for ListDeployments.
@@ -1961,6 +2655,18 @@ type PreviewDraftParams struct {
 
 	// Cursor The `nextCursor` of the previous page.
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// GetEffectivePolicyParams defines parameters for GetEffectivePolicy.
+type GetEffectivePolicyParams struct {
+	Kind    PolicyKind         `form:"kind" json:"kind"`
+	ScopeID openapi_types.UUID `form:"scopeId" json:"scopeId"`
+
+	// EnvironmentID Omit for a change that covers every environment.
+	EnvironmentID *openapi_types.UUID `form:"environmentId,omitempty" json:"environmentId,omitempty"`
+
+	// Path A file path, a variable name, or `workload`. Only publication policies use it.
+	Path *string `form:"path,omitempty" json:"path,omitempty"`
 }
 
 // ListEnrolmentsParams defines parameters for ListEnrolments.
@@ -2048,6 +2754,43 @@ type ListOperationsParams struct {
 	InstanceID    *openapi_types.UUID `form:"instanceId,omitempty" json:"instanceId,omitempty"`
 	DeploymentID  *openapi_types.UUID `form:"deploymentId,omitempty" json:"deploymentId,omitempty"`
 	State         *OperationState     `form:"state,omitempty" json:"state,omitempty"`
+}
+
+// ListPoliciesParams defines parameters for ListPolicies.
+type ListPoliciesParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor  *Cursor      `form:"cursor,omitempty" json:"cursor,omitempty"`
+	ScopeID *ScopeFilter `form:"scopeId,omitempty" json:"scopeId,omitempty"`
+	Kind    *PolicyKind  `form:"kind,omitempty" json:"kind,omitempty"`
+}
+
+// ListPolicyVersionsParams defines parameters for ListPolicyVersions.
+type ListPolicyVersionsParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// ListProposalsParams defines parameters for ListProposals.
+type ListProposalsParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor  *Cursor             `form:"cursor,omitempty" json:"cursor,omitempty"`
+	State   *ProposalState      `form:"state,omitempty" json:"state,omitempty"`
+	Kind    *ProposalKind       `form:"kind,omitempty" json:"kind,omitempty"`
+	DraftID *openapi_types.UUID `form:"draftId,omitempty" json:"draftId,omitempty"`
+}
+
+// ListProposalDecisionsParams defines parameters for ListProposalDecisions.
+type ListProposalDecisionsParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
 // ListReleasesParams defines parameters for ListReleases.
@@ -2143,6 +2886,9 @@ type ListTokensParams struct {
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
+// SetInstallationRetentionJSONRequestBody defines body for SetInstallationRetention for application/json ContentType.
+type SetInstallationRetentionJSONRequestBody = AuditRetentionPut
+
 // ChangePasswordJSONRequestBody defines body for ChangePassword for application/json ContentType.
 type ChangePasswordJSONRequestBody = PasswordChange
 
@@ -2164,8 +2910,20 @@ type UpdateAgentJSONRequestBody = AgentUpdate
 // PutTargetJSONRequestBody defines body for PutTarget for application/json ContentType.
 type PutTargetJSONRequestBody = TargetPut
 
+// SetRetentionJSONRequestBody defines body for SetRetention for application/json ContentType.
+type SetRetentionJSONRequestBody = AuditRetentionPut
+
 // CreateDeploymentJSONRequestBody defines body for CreateDeployment for application/json ContentType.
 type CreateDeploymentJSONRequestBody = DeploymentCreate
+
+// ApproveDeploymentJSONRequestBody defines body for ApproveDeployment for application/json ContentType.
+type ApproveDeploymentJSONRequestBody = ApprovalCreate
+
+// OverrideDeploymentJSONRequestBody defines body for OverrideDeployment for application/json ContentType.
+type OverrideDeploymentJSONRequestBody = OverrideCreate
+
+// RejectDeploymentJSONRequestBody defines body for RejectDeployment for application/json ContentType.
+type RejectDeploymentJSONRequestBody = CommentCreate
 
 // CreateDraftJSONRequestBody defines body for CreateDraft for application/json ContentType.
 type CreateDraftJSONRequestBody = DraftCreate
@@ -2194,6 +2952,27 @@ type CommandInstanceJSONRequestBody = InstanceCommand
 // CreateMemberJSONRequestBody defines body for CreateMember for application/json ContentType.
 type CreateMemberJSONRequestBody = MemberCreate
 
+// CreatePolicyJSONRequestBody defines body for CreatePolicy for application/json ContentType.
+type CreatePolicyJSONRequestBody = PolicyCreate
+
+// UpdatePolicyJSONRequestBody defines body for UpdatePolicy for application/json ContentType.
+type UpdatePolicyJSONRequestBody = PolicyUpdate
+
+// CreateProposalJSONRequestBody defines body for CreateProposal for application/json ContentType.
+type CreateProposalJSONRequestBody = ProposalCreate
+
+// ApproveProposalJSONRequestBody defines body for ApproveProposal for application/json ContentType.
+type ApproveProposalJSONRequestBody = ApprovalCreate
+
+// CommentProposalJSONRequestBody defines body for CommentProposal for application/json ContentType.
+type CommentProposalJSONRequestBody = CommentCreate
+
+// OverrideProposalJSONRequestBody defines body for OverrideProposal for application/json ContentType.
+type OverrideProposalJSONRequestBody = OverrideCreate
+
+// RejectProposalJSONRequestBody defines body for RejectProposal for application/json ContentType.
+type RejectProposalJSONRequestBody = CommentCreate
+
 // CreateReleaseJSONRequestBody defines body for CreateRelease for application/json ContentType.
 type CreateReleaseJSONRequestBody = ReleaseCreate
 
@@ -2214,6 +2993,30 @@ type CreateTokenJSONRequestBody = TokenCreate
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+	// ListInstallationAudits List records that belong to no workspace, such as sign-ins and setup, newest first.
+	// (GET /audit)
+	ListInstallationAudits(w http.ResponseWriter, r *http.Request, params ListInstallationAuditsParams)
+	// GetInstallationCheckpoint Read the signed checkpoint of the newest sealed record.
+	// (GET /audit/checkpoint)
+	GetInstallationCheckpoint(w http.ResponseWriter, r *http.Request)
+	// ExportInstallationAudits Export sealed audit records in sequence order.
+	// (POST /audit/export)
+	ExportInstallationAudits(w http.ResponseWriter, r *http.Request, params ExportInstallationAuditsParams)
+	// GetAuditHealth Read sealing delay, lost refusal records, and verification failures.
+	// (GET /audit/health)
+	GetAuditHealth(w http.ResponseWriter, r *http.Request)
+	// GetAuditKey Read the public key that verifies checkpoints and exports.
+	// (GET /audit/key)
+	GetAuditKey(w http.ResponseWriter, r *http.Request)
+	// GetInstallationRetention Read how long audit records are kept.
+	// (GET /audit/retention)
+	GetInstallationRetention(w http.ResponseWriter, r *http.Request)
+	// SetInstallationRetention Change how long audit records are kept.
+	// (PUT /audit/retention)
+	SetInstallationRetention(w http.ResponseWriter, r *http.Request)
+	// VerifyInstallationAudits Recalculate the hash chain and report the first problem.
+	// (GET /audit/verification)
+	VerifyInstallationAudits(w http.ResponseWriter, r *http.Request, params VerifyInstallationAuditsParams)
 	// GetPrincipal Read the caller and their permissions in each workspace.
 	// (GET /me)
 	GetPrincipal(w http.ResponseWriter, r *http.Request)
@@ -2274,6 +3077,21 @@ type ServerInterface interface {
 	// ListAudits List audit records, newest first.
 	// (GET /workspaces/{workspaceId}/audit)
 	ListAudits(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, params ListAuditsParams)
+	// GetCheckpoint Read the signed checkpoint of the newest sealed record.
+	// (GET /workspaces/{workspaceId}/audit/checkpoint)
+	GetCheckpoint(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID)
+	// ExportAudits Export sealed audit records in sequence order.
+	// (POST /workspaces/{workspaceId}/audit/export)
+	ExportAudits(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, params ExportAuditsParams)
+	// GetRetention Read how long audit records are kept.
+	// (GET /workspaces/{workspaceId}/audit/retention)
+	GetRetention(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID)
+	// SetRetention Change how long audit records are kept.
+	// (PUT /workspaces/{workspaceId}/audit/retention)
+	SetRetention(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID)
+	// VerifyAudits Recalculate the hash chain and report the first problem.
+	// (GET /workspaces/{workspaceId}/audit/verification)
+	VerifyAudits(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, params VerifyAuditsParams)
 	// GetCapacity Report agent capacity and instances that could not be placed.
 	// (GET /workspaces/{workspaceId}/capacity)
 	GetCapacity(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID)
@@ -2286,9 +3104,24 @@ type ServerInterface interface {
 	// GetDeployment Read a deployment and its progress on each instance.
 	// (GET /workspaces/{workspaceId}/deployments/{deploymentId})
 	GetDeployment(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, deploymentID openapi_types.UUID)
+	// GetDeploymentApproval Read what a deployment needs before the caller may start it, and every decision about it.
+	// (GET /workspaces/{workspaceId}/deployments/{deploymentId}/approval)
+	GetDeploymentApproval(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, deploymentID DeploymentPath)
+	// ApproveDeployment Approve a deployment's release, target, and rollout settings.
+	// (POST /workspaces/{workspaceId}/deployments/{deploymentId}/approve)
+	ApproveDeployment(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, deploymentID DeploymentPath)
 	// CancelDeployment Stop a deployment from starting further work.
 	// (POST /workspaces/{workspaceId}/deployments/{deploymentId}/cancel)
 	CancelDeployment(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, deploymentID openapi_types.UUID)
+	// OverrideDeployment Start one deployment in an emergency without the approvals it lacks.
+	// (POST /workspaces/{workspaceId}/deployments/{deploymentId}/override)
+	OverrideDeployment(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, deploymentID DeploymentPath)
+	// RejectDeployment Reject and cancel a deployment that waits for approval.
+	// (POST /workspaces/{workspaceId}/deployments/{deploymentId}/reject)
+	RejectDeployment(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, deploymentID DeploymentPath)
+	// ResumeDeployment Start a deployment that waited for approval.
+	// (POST /workspaces/{workspaceId}/deployments/{deploymentId}/start)
+	ResumeDeployment(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, deploymentID DeploymentPath)
 	// ListDrafts List drafts, newest first.
 	// (GET /workspaces/{workspaceId}/drafts)
 	ListDrafts(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, params ListDraftsParams)
@@ -2322,6 +3155,9 @@ type ServerInterface interface {
 	// PublishDraft Publish a draft as the next revision.
 	// (POST /workspaces/{workspaceId}/drafts/{draftId}/publish)
 	PublishDraft(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, draftID DraftPath)
+	// GetEffectivePolicy Explain which policies decide a change at one place.
+	// (GET /workspaces/{workspaceId}/effective-policy)
+	GetEffectivePolicy(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, params GetEffectivePolicyParams)
 	// ListEnrolments List unused enrolment tokens.
 	// (GET /workspaces/{workspaceId}/enrolments)
 	ListEnrolments(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, params ListEnrolmentsParams)
@@ -2382,6 +3218,54 @@ type ServerInterface interface {
 	// GetOperation Read an operation with its attempts and most recent events.
 	// (GET /workspaces/{workspaceId}/operations/{operationId})
 	GetOperation(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, operationID openapi_types.UUID)
+	// ListPolicies List policies in effect.
+	// (GET /workspaces/{workspaceId}/policies)
+	ListPolicies(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, params ListPoliciesParams)
+	// CreatePolicy Require approvals for one kind of change.
+	// (POST /workspaces/{workspaceId}/policies)
+	CreatePolicy(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID)
+	// DeletePolicy Stop applying a policy. Its versions are kept.
+	// (DELETE /workspaces/{workspaceId}/policies/{policyId})
+	DeletePolicy(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, policyID PolicyPath)
+	// GetPolicy Read a policy.
+	// (GET /workspaces/{workspaceId}/policies/{policyId})
+	GetPolicy(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, policyID PolicyPath)
+	// UpdatePolicy Replace a policy's settings with a new version.
+	// (PUT /workspaces/{workspaceId}/policies/{policyId})
+	UpdatePolicy(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, policyID PolicyPath)
+	// ListPolicyVersions List every version of a policy, newest first.
+	// (GET /workspaces/{workspaceId}/policies/{policyId}/versions)
+	ListPolicyVersions(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, policyID PolicyPath, params ListPolicyVersionsParams)
+	// ListProposals List proposals, newest first.
+	// (GET /workspaces/{workspaceId}/proposals)
+	ListProposals(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, params ListProposalsParams)
+	// CreateProposal Submit a draft or an administrative change for review.
+	// (POST /workspaces/{workspaceId}/proposals)
+	CreateProposal(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID)
+	// GetProposal Read a proposal with its current readiness.
+	// (GET /workspaces/{workspaceId}/proposals/{proposalId})
+	GetProposal(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, proposalID ProposalPath)
+	// ApproveProposal Approve exactly the content and impact that were read.
+	// (POST /workspaces/{workspaceId}/proposals/{proposalId}/approve)
+	ApproveProposal(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, proposalID ProposalPath)
+	// CancelProposal Withdraw a proposal so its draft can be edited again.
+	// (POST /workspaces/{workspaceId}/proposals/{proposalId}/cancel)
+	CancelProposal(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, proposalID ProposalPath)
+	// CommentProposal Add a comment to a proposal's history.
+	// (POST /workspaces/{workspaceId}/proposals/{proposalId}/comments)
+	CommentProposal(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, proposalID ProposalPath)
+	// ListProposalDecisions List everything decided about a proposal, oldest first.
+	// (GET /workspaces/{workspaceId}/proposals/{proposalId}/decisions)
+	ListProposalDecisions(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, proposalID ProposalPath, params ListProposalDecisionsParams)
+	// OverrideProposal Publish one proposal in an emergency without the approvals it lacks.
+	// (POST /workspaces/{workspaceId}/proposals/{proposalId}/override)
+	OverrideProposal(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, proposalID ProposalPath)
+	// PublishProposal Publish a proposal's draft, or carry out its administrative change.
+	// (POST /workspaces/{workspaceId}/proposals/{proposalId}/publish)
+	PublishProposal(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, proposalID ProposalPath)
+	// RejectProposal Reject a proposal and return its draft to its author.
+	// (POST /workspaces/{workspaceId}/proposals/{proposalId}/reject)
+	RejectProposal(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, proposalID ProposalPath)
 	// ListReleases List releases, newest first.
 	// (GET /workspaces/{workspaceId}/releases)
 	ListReleases(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, params ListReleasesParams)
@@ -2461,6 +3345,409 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(http.Handler) http.Handler
+
+// ListInstallationAudits operation middleware
+func (siw *ServerInterfaceWrapper) ListInstallationAudits(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListInstallationAuditsParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "principalId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "principalId", r.URL.Query(), &params.PrincipalID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "principalId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "principalId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "resourceId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "resourceId", r.URL.Query(), &params.ResourceID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "resourceId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "resourceId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "actorKind" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "actorKind", r.URL.Query(), &params.ActorKind, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "actorKind"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "actorKind", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "action" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "action", r.URL.Query(), &params.Action, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "action"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "action", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "outcome" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "outcome", r.URL.Query(), &params.Outcome, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "outcome"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "outcome", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "requestId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "requestId", r.URL.Query(), &params.RequestID, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "requestId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "requestId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "from", r.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "to", r.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "to", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListInstallationAudits(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetInstallationCheckpoint operation middleware
+func (siw *ServerInterfaceWrapper) GetInstallationCheckpoint(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetInstallationCheckpoint(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ExportInstallationAudits operation middleware
+func (siw *ServerInterfaceWrapper) ExportInstallationAudits(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ExportInstallationAuditsParams
+
+	// ------------- Optional query parameter "after" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "after", r.URL.Query(), &params.After, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "after"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "after", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "principalId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "principalId", r.URL.Query(), &params.PrincipalID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "principalId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "principalId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "resourceId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "resourceId", r.URL.Query(), &params.ResourceID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "resourceId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "resourceId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "actorKind" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "actorKind", r.URL.Query(), &params.ActorKind, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "actorKind"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "actorKind", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "action" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "action", r.URL.Query(), &params.Action, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "action"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "action", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "outcome" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "outcome", r.URL.Query(), &params.Outcome, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "outcome"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "outcome", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "requestId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "requestId", r.URL.Query(), &params.RequestID, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "requestId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "requestId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "from", r.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "to", r.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "to", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExportInstallationAudits(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAuditHealth operation middleware
+func (siw *ServerInterfaceWrapper) GetAuditHealth(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAuditHealth(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAuditKey operation middleware
+func (siw *ServerInterfaceWrapper) GetAuditKey(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAuditKey(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetInstallationRetention operation middleware
+func (siw *ServerInterfaceWrapper) GetInstallationRetention(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetInstallationRetention(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetInstallationRetention operation middleware
+func (siw *ServerInterfaceWrapper) SetInstallationRetention(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetInstallationRetention(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// VerifyInstallationAudits operation middleware
+func (siw *ServerInterfaceWrapper) VerifyInstallationAudits(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params VerifyInstallationAuditsParams
+
+	// ------------- Optional query parameter "sequence" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "sequence", r.URL.Query(), &params.Sequence, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "sequence"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sequence", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "hash" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "hash", r.URL.Query(), &params.Hash, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "hash"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "hash", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.VerifyInstallationAudits(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
 
 // GetPrincipal operation middleware
 func (siw *ServerInterfaceWrapper) GetPrincipal(w http.ResponseWriter, r *http.Request) {
@@ -3285,6 +4572,311 @@ func (siw *ServerInterfaceWrapper) ListAudits(w http.ResponseWriter, r *http.Req
 	handler.ServeHTTP(w, r)
 }
 
+// GetCheckpoint operation middleware
+func (siw *ServerInterfaceWrapper) GetCheckpoint(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetCheckpoint(w, r, workspaceID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ExportAudits operation middleware
+func (siw *ServerInterfaceWrapper) ExportAudits(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ExportAuditsParams
+
+	// ------------- Optional query parameter "after" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "after", r.URL.Query(), &params.After, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "after"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "after", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "principalId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "principalId", r.URL.Query(), &params.PrincipalID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "principalId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "principalId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "resourceId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "resourceId", r.URL.Query(), &params.ResourceID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "resourceId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "resourceId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "actorKind" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "actorKind", r.URL.Query(), &params.ActorKind, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "actorKind"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "actorKind", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "action" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "action", r.URL.Query(), &params.Action, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "action"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "action", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "outcome" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "outcome", r.URL.Query(), &params.Outcome, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "outcome"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "outcome", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "scopeId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "scopeId", r.URL.Query(), &params.ScopeID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "scopeId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "scopeId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "environmentId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "environmentId", r.URL.Query(), &params.EnvironmentID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "environmentId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "environmentId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "requestId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "requestId", r.URL.Query(), &params.RequestID, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "requestId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "requestId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "from" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "from", r.URL.Query(), &params.From, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "from"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "from", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "to" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "to", r.URL.Query(), &params.To, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "to"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "to", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExportAudits(w, r, workspaceID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetRetention operation middleware
+func (siw *ServerInterfaceWrapper) GetRetention(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetRetention(w, r, workspaceID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetRetention operation middleware
+func (siw *ServerInterfaceWrapper) SetRetention(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetRetention(w, r, workspaceID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// VerifyAudits operation middleware
+func (siw *ServerInterfaceWrapper) VerifyAudits(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params VerifyAuditsParams
+
+	// ------------- Optional query parameter "sequence" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "sequence", r.URL.Query(), &params.Sequence, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "sequence"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sequence", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "hash" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "hash", r.URL.Query(), &params.Hash, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "hash"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "hash", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.VerifyAudits(w, r, workspaceID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetCapacity operation middleware
 func (siw *ServerInterfaceWrapper) GetCapacity(w http.ResponseWriter, r *http.Request) {
 
@@ -3490,6 +5082,76 @@ func (siw *ServerInterfaceWrapper) GetDeployment(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
+// GetDeploymentApproval operation middleware
+func (siw *ServerInterfaceWrapper) GetDeploymentApproval(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "deploymentId" -------------
+	var deploymentID DeploymentPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "deploymentId", r.PathValue("deploymentId"), &deploymentID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "deploymentId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetDeploymentApproval(w, r, workspaceID, deploymentID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ApproveDeployment operation middleware
+func (siw *ServerInterfaceWrapper) ApproveDeployment(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "deploymentId" -------------
+	var deploymentID DeploymentPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "deploymentId", r.PathValue("deploymentId"), &deploymentID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "deploymentId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ApproveDeployment(w, r, workspaceID, deploymentID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // CancelDeployment operation middleware
 func (siw *ServerInterfaceWrapper) CancelDeployment(w http.ResponseWriter, r *http.Request) {
 
@@ -3516,6 +5178,111 @@ func (siw *ServerInterfaceWrapper) CancelDeployment(w http.ResponseWriter, r *ht
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.CancelDeployment(w, r, workspaceID, deploymentID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// OverrideDeployment operation middleware
+func (siw *ServerInterfaceWrapper) OverrideDeployment(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "deploymentId" -------------
+	var deploymentID DeploymentPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "deploymentId", r.PathValue("deploymentId"), &deploymentID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "deploymentId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.OverrideDeployment(w, r, workspaceID, deploymentID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RejectDeployment operation middleware
+func (siw *ServerInterfaceWrapper) RejectDeployment(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "deploymentId" -------------
+	var deploymentID DeploymentPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "deploymentId", r.PathValue("deploymentId"), &deploymentID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "deploymentId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RejectDeployment(w, r, workspaceID, deploymentID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ResumeDeployment operation middleware
+func (siw *ServerInterfaceWrapper) ResumeDeployment(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "deploymentId" -------------
+	var deploymentID DeploymentPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "deploymentId", r.PathValue("deploymentId"), &deploymentID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "deploymentId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ResumeDeployment(w, r, workspaceID, deploymentID)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -4030,6 +5797,87 @@ func (siw *ServerInterfaceWrapper) PublishDraft(w http.ResponseWriter, r *http.R
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.PublishDraft(w, r, workspaceID, draftID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetEffectivePolicy operation middleware
+func (siw *ServerInterfaceWrapper) GetEffectivePolicy(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetEffectivePolicyParams
+
+	// ------------- Required query parameter "kind" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "kind", r.URL.Query(), &params.Kind, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "kind"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "kind", Err: err})
+		}
+		return
+	}
+
+	// ------------- Required query parameter "scopeId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "scopeId", r.URL.Query(), &params.ScopeID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "scopeId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "scopeId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "environmentId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "environmentId", r.URL.Query(), &params.EnvironmentID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "environmentId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "environmentId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "path" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "path", r.URL.Query(), &params.Path, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "path"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "path", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetEffectivePolicy(w, r, workspaceID, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -5041,6 +6889,711 @@ func (siw *ServerInterfaceWrapper) GetOperation(w http.ResponseWriter, r *http.R
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetOperation(w, r, workspaceID, operationID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListPolicies operation middleware
+func (siw *ServerInterfaceWrapper) ListPolicies(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListPoliciesParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "scopeId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "scopeId", r.URL.Query(), &params.ScopeID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "scopeId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "scopeId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "kind" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "kind", r.URL.Query(), &params.Kind, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "kind"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "kind", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListPolicies(w, r, workspaceID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreatePolicy operation middleware
+func (siw *ServerInterfaceWrapper) CreatePolicy(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreatePolicy(w, r, workspaceID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeletePolicy operation middleware
+func (siw *ServerInterfaceWrapper) DeletePolicy(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "policyId" -------------
+	var policyID PolicyPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "policyId", r.PathValue("policyId"), &policyID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "policyId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeletePolicy(w, r, workspaceID, policyID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetPolicy operation middleware
+func (siw *ServerInterfaceWrapper) GetPolicy(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "policyId" -------------
+	var policyID PolicyPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "policyId", r.PathValue("policyId"), &policyID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "policyId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetPolicy(w, r, workspaceID, policyID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdatePolicy operation middleware
+func (siw *ServerInterfaceWrapper) UpdatePolicy(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "policyId" -------------
+	var policyID PolicyPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "policyId", r.PathValue("policyId"), &policyID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "policyId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdatePolicy(w, r, workspaceID, policyID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListPolicyVersions operation middleware
+func (siw *ServerInterfaceWrapper) ListPolicyVersions(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "policyId" -------------
+	var policyID PolicyPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "policyId", r.PathValue("policyId"), &policyID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "policyId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListPolicyVersionsParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListPolicyVersions(w, r, workspaceID, policyID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListProposals operation middleware
+func (siw *ServerInterfaceWrapper) ListProposals(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListProposalsParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "state" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "state", r.URL.Query(), &params.State, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "state"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "state", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "kind" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "kind", r.URL.Query(), &params.Kind, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "kind"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "kind", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "draftId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "draftId", r.URL.Query(), &params.DraftID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "draftId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "draftId", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListProposals(w, r, workspaceID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateProposal operation middleware
+func (siw *ServerInterfaceWrapper) CreateProposal(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateProposal(w, r, workspaceID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetProposal operation middleware
+func (siw *ServerInterfaceWrapper) GetProposal(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "proposalId" -------------
+	var proposalID ProposalPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "proposalId", r.PathValue("proposalId"), &proposalID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "proposalId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetProposal(w, r, workspaceID, proposalID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ApproveProposal operation middleware
+func (siw *ServerInterfaceWrapper) ApproveProposal(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "proposalId" -------------
+	var proposalID ProposalPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "proposalId", r.PathValue("proposalId"), &proposalID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "proposalId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ApproveProposal(w, r, workspaceID, proposalID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CancelProposal operation middleware
+func (siw *ServerInterfaceWrapper) CancelProposal(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "proposalId" -------------
+	var proposalID ProposalPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "proposalId", r.PathValue("proposalId"), &proposalID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "proposalId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CancelProposal(w, r, workspaceID, proposalID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CommentProposal operation middleware
+func (siw *ServerInterfaceWrapper) CommentProposal(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "proposalId" -------------
+	var proposalID ProposalPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "proposalId", r.PathValue("proposalId"), &proposalID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "proposalId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CommentProposal(w, r, workspaceID, proposalID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListProposalDecisions operation middleware
+func (siw *ServerInterfaceWrapper) ListProposalDecisions(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "proposalId" -------------
+	var proposalID ProposalPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "proposalId", r.PathValue("proposalId"), &proposalID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "proposalId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListProposalDecisionsParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListProposalDecisions(w, r, workspaceID, proposalID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// OverrideProposal operation middleware
+func (siw *ServerInterfaceWrapper) OverrideProposal(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "proposalId" -------------
+	var proposalID ProposalPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "proposalId", r.PathValue("proposalId"), &proposalID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "proposalId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.OverrideProposal(w, r, workspaceID, proposalID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PublishProposal operation middleware
+func (siw *ServerInterfaceWrapper) PublishProposal(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "proposalId" -------------
+	var proposalID ProposalPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "proposalId", r.PathValue("proposalId"), &proposalID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "proposalId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PublishProposal(w, r, workspaceID, proposalID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RejectProposal operation middleware
+func (siw *ServerInterfaceWrapper) RejectProposal(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "proposalId" -------------
+	var proposalID ProposalPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "proposalId", r.PathValue("proposalId"), &proposalID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "proposalId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RejectProposal(w, r, workspaceID, proposalID)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -6363,6 +8916,28 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/deployments", wrapper.CreateDeployment)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/deployments/{deploymentId}", wrapper.GetDeployment)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/deployments/{deploymentId}/cancel", wrapper.CancelDeployment)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/deployments/{deploymentId}/start", wrapper.ResumeDeployment)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/deployments/{deploymentId}/approval", wrapper.GetDeploymentApproval)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/deployments/{deploymentId}/approve", wrapper.ApproveDeployment)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/deployments/{deploymentId}/reject", wrapper.RejectDeployment)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/deployments/{deploymentId}/override", wrapper.OverrideDeployment)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/policies", wrapper.ListPolicies)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/policies", wrapper.CreatePolicy)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/workspaces/{workspaceId}/policies/{policyId}", wrapper.DeletePolicy)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/policies/{policyId}", wrapper.GetPolicy)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/workspaces/{workspaceId}/policies/{policyId}", wrapper.UpdatePolicy)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/policies/{policyId}/versions", wrapper.ListPolicyVersions)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/effective-policy", wrapper.GetEffectivePolicy)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/proposals", wrapper.ListProposals)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/proposals", wrapper.CreateProposal)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/proposals/{proposalId}", wrapper.GetProposal)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/proposals/{proposalId}/decisions", wrapper.ListProposalDecisions)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/proposals/{proposalId}/approve", wrapper.ApproveProposal)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/proposals/{proposalId}/reject", wrapper.RejectProposal)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/proposals/{proposalId}/comments", wrapper.CommentProposal)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/proposals/{proposalId}/cancel", wrapper.CancelProposal)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/proposals/{proposalId}/publish", wrapper.PublishProposal)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/proposals/{proposalId}/override", wrapper.OverrideProposal)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/instances", wrapper.ListInstances)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/instances/{instanceId}", wrapper.GetInstance)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/instances/{instanceId}/commands", wrapper.CommandInstance)
@@ -6377,6 +8952,19 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/operations/{operationId}", wrapper.GetOperation)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/capacity", wrapper.GetCapacity)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/audit", wrapper.ListAudits)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/audit/export", wrapper.ExportAudits)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/audit/verification", wrapper.VerifyAudits)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/audit/checkpoint", wrapper.GetCheckpoint)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/audit/retention", wrapper.GetRetention)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/workspaces/{workspaceId}/audit/retention", wrapper.SetRetention)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/audit", wrapper.ListInstallationAudits)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/audit/export", wrapper.ExportInstallationAudits)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/audit/verification", wrapper.VerifyInstallationAudits)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/audit/checkpoint", wrapper.GetInstallationCheckpoint)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/audit/retention", wrapper.GetInstallationRetention)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/audit/retention", wrapper.SetInstallationRetention)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/audit/key", wrapper.GetAuditKey)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/audit/health", wrapper.GetAuditHealth)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/events", wrapper.StreamEvents)
 
 	return m

@@ -22,9 +22,9 @@ const draftColumns = `d.id, d.title, d.state, d.base_revision, d.revision,
 	(SELECT count(*) FROM draft_changes counted WHERE counted.draft_id = d.id), d.author_kind, d.author_id,
 	d.author_name, d.created_at, d.updated_at`
 
-// readableDraft returns a condition that keeps a draft, d, only when the caller may read every change in it. An empty
+// ReadableDraft returns a condition that keeps a draft, d, only when the caller may read every change in it. An empty
 // draft is visible to its author alone. Parameters are the caller's ID and their roles, starting at first.
-func readableDraft(first int) string {
+func ReadableDraft(first int) string {
 	return `(d.author_id = $` + strconv.Itoa(first) + ` OR EXISTS (
 			SELECT 1 FROM draft_changes held_change WHERE held_change.draft_id = d.id
 		)) AND NOT EXISTS (
@@ -41,7 +41,7 @@ func (handler *Handler) ListDrafts(
 	statement := `
 		SELECT ` + draftColumns + ` FROM drafts d
 		WHERE d.workspace_id = $1 AND ($2::uuid IS NULL OR d.id < $2) AND ($3::text IS NULL OR d.state = $3)
-			AND ` + readableDraft(4) + `
+			AND ` + ReadableDraft(4) + `
 		ORDER BY d.id DESC LIMIT $6`
 
 	ctx := r.Context()
@@ -231,7 +231,7 @@ func findDraft(
 	id uuid.UUID,
 ) (generated.Draft, error) {
 	statement := `
-		SELECT ` + draftColumns + ` FROM drafts d WHERE d.workspace_id = $1 AND d.id = $2 AND ` + readableDraft(3)
+		SELECT ` + draftColumns + ` FROM drafts d WHERE d.workspace_id = $1 AND d.id = $2 AND ` + ReadableDraft(3)
 
 	if err := access.Anywhere(ctx, source, workspace, access.ConfigRead); err != nil {
 		return generated.Draft{}, err

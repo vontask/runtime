@@ -23,10 +23,13 @@ import (
 // Handler serves members, grants, and tokens.
 type Handler struct {
 	pool *pgxpool.Pool
+
+	gate access.Gate
 }
 
-func NewHandler(pool *pgxpool.Pool) *Handler {
-	return &Handler{pool: pool}
+// NewHandler takes the gate that every change to somebody's access must pass.
+func NewHandler(pool *pgxpool.Pool, gate access.Gate) *Handler {
+	return &Handler{pool: pool, gate: gate}
 }
 
 func (handler *Handler) ListMembers(
@@ -210,36 +213,7 @@ func (handler *Handler) DeleteMember(
 	ctx := r.Context()
 
 	err := database.Transact(ctx, handler.pool, func(tx pgx.Tx) error {
-		if err := serialise(ctx, tx, workspace); err != nil {
-			return err
-		}
-
-		request := access.Request{Workspace: workspace, Permission: access.AccessManage}
-
-		if err := access.Require(ctx, tx, request); err != nil {
-			return err
-		}
-
-		tag, err := tx.Exec(ctx, "DELETE FROM members WHERE workspace_id = $1 AND user_id = $2", workspace, user)
-
-		if err != nil {
-			return fmt.Errorf("remove member: %w", err)
-		}
-
-		if tag.RowsAffected() == 0 {
-			return fault.Missing("member")
-		}
-
-		if err := retain(ctx, tx, workspace); err != nil {
-			return err
-		}
-
-		return audit.Write(ctx, tx, audit.Record{
-			Workspace: workspace,
-			Action:    "member.deleted",
-			Kind:      "member",
-			Resource:  user,
-		})
+		return handler.RemoveMember(ctx, tx, workspace, user)
 	})
 
 	if err != nil {
@@ -249,6 +223,63 @@ func (handler *Handler) DeleteMember(
 	}
 
 	httpapi.Respond(w, r, http.StatusNoContent, nil)
+}
+
+// RemoveMember ends a membership and every grant that came with it, as the context's principal.
+func (handler *Handler) RemoveMember(ctx context.Context, tx pgx.Tx, workspace uuid.UUID, user uuid.UUID) error {
+	const read = `
+		SELECT EXISTS (SELECT 1 FROM members WHERE workspace_id = $1 AND user_id = $2),
+			coalesce((SELECT array_agg(id ORDER BY id) FROM grants WHERE workspace_id = $1 AND user_id = $2), '{}')`
+
+	const remove = "DELETE FROM members WHERE workspace_id = $1 AND user_id = $2"
+
+	if err := serialise(ctx, tx, workspace); err != nil {
+		return err
+	}
+
+	request := access.Request{Workspace: workspace, Permission: access.AccessManage}
+
+	if err := access.Require(ctx, tx, request); err != nil {
+		return err
+	}
+
+	var exists bool
+	var held []uuid.UUID
+
+	if err := tx.QueryRow(ctx, read, workspace, user).Scan(&exists, &held); err != nil {
+		return fmt.Errorf("read member: %w", err)
+	}
+
+	if !exists {
+		return fault.Missing("member")
+	}
+
+	err := handler.gate.AdmitChange(ctx, tx, access.Change{
+		Workspace: workspace,
+		Action:    "member.delete",
+		Resource:  user,
+		Places:    []access.Place{{}},
+		Content:   map[string]any{"grants": held},
+	})
+
+	if err != nil {
+		return err
+	}
+
+	if _, err := tx.Exec(ctx, remove, workspace, user); err != nil {
+		return fmt.Errorf("remove member: %w", err)
+	}
+
+	if err := retain(ctx, tx, workspace); err != nil {
+		return err
+	}
+
+	return audit.Write(ctx, tx, audit.Record{
+		Workspace: workspace,
+		Action:    "member.deleted",
+		Kind:      "member",
+		Resource:  user,
+	})
 }
 
 // serialise makes changes that remove access run one at a time, so two administrators cannot remove each other.

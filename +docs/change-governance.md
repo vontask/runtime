@@ -12,6 +12,8 @@ still audited.
 - [Proposals](#proposals) - **Mandatory:** What reviewers approve and when approval stops being valid.
 - [Separation of duties](#separation-of-duties) - **Mandatory:** Who counts as the same person.
 - [Deployment approval](#deployment-approval) - **Mandatory:** Why publication approval does not authorise a rollout.
+- [Administrative changes](#administrative-changes) - **Mandatory:** Governing the rules themselves, and recovery from
+  lock-out.
 - [Emergency override](#emergency-override) - **Mandatory:** The only way past an unmet requirement.
 
 ## One gate
@@ -24,29 +26,50 @@ policy, and writes the audit record in the transaction that commits the change. 
 Replicas added to a target run its already authorised active release and need no new approval. Restoring the last known
 good release after a failure needs none either. An operator's rollback is a deployment and passes the gate.
 
-If policy or approval state cannot be read, the gate refuses. A lost connection never satisfies a requirement. Behaviour
-while agents are disconnected is defined in `disconnected-operation.md`.
+If policy or approval state cannot be read, the gate refuses with `policy_unavailable`. A lost connection never
+satisfies a requirement. Behaviour while agents are disconnected is defined in `disconnected-operation.md`.
 
 ## Policies
 
-A policy belongs to a scope and may be limited to an environment, an instance, or a path pattern. Every edit creates an
-immutable policy version, and decisions record the versions they used.
+A policy belongs to a scope and may be limited to an environment. A publication policy may also be limited to a path
+pattern, which matches file paths, variable names, or `workload`. `*` stays within one path segment and `**` spans any
+number of them. Every edit creates an immutable policy version, and decisions record the versions they used.
 
 | Kind | Controls |
 | --- | --- |
 | `publication` | Approvals needed before a configuration change becomes a revision |
 | `deployment` | Approvals needed before a release is rolled out |
-| `administration` | Approvals needed to change policies, grants, or audit settings |
+| `administration` | Approvals needed for [administrative changes](#administrative-changes) |
 | `loop` | How detected live changes are handled |
 
+The API does not accept `loop` policies or policies limited to an instance until something enforces them.
+
+| Setting | Effect |
+| --- | --- |
+| `approvals` | How many different people must approve. Zero asks for none |
+| `reviewers` | Count only these members, who still need permission to review |
+| `separateAuthors` | Ignore approvals from the authors |
+| `separatePublisher` | Stop a person whose approval counts from carrying the change out |
+| `mandatory` | Keep the policy as a floor beneath more specific ones |
+
 The most specific policy applies: application over group over workspace, then environment, instance, and path in that
-order. A mandatory policy is a floor. A more specific policy may add reviewers, raise the approval count, or
-enable separation of duties, but may not remove them. A mandatory `loop` policy fixes its mode and drift action, because
-those modes have no single order of strictness. Weakening attempts fail with `mandatory_policy`.
+order. Of two path patterns, the longer is the more specific. A mandatory policy is a floor. A more specific policy may
+add reviewers, raise the approval count, or enable separation of duties, but may not remove them. A mandatory `loop`
+policy fixes its mode and drift action, because those modes have no single order of strictness. Weakening attempts fail
+with `mandatory_policy`. A floor added above an existing weaker policy applies as well, because every applicable
+mandatory policy must be met.
 
 A change touching several scopes, environments, or paths must meet the combined requirements of all of them. A shared
 entry also takes the requirements of every application and environment it affects, so moving a value to an ancestor
 cannot avoid a stricter descendant policy.
+
+Requirements are not merged into one rule. Each applicable policy version is a separate requirement and all of them must
+be met, though one approval can count towards several. A change without an environment takes the policies of every
+environment. A change that reaches an archived environment also takes the policies of every descendant there, because
+restoring it would otherwise reveal content its policies never saw.
+
+`GET /effective-policy` lists the policies covering a place and whether each applies as the most specific, applies as a
+floor, or was replaced.
 
 ## Loop policy
 
@@ -76,9 +99,17 @@ Deployment never treats unapproved drift as approved. It follows the backup rule
 
 ## Proposals
 
-A proposal is a submitted draft with a reason and optional external ticket references. It is `open`, then `published`,
-`rejected`, or `cancelled`. Readiness is calculated from its approvals and the current policies and is not stored
-as a state that could go stale.
+A proposal is a submitted draft, or one [administrative change](#administrative-changes), with a reason and optional
+external ticket references. It is `open`, then `published`, `rejected`, or `cancelled`. Readiness is calculated from its
+approvals and the current policies and is not stored as a state that could go stale. It is calculated for the reader,
+because `separatePublisher` depends on who publishes.
+
+A submitted draft cannot be edited and is published only through its proposal. Rejecting or cancelling the proposal
+returns the draft to `open`. Submitting it again creates a new proposal that needs new approvals.
+
+When a policy requires approval, a direct publication fails with `approval_required` and lists the requirements. An
+approval that no applicable policy could count fails with `approval_not_counted`. Approving names the digests the
+reviewer read and fails with `proposal_changed` if they no longer match.
 
 An approval names two digests:
 
@@ -103,9 +134,9 @@ their tokens are one person. A person's approval counts once. A policy may also 
 
 A detected live change has an `unknown` author, reported by an agent. Whoever submits or edits it becomes an author.
 
-Reviewing requires `proposal.review` at every scope the proposal changes. Losing that permission before publication
-invalidates the approval. An external approval system uses a token granted that permission and appears as an
-integration.
+Reviewing requires `proposal.review` at every scope and environment the proposal changes. Losing that permission,
+leaving the workspace, or using a token that is later revoked or expires invalidates the approval. An external approval
+system uses a token granted that permission and appears as an integration.
 
 ## Deployment approval
 
@@ -113,11 +144,48 @@ A deployment that needs approval is created as `awaiting_approval` and starts no
 release digest, target, and rollout settings. Changing any of them requires a new deployment. Requirements are checked
 again when it starts and when an agent claims each of its operations. Approving a proposal never approves a deployment.
 
+The last approval does not start the rollout. Someone with permission to deploy starts it, so they choose the moment.
+Whoever requested the deployment is its author. Rejecting a waiting deployment cancels it.
+
 Promotion to another environment is a deployment of a release built for that environment, and takes that environment's
 policy.
 
+## Administrative changes
+
+An `administration` policy covers these changes at its scope, beneath it, and above it when they reach down to it:
+
+- creating, editing, or deleting a policy of any kind;
+- creating or deleting a grant, and removing a member with their grants;
+- changing audit retention;
+- moving a scope.
+
+Without such a policy they are made directly, except that a scope move always takes every policy of any kind above the
+scope, beneath it, and at its destination. A move could otherwise leave a requirement behind.
+
+Renames, new members without grants, tokens, and archiving an environment are not covered. A new token has no permission
+until it receives a grant.
+
+The proposal holds the request that the direct endpoint would take. Publishing it runs the same operation with the
+publisher's own permissions, so approval never replaces a permission. Its approvals are bound to the request and what it
+would change, and a policy that changed in the meantime fails with `policy_changed`.
+
+### Recovering from a lock-out
+
+An administration policy can become impossible to satisfy, for example when a sole administrator requires a second
+approval or the named reviewers have left. An administrator with `governance.override` can then submit the change that
+repairs the policy and override that proposal.
+
+This works only while the workspace has too few people whose approval could count, whether or not they have approved.
+Otherwise it fails with `approval_possible`. The same people usually hold `policy.manage` and `governance.override`, so
+an unrestricted override would make administration policies meaningless. The recovery is audited and raises an attention
+event like any other override.
+
 ## Emergency override
 
-An override requires `governance.override`, a reason, and an explicit request naming the unmet requirements. It applies
-to one publication or deployment, is written to the audit log with those requirements, and raises an attention event. It
-cannot bypass permissions, conflicts, validation, or auditing.
+An override requires `governance.override` wherever the change applies, a reason, and an explicit request naming the
+unmet requirements. A list that is not exact fails with `requirements_changed`. It applies to one publication or
+deployment, is written to the audit log as `governance.overridden` with those requirements, and raises an
+`attention.raised` event. It cannot bypass permissions, conflicts, validation, or auditing.
+
+A publication is overridden through its proposal. Overriding a deployment starts it, and later checks honour the
+override only for the policy versions it named. A policy tightened during the rollout therefore holds the rest of it.

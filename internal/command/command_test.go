@@ -60,6 +60,29 @@ func TestEveryOperationMatchesContract(test *testing.T) {
 		{"enrolment", "list"}, {"enrolment", "create", "--lifetime-minutes", "5"}, {"enrolment", "revoke", id},
 		{"operation", "list", "--deployment", id, "--state", "queued"}, {"operation", "get", id},
 		{"capacity"}, {"audit", "list", "--action", "grant.created"},
+		{"audit", "list", "--principal", id, "--resource", id, "--actor-kind", "user", "--outcome", "denied",
+			"--scope", id, "--env", id, "--request", "req", "--from", "2026-01-31T00:00:00Z",
+			"--to", "2026-02-01T00:00:00+10:00"},
+		{"audit", "list", "--installation", "--action", "session.created"},
+		{"audit", "export", "--after", "3", "--scope", id},
+		{"audit", "export", "--installation", "--outcome", "failed"},
+		{"audit", "checkpoint"}, {"audit", "checkpoint", "--installation"}, {"audit", "key"},
+		{"audit", "retention", "get"}, {"audit", "retention", "get", "--installation"},
+		{"policy", "list", "--scope", id, "--kind", "publication"}, {"policy", "get", id}, {"policy", "versions", id},
+		{"policy", "create", "--kind", "publication", "--scope", id, "--env", id, "--path", "a/**", "--approvals", "2",
+			"--reviewer", id},
+		{"policy", "update", id, "--mandatory", "--reviewer", ""}, {"policy", "delete", id},
+		{"policy", "explain", id, "--env", id, "--path", "a.txt"},
+		{"proposal", "list", "--state", "open", "--kind", "publication"}, {"proposal", "get", id},
+		{"proposal", "history", id}, {"proposal", "submit", id, "--reason", "Why", "--ticket", "OPS-1"},
+		{"proposal", "approve", id, "--content", "a", "--impact", "b", "-m", "Good"},
+		{"proposal", "reject", id, "-m", "No"}, {"proposal", "comment", id, "-m", "Hello"},
+		{"proposal", "cancel", id}, {"proposal", "publish", id},
+		{"proposal", "override", id, "--reason", "Outage", "--requirement", id + "@1"},
+		{"deployment", "approval", id}, {"deployment", "approve", id, "--content", "a", "--impact", "b"},
+		{"deployment", "reject", id, "-m", "No"}, {"deployment", "start", id},
+		{"deployment", "override", id, "--reason", "Outage", "--requirement", id + "@1"},
+		{"audit", "retention", "set", "90"}, {"audit", "retention", "set", "forever", "--installation"},
 	}
 
 	for _, format := range []string{"table", "json", "yaml", "name"} {
@@ -428,7 +451,7 @@ func deployment(state string) map[string]any {
 }
 
 func TestDeployWaits(test *testing.T) {
-	for state, code := range map[string]int{"succeeded": 0, "failed": 7, "cancelled": 7, "running": 8} {
+	for state, code := range map[string]int{"succeeded": 0, "failed": 7, "cancelled": 7, "awaiting_approval": 7, "running": 8} {
 		polls := 0
 
 		stub := newFake(test, func(received call) reply {
@@ -462,6 +485,38 @@ func TestDeployWaits(test *testing.T) {
 		if calls[0].header.Get("Idempotency-Key") == calls[1].header.Get("Idempotency-Key") {
 			test.Error("release and deployment share an idempotency key")
 		}
+	}
+}
+
+func TestAdministrativeRequest(test *testing.T) {
+	stub := newFake(test, automatic)
+	run := stub.session(test)
+	run.input = "action: policy.delete\nresourceId: " + firstID + "\n"
+
+	result := run.exec("proposal", "request", "-f", "-", "--reason", "Unused")
+
+	if result.code != 0 || !strings.Contains(stub.recorded()[0].body, `"action":"policy.delete"`) {
+		test.Errorf("request exited %d: %s", result.code, result.errors)
+	}
+}
+
+func TestDecisionsNameWhatWasReviewed(test *testing.T) {
+	stub := newFake(test, automatic)
+	run := stub.session(test)
+
+	for _, arguments := range [][]string{
+		{"proposal", "approve", firstID}, {"deployment", "approve", firstID, "--content", "a"},
+		{"proposal", "override", firstID, "--reason", "Outage"},
+		{"proposal", "override", firstID, "--requirement", firstID + "@1"},
+		{"deployment", "override", firstID, "--reason", "Outage", "--requirement", firstID},
+	} {
+		if result := run.exec(arguments...); result.code != 2 {
+			test.Errorf("%v exited %d", arguments, result.code)
+		}
+	}
+
+	if len(stub.recorded()) != 0 {
+		test.Error("an incomplete decision was sent")
 	}
 }
 

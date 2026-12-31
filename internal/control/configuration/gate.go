@@ -40,12 +40,16 @@ type Request struct {
 
 	// Message defaults to the draft's title.
 	Message *string
+
+	// Proposal is the proposal that a submitted draft belongs to. The gate checks that it does.
+	Proposal uuid.UUID
 }
 
 // Gate decides whether a valid publication may proceed. It runs inside the publication transaction while the workspace
-// is locked, after permissions, conflicts, and violations have been checked. An error cancels the publication.
+// is locked, after permissions, conflicts, and violations have been checked. An error cancels the publication. The
+// result describes the policy versions that decided, for the audit record.
 type Gate interface {
-	AdmitPublication(ctx context.Context, tx pgx.Tx, publication Publication) error
+	AdmitPublication(ctx context.Context, tx pgx.Tx, publication Publication) ([]map[string]any, error)
 }
 
 // Publication describes what is about to be published.

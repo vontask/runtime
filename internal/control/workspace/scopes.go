@@ -232,7 +232,7 @@ func (handler *Handler) UpdateScope(
 	var updated generated.Scope
 
 	err := database.Transact(ctx, handler.pool, func(tx pgx.Tx) (err error) {
-		updated, err = updateScope(ctx, tx, workspaceID, scopeID, body)
+		updated, err = handler.ChangeScope(ctx, tx, workspaceID, scopeID, body)
 
 		return err
 	})
@@ -246,7 +246,8 @@ func (handler *Handler) UpdateScope(
 	httpapi.Respond(w, r, http.StatusOK, updated)
 }
 
-func updateScope(
+// ChangeScope renames or moves a scope, as the context's principal.
+func (handler *Handler) ChangeScope(
 	ctx context.Context,
 	tx pgx.Tx,
 	workspaceID uuid.UUID,
@@ -278,7 +279,7 @@ func updateScope(
 	eventAction := "scope.updated"
 
 	if requestBody.ParentID != nil && *requestBody.ParentID != *current.ParentID {
-		if err := moveScope(ctx, tx, workspaceID, current, *requestBody.ParentID); err != nil {
+		if err := handler.moveScope(ctx, tx, workspaceID, current, *requestBody.ParentID); err != nil {
 			return generated.Scope{}, err
 		}
 
@@ -293,7 +294,13 @@ func updateScope(
 }
 
 // moveScope needs permission at both parents: descendants stop inheriting from one and start inheriting from the other.
-func moveScope(ctx context.Context, tx pgx.Tx, workspace uuid.UUID, current scopeRecord, parent uuid.UUID) error {
+func (handler *Handler) moveScope(
+	ctx context.Context,
+	tx pgx.Tx,
+	workspace uuid.UUID,
+	current scopeRecord,
+	parent uuid.UUID,
+) error {
 	const measureTree = "SELECT max(cardinality(lineage)) FROM scopes WHERE workspace_id = $1 AND $2 = ANY (lineage)"
 
 	const updateTree = `
@@ -327,6 +334,19 @@ func moveScope(ctx context.Context, tx pgx.Tx, workspace uuid.UUID, current scop
 
 	if len(parentScope.lineage)+deepest-depth+1 > depthLimit {
 		return exceedDepth()
+	}
+
+	err = handler.gate.AdmitChange(ctx, tx, access.Change{
+		Workspace: workspace,
+		Action:    "scope.move",
+		Resource:  current.ID,
+		Places:    []access.Place{{Scope: current.ID}, {Scope: parent}},
+		Relocates: true,
+		Content:   map[string]any{"from": current.lineage, "to": parentScope.lineage},
+	})
+
+	if err != nil {
+		return err
 	}
 
 	_, err = tx.Exec(ctx, updateTree, workspace, current.ID, parentScope.lineage, depth, parent)

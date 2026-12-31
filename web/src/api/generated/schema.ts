@@ -980,6 +980,406 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/workspaces/{workspaceId}/deployments/{deploymentId}/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                deploymentId: components["parameters"]["DeploymentPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start a deployment that waited for approval.
+         * @description Fails with `approval_required` while a requirement is unmet. Requires `deployment.create`.
+         */
+        post: operations["resumeDeployment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/deployments/{deploymentId}/approval": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                deploymentId: components["parameters"]["DeploymentPath"];
+            };
+            cookie?: never;
+        };
+        /** Read what a deployment needs before the caller may start it, and every decision about it. */
+        get: operations["getDeploymentApproval"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/deployments/{deploymentId}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                deploymentId: components["parameters"]["DeploymentPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve a deployment's release, target, and rollout settings.
+         * @description Starts nothing. Requires `proposal.review`.
+         */
+        post: operations["approveDeployment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/deployments/{deploymentId}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                deploymentId: components["parameters"]["DeploymentPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reject and cancel a deployment that waits for approval.
+         * @description Requires `proposal.review`.
+         */
+        post: operations["rejectDeployment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/deployments/{deploymentId}/override": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                deploymentId: components["parameters"]["DeploymentPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start one deployment in an emergency without the approvals it lacks.
+         * @description Requires `governance.override` and `deployment.create`. The request must name exactly the unmet requirements. Otherwise it fails with `requirements_changed`.
+         */
+        post: operations["overrideDeployment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/policies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /** List policies in effect. */
+        get: operations["listPolicies"];
+        put?: never;
+        /**
+         * Require approvals for one kind of change.
+         * @description Fails with `mandatory_policy` when it asks for less than a mandatory policy that covers the same place, and with `approval_required` when an administration policy covers it. Submit the change as a proposal then.
+         */
+        post: operations["createPolicy"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/policies/{policyId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                policyId: components["parameters"]["PolicyPath"];
+            };
+            cookie?: never;
+        };
+        /** Read a policy. */
+        get: operations["getPolicy"];
+        /**
+         * Replace a policy's settings with a new version.
+         * @description Fails with `policy_changed` when the version is not the current one.
+         */
+        put: operations["updatePolicy"];
+        post?: never;
+        /** Stop applying a policy. Its versions are kept. */
+        delete: operations["deletePolicy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/policies/{policyId}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                policyId: components["parameters"]["PolicyPath"];
+            };
+            cookie?: never;
+        };
+        /** List every version of a policy, newest first. */
+        get: operations["listPolicyVersions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/effective-policy": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Explain which policies decide a change at one place.
+         * @description A real change takes the combined requirements of every place it touches and every application it affects.
+         */
+        get: operations["getEffectivePolicy"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /** List proposals, newest first. */
+        get: operations["listProposals"];
+        put?: never;
+        /**
+         * Submit a draft or an administrative change for review.
+         * @description A submitted draft cannot be edited until its proposal is rejected or cancelled. An administrative change is checked now and carried out only when the proposal is published.
+         */
+        post: operations["createProposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/proposals/{proposalId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                proposalId: components["parameters"]["ProposalPath"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Read a proposal with its current readiness.
+         * @description Preview or compare its draft to see the semantic and textual differences.
+         */
+        get: operations["getProposal"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/proposals/{proposalId}/decisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                proposalId: components["parameters"]["ProposalPath"];
+            };
+            cookie?: never;
+        };
+        /** List everything decided about a proposal, oldest first. */
+        get: operations["listProposalDecisions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/proposals/{proposalId}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                proposalId: components["parameters"]["ProposalPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve exactly the content and impact that were read.
+         * @description Fails with `proposal_changed` when either digest is no longer current. Requires `proposal.review` at every scope the proposal changes.
+         */
+        post: operations["approveProposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/proposals/{proposalId}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                proposalId: components["parameters"]["ProposalPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reject a proposal and return its draft to its author. */
+        post: operations["rejectProposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/proposals/{proposalId}/comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                proposalId: components["parameters"]["ProposalPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add a comment to a proposal's history. */
+        post: operations["commentProposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/proposals/{proposalId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                proposalId: components["parameters"]["ProposalPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Withdraw a proposal so its draft can be edited again.
+         * @description Only the submitter or the draft's author can withdraw it.
+         */
+        post: operations["cancelProposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/proposals/{proposalId}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                proposalId: components["parameters"]["ProposalPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Publish a proposal's draft, or carry out its administrative change.
+         * @description Checks permissions, conflicts, violations, and approvals again under the current policies. Fails with `approval_required` while a requirement is unmet.
+         */
+        post: operations["publishProposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/proposals/{proposalId}/override": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                proposalId: components["parameters"]["ProposalPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Publish one proposal in an emergency without the approvals it lacks.
+         * @description Requires `governance.override` besides every permission publication needs. The request must name exactly the unmet requirements. An administrative change can be overridden only when too few people could ever approve it. Otherwise it fails with `approval_possible`.
+         */
+        post: operations["overrideProposal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/workspaces/{workspaceId}/instances": {
         parameters: {
             query?: never;
@@ -1195,6 +1595,242 @@ export interface paths {
         };
         /** List audit records, newest first. */
         get: operations["listAudits"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/audit/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Export sealed audit records in sequence order.
+         * @description Streams newline-delimited JSON. The export is audited before the first byte. The `header` line says whether the file is `complete`, which only an unfiltered export by someone who can read the whole workspace is. A complete file proves that no record between its first and last sequence is missing or altered. Any other file proves only that Runtime exported it and that it has not changed since. A file without a `trailer` line was cut short. Continue it by passing the last sequence received as `after`.
+         */
+        post: operations["exportAudits"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/audit/verification": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Recalculate the hash chain and report the first problem.
+         * @description The response starts before the calculation ends, so a failure part of the way through closes the connection. Pass a checkpoint kept outside Runtime to detect the removal of the newest records. Requires `audit.read` for the whole workspace.
+         */
+        get: operations["verifyAudits"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/audit/checkpoint": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Read the signed checkpoint of the newest sealed record.
+         * @description Keep copies outside Runtime. They reveal a later removal of records that the database alone cannot. Requires `audit.read` for the whole workspace.
+         */
+        get: operations["getCheckpoint"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/audit/retention": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Read how long audit records are kept.
+         * @description Requires `audit.read` for the whole workspace.
+         */
+        get: operations["getRetention"];
+        /**
+         * Change how long audit records are kept.
+         * @description Records older than the limit are deleted permanently, oldest first. Requires `policy.manage` for the whole workspace.
+         */
+        put: operations["setRetention"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List records that belong to no workspace, such as sign-ins and setup, newest first.
+         * @description Requires an installation administrator.
+         */
+        get: operations["listInstallationAudits"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/audit/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Export sealed audit records in sequence order.
+         * @description Streams newline-delimited JSON. The export is audited before the first byte. The `header` line says whether the file is `complete`, which only an unfiltered export is. A complete file proves that no record between its first and last sequence is missing or altered. Any other file proves only that Runtime exported it and that it has not changed since. A file without a `trailer` line was cut short. Continue it by passing the last sequence received as `after`. Requires an installation administrator.
+         */
+        post: operations["exportInstallationAudits"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/audit/verification": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Recalculate the hash chain and report the first problem.
+         * @description The response starts before the calculation ends, so a failure part of the way through closes the connection. Pass a checkpoint kept outside Runtime to detect the removal of the newest records. Requires an installation administrator.
+         */
+        get: operations["verifyInstallationAudits"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/audit/checkpoint": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the signed checkpoint of the newest sealed record.
+         * @description Keep copies outside Runtime. They reveal a later removal of records that the database alone cannot. Requires an installation administrator.
+         */
+        get: operations["getInstallationCheckpoint"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/audit/retention": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read how long audit records are kept.
+         * @description Requires an installation administrator.
+         */
+        get: operations["getInstallationRetention"];
+        /**
+         * Change how long audit records are kept.
+         * @description Records older than the limit are deleted permanently, oldest first. Requires an installation administrator.
+         */
+        put: operations["setInstallationRetention"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/audit/key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the public key that verifies checkpoints and exports.
+         * @description Record it outside Runtime. A key read from a compromised server proves nothing.
+         */
+        get: operations["getAuditKey"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/audit/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read sealing delay, lost refusal records, and verification failures.
+         * @description Requires an installation administrator.
+         */
+        get: operations["getAuditHealth"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1589,8 +2225,11 @@ export interface components {
         WorkloadDocument: {
             [key: string]: unknown;
         };
-        /** @enum {string} */
-        DraftState: "open" | "published" | "discarded";
+        /**
+         * @description A `submitted` draft belongs to a proposal and cannot be edited.
+         * @enum {string}
+         */
+        DraftState: "open" | "submitted" | "published" | "discarded";
         Draft: {
             /** Format: uuid */
             id: string;
@@ -2043,6 +2682,235 @@ export interface components {
             releaseId: string;
         };
         /**
+         * @description `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, scope moves, and audit settings.
+         * @enum {string}
+         */
+        PolicyKind: "publication" | "deployment" | "administration";
+        PolicySettings: {
+            /** @description Keep these requirements for every more specific place as well. */
+            mandatory: boolean;
+            /** @description How many different people must approve. */
+            approvals: number;
+            /** @description Count only approvals from these members. Omit it to count every reviewer. */
+            reviewers?: string[];
+            /** @description Ignore approvals from anyone who wrote or submitted the change. */
+            separateAuthors: boolean;
+            /** @description Stop anyone who approved the change from carrying it out. */
+            separatePublisher: boolean;
+        };
+        PolicyCreate: {
+            kind: components["schemas"]["PolicyKind"];
+            /** Format: uuid */
+            scopeId: string;
+            /**
+             * Format: uuid
+             * @description Omit to cover every environment.
+             */
+            environmentId?: string;
+            /** @description Limits a publication policy to matching file paths, variable names, or `workload`. `*` matches within one segment and `**` matches any number of segments. */
+            path?: string;
+            settings: components["schemas"]["PolicySettings"];
+        };
+        PolicyUpdate: {
+            /** @description The version being replaced. */
+            version: number;
+            settings: components["schemas"]["PolicySettings"];
+        };
+        Policy: {
+            /** Format: uuid */
+            id: string;
+            kind: components["schemas"]["PolicyKind"];
+            /** Format: uuid */
+            scopeId: string;
+            /** Format: uuid */
+            environmentId?: string;
+            path?: string;
+            version: number;
+            settings: components["schemas"]["PolicySettings"];
+            author: components["schemas"]["Actor"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        PolicyPage: {
+            items: components["schemas"]["Policy"][];
+            nextCursor?: string;
+        };
+        PolicyVersion: {
+            version: number;
+            settings: components["schemas"]["PolicySettings"];
+            /** @description The policy ended with this version. */
+            deleted: boolean;
+            author: components["schemas"]["Actor"];
+            /** Format: date-time */
+            createdAt: string;
+        };
+        PolicyVersionPage: {
+            items: components["schemas"]["PolicyVersion"][];
+            nextCursor?: string;
+        };
+        /**
+         * @description A `most_specific` or `mandatory` policy applies. A `replaced` one gives way to a more specific policy.
+         * @enum {string}
+         */
+        PolicyReason: "most_specific" | "mandatory" | "replaced";
+        PolicySource: {
+            policy: components["schemas"]["Policy"];
+            applies: boolean;
+            reason: components["schemas"]["PolicyReason"];
+        };
+        /** @description Every policy that applies must be met. No approval is needed when none applies. */
+        EffectivePolicy: {
+            sources: components["schemas"]["PolicySource"][];
+        };
+        /** @description What one policy version asks of this change when the caller carries it out. */
+        Requirement: {
+            /** Format: uuid */
+            policyId: string;
+            version: number;
+            kind: components["schemas"]["PolicyKind"];
+            /** Format: uuid */
+            scopeId: string;
+            /** Format: uuid */
+            environmentId?: string;
+            path?: string;
+            mandatory: boolean;
+            /** @description How many people must approve. */
+            approvals: number;
+            /** @description How many approvals count now. */
+            received: number;
+            reviewers?: string[];
+            separateAuthors: boolean;
+            separatePublisher: boolean;
+            met: boolean;
+            /** @description An emergency override stands in for the missing approvals. */
+            overridden?: boolean;
+        };
+        RequirementReference: {
+            /** Format: uuid */
+            policyId: string;
+            version: number;
+        };
+        Blocker: {
+            code: string;
+            message: string;
+        };
+        /** @description Calculated for the caller when it is read. It is never stored. */
+        ApprovalReadiness: {
+            ready: boolean;
+            /** @description Identifies what would be published. Send it back to approve. */
+            content?: string;
+            /** @description Identifies the outcome of publishing now. Send it back to approve. */
+            impact?: string;
+            requirements: components["schemas"]["Requirement"][];
+            /** @description Problems that approval cannot resolve. */
+            blockers: components["schemas"]["Blocker"][];
+        };
+        /** @enum {string} */
+        ProposalKind: "publication" | "administration";
+        /** @enum {string} */
+        ProposalState: "open" | "published" | "rejected" | "cancelled";
+        /** @enum {string} */
+        ProposalAction: "policy.create" | "policy.update" | "policy.delete" | "grant.create" | "grant.delete" | "member.delete" | "scope.move" | "retention.update";
+        /** @description One administrative request, with the properties its own endpoint takes. */
+        ProposalChange: {
+            action: components["schemas"]["ProposalAction"];
+            /**
+             * Format: uuid
+             * @description The policy, grant, user, or scope to change.
+             */
+            resourceId?: string;
+            policy?: components["schemas"]["PolicyCreate"];
+            update?: components["schemas"]["PolicyUpdate"];
+            grant?: components["schemas"]["GrantCreate"];
+            /**
+             * Format: uuid
+             * @description The new parent of a moved scope.
+             */
+            parentId?: string;
+            retention?: components["schemas"]["AuditRetentionPut"];
+        };
+        /** @description Takes either a draft or a change. */
+        ProposalCreate: {
+            /** Format: uuid */
+            draftId?: string;
+            change?: components["schemas"]["ProposalChange"];
+            reason: string;
+            /** @description References to an external tracker. */
+            tickets?: string[];
+        };
+        /** @description A listing leaves out the readiness. */
+        Proposal: {
+            /** Format: uuid */
+            id: string;
+            kind: components["schemas"]["ProposalKind"];
+            state: components["schemas"]["ProposalState"];
+            reason: string;
+            tickets: string[];
+            /** Format: uuid */
+            draftId?: string;
+            /**
+             * Format: int64
+             * @description The revision its draft was published as.
+             */
+            revision?: number;
+            change?: components["schemas"]["ProposalChange"];
+            submitter: components["schemas"]["Actor"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            closedAt?: string;
+            readiness?: components["schemas"]["ApprovalReadiness"];
+        };
+        ProposalPage: {
+            items: components["schemas"]["Proposal"][];
+            nextCursor?: string;
+        };
+        /** @enum {string} */
+        DecisionAction: "submitted" | "approved" | "rejected" | "commented" | "cancelled" | "published" | "overridden";
+        Decision: {
+            /** Format: uuid */
+            id: string;
+            action: components["schemas"]["DecisionAction"];
+            actor: components["schemas"]["Actor"];
+            /**
+             * Format: uuid
+             * @description The user responsible, also when a token acted.
+             */
+            personId: string;
+            comment?: string;
+            content?: string;
+            impact?: string;
+            /** @description The policy versions that were met or overridden. */
+            requirements: components["schemas"]["RequirementReference"][];
+            /** Format: date-time */
+            at: string;
+        };
+        DecisionPage: {
+            items: components["schemas"]["Decision"][];
+            nextCursor?: string;
+        };
+        ApprovalCreate: {
+            content: string;
+            impact: string;
+            comment?: string;
+        };
+        CommentCreate: {
+            comment: string;
+        };
+        OverrideCreate: {
+            reason: string;
+            requirements: components["schemas"]["RequirementReference"][];
+        };
+        DeploymentApproval: {
+            /** Format: uuid */
+            deploymentId: string;
+            state: components["schemas"]["DeploymentState"];
+            readiness: components["schemas"]["ApprovalReadiness"];
+            decisions: components["schemas"]["Decision"][];
+        };
+        /**
          * @description `pending` has no agent, `unknown` has no recent report, and every other value came from the agent.
          * @enum {string}
          */
@@ -2309,6 +3177,141 @@ export interface components {
             items: components["schemas"]["Audit"][];
             nextCursor?: string;
         };
+        /** @description A record that belongs to no workspace. */
+        InstallationAudit: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            at: string;
+            actor: components["schemas"]["Actor"];
+            owner?: components["schemas"]["Actor"];
+            /**
+             * Format: uuid
+             * @description The agent that found a change with an unknown actor.
+             */
+            reporterId?: string;
+            /** @example grant.created */
+            action: string;
+            outcome: components["schemas"]["AuditOutcome"];
+            /** @description The stable error code of a denied or failed action. */
+            code?: string;
+            /** @description How many identical attempts this record stands for. */
+            occurrences: number;
+            /**
+             * Format: uuid
+             * @description The first record of the attempts that this record counts. The first is not included in the count.
+             */
+            repeatsId?: string;
+            /** @example grant */
+            resourceKind: string;
+            /** Format: uuid */
+            resourceId?: string;
+            requestId?: string;
+            details?: {
+                [key: string]: unknown;
+            };
+        };
+        InstallationAuditPage: {
+            items: components["schemas"]["InstallationAudit"][];
+            nextCursor?: string;
+        };
+        AuditHash: string;
+        /** @description A signed statement that the chain had this hash at this sequence. */
+        AuditCheckpoint: {
+            /**
+             * @description `head` for the newest sealed record, or `prune` for the last one pruned.
+             * @example head
+             */
+            purpose: string;
+            /** @description The workspace ID, or `installation`. */
+            chain: string;
+            /** Format: int64 */
+            sequence: number;
+            hash: components["schemas"]["AuditHash"];
+            /** Format: date-time */
+            at: string;
+            keyId: string;
+            /**
+             * Format: byte
+             * @description An Ed25519 signature encoded as base64.
+             */
+            signature: string;
+        };
+        AuditVerification: {
+            valid: boolean;
+            /**
+             * Format: int64
+             * @description Records whose hash was recalculated.
+             */
+            checked: number;
+            /**
+             * Format: int64
+             * @description Records that are not sealed yet and so not protected.
+             */
+            pending: number;
+            problem?: components["schemas"]["AuditProblem"];
+            checkpoint?: components["schemas"]["AuditCheckpoint"];
+            pruned?: components["schemas"]["AuditCheckpoint"];
+        };
+        AuditProblem: {
+            /**
+             * @description Stable identifier. New codes may be added.
+             * @example record_altered
+             */
+            code: string;
+            /**
+             * Format: int64
+             * @description Where the chain stops matching. Zero when no sequence applies.
+             */
+            sequence: number;
+            message: string;
+        };
+        AuditRetention: {
+            /** @description Absent when every record is kept. */
+            days?: number;
+            /** Format: date-time */
+            changedAt?: string;
+            pruned?: components["schemas"]["AuditCheckpoint"];
+        };
+        AuditRetentionPut: {
+            /** @description Omit to keep every record. */
+            days?: number;
+        };
+        AuditKey: {
+            keyId: string;
+            /** @example Ed25519 */
+            algorithm: string;
+            /**
+             * Format: byte
+             * @description The 32-byte key encoded as base64.
+             */
+            publicKey: string;
+        };
+        AuditHealth: {
+            healthy: boolean;
+            /** Format: int64 */
+            pendingRecords: number;
+            /**
+             * Format: int64
+             * @description Age of the oldest record that is not sealed.
+             */
+            sealingLagSeconds: number;
+            /**
+             * Format: int64
+             * @description Refusals this server process could not record since it started.
+             */
+            lostRefusals: number;
+            /**
+             * Format: int64
+             * @description Chains whose latest check found a problem.
+             */
+            brokenChains: number;
+            /**
+             * Format: int64
+             * @description Problems this server process found since it started.
+             */
+            verificationFailures: number;
+        };
         Event: {
             id: string;
             /** @example operation.updated */
@@ -2350,6 +3353,9 @@ export interface components {
         ScopeId: string;
         EnvironmentPath: string;
         DraftPath: string;
+        DeploymentPath: string;
+        PolicyPath: string;
+        ProposalPath: string;
         SecretId: string;
         ReleaseId: string;
         Limit: number;
@@ -2364,6 +3370,20 @@ export interface components {
         /** @description Defaults to the latest revision. */
         RevisionFilter: number;
         FilePath: string;
+        /** @description Return what this user or their tokens did. */
+        AuditPrincipalFilter: string;
+        AuditResourceFilter: string;
+        AuditActorFilter: components["schemas"]["ActorKind"];
+        /** @description An exact action, such as `grant.created`. */
+        AuditActionFilter: string;
+        AuditOutcomeFilter: components["schemas"]["AuditOutcome"];
+        /** @description Return records for this scope and everything beneath it. */
+        AuditScopeFilter: string;
+        AuditRequestFilter: string;
+        /** @description The earliest time to include. */
+        AuditFromFilter: string;
+        /** @description The first time to exclude. */
+        AuditToFilter: string;
         /** @description Repeating a key returns the original result. Reusing one with a different request fails with `idempotency_mismatch`. */
         IdempotencyKey: string;
     };
@@ -4017,6 +5037,595 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    resumeDeployment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                deploymentId: components["parameters"]["DeploymentPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deployment started */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Deployment"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getDeploymentApproval: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                deploymentId: components["parameters"]["DeploymentPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Approval */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeploymentApproval"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    approveDeployment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                deploymentId: components["parameters"]["DeploymentPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApprovalCreate"];
+            };
+        };
+        responses: {
+            /** @description Approval */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeploymentApproval"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    rejectDeployment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                deploymentId: components["parameters"]["DeploymentPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommentCreate"];
+            };
+        };
+        responses: {
+            /** @description Approval */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeploymentApproval"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    overrideDeployment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                deploymentId: components["parameters"]["DeploymentPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OverrideCreate"];
+            };
+        };
+        responses: {
+            /** @description Approval */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeploymentApproval"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listPolicies: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                scopeId?: components["parameters"]["ScopeFilter"];
+                kind?: components["schemas"]["PolicyKind"];
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Policies */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PolicyPage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    createPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PolicyCreate"];
+            };
+        };
+        responses: {
+            /** @description Policy */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Policy"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getPolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                policyId: components["parameters"]["PolicyPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Policy */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Policy"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    updatePolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                policyId: components["parameters"]["PolicyPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PolicyUpdate"];
+            };
+        };
+        responses: {
+            /** @description Policy */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Policy"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    deletePolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                policyId: components["parameters"]["PolicyPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Policy deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listPolicyVersions: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                policyId: components["parameters"]["PolicyPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Versions */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PolicyVersionPage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getEffectivePolicy: {
+        parameters: {
+            query: {
+                kind: components["schemas"]["PolicyKind"];
+                scopeId: string;
+                /** @description Omit for a change that covers every environment. */
+                environmentId?: string;
+                /** @description A file path, a variable name, or `workload`. Only publication policies use it. */
+                path?: string;
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Effective policy */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EffectivePolicy"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listProposals: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                state?: components["schemas"]["ProposalState"];
+                kind?: components["schemas"]["ProposalKind"];
+                draftId?: string;
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Proposals */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProposalPage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    createProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProposalCreate"];
+            };
+        };
+        responses: {
+            /** @description Proposal */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Proposal"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                proposalId: components["parameters"]["ProposalPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Proposal */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Proposal"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listProposalDecisions: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                proposalId: components["parameters"]["ProposalPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Decisions */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DecisionPage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    approveProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                proposalId: components["parameters"]["ProposalPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApprovalCreate"];
+            };
+        };
+        responses: {
+            /** @description Proposal */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Proposal"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    rejectProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                proposalId: components["parameters"]["ProposalPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommentCreate"];
+            };
+        };
+        responses: {
+            /** @description Proposal */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Proposal"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    commentProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                proposalId: components["parameters"]["ProposalPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommentCreate"];
+            };
+        };
+        responses: {
+            /** @description Comment */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Decision"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    cancelProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                proposalId: components["parameters"]["ProposalPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Proposal */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Proposal"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    publishProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                proposalId: components["parameters"]["ProposalPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Proposal */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Proposal"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    overrideProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                proposalId: components["parameters"]["ProposalPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OverrideCreate"];
+            };
+        };
+        responses: {
+            /** @description Proposal */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Proposal"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
     listInstances: {
         parameters: {
             query?: {
@@ -4367,20 +5976,21 @@ export interface operations {
                 limit?: components["parameters"]["Limit"];
                 /** @description The `nextCursor` of the previous page. */
                 cursor?: components["parameters"]["Cursor"];
-                principalId?: string;
-                resourceId?: string;
-                actorKind?: components["schemas"]["ActorKind"];
+                /** @description Return what this user or their tokens did. */
+                principalId?: components["parameters"]["AuditPrincipalFilter"];
+                resourceId?: components["parameters"]["AuditResourceFilter"];
+                actorKind?: components["parameters"]["AuditActorFilter"];
                 /** @description An exact action, such as `grant.created`. */
-                action?: string;
-                outcome?: components["schemas"]["AuditOutcome"];
+                action?: components["parameters"]["AuditActionFilter"];
+                outcome?: components["parameters"]["AuditOutcomeFilter"];
                 /** @description Return records for this scope and everything beneath it. */
-                scopeId?: string;
-                environmentId?: string;
-                requestId?: string;
+                scopeId?: components["parameters"]["AuditScopeFilter"];
+                environmentId?: components["parameters"]["EnvironmentFilter"];
+                requestId?: components["parameters"]["AuditRequestFilter"];
                 /** @description The earliest time to include. */
-                from?: string;
+                from?: components["parameters"]["AuditFromFilter"];
                 /** @description The first time to exclude. */
-                to?: string;
+                to?: components["parameters"]["AuditToFilter"];
             };
             header?: never;
             path: {
@@ -4397,6 +6007,356 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AuditPage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    exportAudits: {
+        parameters: {
+            query?: {
+                /** @description Start after this sequence. Fails with `sequence_pruned` when later records have already been pruned. Without it the export starts at the oldest record kept. */
+                after?: number;
+                /** @description Return what this user or their tokens did. */
+                principalId?: components["parameters"]["AuditPrincipalFilter"];
+                resourceId?: components["parameters"]["AuditResourceFilter"];
+                actorKind?: components["parameters"]["AuditActorFilter"];
+                /** @description An exact action, such as `grant.created`. */
+                action?: components["parameters"]["AuditActionFilter"];
+                outcome?: components["parameters"]["AuditOutcomeFilter"];
+                /** @description Return records for this scope and everything beneath it. */
+                scopeId?: components["parameters"]["AuditScopeFilter"];
+                environmentId?: components["parameters"]["EnvironmentFilter"];
+                requestId?: components["parameters"]["AuditRequestFilter"];
+                /** @description The earliest time to include. */
+                from?: components["parameters"]["AuditFromFilter"];
+                /** @description The first time to exclude. */
+                to?: components["parameters"]["AuditToFilter"];
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Audit export */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/x-ndjson": string;
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    verifyAudits: {
+        parameters: {
+            query?: {
+                /** @description The sequence of a checkpoint kept elsewhere. Requires `hash`. */
+                sequence?: number;
+                /** @description The hash of that checkpoint. Requires `sequence`. */
+                hash?: components["schemas"]["AuditHash"];
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Verification */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditVerification"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getCheckpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Checkpoint */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditCheckpoint"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getRetention: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Retention */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditRetention"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    setRetention: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AuditRetentionPut"];
+            };
+        };
+        responses: {
+            /** @description Retention */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditRetention"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listInstallationAudits: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Return what this user or their tokens did. */
+                principalId?: components["parameters"]["AuditPrincipalFilter"];
+                resourceId?: components["parameters"]["AuditResourceFilter"];
+                actorKind?: components["parameters"]["AuditActorFilter"];
+                /** @description An exact action, such as `grant.created`. */
+                action?: components["parameters"]["AuditActionFilter"];
+                outcome?: components["parameters"]["AuditOutcomeFilter"];
+                requestId?: components["parameters"]["AuditRequestFilter"];
+                /** @description The earliest time to include. */
+                from?: components["parameters"]["AuditFromFilter"];
+                /** @description The first time to exclude. */
+                to?: components["parameters"]["AuditToFilter"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Audit records */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstallationAuditPage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    exportInstallationAudits: {
+        parameters: {
+            query?: {
+                /** @description Start after this sequence. Fails with `sequence_pruned` when later records have already been pruned. Without it the export starts at the oldest record kept. */
+                after?: number;
+                /** @description Return what this user or their tokens did. */
+                principalId?: components["parameters"]["AuditPrincipalFilter"];
+                resourceId?: components["parameters"]["AuditResourceFilter"];
+                actorKind?: components["parameters"]["AuditActorFilter"];
+                /** @description An exact action, such as `grant.created`. */
+                action?: components["parameters"]["AuditActionFilter"];
+                outcome?: components["parameters"]["AuditOutcomeFilter"];
+                requestId?: components["parameters"]["AuditRequestFilter"];
+                /** @description The earliest time to include. */
+                from?: components["parameters"]["AuditFromFilter"];
+                /** @description The first time to exclude. */
+                to?: components["parameters"]["AuditToFilter"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Audit export */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/x-ndjson": string;
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    verifyInstallationAudits: {
+        parameters: {
+            query?: {
+                /** @description The sequence of a checkpoint kept elsewhere. Requires `hash`. */
+                sequence?: number;
+                /** @description The hash of that checkpoint. Requires `sequence`. */
+                hash?: components["schemas"]["AuditHash"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Verification */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditVerification"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getInstallationCheckpoint: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Checkpoint */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditCheckpoint"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getInstallationRetention: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Retention */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditRetention"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    setInstallationRetention: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AuditRetentionPut"];
+            };
+        };
+        responses: {
+            /** @description Retention */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditRetention"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getAuditKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Public key */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditKey"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getAuditHealth: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Audit health */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditHealth"];
                 };
             };
             default: components["responses"]["Error"];

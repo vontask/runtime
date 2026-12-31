@@ -163,22 +163,25 @@ with the CLI, without either using an undocumented endpoint.
 
 - [x] Append-only audit records with outcome, correlation, and honest attribution
 - [x] Denied and failed actions recorded, with governed changes refused when auditing is unavailable
-- [ ] Hash-chained audit sealing, signed checkpoints, and verification
-- [ ] Filtered audit history, export, and an auditor role
-- [ ] Configurable audit retention with a verifiable remainder
+- [x] Hash-chained audit sealing, signed checkpoints, and verification
+- [x] Filtered audit history, export, and an auditor role
+- [x] Configurable audit retention with a verifiable remainder
+- [ ] A broken audit chain restarted under review, with the break kept visible
+- [ ] Audit sealing that continues after a database restore or master key change
 - [x] Durable agent evidence journal with deduplication, gap detection, and bounded exhaustion
 - [ ] Signed policy bundles retained by agents, with freshness limits
 - [ ] Expired leases and withdrawn approvals prevent new work after a disconnection
 - [ ] Optional escalation, quarantine, or shutdown after prolonged noncompliance
 - [ ] Delivery to external logging, SIEM, and independently controlled storage
-- [ ] Inherited, versioned policies with mandatory floors
-- [ ] Change proposals with diffs, impact, reasons, and ticket references
-- [ ] Reviewer requirements, separation of duties, and automatic approval invalidation
-- [ ] Separate deployment approval
-- [ ] Approval for policy, grant, and audit-setting changes
-- [ ] Audited emergency override
+- [x] Inherited, versioned policies with mandatory floors
+- [x] Change proposals with diffs, impact, reasons, and ticket references
+- [x] Reviewer requirements, separation of duties, and automatic approval invalidation
+- [x] Separate deployment approval
+- [x] Approval for policy, grant, and audit-setting changes
+- [x] Audited emergency override
 - [ ] External approvals through the API, events, and webhooks
-- [ ] Proposals and audit history in the dashboard, CLI, and MCP
+- [x] Policies, proposals, approvals, and audit history in the CLI
+- [ ] Policies, proposals, approvals, and audit history in the dashboard and MCP
 
 **Complete when** tests prove that no origin can bypass policy, authors cannot approve their own changes through any
 credential, stale approvals never publish, concurrent proposals cannot combine into an unreviewed result, tampering is

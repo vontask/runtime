@@ -5,6 +5,7 @@ import (
 	"github.com/vontask/runtime/internal/control/configuration"
 	"github.com/vontask/runtime/internal/control/events"
 	"github.com/vontask/runtime/internal/control/fleet"
+	"github.com/vontask/runtime/internal/control/governance"
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
 	"github.com/vontask/runtime/internal/control/identity"
 	"github.com/vontask/runtime/internal/control/membership"
@@ -24,6 +25,7 @@ type (
 	secretsHandler    = secrets.Handler
 	releasesHandler   = releases.Handler
 	fleetHandler      = fleet.Handler
+	governanceHandler = governance.Handler
 )
 
 // handlers serves the whole contract. Each domain promotes its own endpoints.
@@ -37,6 +39,7 @@ type handlers struct {
 	*secretsHandler
 	*releasesHandler
 	*fleetHandler
+	*governanceHandler
 }
 
 var _ generated.ServerInterface = handlers{}

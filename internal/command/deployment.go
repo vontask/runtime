@@ -243,7 +243,7 @@ func (cli *console) deployments() *cobra.Command {
 
 	list.Flags().StringVar(&app, "app", "", "only this application")
 	list.Flags().StringVar(&env, "env", "", "only this environment")
-	list.Flags().StringVar(&state, "state", "", "pending, running, succeeded, failed, or cancelled")
+	list.Flags().StringVar(&state, "state", "", "awaiting_approval, pending, running, succeeded, failed, or cancelled")
 
 	send := func(
 		action func(api *client.Client, ctx context.Context, space, found uuid.UUID) (*http.Response, error),
@@ -295,5 +295,6 @@ func (cli *console) deployments() *cobra.Command {
 
 	watch.Annotations = map[string]string{annotationWatch: "true"}
 
-	return group("deployment", "Inspect and control deployments.", list, get, watch, cancel)
+	return group("deployment", "Inspect and control deployments.",
+		append(cli.approvals(), list, get, watch, cancel)...)
 }

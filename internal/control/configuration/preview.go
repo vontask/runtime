@@ -122,7 +122,8 @@ func comparePositions(left previewPosition, right previewPosition) int {
 	)
 }
 
-// openChanges returns the changes of an open draft that the caller may read.
+// openChanges returns the changes of an unpublished draft that the caller may read. A submitted one is still compared
+// and previewed, because that is what its reviewers judge.
 func openChanges(
 	ctx context.Context,
 	source database.Source,
@@ -135,7 +136,7 @@ func openChanges(
 		return nil, err
 	}
 
-	if draft.State != generated.Open {
+	if draft.State != generated.Open && draft.State != generated.Submitted {
 		return nil, closedDraft()
 	}
 

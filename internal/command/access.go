@@ -47,14 +47,6 @@ var issued = view[client.TokenCreated]{
 	name: func(item client.TokenCreated) string { return item.Value },
 }
 
-var audits = view[client.Audit]{
-	titles: []string{"AT", "ACTOR", "ACTION", "RESOURCE", "RESOURCE ID"},
-	row: func(item client.Audit) []string {
-		return []string{moment(item.At), item.Actor.Name, item.Action, item.ResourceKind, optional(item.ResourceID)}
-	},
-	name: func(item client.Audit) string { return item.ID.String() },
-}
-
 func (cli *console) member(ctx context.Context, space uuid.UUID, reference string) (uuid.UUID, error) {
 	return lookup("member", reference, func(limit *int, cursor *string) (*http.Response, error) {
 		return cli.api.ListMembers(ctx, space, &client.ListMembersParams{Limit: limit, Cursor: cursor})
@@ -295,57 +287,4 @@ func (cli *console) tokens() *cobra.Command {
 		})
 
 	return group("token", "Manage API tokens.", list, create, revoke)
-}
-
-func (cli *console) audit() *cobra.Command {
-	var principal, resource, verb string
-
-	list := listed(cli, "list", "List audit records, newest first.", 0, audits,
-		func(ctx context.Context, _ []string) (pager, error) {
-			var params client.ListAuditsParams
-
-			if principal != "" {
-				found, err := identifier(principal)
-
-				if err != nil {
-					return nil, err
-				}
-
-				params.PrincipalID = &found
-			}
-
-			if resource != "" {
-				found, err := identifier(resource)
-
-				if err != nil {
-					return nil, err
-				}
-
-				params.ResourceID = &found
-			}
-
-			if verb != "" {
-				params.Action = &verb
-			}
-
-			api, space, err := cli.scoped(ctx)
-
-			if err != nil {
-				return nil, err
-			}
-
-			return func(limit *int, cursor *string) (*http.Response, error) {
-				page := params
-
-				page.Limit, page.Cursor = limit, cursor
-
-				return api.ListAudits(ctx, space, &page)
-			}, nil
-		})
-
-	list.Flags().StringVar(&principal, "principal", "", "only actions by this principal ID")
-	list.Flags().StringVar(&resource, "resource", "", "only actions on this resource ID")
-	list.Flags().StringVar(&verb, "action", "", "only this action, such as grant.created")
-
-	return group("audit", "Read the audit history.", list)
 }

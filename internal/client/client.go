@@ -134,6 +134,39 @@ func (e CapacityReasonCode) Valid() bool {
 	}
 }
 
+// Defines values for DecisionAction.
+const (
+	DecisionApproved   DecisionAction = "approved"
+	DecisionCancelled  DecisionAction = "cancelled"
+	DecisionCommented  DecisionAction = "commented"
+	DecisionOverridden DecisionAction = "overridden"
+	DecisionPublished  DecisionAction = "published"
+	DecisionRejected   DecisionAction = "rejected"
+	DecisionSubmitted  DecisionAction = "submitted"
+)
+
+// Valid indicates whether the value is a known member of the DecisionAction enum.
+func (e DecisionAction) Valid() bool {
+	switch e {
+	case DecisionApproved:
+		return true
+	case DecisionCancelled:
+		return true
+	case DecisionCommented:
+		return true
+	case DecisionOverridden:
+		return true
+	case DecisionPublished:
+		return true
+	case DecisionRejected:
+		return true
+	case DecisionSubmitted:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DeploymentState.
 const (
 	DeploymentStateAwaitingApproval DeploymentState = "awaiting_approval"
@@ -217,6 +250,7 @@ const (
 	Discarded DraftState = "discarded"
 	Open      DraftState = "open"
 	Published DraftState = "published"
+	Submitted DraftState = "submitted"
 )
 
 // Valid indicates whether the value is a known member of the DraftState enum.
@@ -227,6 +261,8 @@ func (e DraftState) Valid() bool {
 	case Open:
 		return true
 	case Published:
+		return true
+	case Submitted:
 		return true
 	default:
 		return false
@@ -482,6 +518,126 @@ func (e Permission) Valid() bool {
 	}
 }
 
+// Defines values for PolicyKind.
+const (
+	PolicyAdministration PolicyKind = "administration"
+	PolicyDeployment     PolicyKind = "deployment"
+	PolicyPublication    PolicyKind = "publication"
+)
+
+// Valid indicates whether the value is a known member of the PolicyKind enum.
+func (e PolicyKind) Valid() bool {
+	switch e {
+	case PolicyAdministration:
+		return true
+	case PolicyDeployment:
+		return true
+	case PolicyPublication:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PolicyReason.
+const (
+	ReasonMandatory    PolicyReason = "mandatory"
+	ReasonMostSpecific PolicyReason = "most_specific"
+	ReasonReplaced     PolicyReason = "replaced"
+)
+
+// Valid indicates whether the value is a known member of the PolicyReason enum.
+func (e PolicyReason) Valid() bool {
+	switch e {
+	case ReasonMandatory:
+		return true
+	case ReasonMostSpecific:
+		return true
+	case ReasonReplaced:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProposalAction.
+const (
+	ActionGrantCreate     ProposalAction = "grant.create"
+	ActionGrantDelete     ProposalAction = "grant.delete"
+	ActionMemberDelete    ProposalAction = "member.delete"
+	ActionPolicyCreate    ProposalAction = "policy.create"
+	ActionPolicyDelete    ProposalAction = "policy.delete"
+	ActionPolicyUpdate    ProposalAction = "policy.update"
+	ActionRetentionUpdate ProposalAction = "retention.update"
+	ActionScopeMove       ProposalAction = "scope.move"
+)
+
+// Valid indicates whether the value is a known member of the ProposalAction enum.
+func (e ProposalAction) Valid() bool {
+	switch e {
+	case ActionGrantCreate:
+		return true
+	case ActionGrantDelete:
+		return true
+	case ActionMemberDelete:
+		return true
+	case ActionPolicyCreate:
+		return true
+	case ActionPolicyDelete:
+		return true
+	case ActionPolicyUpdate:
+		return true
+	case ActionRetentionUpdate:
+		return true
+	case ActionScopeMove:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProposalKind.
+const (
+	ProposalAdministration ProposalKind = "administration"
+	ProposalPublication    ProposalKind = "publication"
+)
+
+// Valid indicates whether the value is a known member of the ProposalKind enum.
+func (e ProposalKind) Valid() bool {
+	switch e {
+	case ProposalAdministration:
+		return true
+	case ProposalPublication:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ProposalState.
+const (
+	ProposalCancelled ProposalState = "cancelled"
+	ProposalOpen      ProposalState = "open"
+	ProposalPublished ProposalState = "published"
+	ProposalRejected  ProposalState = "rejected"
+)
+
+// Valid indicates whether the value is a known member of the ProposalState enum.
+func (e ProposalState) Valid() bool {
+	switch e {
+	case ProposalCancelled:
+		return true
+	case ProposalOpen:
+		return true
+	case ProposalPublished:
+		return true
+	case ProposalRejected:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ReadinessKind.
 const (
 	ReadinessKindHTTP    ReadinessKind = "http"
@@ -639,6 +795,27 @@ type AgentUpdate struct {
 	Name     *DisplayName `json:"name,omitempty"`
 }
 
+// ApprovalCreate defines model for ApprovalCreate.
+type ApprovalCreate struct {
+	Comment *string `json:"comment,omitempty"`
+	Content string  `json:"content"`
+	Impact  string  `json:"impact"`
+}
+
+// ApprovalReadiness Calculated for the caller when it is read. It is never stored.
+type ApprovalReadiness struct {
+	// Blockers Problems that approval cannot resolve.
+	Blockers []Blocker `json:"blockers"`
+
+	// Content Identifies what would be published. Send it back to approve.
+	Content *string `json:"content,omitempty"`
+
+	// Impact Identifies the outcome of publishing now. Send it back to approve.
+	Impact       *string       `json:"impact,omitempty"`
+	Ready        bool          `json:"ready"`
+	Requirements []Requirement `json:"requirements"`
+}
+
 // Audit Names are the ones recorded at the time. Records outlive the resources they describe.
 type Audit struct {
 	// Action Example: grant.created
@@ -680,6 +857,55 @@ type Audit struct {
 	ScopeID      openapi_types.UUID `json:"scopeId"`
 }
 
+// AuditCheckpoint A signed statement that the chain had this hash at this sequence.
+type AuditCheckpoint struct {
+	At time.Time `json:"at"`
+
+	// Chain The workspace ID, or `installation`.
+	Chain string    `json:"chain"`
+	Hash  AuditHash `json:"hash"`
+	KeyID string    `json:"keyId"`
+
+	// Purpose `head` for the newest sealed record, or `prune` for the last one pruned.
+	//
+	// Example: head
+	Purpose  string `json:"purpose"`
+	Sequence int64  `json:"sequence"`
+
+	// Signature An Ed25519 signature encoded as base64.
+	Signature []byte `json:"signature"`
+}
+
+// AuditHash defines model for AuditHash.
+type AuditHash = string
+
+// AuditHealth defines model for AuditHealth.
+type AuditHealth struct {
+	// BrokenChains Chains whose latest check found a problem.
+	BrokenChains int64 `json:"brokenChains"`
+	Healthy      bool  `json:"healthy"`
+
+	// LostRefusals Refusals this server process could not record since it started.
+	LostRefusals   int64 `json:"lostRefusals"`
+	PendingRecords int64 `json:"pendingRecords"`
+
+	// SealingLagSeconds Age of the oldest record that is not sealed.
+	SealingLagSeconds int64 `json:"sealingLagSeconds"`
+
+	// VerificationFailures Problems this server process found since it started.
+	VerificationFailures int64 `json:"verificationFailures"`
+}
+
+// AuditKey defines model for AuditKey.
+type AuditKey struct {
+	// Algorithm Example: Ed25519
+	Algorithm string `json:"algorithm"`
+	KeyID     string `json:"keyId"`
+
+	// PublicKey The 32-byte key encoded as base64.
+	PublicKey []byte `json:"publicKey"`
+}
+
 // AuditOutcome defines model for AuditOutcome.
 type AuditOutcome string
 
@@ -687,6 +913,58 @@ type AuditOutcome string
 type AuditPage struct {
 	Items      []Audit `json:"items"`
 	NextCursor *string `json:"nextCursor,omitempty"`
+}
+
+// AuditProblem defines model for AuditProblem.
+type AuditProblem struct {
+	// Code Stable identifier. New codes may be added.
+	//
+	// Example: record_altered
+	Code    string `json:"code"`
+	Message string `json:"message"`
+
+	// Sequence Where the chain stops matching. Zero when no sequence applies.
+	Sequence int64 `json:"sequence"`
+}
+
+// AuditRetention defines model for AuditRetention.
+type AuditRetention struct {
+	ChangedAt *time.Time `json:"changedAt,omitempty"`
+
+	// Days Absent when every record is kept.
+	Days *int `json:"days,omitempty"`
+
+	// Pruned A signed statement that the chain had this hash at this sequence.
+	Pruned *AuditCheckpoint `json:"pruned,omitempty"`
+}
+
+// AuditRetentionPut defines model for AuditRetentionPut.
+type AuditRetentionPut struct {
+	// Days Omit to keep every record.
+	Days *int `json:"days,omitempty"`
+}
+
+// AuditVerification defines model for AuditVerification.
+type AuditVerification struct {
+	// Checked Records whose hash was recalculated.
+	Checked int64 `json:"checked"`
+
+	// Checkpoint A signed statement that the chain had this hash at this sequence.
+	Checkpoint *AuditCheckpoint `json:"checkpoint,omitempty"`
+
+	// Pending Records that are not sealed yet and so not protected.
+	Pending int64         `json:"pending"`
+	Problem *AuditProblem `json:"problem,omitempty"`
+
+	// Pruned A signed statement that the chain had this hash at this sequence.
+	Pruned *AuditCheckpoint `json:"pruned,omitempty"`
+	Valid  bool             `json:"valid"`
+}
+
+// Blocker defines model for Blocker.
+type Blocker struct {
+	Code    string `json:"code"`
+	Message string `json:"message"`
 }
 
 // Build defines model for Build.
@@ -793,12 +1071,45 @@ type ChangePut struct {
 	Workload *WorkloadDocument `json:"workload,omitempty"`
 }
 
+// CommentCreate defines model for CommentCreate.
+type CommentCreate struct {
+	Comment string `json:"comment"`
+}
+
 // Conflict An entry published after the draft's base revision.
 type Conflict struct {
 	ChangeID openapi_types.UUID `json:"changeId"`
 	EntryID  openapi_types.UUID `json:"entryId"`
 	Path     string             `json:"path"`
 	Revision int64              `json:"revision"`
+}
+
+// Decision defines model for Decision.
+type Decision struct {
+	Action DecisionAction `json:"action"`
+
+	// Actor Who performed an action. The name is the one recorded at the time.
+	Actor   Actor              `json:"actor"`
+	At      time.Time          `json:"at"`
+	Comment *string            `json:"comment,omitempty"`
+	Content *string            `json:"content,omitempty"`
+	ID      openapi_types.UUID `json:"id"`
+	Impact  *string            `json:"impact,omitempty"`
+
+	// PersonID The user responsible, also when a token acted.
+	PersonID openapi_types.UUID `json:"personId"`
+
+	// Requirements The policy versions that were met or overridden.
+	Requirements []RequirementReference `json:"requirements"`
+}
+
+// DecisionAction defines model for DecisionAction.
+type DecisionAction string
+
+// DecisionPage defines model for DecisionPage.
+type DecisionPage struct {
+	Items      []Decision `json:"items"`
+	NextCursor *string    `json:"nextCursor,omitempty"`
 }
 
 // Deployment defines model for Deployment.
@@ -824,6 +1135,18 @@ type Deployment struct {
 
 	// Steps Progress on each instance. Present only when reading one deployment.
 	Steps *[]DeploymentStep `json:"steps,omitempty"`
+}
+
+// DeploymentApproval defines model for DeploymentApproval.
+type DeploymentApproval struct {
+	Decisions    []Decision         `json:"decisions"`
+	DeploymentID openapi_types.UUID `json:"deploymentId"`
+
+	// Readiness Calculated for the caller when it is read. It is never stored.
+	Readiness ApprovalReadiness `json:"readiness"`
+
+	// State `awaiting_approval` has started nothing and holds back no other deployment. Starting it needs an approval.
+	State DeploymentState `json:"state"`
 }
 
 // DeploymentCreate defines model for DeploymentCreate.
@@ -912,7 +1235,9 @@ type Draft struct {
 	ID           openapi_types.UUID `json:"id"`
 
 	// Revision The revision this draft was published as.
-	Revision  *int64     `json:"revision,omitempty"`
+	Revision *int64 `json:"revision,omitempty"`
+
+	// State A `submitted` draft belongs to a proposal and cannot be edited.
 	State     DraftState `json:"state"`
 	Title     string     `json:"title"`
 	UpdatedAt time.Time  `json:"updatedAt"`
@@ -935,7 +1260,7 @@ type DraftPublish struct {
 	Message *string `json:"message,omitempty"`
 }
 
-// DraftState defines model for DraftState.
+// DraftState A `submitted` draft belongs to a proposal and cannot be edited.
 type DraftState string
 
 // Effective defines model for Effective.
@@ -965,6 +1290,11 @@ type EffectiveFile struct {
 	Provenance []Provenance `json:"provenance"`
 	Size       int64        `json:"size"`
 	Template   bool         `json:"template"`
+}
+
+// EffectivePolicy Every policy that applies must be met. No approval is needed when none applies.
+type EffectivePolicy struct {
+	Sources []PolicySource `json:"sources"`
 }
 
 // EffectiveVariable defines model for EffectiveVariable.
@@ -1155,6 +1485,45 @@ type GrantPage struct {
 	NextCursor *string `json:"nextCursor,omitempty"`
 }
 
+// InstallationAudit A record that belongs to no workspace.
+type InstallationAudit struct {
+	// Action Example: grant.created
+	Action string `json:"action"`
+
+	// Actor Who performed an action. The name is the one recorded at the time.
+	Actor Actor     `json:"actor"`
+	At    time.Time `json:"at"`
+
+	// Code The stable error code of a denied or failed action.
+	Code    *string            `json:"code,omitempty"`
+	Details *map[string]any    `json:"details,omitempty"`
+	ID      openapi_types.UUID `json:"id"`
+
+	// Occurrences How many identical attempts this record stands for.
+	Occurrences int          `json:"occurrences"`
+	Outcome     AuditOutcome `json:"outcome"`
+
+	// Owner Who performed an action. The name is the one recorded at the time.
+	Owner *Actor `json:"owner,omitempty"`
+
+	// RepeatsID The first record of the attempts that this record counts. The first is not included in the count.
+	RepeatsID *openapi_types.UUID `json:"repeatsId,omitempty"`
+
+	// ReporterID The agent that found a change with an unknown actor.
+	ReporterID *openapi_types.UUID `json:"reporterId,omitempty"`
+	RequestID  *string             `json:"requestId,omitempty"`
+	ResourceID *openapi_types.UUID `json:"resourceId,omitempty"`
+
+	// ResourceKind Example: grant
+	ResourceKind string `json:"resourceKind"`
+}
+
+// InstallationAuditPage defines model for InstallationAuditPage.
+type InstallationAuditPage struct {
+	Items      []InstallationAudit `json:"items"`
+	NextCursor *string             `json:"nextCursor,omitempty"`
+}
+
 // Instance defines model for Instance.
 type Instance struct {
 	AgentID       *openapi_types.UUID `json:"agentId,omitempty"`
@@ -1335,6 +1704,12 @@ type OperationPage struct {
 // OperationState defines model for OperationState.
 type OperationState string
 
+// OverrideCreate defines model for OverrideCreate.
+type OverrideCreate struct {
+	Reason       string                 `json:"reason"`
+	Requirements []RequirementReference `json:"requirements"`
+}
+
 // PasswordChange defines model for PasswordChange.
 type PasswordChange struct {
 	CurrentPassword string      `json:"currentPassword"`
@@ -1352,6 +1727,102 @@ type PatchOperation = json.RawMessage
 
 // Permission defines model for Permission.
 type Permission string
+
+// Policy defines model for Policy.
+type Policy struct {
+	// Author Who performed an action. The name is the one recorded at the time.
+	Author        Actor               `json:"author"`
+	CreatedAt     time.Time           `json:"createdAt"`
+	EnvironmentID *openapi_types.UUID `json:"environmentId,omitempty"`
+	ID            openapi_types.UUID  `json:"id"`
+
+	// Kind `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, scope moves, and audit settings.
+	Kind      PolicyKind         `json:"kind"`
+	Path      *string            `json:"path,omitempty"`
+	ScopeID   openapi_types.UUID `json:"scopeId"`
+	Settings  PolicySettings     `json:"settings"`
+	UpdatedAt time.Time          `json:"updatedAt"`
+	Version   int                `json:"version"`
+}
+
+// PolicyCreate defines model for PolicyCreate.
+type PolicyCreate struct {
+	// EnvironmentID Omit to cover every environment.
+	EnvironmentID *openapi_types.UUID `json:"environmentId,omitempty"`
+
+	// Kind `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, scope moves, and audit settings.
+	Kind PolicyKind `json:"kind"`
+
+	// Path Limits a publication policy to matching file paths, variable names, or `workload`. `*` matches within one segment and `**` matches any number of segments.
+	Path     *string            `json:"path,omitempty"`
+	ScopeID  openapi_types.UUID `json:"scopeId"`
+	Settings PolicySettings     `json:"settings"`
+}
+
+// PolicyKind `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, scope moves, and audit settings.
+type PolicyKind string
+
+// PolicyPage defines model for PolicyPage.
+type PolicyPage struct {
+	Items      []Policy `json:"items"`
+	NextCursor *string  `json:"nextCursor,omitempty"`
+}
+
+// PolicyReason A `most_specific` or `mandatory` policy applies. A `replaced` one gives way to a more specific policy.
+type PolicyReason string
+
+// PolicySettings defines model for PolicySettings.
+type PolicySettings struct {
+	// Approvals How many different people must approve.
+	Approvals int `json:"approvals"`
+
+	// Mandatory Keep these requirements for every more specific place as well.
+	Mandatory bool `json:"mandatory"`
+
+	// Reviewers Count only approvals from these members. Omit it to count every reviewer.
+	Reviewers *[]openapi_types.UUID `json:"reviewers,omitempty"`
+
+	// SeparateAuthors Ignore approvals from anyone who wrote or submitted the change.
+	SeparateAuthors bool `json:"separateAuthors"`
+
+	// SeparatePublisher Stop anyone who approved the change from carrying it out.
+	SeparatePublisher bool `json:"separatePublisher"`
+}
+
+// PolicySource defines model for PolicySource.
+type PolicySource struct {
+	Applies bool   `json:"applies"`
+	Policy  Policy `json:"policy"`
+
+	// Reason A `most_specific` or `mandatory` policy applies. A `replaced` one gives way to a more specific policy.
+	Reason PolicyReason `json:"reason"`
+}
+
+// PolicyUpdate defines model for PolicyUpdate.
+type PolicyUpdate struct {
+	Settings PolicySettings `json:"settings"`
+
+	// Version The version being replaced.
+	Version int `json:"version"`
+}
+
+// PolicyVersion defines model for PolicyVersion.
+type PolicyVersion struct {
+	// Author Who performed an action. The name is the one recorded at the time.
+	Author    Actor     `json:"author"`
+	CreatedAt time.Time `json:"createdAt"`
+
+	// Deleted The policy ended with this version.
+	Deleted  bool           `json:"deleted"`
+	Settings PolicySettings `json:"settings"`
+	Version  int            `json:"version"`
+}
+
+// PolicyVersionPage defines model for PolicyVersionPage.
+type PolicyVersionPage struct {
+	Items      []PolicyVersion `json:"items"`
+	NextCursor *string         `json:"nextCursor,omitempty"`
+}
 
 // Port defines model for Port.
 type Port struct {
@@ -1412,6 +1883,70 @@ type PrincipalGrant struct {
 	ScopeID openapi_types.UUID `json:"scopeId"`
 }
 
+// Proposal A listing leaves out the readiness.
+type Proposal struct {
+	// Change One administrative request, with the properties its own endpoint takes.
+	Change    *ProposalChange     `json:"change,omitempty"`
+	ClosedAt  *time.Time          `json:"closedAt,omitempty"`
+	CreatedAt time.Time           `json:"createdAt"`
+	DraftID   *openapi_types.UUID `json:"draftId,omitempty"`
+	ID        openapi_types.UUID  `json:"id"`
+	Kind      ProposalKind        `json:"kind"`
+
+	// Readiness Calculated for the caller when it is read. It is never stored.
+	Readiness *ApprovalReadiness `json:"readiness,omitempty"`
+	Reason    string             `json:"reason"`
+
+	// Revision The revision its draft was published as.
+	Revision *int64        `json:"revision,omitempty"`
+	State    ProposalState `json:"state"`
+
+	// Submitter Who performed an action. The name is the one recorded at the time.
+	Submitter Actor    `json:"submitter"`
+	Tickets   []string `json:"tickets"`
+}
+
+// ProposalAction defines model for ProposalAction.
+type ProposalAction string
+
+// ProposalChange One administrative request, with the properties its own endpoint takes.
+type ProposalChange struct {
+	Action ProposalAction `json:"action"`
+	Grant  *GrantCreate   `json:"grant,omitempty"`
+
+	// ParentID The new parent of a moved scope.
+	ParentID *openapi_types.UUID `json:"parentId,omitempty"`
+	Policy   *PolicyCreate       `json:"policy,omitempty"`
+
+	// ResourceID The policy, grant, user, or scope to change.
+	ResourceID *openapi_types.UUID `json:"resourceId,omitempty"`
+	Retention  *AuditRetentionPut  `json:"retention,omitempty"`
+	Update     *PolicyUpdate       `json:"update,omitempty"`
+}
+
+// ProposalCreate Takes either a draft or a change.
+type ProposalCreate struct {
+	// Change One administrative request, with the properties its own endpoint takes.
+	Change  *ProposalChange     `json:"change,omitempty"`
+	DraftID *openapi_types.UUID `json:"draftId,omitempty"`
+	Reason  string              `json:"reason"`
+
+	// Tickets References to an external tracker.
+	Tickets *[]string `json:"tickets,omitempty"`
+}
+
+// ProposalKind defines model for ProposalKind.
+type ProposalKind string
+
+// ProposalPage defines model for ProposalPage.
+type ProposalPage struct {
+	Items      []Proposal `json:"items"`
+	NextCursor *string    `json:"nextCursor,omitempty"`
+}
+
+// ProposalState defines model for ProposalState.
+type ProposalState string
+
 // Provenance defines model for Provenance.
 type Provenance struct {
 	// ChangeID Present when the draft supplied this layer.
@@ -1467,6 +2002,37 @@ type ReleaseCreate struct {
 type ReleasePage struct {
 	Items      []Release `json:"items"`
 	NextCursor *string   `json:"nextCursor,omitempty"`
+}
+
+// Requirement What one policy version asks of this change when the caller carries it out.
+type Requirement struct {
+	// Approvals How many people must approve.
+	Approvals     int                 `json:"approvals"`
+	EnvironmentID *openapi_types.UUID `json:"environmentId,omitempty"`
+
+	// Kind `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, scope moves, and audit settings.
+	Kind      PolicyKind `json:"kind"`
+	Mandatory bool       `json:"mandatory"`
+	Met       bool       `json:"met"`
+
+	// Overridden An emergency override stands in for the missing approvals.
+	Overridden *bool              `json:"overridden,omitempty"`
+	Path       *string            `json:"path,omitempty"`
+	PolicyID   openapi_types.UUID `json:"policyId"`
+
+	// Received How many approvals count now.
+	Received          int                   `json:"received"`
+	Reviewers         *[]openapi_types.UUID `json:"reviewers,omitempty"`
+	ScopeID           openapi_types.UUID    `json:"scopeId"`
+	SeparateAuthors   bool                  `json:"separateAuthors"`
+	SeparatePublisher bool                  `json:"separatePublisher"`
+	Version           int                   `json:"version"`
+}
+
+// RequirementReference defines model for RequirementReference.
+type RequirementReference struct {
+	PolicyID openapi_types.UUID `json:"policyId"`
+	Version  int                `json:"version"`
 }
 
 // Resources defines model for Resources.
@@ -1803,8 +2369,38 @@ type AgentFilter = openapi_types.UUID
 // ApplicationFilter defines model for ApplicationFilter.
 type ApplicationFilter = openapi_types.UUID
 
+// AuditActionFilter defines model for AuditActionFilter.
+type AuditActionFilter = string
+
+// AuditActorFilter defines model for AuditActorFilter.
+type AuditActorFilter = ActorKind
+
+// AuditFromFilter defines model for AuditFromFilter.
+type AuditFromFilter = time.Time
+
+// AuditOutcomeFilter defines model for AuditOutcomeFilter.
+type AuditOutcomeFilter = AuditOutcome
+
+// AuditPrincipalFilter defines model for AuditPrincipalFilter.
+type AuditPrincipalFilter = openapi_types.UUID
+
+// AuditRequestFilter defines model for AuditRequestFilter.
+type AuditRequestFilter = string
+
+// AuditResourceFilter defines model for AuditResourceFilter.
+type AuditResourceFilter = openapi_types.UUID
+
+// AuditScopeFilter defines model for AuditScopeFilter.
+type AuditScopeFilter = openapi_types.UUID
+
+// AuditToFilter defines model for AuditToFilter.
+type AuditToFilter = time.Time
+
 // Cursor defines model for Cursor.
 type Cursor = string
+
+// DeploymentPath defines model for DeploymentPath.
+type DeploymentPath = openapi_types.UUID
 
 // DraftFilter defines model for DraftFilter.
 type DraftFilter = openapi_types.UUID
@@ -1827,6 +2423,12 @@ type IdempotencyKey = string
 // Limit defines model for Limit.
 type Limit = int
 
+// PolicyPath defines model for PolicyPath.
+type PolicyPath = openapi_types.UUID
+
+// ProposalPath defines model for ProposalPath.
+type ProposalPath = openapi_types.UUID
+
 // ReleaseID defines model for ReleaseId.
 type ReleaseID = openapi_types.UUID
 
@@ -1847,6 +2449,61 @@ type WorkspaceID = openapi_types.UUID
 
 // Error defines model for Error.
 type Error = ErrorBody
+
+// ListInstallationAuditsParams defines parameters for ListInstallationAudits.
+type ListInstallationAuditsParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// PrincipalID Return what this user or their tokens did.
+	PrincipalID *AuditPrincipalFilter `form:"principalId,omitempty" json:"principalId,omitempty"`
+	ResourceID  *AuditResourceFilter  `form:"resourceId,omitempty" json:"resourceId,omitempty"`
+	ActorKind   *AuditActorFilter     `form:"actorKind,omitempty" json:"actorKind,omitempty"`
+
+	// Action An exact action, such as `grant.created`.
+	Action    *AuditActionFilter  `form:"action,omitempty" json:"action,omitempty"`
+	Outcome   *AuditOutcomeFilter `form:"outcome,omitempty" json:"outcome,omitempty"`
+	RequestID *AuditRequestFilter `form:"requestId,omitempty" json:"requestId,omitempty"`
+
+	// From The earliest time to include.
+	From *AuditFromFilter `form:"from,omitempty" json:"from,omitempty"`
+
+	// To The first time to exclude.
+	To *AuditToFilter `form:"to,omitempty" json:"to,omitempty"`
+}
+
+// ExportInstallationAuditsParams defines parameters for ExportInstallationAudits.
+type ExportInstallationAuditsParams struct {
+	// After Start after this sequence. Fails with `sequence_pruned` when later records have already been pruned. Without it the export starts at the oldest record kept.
+	After *int64 `form:"after,omitempty" json:"after,omitempty"`
+
+	// PrincipalID Return what this user or their tokens did.
+	PrincipalID *AuditPrincipalFilter `form:"principalId,omitempty" json:"principalId,omitempty"`
+	ResourceID  *AuditResourceFilter  `form:"resourceId,omitempty" json:"resourceId,omitempty"`
+	ActorKind   *AuditActorFilter     `form:"actorKind,omitempty" json:"actorKind,omitempty"`
+
+	// Action An exact action, such as `grant.created`.
+	Action    *AuditActionFilter  `form:"action,omitempty" json:"action,omitempty"`
+	Outcome   *AuditOutcomeFilter `form:"outcome,omitempty" json:"outcome,omitempty"`
+	RequestID *AuditRequestFilter `form:"requestId,omitempty" json:"requestId,omitempty"`
+
+	// From The earliest time to include.
+	From *AuditFromFilter `form:"from,omitempty" json:"from,omitempty"`
+
+	// To The first time to exclude.
+	To *AuditToFilter `form:"to,omitempty" json:"to,omitempty"`
+}
+
+// VerifyInstallationAuditsParams defines parameters for VerifyInstallationAudits.
+type VerifyInstallationAuditsParams struct {
+	// Sequence The sequence of a checkpoint kept elsewhere. Requires `hash`.
+	Sequence *int64 `form:"sequence,omitempty" json:"sequence,omitempty"`
+
+	// Hash The hash of that checkpoint. Requires `sequence`.
+	Hash *AuditHash `form:"hash,omitempty" json:"hash,omitempty"`
+}
 
 // ListWorkspacesParams defines parameters for ListWorkspaces.
 type ListWorkspacesParams struct {
@@ -1895,25 +2552,62 @@ type ListAuditsParams struct {
 	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
 
 	// Cursor The `nextCursor` of the previous page.
-	Cursor      *Cursor             `form:"cursor,omitempty" json:"cursor,omitempty"`
-	PrincipalID *openapi_types.UUID `form:"principalId,omitempty" json:"principalId,omitempty"`
-	ResourceID  *openapi_types.UUID `form:"resourceId,omitempty" json:"resourceId,omitempty"`
-	ActorKind   *ActorKind          `form:"actorKind,omitempty" json:"actorKind,omitempty"`
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// PrincipalID Return what this user or their tokens did.
+	PrincipalID *AuditPrincipalFilter `form:"principalId,omitempty" json:"principalId,omitempty"`
+	ResourceID  *AuditResourceFilter  `form:"resourceId,omitempty" json:"resourceId,omitempty"`
+	ActorKind   *AuditActorFilter     `form:"actorKind,omitempty" json:"actorKind,omitempty"`
 
 	// Action An exact action, such as `grant.created`.
-	Action  *string       `form:"action,omitempty" json:"action,omitempty"`
-	Outcome *AuditOutcome `form:"outcome,omitempty" json:"outcome,omitempty"`
+	Action  *AuditActionFilter  `form:"action,omitempty" json:"action,omitempty"`
+	Outcome *AuditOutcomeFilter `form:"outcome,omitempty" json:"outcome,omitempty"`
 
 	// ScopeID Return records for this scope and everything beneath it.
-	ScopeID       *openapi_types.UUID `form:"scopeId,omitempty" json:"scopeId,omitempty"`
-	EnvironmentID *openapi_types.UUID `form:"environmentId,omitempty" json:"environmentId,omitempty"`
-	RequestID     *string             `form:"requestId,omitempty" json:"requestId,omitempty"`
+	ScopeID       *AuditScopeFilter   `form:"scopeId,omitempty" json:"scopeId,omitempty"`
+	EnvironmentID *EnvironmentFilter  `form:"environmentId,omitempty" json:"environmentId,omitempty"`
+	RequestID     *AuditRequestFilter `form:"requestId,omitempty" json:"requestId,omitempty"`
 
 	// From The earliest time to include.
-	From *time.Time `form:"from,omitempty" json:"from,omitempty"`
+	From *AuditFromFilter `form:"from,omitempty" json:"from,omitempty"`
 
 	// To The first time to exclude.
-	To *time.Time `form:"to,omitempty" json:"to,omitempty"`
+	To *AuditToFilter `form:"to,omitempty" json:"to,omitempty"`
+}
+
+// ExportAuditsParams defines parameters for ExportAudits.
+type ExportAuditsParams struct {
+	// After Start after this sequence. Fails with `sequence_pruned` when later records have already been pruned. Without it the export starts at the oldest record kept.
+	After *int64 `form:"after,omitempty" json:"after,omitempty"`
+
+	// PrincipalID Return what this user or their tokens did.
+	PrincipalID *AuditPrincipalFilter `form:"principalId,omitempty" json:"principalId,omitempty"`
+	ResourceID  *AuditResourceFilter  `form:"resourceId,omitempty" json:"resourceId,omitempty"`
+	ActorKind   *AuditActorFilter     `form:"actorKind,omitempty" json:"actorKind,omitempty"`
+
+	// Action An exact action, such as `grant.created`.
+	Action  *AuditActionFilter  `form:"action,omitempty" json:"action,omitempty"`
+	Outcome *AuditOutcomeFilter `form:"outcome,omitempty" json:"outcome,omitempty"`
+
+	// ScopeID Return records for this scope and everything beneath it.
+	ScopeID       *AuditScopeFilter   `form:"scopeId,omitempty" json:"scopeId,omitempty"`
+	EnvironmentID *EnvironmentFilter  `form:"environmentId,omitempty" json:"environmentId,omitempty"`
+	RequestID     *AuditRequestFilter `form:"requestId,omitempty" json:"requestId,omitempty"`
+
+	// From The earliest time to include.
+	From *AuditFromFilter `form:"from,omitempty" json:"from,omitempty"`
+
+	// To The first time to exclude.
+	To *AuditToFilter `form:"to,omitempty" json:"to,omitempty"`
+}
+
+// VerifyAuditsParams defines parameters for VerifyAudits.
+type VerifyAuditsParams struct {
+	// Sequence The sequence of a checkpoint kept elsewhere. Requires `hash`.
+	Sequence *int64 `form:"sequence,omitempty" json:"sequence,omitempty"`
+
+	// Hash The hash of that checkpoint. Requires `sequence`.
+	Hash *AuditHash `form:"hash,omitempty" json:"hash,omitempty"`
 }
 
 // ListDeploymentsParams defines parameters for ListDeployments.
@@ -1962,6 +2656,18 @@ type PreviewDraftParams struct {
 
 	// Cursor The `nextCursor` of the previous page.
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// GetEffectivePolicyParams defines parameters for GetEffectivePolicy.
+type GetEffectivePolicyParams struct {
+	Kind    PolicyKind         `form:"kind" json:"kind"`
+	ScopeID openapi_types.UUID `form:"scopeId" json:"scopeId"`
+
+	// EnvironmentID Omit for a change that covers every environment.
+	EnvironmentID *openapi_types.UUID `form:"environmentId,omitempty" json:"environmentId,omitempty"`
+
+	// Path A file path, a variable name, or `workload`. Only publication policies use it.
+	Path *string `form:"path,omitempty" json:"path,omitempty"`
 }
 
 // ListEnrolmentsParams defines parameters for ListEnrolments.
@@ -2049,6 +2755,43 @@ type ListOperationsParams struct {
 	InstanceID    *openapi_types.UUID `form:"instanceId,omitempty" json:"instanceId,omitempty"`
 	DeploymentID  *openapi_types.UUID `form:"deploymentId,omitempty" json:"deploymentId,omitempty"`
 	State         *OperationState     `form:"state,omitempty" json:"state,omitempty"`
+}
+
+// ListPoliciesParams defines parameters for ListPolicies.
+type ListPoliciesParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor  *Cursor      `form:"cursor,omitempty" json:"cursor,omitempty"`
+	ScopeID *ScopeFilter `form:"scopeId,omitempty" json:"scopeId,omitempty"`
+	Kind    *PolicyKind  `form:"kind,omitempty" json:"kind,omitempty"`
+}
+
+// ListPolicyVersionsParams defines parameters for ListPolicyVersions.
+type ListPolicyVersionsParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// ListProposalsParams defines parameters for ListProposals.
+type ListProposalsParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor  *Cursor             `form:"cursor,omitempty" json:"cursor,omitempty"`
+	State   *ProposalState      `form:"state,omitempty" json:"state,omitempty"`
+	Kind    *ProposalKind       `form:"kind,omitempty" json:"kind,omitempty"`
+	DraftID *openapi_types.UUID `form:"draftId,omitempty" json:"draftId,omitempty"`
+}
+
+// ListProposalDecisionsParams defines parameters for ListProposalDecisions.
+type ListProposalDecisionsParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
 // ListReleasesParams defines parameters for ListReleases.
@@ -2144,6 +2887,9 @@ type ListTokensParams struct {
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
+// SetInstallationRetentionJSONRequestBody defines body for SetInstallationRetention for application/json ContentType.
+type SetInstallationRetentionJSONRequestBody = AuditRetentionPut
+
 // ChangePasswordJSONRequestBody defines body for ChangePassword for application/json ContentType.
 type ChangePasswordJSONRequestBody = PasswordChange
 
@@ -2165,8 +2911,20 @@ type UpdateAgentJSONRequestBody = AgentUpdate
 // PutTargetJSONRequestBody defines body for PutTarget for application/json ContentType.
 type PutTargetJSONRequestBody = TargetPut
 
+// SetRetentionJSONRequestBody defines body for SetRetention for application/json ContentType.
+type SetRetentionJSONRequestBody = AuditRetentionPut
+
 // CreateDeploymentJSONRequestBody defines body for CreateDeployment for application/json ContentType.
 type CreateDeploymentJSONRequestBody = DeploymentCreate
+
+// ApproveDeploymentJSONRequestBody defines body for ApproveDeployment for application/json ContentType.
+type ApproveDeploymentJSONRequestBody = ApprovalCreate
+
+// OverrideDeploymentJSONRequestBody defines body for OverrideDeployment for application/json ContentType.
+type OverrideDeploymentJSONRequestBody = OverrideCreate
+
+// RejectDeploymentJSONRequestBody defines body for RejectDeployment for application/json ContentType.
+type RejectDeploymentJSONRequestBody = CommentCreate
 
 // CreateDraftJSONRequestBody defines body for CreateDraft for application/json ContentType.
 type CreateDraftJSONRequestBody = DraftCreate
@@ -2194,6 +2952,27 @@ type CommandInstanceJSONRequestBody = InstanceCommand
 
 // CreateMemberJSONRequestBody defines body for CreateMember for application/json ContentType.
 type CreateMemberJSONRequestBody = MemberCreate
+
+// CreatePolicyJSONRequestBody defines body for CreatePolicy for application/json ContentType.
+type CreatePolicyJSONRequestBody = PolicyCreate
+
+// UpdatePolicyJSONRequestBody defines body for UpdatePolicy for application/json ContentType.
+type UpdatePolicyJSONRequestBody = PolicyUpdate
+
+// CreateProposalJSONRequestBody defines body for CreateProposal for application/json ContentType.
+type CreateProposalJSONRequestBody = ProposalCreate
+
+// ApproveProposalJSONRequestBody defines body for ApproveProposal for application/json ContentType.
+type ApproveProposalJSONRequestBody = ApprovalCreate
+
+// CommentProposalJSONRequestBody defines body for CommentProposal for application/json ContentType.
+type CommentProposalJSONRequestBody = CommentCreate
+
+// OverrideProposalJSONRequestBody defines body for OverrideProposal for application/json ContentType.
+type OverrideProposalJSONRequestBody = OverrideCreate
+
+// RejectProposalJSONRequestBody defines body for RejectProposal for application/json ContentType.
+type RejectProposalJSONRequestBody = CommentCreate
 
 // CreateReleaseJSONRequestBody defines body for CreateRelease for application/json ContentType.
 type CreateReleaseJSONRequestBody = ReleaseCreate
@@ -2286,6 +3065,73 @@ func WithRequestEditorFn(fn RequestEditorFn) ClientOption {
 
 // The interface specification for the client above.
 type ClientInterface interface {
+
+	// ListInstallationAudits List records that belong to no workspace, such as sign-ins and setup, newest first.
+	//
+	// Requires an installation administrator.
+	//
+	// Corresponds with GET /audit (the `ListInstallationAudits` operationId).
+	ListInstallationAudits(ctx context.Context, params *ListInstallationAuditsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetInstallationCheckpoint Read the signed checkpoint of the newest sealed record.
+	//
+	// Keep copies outside Runtime. They reveal a later removal of records that the database alone cannot. Requires an installation administrator.
+	//
+	// Corresponds with GET /audit/checkpoint (the `GetInstallationCheckpoint` operationId).
+	GetInstallationCheckpoint(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ExportInstallationAudits Export sealed audit records in sequence order.
+	//
+	// Streams newline-delimited JSON. The export is audited before the first byte. The `header` line says whether the file is `complete`, which only an unfiltered export is. A complete file proves that no record between its first and last sequence is missing or altered. Any other file proves only that Runtime exported it and that it has not changed since. A file without a `trailer` line was cut short. Continue it by passing the last sequence received as `after`. Requires an installation administrator.
+	//
+	// Corresponds with POST /audit/export (the `ExportInstallationAudits` operationId).
+	ExportInstallationAudits(ctx context.Context, params *ExportInstallationAuditsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetAuditHealth Read sealing delay, lost refusal records, and verification failures.
+	//
+	// Requires an installation administrator.
+	//
+	// Corresponds with GET /audit/health (the `GetAuditHealth` operationId).
+	GetAuditHealth(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetAuditKey Read the public key that verifies checkpoints and exports.
+	//
+	// Record it outside Runtime. A key read from a compromised server proves nothing.
+	//
+	// Corresponds with GET /audit/key (the `GetAuditKey` operationId).
+	GetAuditKey(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetInstallationRetention Read how long audit records are kept.
+	//
+	// Requires an installation administrator.
+	//
+	// Corresponds with GET /audit/retention (the `GetInstallationRetention` operationId).
+	GetInstallationRetention(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetInstallationRetentionWithBody Change how long audit records are kept.
+	//
+	// Records older than the limit are deleted permanently, oldest first. Requires an installation administrator.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /audit/retention (the `SetInstallationRetention` operationId).
+	SetInstallationRetentionWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetInstallationRetention Change how long audit records are kept.
+	//
+	// Records older than the limit are deleted permanently, oldest first. Requires an installation administrator.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /audit/retention (the `SetInstallationRetention` operationId).
+	SetInstallationRetention(ctx context.Context, body SetInstallationRetentionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// VerifyInstallationAudits Recalculate the hash chain and report the first problem.
+	//
+	// The response starts before the calculation ends, so a failure part of the way through closes the connection. Pass a checkpoint kept outside Runtime to detect the removal of the newest records. Requires an installation administrator.
+	//
+	// Corresponds with GET /audit/verification (the `VerifyInstallationAudits` operationId).
+	VerifyInstallationAudits(ctx context.Context, params *VerifyInstallationAuditsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetPrincipal Read the caller and their permissions in each workspace.
 	//
@@ -2464,6 +3310,52 @@ type ClientInterface interface {
 	// Corresponds with GET /workspaces/{workspaceId}/audit (the `ListAudits` operationId).
 	ListAudits(ctx context.Context, workspaceID WorkspaceID, params *ListAuditsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetCheckpoint Read the signed checkpoint of the newest sealed record.
+	//
+	// Keep copies outside Runtime. They reveal a later removal of records that the database alone cannot. Requires `audit.read` for the whole workspace.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/audit/checkpoint (the `GetCheckpoint` operationId).
+	GetCheckpoint(ctx context.Context, workspaceID WorkspaceID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ExportAudits Export sealed audit records in sequence order.
+	//
+	// Streams newline-delimited JSON. The export is audited before the first byte. The `header` line says whether the file is `complete`, which only an unfiltered export by someone who can read the whole workspace is. A complete file proves that no record between its first and last sequence is missing or altered. Any other file proves only that Runtime exported it and that it has not changed since. A file without a `trailer` line was cut short. Continue it by passing the last sequence received as `after`.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/audit/export (the `ExportAudits` operationId).
+	ExportAudits(ctx context.Context, workspaceID WorkspaceID, params *ExportAuditsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetRetention Read how long audit records are kept.
+	//
+	// Requires `audit.read` for the whole workspace.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/audit/retention (the `GetRetention` operationId).
+	GetRetention(ctx context.Context, workspaceID WorkspaceID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetRetentionWithBody Change how long audit records are kept.
+	//
+	// Records older than the limit are deleted permanently, oldest first. Requires `policy.manage` for the whole workspace.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /workspaces/{workspaceId}/audit/retention (the `SetRetention` operationId).
+	SetRetentionWithBody(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetRetention Change how long audit records are kept.
+	//
+	// Records older than the limit are deleted permanently, oldest first. Requires `policy.manage` for the whole workspace.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /workspaces/{workspaceId}/audit/retention (the `SetRetention` operationId).
+	SetRetention(ctx context.Context, workspaceID WorkspaceID, body SetRetentionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// VerifyAudits Recalculate the hash chain and report the first problem.
+	//
+	// The response starts before the calculation ends, so a failure part of the way through closes the connection. Pass a checkpoint kept outside Runtime to detect the removal of the newest records. Requires `audit.read` for the whole workspace.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/audit/verification (the `VerifyAudits` operationId).
+	VerifyAudits(ctx context.Context, workspaceID WorkspaceID, params *VerifyAuditsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetCapacity Report agent capacity and instances that could not be placed.
 	//
 	// Corresponds with GET /workspaces/{workspaceId}/capacity (the `GetCapacity` operationId).
@@ -2497,12 +3389,78 @@ type ClientInterface interface {
 	// Corresponds with GET /workspaces/{workspaceId}/deployments/{deploymentId} (the `GetDeployment` operationId).
 	GetDeployment(ctx context.Context, workspaceID WorkspaceID, deploymentID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetDeploymentApproval Read what a deployment needs before the caller may start it, and every decision about it.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/deployments/{deploymentId}/approval (the `GetDeploymentApproval` operationId).
+	GetDeploymentApproval(ctx context.Context, workspaceID WorkspaceID, deploymentID DeploymentPath, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ApproveDeploymentWithBody Approve a deployment's release, target, and rollout settings.
+	//
+	// Starts nothing. Requires `proposal.review`.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/deployments/{deploymentId}/approve (the `ApproveDeployment` operationId).
+	ApproveDeploymentWithBody(ctx context.Context, workspaceID WorkspaceID, deploymentID DeploymentPath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ApproveDeployment Approve a deployment's release, target, and rollout settings.
+	//
+	// Starts nothing. Requires `proposal.review`.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/deployments/{deploymentId}/approve (the `ApproveDeployment` operationId).
+	ApproveDeployment(ctx context.Context, workspaceID WorkspaceID, deploymentID DeploymentPath, body ApproveDeploymentJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// CancelDeployment Stop a deployment from starting further work.
 	//
 	// Instances already promoted keep the new release.
 	//
 	// Corresponds with POST /workspaces/{workspaceId}/deployments/{deploymentId}/cancel (the `CancelDeployment` operationId).
 	CancelDeployment(ctx context.Context, workspaceID WorkspaceID, deploymentID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// OverrideDeploymentWithBody Start one deployment in an emergency without the approvals it lacks.
+	//
+	// Requires `governance.override` and `deployment.create`. The request must name exactly the unmet requirements. Otherwise it fails with `requirements_changed`.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/deployments/{deploymentId}/override (the `OverrideDeployment` operationId).
+	OverrideDeploymentWithBody(ctx context.Context, workspaceID WorkspaceID, deploymentID DeploymentPath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// OverrideDeployment Start one deployment in an emergency without the approvals it lacks.
+	//
+	// Requires `governance.override` and `deployment.create`. The request must name exactly the unmet requirements. Otherwise it fails with `requirements_changed`.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/deployments/{deploymentId}/override (the `OverrideDeployment` operationId).
+	OverrideDeployment(ctx context.Context, workspaceID WorkspaceID, deploymentID DeploymentPath, body OverrideDeploymentJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RejectDeploymentWithBody Reject and cancel a deployment that waits for approval.
+	//
+	// Requires `proposal.review`.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/deployments/{deploymentId}/reject (the `RejectDeployment` operationId).
+	RejectDeploymentWithBody(ctx context.Context, workspaceID WorkspaceID, deploymentID DeploymentPath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RejectDeployment Reject and cancel a deployment that waits for approval.
+	//
+	// Requires `proposal.review`.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/deployments/{deploymentId}/reject (the `RejectDeployment` operationId).
+	RejectDeployment(ctx context.Context, workspaceID WorkspaceID, deploymentID DeploymentPath, body RejectDeploymentJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ResumeDeployment Start a deployment that waited for approval.
+	//
+	// Fails with `approval_required` while a requirement is unmet. Requires `deployment.create`.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/deployments/{deploymentId}/start (the `ResumeDeployment` operationId).
+	ResumeDeployment(ctx context.Context, workspaceID WorkspaceID, deploymentID DeploymentPath, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListDrafts List drafts, newest first.
 	//
@@ -2595,6 +3553,13 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /workspaces/{workspaceId}/drafts/{draftId}/publish (the `PublishDraft` operationId).
 	PublishDraft(ctx context.Context, workspaceID WorkspaceID, draftID DraftPath, body PublishDraftJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetEffectivePolicy Explain which policies decide a change at one place.
+	//
+	// A real change takes the combined requirements of every place it touches and every application it affects.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/effective-policy (the `GetEffectivePolicy` operationId).
+	GetEffectivePolicy(ctx context.Context, workspaceID WorkspaceID, params *GetEffectivePolicyParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListEnrolments List unused enrolment tokens.
 	//
@@ -2767,6 +3732,175 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /workspaces/{workspaceId}/operations/{operationId} (the `GetOperation` operationId).
 	GetOperation(ctx context.Context, workspaceID WorkspaceID, operationID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListPolicies List policies in effect.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/policies (the `ListPolicies` operationId).
+	ListPolicies(ctx context.Context, workspaceID WorkspaceID, params *ListPoliciesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreatePolicyWithBody Require approvals for one kind of change.
+	//
+	// Fails with `mandatory_policy` when it asks for less than a mandatory policy that covers the same place, and with `approval_required` when an administration policy covers it. Submit the change as a proposal then.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/policies (the `CreatePolicy` operationId).
+	CreatePolicyWithBody(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreatePolicy Require approvals for one kind of change.
+	//
+	// Fails with `mandatory_policy` when it asks for less than a mandatory policy that covers the same place, and with `approval_required` when an administration policy covers it. Submit the change as a proposal then.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/policies (the `CreatePolicy` operationId).
+	CreatePolicy(ctx context.Context, workspaceID WorkspaceID, body CreatePolicyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeletePolicy Stop applying a policy. Its versions are kept.
+	//
+	// Corresponds with DELETE /workspaces/{workspaceId}/policies/{policyId} (the `DeletePolicy` operationId).
+	DeletePolicy(ctx context.Context, workspaceID WorkspaceID, policyID PolicyPath, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetPolicy Read a policy.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/policies/{policyId} (the `GetPolicy` operationId).
+	GetPolicy(ctx context.Context, workspaceID WorkspaceID, policyID PolicyPath, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdatePolicyWithBody Replace a policy's settings with a new version.
+	//
+	// Fails with `policy_changed` when the version is not the current one.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /workspaces/{workspaceId}/policies/{policyId} (the `UpdatePolicy` operationId).
+	UpdatePolicyWithBody(ctx context.Context, workspaceID WorkspaceID, policyID PolicyPath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdatePolicy Replace a policy's settings with a new version.
+	//
+	// Fails with `policy_changed` when the version is not the current one.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /workspaces/{workspaceId}/policies/{policyId} (the `UpdatePolicy` operationId).
+	UpdatePolicy(ctx context.Context, workspaceID WorkspaceID, policyID PolicyPath, body UpdatePolicyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListPolicyVersions List every version of a policy, newest first.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/policies/{policyId}/versions (the `ListPolicyVersions` operationId).
+	ListPolicyVersions(ctx context.Context, workspaceID WorkspaceID, policyID PolicyPath, params *ListPolicyVersionsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListProposals List proposals, newest first.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/proposals (the `ListProposals` operationId).
+	ListProposals(ctx context.Context, workspaceID WorkspaceID, params *ListProposalsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateProposalWithBody Submit a draft or an administrative change for review.
+	//
+	// A submitted draft cannot be edited until its proposal is rejected or cancelled. An administrative change is checked now and carried out only when the proposal is published.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/proposals (the `CreateProposal` operationId).
+	CreateProposalWithBody(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateProposal Submit a draft or an administrative change for review.
+	//
+	// A submitted draft cannot be edited until its proposal is rejected or cancelled. An administrative change is checked now and carried out only when the proposal is published.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/proposals (the `CreateProposal` operationId).
+	CreateProposal(ctx context.Context, workspaceID WorkspaceID, body CreateProposalJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetProposal Read a proposal with its current readiness.
+	//
+	// Preview or compare its draft to see the semantic and textual differences.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/proposals/{proposalId} (the `GetProposal` operationId).
+	GetProposal(ctx context.Context, workspaceID WorkspaceID, proposalID ProposalPath, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ApproveProposalWithBody Approve exactly the content and impact that were read.
+	//
+	// Fails with `proposal_changed` when either digest is no longer current. Requires `proposal.review` at every scope the proposal changes.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/proposals/{proposalId}/approve (the `ApproveProposal` operationId).
+	ApproveProposalWithBody(ctx context.Context, workspaceID WorkspaceID, proposalID ProposalPath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ApproveProposal Approve exactly the content and impact that were read.
+	//
+	// Fails with `proposal_changed` when either digest is no longer current. Requires `proposal.review` at every scope the proposal changes.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/proposals/{proposalId}/approve (the `ApproveProposal` operationId).
+	ApproveProposal(ctx context.Context, workspaceID WorkspaceID, proposalID ProposalPath, body ApproveProposalJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CancelProposal Withdraw a proposal so its draft can be edited again.
+	//
+	// Only the submitter or the draft's author can withdraw it.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/proposals/{proposalId}/cancel (the `CancelProposal` operationId).
+	CancelProposal(ctx context.Context, workspaceID WorkspaceID, proposalID ProposalPath, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CommentProposalWithBody Add a comment to a proposal's history.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/proposals/{proposalId}/comments (the `CommentProposal` operationId).
+	CommentProposalWithBody(ctx context.Context, workspaceID WorkspaceID, proposalID ProposalPath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CommentProposal Add a comment to a proposal's history.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/proposals/{proposalId}/comments (the `CommentProposal` operationId).
+	CommentProposal(ctx context.Context, workspaceID WorkspaceID, proposalID ProposalPath, body CommentProposalJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListProposalDecisions List everything decided about a proposal, oldest first.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/proposals/{proposalId}/decisions (the `ListProposalDecisions` operationId).
+	ListProposalDecisions(ctx context.Context, workspaceID WorkspaceID, proposalID ProposalPath, params *ListProposalDecisionsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// OverrideProposalWithBody Publish one proposal in an emergency without the approvals it lacks.
+	//
+	// Requires `governance.override` besides every permission publication needs. The request must name exactly the unmet requirements. An administrative change can be overridden only when too few people could ever approve it. Otherwise it fails with `approval_possible`.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/proposals/{proposalId}/override (the `OverrideProposal` operationId).
+	OverrideProposalWithBody(ctx context.Context, workspaceID WorkspaceID, proposalID ProposalPath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// OverrideProposal Publish one proposal in an emergency without the approvals it lacks.
+	//
+	// Requires `governance.override` besides every permission publication needs. The request must name exactly the unmet requirements. An administrative change can be overridden only when too few people could ever approve it. Otherwise it fails with `approval_possible`.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/proposals/{proposalId}/override (the `OverrideProposal` operationId).
+	OverrideProposal(ctx context.Context, workspaceID WorkspaceID, proposalID ProposalPath, body OverrideProposalJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PublishProposal Publish a proposal's draft, or carry out its administrative change.
+	//
+	// Checks permissions, conflicts, violations, and approvals again under the current policies. Fails with `approval_required` while a requirement is unmet.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/proposals/{proposalId}/publish (the `PublishProposal` operationId).
+	PublishProposal(ctx context.Context, workspaceID WorkspaceID, proposalID ProposalPath, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RejectProposalWithBody Reject a proposal and return its draft to its author.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/proposals/{proposalId}/reject (the `RejectProposal` operationId).
+	RejectProposalWithBody(ctx context.Context, workspaceID WorkspaceID, proposalID ProposalPath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RejectProposal Reject a proposal and return its draft to its author.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/proposals/{proposalId}/reject (the `RejectProposal` operationId).
+	RejectProposal(ctx context.Context, workspaceID WorkspaceID, proposalID ProposalPath, body RejectProposalJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListReleases List releases, newest first.
 	//
@@ -2952,6 +4086,163 @@ type ClientInterface interface {
 	//
 	// Corresponds with DELETE /workspaces/{workspaceId}/tokens/{tokenId} (the `RevokeToken` operationId).
 	RevokeToken(ctx context.Context, workspaceID WorkspaceID, tokenID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
+}
+
+// ListInstallationAudits List records that belong to no workspace, such as sign-ins and setup, newest first.
+//
+// Requires an installation administrator.
+//
+// Corresponds with GET /audit (the `ListInstallationAudits` operationId).
+func (c *Client) ListInstallationAudits(ctx context.Context, params *ListInstallationAuditsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListInstallationAuditsRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetInstallationCheckpoint Read the signed checkpoint of the newest sealed record.
+//
+// Keep copies outside Runtime. They reveal a later removal of records that the database alone cannot. Requires an installation administrator.
+//
+// Corresponds with GET /audit/checkpoint (the `GetInstallationCheckpoint` operationId).
+func (c *Client) GetInstallationCheckpoint(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetInstallationCheckpointRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ExportInstallationAudits Export sealed audit records in sequence order.
+//
+// Streams newline-delimited JSON. The export is audited before the first byte. The `header` line says whether the file is `complete`, which only an unfiltered export is. A complete file proves that no record between its first and last sequence is missing or altered. Any other file proves only that Runtime exported it and that it has not changed since. A file without a `trailer` line was cut short. Continue it by passing the last sequence received as `after`. Requires an installation administrator.
+//
+// Corresponds with POST /audit/export (the `ExportInstallationAudits` operationId).
+func (c *Client) ExportInstallationAudits(ctx context.Context, params *ExportInstallationAuditsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewExportInstallationAuditsRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetAuditHealth Read sealing delay, lost refusal records, and verification failures.
+//
+// Requires an installation administrator.
+//
+// Corresponds with GET /audit/health (the `GetAuditHealth` operationId).
+func (c *Client) GetAuditHealth(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetAuditHealthRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetAuditKey Read the public key that verifies checkpoints and exports.
+//
+// Record it outside Runtime. A key read from a compromised server proves nothing.
+//
+// Corresponds with GET /audit/key (the `GetAuditKey` operationId).
+func (c *Client) GetAuditKey(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetAuditKeyRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetInstallationRetention Read how long audit records are kept.
+//
+// Requires an installation administrator.
+//
+// Corresponds with GET /audit/retention (the `GetInstallationRetention` operationId).
+func (c *Client) GetInstallationRetention(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetInstallationRetentionRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetInstallationRetentionWithBody Change how long audit records are kept.
+//
+// Records older than the limit are deleted permanently, oldest first. Requires an installation administrator.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /audit/retention (the `SetInstallationRetention` operationId).
+func (c *Client) SetInstallationRetentionWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetInstallationRetentionRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetInstallationRetention Change how long audit records are kept.
+//
+// Records older than the limit are deleted permanently, oldest first. Requires an installation administrator.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /audit/retention (the `SetInstallationRetention` operationId).
+func (c *Client) SetInstallationRetention(ctx context.Context, body SetInstallationRetentionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetInstallationRetentionRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// VerifyInstallationAudits Recalculate the hash chain and report the first problem.
+//
+// The response starts before the calculation ends, so a failure part of the way through closes the connection. Pass a checkpoint kept outside Runtime to detect the removal of the newest records. Requires an installation administrator.
+//
+// Corresponds with GET /audit/verification (the `VerifyInstallationAudits` operationId).
+func (c *Client) VerifyInstallationAudits(ctx context.Context, params *VerifyInstallationAuditsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewVerifyInstallationAuditsRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
 }
 
 // GetPrincipal Read the caller and their permissions in each workspace.
@@ -3401,6 +4692,112 @@ func (c *Client) ListAudits(ctx context.Context, workspaceID WorkspaceID, params
 	return c.Client.Do(req)
 }
 
+// GetCheckpoint Read the signed checkpoint of the newest sealed record.
+//
+// Keep copies outside Runtime. They reveal a later removal of records that the database alone cannot. Requires `audit.read` for the whole workspace.
+//
+// Corresponds with GET /workspaces/{workspaceId}/audit/checkpoint (the `GetCheckpoint` operationId).
+func (c *Client) GetCheckpoint(ctx context.Context, workspaceID WorkspaceID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetCheckpointRequest(c.Server, workspaceID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ExportAudits Export sealed audit records in sequence order.
+//
+// Streams newline-delimited JSON. The export is audited before the first byte. The `header` line says whether the file is `complete`, which only an unfiltered export by someone who can read the whole workspace is. A complete file proves that no record between its first and last sequence is missing or altered. Any other file proves only that Runtime exported it and that it has not changed since. A file without a `trailer` line was cut short. Continue it by passing the last sequence received as `after`.
+//
+// Corresponds with POST /workspaces/{workspaceId}/audit/export (the `ExportAudits` operationId).
+func (c *Client) ExportAudits(ctx context.Context, workspaceID WorkspaceID, params *ExportAuditsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewExportAuditsRequest(c.Server, workspaceID, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetRetention Read how long audit records are kept.
+//
+// Requires `audit.read` for the whole workspace.
+//
+// Corresponds with GET /workspaces/{workspaceId}/audit/retention (the `GetRetention` operationId).
+func (c *Client) GetRetention(ctx context.Context, workspaceID WorkspaceID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetRetentionRequest(c.Server, workspaceID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetRetentionWithBody Change how long audit records are kept.
+//
+// Records older than the limit are deleted permanently, oldest first. Requires `policy.manage` for the whole workspace.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /workspaces/{workspaceId}/audit/retention (the `SetRetention` operationId).
+func (c *Client) SetRetentionWithBody(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetRetentionRequestWithBody(c.Server, workspaceID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetRetention Change how long audit records are kept.
+//
+// Records older than the limit are deleted permanently, oldest first. Requires `policy.manage` for the whole workspace.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /workspaces/{workspaceId}/audit/retention (the `SetRetention` operationId).
+func (c *Client) SetRetention(ctx context.Context, workspaceID WorkspaceID, body SetRetentionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetRetentionRequest(c.Server, workspaceID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// VerifyAudits Recalculate the hash chain and report the first problem.
+//
+// The response starts before the calculation ends, so a failure part of the way through closes the connection. Pass a checkpoint kept outside Runtime to detect the removal of the newest records. Requires `audit.read` for the whole workspace.
+//
+// Corresponds with GET /workspaces/{workspaceId}/audit/verification (the `VerifyAudits` operationId).
+func (c *Client) VerifyAudits(ctx context.Context, workspaceID WorkspaceID, params *VerifyAuditsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewVerifyAuditsRequest(c.Server, workspaceID, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetCapacity Report agent capacity and instances that could not be placed.
 //
 // Corresponds with GET /workspaces/{workspaceId}/capacity (the `GetCapacity` operationId).
@@ -3484,6 +4881,59 @@ func (c *Client) GetDeployment(ctx context.Context, workspaceID WorkspaceID, dep
 	return c.Client.Do(req)
 }
 
+// GetDeploymentApproval Read what a deployment needs before the caller may start it, and every decision about it.
+//
+// Corresponds with GET /workspaces/{workspaceId}/deployments/{deploymentId}/approval (the `GetDeploymentApproval` operationId).
+func (c *Client) GetDeploymentApproval(ctx context.Context, workspaceID WorkspaceID, deploymentID DeploymentPath, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetDeploymentApprovalRequest(c.Server, workspaceID, deploymentID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ApproveDeploymentWithBody Approve a deployment's release, target, and rollout settings.
+//
+// Starts nothing. Requires `proposal.review`.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/deployments/{deploymentId}/approve (the `ApproveDeployment` operationId).
+func (c *Client) ApproveDeploymentWithBody(ctx context.Context, workspaceID WorkspaceID, deploymentID DeploymentPath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewApproveDeploymentRequestWithBody(c.Server, workspaceID, deploymentID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ApproveDeployment Approve a deployment's release, target, and rollout settings.
+//
+// Starts nothing. Requires `proposal.review`.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/deployments/{deploymentId}/approve (the `ApproveDeployment` operationId).
+func (c *Client) ApproveDeployment(ctx context.Context, workspaceID WorkspaceID, deploymentID DeploymentPath, body ApproveDeploymentJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewApproveDeploymentRequest(c.Server, workspaceID, deploymentID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // CancelDeployment Stop a deployment from starting further work.
 //
 // Instances already promoted keep the new release.
@@ -3491,6 +4941,99 @@ func (c *Client) GetDeployment(ctx context.Context, workspaceID WorkspaceID, dep
 // Corresponds with POST /workspaces/{workspaceId}/deployments/{deploymentId}/cancel (the `CancelDeployment` operationId).
 func (c *Client) CancelDeployment(ctx context.Context, workspaceID WorkspaceID, deploymentID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewCancelDeploymentRequest(c.Server, workspaceID, deploymentID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// OverrideDeploymentWithBody Start one deployment in an emergency without the approvals it lacks.
+//
+// Requires `governance.override` and `deployment.create`. The request must name exactly the unmet requirements. Otherwise it fails with `requirements_changed`.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/deployments/{deploymentId}/override (the `OverrideDeployment` operationId).
+func (c *Client) OverrideDeploymentWithBody(ctx context.Context, workspaceID WorkspaceID, deploymentID DeploymentPath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewOverrideDeploymentRequestWithBody(c.Server, workspaceID, deploymentID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// OverrideDeployment Start one deployment in an emergency without the approvals it lacks.
+//
+// Requires `governance.override` and `deployment.create`. The request must name exactly the unmet requirements. Otherwise it fails with `requirements_changed`.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/deployments/{deploymentId}/override (the `OverrideDeployment` operationId).
+func (c *Client) OverrideDeployment(ctx context.Context, workspaceID WorkspaceID, deploymentID DeploymentPath, body OverrideDeploymentJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewOverrideDeploymentRequest(c.Server, workspaceID, deploymentID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RejectDeploymentWithBody Reject and cancel a deployment that waits for approval.
+//
+// Requires `proposal.review`.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/deployments/{deploymentId}/reject (the `RejectDeployment` operationId).
+func (c *Client) RejectDeploymentWithBody(ctx context.Context, workspaceID WorkspaceID, deploymentID DeploymentPath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRejectDeploymentRequestWithBody(c.Server, workspaceID, deploymentID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RejectDeployment Reject and cancel a deployment that waits for approval.
+//
+// Requires `proposal.review`.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/deployments/{deploymentId}/reject (the `RejectDeployment` operationId).
+func (c *Client) RejectDeployment(ctx context.Context, workspaceID WorkspaceID, deploymentID DeploymentPath, body RejectDeploymentJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRejectDeploymentRequest(c.Server, workspaceID, deploymentID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ResumeDeployment Start a deployment that waited for approval.
+//
+// Fails with `approval_required` while a requirement is unmet. Requires `deployment.create`.
+//
+// Corresponds with POST /workspaces/{workspaceId}/deployments/{deploymentId}/start (the `ResumeDeployment` operationId).
+func (c *Client) ResumeDeployment(ctx context.Context, workspaceID WorkspaceID, deploymentID DeploymentPath, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewResumeDeploymentRequest(c.Server, workspaceID, deploymentID)
 	if err != nil {
 		return nil, err
 	}
@@ -3723,6 +5266,23 @@ func (c *Client) PublishDraftWithBody(ctx context.Context, workspaceID Workspace
 // Corresponds with POST /workspaces/{workspaceId}/drafts/{draftId}/publish (the `PublishDraft` operationId).
 func (c *Client) PublishDraft(ctx context.Context, workspaceID WorkspaceID, draftID DraftPath, body PublishDraftJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewPublishDraftRequest(c.Server, workspaceID, draftID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetEffectivePolicy Explain which policies decide a change at one place.
+//
+// A real change takes the combined requirements of every place it touches and every application it affects.
+//
+// Corresponds with GET /workspaces/{workspaceId}/effective-policy (the `GetEffectivePolicy` operationId).
+func (c *Client) GetEffectivePolicy(ctx context.Context, workspaceID WorkspaceID, params *GetEffectivePolicyParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetEffectivePolicyRequest(c.Server, workspaceID, params)
 	if err != nil {
 		return nil, err
 	}
@@ -4155,6 +5715,405 @@ func (c *Client) ListOperations(ctx context.Context, workspaceID WorkspaceID, pa
 // Corresponds with GET /workspaces/{workspaceId}/operations/{operationId} (the `GetOperation` operationId).
 func (c *Client) GetOperation(ctx context.Context, workspaceID WorkspaceID, operationID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetOperationRequest(c.Server, workspaceID, operationID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListPolicies List policies in effect.
+//
+// Corresponds with GET /workspaces/{workspaceId}/policies (the `ListPolicies` operationId).
+func (c *Client) ListPolicies(ctx context.Context, workspaceID WorkspaceID, params *ListPoliciesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListPoliciesRequest(c.Server, workspaceID, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreatePolicyWithBody Require approvals for one kind of change.
+//
+// Fails with `mandatory_policy` when it asks for less than a mandatory policy that covers the same place, and with `approval_required` when an administration policy covers it. Submit the change as a proposal then.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/policies (the `CreatePolicy` operationId).
+func (c *Client) CreatePolicyWithBody(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreatePolicyRequestWithBody(c.Server, workspaceID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreatePolicy Require approvals for one kind of change.
+//
+// Fails with `mandatory_policy` when it asks for less than a mandatory policy that covers the same place, and with `approval_required` when an administration policy covers it. Submit the change as a proposal then.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/policies (the `CreatePolicy` operationId).
+func (c *Client) CreatePolicy(ctx context.Context, workspaceID WorkspaceID, body CreatePolicyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreatePolicyRequest(c.Server, workspaceID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeletePolicy Stop applying a policy. Its versions are kept.
+//
+// Corresponds with DELETE /workspaces/{workspaceId}/policies/{policyId} (the `DeletePolicy` operationId).
+func (c *Client) DeletePolicy(ctx context.Context, workspaceID WorkspaceID, policyID PolicyPath, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeletePolicyRequest(c.Server, workspaceID, policyID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetPolicy Read a policy.
+//
+// Corresponds with GET /workspaces/{workspaceId}/policies/{policyId} (the `GetPolicy` operationId).
+func (c *Client) GetPolicy(ctx context.Context, workspaceID WorkspaceID, policyID PolicyPath, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetPolicyRequest(c.Server, workspaceID, policyID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdatePolicyWithBody Replace a policy's settings with a new version.
+//
+// Fails with `policy_changed` when the version is not the current one.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /workspaces/{workspaceId}/policies/{policyId} (the `UpdatePolicy` operationId).
+func (c *Client) UpdatePolicyWithBody(ctx context.Context, workspaceID WorkspaceID, policyID PolicyPath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdatePolicyRequestWithBody(c.Server, workspaceID, policyID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdatePolicy Replace a policy's settings with a new version.
+//
+// Fails with `policy_changed` when the version is not the current one.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /workspaces/{workspaceId}/policies/{policyId} (the `UpdatePolicy` operationId).
+func (c *Client) UpdatePolicy(ctx context.Context, workspaceID WorkspaceID, policyID PolicyPath, body UpdatePolicyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdatePolicyRequest(c.Server, workspaceID, policyID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListPolicyVersions List every version of a policy, newest first.
+//
+// Corresponds with GET /workspaces/{workspaceId}/policies/{policyId}/versions (the `ListPolicyVersions` operationId).
+func (c *Client) ListPolicyVersions(ctx context.Context, workspaceID WorkspaceID, policyID PolicyPath, params *ListPolicyVersionsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListPolicyVersionsRequest(c.Server, workspaceID, policyID, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListProposals List proposals, newest first.
+//
+// Corresponds with GET /workspaces/{workspaceId}/proposals (the `ListProposals` operationId).
+func (c *Client) ListProposals(ctx context.Context, workspaceID WorkspaceID, params *ListProposalsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListProposalsRequest(c.Server, workspaceID, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateProposalWithBody Submit a draft or an administrative change for review.
+//
+// A submitted draft cannot be edited until its proposal is rejected or cancelled. An administrative change is checked now and carried out only when the proposal is published.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/proposals (the `CreateProposal` operationId).
+func (c *Client) CreateProposalWithBody(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateProposalRequestWithBody(c.Server, workspaceID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateProposal Submit a draft or an administrative change for review.
+//
+// A submitted draft cannot be edited until its proposal is rejected or cancelled. An administrative change is checked now and carried out only when the proposal is published.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/proposals (the `CreateProposal` operationId).
+func (c *Client) CreateProposal(ctx context.Context, workspaceID WorkspaceID, body CreateProposalJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateProposalRequest(c.Server, workspaceID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetProposal Read a proposal with its current readiness.
+//
+// Preview or compare its draft to see the semantic and textual differences.
+//
+// Corresponds with GET /workspaces/{workspaceId}/proposals/{proposalId} (the `GetProposal` operationId).
+func (c *Client) GetProposal(ctx context.Context, workspaceID WorkspaceID, proposalID ProposalPath, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetProposalRequest(c.Server, workspaceID, proposalID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ApproveProposalWithBody Approve exactly the content and impact that were read.
+//
+// Fails with `proposal_changed` when either digest is no longer current. Requires `proposal.review` at every scope the proposal changes.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/proposals/{proposalId}/approve (the `ApproveProposal` operationId).
+func (c *Client) ApproveProposalWithBody(ctx context.Context, workspaceID WorkspaceID, proposalID ProposalPath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewApproveProposalRequestWithBody(c.Server, workspaceID, proposalID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ApproveProposal Approve exactly the content and impact that were read.
+//
+// Fails with `proposal_changed` when either digest is no longer current. Requires `proposal.review` at every scope the proposal changes.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/proposals/{proposalId}/approve (the `ApproveProposal` operationId).
+func (c *Client) ApproveProposal(ctx context.Context, workspaceID WorkspaceID, proposalID ProposalPath, body ApproveProposalJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewApproveProposalRequest(c.Server, workspaceID, proposalID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CancelProposal Withdraw a proposal so its draft can be edited again.
+//
+// Only the submitter or the draft's author can withdraw it.
+//
+// Corresponds with POST /workspaces/{workspaceId}/proposals/{proposalId}/cancel (the `CancelProposal` operationId).
+func (c *Client) CancelProposal(ctx context.Context, workspaceID WorkspaceID, proposalID ProposalPath, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCancelProposalRequest(c.Server, workspaceID, proposalID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CommentProposalWithBody Add a comment to a proposal's history.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/proposals/{proposalId}/comments (the `CommentProposal` operationId).
+func (c *Client) CommentProposalWithBody(ctx context.Context, workspaceID WorkspaceID, proposalID ProposalPath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCommentProposalRequestWithBody(c.Server, workspaceID, proposalID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CommentProposal Add a comment to a proposal's history.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/proposals/{proposalId}/comments (the `CommentProposal` operationId).
+func (c *Client) CommentProposal(ctx context.Context, workspaceID WorkspaceID, proposalID ProposalPath, body CommentProposalJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCommentProposalRequest(c.Server, workspaceID, proposalID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListProposalDecisions List everything decided about a proposal, oldest first.
+//
+// Corresponds with GET /workspaces/{workspaceId}/proposals/{proposalId}/decisions (the `ListProposalDecisions` operationId).
+func (c *Client) ListProposalDecisions(ctx context.Context, workspaceID WorkspaceID, proposalID ProposalPath, params *ListProposalDecisionsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListProposalDecisionsRequest(c.Server, workspaceID, proposalID, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// OverrideProposalWithBody Publish one proposal in an emergency without the approvals it lacks.
+//
+// Requires `governance.override` besides every permission publication needs. The request must name exactly the unmet requirements. An administrative change can be overridden only when too few people could ever approve it. Otherwise it fails with `approval_possible`.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/proposals/{proposalId}/override (the `OverrideProposal` operationId).
+func (c *Client) OverrideProposalWithBody(ctx context.Context, workspaceID WorkspaceID, proposalID ProposalPath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewOverrideProposalRequestWithBody(c.Server, workspaceID, proposalID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// OverrideProposal Publish one proposal in an emergency without the approvals it lacks.
+//
+// Requires `governance.override` besides every permission publication needs. The request must name exactly the unmet requirements. An administrative change can be overridden only when too few people could ever approve it. Otherwise it fails with `approval_possible`.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/proposals/{proposalId}/override (the `OverrideProposal` operationId).
+func (c *Client) OverrideProposal(ctx context.Context, workspaceID WorkspaceID, proposalID ProposalPath, body OverrideProposalJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewOverrideProposalRequest(c.Server, workspaceID, proposalID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PublishProposal Publish a proposal's draft, or carry out its administrative change.
+//
+// Checks permissions, conflicts, violations, and approvals again under the current policies. Fails with `approval_required` while a requirement is unmet.
+//
+// Corresponds with POST /workspaces/{workspaceId}/proposals/{proposalId}/publish (the `PublishProposal` operationId).
+func (c *Client) PublishProposal(ctx context.Context, workspaceID WorkspaceID, proposalID ProposalPath, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPublishProposalRequest(c.Server, workspaceID, proposalID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RejectProposalWithBody Reject a proposal and return its draft to its author.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/proposals/{proposalId}/reject (the `RejectProposal` operationId).
+func (c *Client) RejectProposalWithBody(ctx context.Context, workspaceID WorkspaceID, proposalID ProposalPath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRejectProposalRequestWithBody(c.Server, workspaceID, proposalID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RejectProposal Reject a proposal and return its draft to its author.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/proposals/{proposalId}/reject (the `RejectProposal` operationId).
+func (c *Client) RejectProposal(ctx context.Context, workspaceID WorkspaceID, proposalID ProposalPath, body RejectProposalJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRejectProposalRequest(c.Server, workspaceID, proposalID, body)
 	if err != nil {
 		return nil, err
 	}
@@ -4638,6 +6597,532 @@ func (c *Client) RevokeToken(ctx context.Context, workspaceID WorkspaceID, token
 		return nil, err
 	}
 	return c.Client.Do(req)
+}
+
+// NewListInstallationAuditsRequest constructs an http.Request for the ListInstallationAudits method
+func NewListInstallationAuditsRequest(server string, params *ListInstallationAuditsParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/audit"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.PrincipalID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "principalId", *params.PrincipalID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ResourceID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "resourceId", *params.ResourceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ActorKind != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "actorKind", *params.ActorKind, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Action != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "action", *params.Action, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Outcome != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "outcome", *params.Outcome, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.RequestID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "requestId", *params.RequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.From != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "from", *params.From, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date-time"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.To != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "to", *params.To, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date-time"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetInstallationCheckpointRequest constructs an http.Request for the GetInstallationCheckpoint method
+func NewGetInstallationCheckpointRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/audit/checkpoint"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewExportInstallationAuditsRequest constructs an http.Request for the ExportInstallationAudits method
+func NewExportInstallationAuditsRequest(server string, params *ExportInstallationAuditsParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/audit/export"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.After != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "after", *params.After, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int64"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.PrincipalID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "principalId", *params.PrincipalID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ResourceID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "resourceId", *params.ResourceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ActorKind != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "actorKind", *params.ActorKind, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Action != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "action", *params.Action, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Outcome != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "outcome", *params.Outcome, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.RequestID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "requestId", *params.RequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.From != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "from", *params.From, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date-time"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.To != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "to", *params.To, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date-time"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetAuditHealthRequest constructs an http.Request for the GetAuditHealth method
+func NewGetAuditHealthRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/audit/health"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetAuditKeyRequest constructs an http.Request for the GetAuditKey method
+func NewGetAuditKeyRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/audit/key"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetInstallationRetentionRequest constructs an http.Request for the GetInstallationRetention method
+func NewGetInstallationRetentionRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/audit/retention"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewSetInstallationRetentionRequest calls the generic SetInstallationRetention builder with application/json body
+func NewSetInstallationRetentionRequest(server string, body SetInstallationRetentionJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSetInstallationRetentionRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewSetInstallationRetentionRequestWithBody constructs an http.Request for the SetInstallationRetention method, with any body, and a specified content type
+func NewSetInstallationRetentionRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/audit/retention"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewVerifyInstallationAuditsRequest constructs an http.Request for the VerifyInstallationAudits method
+func NewVerifyInstallationAuditsRequest(server string, params *VerifyInstallationAuditsParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/audit/verification"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Sequence != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "sequence", *params.Sequence, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int64"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Hash != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "hash", *params.Hash, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
 }
 
 // NewGetPrincipalRequest constructs an http.Request for the GetPrincipal method
@@ -5762,6 +8247,375 @@ func NewListAuditsRequest(server string, workspaceID WorkspaceID, params *ListAu
 	return req, nil
 }
 
+// NewGetCheckpointRequest constructs an http.Request for the GetCheckpoint method
+func NewGetCheckpointRequest(server string, workspaceID WorkspaceID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/audit/checkpoint"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewExportAuditsRequest constructs an http.Request for the ExportAudits method
+func NewExportAuditsRequest(server string, workspaceID WorkspaceID, params *ExportAuditsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/audit/export"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.After != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "after", *params.After, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int64"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.PrincipalID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "principalId", *params.PrincipalID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ResourceID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "resourceId", *params.ResourceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ActorKind != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "actorKind", *params.ActorKind, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Action != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "action", *params.Action, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Outcome != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "outcome", *params.Outcome, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ScopeID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "scopeId", *params.ScopeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.EnvironmentID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "environmentId", *params.EnvironmentID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.RequestID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "requestId", *params.RequestID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.From != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "from", *params.From, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date-time"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.To != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "to", *params.To, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date-time"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetRetentionRequest constructs an http.Request for the GetRetention method
+func NewGetRetentionRequest(server string, workspaceID WorkspaceID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/audit/retention"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewSetRetentionRequest calls the generic SetRetention builder with application/json body
+func NewSetRetentionRequest(server string, workspaceID WorkspaceID, body SetRetentionJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSetRetentionRequestWithBody(server, workspaceID, "application/json", bodyReader)
+}
+
+// NewSetRetentionRequestWithBody constructs an http.Request for the SetRetention method, with any body, and a specified content type
+func NewSetRetentionRequestWithBody(server string, workspaceID WorkspaceID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/audit/retention"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewVerifyAuditsRequest constructs an http.Request for the VerifyAudits method
+func NewVerifyAuditsRequest(server string, workspaceID WorkspaceID, params *VerifyAuditsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/audit/verification"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Sequence != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "sequence", *params.Sequence, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int64"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Hash != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "hash", *params.Hash, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetCapacityRequest constructs an http.Request for the GetCapacity method
 func NewGetCapacityRequest(server string, workspaceID WorkspaceID) (*http.Request, error) {
 	var err error
@@ -6008,6 +8862,101 @@ func NewGetDeploymentRequest(server string, workspaceID WorkspaceID, deploymentI
 	return req, nil
 }
 
+// NewGetDeploymentApprovalRequest constructs an http.Request for the GetDeploymentApproval method
+func NewGetDeploymentApprovalRequest(server string, workspaceID WorkspaceID, deploymentID DeploymentPath) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "deploymentId", deploymentID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/deployments/" + pathParam1 + "/approval"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewApproveDeploymentRequest calls the generic ApproveDeployment builder with application/json body
+func NewApproveDeploymentRequest(server string, workspaceID WorkspaceID, deploymentID DeploymentPath, body ApproveDeploymentJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewApproveDeploymentRequestWithBody(server, workspaceID, deploymentID, "application/json", bodyReader)
+}
+
+// NewApproveDeploymentRequestWithBody constructs an http.Request for the ApproveDeployment method, with any body, and a specified content type
+func NewApproveDeploymentRequestWithBody(server string, workspaceID WorkspaceID, deploymentID DeploymentPath, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "deploymentId", deploymentID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/deployments/" + pathParam1 + "/approve"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewCancelDeploymentRequest constructs an http.Request for the CancelDeployment method
 func NewCancelDeploymentRequest(server string, workspaceID WorkspaceID, deploymentID openapi_types.UUID) (*http.Request, error) {
 	var err error
@@ -6032,6 +8981,155 @@ func NewCancelDeploymentRequest(server string, workspaceID WorkspaceID, deployme
 	}
 
 	operationPath := "/workspaces/" + pathParam0 + "/deployments/" + pathParam1 + "/cancel"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewOverrideDeploymentRequest calls the generic OverrideDeployment builder with application/json body
+func NewOverrideDeploymentRequest(server string, workspaceID WorkspaceID, deploymentID DeploymentPath, body OverrideDeploymentJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewOverrideDeploymentRequestWithBody(server, workspaceID, deploymentID, "application/json", bodyReader)
+}
+
+// NewOverrideDeploymentRequestWithBody constructs an http.Request for the OverrideDeployment method, with any body, and a specified content type
+func NewOverrideDeploymentRequestWithBody(server string, workspaceID WorkspaceID, deploymentID DeploymentPath, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "deploymentId", deploymentID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/deployments/" + pathParam1 + "/override"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewRejectDeploymentRequest calls the generic RejectDeployment builder with application/json body
+func NewRejectDeploymentRequest(server string, workspaceID WorkspaceID, deploymentID DeploymentPath, body RejectDeploymentJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewRejectDeploymentRequestWithBody(server, workspaceID, deploymentID, "application/json", bodyReader)
+}
+
+// NewRejectDeploymentRequestWithBody constructs an http.Request for the RejectDeployment method, with any body, and a specified content type
+func NewRejectDeploymentRequestWithBody(server string, workspaceID WorkspaceID, deploymentID DeploymentPath, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "deploymentId", deploymentID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/deployments/" + pathParam1 + "/reject"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewResumeDeploymentRequest constructs an http.Request for the ResumeDeployment method
+func NewResumeDeploymentRequest(server string, workspaceID WorkspaceID, deploymentID DeploymentPath) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "deploymentId", deploymentID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/deployments/" + pathParam1 + "/start"
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -6695,6 +9793,95 @@ func NewPublishDraftRequestWithBody(server string, workspaceID WorkspaceID, draf
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetEffectivePolicyRequest constructs an http.Request for the GetEffectivePolicy method
+func NewGetEffectivePolicyRequest(server string, workspaceID WorkspaceID, params *GetEffectivePolicyParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/effective-policy"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "kind", params.Kind, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "scopeId", params.ScopeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if params.EnvironmentID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "environmentId", *params.EnvironmentID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Path != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "path", *params.Path, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
 
 	return req, nil
 }
@@ -7978,6 +11165,941 @@ func NewGetOperationRequest(server string, workspaceID WorkspaceID, operationID 
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewListPoliciesRequest constructs an http.Request for the ListPolicies method
+func NewListPoliciesRequest(server string, workspaceID WorkspaceID, params *ListPoliciesParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/policies"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ScopeID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "scopeId", *params.ScopeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Kind != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "kind", *params.Kind, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreatePolicyRequest calls the generic CreatePolicy builder with application/json body
+func NewCreatePolicyRequest(server string, workspaceID WorkspaceID, body CreatePolicyJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreatePolicyRequestWithBody(server, workspaceID, "application/json", bodyReader)
+}
+
+// NewCreatePolicyRequestWithBody constructs an http.Request for the CreatePolicy method, with any body, and a specified content type
+func NewCreatePolicyRequestWithBody(server string, workspaceID WorkspaceID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/policies"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDeletePolicyRequest constructs an http.Request for the DeletePolicy method
+func NewDeletePolicyRequest(server string, workspaceID WorkspaceID, policyID PolicyPath) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "policyId", policyID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/policies/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetPolicyRequest constructs an http.Request for the GetPolicy method
+func NewGetPolicyRequest(server string, workspaceID WorkspaceID, policyID PolicyPath) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "policyId", policyID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/policies/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewUpdatePolicyRequest calls the generic UpdatePolicy builder with application/json body
+func NewUpdatePolicyRequest(server string, workspaceID WorkspaceID, policyID PolicyPath, body UpdatePolicyJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewUpdatePolicyRequestWithBody(server, workspaceID, policyID, "application/json", bodyReader)
+}
+
+// NewUpdatePolicyRequestWithBody constructs an http.Request for the UpdatePolicy method, with any body, and a specified content type
+func NewUpdatePolicyRequestWithBody(server string, workspaceID WorkspaceID, policyID PolicyPath, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "policyId", policyID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/policies/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewListPolicyVersionsRequest constructs an http.Request for the ListPolicyVersions method
+func NewListPolicyVersionsRequest(server string, workspaceID WorkspaceID, policyID PolicyPath, params *ListPolicyVersionsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "policyId", policyID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/policies/" + pathParam1 + "/versions"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListProposalsRequest constructs an http.Request for the ListProposals method
+func NewListProposalsRequest(server string, workspaceID WorkspaceID, params *ListProposalsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/proposals"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.State != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "state", *params.State, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Kind != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "kind", *params.Kind, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.DraftID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "draftId", *params.DraftID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreateProposalRequest calls the generic CreateProposal builder with application/json body
+func NewCreateProposalRequest(server string, workspaceID WorkspaceID, body CreateProposalJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateProposalRequestWithBody(server, workspaceID, "application/json", bodyReader)
+}
+
+// NewCreateProposalRequestWithBody constructs an http.Request for the CreateProposal method, with any body, and a specified content type
+func NewCreateProposalRequestWithBody(server string, workspaceID WorkspaceID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/proposals"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetProposalRequest constructs an http.Request for the GetProposal method
+func NewGetProposalRequest(server string, workspaceID WorkspaceID, proposalID ProposalPath) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "proposalId", proposalID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/proposals/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewApproveProposalRequest calls the generic ApproveProposal builder with application/json body
+func NewApproveProposalRequest(server string, workspaceID WorkspaceID, proposalID ProposalPath, body ApproveProposalJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewApproveProposalRequestWithBody(server, workspaceID, proposalID, "application/json", bodyReader)
+}
+
+// NewApproveProposalRequestWithBody constructs an http.Request for the ApproveProposal method, with any body, and a specified content type
+func NewApproveProposalRequestWithBody(server string, workspaceID WorkspaceID, proposalID ProposalPath, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "proposalId", proposalID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/proposals/" + pathParam1 + "/approve"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewCancelProposalRequest constructs an http.Request for the CancelProposal method
+func NewCancelProposalRequest(server string, workspaceID WorkspaceID, proposalID ProposalPath) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "proposalId", proposalID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/proposals/" + pathParam1 + "/cancel"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCommentProposalRequest calls the generic CommentProposal builder with application/json body
+func NewCommentProposalRequest(server string, workspaceID WorkspaceID, proposalID ProposalPath, body CommentProposalJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCommentProposalRequestWithBody(server, workspaceID, proposalID, "application/json", bodyReader)
+}
+
+// NewCommentProposalRequestWithBody constructs an http.Request for the CommentProposal method, with any body, and a specified content type
+func NewCommentProposalRequestWithBody(server string, workspaceID WorkspaceID, proposalID ProposalPath, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "proposalId", proposalID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/proposals/" + pathParam1 + "/comments"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewListProposalDecisionsRequest constructs an http.Request for the ListProposalDecisions method
+func NewListProposalDecisionsRequest(server string, workspaceID WorkspaceID, proposalID ProposalPath, params *ListProposalDecisionsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "proposalId", proposalID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/proposals/" + pathParam1 + "/decisions"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewOverrideProposalRequest calls the generic OverrideProposal builder with application/json body
+func NewOverrideProposalRequest(server string, workspaceID WorkspaceID, proposalID ProposalPath, body OverrideProposalJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewOverrideProposalRequestWithBody(server, workspaceID, proposalID, "application/json", bodyReader)
+}
+
+// NewOverrideProposalRequestWithBody constructs an http.Request for the OverrideProposal method, with any body, and a specified content type
+func NewOverrideProposalRequestWithBody(server string, workspaceID WorkspaceID, proposalID ProposalPath, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "proposalId", proposalID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/proposals/" + pathParam1 + "/override"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewPublishProposalRequest constructs an http.Request for the PublishProposal method
+func NewPublishProposalRequest(server string, workspaceID WorkspaceID, proposalID ProposalPath) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "proposalId", proposalID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/proposals/" + pathParam1 + "/publish"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewRejectProposalRequest calls the generic RejectProposal builder with application/json body
+func NewRejectProposalRequest(server string, workspaceID WorkspaceID, proposalID ProposalPath, body RejectProposalJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewRejectProposalRequestWithBody(server, workspaceID, proposalID, "application/json", bodyReader)
+}
+
+// NewRejectProposalRequestWithBody constructs an http.Request for the RejectProposal method, with any body, and a specified content type
+func NewRejectProposalRequestWithBody(server string, workspaceID WorkspaceID, proposalID ProposalPath, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "proposalId", proposalID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/proposals/" + pathParam1 + "/reject"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -9469,6 +13591,87 @@ func WithBaseURL(baseURL string) ClientOption {
 // ClientWithResponsesInterface is the interface specification for the client with responses above.
 type ClientWithResponsesInterface interface {
 
+	// ListInstallationAuditsWithResponse List records that belong to no workspace, such as sign-ins and setup, newest first.
+	//
+	// Requires an installation administrator.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /audit (the `ListInstallationAudits` operationId).
+	ListInstallationAuditsWithResponse(ctx context.Context, params *ListInstallationAuditsParams, reqEditors ...RequestEditorFn) (*ListInstallationAuditsResponse, error)
+
+	// GetInstallationCheckpointWithResponse Read the signed checkpoint of the newest sealed record.
+	//
+	// Keep copies outside Runtime. They reveal a later removal of records that the database alone cannot. Requires an installation administrator.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /audit/checkpoint (the `GetInstallationCheckpoint` operationId).
+	GetInstallationCheckpointWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetInstallationCheckpointResponse, error)
+
+	// ExportInstallationAuditsWithResponse Export sealed audit records in sequence order.
+	//
+	// Streams newline-delimited JSON. The export is audited before the first byte. The `header` line says whether the file is `complete`, which only an unfiltered export is. A complete file proves that no record between its first and last sequence is missing or altered. Any other file proves only that Runtime exported it and that it has not changed since. A file without a `trailer` line was cut short. Continue it by passing the last sequence received as `after`. Requires an installation administrator.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /audit/export (the `ExportInstallationAudits` operationId).
+	ExportInstallationAuditsWithResponse(ctx context.Context, params *ExportInstallationAuditsParams, reqEditors ...RequestEditorFn) (*ExportInstallationAuditsResponse, error)
+
+	// GetAuditHealthWithResponse Read sealing delay, lost refusal records, and verification failures.
+	//
+	// Requires an installation administrator.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /audit/health (the `GetAuditHealth` operationId).
+	GetAuditHealthWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetAuditHealthResponse, error)
+
+	// GetAuditKeyWithResponse Read the public key that verifies checkpoints and exports.
+	//
+	// Record it outside Runtime. A key read from a compromised server proves nothing.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /audit/key (the `GetAuditKey` operationId).
+	GetAuditKeyWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetAuditKeyResponse, error)
+
+	// GetInstallationRetentionWithResponse Read how long audit records are kept.
+	//
+	// Requires an installation administrator.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /audit/retention (the `GetInstallationRetention` operationId).
+	GetInstallationRetentionWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetInstallationRetentionResponse, error)
+
+	// SetInstallationRetentionWithBodyWithResponse Change how long audit records are kept.
+	//
+	// Records older than the limit are deleted permanently, oldest first. Requires an installation administrator.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /audit/retention (the `SetInstallationRetention` operationId).
+	SetInstallationRetentionWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetInstallationRetentionResponse, error)
+
+	// SetInstallationRetentionWithResponse Change how long audit records are kept.
+	//
+	// Records older than the limit are deleted permanently, oldest first. Requires an installation administrator.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /audit/retention (the `SetInstallationRetention` operationId).
+	SetInstallationRetentionWithResponse(ctx context.Context, body SetInstallationRetentionJSONRequestBody, reqEditors ...RequestEditorFn) (*SetInstallationRetentionResponse, error)
+
+	// VerifyInstallationAuditsWithResponse Recalculate the hash chain and report the first problem.
+	//
+	// The response starts before the calculation ends, so a failure part of the way through closes the connection. Pass a checkpoint kept outside Runtime to detect the removal of the newest records. Requires an installation administrator.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /audit/verification (the `VerifyInstallationAudits` operationId).
+	VerifyInstallationAuditsWithResponse(ctx context.Context, params *VerifyInstallationAuditsParams, reqEditors ...RequestEditorFn) (*VerifyInstallationAuditsResponse, error)
+
 	// GetPrincipalWithResponse Read the caller and their permissions in each workspace.
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -9672,6 +13875,60 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /workspaces/{workspaceId}/audit (the `ListAudits` operationId).
 	ListAuditsWithResponse(ctx context.Context, workspaceID WorkspaceID, params *ListAuditsParams, reqEditors ...RequestEditorFn) (*ListAuditsResponse, error)
 
+	// GetCheckpointWithResponse Read the signed checkpoint of the newest sealed record.
+	//
+	// Keep copies outside Runtime. They reveal a later removal of records that the database alone cannot. Requires `audit.read` for the whole workspace.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/audit/checkpoint (the `GetCheckpoint` operationId).
+	GetCheckpointWithResponse(ctx context.Context, workspaceID WorkspaceID, reqEditors ...RequestEditorFn) (*GetCheckpointResponse, error)
+
+	// ExportAuditsWithResponse Export sealed audit records in sequence order.
+	//
+	// Streams newline-delimited JSON. The export is audited before the first byte. The `header` line says whether the file is `complete`, which only an unfiltered export by someone who can read the whole workspace is. A complete file proves that no record between its first and last sequence is missing or altered. Any other file proves only that Runtime exported it and that it has not changed since. A file without a `trailer` line was cut short. Continue it by passing the last sequence received as `after`.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/audit/export (the `ExportAudits` operationId).
+	ExportAuditsWithResponse(ctx context.Context, workspaceID WorkspaceID, params *ExportAuditsParams, reqEditors ...RequestEditorFn) (*ExportAuditsResponse, error)
+
+	// GetRetentionWithResponse Read how long audit records are kept.
+	//
+	// Requires `audit.read` for the whole workspace.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/audit/retention (the `GetRetention` operationId).
+	GetRetentionWithResponse(ctx context.Context, workspaceID WorkspaceID, reqEditors ...RequestEditorFn) (*GetRetentionResponse, error)
+
+	// SetRetentionWithBodyWithResponse Change how long audit records are kept.
+	//
+	// Records older than the limit are deleted permanently, oldest first. Requires `policy.manage` for the whole workspace.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /workspaces/{workspaceId}/audit/retention (the `SetRetention` operationId).
+	SetRetentionWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetRetentionResponse, error)
+
+	// SetRetentionWithResponse Change how long audit records are kept.
+	//
+	// Records older than the limit are deleted permanently, oldest first. Requires `policy.manage` for the whole workspace.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /workspaces/{workspaceId}/audit/retention (the `SetRetention` operationId).
+	SetRetentionWithResponse(ctx context.Context, workspaceID WorkspaceID, body SetRetentionJSONRequestBody, reqEditors ...RequestEditorFn) (*SetRetentionResponse, error)
+
+	// VerifyAuditsWithResponse Recalculate the hash chain and report the first problem.
+	//
+	// The response starts before the calculation ends, so a failure part of the way through closes the connection. Pass a checkpoint kept outside Runtime to detect the removal of the newest records. Requires `audit.read` for the whole workspace.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/audit/verification (the `VerifyAudits` operationId).
+	VerifyAuditsWithResponse(ctx context.Context, workspaceID WorkspaceID, params *VerifyAuditsParams, reqEditors ...RequestEditorFn) (*VerifyAuditsResponse, error)
+
 	// GetCapacityWithResponse Report agent capacity and instances that could not be placed.
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -9711,6 +13968,31 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /workspaces/{workspaceId}/deployments/{deploymentId} (the `GetDeployment` operationId).
 	GetDeploymentWithResponse(ctx context.Context, workspaceID WorkspaceID, deploymentID openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetDeploymentResponse, error)
 
+	// GetDeploymentApprovalWithResponse Read what a deployment needs before the caller may start it, and every decision about it.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/deployments/{deploymentId}/approval (the `GetDeploymentApproval` operationId).
+	GetDeploymentApprovalWithResponse(ctx context.Context, workspaceID WorkspaceID, deploymentID DeploymentPath, reqEditors ...RequestEditorFn) (*GetDeploymentApprovalResponse, error)
+
+	// ApproveDeploymentWithBodyWithResponse Approve a deployment's release, target, and rollout settings.
+	//
+	// Starts nothing. Requires `proposal.review`.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/deployments/{deploymentId}/approve (the `ApproveDeployment` operationId).
+	ApproveDeploymentWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, deploymentID DeploymentPath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ApproveDeploymentResponse, error)
+
+	// ApproveDeploymentWithResponse Approve a deployment's release, target, and rollout settings.
+	//
+	// Starts nothing. Requires `proposal.review`.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/deployments/{deploymentId}/approve (the `ApproveDeployment` operationId).
+	ApproveDeploymentWithResponse(ctx context.Context, workspaceID WorkspaceID, deploymentID DeploymentPath, body ApproveDeploymentJSONRequestBody, reqEditors ...RequestEditorFn) (*ApproveDeploymentResponse, error)
+
 	// CancelDeploymentWithResponse Stop a deployment from starting further work.
 	//
 	// Instances already promoted keep the new release.
@@ -9719,6 +14001,51 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /workspaces/{workspaceId}/deployments/{deploymentId}/cancel (the `CancelDeployment` operationId).
 	CancelDeploymentWithResponse(ctx context.Context, workspaceID WorkspaceID, deploymentID openapi_types.UUID, reqEditors ...RequestEditorFn) (*CancelDeploymentResponse, error)
+
+	// OverrideDeploymentWithBodyWithResponse Start one deployment in an emergency without the approvals it lacks.
+	//
+	// Requires `governance.override` and `deployment.create`. The request must name exactly the unmet requirements. Otherwise it fails with `requirements_changed`.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/deployments/{deploymentId}/override (the `OverrideDeployment` operationId).
+	OverrideDeploymentWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, deploymentID DeploymentPath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*OverrideDeploymentResponse, error)
+
+	// OverrideDeploymentWithResponse Start one deployment in an emergency without the approvals it lacks.
+	//
+	// Requires `governance.override` and `deployment.create`. The request must name exactly the unmet requirements. Otherwise it fails with `requirements_changed`.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/deployments/{deploymentId}/override (the `OverrideDeployment` operationId).
+	OverrideDeploymentWithResponse(ctx context.Context, workspaceID WorkspaceID, deploymentID DeploymentPath, body OverrideDeploymentJSONRequestBody, reqEditors ...RequestEditorFn) (*OverrideDeploymentResponse, error)
+
+	// RejectDeploymentWithBodyWithResponse Reject and cancel a deployment that waits for approval.
+	//
+	// Requires `proposal.review`.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/deployments/{deploymentId}/reject (the `RejectDeployment` operationId).
+	RejectDeploymentWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, deploymentID DeploymentPath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RejectDeploymentResponse, error)
+
+	// RejectDeploymentWithResponse Reject and cancel a deployment that waits for approval.
+	//
+	// Requires `proposal.review`.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/deployments/{deploymentId}/reject (the `RejectDeployment` operationId).
+	RejectDeploymentWithResponse(ctx context.Context, workspaceID WorkspaceID, deploymentID DeploymentPath, body RejectDeploymentJSONRequestBody, reqEditors ...RequestEditorFn) (*RejectDeploymentResponse, error)
+
+	// ResumeDeploymentWithResponse Start a deployment that waited for approval.
+	//
+	// Fails with `approval_required` while a requirement is unmet. Requires `deployment.create`.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/deployments/{deploymentId}/start (the `ResumeDeployment` operationId).
+	ResumeDeploymentWithResponse(ctx context.Context, workspaceID WorkspaceID, deploymentID DeploymentPath, reqEditors ...RequestEditorFn) (*ResumeDeploymentResponse, error)
 
 	// ListDraftsWithResponse List drafts, newest first.
 	//
@@ -9827,6 +14154,15 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /workspaces/{workspaceId}/drafts/{draftId}/publish (the `PublishDraft` operationId).
 	PublishDraftWithResponse(ctx context.Context, workspaceID WorkspaceID, draftID DraftPath, body PublishDraftJSONRequestBody, reqEditors ...RequestEditorFn) (*PublishDraftResponse, error)
+
+	// GetEffectivePolicyWithResponse Explain which policies decide a change at one place.
+	//
+	// A real change takes the combined requirements of every place it touches and every application it affects.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/effective-policy (the `GetEffectivePolicy` operationId).
+	GetEffectivePolicyWithResponse(ctx context.Context, workspaceID WorkspaceID, params *GetEffectivePolicyParams, reqEditors ...RequestEditorFn) (*GetEffectivePolicyResponse, error)
 
 	// ListEnrolmentsWithResponse List unused enrolment tokens.
 	//
@@ -10027,6 +14363,193 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /workspaces/{workspaceId}/operations/{operationId} (the `GetOperation` operationId).
 	GetOperationWithResponse(ctx context.Context, workspaceID WorkspaceID, operationID openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetOperationResponse, error)
+
+	// ListPoliciesWithResponse List policies in effect.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/policies (the `ListPolicies` operationId).
+	ListPoliciesWithResponse(ctx context.Context, workspaceID WorkspaceID, params *ListPoliciesParams, reqEditors ...RequestEditorFn) (*ListPoliciesResponse, error)
+
+	// CreatePolicyWithBodyWithResponse Require approvals for one kind of change.
+	//
+	// Fails with `mandatory_policy` when it asks for less than a mandatory policy that covers the same place, and with `approval_required` when an administration policy covers it. Submit the change as a proposal then.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/policies (the `CreatePolicy` operationId).
+	CreatePolicyWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreatePolicyResponse, error)
+
+	// CreatePolicyWithResponse Require approvals for one kind of change.
+	//
+	// Fails with `mandatory_policy` when it asks for less than a mandatory policy that covers the same place, and with `approval_required` when an administration policy covers it. Submit the change as a proposal then.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/policies (the `CreatePolicy` operationId).
+	CreatePolicyWithResponse(ctx context.Context, workspaceID WorkspaceID, body CreatePolicyJSONRequestBody, reqEditors ...RequestEditorFn) (*CreatePolicyResponse, error)
+
+	// DeletePolicyWithResponse Stop applying a policy. Its versions are kept.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /workspaces/{workspaceId}/policies/{policyId} (the `DeletePolicy` operationId).
+	DeletePolicyWithResponse(ctx context.Context, workspaceID WorkspaceID, policyID PolicyPath, reqEditors ...RequestEditorFn) (*DeletePolicyResponse, error)
+
+	// GetPolicyWithResponse Read a policy.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/policies/{policyId} (the `GetPolicy` operationId).
+	GetPolicyWithResponse(ctx context.Context, workspaceID WorkspaceID, policyID PolicyPath, reqEditors ...RequestEditorFn) (*GetPolicyResponse, error)
+
+	// UpdatePolicyWithBodyWithResponse Replace a policy's settings with a new version.
+	//
+	// Fails with `policy_changed` when the version is not the current one.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /workspaces/{workspaceId}/policies/{policyId} (the `UpdatePolicy` operationId).
+	UpdatePolicyWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, policyID PolicyPath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdatePolicyResponse, error)
+
+	// UpdatePolicyWithResponse Replace a policy's settings with a new version.
+	//
+	// Fails with `policy_changed` when the version is not the current one.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /workspaces/{workspaceId}/policies/{policyId} (the `UpdatePolicy` operationId).
+	UpdatePolicyWithResponse(ctx context.Context, workspaceID WorkspaceID, policyID PolicyPath, body UpdatePolicyJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdatePolicyResponse, error)
+
+	// ListPolicyVersionsWithResponse List every version of a policy, newest first.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/policies/{policyId}/versions (the `ListPolicyVersions` operationId).
+	ListPolicyVersionsWithResponse(ctx context.Context, workspaceID WorkspaceID, policyID PolicyPath, params *ListPolicyVersionsParams, reqEditors ...RequestEditorFn) (*ListPolicyVersionsResponse, error)
+
+	// ListProposalsWithResponse List proposals, newest first.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/proposals (the `ListProposals` operationId).
+	ListProposalsWithResponse(ctx context.Context, workspaceID WorkspaceID, params *ListProposalsParams, reqEditors ...RequestEditorFn) (*ListProposalsResponse, error)
+
+	// CreateProposalWithBodyWithResponse Submit a draft or an administrative change for review.
+	//
+	// A submitted draft cannot be edited until its proposal is rejected or cancelled. An administrative change is checked now and carried out only when the proposal is published.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/proposals (the `CreateProposal` operationId).
+	CreateProposalWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateProposalResponse, error)
+
+	// CreateProposalWithResponse Submit a draft or an administrative change for review.
+	//
+	// A submitted draft cannot be edited until its proposal is rejected or cancelled. An administrative change is checked now and carried out only when the proposal is published.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/proposals (the `CreateProposal` operationId).
+	CreateProposalWithResponse(ctx context.Context, workspaceID WorkspaceID, body CreateProposalJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateProposalResponse, error)
+
+	// GetProposalWithResponse Read a proposal with its current readiness.
+	//
+	// Preview or compare its draft to see the semantic and textual differences.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/proposals/{proposalId} (the `GetProposal` operationId).
+	GetProposalWithResponse(ctx context.Context, workspaceID WorkspaceID, proposalID ProposalPath, reqEditors ...RequestEditorFn) (*GetProposalResponse, error)
+
+	// ApproveProposalWithBodyWithResponse Approve exactly the content and impact that were read.
+	//
+	// Fails with `proposal_changed` when either digest is no longer current. Requires `proposal.review` at every scope the proposal changes.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/proposals/{proposalId}/approve (the `ApproveProposal` operationId).
+	ApproveProposalWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, proposalID ProposalPath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ApproveProposalResponse, error)
+
+	// ApproveProposalWithResponse Approve exactly the content and impact that were read.
+	//
+	// Fails with `proposal_changed` when either digest is no longer current. Requires `proposal.review` at every scope the proposal changes.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/proposals/{proposalId}/approve (the `ApproveProposal` operationId).
+	ApproveProposalWithResponse(ctx context.Context, workspaceID WorkspaceID, proposalID ProposalPath, body ApproveProposalJSONRequestBody, reqEditors ...RequestEditorFn) (*ApproveProposalResponse, error)
+
+	// CancelProposalWithResponse Withdraw a proposal so its draft can be edited again.
+	//
+	// Only the submitter or the draft's author can withdraw it.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/proposals/{proposalId}/cancel (the `CancelProposal` operationId).
+	CancelProposalWithResponse(ctx context.Context, workspaceID WorkspaceID, proposalID ProposalPath, reqEditors ...RequestEditorFn) (*CancelProposalResponse, error)
+
+	// CommentProposalWithBodyWithResponse Add a comment to a proposal's history.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/proposals/{proposalId}/comments (the `CommentProposal` operationId).
+	CommentProposalWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, proposalID ProposalPath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CommentProposalResponse, error)
+
+	// CommentProposalWithResponse Add a comment to a proposal's history.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/proposals/{proposalId}/comments (the `CommentProposal` operationId).
+	CommentProposalWithResponse(ctx context.Context, workspaceID WorkspaceID, proposalID ProposalPath, body CommentProposalJSONRequestBody, reqEditors ...RequestEditorFn) (*CommentProposalResponse, error)
+
+	// ListProposalDecisionsWithResponse List everything decided about a proposal, oldest first.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/proposals/{proposalId}/decisions (the `ListProposalDecisions` operationId).
+	ListProposalDecisionsWithResponse(ctx context.Context, workspaceID WorkspaceID, proposalID ProposalPath, params *ListProposalDecisionsParams, reqEditors ...RequestEditorFn) (*ListProposalDecisionsResponse, error)
+
+	// OverrideProposalWithBodyWithResponse Publish one proposal in an emergency without the approvals it lacks.
+	//
+	// Requires `governance.override` besides every permission publication needs. The request must name exactly the unmet requirements. An administrative change can be overridden only when too few people could ever approve it. Otherwise it fails with `approval_possible`.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/proposals/{proposalId}/override (the `OverrideProposal` operationId).
+	OverrideProposalWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, proposalID ProposalPath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*OverrideProposalResponse, error)
+
+	// OverrideProposalWithResponse Publish one proposal in an emergency without the approvals it lacks.
+	//
+	// Requires `governance.override` besides every permission publication needs. The request must name exactly the unmet requirements. An administrative change can be overridden only when too few people could ever approve it. Otherwise it fails with `approval_possible`.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/proposals/{proposalId}/override (the `OverrideProposal` operationId).
+	OverrideProposalWithResponse(ctx context.Context, workspaceID WorkspaceID, proposalID ProposalPath, body OverrideProposalJSONRequestBody, reqEditors ...RequestEditorFn) (*OverrideProposalResponse, error)
+
+	// PublishProposalWithResponse Publish a proposal's draft, or carry out its administrative change.
+	//
+	// Checks permissions, conflicts, violations, and approvals again under the current policies. Fails with `approval_required` while a requirement is unmet.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/proposals/{proposalId}/publish (the `PublishProposal` operationId).
+	PublishProposalWithResponse(ctx context.Context, workspaceID WorkspaceID, proposalID ProposalPath, reqEditors ...RequestEditorFn) (*PublishProposalResponse, error)
+
+	// RejectProposalWithBodyWithResponse Reject a proposal and return its draft to its author.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/proposals/{proposalId}/reject (the `RejectProposal` operationId).
+	RejectProposalWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, proposalID ProposalPath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RejectProposalResponse, error)
+
+	// RejectProposalWithResponse Reject a proposal and return its draft to its author.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/proposals/{proposalId}/reject (the `RejectProposal` operationId).
+	RejectProposalWithResponse(ctx context.Context, workspaceID WorkspaceID, proposalID ProposalPath, body RejectProposalJSONRequestBody, reqEditors ...RequestEditorFn) (*RejectProposalResponse, error)
 
 	// ListReleasesWithResponse List releases, newest first.
 	//
@@ -10246,6 +14769,383 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with DELETE /workspaces/{workspaceId}/tokens/{tokenId} (the `RevokeToken` operationId).
 	RevokeTokenWithResponse(ctx context.Context, workspaceID WorkspaceID, tokenID openapi_types.UUID, reqEditors ...RequestEditorFn) (*RevokeTokenResponse, error)
+}
+
+type ListInstallationAuditsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *InstallationAuditPage
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListInstallationAuditsResponse) GetJSON200() *InstallationAuditPage {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListInstallationAuditsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListInstallationAuditsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListInstallationAuditsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListInstallationAuditsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListInstallationAuditsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetInstallationCheckpointResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *AuditCheckpoint
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetInstallationCheckpointResponse) GetJSON200() *AuditCheckpoint {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetInstallationCheckpointResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetInstallationCheckpointResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetInstallationCheckpointResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetInstallationCheckpointResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetInstallationCheckpointResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ExportInstallationAuditsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ExportInstallationAuditsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ExportInstallationAuditsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ExportInstallationAuditsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ExportInstallationAuditsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ExportInstallationAuditsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetAuditHealthResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *AuditHealth
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetAuditHealthResponse) GetJSON200() *AuditHealth {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetAuditHealthResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetAuditHealthResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetAuditHealthResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetAuditHealthResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetAuditHealthResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetAuditKeyResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *AuditKey
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetAuditKeyResponse) GetJSON200() *AuditKey {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetAuditKeyResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetAuditKeyResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetAuditKeyResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetAuditKeyResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetAuditKeyResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetInstallationRetentionResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *AuditRetention
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetInstallationRetentionResponse) GetJSON200() *AuditRetention {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetInstallationRetentionResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetInstallationRetentionResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetInstallationRetentionResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetInstallationRetentionResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetInstallationRetentionResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SetInstallationRetentionResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *AuditRetention
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SetInstallationRetentionResponse) GetJSON200() *AuditRetention {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r SetInstallationRetentionResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r SetInstallationRetentionResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SetInstallationRetentionResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SetInstallationRetentionResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SetInstallationRetentionResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type VerifyInstallationAuditsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *AuditVerification
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r VerifyInstallationAuditsResponse) GetJSON200() *AuditVerification {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r VerifyInstallationAuditsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r VerifyInstallationAuditsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r VerifyInstallationAuditsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r VerifyInstallationAuditsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r VerifyInstallationAuditsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
 }
 
 type GetPrincipalResponse struct {
@@ -11201,6 +16101,239 @@ func (r ListAuditsResponse) ContentType() string {
 	return ""
 }
 
+type GetCheckpointResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *AuditCheckpoint
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetCheckpointResponse) GetJSON200() *AuditCheckpoint {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetCheckpointResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetCheckpointResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetCheckpointResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetCheckpointResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetCheckpointResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ExportAuditsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ExportAuditsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ExportAuditsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ExportAuditsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ExportAuditsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ExportAuditsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetRetentionResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *AuditRetention
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetRetentionResponse) GetJSON200() *AuditRetention {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetRetentionResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetRetentionResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetRetentionResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetRetentionResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetRetentionResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SetRetentionResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *AuditRetention
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SetRetentionResponse) GetJSON200() *AuditRetention {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r SetRetentionResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r SetRetentionResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SetRetentionResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SetRetentionResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SetRetentionResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type VerifyAuditsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *AuditVerification
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r VerifyAuditsResponse) GetJSON200() *AuditVerification {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r VerifyAuditsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r VerifyAuditsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r VerifyAuditsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r VerifyAuditsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r VerifyAuditsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetCapacityResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -11393,6 +16526,102 @@ func (r GetDeploymentResponse) ContentType() string {
 	return ""
 }
 
+type GetDeploymentApprovalResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DeploymentApproval
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetDeploymentApprovalResponse) GetJSON200() *DeploymentApproval {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetDeploymentApprovalResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetDeploymentApprovalResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetDeploymentApprovalResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetDeploymentApprovalResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetDeploymentApprovalResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ApproveDeploymentResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DeploymentApproval
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ApproveDeploymentResponse) GetJSON200() *DeploymentApproval {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ApproveDeploymentResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ApproveDeploymentResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ApproveDeploymentResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ApproveDeploymentResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ApproveDeploymentResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type CancelDeploymentResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -11435,6 +16664,150 @@ func (r CancelDeploymentResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r CancelDeploymentResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type OverrideDeploymentResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DeploymentApproval
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r OverrideDeploymentResponse) GetJSON200() *DeploymentApproval {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r OverrideDeploymentResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r OverrideDeploymentResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r OverrideDeploymentResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r OverrideDeploymentResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r OverrideDeploymentResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RejectDeploymentResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DeploymentApproval
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r RejectDeploymentResponse) GetJSON200() *DeploymentApproval {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r RejectDeploymentResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r RejectDeploymentResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RejectDeploymentResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RejectDeploymentResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RejectDeploymentResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ResumeDeploymentResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON202 the response for an HTTP 202 `application/json` response
+	JSON202 *Deployment
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON202 returns the response for an HTTP 202 `application/json` response
+func (r ResumeDeploymentResponse) GetJSON202() *Deployment {
+	return r.JSON202
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ResumeDeploymentResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ResumeDeploymentResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ResumeDeploymentResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ResumeDeploymentResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ResumeDeploymentResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -11949,6 +17322,54 @@ func (r PublishDraftResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r PublishDraftResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetEffectivePolicyResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *EffectivePolicy
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetEffectivePolicyResponse) GetJSON200() *EffectivePolicy {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetEffectivePolicyResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetEffectivePolicyResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetEffectivePolicyResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetEffectivePolicyResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetEffectivePolicyResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -12881,6 +18302,767 @@ func (r GetOperationResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetOperationResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListPoliciesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *PolicyPage
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListPoliciesResponse) GetJSON200() *PolicyPage {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListPoliciesResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListPoliciesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListPoliciesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListPoliciesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListPoliciesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CreatePolicyResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *Policy
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CreatePolicyResponse) GetJSON201() *Policy {
+	return r.JSON201
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r CreatePolicyResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r CreatePolicyResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreatePolicyResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreatePolicyResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreatePolicyResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeletePolicyResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r DeletePolicyResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r DeletePolicyResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeletePolicyResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeletePolicyResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeletePolicyResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetPolicyResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Policy
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetPolicyResponse) GetJSON200() *Policy {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetPolicyResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetPolicyResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetPolicyResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetPolicyResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetPolicyResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type UpdatePolicyResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Policy
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r UpdatePolicyResponse) GetJSON200() *Policy {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r UpdatePolicyResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r UpdatePolicyResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UpdatePolicyResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UpdatePolicyResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UpdatePolicyResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListPolicyVersionsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *PolicyVersionPage
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListPolicyVersionsResponse) GetJSON200() *PolicyVersionPage {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListPolicyVersionsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListPolicyVersionsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListPolicyVersionsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListPolicyVersionsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListPolicyVersionsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListProposalsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ProposalPage
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListProposalsResponse) GetJSON200() *ProposalPage {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListProposalsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListProposalsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListProposalsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListProposalsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListProposalsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CreateProposalResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *Proposal
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CreateProposalResponse) GetJSON201() *Proposal {
+	return r.JSON201
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r CreateProposalResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateProposalResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateProposalResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateProposalResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateProposalResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetProposalResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Proposal
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetProposalResponse) GetJSON200() *Proposal {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetProposalResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetProposalResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetProposalResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetProposalResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetProposalResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ApproveProposalResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Proposal
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ApproveProposalResponse) GetJSON200() *Proposal {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ApproveProposalResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ApproveProposalResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ApproveProposalResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ApproveProposalResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ApproveProposalResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CancelProposalResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Proposal
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r CancelProposalResponse) GetJSON200() *Proposal {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r CancelProposalResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r CancelProposalResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CancelProposalResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CancelProposalResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CancelProposalResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CommentProposalResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *Decision
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CommentProposalResponse) GetJSON201() *Decision {
+	return r.JSON201
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r CommentProposalResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r CommentProposalResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CommentProposalResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CommentProposalResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CommentProposalResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListProposalDecisionsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DecisionPage
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListProposalDecisionsResponse) GetJSON200() *DecisionPage {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListProposalDecisionsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListProposalDecisionsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListProposalDecisionsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListProposalDecisionsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListProposalDecisionsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type OverrideProposalResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Proposal
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r OverrideProposalResponse) GetJSON200() *Proposal {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r OverrideProposalResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r OverrideProposalResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r OverrideProposalResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r OverrideProposalResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r OverrideProposalResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PublishProposalResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Proposal
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PublishProposalResponse) GetJSON200() *Proposal {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r PublishProposalResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r PublishProposalResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PublishProposalResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PublishProposalResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PublishProposalResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RejectProposalResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Proposal
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r RejectProposalResponse) GetJSON200() *Proposal {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r RejectProposalResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r RejectProposalResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RejectProposalResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RejectProposalResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RejectProposalResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -13984,6 +20166,141 @@ func (r RevokeTokenResponse) ContentType() string {
 	return ""
 }
 
+// ListInstallationAuditsWithResponse List records that belong to no workspace, such as sign-ins and setup, newest first.
+//
+// Requires an installation administrator.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /audit (the `ListInstallationAudits` operationId).
+func (c *ClientWithResponses) ListInstallationAuditsWithResponse(ctx context.Context, params *ListInstallationAuditsParams, reqEditors ...RequestEditorFn) (*ListInstallationAuditsResponse, error) {
+	rsp, err := c.ListInstallationAudits(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListInstallationAuditsResponse(rsp)
+}
+
+// GetInstallationCheckpointWithResponse Read the signed checkpoint of the newest sealed record.
+//
+// Keep copies outside Runtime. They reveal a later removal of records that the database alone cannot. Requires an installation administrator.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /audit/checkpoint (the `GetInstallationCheckpoint` operationId).
+func (c *ClientWithResponses) GetInstallationCheckpointWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetInstallationCheckpointResponse, error) {
+	rsp, err := c.GetInstallationCheckpoint(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetInstallationCheckpointResponse(rsp)
+}
+
+// ExportInstallationAuditsWithResponse Export sealed audit records in sequence order.
+//
+// Streams newline-delimited JSON. The export is audited before the first byte. The `header` line says whether the file is `complete`, which only an unfiltered export is. A complete file proves that no record between its first and last sequence is missing or altered. Any other file proves only that Runtime exported it and that it has not changed since. A file without a `trailer` line was cut short. Continue it by passing the last sequence received as `after`. Requires an installation administrator.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /audit/export (the `ExportInstallationAudits` operationId).
+func (c *ClientWithResponses) ExportInstallationAuditsWithResponse(ctx context.Context, params *ExportInstallationAuditsParams, reqEditors ...RequestEditorFn) (*ExportInstallationAuditsResponse, error) {
+	rsp, err := c.ExportInstallationAudits(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseExportInstallationAuditsResponse(rsp)
+}
+
+// GetAuditHealthWithResponse Read sealing delay, lost refusal records, and verification failures.
+//
+// Requires an installation administrator.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /audit/health (the `GetAuditHealth` operationId).
+func (c *ClientWithResponses) GetAuditHealthWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetAuditHealthResponse, error) {
+	rsp, err := c.GetAuditHealth(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetAuditHealthResponse(rsp)
+}
+
+// GetAuditKeyWithResponse Read the public key that verifies checkpoints and exports.
+//
+// Record it outside Runtime. A key read from a compromised server proves nothing.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /audit/key (the `GetAuditKey` operationId).
+func (c *ClientWithResponses) GetAuditKeyWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetAuditKeyResponse, error) {
+	rsp, err := c.GetAuditKey(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetAuditKeyResponse(rsp)
+}
+
+// GetInstallationRetentionWithResponse Read how long audit records are kept.
+//
+// Requires an installation administrator.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /audit/retention (the `GetInstallationRetention` operationId).
+func (c *ClientWithResponses) GetInstallationRetentionWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetInstallationRetentionResponse, error) {
+	rsp, err := c.GetInstallationRetention(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetInstallationRetentionResponse(rsp)
+}
+
+// SetInstallationRetentionWithBodyWithResponse Change how long audit records are kept.
+//
+// Records older than the limit are deleted permanently, oldest first. Requires an installation administrator.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /audit/retention (the `SetInstallationRetention` operationId).
+func (c *ClientWithResponses) SetInstallationRetentionWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetInstallationRetentionResponse, error) {
+	rsp, err := c.SetInstallationRetentionWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetInstallationRetentionResponse(rsp)
+}
+
+// SetInstallationRetentionWithResponse Change how long audit records are kept.
+//
+// Records older than the limit are deleted permanently, oldest first. Requires an installation administrator.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /audit/retention (the `SetInstallationRetention` operationId).
+func (c *ClientWithResponses) SetInstallationRetentionWithResponse(ctx context.Context, body SetInstallationRetentionJSONRequestBody, reqEditors ...RequestEditorFn) (*SetInstallationRetentionResponse, error) {
+	rsp, err := c.SetInstallationRetention(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetInstallationRetentionResponse(rsp)
+}
+
+// VerifyInstallationAuditsWithResponse Recalculate the hash chain and report the first problem.
+//
+// The response starts before the calculation ends, so a failure part of the way through closes the connection. Pass a checkpoint kept outside Runtime to detect the removal of the newest records. Requires an installation administrator.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /audit/verification (the `VerifyInstallationAudits` operationId).
+func (c *ClientWithResponses) VerifyInstallationAuditsWithResponse(ctx context.Context, params *VerifyInstallationAuditsParams, reqEditors ...RequestEditorFn) (*VerifyInstallationAuditsResponse, error) {
+	rsp, err := c.VerifyInstallationAudits(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseVerifyInstallationAuditsResponse(rsp)
+}
+
 // GetPrincipalWithResponse Read the caller and their permissions in each workspace.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -14349,6 +20666,96 @@ func (c *ClientWithResponses) ListAuditsWithResponse(ctx context.Context, worksp
 	return ParseListAuditsResponse(rsp)
 }
 
+// GetCheckpointWithResponse Read the signed checkpoint of the newest sealed record.
+//
+// Keep copies outside Runtime. They reveal a later removal of records that the database alone cannot. Requires `audit.read` for the whole workspace.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/audit/checkpoint (the `GetCheckpoint` operationId).
+func (c *ClientWithResponses) GetCheckpointWithResponse(ctx context.Context, workspaceID WorkspaceID, reqEditors ...RequestEditorFn) (*GetCheckpointResponse, error) {
+	rsp, err := c.GetCheckpoint(ctx, workspaceID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetCheckpointResponse(rsp)
+}
+
+// ExportAuditsWithResponse Export sealed audit records in sequence order.
+//
+// Streams newline-delimited JSON. The export is audited before the first byte. The `header` line says whether the file is `complete`, which only an unfiltered export by someone who can read the whole workspace is. A complete file proves that no record between its first and last sequence is missing or altered. Any other file proves only that Runtime exported it and that it has not changed since. A file without a `trailer` line was cut short. Continue it by passing the last sequence received as `after`.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/audit/export (the `ExportAudits` operationId).
+func (c *ClientWithResponses) ExportAuditsWithResponse(ctx context.Context, workspaceID WorkspaceID, params *ExportAuditsParams, reqEditors ...RequestEditorFn) (*ExportAuditsResponse, error) {
+	rsp, err := c.ExportAudits(ctx, workspaceID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseExportAuditsResponse(rsp)
+}
+
+// GetRetentionWithResponse Read how long audit records are kept.
+//
+// Requires `audit.read` for the whole workspace.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/audit/retention (the `GetRetention` operationId).
+func (c *ClientWithResponses) GetRetentionWithResponse(ctx context.Context, workspaceID WorkspaceID, reqEditors ...RequestEditorFn) (*GetRetentionResponse, error) {
+	rsp, err := c.GetRetention(ctx, workspaceID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetRetentionResponse(rsp)
+}
+
+// SetRetentionWithBodyWithResponse Change how long audit records are kept.
+//
+// Records older than the limit are deleted permanently, oldest first. Requires `policy.manage` for the whole workspace.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /workspaces/{workspaceId}/audit/retention (the `SetRetention` operationId).
+func (c *ClientWithResponses) SetRetentionWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetRetentionResponse, error) {
+	rsp, err := c.SetRetentionWithBody(ctx, workspaceID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetRetentionResponse(rsp)
+}
+
+// SetRetentionWithResponse Change how long audit records are kept.
+//
+// Records older than the limit are deleted permanently, oldest first. Requires `policy.manage` for the whole workspace.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /workspaces/{workspaceId}/audit/retention (the `SetRetention` operationId).
+func (c *ClientWithResponses) SetRetentionWithResponse(ctx context.Context, workspaceID WorkspaceID, body SetRetentionJSONRequestBody, reqEditors ...RequestEditorFn) (*SetRetentionResponse, error) {
+	rsp, err := c.SetRetention(ctx, workspaceID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetRetentionResponse(rsp)
+}
+
+// VerifyAuditsWithResponse Recalculate the hash chain and report the first problem.
+//
+// The response starts before the calculation ends, so a failure part of the way through closes the connection. Pass a checkpoint kept outside Runtime to detect the removal of the newest records. Requires `audit.read` for the whole workspace.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/audit/verification (the `VerifyAudits` operationId).
+func (c *ClientWithResponses) VerifyAuditsWithResponse(ctx context.Context, workspaceID WorkspaceID, params *VerifyAuditsParams, reqEditors ...RequestEditorFn) (*VerifyAuditsResponse, error) {
+	rsp, err := c.VerifyAudits(ctx, workspaceID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseVerifyAuditsResponse(rsp)
+}
+
 // GetCapacityWithResponse Report agent capacity and instances that could not be placed.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -14418,6 +20825,49 @@ func (c *ClientWithResponses) GetDeploymentWithResponse(ctx context.Context, wor
 	return ParseGetDeploymentResponse(rsp)
 }
 
+// GetDeploymentApprovalWithResponse Read what a deployment needs before the caller may start it, and every decision about it.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/deployments/{deploymentId}/approval (the `GetDeploymentApproval` operationId).
+func (c *ClientWithResponses) GetDeploymentApprovalWithResponse(ctx context.Context, workspaceID WorkspaceID, deploymentID DeploymentPath, reqEditors ...RequestEditorFn) (*GetDeploymentApprovalResponse, error) {
+	rsp, err := c.GetDeploymentApproval(ctx, workspaceID, deploymentID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetDeploymentApprovalResponse(rsp)
+}
+
+// ApproveDeploymentWithBodyWithResponse Approve a deployment's release, target, and rollout settings.
+//
+// Starts nothing. Requires `proposal.review`.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/deployments/{deploymentId}/approve (the `ApproveDeployment` operationId).
+func (c *ClientWithResponses) ApproveDeploymentWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, deploymentID DeploymentPath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ApproveDeploymentResponse, error) {
+	rsp, err := c.ApproveDeploymentWithBody(ctx, workspaceID, deploymentID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseApproveDeploymentResponse(rsp)
+}
+
+// ApproveDeploymentWithResponse Approve a deployment's release, target, and rollout settings.
+//
+// Starts nothing. Requires `proposal.review`.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/deployments/{deploymentId}/approve (the `ApproveDeployment` operationId).
+func (c *ClientWithResponses) ApproveDeploymentWithResponse(ctx context.Context, workspaceID WorkspaceID, deploymentID DeploymentPath, body ApproveDeploymentJSONRequestBody, reqEditors ...RequestEditorFn) (*ApproveDeploymentResponse, error) {
+	rsp, err := c.ApproveDeployment(ctx, workspaceID, deploymentID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseApproveDeploymentResponse(rsp)
+}
+
 // CancelDeploymentWithResponse Stop a deployment from starting further work.
 //
 // Instances already promoted keep the new release.
@@ -14431,6 +20881,81 @@ func (c *ClientWithResponses) CancelDeploymentWithResponse(ctx context.Context, 
 		return nil, err
 	}
 	return ParseCancelDeploymentResponse(rsp)
+}
+
+// OverrideDeploymentWithBodyWithResponse Start one deployment in an emergency without the approvals it lacks.
+//
+// Requires `governance.override` and `deployment.create`. The request must name exactly the unmet requirements. Otherwise it fails with `requirements_changed`.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/deployments/{deploymentId}/override (the `OverrideDeployment` operationId).
+func (c *ClientWithResponses) OverrideDeploymentWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, deploymentID DeploymentPath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*OverrideDeploymentResponse, error) {
+	rsp, err := c.OverrideDeploymentWithBody(ctx, workspaceID, deploymentID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseOverrideDeploymentResponse(rsp)
+}
+
+// OverrideDeploymentWithResponse Start one deployment in an emergency without the approvals it lacks.
+//
+// Requires `governance.override` and `deployment.create`. The request must name exactly the unmet requirements. Otherwise it fails with `requirements_changed`.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/deployments/{deploymentId}/override (the `OverrideDeployment` operationId).
+func (c *ClientWithResponses) OverrideDeploymentWithResponse(ctx context.Context, workspaceID WorkspaceID, deploymentID DeploymentPath, body OverrideDeploymentJSONRequestBody, reqEditors ...RequestEditorFn) (*OverrideDeploymentResponse, error) {
+	rsp, err := c.OverrideDeployment(ctx, workspaceID, deploymentID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseOverrideDeploymentResponse(rsp)
+}
+
+// RejectDeploymentWithBodyWithResponse Reject and cancel a deployment that waits for approval.
+//
+// Requires `proposal.review`.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/deployments/{deploymentId}/reject (the `RejectDeployment` operationId).
+func (c *ClientWithResponses) RejectDeploymentWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, deploymentID DeploymentPath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RejectDeploymentResponse, error) {
+	rsp, err := c.RejectDeploymentWithBody(ctx, workspaceID, deploymentID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRejectDeploymentResponse(rsp)
+}
+
+// RejectDeploymentWithResponse Reject and cancel a deployment that waits for approval.
+//
+// Requires `proposal.review`.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/deployments/{deploymentId}/reject (the `RejectDeployment` operationId).
+func (c *ClientWithResponses) RejectDeploymentWithResponse(ctx context.Context, workspaceID WorkspaceID, deploymentID DeploymentPath, body RejectDeploymentJSONRequestBody, reqEditors ...RequestEditorFn) (*RejectDeploymentResponse, error) {
+	rsp, err := c.RejectDeployment(ctx, workspaceID, deploymentID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRejectDeploymentResponse(rsp)
+}
+
+// ResumeDeploymentWithResponse Start a deployment that waited for approval.
+//
+// Fails with `approval_required` while a requirement is unmet. Requires `deployment.create`.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/deployments/{deploymentId}/start (the `ResumeDeployment` operationId).
+func (c *ClientWithResponses) ResumeDeploymentWithResponse(ctx context.Context, workspaceID WorkspaceID, deploymentID DeploymentPath, reqEditors ...RequestEditorFn) (*ResumeDeploymentResponse, error) {
+	rsp, err := c.ResumeDeployment(ctx, workspaceID, deploymentID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseResumeDeploymentResponse(rsp)
 }
 
 // ListDraftsWithResponse List drafts, newest first.
@@ -14623,6 +21148,21 @@ func (c *ClientWithResponses) PublishDraftWithResponse(ctx context.Context, work
 		return nil, err
 	}
 	return ParsePublishDraftResponse(rsp)
+}
+
+// GetEffectivePolicyWithResponse Explain which policies decide a change at one place.
+//
+// A real change takes the combined requirements of every place it touches and every application it affects.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/effective-policy (the `GetEffectivePolicy` operationId).
+func (c *ClientWithResponses) GetEffectivePolicyWithResponse(ctx context.Context, workspaceID WorkspaceID, params *GetEffectivePolicyParams, reqEditors ...RequestEditorFn) (*GetEffectivePolicyResponse, error) {
+	rsp, err := c.GetEffectivePolicy(ctx, workspaceID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetEffectivePolicyResponse(rsp)
 }
 
 // ListEnrolmentsWithResponse List unused enrolment tokens.
@@ -14979,6 +21519,331 @@ func (c *ClientWithResponses) GetOperationWithResponse(ctx context.Context, work
 		return nil, err
 	}
 	return ParseGetOperationResponse(rsp)
+}
+
+// ListPoliciesWithResponse List policies in effect.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/policies (the `ListPolicies` operationId).
+func (c *ClientWithResponses) ListPoliciesWithResponse(ctx context.Context, workspaceID WorkspaceID, params *ListPoliciesParams, reqEditors ...RequestEditorFn) (*ListPoliciesResponse, error) {
+	rsp, err := c.ListPolicies(ctx, workspaceID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListPoliciesResponse(rsp)
+}
+
+// CreatePolicyWithBodyWithResponse Require approvals for one kind of change.
+//
+// Fails with `mandatory_policy` when it asks for less than a mandatory policy that covers the same place, and with `approval_required` when an administration policy covers it. Submit the change as a proposal then.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/policies (the `CreatePolicy` operationId).
+func (c *ClientWithResponses) CreatePolicyWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreatePolicyResponse, error) {
+	rsp, err := c.CreatePolicyWithBody(ctx, workspaceID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreatePolicyResponse(rsp)
+}
+
+// CreatePolicyWithResponse Require approvals for one kind of change.
+//
+// Fails with `mandatory_policy` when it asks for less than a mandatory policy that covers the same place, and with `approval_required` when an administration policy covers it. Submit the change as a proposal then.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/policies (the `CreatePolicy` operationId).
+func (c *ClientWithResponses) CreatePolicyWithResponse(ctx context.Context, workspaceID WorkspaceID, body CreatePolicyJSONRequestBody, reqEditors ...RequestEditorFn) (*CreatePolicyResponse, error) {
+	rsp, err := c.CreatePolicy(ctx, workspaceID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreatePolicyResponse(rsp)
+}
+
+// DeletePolicyWithResponse Stop applying a policy. Its versions are kept.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /workspaces/{workspaceId}/policies/{policyId} (the `DeletePolicy` operationId).
+func (c *ClientWithResponses) DeletePolicyWithResponse(ctx context.Context, workspaceID WorkspaceID, policyID PolicyPath, reqEditors ...RequestEditorFn) (*DeletePolicyResponse, error) {
+	rsp, err := c.DeletePolicy(ctx, workspaceID, policyID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeletePolicyResponse(rsp)
+}
+
+// GetPolicyWithResponse Read a policy.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/policies/{policyId} (the `GetPolicy` operationId).
+func (c *ClientWithResponses) GetPolicyWithResponse(ctx context.Context, workspaceID WorkspaceID, policyID PolicyPath, reqEditors ...RequestEditorFn) (*GetPolicyResponse, error) {
+	rsp, err := c.GetPolicy(ctx, workspaceID, policyID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetPolicyResponse(rsp)
+}
+
+// UpdatePolicyWithBodyWithResponse Replace a policy's settings with a new version.
+//
+// Fails with `policy_changed` when the version is not the current one.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /workspaces/{workspaceId}/policies/{policyId} (the `UpdatePolicy` operationId).
+func (c *ClientWithResponses) UpdatePolicyWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, policyID PolicyPath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdatePolicyResponse, error) {
+	rsp, err := c.UpdatePolicyWithBody(ctx, workspaceID, policyID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdatePolicyResponse(rsp)
+}
+
+// UpdatePolicyWithResponse Replace a policy's settings with a new version.
+//
+// Fails with `policy_changed` when the version is not the current one.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /workspaces/{workspaceId}/policies/{policyId} (the `UpdatePolicy` operationId).
+func (c *ClientWithResponses) UpdatePolicyWithResponse(ctx context.Context, workspaceID WorkspaceID, policyID PolicyPath, body UpdatePolicyJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdatePolicyResponse, error) {
+	rsp, err := c.UpdatePolicy(ctx, workspaceID, policyID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdatePolicyResponse(rsp)
+}
+
+// ListPolicyVersionsWithResponse List every version of a policy, newest first.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/policies/{policyId}/versions (the `ListPolicyVersions` operationId).
+func (c *ClientWithResponses) ListPolicyVersionsWithResponse(ctx context.Context, workspaceID WorkspaceID, policyID PolicyPath, params *ListPolicyVersionsParams, reqEditors ...RequestEditorFn) (*ListPolicyVersionsResponse, error) {
+	rsp, err := c.ListPolicyVersions(ctx, workspaceID, policyID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListPolicyVersionsResponse(rsp)
+}
+
+// ListProposalsWithResponse List proposals, newest first.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/proposals (the `ListProposals` operationId).
+func (c *ClientWithResponses) ListProposalsWithResponse(ctx context.Context, workspaceID WorkspaceID, params *ListProposalsParams, reqEditors ...RequestEditorFn) (*ListProposalsResponse, error) {
+	rsp, err := c.ListProposals(ctx, workspaceID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListProposalsResponse(rsp)
+}
+
+// CreateProposalWithBodyWithResponse Submit a draft or an administrative change for review.
+//
+// A submitted draft cannot be edited until its proposal is rejected or cancelled. An administrative change is checked now and carried out only when the proposal is published.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/proposals (the `CreateProposal` operationId).
+func (c *ClientWithResponses) CreateProposalWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateProposalResponse, error) {
+	rsp, err := c.CreateProposalWithBody(ctx, workspaceID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateProposalResponse(rsp)
+}
+
+// CreateProposalWithResponse Submit a draft or an administrative change for review.
+//
+// A submitted draft cannot be edited until its proposal is rejected or cancelled. An administrative change is checked now and carried out only when the proposal is published.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/proposals (the `CreateProposal` operationId).
+func (c *ClientWithResponses) CreateProposalWithResponse(ctx context.Context, workspaceID WorkspaceID, body CreateProposalJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateProposalResponse, error) {
+	rsp, err := c.CreateProposal(ctx, workspaceID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateProposalResponse(rsp)
+}
+
+// GetProposalWithResponse Read a proposal with its current readiness.
+//
+// Preview or compare its draft to see the semantic and textual differences.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/proposals/{proposalId} (the `GetProposal` operationId).
+func (c *ClientWithResponses) GetProposalWithResponse(ctx context.Context, workspaceID WorkspaceID, proposalID ProposalPath, reqEditors ...RequestEditorFn) (*GetProposalResponse, error) {
+	rsp, err := c.GetProposal(ctx, workspaceID, proposalID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetProposalResponse(rsp)
+}
+
+// ApproveProposalWithBodyWithResponse Approve exactly the content and impact that were read.
+//
+// Fails with `proposal_changed` when either digest is no longer current. Requires `proposal.review` at every scope the proposal changes.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/proposals/{proposalId}/approve (the `ApproveProposal` operationId).
+func (c *ClientWithResponses) ApproveProposalWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, proposalID ProposalPath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ApproveProposalResponse, error) {
+	rsp, err := c.ApproveProposalWithBody(ctx, workspaceID, proposalID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseApproveProposalResponse(rsp)
+}
+
+// ApproveProposalWithResponse Approve exactly the content and impact that were read.
+//
+// Fails with `proposal_changed` when either digest is no longer current. Requires `proposal.review` at every scope the proposal changes.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/proposals/{proposalId}/approve (the `ApproveProposal` operationId).
+func (c *ClientWithResponses) ApproveProposalWithResponse(ctx context.Context, workspaceID WorkspaceID, proposalID ProposalPath, body ApproveProposalJSONRequestBody, reqEditors ...RequestEditorFn) (*ApproveProposalResponse, error) {
+	rsp, err := c.ApproveProposal(ctx, workspaceID, proposalID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseApproveProposalResponse(rsp)
+}
+
+// CancelProposalWithResponse Withdraw a proposal so its draft can be edited again.
+//
+// Only the submitter or the draft's author can withdraw it.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/proposals/{proposalId}/cancel (the `CancelProposal` operationId).
+func (c *ClientWithResponses) CancelProposalWithResponse(ctx context.Context, workspaceID WorkspaceID, proposalID ProposalPath, reqEditors ...RequestEditorFn) (*CancelProposalResponse, error) {
+	rsp, err := c.CancelProposal(ctx, workspaceID, proposalID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCancelProposalResponse(rsp)
+}
+
+// CommentProposalWithBodyWithResponse Add a comment to a proposal's history.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/proposals/{proposalId}/comments (the `CommentProposal` operationId).
+func (c *ClientWithResponses) CommentProposalWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, proposalID ProposalPath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CommentProposalResponse, error) {
+	rsp, err := c.CommentProposalWithBody(ctx, workspaceID, proposalID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCommentProposalResponse(rsp)
+}
+
+// CommentProposalWithResponse Add a comment to a proposal's history.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/proposals/{proposalId}/comments (the `CommentProposal` operationId).
+func (c *ClientWithResponses) CommentProposalWithResponse(ctx context.Context, workspaceID WorkspaceID, proposalID ProposalPath, body CommentProposalJSONRequestBody, reqEditors ...RequestEditorFn) (*CommentProposalResponse, error) {
+	rsp, err := c.CommentProposal(ctx, workspaceID, proposalID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCommentProposalResponse(rsp)
+}
+
+// ListProposalDecisionsWithResponse List everything decided about a proposal, oldest first.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/proposals/{proposalId}/decisions (the `ListProposalDecisions` operationId).
+func (c *ClientWithResponses) ListProposalDecisionsWithResponse(ctx context.Context, workspaceID WorkspaceID, proposalID ProposalPath, params *ListProposalDecisionsParams, reqEditors ...RequestEditorFn) (*ListProposalDecisionsResponse, error) {
+	rsp, err := c.ListProposalDecisions(ctx, workspaceID, proposalID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListProposalDecisionsResponse(rsp)
+}
+
+// OverrideProposalWithBodyWithResponse Publish one proposal in an emergency without the approvals it lacks.
+//
+// Requires `governance.override` besides every permission publication needs. The request must name exactly the unmet requirements. An administrative change can be overridden only when too few people could ever approve it. Otherwise it fails with `approval_possible`.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/proposals/{proposalId}/override (the `OverrideProposal` operationId).
+func (c *ClientWithResponses) OverrideProposalWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, proposalID ProposalPath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*OverrideProposalResponse, error) {
+	rsp, err := c.OverrideProposalWithBody(ctx, workspaceID, proposalID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseOverrideProposalResponse(rsp)
+}
+
+// OverrideProposalWithResponse Publish one proposal in an emergency without the approvals it lacks.
+//
+// Requires `governance.override` besides every permission publication needs. The request must name exactly the unmet requirements. An administrative change can be overridden only when too few people could ever approve it. Otherwise it fails with `approval_possible`.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/proposals/{proposalId}/override (the `OverrideProposal` operationId).
+func (c *ClientWithResponses) OverrideProposalWithResponse(ctx context.Context, workspaceID WorkspaceID, proposalID ProposalPath, body OverrideProposalJSONRequestBody, reqEditors ...RequestEditorFn) (*OverrideProposalResponse, error) {
+	rsp, err := c.OverrideProposal(ctx, workspaceID, proposalID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseOverrideProposalResponse(rsp)
+}
+
+// PublishProposalWithResponse Publish a proposal's draft, or carry out its administrative change.
+//
+// Checks permissions, conflicts, violations, and approvals again under the current policies. Fails with `approval_required` while a requirement is unmet.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/proposals/{proposalId}/publish (the `PublishProposal` operationId).
+func (c *ClientWithResponses) PublishProposalWithResponse(ctx context.Context, workspaceID WorkspaceID, proposalID ProposalPath, reqEditors ...RequestEditorFn) (*PublishProposalResponse, error) {
+	rsp, err := c.PublishProposal(ctx, workspaceID, proposalID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePublishProposalResponse(rsp)
+}
+
+// RejectProposalWithBodyWithResponse Reject a proposal and return its draft to its author.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/proposals/{proposalId}/reject (the `RejectProposal` operationId).
+func (c *ClientWithResponses) RejectProposalWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, proposalID ProposalPath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RejectProposalResponse, error) {
+	rsp, err := c.RejectProposalWithBody(ctx, workspaceID, proposalID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRejectProposalResponse(rsp)
+}
+
+// RejectProposalWithResponse Reject a proposal and return its draft to its author.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/proposals/{proposalId}/reject (the `RejectProposal` operationId).
+func (c *ClientWithResponses) RejectProposalWithResponse(ctx context.Context, workspaceID WorkspaceID, proposalID ProposalPath, body RejectProposalJSONRequestBody, reqEditors ...RequestEditorFn) (*RejectProposalResponse, error) {
+	rsp, err := c.RejectProposal(ctx, workspaceID, proposalID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRejectProposalResponse(rsp)
 }
 
 // ListReleasesWithResponse List releases, newest first.
@@ -15372,6 +22237,263 @@ func (c *ClientWithResponses) RevokeTokenWithResponse(ctx context.Context, works
 		return nil, err
 	}
 	return ParseRevokeTokenResponse(rsp)
+}
+
+// ParseListInstallationAuditsResponse parses an HTTP response from a ListInstallationAuditsWithResponse call
+func ParseListInstallationAuditsResponse(rsp *http.Response) (*ListInstallationAuditsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListInstallationAuditsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest InstallationAuditPage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetInstallationCheckpointResponse parses an HTTP response from a GetInstallationCheckpointWithResponse call
+func ParseGetInstallationCheckpointResponse(rsp *http.Response) (*GetInstallationCheckpointResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetInstallationCheckpointResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest AuditCheckpoint
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseExportInstallationAuditsResponse parses an HTTP response from a ExportInstallationAuditsWithResponse call
+func ParseExportInstallationAuditsResponse(rsp *http.Response) (*ExportInstallationAuditsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ExportInstallationAuditsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetAuditHealthResponse parses an HTTP response from a GetAuditHealthWithResponse call
+func ParseGetAuditHealthResponse(rsp *http.Response) (*GetAuditHealthResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetAuditHealthResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest AuditHealth
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetAuditKeyResponse parses an HTTP response from a GetAuditKeyWithResponse call
+func ParseGetAuditKeyResponse(rsp *http.Response) (*GetAuditKeyResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetAuditKeyResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest AuditKey
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetInstallationRetentionResponse parses an HTTP response from a GetInstallationRetentionWithResponse call
+func ParseGetInstallationRetentionResponse(rsp *http.Response) (*GetInstallationRetentionResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetInstallationRetentionResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest AuditRetention
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSetInstallationRetentionResponse parses an HTTP response from a SetInstallationRetentionWithResponse call
+func ParseSetInstallationRetentionResponse(rsp *http.Response) (*SetInstallationRetentionResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SetInstallationRetentionResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest AuditRetention
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseVerifyInstallationAuditsResponse parses an HTTP response from a VerifyInstallationAuditsWithResponse call
+func ParseVerifyInstallationAuditsResponse(rsp *http.Response) (*VerifyInstallationAuditsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &VerifyInstallationAuditsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest AuditVerification
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
 }
 
 // ParseGetPrincipalResponse parses an HTTP response from a GetPrincipalWithResponse call
@@ -16054,6 +23176,164 @@ func ParseListAuditsResponse(rsp *http.Response) (*ListAuditsResponse, error) {
 	return response, nil
 }
 
+// ParseGetCheckpointResponse parses an HTTP response from a GetCheckpointWithResponse call
+func ParseGetCheckpointResponse(rsp *http.Response) (*GetCheckpointResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetCheckpointResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest AuditCheckpoint
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseExportAuditsResponse parses an HTTP response from a ExportAuditsWithResponse call
+func ParseExportAuditsResponse(rsp *http.Response) (*ExportAuditsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ExportAuditsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetRetentionResponse parses an HTTP response from a GetRetentionWithResponse call
+func ParseGetRetentionResponse(rsp *http.Response) (*GetRetentionResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetRetentionResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest AuditRetention
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSetRetentionResponse parses an HTTP response from a SetRetentionWithResponse call
+func ParseSetRetentionResponse(rsp *http.Response) (*SetRetentionResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SetRetentionResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest AuditRetention
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseVerifyAuditsResponse parses an HTTP response from a VerifyAuditsWithResponse call
+func ParseVerifyAuditsResponse(rsp *http.Response) (*VerifyAuditsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &VerifyAuditsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest AuditVerification
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetCapacityResponse parses an HTTP response from a GetCapacityWithResponse call
 func ParseGetCapacityResponse(rsp *http.Response) (*GetCapacityResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -16186,6 +23466,72 @@ func ParseGetDeploymentResponse(rsp *http.Response) (*GetDeploymentResponse, err
 	return response, nil
 }
 
+// ParseGetDeploymentApprovalResponse parses an HTTP response from a GetDeploymentApprovalWithResponse call
+func ParseGetDeploymentApprovalResponse(rsp *http.Response) (*GetDeploymentApprovalResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetDeploymentApprovalResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DeploymentApproval
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseApproveDeploymentResponse parses an HTTP response from a ApproveDeploymentWithResponse call
+func ParseApproveDeploymentResponse(rsp *http.Response) (*ApproveDeploymentResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ApproveDeploymentResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DeploymentApproval
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseCancelDeploymentResponse parses an HTTP response from a CancelDeploymentWithResponse call
 func ParseCancelDeploymentResponse(rsp *http.Response) (*CancelDeploymentResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -16195,6 +23541,105 @@ func ParseCancelDeploymentResponse(rsp *http.Response) (*CancelDeploymentRespons
 	}
 
 	response := &CancelDeploymentResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 202:
+		var dest Deployment
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON202 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseOverrideDeploymentResponse parses an HTTP response from a OverrideDeploymentWithResponse call
+func ParseOverrideDeploymentResponse(rsp *http.Response) (*OverrideDeploymentResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &OverrideDeploymentResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DeploymentApproval
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRejectDeploymentResponse parses an HTTP response from a RejectDeploymentWithResponse call
+func ParseRejectDeploymentResponse(rsp *http.Response) (*RejectDeploymentResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RejectDeploymentResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DeploymentApproval
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseResumeDeploymentResponse parses an HTTP response from a ResumeDeploymentWithResponse call
+func ParseResumeDeploymentResponse(rsp *http.Response) (*ResumeDeploymentResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ResumeDeploymentResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
 	}
@@ -16567,6 +24012,39 @@ func ParsePublishDraftResponse(rsp *http.Response) (*PublishDraftResponse, error
 			return nil, err
 		}
 		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetEffectivePolicyResponse parses an HTTP response from a GetEffectivePolicyWithResponse call
+func ParseGetEffectivePolicyResponse(rsp *http.Response) (*GetEffectivePolicyResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetEffectivePolicyResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest EffectivePolicy
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
 		var dest Error
@@ -17210,6 +24688,530 @@ func ParseGetOperationResponse(rsp *http.Response) (*GetOperationResponse, error
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest Operation
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListPoliciesResponse parses an HTTP response from a ListPoliciesWithResponse call
+func ParseListPoliciesResponse(rsp *http.Response) (*ListPoliciesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListPoliciesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest PolicyPage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreatePolicyResponse parses an HTTP response from a CreatePolicyWithResponse call
+func ParseCreatePolicyResponse(rsp *http.Response) (*CreatePolicyResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreatePolicyResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest Policy
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeletePolicyResponse parses an HTTP response from a DeletePolicyWithResponse call
+func ParseDeletePolicyResponse(rsp *http.Response) (*DeletePolicyResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeletePolicyResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetPolicyResponse parses an HTTP response from a GetPolicyWithResponse call
+func ParseGetPolicyResponse(rsp *http.Response) (*GetPolicyResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetPolicyResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Policy
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseUpdatePolicyResponse parses an HTTP response from a UpdatePolicyWithResponse call
+func ParseUpdatePolicyResponse(rsp *http.Response) (*UpdatePolicyResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UpdatePolicyResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Policy
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListPolicyVersionsResponse parses an HTTP response from a ListPolicyVersionsWithResponse call
+func ParseListPolicyVersionsResponse(rsp *http.Response) (*ListPolicyVersionsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListPolicyVersionsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest PolicyVersionPage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListProposalsResponse parses an HTTP response from a ListProposalsWithResponse call
+func ParseListProposalsResponse(rsp *http.Response) (*ListProposalsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListProposalsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ProposalPage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreateProposalResponse parses an HTTP response from a CreateProposalWithResponse call
+func ParseCreateProposalResponse(rsp *http.Response) (*CreateProposalResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateProposalResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest Proposal
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetProposalResponse parses an HTTP response from a GetProposalWithResponse call
+func ParseGetProposalResponse(rsp *http.Response) (*GetProposalResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetProposalResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Proposal
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseApproveProposalResponse parses an HTTP response from a ApproveProposalWithResponse call
+func ParseApproveProposalResponse(rsp *http.Response) (*ApproveProposalResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ApproveProposalResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Proposal
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCancelProposalResponse parses an HTTP response from a CancelProposalWithResponse call
+func ParseCancelProposalResponse(rsp *http.Response) (*CancelProposalResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CancelProposalResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Proposal
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCommentProposalResponse parses an HTTP response from a CommentProposalWithResponse call
+func ParseCommentProposalResponse(rsp *http.Response) (*CommentProposalResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CommentProposalResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest Decision
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListProposalDecisionsResponse parses an HTTP response from a ListProposalDecisionsWithResponse call
+func ParseListProposalDecisionsResponse(rsp *http.Response) (*ListProposalDecisionsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListProposalDecisionsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DecisionPage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseOverrideProposalResponse parses an HTTP response from a OverrideProposalWithResponse call
+func ParseOverrideProposalResponse(rsp *http.Response) (*OverrideProposalResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &OverrideProposalResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Proposal
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePublishProposalResponse parses an HTTP response from a PublishProposalWithResponse call
+func ParsePublishProposalResponse(rsp *http.Response) (*PublishProposalResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PublishProposalResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Proposal
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRejectProposalResponse parses an HTTP response from a RejectProposalWithResponse call
+func ParseRejectProposalResponse(rsp *http.Response) (*RejectProposalResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RejectProposalResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Proposal
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

@@ -47,6 +47,7 @@ api/                 OpenAPI document, the source of the public contract
 cmd/                 runtime, runtime-agent, and runtime-server entry points
 internal/release     manifest format shared by server and agent
 internal/protocol    agent wire format
+internal/ledger      audit chain, signatures, and export format, no I/O beyond streams
 internal/patch       semantic patches, no I/O
 internal/resolve     inheritance, provenance, and substitution, no I/O
 internal/deploy      crash-safe release promotion on a filesystem

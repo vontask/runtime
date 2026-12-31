@@ -17,6 +17,10 @@ import (
 
 const defaultLimit = 50
 
+// statusClientClosed is only ever logged, because nobody is left to receive it. It keeps an agent that disconnects while
+// it waits for work from looking like a server failure.
+const statusClientClosed = 499
+
 type correlationKey struct{}
 
 type interceptKey struct{}
@@ -67,7 +71,9 @@ func Fail(w http.ResponseWriter, r *http.Request, err error) {
 
 	var failure *fault.Error
 
-	if !errors.As(err, &failure) {
+	if !errors.As(err, &failure) && errors.Is(ctx.Err(), context.Canceled) {
+		failure = fault.New(statusClientClosed, "client_closed", "The client closed the connection first.")
+	} else if failure == nil {
 		if ctx.Err() == nil {
 			slog.ErrorContext(ctx, "Request failed.", "error", err, "requestId", Correlation(ctx))
 		}

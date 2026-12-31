@@ -196,6 +196,90 @@ func (handler *Handler) CancelDeployment(
 	httpapi.Respond(w, r, http.StatusAccepted, deployment)
 }
 
+func (handler *Handler) ResumeDeployment(
+	w http.ResponseWriter,
+	r *http.Request,
+	workspaceID generated.WorkspaceID,
+	deploymentID generated.DeploymentPath,
+) {
+	ctx := r.Context()
+
+	var target uuid.UUID
+
+	err := database.Transact(ctx, handler.pool, func(tx pgx.Tx) error {
+		candidate, _, err := DescribeCandidate(ctx, tx, workspaceID, deploymentID)
+
+		if err != nil {
+			return err
+		}
+
+		request := access.Request{
+			Workspace:   workspaceID,
+			Permission:  access.DeploymentCreate,
+			Scope:       candidate.Application,
+			Environment: &candidate.Environment,
+		}
+
+		if err := requireResource(ctx, tx, request, "deployment"); err != nil {
+			return err
+		}
+
+		target = candidate.Target
+
+		return handler.LaunchDeployment(ctx, tx, workspaceID, deploymentID)
+	})
+
+	if err != nil {
+		httpapi.Fail(w, r, err)
+
+		return
+	}
+
+	handler.settleTarget(ctx, target)
+
+	deployment, err := handler.readDeployment(ctx, workspaceID, deploymentID)
+
+	if err != nil {
+		httpapi.Fail(w, r, err)
+
+		return
+	}
+
+	httpapi.Respond(w, r, http.StatusAccepted, deployment)
+}
+
+// DeclineDeployment ends a deployment that waits for approval. The caller authorises the current principal, who needs
+// no permission to deploy.
+func (handler *Handler) DeclineDeployment(ctx context.Context, tx pgx.Tx, workspace uuid.UUID, id uuid.UUID) error {
+	const end = `
+		UPDATE deployments SET cancelling = true, state = 'cancelled', finished_at = $2,
+			message = 'The deployment was rejected.'
+		WHERE id = $1`
+
+	_, _, state, err := loadCandidate(ctx, tx, workspace, id)
+
+	if err != nil {
+		return err
+	}
+
+	if state != awaiting {
+		return fault.Conflict("deployment_started", "The deployment has already started or finished.")
+	}
+
+	now, err := handler.clock(ctx, tx)
+
+	if err != nil {
+		return err
+	}
+
+	// A deployment held part of the way may still have work in progress.
+	if _, err := haltDeployment(ctx, tx, id, true, now); err != nil {
+		return err
+	}
+
+	return runStatement(ctx, tx, "reject deployment", end, id, now)
+}
+
 // stopDeployment ends a held deployment at once and asks the reconciler to stop one that has started.
 func (handler *Handler) stopDeployment(
 	ctx context.Context,

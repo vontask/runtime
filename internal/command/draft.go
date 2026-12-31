@@ -392,7 +392,7 @@ func (cli *console) drafts() *cobra.Command {
 
 	list := listed(cli, "list", "List drafts, newest first.", 0, drafts, open)
 
-	list.Flags().StringVar(&state, "state", "", "open, published, or discarded")
+	list.Flags().StringVar(&state, "state", "", "open, submitted, published, or discarded")
 
 	get := shown(cli, "get <draft>", "Show a draft.", 1, drafts,
 		func(ctx context.Context, arguments []string) (*http.Response, error) {

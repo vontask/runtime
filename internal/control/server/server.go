@@ -20,6 +20,7 @@ import (
 	"github.com/vontask/runtime/internal/control/events"
 	"github.com/vontask/runtime/internal/control/fault"
 	"github.com/vontask/runtime/internal/control/fleet"
+	"github.com/vontask/runtime/internal/control/governance"
 	"github.com/vontask/runtime/internal/control/httpapi"
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
 	"github.com/vontask/runtime/internal/control/identity"
@@ -78,6 +79,15 @@ func New(
 
 	vault := secrets.NewVault(master)
 
+	sealer, err := audit.NewSealer(pool, settings.Master, logger)
+
+	if err != nil {
+		return nil, err
+	}
+
+	gate := governance.Gate{}
+	records := audit.NewHandler(pool, sealer, journal, gate)
+
 	agents := fleet.NewHandler(pool, fleet.Options{
 		Loader: func(
 			ctx context.Context,
@@ -93,18 +103,26 @@ func New(
 		Vault:   vault,
 		Refuse:  journal.Refuse,
 		Closing: closing,
+		Gate:    gate,
 	})
+
+	members := membership.NewHandler(pool, gate)
+	scopes := workspace.NewHandler(pool, gate)
+	drafts := configuration.NewHandler(pool, gate)
 
 	domains := handlers{
 		identityHandler:   identities,
-		membershipHandler: membership.NewHandler(pool),
-		workspaceHandler:  workspace.NewHandler(pool),
-		auditHandler:      audit.NewHandler(pool),
+		membershipHandler: members,
+		workspaceHandler:  scopes,
+		auditHandler:      records,
 		eventsHandler:     events.NewHandler(pool, hub, closing, verify),
-		configHandler:     configuration.NewHandler(pool, nil),
+		configHandler:     drafts,
 		secretsHandler:    secrets.NewHandler(pool, vault),
 		releasesHandler:   releases.NewHandler(pool),
 		fleetHandler:      agents,
+		governanceHandler: governance.NewHandler(pool, governance.Options{
+			Drafts: drafts, Rollouts: agents, Members: members, Scopes: scopes, Records: records,
+		}),
 	}
 
 	rules, err := newContract(ctx, identities, journal)
@@ -126,6 +144,7 @@ func New(
 		w.WriteHeader(http.StatusNoContent)
 	})
 	router.HandleFunc("GET /readyz", ready(pool, closing))
+	router.HandleFunc("GET /healthz/audit", records.Healthy)
 	router.HandleFunc("/api/", missing)
 	router.Handle("/agent/", agents.Gateway())
 
@@ -152,7 +171,7 @@ func New(
 	return &Server{
 		handler: observe(logger, router),
 		logger:  logger,
-		loops:   []func(context.Context){hub.Run, journal.Run, agents.RunLoops, prune},
+		loops:   []func(context.Context){hub.Run, journal.Run, sealer.Run, agents.RunLoops, prune},
 		closing: closing,
 	}, nil
 }

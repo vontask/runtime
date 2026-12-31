@@ -69,17 +69,25 @@ type Record struct {
 // Write stores the record for the current principal and publishes an event whose type is the action. Return its error
 // from the transaction that makes the change: a change that cannot be recorded must not happen.
 func Write(ctx context.Context, tx pgx.Tx, record Record) error {
-	if _, err := insert(ctx, tx, record); err != nil {
-		return fault.Unavailable(
+	_, err := write(ctx, tx, record)
+
+	return err
+}
+
+func write(ctx context.Context, tx pgx.Tx, record Record) (uuid.UUID, error) {
+	id, err := insert(ctx, tx, record)
+
+	if err != nil {
+		return uuid.Nil, fault.Unavailable(
 			"audit_unavailable", "Nothing was changed because the audit log could not record it. Try again.", err,
 		)
 	}
 
 	if record.Workspace == uuid.Nil {
-		return nil
+		return id, nil
 	}
 
-	return events.Append(ctx, tx, events.Event{
+	return id, events.Append(ctx, tx, events.Event{
 		Workspace:   record.Workspace,
 		Type:        record.Action,
 		Resource:    record.Resource,

@@ -90,6 +90,12 @@ func (cli *console) follow(ctx context.Context, space, deployment uuid.UUID) err
 		return nil
 	}
 
+	if last.value.State == client.DeploymentStateAwaitingApproval {
+		message := fmt.Sprintf("Deployment %s waits for approval and has not started.", deployment)
+
+		return &failure{Code: "approval_required", Message: message, exit: exitFailed}
+	}
+
 	message := fmt.Sprintf("Deployment %s %s. %s", deployment, last.value.State, optional(last.value.Message))
 
 	return &failure{Code: "deployment_failed", Message: message, exit: exitFailed}

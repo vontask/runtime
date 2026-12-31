@@ -23,6 +23,7 @@ tags:
   - name: secrets
   - name: releases
   - name: fleet
+  - name: governance
   - name: history
 
 paths:
@@ -895,6 +896,346 @@ paths:
         '202': {description: Cancellation requested, content: {application/json: {schema: {$ref: '#/components/schemas/Deployment'}}}}
         default: {$ref: '#/components/responses/Error'}
 
+  /workspaces/{workspaceId}/deployments/{deploymentId}/start:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/DeploymentPath'
+    post:
+      operationId: resumeDeployment
+      x-audit: deployment.started
+      tags: [fleet]
+      summary: Start a deployment that waited for approval.
+      description: >-
+        Fails with `approval_required` while a requirement is unmet. Requires `deployment.create`.
+      responses:
+        '202': {description: Deployment started, content: {application/json: {schema: {$ref: '#/components/schemas/Deployment'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/deployments/{deploymentId}/approval:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/DeploymentPath'
+    get:
+      operationId: getDeploymentApproval
+      tags: [governance]
+      summary: Read what a deployment needs before the caller may start it, and every decision about it.
+      responses:
+        '200': {description: Approval, content: {application/json: {schema: {$ref: '#/components/schemas/DeploymentApproval'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/deployments/{deploymentId}/approve:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/DeploymentPath'
+    post:
+      operationId: approveDeployment
+      x-audit: deployment.approved
+      tags: [governance]
+      summary: Approve a deployment's release, target, and rollout settings.
+      description: >-
+        Starts nothing. Requires `proposal.review`.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/ApprovalCreate'}}}
+      responses:
+        '200': {description: Approval, content: {application/json: {schema: {$ref: '#/components/schemas/DeploymentApproval'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/deployments/{deploymentId}/reject:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/DeploymentPath'
+    post:
+      operationId: rejectDeployment
+      x-audit: deployment.rejected
+      tags: [governance]
+      summary: Reject and cancel a deployment that waits for approval.
+      description: >-
+        Requires `proposal.review`.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/CommentCreate'}}}
+      responses:
+        '200': {description: Approval, content: {application/json: {schema: {$ref: '#/components/schemas/DeploymentApproval'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/deployments/{deploymentId}/override:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/DeploymentPath'
+    post:
+      operationId: overrideDeployment
+      x-audit: governance.overridden
+      tags: [governance]
+      summary: Start one deployment in an emergency without the approvals it lacks.
+      description: >-
+        Requires `governance.override` and `deployment.create`. The request must name exactly the unmet requirements.
+        Otherwise it fails with `requirements_changed`.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/OverrideCreate'}}}
+      responses:
+        '200': {description: Approval, content: {application/json: {schema: {$ref: '#/components/schemas/DeploymentApproval'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/policies:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: listPolicies
+      tags: [governance]
+      summary: List policies in effect.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/ScopeFilter'
+        - {name: kind, in: query, schema: {$ref: '#/components/schemas/PolicyKind'}}
+      responses:
+        '200': {description: Policies, content: {application/json: {schema: {$ref: '#/components/schemas/PolicyPage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: createPolicy
+      x-audit: policy.created
+      tags: [governance]
+      summary: Require approvals for one kind of change.
+      description: >-
+        Fails with `mandatory_policy` when it asks for less than a mandatory policy that covers the same place, and
+        with `approval_required` when an administration policy covers it. Submit the change as a proposal then.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/PolicyCreate'}}}
+      responses:
+        '201': {description: Policy, content: {application/json: {schema: {$ref: '#/components/schemas/Policy'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/policies/{policyId}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/PolicyPath'
+    get:
+      operationId: getPolicy
+      tags: [governance]
+      summary: Read a policy.
+      responses:
+        '200': {description: Policy, content: {application/json: {schema: {$ref: '#/components/schemas/Policy'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    put:
+      operationId: updatePolicy
+      x-audit: policy.updated
+      tags: [governance]
+      summary: Replace a policy's settings with a new version.
+      description: >-
+        Fails with `policy_changed` when the version is not the current one.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/PolicyUpdate'}}}
+      responses:
+        '200': {description: Policy, content: {application/json: {schema: {$ref: '#/components/schemas/Policy'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    delete:
+      operationId: deletePolicy
+      x-audit: policy.deleted
+      tags: [governance]
+      summary: Stop applying a policy. Its versions are kept.
+      responses:
+        '204': {description: Policy deleted}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/policies/{policyId}/versions:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/PolicyPath'
+    get:
+      operationId: listPolicyVersions
+      tags: [governance]
+      summary: List every version of a policy, newest first.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200': {description: Versions, content: {application/json: {schema: {$ref: '#/components/schemas/PolicyVersionPage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/effective-policy:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: getEffectivePolicy
+      tags: [governance]
+      summary: Explain which policies decide a change at one place.
+      description: >-
+        A real change takes the combined requirements of every place it touches and every application it affects.
+      parameters:
+        - {name: kind, in: query, required: true, schema: {$ref: '#/components/schemas/PolicyKind'}}
+        - {name: scopeId, in: query, required: true, schema: {type: string, format: uuid}}
+        - {name: environmentId, in: query, description: Omit for a change that covers every environment., schema: {type: string, format: uuid}}
+        - {name: path, in: query, description: 'A file path, a variable name, or `workload`. Only publication policies use it.', schema: {type: string, maxLength: 1024}}
+      responses:
+        '200': {description: Effective policy, content: {application/json: {schema: {$ref: '#/components/schemas/EffectivePolicy'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/proposals:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: listProposals
+      tags: [governance]
+      summary: List proposals, newest first.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - {name: state, in: query, schema: {$ref: '#/components/schemas/ProposalState'}}
+        - {name: kind, in: query, schema: {$ref: '#/components/schemas/ProposalKind'}}
+        - {name: draftId, in: query, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: Proposals, content: {application/json: {schema: {$ref: '#/components/schemas/ProposalPage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: createProposal
+      x-audit: proposal.submitted
+      tags: [governance]
+      summary: Submit a draft or an administrative change for review.
+      description: >-
+        A submitted draft cannot be edited until its proposal is rejected or cancelled. An administrative change is
+        checked now and carried out only when the proposal is published.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/ProposalCreate'}}}
+      responses:
+        '201': {description: Proposal, content: {application/json: {schema: {$ref: '#/components/schemas/Proposal'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/proposals/{proposalId}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/ProposalPath'
+    get:
+      operationId: getProposal
+      tags: [governance]
+      summary: Read a proposal with its current readiness.
+      description: >-
+        Preview or compare its draft to see the semantic and textual differences.
+      responses:
+        '200': {description: Proposal, content: {application/json: {schema: {$ref: '#/components/schemas/Proposal'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/proposals/{proposalId}/decisions:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/ProposalPath'
+    get:
+      operationId: listProposalDecisions
+      tags: [governance]
+      summary: List everything decided about a proposal, oldest first.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200': {description: Decisions, content: {application/json: {schema: {$ref: '#/components/schemas/DecisionPage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/proposals/{proposalId}/approve:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/ProposalPath'
+    post:
+      operationId: approveProposal
+      x-audit: proposal.approved
+      tags: [governance]
+      summary: Approve exactly the content and impact that were read.
+      description: >-
+        Fails with `proposal_changed` when either digest is no longer current. Requires `proposal.review` at every
+        scope the proposal changes.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/ApprovalCreate'}}}
+      responses:
+        '200': {description: Proposal, content: {application/json: {schema: {$ref: '#/components/schemas/Proposal'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/proposals/{proposalId}/reject:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/ProposalPath'
+    post:
+      operationId: rejectProposal
+      x-audit: proposal.rejected
+      tags: [governance]
+      summary: Reject a proposal and return its draft to its author.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/CommentCreate'}}}
+      responses:
+        '200': {description: Proposal, content: {application/json: {schema: {$ref: '#/components/schemas/Proposal'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/proposals/{proposalId}/comments:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/ProposalPath'
+    post:
+      operationId: commentProposal
+      x-audit: proposal.commented
+      tags: [governance]
+      summary: Add a comment to a proposal's history.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/CommentCreate'}}}
+      responses:
+        '201': {description: Comment, content: {application/json: {schema: {$ref: '#/components/schemas/Decision'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/proposals/{proposalId}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/ProposalPath'
+    post:
+      operationId: cancelProposal
+      x-audit: proposal.cancelled
+      tags: [governance]
+      summary: Withdraw a proposal so its draft can be edited again.
+      description: >-
+        Only the submitter or the draft's author can withdraw it.
+      responses:
+        '200': {description: Proposal, content: {application/json: {schema: {$ref: '#/components/schemas/Proposal'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/proposals/{proposalId}/publish:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/ProposalPath'
+    post:
+      operationId: publishProposal
+      x-audit: proposal.published
+      tags: [governance]
+      summary: Publish a proposal's draft, or carry out its administrative change.
+      description: >-
+        Checks permissions, conflicts, violations, and approvals again under the current policies. Fails with
+        `approval_required` while a requirement is unmet.
+      responses:
+        '200': {description: Proposal, content: {application/json: {schema: {$ref: '#/components/schemas/Proposal'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/proposals/{proposalId}/override:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/ProposalPath'
+    post:
+      operationId: overrideProposal
+      x-audit: governance.overridden
+      tags: [governance]
+      summary: Publish one proposal in an emergency without the approvals it lacks.
+      description: >-
+        Requires `governance.override` besides every permission publication needs. The request must name exactly the
+        unmet requirements. An administrative change can be overridden only when too few people could ever approve it.
+        Otherwise it fails with `approval_possible`.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/OverrideCreate'}}}
+      responses:
+        '200': {description: Proposal, content: {application/json: {schema: {$ref: '#/components/schemas/Proposal'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
   /workspaces/{workspaceId}/instances:
     parameters:
       - $ref: '#/components/parameters/WorkspaceId'
@@ -1082,18 +1423,237 @@ paths:
       parameters:
         - $ref: '#/components/parameters/Limit'
         - $ref: '#/components/parameters/Cursor'
-        - {name: principalId, in: query, schema: {type: string, format: uuid}}
-        - {name: resourceId, in: query, schema: {type: string, format: uuid}}
-        - {name: actorKind, in: query, schema: {$ref: '#/components/schemas/ActorKind'}}
-        - {name: action, in: query, description: 'An exact action, such as `grant.created`.', schema: {type: string, maxLength: 100}}
-        - {name: outcome, in: query, schema: {$ref: '#/components/schemas/AuditOutcome'}}
-        - {name: scopeId, in: query, description: Return records for this scope and everything beneath it., schema: {type: string, format: uuid}}
-        - {name: environmentId, in: query, schema: {type: string, format: uuid}}
-        - {name: requestId, in: query, schema: {type: string, maxLength: 100}}
-        - {name: from, in: query, description: The earliest time to include., schema: {type: string, format: date-time}}
-        - {name: to, in: query, description: The first time to exclude., schema: {type: string, format: date-time}}
+        - $ref: '#/components/parameters/AuditPrincipalFilter'
+        - $ref: '#/components/parameters/AuditResourceFilter'
+        - $ref: '#/components/parameters/AuditActorFilter'
+        - $ref: '#/components/parameters/AuditActionFilter'
+        - $ref: '#/components/parameters/AuditOutcomeFilter'
+        - $ref: '#/components/parameters/AuditScopeFilter'
+        - $ref: '#/components/parameters/EnvironmentFilter'
+        - $ref: '#/components/parameters/AuditRequestFilter'
+        - $ref: '#/components/parameters/AuditFromFilter'
+        - $ref: '#/components/parameters/AuditToFilter'
       responses:
         '200': {description: Audit records, content: {application/json: {schema: {$ref: '#/components/schemas/AuditPage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/audit/export:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    post:
+      operationId: exportAudits
+      x-audit: audit.exported
+      tags: [history]
+      summary: Export sealed audit records in sequence order.
+      description: >-
+        Streams newline-delimited JSON. The export is audited before the first byte. The `header` line says whether the
+        file is `complete`, which only an unfiltered export by someone who can read the whole workspace is. A complete file
+        proves that no record between its first and last sequence is missing or altered. Any other file proves only that
+        Runtime exported it and that it has not changed since. A file without a `trailer` line was cut short. Continue
+        it by passing the last sequence received as `after`.
+      parameters:
+        - name: after
+          in: query
+          description: >-
+            Start after this sequence. Fails with `sequence_pruned` when later records have already been pruned. Without
+            it the export starts at the oldest record kept.
+          schema: {type: integer, format: int64, minimum: 0}
+        - $ref: '#/components/parameters/AuditPrincipalFilter'
+        - $ref: '#/components/parameters/AuditResourceFilter'
+        - $ref: '#/components/parameters/AuditActorFilter'
+        - $ref: '#/components/parameters/AuditActionFilter'
+        - $ref: '#/components/parameters/AuditOutcomeFilter'
+        - $ref: '#/components/parameters/AuditScopeFilter'
+        - $ref: '#/components/parameters/EnvironmentFilter'
+        - $ref: '#/components/parameters/AuditRequestFilter'
+        - $ref: '#/components/parameters/AuditFromFilter'
+        - $ref: '#/components/parameters/AuditToFilter'
+      responses:
+        '200': {description: Audit export, content: {application/x-ndjson: {schema: {type: string, format: binary}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/audit/verification:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: verifyAudits
+      x-audit: audit.read
+      tags: [history]
+      summary: Recalculate the hash chain and report the first problem.
+      description: >-
+        The response starts before the calculation ends, so a failure part of the way through closes the connection.
+        Pass a checkpoint kept outside Runtime to detect the removal of the newest records. Requires `audit.read` for the whole workspace.
+      parameters:
+        - {name: sequence, in: query, description: The sequence of a checkpoint kept elsewhere. Requires `hash`., schema: {type: integer, format: int64, minimum: 1}}
+        - {name: hash, in: query, description: The hash of that checkpoint. Requires `sequence`., schema: {$ref: '#/components/schemas/AuditHash'}}
+      responses:
+        '200': {description: Verification, content: {application/json: {schema: {$ref: '#/components/schemas/AuditVerification'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/audit/checkpoint:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: getCheckpoint
+      x-audit: audit.read
+      tags: [history]
+      summary: Read the signed checkpoint of the newest sealed record.
+      description: >-
+        Keep copies outside Runtime. They reveal a later removal of records that the database alone cannot. Requires `audit.read` for the whole workspace.
+      responses:
+        '200': {description: Checkpoint, content: {application/json: {schema: {$ref: '#/components/schemas/AuditCheckpoint'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/audit/retention:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: getRetention
+      x-audit: audit.read
+      tags: [history]
+      summary: Read how long audit records are kept.
+      description: Requires `audit.read` for the whole workspace.
+      responses:
+        '200': {description: Retention, content: {application/json: {schema: {$ref: '#/components/schemas/AuditRetention'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    put:
+      operationId: setRetention
+      x-audit: retention.updated
+      tags: [history]
+      summary: Change how long audit records are kept.
+      description: >-
+        Records older than the limit are deleted permanently, oldest first. Requires `policy.manage` for the whole workspace.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/AuditRetentionPut'}}}
+      responses:
+        '200': {description: Retention, content: {application/json: {schema: {$ref: '#/components/schemas/AuditRetention'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /audit:
+    get:
+      operationId: listInstallationAudits
+      x-audit: audit.read
+      tags: [history]
+      summary: List records that belong to no workspace, such as sign-ins and setup, newest first.
+      description: Requires an installation administrator.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/AuditPrincipalFilter'
+        - $ref: '#/components/parameters/AuditResourceFilter'
+        - $ref: '#/components/parameters/AuditActorFilter'
+        - $ref: '#/components/parameters/AuditActionFilter'
+        - $ref: '#/components/parameters/AuditOutcomeFilter'
+        - $ref: '#/components/parameters/AuditRequestFilter'
+        - $ref: '#/components/parameters/AuditFromFilter'
+        - $ref: '#/components/parameters/AuditToFilter'
+      responses:
+        '200': {description: Audit records, content: {application/json: {schema: {$ref: '#/components/schemas/InstallationAuditPage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /audit/export:
+    post:
+      operationId: exportInstallationAudits
+      x-audit: audit.exported
+      tags: [history]
+      summary: Export sealed audit records in sequence order.
+      description: >-
+        Streams newline-delimited JSON. The export is audited before the first byte. The `header` line says whether the
+        file is `complete`, which only an unfiltered export is. A complete file
+        proves that no record between its first and last sequence is missing or altered. Any other file proves only that
+        Runtime exported it and that it has not changed since. A file without a `trailer` line was cut short. Continue
+        it by passing the last sequence received as `after`. Requires an installation administrator.
+      parameters:
+        - name: after
+          in: query
+          description: >-
+            Start after this sequence. Fails with `sequence_pruned` when later records have already been pruned. Without
+            it the export starts at the oldest record kept.
+          schema: {type: integer, format: int64, minimum: 0}
+        - $ref: '#/components/parameters/AuditPrincipalFilter'
+        - $ref: '#/components/parameters/AuditResourceFilter'
+        - $ref: '#/components/parameters/AuditActorFilter'
+        - $ref: '#/components/parameters/AuditActionFilter'
+        - $ref: '#/components/parameters/AuditOutcomeFilter'
+        - $ref: '#/components/parameters/AuditRequestFilter'
+        - $ref: '#/components/parameters/AuditFromFilter'
+        - $ref: '#/components/parameters/AuditToFilter'
+      responses:
+        '200': {description: Audit export, content: {application/x-ndjson: {schema: {type: string, format: binary}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /audit/verification:
+    get:
+      operationId: verifyInstallationAudits
+      x-audit: audit.read
+      tags: [history]
+      summary: Recalculate the hash chain and report the first problem.
+      description: >-
+        The response starts before the calculation ends, so a failure part of the way through closes the connection.
+        Pass a checkpoint kept outside Runtime to detect the removal of the newest records. Requires an installation administrator.
+      parameters:
+        - {name: sequence, in: query, description: The sequence of a checkpoint kept elsewhere. Requires `hash`., schema: {type: integer, format: int64, minimum: 1}}
+        - {name: hash, in: query, description: The hash of that checkpoint. Requires `sequence`., schema: {$ref: '#/components/schemas/AuditHash'}}
+      responses:
+        '200': {description: Verification, content: {application/json: {schema: {$ref: '#/components/schemas/AuditVerification'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /audit/checkpoint:
+    get:
+      operationId: getInstallationCheckpoint
+      x-audit: audit.read
+      tags: [history]
+      summary: Read the signed checkpoint of the newest sealed record.
+      description: >-
+        Keep copies outside Runtime. They reveal a later removal of records that the database alone cannot. Requires an installation administrator.
+      responses:
+        '200': {description: Checkpoint, content: {application/json: {schema: {$ref: '#/components/schemas/AuditCheckpoint'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /audit/retention:
+    get:
+      operationId: getInstallationRetention
+      x-audit: audit.read
+      tags: [history]
+      summary: Read how long audit records are kept.
+      description: Requires an installation administrator.
+      responses:
+        '200': {description: Retention, content: {application/json: {schema: {$ref: '#/components/schemas/AuditRetention'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    put:
+      operationId: setInstallationRetention
+      x-audit: retention.updated
+      tags: [history]
+      summary: Change how long audit records are kept.
+      description: >-
+        Records older than the limit are deleted permanently, oldest first. Requires an installation administrator.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/AuditRetentionPut'}}}
+      responses:
+        '200': {description: Retention, content: {application/json: {schema: {$ref: '#/components/schemas/AuditRetention'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /audit/key:
+    get:
+      operationId: getAuditKey
+      tags: [history]
+      summary: Read the public key that verifies checkpoints and exports.
+      description: Record it outside Runtime. A key read from a compromised server proves nothing.
+      responses:
+        '200': {description: Public key, content: {application/json: {schema: {$ref: '#/components/schemas/AuditKey'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /audit/health:
+    get:
+      operationId: getAuditHealth
+      x-audit: audit.read
+      tags: [history]
+      summary: Read sealing delay, lost refusal records, and verification failures.
+      description: Requires an installation administrator.
+      responses:
+        '200': {description: Audit health, content: {application/json: {schema: {$ref: '#/components/schemas/AuditHealth'}}}}
         default: {$ref: '#/components/responses/Error'}
 
   /workspaces/{workspaceId}/events:
@@ -1124,6 +1684,9 @@ components:
     ScopeId: {name: scopeId, in: path, required: true, schema: {type: string, format: uuid}}
     EnvironmentPath: {name: environmentId, in: path, required: true, schema: {type: string, format: uuid}}
     DraftPath: {name: draftId, in: path, required: true, schema: {type: string, format: uuid}}
+    DeploymentPath: {name: deploymentId, in: path, required: true, schema: {type: string, format: uuid}}
+    PolicyPath: {name: policyId, in: path, required: true, schema: {type: string, format: uuid}}
+    ProposalPath: {name: proposalId, in: path, required: true, schema: {type: string, format: uuid}}
     SecretId: {name: secretId, in: path, required: true, schema: {type: string, format: uuid}}
     ReleaseId: {name: releaseId, in: path, required: true, schema: {type: string, format: uuid}}
     Limit: {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 200, default: 50}}
@@ -1135,6 +1698,15 @@ components:
     DraftFilter: {name: draftId, in: query, description: Apply this draft over the revision., schema: {type: string, format: uuid}}
     RevisionFilter: {name: revision, in: query, description: Defaults to the latest revision., schema: {type: integer, format: int64, minimum: 0}}
     FilePath: {name: path, in: query, required: true, schema: {type: string, minLength: 1, maxLength: 1024}}
+    AuditPrincipalFilter: {name: principalId, in: query, description: Return what this user or their tokens did., schema: {type: string, format: uuid}}
+    AuditResourceFilter: {name: resourceId, in: query, schema: {type: string, format: uuid}}
+    AuditActorFilter: {name: actorKind, in: query, schema: {$ref: '#/components/schemas/ActorKind'}}
+    AuditActionFilter: {name: action, in: query, description: 'An exact action, such as `grant.created`.', schema: {type: string, maxLength: 100}}
+    AuditOutcomeFilter: {name: outcome, in: query, schema: {$ref: '#/components/schemas/AuditOutcome'}}
+    AuditScopeFilter: {name: scopeId, in: query, description: Return records for this scope and everything beneath it., schema: {type: string, format: uuid}}
+    AuditRequestFilter: {name: requestId, in: query, schema: {type: string, maxLength: 100}}
+    AuditFromFilter: {name: from, in: query, description: The earliest time to include., schema: {type: string, format: date-time}}
+    AuditToFilter: {name: to, in: query, description: The first time to exclude., schema: {type: string, format: date-time}}
     IdempotencyKey:
       name: Idempotency-Key
       in: header
@@ -1568,7 +2140,10 @@ components:
       x-go-type: json.RawMessage
       additionalProperties: true
 
-    DraftState: {type: string, enum: [open, published, discarded]}
+    DraftState:
+      type: string
+      description: A `submitted` draft belongs to a proposal and cannot be edited.
+      enum: [open, submitted, published, discarded]
     Draft:
       type: object
       required: [id, title, state, baseRevision, changeCount, author, createdAt, updatedAt]
@@ -2019,6 +2594,277 @@ components:
       properties:
         releaseId: {type: string, format: uuid}
 
+    PolicyKind:
+      type: string
+      description: >-
+        `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers
+        policies, grants, scope moves, and audit settings.
+      enum: [publication, deployment, administration]
+      x-enum-varnames:
+        - PolicyPublication
+        - PolicyDeployment
+        - PolicyAdministration
+    PolicySettings:
+      type: object
+      required: [mandatory, approvals, separateAuthors, separatePublisher]
+      properties:
+        mandatory: {type: boolean, description: Keep these requirements for every more specific place as well.}
+        approvals: {type: integer, minimum: 0, maximum: 20, description: How many different people must approve.}
+        reviewers: {type: array, maxItems: 50, description: Count only approvals from these members. Omit it to count every reviewer., items: {type: string, format: uuid}}
+        separateAuthors: {type: boolean, description: Ignore approvals from anyone who wrote or submitted the change.}
+        separatePublisher: {type: boolean, description: Stop anyone who approved the change from carrying it out.}
+    PolicyCreate:
+      type: object
+      required: [kind, scopeId, settings]
+      properties:
+        kind: {$ref: '#/components/schemas/PolicyKind'}
+        scopeId: {type: string, format: uuid}
+        environmentId: {type: string, format: uuid, description: Omit to cover every environment.}
+        path:
+          type: string
+          minLength: 1
+          maxLength: 1024
+          description: >-
+            Limits a publication policy to matching file paths, variable names, or `workload`. `*` matches within one
+            segment and `**` matches any number of segments.
+        settings: {$ref: '#/components/schemas/PolicySettings'}
+    PolicyUpdate:
+      type: object
+      required: [version, settings]
+      properties:
+        version: {type: integer, description: The version being replaced.}
+        settings: {$ref: '#/components/schemas/PolicySettings'}
+    Policy:
+      type: object
+      required: [id, kind, scopeId, version, settings, author, createdAt, updatedAt]
+      properties:
+        id: {type: string, format: uuid}
+        kind: {$ref: '#/components/schemas/PolicyKind'}
+        scopeId: {type: string, format: uuid}
+        environmentId: {type: string, format: uuid}
+        path: {type: string}
+        version: {type: integer}
+        settings: {$ref: '#/components/schemas/PolicySettings'}
+        author: {$ref: '#/components/schemas/Actor'}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+    PolicyPage:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Policy'}}
+        nextCursor: {type: string}
+    PolicyVersion:
+      type: object
+      required: [version, settings, deleted, author, createdAt]
+      properties:
+        version: {type: integer}
+        settings: {$ref: '#/components/schemas/PolicySettings'}
+        deleted: {type: boolean, description: The policy ended with this version.}
+        author: {$ref: '#/components/schemas/Actor'}
+        createdAt: {type: string, format: date-time}
+    PolicyVersionPage:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/PolicyVersion'}}
+        nextCursor: {type: string}
+    PolicyReason:
+      type: string
+      description: >-
+        A `most_specific` or `mandatory` policy applies. A `replaced` one gives way to a more specific policy.
+      enum: [most_specific, mandatory, replaced]
+      x-enum-varnames:
+        - ReasonMostSpecific
+        - ReasonMandatory
+        - ReasonReplaced
+    PolicySource:
+      type: object
+      required: [policy, applies, reason]
+      properties:
+        policy: {$ref: '#/components/schemas/Policy'}
+        applies: {type: boolean}
+        reason: {$ref: '#/components/schemas/PolicyReason'}
+    EffectivePolicy:
+      type: object
+      description: >-
+        Every policy that applies must be met. No approval is needed when none applies.
+      required: [sources]
+      properties:
+        sources: {type: array, items: {$ref: '#/components/schemas/PolicySource'}}
+    Requirement:
+      type: object
+      description: >-
+        What one policy version asks of this change when the caller carries it out.
+      required: [policyId, version, kind, scopeId, mandatory, approvals, received, separateAuthors, separatePublisher, met]
+      properties:
+        policyId: {type: string, format: uuid}
+        version: {type: integer}
+        kind: {$ref: '#/components/schemas/PolicyKind'}
+        scopeId: {type: string, format: uuid}
+        environmentId: {type: string, format: uuid}
+        path: {type: string}
+        mandatory: {type: boolean}
+        approvals: {type: integer, description: How many people must approve.}
+        received: {type: integer, description: How many approvals count now.}
+        reviewers: {type: array, items: {type: string, format: uuid}}
+        separateAuthors: {type: boolean}
+        separatePublisher: {type: boolean}
+        met: {type: boolean}
+        overridden: {type: boolean, description: An emergency override stands in for the missing approvals.}
+    RequirementReference:
+      type: object
+      required: [policyId, version]
+      properties:
+        policyId: {type: string, format: uuid}
+        version: {type: integer}
+    Blocker:
+      type: object
+      required: [code, message]
+      properties:
+        code: {type: string}
+        message: {type: string}
+    ApprovalReadiness:
+      type: object
+      description: >-
+        Calculated for the caller when it is read. It is never stored.
+      required: [ready, requirements, blockers]
+      properties:
+        ready: {type: boolean}
+        content: {type: string, description: Identifies what would be published. Send it back to approve.}
+        impact: {type: string, description: Identifies the outcome of publishing now. Send it back to approve.}
+        requirements: {type: array, items: {$ref: '#/components/schemas/Requirement'}}
+        blockers: {type: array, description: Problems that approval cannot resolve., items: {$ref: '#/components/schemas/Blocker'}}
+    ProposalKind:
+      type: string
+      enum: [publication, administration]
+      x-enum-varnames:
+        - ProposalPublication
+        - ProposalAdministration
+    ProposalState:
+      type: string
+      enum: [open, published, rejected, cancelled]
+      x-enum-varnames:
+        - ProposalOpen
+        - ProposalPublished
+        - ProposalRejected
+        - ProposalCancelled
+    ProposalAction:
+      type: string
+      enum: [policy.create, policy.update, policy.delete, grant.create, grant.delete, member.delete, scope.move, retention.update]
+      x-enum-varnames:
+        - ActionPolicyCreate
+        - ActionPolicyUpdate
+        - ActionPolicyDelete
+        - ActionGrantCreate
+        - ActionGrantDelete
+        - ActionMemberDelete
+        - ActionScopeMove
+        - ActionRetentionUpdate
+    ProposalChange:
+      type: object
+      description: >-
+        One administrative request, with the properties its own endpoint takes.
+      required: [action]
+      properties:
+        action: {$ref: '#/components/schemas/ProposalAction'}
+        resourceId: {type: string, format: uuid, description: 'The policy, grant, user, or scope to change.'}
+        policy: {$ref: '#/components/schemas/PolicyCreate'}
+        update: {$ref: '#/components/schemas/PolicyUpdate'}
+        grant: {$ref: '#/components/schemas/GrantCreate'}
+        parentId: {type: string, format: uuid, description: The new parent of a moved scope.}
+        retention: {$ref: '#/components/schemas/AuditRetentionPut'}
+    ProposalCreate:
+      type: object
+      description: >-
+        Takes either a draft or a change.
+      required: [reason]
+      properties:
+        draftId: {type: string, format: uuid}
+        change: {$ref: '#/components/schemas/ProposalChange'}
+        reason: {type: string, minLength: 1, maxLength: 2000}
+        tickets: {type: array, maxItems: 20, description: References to an external tracker., items: {type: string, minLength: 1, maxLength: 500}}
+    Proposal:
+      type: object
+      description: >-
+        A listing leaves out the readiness.
+      required: [id, kind, state, reason, tickets, submitter, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        kind: {$ref: '#/components/schemas/ProposalKind'}
+        state: {$ref: '#/components/schemas/ProposalState'}
+        reason: {type: string}
+        tickets: {type: array, items: {type: string}}
+        draftId: {type: string, format: uuid}
+        revision: {type: integer, format: int64, description: The revision its draft was published as.}
+        change: {$ref: '#/components/schemas/ProposalChange'}
+        submitter: {$ref: '#/components/schemas/Actor'}
+        createdAt: {type: string, format: date-time}
+        closedAt: {type: string, format: date-time}
+        readiness: {$ref: '#/components/schemas/ApprovalReadiness'}
+    ProposalPage:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Proposal'}}
+        nextCursor: {type: string}
+    DecisionAction:
+      type: string
+      enum: [submitted, approved, rejected, commented, cancelled, published, overridden]
+      x-enum-varnames:
+        - DecisionSubmitted
+        - DecisionApproved
+        - DecisionRejected
+        - DecisionCommented
+        - DecisionCancelled
+        - DecisionPublished
+        - DecisionOverridden
+    Decision:
+      type: object
+      required: [id, action, actor, personId, requirements, at]
+      properties:
+        id: {type: string, format: uuid}
+        action: {$ref: '#/components/schemas/DecisionAction'}
+        actor: {$ref: '#/components/schemas/Actor'}
+        personId: {type: string, format: uuid, description: 'The user responsible, also when a token acted.'}
+        comment: {type: string}
+        content: {type: string}
+        impact: {type: string}
+        requirements: {type: array, description: The policy versions that were met or overridden., items: {$ref: '#/components/schemas/RequirementReference'}}
+        at: {type: string, format: date-time}
+    DecisionPage:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Decision'}}
+        nextCursor: {type: string}
+    ApprovalCreate:
+      type: object
+      required: [content, impact]
+      properties:
+        content: {type: string, minLength: 1, maxLength: 100}
+        impact: {type: string, minLength: 1, maxLength: 100}
+        comment: {type: string, minLength: 1, maxLength: 2000}
+    CommentCreate:
+      type: object
+      required: [comment]
+      properties:
+        comment: {type: string, minLength: 1, maxLength: 2000}
+    OverrideCreate:
+      type: object
+      required: [reason, requirements]
+      properties:
+        reason: {type: string, minLength: 1, maxLength: 2000}
+        requirements: {type: array, minItems: 1, maxItems: 200, items: {$ref: '#/components/schemas/RequirementReference'}}
+    DeploymentApproval:
+      type: object
+      required: [deploymentId, state, readiness, decisions]
+      properties:
+        deploymentId: {type: string, format: uuid}
+        state: {$ref: '#/components/schemas/DeploymentState'}
+        readiness: {$ref: '#/components/schemas/ApprovalReadiness'}
+        decisions: {type: array, items: {$ref: '#/components/schemas/Decision'}}
+
     InstanceState:
       type: string
       description: >-
@@ -2269,6 +3115,91 @@ components:
       properties:
         items: {type: array, items: {$ref: '#/components/schemas/Audit'}}
         nextCursor: {type: string}
+    InstallationAudit:
+      type: object
+      description: A record that belongs to no workspace.
+      required: [id, at, actor, action, outcome, occurrences, resourceKind]
+      properties:
+        id: {type: string, format: uuid}
+        at: {type: string, format: date-time}
+        actor: {$ref: '#/components/schemas/Actor'}
+        owner: {$ref: '#/components/schemas/Actor'}
+        reporterId: {type: string, format: uuid, description: The agent that found a change with an unknown actor.}
+        action: {type: string, example: grant.created}
+        outcome: {$ref: '#/components/schemas/AuditOutcome'}
+        code: {type: string, description: The stable error code of a denied or failed action.}
+        occurrences: {type: integer, description: How many identical attempts this record stands for.}
+        repeatsId:
+          type: string
+          format: uuid
+          description: The first record of the attempts that this record counts. The first is not included in the count.
+        resourceKind: {type: string, example: grant}
+        resourceId: {type: string, format: uuid}
+        requestId: {type: string}
+        details: {type: object, additionalProperties: true}
+    InstallationAuditPage:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/InstallationAudit'}}
+        nextCursor: {type: string}
+    AuditHash: {type: string, pattern: '^[0-9a-f]{64}$'}
+    AuditCheckpoint:
+      type: object
+      description: A signed statement that the chain had this hash at this sequence.
+      required: [purpose, chain, sequence, hash, at, keyId, signature]
+      properties:
+        purpose: {type: string, description: '`head` for the newest sealed record, or `prune` for the last one pruned.', example: head}
+        chain: {type: string, description: 'The workspace ID, or `installation`.'}
+        sequence: {type: integer, format: int64}
+        hash: {$ref: '#/components/schemas/AuditHash'}
+        at: {type: string, format: date-time}
+        keyId: {type: string}
+        signature: {type: string, format: byte, description: An Ed25519 signature encoded as base64.}
+    AuditVerification:
+      type: object
+      required: [valid, checked, pending]
+      properties:
+        valid: {type: boolean}
+        checked: {type: integer, format: int64, description: Records whose hash was recalculated.}
+        pending: {type: integer, format: int64, description: Records that are not sealed yet and so not protected.}
+        problem: {$ref: '#/components/schemas/AuditProblem'}
+        checkpoint: {$ref: '#/components/schemas/AuditCheckpoint'}
+        pruned: {$ref: '#/components/schemas/AuditCheckpoint'}
+    AuditProblem:
+      type: object
+      required: [code, sequence, message]
+      properties:
+        code: {type: string, description: Stable identifier. New codes may be added., example: record_altered}
+        sequence: {type: integer, format: int64, description: Where the chain stops matching. Zero when no sequence applies.}
+        message: {type: string}
+    AuditRetention:
+      type: object
+      properties:
+        days: {type: integer, description: Absent when every record is kept.}
+        changedAt: {type: string, format: date-time}
+        pruned: {$ref: '#/components/schemas/AuditCheckpoint'}
+    AuditRetentionPut:
+      type: object
+      properties:
+        days: {type: integer, minimum: 30, maximum: 36500, description: Omit to keep every record.}
+    AuditKey:
+      type: object
+      required: [keyId, algorithm, publicKey]
+      properties:
+        keyId: {type: string}
+        algorithm: {type: string, example: Ed25519}
+        publicKey: {type: string, format: byte, description: The 32-byte key encoded as base64.}
+    AuditHealth:
+      type: object
+      required: [healthy, pendingRecords, sealingLagSeconds, lostRefusals, brokenChains, verificationFailures]
+      properties:
+        healthy: {type: boolean}
+        pendingRecords: {type: integer, format: int64}
+        sealingLagSeconds: {type: integer, format: int64, description: Age of the oldest record that is not sealed.}
+        lostRefusals: {type: integer, format: int64, description: Refusals this server process could not record since it started.}
+        brokenChains: {type: integer, format: int64, description: Chains whose latest check found a problem.}
+        verificationFailures: {type: integer, format: int64, description: Problems this server process found since it started.}
     Event:
       type: object
       required: [id, type, at]

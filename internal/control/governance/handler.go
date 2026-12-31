@@ -1,0 +1,52 @@
+package governance
+
+import (
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/vontask/runtime/internal/control/audit"
+	"github.com/vontask/runtime/internal/control/configuration"
+	"github.com/vontask/runtime/internal/control/fleet"
+	"github.com/vontask/runtime/internal/control/membership"
+	"github.com/vontask/runtime/internal/control/workspace"
+)
+
+// Handler serves policies, proposals, and approvals.
+type Handler struct {
+	pool *pgxpool.Pool
+
+	gate Gate
+
+	drafts *configuration.Handler
+
+	rollouts *fleet.Handler
+
+	members *membership.Handler
+
+	scopes *workspace.Handler
+
+	records *audit.Handler
+}
+
+// Options holds the domains whose changes a proposal can carry out. Each one must use a Gate itself.
+type Options struct {
+	Drafts *configuration.Handler
+
+	Rollouts *fleet.Handler
+
+	Members *membership.Handler
+
+	Scopes *workspace.Handler
+
+	Records *audit.Handler
+}
+
+func NewHandler(pool *pgxpool.Pool, options Options) *Handler {
+	return &Handler{
+		pool:     pool,
+		drafts:   options.Drafts,
+		rollouts: options.Rollouts,
+		members:  options.Members,
+		scopes:   options.Scopes,
+		records:  options.Records,
+	}
+}

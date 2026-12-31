@@ -90,7 +90,7 @@ func (handler *Handler) Publish(ctx context.Context, request Request) (generated
 		var revision generated.Revision
 
 		err := readSnapshot(ctx, handler.pool, func(tx pgx.Tx) (err error) {
-			validated, err = validateDraft(ctx, tx, request.Workspace, request.Draft)
+			validated, err = validateDraft(ctx, tx, request)
 
 			return err
 		})
@@ -115,7 +115,8 @@ func (handler *Handler) Publish(ctx context.Context, request Request) (generated
 	)
 }
 
-func validateDraft(ctx context.Context, tx pgx.Tx, workspace uuid.UUID, id uuid.UUID) (proposal, error) {
+func validateDraft(ctx context.Context, tx pgx.Tx, request Request) (proposal, error) {
+	workspace, id := request.Workspace, request.Draft
 	draft, err := findDraft(ctx, tx, workspace, id)
 
 	if err != nil {
@@ -130,7 +131,7 @@ func validateDraft(ctx context.Context, tx pgx.Tx, workspace uuid.UUID, id uuid.
 
 	validated := proposal{draft: draft, changes: changes}
 
-	if err := admitDraft(ctx, tx, workspace, draft, changes); err != nil {
+	if err := admitDraft(ctx, tx, request, draft, changes); err != nil {
 		return proposal{}, err
 	}
 
@@ -168,7 +169,7 @@ func validateDraft(ctx context.Context, tx pgx.Tx, workspace uuid.UUID, id uuid.
 func admitDraft(
 	ctx context.Context,
 	source database.Source,
-	workspace uuid.UUID,
+	request Request,
 	draft generated.Draft,
 	changes []record,
 ) error {
@@ -178,6 +179,8 @@ func admitDraft(
 			WHERE c.draft_id = $1 AND NOT c.deleted AND e.archived_at IS NOT NULL
 		)`
 
+	workspace := request.Workspace
+
 	if err := requireChanges(ctx, source, workspace, draft.ID, access.ConfigPublish); err != nil {
 		return err
 	}
@@ -186,7 +189,13 @@ func admitDraft(
 		return nil
 	}
 
-	if draft.State != generated.Open {
+	expected := generated.Open
+
+	if request.Proposal != uuid.Nil {
+		expected = generated.Submitted
+	}
+
+	if draft.State != expected {
 		return closedDraft()
 	}
 
@@ -250,7 +259,7 @@ func (handler *Handler) commitDraft(
 		return generated.Revision{}, err
 	}
 
-	if err := admitDraft(ctx, tx, workspace, draft, validated.changes); err != nil {
+	if err := admitDraft(ctx, tx, request, draft, validated.changes); err != nil {
 		return generated.Revision{}, err
 	}
 
@@ -266,6 +275,8 @@ func (handler *Handler) commitDraft(
 		return generated.Revision{}, err
 	}
 
+	var policies []map[string]any
+
 	if handler.gate != nil {
 		publication, err := validated.describePublication(request)
 
@@ -273,7 +284,9 @@ func (handler *Handler) commitDraft(
 			return generated.Revision{}, err
 		}
 
-		if err := handler.gate.AdmitPublication(ctx, tx, publication); err != nil {
+		policies, err = handler.gate.AdmitPublication(ctx, tx, publication)
+
+		if err != nil {
 			return generated.Revision{}, err
 		}
 	}
@@ -285,7 +298,7 @@ func (handler *Handler) commitDraft(
 		if err := tx.QueryRow(ctx, converge, draft.ID).Scan(&number); err != nil {
 			return generated.Revision{}, fmt.Errorf("read published revision: %w", err)
 		}
-	} else if err := writeRevision(ctx, tx, request, validated, number); err != nil {
+	} else if err := writeRevision(ctx, tx, request, validated, number, policies); err != nil {
 		return generated.Revision{}, err
 	}
 
@@ -358,6 +371,7 @@ func writeRevision(
 	request Request,
 	validated proposal,
 	number int64,
+	policies []map[string]any,
 ) error {
 	const create = `
 		INSERT INTO revisions (id, workspace_id, number, message, draft_id, change_count, author_kind, author_id,
@@ -453,9 +467,15 @@ func writeRevision(
 
 	scope, environment := validated.commonPlace()
 
+	// A nil list would be stored as null instead of an array.
+	if policies == nil {
+		policies = []map[string]any{}
+	}
+
 	return audit.Write(ctx, tx, audit.Record{
 		Workspace:   workspace,
 		Action:      "revision.published",
+		Policies:    policies,
 		Kind:        "revision",
 		Resource:    id,
 		Scope:       scope,

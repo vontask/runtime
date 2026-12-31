@@ -30,6 +30,9 @@ const (
 	variantLimit = 50
 
 	refusalTimeout = 3 * time.Second
+
+	// lossWindow is how long a lost refusal keeps the audit health signal raised.
+	lossWindow = time.Hour
 )
 
 // Journal records attempts that did not succeed. It uses its own transactions because theirs were rolled back.
@@ -39,6 +42,9 @@ type Journal struct {
 	logger *slog.Logger
 
 	lost atomic.Int64
+
+	// lostAt is the Unix time of the latest loss.
+	lostAt atomic.Int64
 }
 
 func NewJournal(pool *pgxpool.Pool, logger *slog.Logger) *Journal {
@@ -66,6 +72,8 @@ func (journal *Journal) Refuse(ctx context.Context, record Record) {
 		return
 	}
 
+	journal.lostAt.Store(time.Now().Unix())
+
 	journal.logger.ErrorContext(
 		limited, "A refused attempt could not be recorded.",
 		"action", record.Action, "code", record.Code, "lost", journal.lost.Add(1), "error", err,
@@ -75,6 +83,10 @@ func (journal *Journal) Refuse(ctx context.Context, record Record) {
 // Lost returns how many refusals this process could not record.
 func (journal *Journal) Lost() int64 {
 	return journal.lost.Load()
+}
+
+func (journal *Journal) losing() bool {
+	return time.Since(time.Unix(journal.lostAt.Load(), 0)) < lossWindow
 }
 
 // Run records the totals of finished windows until the context ends.

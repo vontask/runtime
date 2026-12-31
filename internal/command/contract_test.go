@@ -234,6 +234,10 @@ func sample(reference *openapi3.SchemaRef) any {
 		return 1
 	case schema.Type.Is("boolean"):
 		return false
+	case schema.Format == "byte":
+		return "c2FtcGxl"
+	case schema.Pattern == "^[0-9a-f]{64}$":
+		return strings.Repeat("0", 64)
 	case schema.Format == "uuid":
 		return firstID
 	case schema.Format == "date-time":

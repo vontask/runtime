@@ -22,10 +22,13 @@ import (
 // Handler serves workspaces, environments, and scopes.
 type Handler struct {
 	pool *pgxpool.Pool
+
+	gate access.Gate
 }
 
-func NewHandler(pool *pgxpool.Pool) *Handler {
-	return &Handler{pool: pool}
+// NewHandler takes the gate that moving a scope must pass.
+func NewHandler(pool *pgxpool.Pool, gate access.Gate) *Handler {
+	return &Handler{pool: pool, gate: gate}
 }
 
 const workspaceColumns = "w.id, w.slug, w.name, w.root_scope_id, w.revision, w.created_at"

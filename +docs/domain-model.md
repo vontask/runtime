@@ -27,7 +27,7 @@ Every concept below has a stable UUID. Names and slugs may change without affect
 | Agent | An enrolled execution process on a machine |
 | Deployment | A rollout of one release across a target's instances |
 | Operation | One durable unit of work for one instance |
-| Proposal | A submitted draft awaiting or carrying decisions |
+| Proposal | A submitted draft or administrative change awaiting or carrying decisions |
 | Policy | A versioned rule on approval or live changes, inherited through scopes |
 | Secret | A named, encrypted value held at a scope, optionally for one environment. Its versions are immutable |
 
@@ -56,8 +56,9 @@ Publication also resolves every affected application and environment. It rejects
 but allows one that leaves an existing violation in place so that unrelated work is not blocked. Archived environments
 are not resolved.
 
-Only its author can edit a draft, and only while it is `open`. Anyone may publish it who can publish every change in
-it. Everyone who added, edited, or removed a change is kept as a contributor, even after that change is replaced.
+Only its author can edit a draft, and only while it is `open`. A `submitted` draft belongs to a proposal, as
+`change-governance.md` defines. Anyone may publish it who can publish every change in it. Everyone who added, edited, or
+removed a change is kept as a contributor, even after that change is replaced.
 
 The configuration at revision `N` is, for each entry, its latest version numbered `N` or lower. Reverting publishes a
 new revision with the earlier content. Revisions are never rewritten or removed.
