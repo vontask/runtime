@@ -77,8 +77,6 @@ type datastoreRecord struct {
 	generated.Datastore
 
 	options map[string]string
-
-	port *int
 }
 
 func scanDatastore(row scannable) (datastoreRecord, error) {
