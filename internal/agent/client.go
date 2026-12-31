@@ -146,6 +146,13 @@ func (client *Client) Testify(ctx context.Context, batch protocol.Batch) (protoc
 	return receipt, err
 }
 
+// Present delivers the result of a search for unmanaged files.
+func (client *Client) Present(ctx context.Context, inventory protocol.Inventory) error {
+	_, err := client.exchange(ctx, abidance, protocol.PathInventories, inventory, nil)
+
+	return err
+}
+
 // Download opens the content with the given digest. The caller verifies and closes it.
 func (client *Client) Download(ctx context.Context, digest string) (io.ReadCloser, error) {
 	scope, cancel := context.WithTimeout(ctx, retrieval)

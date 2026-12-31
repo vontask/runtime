@@ -79,7 +79,7 @@ func (handler *Handler) ImportFiles(w http.ResponseWriter, r *http.Request, work
 	}
 
 	err := database.Transact(ctx, handler.pool, func(tx pgx.Tx) (err error) {
-		result, err = handler.adopt(ctx, tx, workspace, body)
+		result, err = handler.Import(ctx, tx, workspace, body)
 
 		return err
 	})
@@ -93,8 +93,9 @@ func (handler *Handler) ImportFiles(w http.ResponseWriter, r *http.Request, work
 	httpapi.Respond(w, r, http.StatusCreated, result)
 }
 
-// adopt decides every file on its own. When none can be imported it fails, which also undoes a new draft.
-func (handler *Handler) adopt(
+// Import decides every file on its own. When none can be imported it fails, which also undoes a new draft. It needs the
+// permissions of the caller, or a context from configuration.Entrust when a policy asks for the import.
+func (handler *Handler) Import(
 	ctx context.Context,
 	tx pgx.Tx,
 	workspace uuid.UUID,
@@ -108,7 +109,7 @@ func (handler *Handler) adopt(
 		title = *body.Title
 	}
 
-	if body.ScopeID != nil {
+	if body.ScopeID != nil && !configuration.Entrusted(ctx) {
 		request := access.Request{
 			Workspace: workspace, Scope: *body.ScopeID, Environment: body.EnvironmentID, Permission: access.ConfigWrite,
 		}
@@ -177,14 +178,16 @@ func (work *intake) stock(
 	files map[uuid.UUID]*stored,
 ) (map[string]configuration.AssetPin, error) {
 	var digests []string
+	var scopes []uuid.UUID
 
 	for _, file := range files {
 		if file.bulky() && file.digest != nil {
 			digests = append(digests, *file.digest)
+			scopes = append(scopes, file.lineage...)
 		}
 	}
 
-	return configuration.FindAssets(ctx, source, work.workspace, digests)
+	return configuration.FindAssets(ctx, source, work.workspace, digests, scopes)
 }
 
 // sort refuses the files that cannot be imported at all, and groups the others by where they belong.
@@ -335,7 +338,7 @@ func (handler *Handler) pack(
 		}
 
 		return nil, fault.Conflict(
-			"asset_missing", "Binary and large files are imported from asset storage. Upload this file as an asset first.",
+			"needs_upload", "Asset storage does not have this file yet. Import it again once it has been uploaded.",
 		), nil
 	}
 

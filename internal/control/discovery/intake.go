@@ -202,7 +202,7 @@ func checkCandidate(candidate protocol.Candidate) (finding, error) {
 	if collected {
 		reason = discovery.Judge(candidate.Path, candidate.Content)
 		found.content = candidate.Content
-	} else if named := discovery.JudgeName(candidate.Path); named == discovery.Credentials {
+	} else if named := discovery.JudgeName(candidate.Path); named == discovery.Credentials && reason != discovery.World {
 		reason = named
 	}
 
@@ -608,9 +608,12 @@ func retire(ctx context.Context, tx pgx.Tx, managed []uuid.UUID, gone []uuid.UUI
 func save(ctx context.Context, tx pgx.Tx, spot place, at time.Time, findings []finding) error {
 	const statement = `
 		INSERT INTO discovery_files AS f (id, workspace_id, instance_id, path, digest, size, modified_at, first_at,
-			latest_at, withheld, version, ciphertext, nonce, wrapped_key, key_nonce, key_id, expires_at)
+			latest_at, withheld, version, ciphertext, nonce, wrapped_key, key_nonce, key_id, expires_at, dismissed)
 		SELECT n.id, $1, $2, n.path, n.digest, n.size, n.modified, $3, $3, n.withheld, n.version, n.ciphertext, n.nonce,
-			n.wrapped, n.binding, n.key, CASE WHEN n.ciphertext IS NOT NULL THEN now() + $4::interval END
+			n.wrapped, n.binding, n.key, CASE WHEN n.ciphertext IS NOT NULL THEN now() + $4::interval END, n.path IN (
+				SELECT o.path FROM instances i JOIN discovery_files o ON o.instance_id = i.id
+				WHERE i.application_id = $18 AND i.environment_id = $19 AND o.dismissed
+			)
 		FROM unnest($5::uuid[], $6::text[], $7::text[], $8::bigint[], $9::timestamptz[], $10::text[], $11::integer[],
 			$12::bytea[], $13::bytea[], $14::bytea[], $15::bytea[], $16::text[])
 			AS n (id, path, digest, size, modified, withheld, version, ciphertext, nonce, wrapped, binding, key)
@@ -663,7 +666,7 @@ func save(ctx context.Context, tx pgx.Tx, spot place, at time.Time, findings []f
 
 	_, err := tx.Exec(
 		ctx, statement, spot.workspace, spot.instance, at, retention, ids, names, digests, sizes, times, withheld,
-		versions, ciphertexts, nonces, wrapped, bindings, keys, kept,
+		versions, ciphertexts, nonces, wrapped, bindings, keys, kept, spot.application, spot.environment,
 	)
 
 	if err != nil {

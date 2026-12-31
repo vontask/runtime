@@ -458,8 +458,10 @@ func admitChange(ctx context.Context, tx pgx.Tx, workspace uuid.UUID, change rec
 		Environment: change.environment,
 	}
 
-	if err := access.Require(ctx, tx, request); err != nil {
-		return err
+	if !Entrusted(ctx) {
+		if err := access.Require(ctx, tx, request); err != nil {
+			return err
+		}
 	}
 
 	if err := protectMandatory(ctx, tx, workspace, change); err != nil {

@@ -117,6 +117,7 @@ func (handler *Handler) Run(ctx context.Context) {
 }
 
 // Clean deletes expired content, files that were gone or managed for a month, and everything about removed instances.
+// A dismissed file stays, because the dismissal also applies to instances that the target gets later.
 func (handler *Handler) Clean(ctx context.Context) error {
 	const expire = `
 		UPDATE discovery_files SET ciphertext = NULL, nonce = NULL, wrapped_key = NULL, key_nonce = NULL, key_id = NULL,
@@ -127,13 +128,14 @@ func (handler *Handler) Clean(ctx context.Context) error {
 
 	const forget = `
 		DELETE FROM discovery_files WHERE id IN (
-			SELECT id FROM discovery_files WHERE (managed OR gone) AND latest_at < now() - interval '30 days'
+			SELECT id FROM discovery_files WHERE (managed OR gone) AND NOT dismissed AND latest_at < now() - interval '30 days'
 			ORDER BY id LIMIT $1 FOR UPDATE SKIP LOCKED
 		)`
 
 	const remove = `
 		DELETE FROM discovery_files WHERE id IN (
-			SELECT f.id FROM discovery_files f JOIN instances i ON i.id = f.instance_id WHERE i.removed_at IS NOT NULL
+			SELECT f.id FROM discovery_files f JOIN instances i ON i.id = f.instance_id
+			WHERE i.removed_at IS NOT NULL AND NOT f.dismissed
 			ORDER BY f.id LIMIT $1 FOR UPDATE OF f SKIP LOCKED
 		)`
 

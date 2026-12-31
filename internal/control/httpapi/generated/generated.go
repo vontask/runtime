@@ -1810,6 +1810,7 @@ const (
 	WithheldOff         WithheldReason = "off"
 	WithheldSession     WithheldReason = "session"
 	WithheldTooLarge    WithheldReason = "too_large"
+	WithheldWorld       WithheldReason = "world"
 )
 
 // Valid indicates whether the value is a known member of the WithheldReason enum.
@@ -1828,6 +1829,8 @@ func (e WithheldReason) Valid() bool {
 	case WithheldSession:
 		return true
 	case WithheldTooLarge:
+		return true
+	case WithheldWorld:
 		return true
 	default:
 		return false
@@ -3038,7 +3041,7 @@ type DiscoveredFile struct {
 	// State `candidate` awaits a decision. `imported` is in a draft, or in a published revision that no active release holds yet. `managed` means the active release owns the path. `gone` means a complete search no longer found it.
 	State DiscoveredState `json:"state"`
 
-	// Withheld Why the content was not collected. `off` means that no policy asks for content.
+	// Withheld Why the content was not collected. `off` means that no policy asks for content. `world` marks a folder that holds a game world, which is listed as one entry.
 	Withheld *WithheldReason `json:"withheld,omitempty"`
 }
 
@@ -6081,7 +6084,7 @@ type WebhookUpdate struct {
 	Types   *[]WebhookEventType `json:"types,omitempty"`
 }
 
-// WithheldReason Why the content was not collected. `off` means that no policy asks for content.
+// WithheldReason Why the content was not collected. `off` means that no policy asks for content. `world` marks a folder that holds a game world, which is listed as one entry.
 type WithheldReason string
 
 // Workload defines model for Workload.

@@ -1811,6 +1811,7 @@ const (
 	WithheldOff         WithheldReason = "off"
 	WithheldSession     WithheldReason = "session"
 	WithheldTooLarge    WithheldReason = "too_large"
+	WithheldWorld       WithheldReason = "world"
 )
 
 // Valid indicates whether the value is a known member of the WithheldReason enum.
@@ -1829,6 +1830,8 @@ func (e WithheldReason) Valid() bool {
 	case WithheldSession:
 		return true
 	case WithheldTooLarge:
+		return true
+	case WithheldWorld:
 		return true
 	default:
 		return false
@@ -3039,7 +3042,7 @@ type DiscoveredFile struct {
 	// State `candidate` awaits a decision. `imported` is in a draft, or in a published revision that no active release holds yet. `managed` means the active release owns the path. `gone` means a complete search no longer found it.
 	State DiscoveredState `json:"state"`
 
-	// Withheld Why the content was not collected. `off` means that no policy asks for content.
+	// Withheld Why the content was not collected. `off` means that no policy asks for content. `world` marks a folder that holds a game world, which is listed as one entry.
 	Withheld *WithheldReason `json:"withheld,omitempty"`
 }
 
@@ -6082,7 +6085,7 @@ type WebhookUpdate struct {
 	Types   *[]WebhookEventType `json:"types,omitempty"`
 }
 
-// WithheldReason Why the content was not collected. `off` means that no policy asks for content.
+// WithheldReason Why the content was not collected. `off` means that no policy asks for content. `world` marks a folder that holds a game world, which is listed as one entry.
 type WithheldReason string
 
 // Workload defines model for Workload.
@@ -8519,7 +8522,7 @@ type ClientInterface interface {
 
 	// DismissFilesWithBody Dismiss discovered files, or bring them back.
 	//
-	// Decides each file on its own. A dismissed file stays dismissed when later searches find it again.
+	// Decides each file on its own. The decision covers the path on every instance of the same application and environment, including instances that are added later, and stays when a search finds the file again.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -8528,7 +8531,7 @@ type ClientInterface interface {
 
 	// DismissFiles Dismiss discovered files, or bring them back.
 	//
-	// Decides each file on its own. A dismissed file stays dismissed when later searches find it again.
+	// Decides each file on its own. The decision covers the path on every instance of the same application and environment, including instances that are added later, and stays when a search finds the file again.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -8551,7 +8554,7 @@ type ClientInterface interface {
 
 	// ImportFilesWithBody Put discovered files into a draft.
 	//
-	// Adds the files to an open draft of the caller, or to a new one, at their application or at a scope above it. Each file is decided on its own. Runtime imports the text it collected. A binary or large file becomes a reference to an asset with the same digest, and is refused with `asset_missing` until somebody uploads one. A file that looks like credentials, a database, a log, or session data is never imported. When several of the files have the same path in one destination, their content must agree, or all of them are refused with `content_differs`. When every file is refused, the request fails with `nothing_imported`, `details.items` holds the results, and no draft is created.
+	// Adds the files to an open draft of the caller, or to a new one, at their application or at a scope above it. Each file is decided on its own. Runtime imports the text it collected. A binary or large file becomes a reference to an asset with the same digest. Until asset storage has one, its result is `needs_upload`. A file that looks like credentials, a database, a log, or session data is never imported. When several of the files have the same path in one destination, their content must agree, or all of them are refused with `content_differs`. When every file is refused, the request fails with `nothing_imported`, `details.items` holds the results, and no draft is created.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -8560,7 +8563,7 @@ type ClientInterface interface {
 
 	// ImportFiles Put discovered files into a draft.
 	//
-	// Adds the files to an open draft of the caller, or to a new one, at their application or at a scope above it. Each file is decided on its own. Runtime imports the text it collected. A binary or large file becomes a reference to an asset with the same digest, and is refused with `asset_missing` until somebody uploads one. A file that looks like credentials, a database, a log, or session data is never imported. When several of the files have the same path in one destination, their content must agree, or all of them are refused with `content_differs`. When every file is refused, the request fails with `nothing_imported`, `details.items` holds the results, and no draft is created.
+	// Adds the files to an open draft of the caller, or to a new one, at their application or at a scope above it. Each file is decided on its own. Runtime imports the text it collected. A binary or large file becomes a reference to an asset with the same digest. Until asset storage has one, its result is `needs_upload`. A file that looks like credentials, a database, a log, or session data is never imported. When several of the files have the same path in one destination, their content must agree, or all of them are refused with `content_differs`. When every file is refused, the request fails with `nothing_imported`, `details.items` holds the results, and no draft is created.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -12478,7 +12481,7 @@ func (c *Client) ResumeDeployment(ctx context.Context, workspaceID WorkspaceID, 
 
 // DismissFilesWithBody Dismiss discovered files, or bring them back.
 //
-// Decides each file on its own. A dismissed file stays dismissed when later searches find it again.
+// Decides each file on its own. The decision covers the path on every instance of the same application and environment, including instances that are added later, and stays when a search finds the file again.
 //
 // Takes any type of body and a specified content type.
 //
@@ -12497,7 +12500,7 @@ func (c *Client) DismissFilesWithBody(ctx context.Context, workspaceID Workspace
 
 // DismissFiles Dismiss discovered files, or bring them back.
 //
-// Decides each file on its own. A dismissed file stays dismissed when later searches find it again.
+// Decides each file on its own. The decision covers the path on every instance of the same application and environment, including instances that are added later, and stays when a search finds the file again.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -12550,7 +12553,7 @@ func (c *Client) GetDiscoveredContent(ctx context.Context, workspaceID Workspace
 
 // ImportFilesWithBody Put discovered files into a draft.
 //
-// Adds the files to an open draft of the caller, or to a new one, at their application or at a scope above it. Each file is decided on its own. Runtime imports the text it collected. A binary or large file becomes a reference to an asset with the same digest, and is refused with `asset_missing` until somebody uploads one. A file that looks like credentials, a database, a log, or session data is never imported. When several of the files have the same path in one destination, their content must agree, or all of them are refused with `content_differs`. When every file is refused, the request fails with `nothing_imported`, `details.items` holds the results, and no draft is created.
+// Adds the files to an open draft of the caller, or to a new one, at their application or at a scope above it. Each file is decided on its own. Runtime imports the text it collected. A binary or large file becomes a reference to an asset with the same digest. Until asset storage has one, its result is `needs_upload`. A file that looks like credentials, a database, a log, or session data is never imported. When several of the files have the same path in one destination, their content must agree, or all of them are refused with `content_differs`. When every file is refused, the request fails with `nothing_imported`, `details.items` holds the results, and no draft is created.
 //
 // Takes any type of body and a specified content type.
 //
@@ -12569,7 +12572,7 @@ func (c *Client) ImportFilesWithBody(ctx context.Context, workspaceID WorkspaceI
 
 // ImportFiles Put discovered files into a draft.
 //
-// Adds the files to an open draft of the caller, or to a new one, at their application or at a scope above it. Each file is decided on its own. Runtime imports the text it collected. A binary or large file becomes a reference to an asset with the same digest, and is refused with `asset_missing` until somebody uploads one. A file that looks like credentials, a database, a log, or session data is never imported. When several of the files have the same path in one destination, their content must agree, or all of them are refused with `content_differs`. When every file is refused, the request fails with `nothing_imported`, `details.items` holds the results, and no draft is created.
+// Adds the files to an open draft of the caller, or to a new one, at their application or at a scope above it. Each file is decided on its own. Runtime imports the text it collected. A binary or large file becomes a reference to an asset with the same digest. Until asset storage has one, its result is `needs_upload`. A file that looks like credentials, a database, a log, or session data is never imported. When several of the files have the same path in one destination, their content must agree, or all of them are refused with `content_differs`. When every file is refused, the request fails with `nothing_imported`, `details.items` holds the results, and no draft is created.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -33129,7 +33132,7 @@ type ClientWithResponsesInterface interface {
 
 	// DismissFilesWithBodyWithResponse Dismiss discovered files, or bring them back.
 	//
-	// Decides each file on its own. A dismissed file stays dismissed when later searches find it again.
+	// Decides each file on its own. The decision covers the path on every instance of the same application and environment, including instances that are added later, and stays when a search finds the file again.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -33138,7 +33141,7 @@ type ClientWithResponsesInterface interface {
 
 	// DismissFilesWithResponse Dismiss discovered files, or bring them back.
 	//
-	// Decides each file on its own. A dismissed file stays dismissed when later searches find it again.
+	// Decides each file on its own. The decision covers the path on every instance of the same application and environment, including instances that are added later, and stays when a search finds the file again.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -33165,7 +33168,7 @@ type ClientWithResponsesInterface interface {
 
 	// ImportFilesWithBodyWithResponse Put discovered files into a draft.
 	//
-	// Adds the files to an open draft of the caller, or to a new one, at their application or at a scope above it. Each file is decided on its own. Runtime imports the text it collected. A binary or large file becomes a reference to an asset with the same digest, and is refused with `asset_missing` until somebody uploads one. A file that looks like credentials, a database, a log, or session data is never imported. When several of the files have the same path in one destination, their content must agree, or all of them are refused with `content_differs`. When every file is refused, the request fails with `nothing_imported`, `details.items` holds the results, and no draft is created.
+	// Adds the files to an open draft of the caller, or to a new one, at their application or at a scope above it. Each file is decided on its own. Runtime imports the text it collected. A binary or large file becomes a reference to an asset with the same digest. Until asset storage has one, its result is `needs_upload`. A file that looks like credentials, a database, a log, or session data is never imported. When several of the files have the same path in one destination, their content must agree, or all of them are refused with `content_differs`. When every file is refused, the request fails with `nothing_imported`, `details.items` holds the results, and no draft is created.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -33174,7 +33177,7 @@ type ClientWithResponsesInterface interface {
 
 	// ImportFilesWithResponse Put discovered files into a draft.
 	//
-	// Adds the files to an open draft of the caller, or to a new one, at their application or at a scope above it. Each file is decided on its own. Runtime imports the text it collected. A binary or large file becomes a reference to an asset with the same digest, and is refused with `asset_missing` until somebody uploads one. A file that looks like credentials, a database, a log, or session data is never imported. When several of the files have the same path in one destination, their content must agree, or all of them are refused with `content_differs`. When every file is refused, the request fails with `nothing_imported`, `details.items` holds the results, and no draft is created.
+	// Adds the files to an open draft of the caller, or to a new one, at their application or at a scope above it. Each file is decided on its own. Runtime imports the text it collected. A binary or large file becomes a reference to an asset with the same digest. Until asset storage has one, its result is `needs_upload`. A file that looks like credentials, a database, a log, or session data is never imported. When several of the files have the same path in one destination, their content must agree, or all of them are refused with `content_differs`. When every file is refused, the request fails with `nothing_imported`, `details.items` holds the results, and no draft is created.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -49508,7 +49511,7 @@ func (c *ClientWithResponses) ResumeDeploymentWithResponse(ctx context.Context, 
 
 // DismissFilesWithBodyWithResponse Dismiss discovered files, or bring them back.
 //
-// Decides each file on its own. A dismissed file stays dismissed when later searches find it again.
+// Decides each file on its own. The decision covers the path on every instance of the same application and environment, including instances that are added later, and stays when a search finds the file again.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -49523,7 +49526,7 @@ func (c *ClientWithResponses) DismissFilesWithBodyWithResponse(ctx context.Conte
 
 // DismissFilesWithResponse Dismiss discovered files, or bring them back.
 //
-// Decides each file on its own. A dismissed file stays dismissed when later searches find it again.
+// Decides each file on its own. The decision covers the path on every instance of the same application and environment, including instances that are added later, and stays when a search finds the file again.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -49568,7 +49571,7 @@ func (c *ClientWithResponses) GetDiscoveredContentWithResponse(ctx context.Conte
 
 // ImportFilesWithBodyWithResponse Put discovered files into a draft.
 //
-// Adds the files to an open draft of the caller, or to a new one, at their application or at a scope above it. Each file is decided on its own. Runtime imports the text it collected. A binary or large file becomes a reference to an asset with the same digest, and is refused with `asset_missing` until somebody uploads one. A file that looks like credentials, a database, a log, or session data is never imported. When several of the files have the same path in one destination, their content must agree, or all of them are refused with `content_differs`. When every file is refused, the request fails with `nothing_imported`, `details.items` holds the results, and no draft is created.
+// Adds the files to an open draft of the caller, or to a new one, at their application or at a scope above it. Each file is decided on its own. Runtime imports the text it collected. A binary or large file becomes a reference to an asset with the same digest. Until asset storage has one, its result is `needs_upload`. A file that looks like credentials, a database, a log, or session data is never imported. When several of the files have the same path in one destination, their content must agree, or all of them are refused with `content_differs`. When every file is refused, the request fails with `nothing_imported`, `details.items` holds the results, and no draft is created.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -49583,7 +49586,7 @@ func (c *ClientWithResponses) ImportFilesWithBodyWithResponse(ctx context.Contex
 
 // ImportFilesWithResponse Put discovered files into a draft.
 //
-// Adds the files to an open draft of the caller, or to a new one, at their application or at a scope above it. Each file is decided on its own. Runtime imports the text it collected. A binary or large file becomes a reference to an asset with the same digest, and is refused with `asset_missing` until somebody uploads one. A file that looks like credentials, a database, a log, or session data is never imported. When several of the files have the same path in one destination, their content must agree, or all of them are refused with `content_differs`. When every file is refused, the request fails with `nothing_imported`, `details.items` holds the results, and no draft is created.
+// Adds the files to an open draft of the caller, or to a new one, at their application or at a scope above it. Each file is decided on its own. Runtime imports the text it collected. A binary or large file becomes a reference to an asset with the same digest. Until asset storage has one, its result is `needs_upload`. A file that looks like credentials, a database, a log, or session data is never imported. When several of the files have the same path in one destination, their content must agree, or all of them are refused with `content_differs`. When every file is refused, the request fails with `nothing_imported`, `details.items` holds the results, and no draft is created.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //

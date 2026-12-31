@@ -35,14 +35,20 @@ const (
 
 	Session Reason = "session"
 
+	// World marks a folder that holds a game world. It is one entry, and nothing in it is examined.
+	World Reason = "world"
+
 	// Off means that no policy asks for content.
 	Off Reason = "off"
 )
 
 // Reasons lists every reason.
 func Reasons() []Reason {
-	return []Reason{Binary, TooLarge, Credentials, Log, Database, Session, Off}
+	return []Reason{Binary, TooLarge, Credentials, Log, Database, Session, World, Off}
 }
+
+// WorldFile is the name of the file that makes a folder a game world.
+const WorldFile = "level.dat"
 
 // Limits name what kept a search from being complete.
 const (

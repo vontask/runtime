@@ -14,7 +14,7 @@ import (
 var (
 	findable = []string{
 		"workspace", "scope", "application", "environment", "instance", "agent", "secret", "draft", "revision",
-		"release", "deployment", "operation", "proposal", "asset",
+		"release", "deployment", "operation", "proposal", "asset", "discovered_file", "inventory",
 	}
 	inspectable = []string{
 		"workspace", "scope", "application", "instance", "agent", "draft", "revision", "release", "deployment",
@@ -26,7 +26,7 @@ type findInput struct {
 	Kind      string `json:"kind" jsonschema:"what to list"`
 	Workspace string `json:"workspace,omitempty" jsonschema:"workspace slug or ID"`
 	Query     string `json:"query,omitempty" jsonschema:"keep items whose name, slug, path, title, or reason has this"`
-	State     string `json:"state,omitempty" jsonschema:"only this state, for drafts, deployments, operations, proposals"`
+	State     string `json:"state,omitempty" jsonschema:"only this state, for drafts, deployments, operations, proposals, discovered files"`
 	Limit     int    `json:"limit,omitempty" jsonschema:"page size, default 25, at most 100"`
 	Cursor    string `json:"cursor,omitempty" jsonschema:"nextCursor of the previous page"`
 
@@ -43,7 +43,8 @@ type inspectInput struct {
 func (link *bridge) catalogue() {
 	register(link, "find",
 		"List workspaces, scopes, applications, environments, instances, agents, secret names, drafts, revisions, "+
-			"releases, deployments, operations, or proposals. Results are paged.",
+			"releases, deployments, operations, proposals, or assets. A discovered_file is a file on a machine that no "+
+			"release owns, and an inventory is the latest search of an instance for them. Results are paged.",
 		reads, choices[findInput](map[string][]string{"kind": findable}), bounded(link, link.find))
 
 	register(link, "inspect",
@@ -67,7 +68,9 @@ func (link *bridge) find(ctx context.Context, input findInput) (listing, error) 
 				return false
 			}
 
-			for _, field := range []string{"name", "slug", "path", "title", "reason", "message"} {
+			for _, field := range []string{
+				"name", "slug", "path", "title", "reason", "message", "instanceName",
+			} {
 				if text, _ := item[field].(string); strings.Contains(strings.ToLower(text), query) {
 					return true
 				}
@@ -180,6 +183,24 @@ func (link *bridge) source(ctx context.Context, input findInput) (pager, func(ma
 			}
 
 			return api.ListOperations(ctx, space, params)
+		case "discovered_file":
+			params := &client.ListDiscoveredFilesParams{
+				Limit: limit, Cursor: cursor, ScopeID: scope, EnvironmentID: stage,
+			}
+
+			if input.Query != "" {
+				params.Path = &input.Query
+			}
+
+			if input.State != "" {
+				params.State = &[]client.DiscoveredState{client.DiscoveredState(input.State)}
+			}
+
+			return api.ListDiscoveredFiles(ctx, space, params)
+		case "inventory":
+			return api.ListInventories(ctx, space, &client.ListInventoriesParams{
+				Limit: limit, Cursor: cursor, ScopeID: scope, EnvironmentID: stage,
+			})
 		default:
 			params := &client.ListProposalsParams{Limit: limit, Cursor: cursor}
 

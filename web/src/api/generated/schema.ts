@@ -4499,7 +4499,7 @@ export interface paths {
         put?: never;
         /**
          * Put discovered files into a draft.
-         * @description Adds the files to an open draft of the caller, or to a new one, at their application or at a scope above it. Each file is decided on its own. Runtime imports the text it collected. A binary or large file becomes a reference to an asset with the same digest, and is refused with `asset_missing` until somebody uploads one. A file that looks like credentials, a database, a log, or session data is never imported. When several of the files have the same path in one destination, their content must agree, or all of them are refused with `content_differs`. When every file is refused, the request fails with `nothing_imported`, `details.items` holds the results, and no draft is created.
+         * @description Adds the files to an open draft of the caller, or to a new one, at their application or at a scope above it. Each file is decided on its own. Runtime imports the text it collected. A binary or large file becomes a reference to an asset with the same digest. Until asset storage has one, its result is `needs_upload`. A file that looks like credentials, a database, a log, or session data is never imported. When several of the files have the same path in one destination, their content must agree, or all of them are refused with `content_differs`. When every file is refused, the request fails with `nothing_imported`, `details.items` holds the results, and no draft is created.
          */
         post: operations["importFiles"];
         delete?: never;
@@ -4521,7 +4521,7 @@ export interface paths {
         put?: never;
         /**
          * Dismiss discovered files, or bring them back.
-         * @description Decides each file on its own. A dismissed file stays dismissed when later searches find it again.
+         * @description Decides each file on its own. The decision covers the path on every instance of the same application and environment, including instances that are added later, and stays when a search finds the file again.
          */
         post: operations["dismissFiles"];
         delete?: never;
@@ -7168,10 +7168,10 @@ export interface components {
          */
         DiscoveredState: "candidate" | "imported" | "dismissed" | "managed" | "gone";
         /**
-         * @description Why the content was not collected. `off` means that no policy asks for content.
+         * @description Why the content was not collected. `off` means that no policy asks for content. `world` marks a folder that holds a game world, which is listed as one entry.
          * @enum {string}
          */
-        WithheldReason: "binary" | "too_large" | "credentials" | "log" | "database" | "session" | "off";
+        WithheldReason: "binary" | "too_large" | "credentials" | "log" | "database" | "session" | "world" | "off";
         DiscoveredFile: {
             /** Format: uuid */
             id: string;

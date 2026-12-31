@@ -202,7 +202,9 @@ func scanInventory(row pgx.CollectableRow) (generated.DiscoveryInventory, error)
 	inventory.Folders = make([]generated.DiscoveryFolder, len(folders))
 
 	for index, folder := range folders {
-		inventory.Folders[index] = generated.DiscoveryFolder(folder)
+		inventory.Folders[index] = generated.DiscoveryFolder{
+			Path: folder.Path, Files: folder.Files, Bytes: folder.Bytes,
+		}
 	}
 
 	return inventory, nil
@@ -337,8 +339,8 @@ type stored struct {
 	edits bool
 }
 
-// findFiles reads the files whose instance the caller can read. Others are absent, as if they did not exist. Locking is
-// a clause for f, or empty.
+// findFiles reads the files whose instance the caller can read. Others are absent, as if they did not exist. The server
+// itself reads all of them when it acts for a policy. Locking is a clause for f, or empty.
 func findFiles(
 	ctx context.Context,
 	tx pgx.Tx,
@@ -350,12 +352,12 @@ func findFiles(
 		SELECT f.id, i.id, i.application_id, i.environment_id, f.path, f.digest, f.state, f.withheld, f.version,
 			f.ciphertext, f.nonce, f.wrapped_key, f.key_nonce, f.key_id, f.expires_at,
 			coalesce(f.expires_at > now(), false), s.lineage,
-			` + access.InstanceClause("i.id", "i.application_id", "i.environment_id", 5) + `
-				AND ` + access.Clause("i.application_id", "i.environment_id", 7) + `,
-			` + access.Clause("i.application_id", "i.environment_id", 9) + `
+			$11 OR (` + access.InstanceClause("i.id", "i.application_id", "i.environment_id", 5) + `
+				AND ` + access.Clause("i.application_id", "i.environment_id", 7) + `),
+			$11 OR ` + access.Clause("i.application_id", "i.environment_id", 9) + `
 		FROM discovery_files f JOIN instances i ON i.id = f.instance_id JOIN scopes s ON s.id = i.application_id
 		WHERE f.workspace_id = $1 AND f.id = ANY ($2) AND i.removed_at IS NULL
-			AND ` + access.InstanceClause("i.id", "i.application_id", "i.environment_id", 3) + `
+			AND ($11 OR ` + access.InstanceClause("i.id", "i.application_id", "i.environment_id", 3) + `)
 		ORDER BY f.id ` + locking
 
 	caller := access.Current(ctx).ID
@@ -363,7 +365,7 @@ func findFiles(
 	rows, err := tx.Query(
 		ctx, statement, workspace, ids, caller, access.Roles(access.InstanceRead), caller,
 		access.Roles(access.FileRead), caller, access.Roles(access.ConfigRead), caller,
-		access.Roles(access.ConfigWrite),
+		access.Roles(access.ConfigWrite), configuration.Entrusted(ctx),
 	)
 
 	if err != nil {

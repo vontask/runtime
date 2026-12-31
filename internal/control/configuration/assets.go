@@ -105,7 +105,7 @@ func checkAssets(ctx context.Context, source database.Source, workspace uuid.UUI
 		JOIN assets a ON a.workspace_id = $1 AND a.id = wanted.asset
 		JOIN asset_versions v ON v.asset_id = a.id AND v.version = wanted.version
 			AND (v.object_id IS NOT NULL OR v.verification = 'declared')
-		WHERE ` + ReadableAsset(4)
+		WHERE $6 OR ` + ReadableAsset(4)
 
 	assets, versions := listAssets(changes)
 
@@ -117,7 +117,9 @@ func checkAssets(ctx context.Context, source database.Source, workspace uuid.UUI
 
 	subject, roles := access.Current(ctx).ID, access.Roles(access.ConfigRead)
 
-	if err := source.QueryRow(ctx, statement, workspace, assets, versions, subject, roles).Scan(&usable); err != nil {
+	row := source.QueryRow(ctx, statement, workspace, assets, versions, subject, roles, Entrusted(ctx))
+
+	if err := row.Scan(&usable); err != nil {
 		return fmt.Errorf("read referenced assets: %w", err)
 	}
 

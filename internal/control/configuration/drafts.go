@@ -133,8 +133,10 @@ func startDraft(ctx context.Context, tx pgx.Tx, workspace uuid.UUID, title strin
 		SELECT $2, id, $3, revision, $4, $5, $6 FROM workspaces WHERE id = $1
 		RETURNING ` + draftColumns
 
-	if err := access.Anywhere(ctx, tx, workspace, access.ConfigWrite); err != nil {
-		return generated.Draft{}, err
+	if !Entrusted(ctx) {
+		if err := access.Anywhere(ctx, tx, workspace, access.ConfigWrite); err != nil {
+			return generated.Draft{}, err
+		}
 	}
 
 	id, err := uuid.NewV7()
@@ -231,16 +233,21 @@ func findDraft(
 	id uuid.UUID,
 ) (generated.Draft, error) {
 	statement := `
-		SELECT ` + draftColumns + ` FROM drafts d WHERE d.workspace_id = $1 AND d.id = $2 AND ` + ReadableDraft(3)
+		SELECT ` + draftColumns + ` FROM drafts d WHERE d.workspace_id = $1 AND d.id = $2
+			AND (($5 AND d.author_kind = 'system') OR (` + ReadableDraft(3) + `))`
 
-	if err := access.Anywhere(ctx, source, workspace, access.ConfigRead); err != nil {
-		return generated.Draft{}, err
+	entrusted := Entrusted(ctx)
+
+	if !entrusted {
+		if err := access.Anywhere(ctx, source, workspace, access.ConfigRead); err != nil {
+			return generated.Draft{}, err
+		}
 	}
 
 	subject := access.Current(ctx).ID
 	roles := access.Roles(access.ConfigRead)
 
-	rows, err := source.Query(ctx, statement, workspace, id, subject, roles)
+	rows, err := source.Query(ctx, statement, workspace, id, subject, roles, entrusted)
 
 	if err != nil {
 		return generated.Draft{}, fmt.Errorf("read draft: %w", err)
@@ -330,6 +337,10 @@ func editDraft(
 }
 
 func ownsDraft(ctx context.Context, draft generated.Draft) bool {
+	if Entrusted(ctx) {
+		return string(draft.Author.Kind) == access.KindSystem
+	}
+
 	return draft.Author.ID != nil && *draft.Author.ID == access.Current(ctx).ID
 }
 

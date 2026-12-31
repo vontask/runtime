@@ -46,6 +46,19 @@ type Destination struct {
 	Environment uuid.UUID
 }
 
+type trustKey struct{}
+
+// Entrust lets the server change drafts of its own because a policy asks for it, without anybody's permissions. It also
+// makes the server the author, so no person's request can be widened by it. Mandatory entries stay protected.
+func Entrust(ctx context.Context) context.Context {
+	return context.WithValue(access.Attach(ctx, access.System), trustKey{}, true)
+}
+
+// Entrusted reports whether the server acts for a policy.
+func Entrusted(ctx context.Context) bool {
+	return ctx.Value(trustKey{}) != nil && access.Current(ctx).Kind == access.KindSystem
+}
+
 // OpenDraft locks a draft that the caller may edit, or starts one with the title when there is no ID.
 func OpenDraft(
 	ctx context.Context,
@@ -82,7 +95,8 @@ func OpenDraft(
 }
 
 // Contribute adds a file to a draft with every check that applies to a change made by hand. It never replaces another
-// change of the draft, or an entry that is already published in the same place. A transaction that contributes several files must do so in the order of their digests.
+// change of the draft, or an entry that is already published in the same place. A transaction
+// that contributes several files must do so in the order of their digests.
 func Contribute(
 	ctx context.Context,
 	tx pgx.Tx,
@@ -170,8 +184,7 @@ func CountReached(
 	const statement = `
 		SELECT (
 			SELECT count(*) FROM scopes a
-			WHERE a.workspace_id = $1 AND a.kind = 'application' AND a.archived_at IS NULL
-				AND a.lineage @> ARRAY[n.scope]
+			WHERE a.workspace_id = $1 AND a.kind = 'application' AND a.lineage @> ARRAY[n.scope]
 				AND NOT EXISTS (
 					SELECT 1 FROM unnest($5::integer[], $6::uuid[]) AS origin (position, application)
 					WHERE origin.position = n.position AND origin.application = a.id
@@ -220,18 +233,20 @@ func CountReached(
 	return counts, nil
 }
 
-// FindAssets returns the newest confirmed version that the caller can refer to for each digest that has one.
+// FindAssets returns the newest confirmed version that the caller can refer to for each digest that has one. The server
+// itself finds only assets of the listed scopes.
 func FindAssets(
 	ctx context.Context,
 	source database.Source,
 	workspace uuid.UUID,
 	digests []string,
+	scopes []uuid.UUID,
 ) (map[string]AssetPin, error) {
 	statement := `
 		SELECT DISTINCT ON (v.digest) v.digest, v.asset_id, v.version
 		FROM asset_versions v JOIN assets a ON a.id = v.asset_id
 		WHERE v.workspace_id = $1 AND v.digest = ANY ($2) AND v.object_id IS NOT NULL AND v.verification = 'confirmed'
-			AND a.archived_at IS NULL AND ` + ReadableAsset(3) + `
+			AND a.archived_at IS NULL AND (` + ReadableAsset(3) + ` OR ($5 AND a.scope_id = ANY ($6)))
 		ORDER BY v.digest, v.created_at DESC, v.asset_id, v.version DESC`
 
 	found := map[string]AssetPin{}
@@ -241,7 +256,8 @@ func FindAssets(
 	}
 
 	rows, err := source.Query(
-		ctx, statement, workspace, digests, access.Current(ctx).ID, access.Roles(access.ConfigRead),
+		ctx, statement, workspace, digests, access.Current(ctx).ID, access.Roles(access.ConfigRead), Entrusted(ctx),
+		scopes,
 	)
 
 	if err != nil {

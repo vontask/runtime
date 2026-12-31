@@ -204,7 +204,16 @@ func dismiss(
 	workspace uuid.UUID,
 	body generated.FileDismissal,
 ) ([]generated.FileOutcome, error) {
-	const statement = "UPDATE discovery_files SET dismissed = $2 WHERE id = ANY ($1)"
+	// The decision is about the target, so it covers the path on every instance, including those removed since. The order
+	// prevents deadlocks with an inventory that arrives meanwhile.
+	const statement = `
+		WITH decided AS (
+			SELECT o.id FROM discovery_files f JOIN instances i ON i.id = f.instance_id
+			JOIN instances n ON n.application_id = i.application_id AND n.environment_id = i.environment_id
+			JOIN discovery_files o ON o.instance_id = n.id AND o.path = f.path
+			WHERE f.id = ANY ($1) ORDER BY o.id FOR UPDATE OF o
+		)
+		UPDATE discovery_files SET dismissed = $2 WHERE id IN (SELECT id FROM decided) AND dismissed <> $2`
 
 	if err := access.Anywhere(ctx, tx, workspace, access.ConfigWrite); err != nil {
 		return nil, err
