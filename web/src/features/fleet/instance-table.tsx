@@ -9,6 +9,7 @@ import {useWorkspace} from "@/app/workspace";
 import {ReleaseName} from "@/features/releases/release-name";
 import {Button} from "@/ui/button";
 import {Dialog, Form} from "@/ui/dialog";
+import {Checkbox} from "@/ui/field";
 import {Cell, Ledger} from "@/ui/ledger";
 import {Item, Menu} from "@/ui/menu";
 import {Moment} from "@/ui/moment";
@@ -18,6 +19,7 @@ import {Status} from "@/ui/status";
 import {useToast} from "@/ui/toast";
 
 import {assessInstance} from "./condition";
+import {BatchBar} from "./instance-batch";
 import {ScopeLink} from "./scope-link";
 
 type Instance = Schema<"Instance">;
@@ -36,8 +38,9 @@ interface TableProps {
 }
 
 export function InstanceTable({query, hidden = [], empty}: TableProps): ReactElement {
-    const {id, findEnvironment, holds} = useWorkspace();
+    const {id, can, findEnvironment, holds} = useWorkspace();
     const {data, error, refetch} = query;
+    const [marked, setMarkedIds] = useState<ReadonlySet<string>>(new Set());
     const agents = useQuery({...agentsQuery(id), enabled: holds("agent.read")});
     const names = new Map((agents.data ?? []).map(agent => [agent.id, agent.name]));
 
@@ -59,7 +62,26 @@ export function InstanceTable({query, hidden = [], empty}: TableProps): ReactEle
         return <p className="py-3 text-ink-mute">{empty}</p>;
     }
 
-    return (
+    const choices: readonly Instance[] = data.filter(({applicationId, environmentId, desired, observed}) =>
+        observed.state !== "managed"
+        && !desired.removed
+        && can("instance.control", {scopeId: applicationId, environmentId}));
+
+    const selectable: boolean = choices.length > 1;
+
+    function mark(instanceId: string, chosen: boolean): void {
+        const next = new Set(marked);
+
+        if (chosen) {
+            next.add(instanceId);
+        } else {
+            next.delete(instanceId);
+        }
+
+        setMarkedIds(next);
+    }
+
+    const ledger: ReactElement = (
         <Ledger
             label="Instances"
             columns={["Instance", "State", ...columns.map(([, label]) => label), "Release", ""]}
@@ -68,10 +90,22 @@ export function InstanceTable({query, hidden = [], empty}: TableProps): ReactEle
                 const {tone, label} = assessInstance(instance);
                 const {desired, observed} = instance;
 
+                const title: ReactElement = (
+                    <span className="font-mono text-code font-semibold sm:whitespace-nowrap">{instance.name}</span>
+                );
+
                 return (
                     <tr key={instance.id}>
                         <Cell>
-                            <span className="font-mono text-code font-semibold sm:whitespace-nowrap">{instance.name}</span>
+                            {selectable && choices.includes(instance)
+                                ? (
+                                    <Checkbox
+                                        label={title}
+                                        checked={marked.has(instance.id)}
+                                        onChange={chosen => mark(instance.id, chosen)}
+                                    />
+                                )
+                                : title}
                             {observed.ports.map(port => port.host !== undefined && (
                                 <span key={port.name} className="block text-note text-ink-mute">{port.name} {port.host}</span>
                             ))}
@@ -123,6 +157,22 @@ export function InstanceTable({query, hidden = [], empty}: TableProps): ReactEle
                 );
             })}
         </Ledger>
+    );
+
+    if (!selectable) {
+        return ledger;
+    }
+
+    // Marks on rows that a filter hides do not count, so a command never reaches an instance that is out of sight.
+    return (
+        <>
+            <BatchBar
+                choices={choices}
+                chosen={choices.filter(instance => marked.has(instance.id))}
+                onChoose={instances => setMarkedIds(new Set(instances.map(instance => instance.id)))}
+            />
+            {ledger}
+        </>
     );
 }
 

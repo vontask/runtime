@@ -82,11 +82,14 @@ export function assessInstance(instance: Schema<"Instance">): Condition {
 }
 
 interface Rollout {
+    readonly kind?: Schema<"DeploymentKind">;
     readonly state: Schema<"DeploymentState">;
     readonly cancelling: boolean;
 }
 
-export function assessDeployment({state, cancelling}: Rollout): Condition {
+export function assessDeployment({kind, state, cancelling}: Rollout): Condition {
+    const restart: boolean = kind === "restart";
+
     if (cancelling && (state === "pending" || state === "running")) {
         return {tone: "moving", label: "Cancelling"};
     }
@@ -97,9 +100,9 @@ export function assessDeployment({state, cancelling}: Rollout): Condition {
         case "pending":
             return {tone: "waiting", label: "Queued"};
         case "running":
-            return {tone: "moving", label: "Rolling out"};
+            return {tone: "moving", label: restart ? "Restarting" : "Rolling out"};
         case "succeeded":
-            return {tone: "settled", label: "Deployed"};
+            return {tone: "settled", label: restart ? "Restarted" : "Deployed"};
         case "failed":
             return {tone: "failed", label: "Failed"};
         case "cancelled":

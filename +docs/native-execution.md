@@ -21,6 +21,8 @@ a game server is an application like any other.
 
 - No separate server, node, egg, or allocation model. Imported concepts become existing ones.
 - No feature that only one kind of application can use, unless a template supplies the difference.
+- Where Pterodactyl and Pelican handle something differently, compare both and take the stronger design, or combine
+  them. Neither panel is the default reference, and matching either one is the minimum rather than the goal.
 - Every capability is offered through the public API first. The dashboard, CLI, and MCP server use that API.
 - Everything works in a self-hosted installation without an external service.
 - Runtime manages work on enrolled machines. It does not buy or create machines.

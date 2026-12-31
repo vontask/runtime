@@ -1,0 +1,17 @@
+{
+  "_comment": "Import once per panel. Add a variable for every workload environment name.",
+  "meta": {"version": "PTDL_v2", "update_url": null},
+  "exported_at": "2026-12-31T00:00:00+00:00",
+  "name": "Vontask Runtime",
+  "author": "runtime@example.com",
+  "description": "Runs a workload whose files Vontask Runtime deploys. It installs nothing and rewrites no files.",
+  "features": [],
+  "docker_images": {"Set by Vontask Runtime": "ghcr.io/pterodactyl/yolks:debian"},
+  "file_denylist": [],
+  "startup": "true",
+  "config": {"files": "{}", "startup": "{\"done\": \"\"}", "logs": "{}", "stop": "^C"},
+  "scripts": {
+    "installation": {"script": "", "container": "ghcr.io/pterodactyl/installers:alpine", "entrypoint": "ash"}
+  },
+  "variables": []
+}

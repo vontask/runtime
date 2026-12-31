@@ -5,19 +5,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"maps"
-	"net"
-	"net/http"
 	"net/netip"
-	"os"
 	"path"
 	"regexp"
 	"slices"
 	"strconv"
 	"strings"
 	"sync"
-	"time"
 
 	"github.com/containerd/errdefs"
 	"github.com/moby/moby/api/types/container"
@@ -37,18 +32,15 @@ const (
 	labelPorts = "com.vontask.runtime.ports"
 )
 
-// loopback is where published ports are probed. The agent runs on the same machine as the engine.
-const loopback = "127.0.0.1"
-
-// probing bounds one readiness attempt.
-const probing = 2 * time.Second
-
 var unsafeName = regexp.MustCompile(`[^a-zA-Z0-9_.-]+`)
 
 // Docker runs one container for each instance through the Docker Engine API.
 type Docker struct {
 	engine *client.Client
-	http   *http.Client
+	prober *prober
+
+	// owner is the agent whose objects this provider may change.
+	owner string
 
 	// ranges are divided into one network for each instance, avoiding whatever routes returns.
 	ranges []netip.Prefix
@@ -59,8 +51,9 @@ type Docker struct {
 }
 
 // NewDocker reads the standard Docker environment variables and does not contact the engine. Instance networks come
-// from ranges. The caller must close the provider.
-func NewDocker(ranges []netip.Prefix) (*Docker, error) {
+// from ranges. Readiness is probed at address, or where the engine's ports turn out to be when it is empty. The caller
+// must close the provider.
+func NewDocker(ranges []netip.Prefix, address string) (*Docker, error) {
 	if err := CheckNetworks(ranges); err != nil {
 		return nil, err
 	}
@@ -71,12 +64,9 @@ func NewDocker(ranges []netip.Prefix) (*Docker, error) {
 		return nil, fmt.Errorf("configure docker client: %w", err)
 	}
 
-	refuse := func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
-	transport := &http.Transport{DisableKeepAlives: true}
-
 	return &Docker{
 		engine: engine,
-		http:   &http.Client{Transport: transport, CheckRedirect: refuse, Timeout: probing},
+		prober: newProber(engine, address),
 		ranges: ranges,
 		routes: readRoutes,
 	}, nil
@@ -100,21 +90,16 @@ func (docker *Docker) Capabilities() []protocol.Capability {
 		protocol.CapabilityReadiness,
 		protocol.CapabilityResources,
 		protocol.CapabilityPorts,
+		protocol.CapabilityAdoption,
 	}
 }
 
 // Probe returns the memory and processors available to containers.
 func (docker *Docker) Probe(ctx context.Context) (release.Resources, error) {
-	result, err := docker.engine.Info(ctx, client.InfoOptions{})
-
-	if err != nil {
-		return release.Resources{}, fmt.Errorf("reach docker engine: %w", err)
-	}
-
-	return release.Resources{MemoryBytes: result.Info.MemTotal, CPUMillis: int64(result.Info.NCPU) * 1000}, nil
+	return measureEngine(ctx, docker.engine)
 }
 
-// List returns the newest container for each instance label.
+// List returns the agent's newest container for each instance label.
 func (docker *Docker) List(ctx context.Context) (map[string]Observation, error) {
 	return docker.collect(ctx, client.Filters{}.Add("label", labelInstance))
 }
@@ -134,27 +119,43 @@ func (docker *Docker) Observe(ctx context.Context, instance string) (Observation
 	return Observation{State: protocol.StateStopped}, nil
 }
 
-// Prepare creates the instance's network and pulls the image when they are absent.
-func (docker *Docker) Prepare(ctx context.Context, spec Spec) error {
-	if _, _, err := convertPorts(spec.Workload.Ports); err != nil {
+// Attach limits every later change to objects that carry the agent's label, or none.
+func (docker *Docker) Attach(owner string) {
+	docker.owner = owner
+}
+
+// Check validates everything that needs no engine.
+func (docker *Docker) Check(manifest release.Manifest) error {
+	workload := manifest.Workload
+
+	if _, _, err := convertPorts(workload.Ports); err != nil {
 		return err
 	}
 
-	image := spec.Workload.Image
-
-	if image == "" {
+	if workload.Image == "" {
 		return fmt.Errorf("%w: an image is required", ErrWorkload)
 	}
 
-	if target := spec.Workload.Mount; !path.IsAbs(target) || path.Clean(target) == "/" {
+	if target := workload.Mount; !path.IsAbs(target) || path.Clean(target) == "/" {
 		return fmt.Errorf("%w: mount must be an absolute directory other than /", ErrWorkload)
 	}
 
-	if user := spec.Workload.User; !release.ValidUser(user) {
+	if !release.ValidUser(workload.User) {
 		return fmt.Errorf("%w: user must be a numeric user or user:group", ErrWorkload)
 	}
 
-	if err := checkReadiness(spec.Workload); err != nil {
+	return checkReadiness(workload)
+}
+
+// Prepare creates the instance's network and pulls the image when they are absent.
+func (docker *Docker) Prepare(ctx context.Context, spec Spec) error {
+	image := spec.Workload.Image
+
+	if err := docker.Check(release.Manifest{Workload: spec.Workload}); err != nil {
+		return err
+	}
+
+	if _, err := docker.own(ctx, spec.Instance); err != nil {
 		return err
 	}
 
@@ -196,7 +197,7 @@ func (docker *Docker) Ensure(ctx context.Context, spec Spec) error {
 		return err
 	}
 
-	existing, err := docker.find(ctx, client.Filters{}.Add("label", labelInstance+"="+spec.Instance))
+	existing, err := docker.own(ctx, spec.Instance)
 
 	if err != nil {
 		return err
@@ -292,7 +293,7 @@ func (docker *Docker) Ensure(ctx context.Context, spec Spec) error {
 // Start enables restarts before starting, so a crash in between cannot leave a running container that stays down after
 // its first failure.
 func (docker *Docker) Start(ctx context.Context, instance string) error {
-	items, err := docker.find(ctx, client.Filters{}.Add("label", labelInstance+"="+instance))
+	items, err := docker.mine(ctx, instance)
 
 	if err != nil {
 		return err
@@ -318,7 +319,7 @@ func (docker *Docker) Start(ctx context.Context, instance string) error {
 // Stop disables restarts first. The engine would otherwise restart a crashing container, or one that was still running
 // when the machine lost power.
 func (docker *Docker) Stop(ctx context.Context, instance string) error {
-	items, err := docker.find(ctx, client.Filters{}.Add("label", labelInstance+"="+instance))
+	items, err := docker.mine(ctx, instance)
 
 	if err != nil {
 		return err
@@ -335,34 +336,12 @@ func (docker *Docker) Stop(ctx context.Context, instance string) error {
 
 // Ready checks the published port from outside the container.
 func (docker *Docker) Ready(ctx context.Context, spec Spec, observation Observation) error {
-	if !observation.running() {
-		return errors.New("the container is not running")
-	}
-
-	readiness := spec.Workload.Readiness
-
-	if readiness.Kind == "" || readiness.Kind == "running" {
-		return nil
-	}
-
-	index := slices.IndexFunc(observation.Ports, func(port release.Port) bool { return port.Name == readiness.Port })
-
-	if index < 0 || observation.Ports[index].Host == 0 {
-		return fmt.Errorf("port %s is not published yet", readiness.Port)
-	}
-
-	address := net.JoinHostPort(loopback, strconv.Itoa(observation.Ports[index].Host))
-
-	if readiness.Kind == "http" {
-		return docker.request(ctx, "http://"+address+"/"+strings.TrimPrefix(readiness.Path, "/"))
-	}
-
-	return probeSocket(ctx, address)
+	return docker.prober.check(ctx, spec.Workload, observation, "")
 }
 
 // Remove stops and deletes every container and network with the instance's identity.
 func (docker *Docker) Remove(ctx context.Context, instance string) error {
-	items, err := docker.find(ctx, client.Filters{}.Add("label", labelInstance+"="+instance))
+	items, err := docker.mine(ctx, instance)
 
 	if err != nil {
 		return err
@@ -396,6 +375,39 @@ func (docker *Docker) find(ctx context.Context, filters client.Filters) ([]conta
 	return result.Items, nil
 }
 
+// mine returns the containers of an instance that this provider may change.
+func (docker *Docker) mine(ctx context.Context, instance string) ([]container.Summary, error) {
+	items, err := docker.find(ctx, client.Filters{}.Add("label", labelInstance+"="+instance))
+
+	if err != nil {
+		return nil, err
+	}
+
+	return slices.DeleteFunc(items, func(item container.Summary) bool { return docker.foreign(item.Labels) }), nil
+}
+
+// own fails when another agent's container has the instance's identity, because two of them could run at once.
+func (docker *Docker) own(ctx context.Context, instance string) ([]container.Summary, error) {
+	items, err := docker.find(ctx, client.Filters{}.Add("label", labelInstance+"="+instance))
+
+	if err != nil {
+		return nil, err
+	}
+
+	for _, item := range items {
+		if docker.foreign(item.Labels) {
+			return nil, fmt.Errorf("%w: container %s belongs to agent %s",
+				ErrForeign, item.ID[:min(len(item.ID), 12)], item.Labels[labelOwner])
+		}
+	}
+
+	return items, nil
+}
+
+func (docker *Docker) foreign(labels map[string]string) bool {
+	return docker.owner != "" && labels[labelOwner] != "" && labels[labelOwner] != docker.owner
+}
+
 func (docker *Docker) collect(ctx context.Context, filters client.Filters) (map[string]Observation, error) {
 	items, err := docker.find(ctx, filters)
 
@@ -408,7 +420,7 @@ func (docker *Docker) collect(ctx context.Context, filters client.Filters) (map[
 	for _, item := range items {
 		instance := item.Labels[labelInstance]
 
-		if _, exists := observations[instance]; exists {
+		if _, exists := observations[instance]; exists || docker.foreign(item.Labels) {
 			continue
 		}
 
@@ -462,76 +474,6 @@ func (docker *Docker) restrict(ctx context.Context, id string, mode container.Re
 	}
 
 	return nil
-}
-
-func (docker *Docker) request(ctx context.Context, address string) error {
-	request, err := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)
-
-	if err != nil {
-		return err
-	}
-
-	response, err := docker.http.Do(request)
-
-	if err != nil {
-		return err
-	}
-
-	defer response.Body.Close()
-
-	if response.StatusCode < 200 || response.StatusCode >= 400 {
-		return fmt.Errorf("the readiness check returned status %d", response.StatusCode)
-	}
-
-	return nil
-}
-
-// probeSocket waits briefly after connecting. Docker's own proxy accepts connections before the application listens and
-// then closes them, so an accepted connection alone proves nothing.
-func probeSocket(ctx context.Context, address string) error {
-	dialer := net.Dialer{Timeout: probing}
-	connection, err := dialer.DialContext(ctx, "tcp", address)
-
-	if err != nil {
-		return err
-	}
-
-	defer connection.Close()
-
-	if err := connection.SetReadDeadline(time.Now().Add(probing / 4)); err != nil {
-		return err
-	}
-
-	_, err = connection.Read(make([]byte, 1))
-
-	if err == nil || errors.Is(err, os.ErrDeadlineExceeded) {
-		return nil
-	}
-
-	if errors.Is(err, io.EOF) {
-		return errors.New("the connection was closed before the application answered")
-	}
-
-	return err
-}
-
-func checkReadiness(workload release.Workload) error {
-	readiness := workload.Readiness
-
-	switch readiness.Kind {
-	case "", "running":
-		return nil
-	case "tcp", "http":
-		for _, port := range workload.Ports {
-			if port.Name == readiness.Port && port.Protocol != "udp" {
-				return nil
-			}
-		}
-
-		return fmt.Errorf("%w: readiness names an unknown tcp port %q", ErrWorkload, readiness.Port)
-	default:
-		return fmt.Errorf("%w: unknown readiness kind %q", ErrWorkload, readiness.Kind)
-	}
 }
 
 func convertPorts(ports []release.Port) (network.PortSet, network.PortMap, error) {
@@ -614,35 +556,7 @@ func describeContainer(item container.InspectResponse) Observation {
 		}
 	}
 
-	state := item.State
-
-	if state == nil {
-		return observation
-	}
-
-	if started, err := time.Parse(time.RFC3339Nano, state.StartedAt); err == nil && !started.IsZero() {
-		observation.Started = &started
-	}
-
-	observation.Process = item.ID + "@" + state.StartedAt
-
-	switch {
-	case state.Restarting:
-		observation.State = protocol.StateFailed
-		observation.Message = fmt.Sprintf("exited with code %d and is restarting", state.ExitCode)
-	case state.Dead:
-		observation.State = protocol.StateFailed
-		observation.Message = "the engine could not remove the container"
-	case state.Paused:
-		observation.Message = "the container is paused"
-	case state.Running:
-		observation.State = protocol.StateRunning
-	case state.OOMKilled:
-		observation.State = protocol.StateFailed
-		observation.Message = "the container ran out of memory"
-	case state.ExitCode != 0:
-		observation.Message = fmt.Sprintf("exited with code %d", state.ExitCode)
-	}
+	describeState(&observation, item.ID, item.State)
 
 	return observation
 }

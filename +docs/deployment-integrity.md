@@ -8,6 +8,7 @@ interruption at any point leaves either the previous release or a promotion that
 - [Instance layout](#instance-layout) - **Mandatory:** Where live files and Runtime's own state are kept.
 - [Preparation](#preparation) - **Mandatory:** Everything that must be true before promotion.
 - [Promotion](#promotion) - **Mandatory:** The journalled order of live changes.
+- [Supplied directories](#supplied-directories) - **Mandatory:** Live files whose location a provider chooses.
 - [Ownership](#ownership) - **Mandatory:** Which files Runtime may replace or delete.
 - [Recovery and rollback](#recovery-and-rollback) - **Mandatory:** What happens after a crash or a failed start.
 - [Retention](#retention) - **Mandatory:** When removed instances and old rendered files are erased.
@@ -40,7 +41,8 @@ unchanged.
 
 ## Promotion
 
-The application is stopped first unless the workload declares that files may change while it runs. The stop must also
+The application is stopped first unless the workload declares that files may change while it runs. If the release has a
+`drain` hook, it runs before the stop, once staging has finished. The stop must also
 prevent the provider from restarting it before promotion ends. The `files` provider cannot stop anything, so choosing it
 accepts live promotion.
 
@@ -50,6 +52,20 @@ accepts live promotion.
 4. Write `COMPLETE`, make the incoming tree active, and remove the journal.
 
 Every step can be repeated, so recovery reruns the whole sequence.
+
+## Supplied directories
+
+A provider may decide where the live files are, as a panel does. Staged trees, backups, and the journal then stay in the
+agent's data directory, and only the live files are elsewhere:
+
+- The directory must exist. The agent never creates it, and refuses to work unless it runs as root or as the directory's
+  owner.
+- Each staged file gets the owner of the directory, and a mode without access for others, before it replaces a live file.
+- Both filesystems must have room for the changed files.
+- The provider prevents others from starting the application from the stop until the start. Recovery releases an
+  instance only after its files are consistent.
+- A removal moves the files into the agent's data directory before the provider deletes the original. Links are moved
+  and never followed. An interrupted move is repeated.
 
 ## Ownership
 

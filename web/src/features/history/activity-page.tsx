@@ -5,6 +5,7 @@ import {useWorkspace, type Workspace} from "@/app/workspace";
 import {Page} from "@/ui/page";
 import {ViewTabs} from "@/ui/view-tabs";
 
+import {DeliverySection} from "./delivery-section";
 import {InstallationPanel} from "./installation-panel";
 import {IntegrityPanel} from "./integrity-panel";
 import {RecordList} from "./record-list";
@@ -17,8 +18,9 @@ interface ActivityView {
 
 const VIEWS: readonly ActivityView[] = [
     {key: "records", label: "Records", allowed: () => true},
-    // Both cover every record, so access to a part of the workspace is not enough.
+    // These cover every record, so access to a part of the workspace is not enough.
     {key: "integrity", label: "Integrity", allowed: ({can}) => can("audit.read")},
+    {key: "delivery", label: "Delivery", allowed: ({can}) => can("audit.read")},
     {key: "installation", label: "Installation", allowed: ({principal}) => principal.user?.administrator ?? false},
 ];
 
@@ -49,6 +51,7 @@ export function ActivityPage(): ReactElement {
         >
             {current === "records" && <RecordList chain={id} />}
             {current === "integrity" && <IntegrityPanel chain={id} />}
+            {current === "delivery" && <DeliverySection chain={id} />}
             {current === "installation" && <InstallationPanel />}
         </Page>
     );

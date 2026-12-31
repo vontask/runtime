@@ -92,6 +92,33 @@ func (e AuditOutcome) Valid() bool {
 	}
 }
 
+// Defines values for CapacityCause.
+const (
+	CauseAgentsUnavailable CapacityCause = "agents_unavailable"
+	CauseNoAgents          CapacityCause = "no_agents"
+	CauseNoMatch           CapacityCause = "no_match"
+	CauseNoRoom            CapacityCause = "no_room"
+	CausePlacing           CapacityCause = "placing"
+)
+
+// Valid indicates whether the value is a known member of the CapacityCause enum.
+func (e CapacityCause) Valid() bool {
+	switch e {
+	case CauseAgentsUnavailable:
+		return true
+	case CauseNoAgents:
+		return true
+	case CauseNoMatch:
+		return true
+	case CauseNoRoom:
+		return true
+	case CausePlacing:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CapacityReasonCode.
 const (
 	CapacityReasonCodeCapabilityMissing   CapacityReasonCode = "capability_missing"
@@ -164,6 +191,24 @@ func (e DecisionAction) Valid() bool {
 	case DecisionRejected:
 		return true
 	case DecisionSubmitted:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DeploymentKind.
+const (
+	DeploymentKindRelease DeploymentKind = "release"
+	DeploymentKindRestart DeploymentKind = "restart"
+)
+
+// Valid indicates whether the value is a known member of the DeploymentKind enum.
+func (e DeploymentKind) Valid() bool {
+	switch e {
+	case DeploymentKindRelease:
+		return true
+	case DeploymentKindRestart:
 		return true
 	default:
 		return false
@@ -338,6 +383,105 @@ func (e EntryKind) Valid() bool {
 	case EntryKindVariable:
 		return true
 	case EntryKindWorkload:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HookOnFailure.
+const (
+	Continue HookOnFailure = "continue"
+)
+
+// Valid indicates whether the value is a known member of the HookOnFailure enum.
+func (e HookOnFailure) Valid() bool {
+	switch e {
+	case Continue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HookKind.
+const (
+	HookKindCommand HookKind = "command"
+	HookKindConsole HookKind = "console"
+	HookKindHTTP    HookKind = "http"
+)
+
+// Valid indicates whether the value is a known member of the HookKind enum.
+func (e HookKind) Valid() bool {
+	switch e {
+	case HookKindCommand:
+		return true
+	case HookKindConsole:
+		return true
+	case HookKindHTTP:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HookPassageState.
+const (
+	HookPassageStateFailed    HookPassageState = "failed"
+	HookPassageStateStarted   HookPassageState = "started"
+	HookPassageStateSucceeded HookPassageState = "succeeded"
+)
+
+// Valid indicates whether the value is a known member of the HookPassageState enum.
+func (e HookPassageState) Valid() bool {
+	switch e {
+	case HookPassageStateFailed:
+		return true
+	case HookPassageStateStarted:
+		return true
+	case HookPassageStateSucceeded:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HookPhase.
+const (
+	Drain    HookPhase = "drain"
+	Restore  HookPhase = "restore"
+	Validate HookPhase = "validate"
+)
+
+// Valid indicates whether the value is a known member of the HookPhase enum.
+func (e HookPhase) Valid() bool {
+	switch e {
+	case Drain:
+		return true
+	case Restore:
+		return true
+	case Validate:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for InstanceBatchAction.
+const (
+	InstanceBatchActionRestart InstanceBatchAction = "restart"
+	InstanceBatchActionStart   InstanceBatchAction = "start"
+	InstanceBatchActionStop    InstanceBatchAction = "stop"
+)
+
+// Valid indicates whether the value is a known member of the InstanceBatchAction enum.
+func (e InstanceBatchAction) Valid() bool {
+	switch e {
+	case InstanceBatchActionRestart:
+		return true
+	case InstanceBatchActionStart:
+		return true
+	case InstanceBatchActionStop:
 		return true
 	default:
 		return false
@@ -679,6 +823,8 @@ const (
 	ActionRetentionUpdate   ProposalAction = "retention.update"
 	ActionRoleUpdate        ProposalAction = "role.update"
 	ActionScopeMove         ProposalAction = "scope.move"
+	ActionWebhookDelete     ProposalAction = "webhook.delete"
+	ActionWebhookUpdate     ProposalAction = "webhook.update"
 )
 
 // Valid indicates whether the value is a known member of the ProposalAction enum.
@@ -713,6 +859,10 @@ func (e ProposalAction) Valid() bool {
 	case ActionRoleUpdate:
 		return true
 	case ActionScopeMove:
+		return true
+	case ActionWebhookDelete:
+		return true
+	case ActionWebhookUpdate:
 		return true
 	default:
 		return false
@@ -905,6 +1055,78 @@ func (e SubjectKind) Valid() bool {
 	case SubjectKindToken:
 		return true
 	case SubjectKindUser:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for UsageMetric.
+const (
+	UsageCPU     UsageMetric = "cpu"
+	UsageDisk    UsageMetric = "disk"
+	UsageMemory  UsageMetric = "memory"
+	UsageNetwork UsageMetric = "network"
+)
+
+// Valid indicates whether the value is a known member of the UsageMetric enum.
+func (e UsageMetric) Valid() bool {
+	switch e {
+	case UsageCPU:
+		return true
+	case UsageDisk:
+		return true
+	case UsageMemory:
+		return true
+	case UsageNetwork:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WebhookDeliveryState.
+const (
+	WebhookDeliveryStateDelivered WebhookDeliveryState = "delivered"
+	WebhookDeliveryStateFailed    WebhookDeliveryState = "failed"
+	WebhookDeliveryStatePending   WebhookDeliveryState = "pending"
+)
+
+// Valid indicates whether the value is a known member of the WebhookDeliveryState enum.
+func (e WebhookDeliveryState) Valid() bool {
+	switch e {
+	case WebhookDeliveryStateDelivered:
+		return true
+	case WebhookDeliveryStateFailed:
+		return true
+	case WebhookDeliveryStatePending:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WebhookState.
+const (
+	WebhookStateCurrent   WebhookState = "current"
+	WebhookStateDisabled  WebhookState = "disabled"
+	WebhookStateFailing   WebhookState = "failing"
+	WebhookStatePending   WebhookState = "pending"
+	WebhookStateSuspended WebhookState = "suspended"
+)
+
+// Valid indicates whether the value is a known member of the WebhookState enum.
+func (e WebhookState) Valid() bool {
+	switch e {
+	case WebhookStateCurrent:
+		return true
+	case WebhookStateDisabled:
+		return true
+	case WebhookStateFailing:
+		return true
+	case WebhookStatePending:
+		return true
+	case WebhookStateSuspended:
 		return true
 	default:
 		return false
@@ -1316,24 +1538,54 @@ type CapacityAgent struct {
 	FreeInstances *int `json:"freeInstances,omitempty"`
 
 	// Fresh Whether the agent reported before the deadline.
-	Fresh      bool       `json:"fresh"`
-	Name       string     `json:"name"`
-	ReportedAt *time.Time `json:"reportedAt,omitempty"`
-	Reserved   Resources  `json:"reserved"`
-	Total      Resources  `json:"total"`
+	Fresh bool `json:"fresh"`
+
+	// Instances Instances placed here. A machine without any can be removed.
+	Instances  int             `json:"instances"`
+	Labels     Labels          `json:"labels"`
+	Name       string          `json:"name"`
+	Providers  []AgentProvider `json:"providers"`
+	ReportedAt *time.Time      `json:"reportedAt,omitempty"`
+	Reserved   Resources       `json:"reserved"`
+
+	// ReservedPorts Host ports that instances hold, such as `tcp/25565`.
+	ReservedPorts []string   `json:"reservedPorts"`
+	State         AgentState `json:"state"`
+	Total         Resources  `json:"total"`
+
+	// Usage One measurement. A value that nothing could measure is absent and named in `unknown`. It never appears as zero.
+	Usage Usage `json:"usage"`
 }
+
+// CapacityCause `no_agents` when the workspace has none, `no_match` when none has the provider, capabilities, and labels, `agents_unavailable` when those that do are cordoned or do not report, `no_room` when they are full, and `placing` when an agent has room and Runtime is about to use it.
+type CapacityCause string
 
 // CapacityDemand defines model for CapacityDemand.
 type CapacityDemand struct {
 	ApplicationID openapi_types.UUID `json:"applicationId"`
+
+	// Capabilities What the provider must support.
+	Capabilities []string `json:"capabilities"`
+
+	// Cause `no_agents` when the workspace has none, `no_match` when none has the provider, capabilities, and labels, `agents_unavailable` when those that do are cordoned or do not report, `no_room` when they are full, and `placing` when an agent has room and Runtime is about to use it.
+	Cause         CapacityCause      `json:"cause"`
 	EnvironmentID openapi_types.UUID `json:"environmentId"`
 
+	// HostPorts Fixed host ports each instance needs, such as `tcp/25565`.
+	HostPorts []string `json:"hostPorts"`
+
 	// Instances Instances waiting for an agent.
-	Instances int              `json:"instances"`
-	Labels    Labels           `json:"labels"`
-	Provider  string           `json:"provider"`
-	Reasons   []CapacityReason `json:"reasons"`
-	Resources Resources        `json:"resources"`
+	Instances int    `json:"instances"`
+	Labels    Labels `json:"labels"`
+	Provider  string `json:"provider"`
+
+	// Reasons Why each agent cannot take one more instance.
+	Reasons   []CapacityReason   `json:"reasons"`
+	ReleaseID openapi_types.UUID `json:"releaseId"`
+	Resources Resources          `json:"resources"`
+
+	// WaitingSince When the oldest of these instances began to wait.
+	WaitingSince time.Time `json:"waitingSince"`
 }
 
 // CapacityReason defines model for CapacityReason.
@@ -1472,18 +1724,30 @@ type Deployment struct {
 	ApplicationID openapi_types.UUID `json:"applicationId"`
 
 	// Author Who performed an action. The name is the one recorded at the time.
-	Author        Actor              `json:"author"`
-	Cancelling    bool               `json:"cancelling"`
-	CreatedAt     time.Time          `json:"createdAt"`
-	EnvironmentID openapi_types.UUID `json:"environmentId"`
-	FinishedAt    *time.Time         `json:"finishedAt,omitempty"`
-	ID            openapi_types.UUID `json:"id"`
-	Message       *string            `json:"message,omitempty"`
+	Author Actor `json:"author"`
+
+	// AutomaticRollback Whether a failure returns the previous release by itself.
+	AutomaticRollback bool               `json:"automaticRollback"`
+	Cancelling        bool               `json:"cancelling"`
+	CreatedAt         time.Time          `json:"createdAt"`
+	EnvironmentID     openapi_types.UUID `json:"environmentId"`
+
+	// FailureThreshold How many failed instances stop the deployment.
+	FailureThreshold int                `json:"failureThreshold"`
+	FinishedAt       *time.Time         `json:"finishedAt,omitempty"`
+	ID               openapi_types.UUID `json:"id"`
+
+	// Kind `restart` restarts instances on the release they already have.
+	Kind    DeploymentKind `json:"kind"`
+	Message *string        `json:"message,omitempty"`
 
 	// PreviousReleaseID The active release when the deployment started.
 	PreviousReleaseID *openapi_types.UUID `json:"previousReleaseId,omitempty"`
 	Progress          DeploymentProgress  `json:"progress"`
 	ReleaseID         openapi_types.UUID  `json:"releaseId"`
+
+	// RollbackOf The failed deployment that this one undoes.
+	RollbackOf *openapi_types.UUID `json:"rollbackOf,omitempty"`
 
 	// State `awaiting_approval` has started nothing and holds back no other deployment. Starting it needs an approval.
 	State DeploymentState `json:"state"`
@@ -1508,6 +1772,9 @@ type DeploymentApproval struct {
 type DeploymentCreate struct {
 	ReleaseID openapi_types.UUID `json:"releaseId"`
 }
+
+// DeploymentKind `restart` restarts instances on the release they already have.
+type DeploymentKind string
 
 // DeploymentPage defines model for DeploymentPage.
 type DeploymentPage struct {
@@ -1958,6 +2225,59 @@ type GroupMappingPage struct {
 // GroupsClaim The claim that lists a person's groups. Defaults to `groups`.
 type GroupsClaim = string
 
+// Hook defines model for Hook.
+type Hook struct {
+	Body *string `json:"body,omitempty"`
+
+	// Command The name of a program that the agent's own configuration allows, followed by its arguments.
+	Command *[]string          `json:"command,omitempty"`
+	Headers *map[string]string `json:"headers,omitempty"`
+
+	// Input One console line.
+	Input     *string        `json:"input,omitempty"`
+	Kind      HookKind       `json:"kind"`
+	Method    *string        `json:"method,omitempty"`
+	OnFailure *HookOnFailure `json:"onFailure,omitempty"`
+
+	// Repeatable Whether running the hook again does no harm.
+	Repeatable     *bool   `json:"repeatable,omitempty"`
+	Retries        *int    `json:"retries,omitempty"`
+	TimeoutSeconds *int    `json:"timeoutSeconds,omitempty"`
+	URL            *string `json:"url,omitempty"`
+
+	// WaitSeconds How long to wait after a success.
+	WaitSeconds *int `json:"waitSeconds,omitempty"`
+}
+
+// HookOnFailure defines model for Hook.OnFailure.
+type HookOnFailure string
+
+// HookKind defines model for HookKind.
+type HookKind string
+
+// HookPassage What one run of a lifecycle hook did. The event's message holds its output.
+type HookPassage struct {
+	Code         *string          `json:"code,omitempty"`
+	Kind         HookKind         `json:"kind"`
+	Milliseconds int64            `json:"milliseconds"`
+	Phase        HookPhase        `json:"phase"`
+	State        HookPassageState `json:"state"`
+	Try          int              `json:"try"`
+}
+
+// HookPassageState defines model for HookPassage.State.
+type HookPassageState string
+
+// HookPhase defines model for HookPhase.
+type HookPhase string
+
+// Hooks Steps around an application's stop and start.
+type Hooks struct {
+	Drain    *Hook `json:"drain,omitempty"`
+	Restore  *Hook `json:"restore,omitempty"`
+	Validate *Hook `json:"validate,omitempty"`
+}
+
 // IdentityProvider defines model for IdentityProvider.
 type IdentityProvider struct {
 	// CallbackURL Register this redirect address with the provider.
@@ -2071,6 +2391,20 @@ type Instance struct {
 	OperationID *openapi_types.UUID `json:"operationId,omitempty"`
 }
 
+// InstanceBatch defines model for InstanceBatch.
+type InstanceBatch struct {
+	Action      InstanceBatchAction  `json:"action"`
+	InstanceIds []openapi_types.UUID `json:"instanceIds"`
+}
+
+// InstanceBatchAction defines model for InstanceBatch.Action.
+type InstanceBatchAction string
+
+// InstanceBatchResult defines model for InstanceBatchResult.
+type InstanceBatchResult struct {
+	Items []InstanceOutcome `json:"items"`
+}
+
 // InstanceCommand defines model for InstanceCommand.
 type InstanceCommand struct {
 	Action InstanceCommandAction `json:"action"`
@@ -2100,10 +2434,23 @@ type InstanceObserved struct {
 	State InstanceState `json:"state"`
 }
 
+// InstanceOutcome Either the queued operation or the reason why there is none.
+type InstanceOutcome struct {
+	Error      *InstanceRefusal   `json:"error,omitempty"`
+	InstanceID openapi_types.UUID `json:"instanceId"`
+	Operation  *Operation         `json:"operation,omitempty"`
+}
+
 // InstancePage defines model for InstancePage.
 type InstancePage struct {
 	Items      []Instance `json:"items"`
 	NextCursor *string    `json:"nextCursor,omitempty"`
+}
+
+// InstanceRefusal defines model for InstanceRefusal.
+type InstanceRefusal struct {
+	Code    string `json:"code"`
+	Message string `json:"message"`
 }
 
 // InstanceState `pending` has no agent, `unknown` has no recent report, and every other value came from the agent.
@@ -2195,7 +2542,7 @@ type MasterKeyUsage struct {
 	// AuditChains Audit logs whose newest signatures need the key.
 	AuditChains int64 `json:"auditChains"`
 
-	// Credentials Credentials of audit destinations.
+	// Credentials Credentials of audit destinations and signing secrets of webhooks.
 	Credentials    int64 `json:"credentials"`
 	SecretVersions int64 `json:"secretVersions"`
 
@@ -2278,11 +2625,14 @@ type OperationAttemptState string
 
 // OperationEvent defines model for OperationEvent.
 type OperationEvent struct {
-	At       time.Time `json:"at"`
-	Attempt  int       `json:"attempt"`
-	Message  string    `json:"message"`
-	Sequence int       `json:"sequence"`
-	Stage    string    `json:"stage"`
+	At      time.Time `json:"at"`
+	Attempt int       `json:"attempt"`
+
+	// Hook What one run of a lifecycle hook did. The event's message holds its output.
+	Hook     *HookPassage `json:"hook,omitempty"`
+	Message  string       `json:"message"`
+	Sequence int          `json:"sequence"`
+	Stage    string       `json:"stage"`
 }
 
 // OperationKind defines model for OperationKind.
@@ -2525,12 +2875,13 @@ type ProposalChange struct {
 	ParentID *openapi_types.UUID `json:"parentId,omitempty"`
 	Policy   *PolicyCreate       `json:"policy,omitempty"`
 
-	// ResourceID The policy, grant, user, scope, audit destination, role, or group mapping to change.
+	// ResourceID The policy, grant, user, scope, audit destination, webhook, role, or group mapping to change.
 	ResourceID *openapi_types.UUID `json:"resourceId,omitempty"`
 	Restart    *AuditRestart       `json:"restart,omitempty"`
 	Retention  *AuditRetentionPut  `json:"retention,omitempty"`
 	Role       *RoleUpdate         `json:"role,omitempty"`
 	Update     *PolicyUpdate       `json:"update,omitempty"`
+	Webhook    *WebhookUpdate      `json:"webhook,omitempty"`
 }
 
 // ProposalCreate Takes either a draft or a change.
@@ -2747,6 +3098,15 @@ type RoleUpdate struct {
 	Name        *DisplayName     `json:"name,omitempty"`
 	Permissions *RolePermissions `json:"permissions,omitempty"`
 	Version     int              `json:"version"`
+}
+
+// Rollout defines model for Rollout.
+type Rollout struct {
+	// FailureThreshold How many failed instances stop a deployment. The default is 1.
+	FailureThreshold *int `json:"failureThreshold,omitempty"`
+
+	// Rollback Whether a failed deployment returns to the previous release by itself.
+	Rollback *bool `json:"rollback,omitempty"`
 }
 
 // Scope defines model for Scope.
@@ -3108,6 +3468,46 @@ type UploadPage struct {
 	NextCursor *string  `json:"nextCursor,omitempty"`
 }
 
+// Usage One measurement. A value that nothing could measure is absent and named in `unknown`. It never appears as zero.
+type Usage struct {
+	// CPUMillis Thousandths of a CPU core in use.
+	CPUMillis *int64 `json:"cpuMillis,omitempty"`
+
+	// DiskBytes Space in use: by the files of an instance, or on the disk that holds the data of an agent.
+	DiskBytes *int64 `json:"diskBytes,omitempty"`
+
+	// DiskTotalBytes Only for a machine.
+	DiskTotalBytes *int64 `json:"diskTotalBytes,omitempty"`
+
+	// Fresh Whether the measurement still describes the present.
+	Fresh      bool       `json:"fresh"`
+	MeasuredAt *time.Time `json:"measuredAt,omitempty"`
+
+	// MemoryBytes Memory in use without caches that can be dropped.
+	MemoryBytes *int64 `json:"memoryBytes,omitempty"`
+
+	// MemoryTotalBytes Only for a machine.
+	MemoryTotalBytes       *int64 `json:"memoryTotalBytes,omitempty"`
+	ReceivedBytesPerSecond *int64 `json:"receivedBytesPerSecond,omitempty"`
+	SentBytesPerSecond     *int64 `json:"sentBytesPerSecond,omitempty"`
+
+	// Source Who measured it: `machine`, or the name of the provider. Absent when nothing was measured.
+	Source  *string       `json:"source,omitempty"`
+	Unknown []UsageMetric `json:"unknown"`
+}
+
+// UsageHistory defines model for UsageHistory.
+type UsageHistory struct {
+	// Current One measurement. A value that nothing could measure is absent and named in `unknown`. It never appears as zero.
+	Current Usage `json:"current"`
+
+	// Points The last measurement of every five minutes for one day, oldest first.
+	Points []Usage `json:"points"`
+}
+
+// UsageMetric defines model for UsageMetric.
+type UsageMetric string
+
 // User defines model for User.
 type User struct {
 	// Administrator Whether the user may create workspaces.
@@ -3178,17 +3578,143 @@ type Violation struct {
 	Path          *string             `json:"path,omitempty"`
 }
 
+// Webhook defines model for Webhook.
+type Webhook struct {
+	// Code Why the latest attempt failed.
+	Code              *string            `json:"code,omitempty"`
+	CreatedAt         time.Time          `json:"createdAt"`
+	DeliveredAt       *time.Time         `json:"deliveredAt,omitempty"`
+	Enabled           bool               `json:"enabled"`
+	FailingSince      *time.Time         `json:"failingSince,omitempty"`
+	ID                openapi_types.UUID `json:"id"`
+	Name              string             `json:"name"`
+	NextAttemptAt     *time.Time         `json:"nextAttemptAt,omitempty"`
+	PendingDeliveries int64              `json:"pendingDeliveries"`
+
+	// PreviousSecretExpiresAt Until when the previous secret signs too, after a rotation.
+	PreviousSecretExpiresAt *time.Time `json:"previousSecretExpiresAt,omitempty"`
+
+	// State `suspended` when Runtime disabled it because it failed for three days.
+	State WebhookState `json:"state"`
+
+	// Status The HTTP status of the latest failed attempt.
+	Status      *int       `json:"status,omitempty"`
+	SuspendedAt *time.Time `json:"suspendedAt,omitempty"`
+
+	// Types Empty when it gets every event.
+	Types []WebhookEventType `json:"types"`
+	URL   string             `json:"url"`
+}
+
+// WebhookCreate defines model for WebhookCreate.
+type WebhookCreate struct {
+	// Enabled Create it disabled when a policy governs administration, and propose to enable it.
+	Enabled *bool  `json:"enabled,omitempty"`
+	Name    string `json:"name"`
+
+	// Types Omit it to get every event.
+	Types *[]WebhookEventType `json:"types,omitempty"`
+
+	// URL An HTTPS address without a user, query, or fragment.
+	URL string `json:"url"`
+}
+
+// WebhookDelivery defines model for WebhookDelivery.
+type WebhookDelivery struct {
+	AttemptedAt *time.Time `json:"attemptedAt,omitempty"`
+	Attempts    int        `json:"attempts"`
+
+	// Code Why the latest attempt failed.
+	Code        *string            `json:"code,omitempty"`
+	CreatedAt   time.Time          `json:"createdAt"`
+	DeliveredAt *time.Time         `json:"deliveredAt,omitempty"`
+	ID          openapi_types.UUID `json:"id"`
+
+	// Message What an endpoint receives. The `webhook-id` header repeats `id`. Read the resource through the API before acting on it, because it can have changed since.
+	Message       WebhookMessage       `json:"message"`
+	NextAttemptAt *time.Time           `json:"nextAttemptAt,omitempty"`
+	State         WebhookDeliveryState `json:"state"`
+
+	// Status The HTTP status of the latest failed attempt.
+	Status *int `json:"status,omitempty"`
+}
+
+// WebhookDeliveryPage defines model for WebhookDeliveryPage.
+type WebhookDeliveryPage struct {
+	Items      []WebhookDelivery `json:"items"`
+	NextCursor *string           `json:"nextCursor,omitempty"`
+}
+
+// WebhookDeliveryState defines model for WebhookDeliveryState.
+type WebhookDeliveryState string
+
+// WebhookEventType An event type such as `deployment.held`, or every type of one kind as in `deployment.*`.
+//
+// Example: deployment.held
+type WebhookEventType = string
+
+// WebhookList defines model for WebhookList.
+type WebhookList struct {
+	Items []Webhook `json:"items"`
+}
+
+// WebhookMessage What an endpoint receives. The `webhook-id` header repeats `id`. Read the resource through the API before acting on it, because it can have changed since.
+type WebhookMessage struct {
+	// At When the event happened.
+	At            time.Time           `json:"at"`
+	EnvironmentID *openapi_types.UUID `json:"environmentId,omitempty"`
+
+	// ID Identifies the event. The event stream uses the same value.
+	ID         string              `json:"id"`
+	ResourceID *openapi_types.UUID `json:"resourceId,omitempty"`
+	ScopeID    *openapi_types.UUID `json:"scopeId,omitempty"`
+
+	// State The state that a deployment, operation, instance, agent, proposal, or draft had when Runtime prepared the message.
+	State *string `json:"state,omitempty"`
+
+	// Type Example: deployment.held
+	Type        string             `json:"type"`
+	WorkspaceID openapi_types.UUID `json:"workspaceId"`
+}
+
+// WebhookRotation defines model for WebhookRotation.
+type WebhookRotation struct {
+	// OverlapMinutes How long the previous secret signs too. Zero ends every earlier secret at once.
+	OverlapMinutes *int `json:"overlapMinutes,omitempty"`
+}
+
+// WebhookSecret defines model for WebhookSecret.
+type WebhookSecret struct {
+	// Secret The key that signs messages. It is never returned again.
+	Secret  string  `json:"secret"`
+	Webhook Webhook `json:"webhook"`
+}
+
+// WebhookState `suspended` when Runtime disabled it because it failed for three days.
+type WebhookState string
+
+// WebhookUpdate defines model for WebhookUpdate.
+type WebhookUpdate struct {
+	Enabled *bool               `json:"enabled,omitempty"`
+	Name    *string             `json:"name,omitempty"`
+	Types   *[]WebhookEventType `json:"types,omitempty"`
+}
+
 // Workload defines model for Workload.
 type Workload struct {
 	Command     *[]string          `json:"command,omitempty"`
 	Environment *map[string]string `json:"environment,omitempty"`
-	Image       *string            `json:"image,omitempty"`
-	Live        *bool              `json:"live,omitempty"`
-	Mount       *string            `json:"mount,omitempty"`
-	Ports       *[]Port            `json:"ports,omitempty"`
-	Readiness   *Readiness         `json:"readiness,omitempty"`
-	Resources   *Resources         `json:"resources,omitempty"`
-	StopSeconds *int               `json:"stopSeconds,omitempty"`
+
+	// Hooks Steps around an application's stop and start.
+	Hooks       *Hooks     `json:"hooks,omitempty"`
+	Image       *string    `json:"image,omitempty"`
+	Live        *bool      `json:"live,omitempty"`
+	Mount       *string    `json:"mount,omitempty"`
+	Ports       *[]Port    `json:"ports,omitempty"`
+	Readiness   *Readiness `json:"readiness,omitempty"`
+	Resources   *Resources `json:"resources,omitempty"`
+	Rollout     *Rollout   `json:"rollout,omitempty"`
+	StopSeconds *int       `json:"stopSeconds,omitempty"`
 
 	// User A numeric user, or user and group joined by a colon.
 	User *string `json:"user,omitempty"`
@@ -3321,6 +3847,12 @@ type SecretID = openapi_types.UUID
 // UploadPath defines model for UploadPath.
 type UploadPath = openapi_types.UUID
 
+// WebhookDeliveryPath defines model for WebhookDeliveryPath.
+type WebhookDeliveryPath = openapi_types.UUID
+
+// WebhookPath defines model for WebhookPath.
+type WebhookPath = openapi_types.UUID
+
 // WorkspaceID defines model for WorkspaceId.
 type WorkspaceID = openapi_types.UUID
 
@@ -3441,6 +3973,12 @@ type ReadEffectiveParams struct {
 
 	// DraftID Apply this draft over the revision.
 	DraftID *DraftFilter `form:"draftId,omitempty" json:"draftId,omitempty"`
+}
+
+// RestartTargetParams defines parameters for RestartTarget.
+type RestartTargetParams struct {
+	// IdempotencyKey Repeating a key returns the original result. Reusing one with a different request fails with `idempotency_mismatch`.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
 // ListAssetsParams defines parameters for ListAssets.
@@ -3653,6 +4191,12 @@ type ListInstancesParams struct {
 	AgentID       *AgentFilter       `form:"agentId,omitempty" json:"agentId,omitempty"`
 }
 
+// CommandInstancesParams defines parameters for CommandInstances.
+type CommandInstancesParams struct {
+	// IdempotencyKey Repeating a key returns the original result. Reusing one with a different request fails with `idempotency_mismatch`.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
 // CommandInstanceParams defines parameters for CommandInstance.
 type CommandInstanceParams struct {
 	// IdempotencyKey Repeating a key returns the original result. Reusing one with a different request fails with `idempotency_mismatch`.
@@ -3850,6 +4394,15 @@ type WriteUploadParams struct {
 	Offset int64 `form:"offset" json:"offset"`
 }
 
+// ListWebhookDeliveriesParams defines parameters for ListWebhookDeliveries.
+type ListWebhookDeliveriesParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor *Cursor               `form:"cursor,omitempty" json:"cursor,omitempty"`
+	State  *WebhookDeliveryState `form:"state,omitempty" json:"state,omitempty"`
+}
+
 // CompleteAccountResetJSONRequestBody defines body for CompleteAccountReset for application/json ContentType.
 type CompleteAccountResetJSONRequestBody = AccountRecovery
 
@@ -3961,6 +4514,9 @@ type CreateGrantJSONRequestBody = GrantCreate
 // CreateGroupMappingJSONRequestBody defines body for CreateGroupMapping for application/json ContentType.
 type CreateGroupMappingJSONRequestBody = GroupMappingCreate
 
+// CommandInstancesJSONRequestBody defines body for CommandInstances for application/json ContentType.
+type CommandInstancesJSONRequestBody = InstanceBatch
+
 // CommandInstanceJSONRequestBody defines body for CommandInstance for application/json ContentType.
 type CommandInstanceJSONRequestBody = InstanceCommand
 
@@ -4017,6 +4573,15 @@ type CreateTokenJSONRequestBody = TokenCreate
 
 // CreateUploadJSONRequestBody defines body for CreateUpload for application/json ContentType.
 type CreateUploadJSONRequestBody = UploadCreate
+
+// CreateWebhookJSONRequestBody defines body for CreateWebhook for application/json ContentType.
+type CreateWebhookJSONRequestBody = WebhookCreate
+
+// UpdateWebhookJSONRequestBody defines body for UpdateWebhook for application/json ContentType.
+type UpdateWebhookJSONRequestBody = WebhookUpdate
+
+// RotateWebhookSecretJSONRequestBody defines body for RotateWebhookSecret for application/json ContentType.
+type RotateWebhookSecretJSONRequestBody = WebhookRotation
 
 // RequestEditorFn is the function signature for the RequestEditor callback function
 type RequestEditorFn func(ctx context.Context, req *http.Request) error
@@ -4624,6 +5189,11 @@ type ClientInterface interface {
 	// Corresponds with PATCH /workspaces/{workspaceId}/agents/{agentId} (the `UpdateAgent` operationId).
 	UpdateAgent(ctx context.Context, workspaceID WorkspaceID, agentID openapi_types.UUID, body UpdateAgentJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetAgentUsage Report what an agent's machine uses now and used in the last day.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/agents/{agentId}/usage (the `GetAgentUsage` operationId).
+	GetAgentUsage(ctx context.Context, workspaceID WorkspaceID, agentID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetEffective Resolve an application's configuration for an environment.
 	//
 	// Corresponds with GET /workspaces/{workspaceId}/applications/{scopeId}/effective (the `GetEffective` operationId).
@@ -4656,6 +5226,13 @@ type ClientInterface interface {
 	//
 	// Corresponds with PUT /workspaces/{workspaceId}/applications/{scopeId}/targets/{environmentId} (the `PutTarget` operationId).
 	PutTarget(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, environmentID EnvironmentPath, body PutTargetJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RestartTarget Restart an application's running instances a few at a time.
+	//
+	// Creates a deployment of kind `restart` that keeps within `maxUnavailable` and changes no release, so it needs no approval. Requires `instance.control`. Fails with `deployment_active` while another deployment is unfinished.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/applications/{scopeId}/targets/{environmentId}/restarts (the `RestartTarget` operationId).
+	RestartTarget(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, environmentID EnvironmentPath, params *RestartTargetParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListAssets List assets at scopes the caller can read, or that such scopes reference.
 	//
@@ -4811,6 +5388,8 @@ type ClientInterface interface {
 	VerifyAudits(ctx context.Context, workspaceID WorkspaceID, params *VerifyAuditsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetCapacity Report agent capacity and instances that could not be placed.
+	//
+	// Everything that a system outside Runtime needs to add or remove machines. A deployment that waits for approval is not demand yet.
 	//
 	// Corresponds with GET /workspaces/{workspaceId}/capacity (the `GetCapacity` operationId).
 	GetCapacity(ctx context.Context, workspaceID WorkspaceID, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -5165,6 +5744,24 @@ type ClientInterface interface {
 	// Corresponds with GET /workspaces/{workspaceId}/instances (the `ListInstances` operationId).
 	ListInstances(ctx context.Context, workspaceID WorkspaceID, params *ListInstancesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// CommandInstancesWithBody Start, stop, or restart several instances at once.
+	//
+	// Commands each instance on its own, so some can be refused while others are queued. `maxUnavailable` does not apply. Restart the target instead to keep it available.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/instances/commands (the `CommandInstances` operationId).
+	CommandInstancesWithBody(ctx context.Context, workspaceID WorkspaceID, params *CommandInstancesParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CommandInstances Start, stop, or restart several instances at once.
+	//
+	// Commands each instance on its own, so some can be refused while others are queued. `maxUnavailable` does not apply. Restart the target instead to keep it available.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/instances/commands (the `CommandInstances` operationId).
+	CommandInstances(ctx context.Context, workspaceID WorkspaceID, params *CommandInstancesParams, body CommandInstancesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetInstance Read an instance's desired and observed state.
 	//
 	// Corresponds with GET /workspaces/{workspaceId}/instances/{instanceId} (the `GetInstance` operationId).
@@ -5183,6 +5780,11 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/commands (the `CommandInstance` operationId).
 	CommandInstance(ctx context.Context, workspaceID WorkspaceID, instanceID openapi_types.UUID, params *CommandInstanceParams, body CommandInstanceJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetInstanceUsage Report what an instance uses now and used in the last day.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/instances/{instanceId}/usage (the `GetInstanceUsage` operationId).
+	GetInstanceUsage(ctx context.Context, workspaceID WorkspaceID, instanceID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListMembers List members.
 	//
@@ -5714,6 +6316,95 @@ type ClientInterface interface {
 	//
 	// Corresponds with PUT /workspaces/{workspaceId}/uploads/{uploadId}/content (the `WriteUpload` operationId).
 	WriteUploadWithBody(ctx context.Context, workspaceID WorkspaceID, uploadID UploadPath, params *WriteUploadParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListWebhooks List the endpoints that are told about events, and whether they accept them.
+	//
+	// Requires `audit.read` for the whole workspace.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/webhooks (the `ListWebhooks` operationId).
+	ListWebhooks(ctx context.Context, workspaceID WorkspaceID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateWebhookWithBody Send events to an HTTPS endpoint.
+	//
+	// Runtime sends each event as one `POST` with a `WebhookMessage`, signed as the Standard Webhooks specification describes. It repeats a message until the endpoint answers with a 2xx status, so the endpoint must ignore an `id` that it already has. Messages can arrive out of order. An answer never approves or changes anything. The signing secret is returned only now. Requires `policy.manage` for the whole workspace.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/webhooks (the `CreateWebhook` operationId).
+	CreateWebhookWithBody(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateWebhook Send events to an HTTPS endpoint.
+	//
+	// Runtime sends each event as one `POST` with a `WebhookMessage`, signed as the Standard Webhooks specification describes. It repeats a message until the endpoint answers with a 2xx status, so the endpoint must ignore an `id` that it already has. Messages can arrive out of order. An answer never approves or changes anything. The signing secret is returned only now. Requires `policy.manage` for the whole workspace.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/webhooks (the `CreateWebhook` operationId).
+	CreateWebhook(ctx context.Context, workspaceID WorkspaceID, body CreateWebhookJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteWebhook Stop sending events to an endpoint and forget it.
+	//
+	// Its delivery history is deleted too. Requires `policy.manage` for the whole workspace.
+	//
+	// Corresponds with DELETE /workspaces/{workspaceId}/webhooks/{webhookId} (the `DeleteWebhook` operationId).
+	DeleteWebhook(ctx context.Context, workspaceID WorkspaceID, webhookID WebhookPath, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetWebhook Read a webhook and the state of its delivery.
+	//
+	// Requires `audit.read` for the whole workspace.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/webhooks/{webhookId} (the `GetWebhook` operationId).
+	GetWebhook(ctx context.Context, workspaceID WorkspaceID, webhookID WebhookPath, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateWebhookWithBody Rename, enable, or disable a webhook, or choose its events.
+	//
+	// The address cannot change. Create another webhook instead. Events that happen while a webhook is disabled are not sent later, but messages that were already waiting are. Requires `policy.manage` for the whole workspace.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PATCH /workspaces/{workspaceId}/webhooks/{webhookId} (the `UpdateWebhook` operationId).
+	UpdateWebhookWithBody(ctx context.Context, workspaceID WorkspaceID, webhookID WebhookPath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateWebhook Rename, enable, or disable a webhook, or choose its events.
+	//
+	// The address cannot change. Create another webhook instead. Events that happen while a webhook is disabled are not sent later, but messages that were already waiting are. Requires `policy.manage` for the whole workspace.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PATCH /workspaces/{workspaceId}/webhooks/{webhookId} (the `UpdateWebhook` operationId).
+	UpdateWebhook(ctx context.Context, workspaceID WorkspaceID, webhookID WebhookPath, body UpdateWebhookJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListWebhookDeliveries List the messages of a webhook, newest first.
+	//
+	// The history covers seven days. Requires `audit.read` for the whole workspace.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/webhooks/{webhookId}/deliveries (the `ListWebhookDeliveries` operationId).
+	ListWebhookDeliveries(ctx context.Context, workspaceID WorkspaceID, webhookID WebhookPath, params *ListWebhookDeliveriesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RetryWebhookDelivery Send a message again.
+	//
+	// The message keeps its `id`, whether it was delivered before or not. Requires `policy.manage` for the whole workspace.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/webhooks/{webhookId}/deliveries/{deliveryId}/retry (the `RetryWebhookDelivery` operationId).
+	RetryWebhookDelivery(ctx context.Context, workspaceID WorkspaceID, webhookID WebhookPath, deliveryID WebhookDeliveryPath, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RotateWebhookSecretWithBody Replace the signing secret.
+	//
+	// During the overlap every message carries a signature of each secret, so the endpoint can change over without refusing any. The new secret is returned only now. A second rotation fails with `rotation_pending` until the overlap ends, unless it asks for none. Requires `policy.manage` for the whole workspace.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/webhooks/{webhookId}/secret (the `RotateWebhookSecret` operationId).
+	RotateWebhookSecretWithBody(ctx context.Context, workspaceID WorkspaceID, webhookID WebhookPath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RotateWebhookSecret Replace the signing secret.
+	//
+	// During the overlap every message carries a signature of each secret, so the endpoint can change over without refusing any. The new secret is returned only now. A second rotation fails with `rotation_pending` until the overlap ends, unless it asks for none. Requires `policy.manage` for the whole workspace.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/webhooks/{webhookId}/secret (the `RotateWebhookSecret` operationId).
+	RotateWebhookSecret(ctx context.Context, workspaceID WorkspaceID, webhookID WebhookPath, body RotateWebhookSecretJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 }
 
 // CompleteAccountResetWithBody Set a new password with a one-time reset code.
@@ -6948,6 +7639,21 @@ func (c *Client) UpdateAgent(ctx context.Context, workspaceID WorkspaceID, agent
 	return c.Client.Do(req)
 }
 
+// GetAgentUsage Report what an agent's machine uses now and used in the last day.
+//
+// Corresponds with GET /workspaces/{workspaceId}/agents/{agentId}/usage (the `GetAgentUsage` operationId).
+func (c *Client) GetAgentUsage(ctx context.Context, workspaceID WorkspaceID, agentID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetAgentUsageRequest(c.Server, workspaceID, agentID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetEffective Resolve an application's configuration for an environment.
 //
 // Corresponds with GET /workspaces/{workspaceId}/applications/{scopeId}/effective (the `GetEffective` operationId).
@@ -7021,6 +7727,23 @@ func (c *Client) PutTargetWithBody(ctx context.Context, workspaceID WorkspaceID,
 // Corresponds with PUT /workspaces/{workspaceId}/applications/{scopeId}/targets/{environmentId} (the `PutTarget` operationId).
 func (c *Client) PutTarget(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, environmentID EnvironmentPath, body PutTargetJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewPutTargetRequest(c.Server, workspaceID, scopeID, environmentID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RestartTarget Restart an application's running instances a few at a time.
+//
+// Creates a deployment of kind `restart` that keeps within `maxUnavailable` and changes no release, so it needs no approval. Requires `instance.control`. Fails with `deployment_active` while another deployment is unfinished.
+//
+// Corresponds with POST /workspaces/{workspaceId}/applications/{scopeId}/targets/{environmentId}/restarts (the `RestartTarget` operationId).
+func (c *Client) RestartTarget(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, environmentID EnvironmentPath, params *RestartTargetParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRestartTargetRequest(c.Server, workspaceID, scopeID, environmentID, params)
 	if err != nil {
 		return nil, err
 	}
@@ -7395,6 +8118,8 @@ func (c *Client) VerifyAudits(ctx context.Context, workspaceID WorkspaceID, para
 }
 
 // GetCapacity Report agent capacity and instances that could not be placed.
+//
+// Everything that a system outside Runtime needs to add or remove machines. A deployment that waits for approval is not demand yet.
 //
 // Corresponds with GET /workspaces/{workspaceId}/capacity (the `GetCapacity` operationId).
 func (c *Client) GetCapacity(ctx context.Context, workspaceID WorkspaceID, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -8259,6 +8984,44 @@ func (c *Client) ListInstances(ctx context.Context, workspaceID WorkspaceID, par
 	return c.Client.Do(req)
 }
 
+// CommandInstancesWithBody Start, stop, or restart several instances at once.
+//
+// Commands each instance on its own, so some can be refused while others are queued. `maxUnavailable` does not apply. Restart the target instead to keep it available.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/instances/commands (the `CommandInstances` operationId).
+func (c *Client) CommandInstancesWithBody(ctx context.Context, workspaceID WorkspaceID, params *CommandInstancesParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCommandInstancesRequestWithBody(c.Server, workspaceID, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CommandInstances Start, stop, or restart several instances at once.
+//
+// Commands each instance on its own, so some can be refused while others are queued. `maxUnavailable` does not apply. Restart the target instead to keep it available.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/instances/commands (the `CommandInstances` operationId).
+func (c *Client) CommandInstances(ctx context.Context, workspaceID WorkspaceID, params *CommandInstancesParams, body CommandInstancesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCommandInstancesRequest(c.Server, workspaceID, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetInstance Read an instance's desired and observed state.
 //
 // Corresponds with GET /workspaces/{workspaceId}/instances/{instanceId} (the `GetInstance` operationId).
@@ -8298,6 +9061,21 @@ func (c *Client) CommandInstanceWithBody(ctx context.Context, workspaceID Worksp
 // Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/commands (the `CommandInstance` operationId).
 func (c *Client) CommandInstance(ctx context.Context, workspaceID WorkspaceID, instanceID openapi_types.UUID, params *CommandInstanceParams, body CommandInstanceJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewCommandInstanceRequest(c.Server, workspaceID, instanceID, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetInstanceUsage Report what an instance uses now and used in the last day.
+//
+// Corresponds with GET /workspaces/{workspaceId}/instances/{instanceId}/usage (the `GetInstanceUsage` operationId).
+func (c *Client) GetInstanceUsage(ctx context.Context, workspaceID WorkspaceID, instanceID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetInstanceUsageRequest(c.Server, workspaceID, instanceID)
 	if err != nil {
 		return nil, err
 	}
@@ -9599,6 +10377,205 @@ func (c *Client) CompleteUpload(ctx context.Context, workspaceID WorkspaceID, up
 // Corresponds with PUT /workspaces/{workspaceId}/uploads/{uploadId}/content (the `WriteUpload` operationId).
 func (c *Client) WriteUploadWithBody(ctx context.Context, workspaceID WorkspaceID, uploadID UploadPath, params *WriteUploadParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewWriteUploadRequestWithBody(c.Server, workspaceID, uploadID, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListWebhooks List the endpoints that are told about events, and whether they accept them.
+//
+// Requires `audit.read` for the whole workspace.
+//
+// Corresponds with GET /workspaces/{workspaceId}/webhooks (the `ListWebhooks` operationId).
+func (c *Client) ListWebhooks(ctx context.Context, workspaceID WorkspaceID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListWebhooksRequest(c.Server, workspaceID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateWebhookWithBody Send events to an HTTPS endpoint.
+//
+// Runtime sends each event as one `POST` with a `WebhookMessage`, signed as the Standard Webhooks specification describes. It repeats a message until the endpoint answers with a 2xx status, so the endpoint must ignore an `id` that it already has. Messages can arrive out of order. An answer never approves or changes anything. The signing secret is returned only now. Requires `policy.manage` for the whole workspace.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/webhooks (the `CreateWebhook` operationId).
+func (c *Client) CreateWebhookWithBody(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateWebhookRequestWithBody(c.Server, workspaceID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateWebhook Send events to an HTTPS endpoint.
+//
+// Runtime sends each event as one `POST` with a `WebhookMessage`, signed as the Standard Webhooks specification describes. It repeats a message until the endpoint answers with a 2xx status, so the endpoint must ignore an `id` that it already has. Messages can arrive out of order. An answer never approves or changes anything. The signing secret is returned only now. Requires `policy.manage` for the whole workspace.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/webhooks (the `CreateWebhook` operationId).
+func (c *Client) CreateWebhook(ctx context.Context, workspaceID WorkspaceID, body CreateWebhookJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateWebhookRequest(c.Server, workspaceID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteWebhook Stop sending events to an endpoint and forget it.
+//
+// Its delivery history is deleted too. Requires `policy.manage` for the whole workspace.
+//
+// Corresponds with DELETE /workspaces/{workspaceId}/webhooks/{webhookId} (the `DeleteWebhook` operationId).
+func (c *Client) DeleteWebhook(ctx context.Context, workspaceID WorkspaceID, webhookID WebhookPath, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteWebhookRequest(c.Server, workspaceID, webhookID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetWebhook Read a webhook and the state of its delivery.
+//
+// Requires `audit.read` for the whole workspace.
+//
+// Corresponds with GET /workspaces/{workspaceId}/webhooks/{webhookId} (the `GetWebhook` operationId).
+func (c *Client) GetWebhook(ctx context.Context, workspaceID WorkspaceID, webhookID WebhookPath, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetWebhookRequest(c.Server, workspaceID, webhookID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateWebhookWithBody Rename, enable, or disable a webhook, or choose its events.
+//
+// The address cannot change. Create another webhook instead. Events that happen while a webhook is disabled are not sent later, but messages that were already waiting are. Requires `policy.manage` for the whole workspace.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PATCH /workspaces/{workspaceId}/webhooks/{webhookId} (the `UpdateWebhook` operationId).
+func (c *Client) UpdateWebhookWithBody(ctx context.Context, workspaceID WorkspaceID, webhookID WebhookPath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateWebhookRequestWithBody(c.Server, workspaceID, webhookID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateWebhook Rename, enable, or disable a webhook, or choose its events.
+//
+// The address cannot change. Create another webhook instead. Events that happen while a webhook is disabled are not sent later, but messages that were already waiting are. Requires `policy.manage` for the whole workspace.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PATCH /workspaces/{workspaceId}/webhooks/{webhookId} (the `UpdateWebhook` operationId).
+func (c *Client) UpdateWebhook(ctx context.Context, workspaceID WorkspaceID, webhookID WebhookPath, body UpdateWebhookJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateWebhookRequest(c.Server, workspaceID, webhookID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListWebhookDeliveries List the messages of a webhook, newest first.
+//
+// The history covers seven days. Requires `audit.read` for the whole workspace.
+//
+// Corresponds with GET /workspaces/{workspaceId}/webhooks/{webhookId}/deliveries (the `ListWebhookDeliveries` operationId).
+func (c *Client) ListWebhookDeliveries(ctx context.Context, workspaceID WorkspaceID, webhookID WebhookPath, params *ListWebhookDeliveriesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListWebhookDeliveriesRequest(c.Server, workspaceID, webhookID, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RetryWebhookDelivery Send a message again.
+//
+// The message keeps its `id`, whether it was delivered before or not. Requires `policy.manage` for the whole workspace.
+//
+// Corresponds with POST /workspaces/{workspaceId}/webhooks/{webhookId}/deliveries/{deliveryId}/retry (the `RetryWebhookDelivery` operationId).
+func (c *Client) RetryWebhookDelivery(ctx context.Context, workspaceID WorkspaceID, webhookID WebhookPath, deliveryID WebhookDeliveryPath, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRetryWebhookDeliveryRequest(c.Server, workspaceID, webhookID, deliveryID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RotateWebhookSecretWithBody Replace the signing secret.
+//
+// During the overlap every message carries a signature of each secret, so the endpoint can change over without refusing any. The new secret is returned only now. A second rotation fails with `rotation_pending` until the overlap ends, unless it asks for none. Requires `policy.manage` for the whole workspace.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/webhooks/{webhookId}/secret (the `RotateWebhookSecret` operationId).
+func (c *Client) RotateWebhookSecretWithBody(ctx context.Context, workspaceID WorkspaceID, webhookID WebhookPath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRotateWebhookSecretRequestWithBody(c.Server, workspaceID, webhookID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RotateWebhookSecret Replace the signing secret.
+//
+// During the overlap every message carries a signature of each secret, so the endpoint can change over without refusing any. The new secret is returned only now. A second rotation fails with `rotation_pending` until the overlap ends, unless it asks for none. Requires `policy.manage` for the whole workspace.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/webhooks/{webhookId}/secret (the `RotateWebhookSecret` operationId).
+func (c *Client) RotateWebhookSecret(ctx context.Context, workspaceID WorkspaceID, webhookID WebhookPath, body RotateWebhookSecretJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRotateWebhookSecretRequest(c.Server, workspaceID, webhookID, body)
 	if err != nil {
 		return nil, err
 	}
@@ -11853,6 +12830,47 @@ func NewUpdateAgentRequestWithBody(server string, workspaceID WorkspaceID, agent
 	return req, nil
 }
 
+// NewGetAgentUsageRequest constructs an http.Request for the GetAgentUsage method
+func NewGetAgentUsageRequest(server string, workspaceID WorkspaceID, agentID openapi_types.UUID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "agentId", agentID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/agents/" + pathParam1 + "/usage"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetEffectiveRequest constructs an http.Request for the GetEffective method
 func NewGetEffectiveRequest(server string, workspaceID WorkspaceID, scopeID ScopeID, params *GetEffectiveParams) (*http.Request, error) {
 	var err error
@@ -12142,6 +13160,69 @@ func NewPutTargetRequestWithBody(server string, workspaceID WorkspaceID, scopeID
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewRestartTargetRequest constructs an http.Request for the RestartTarget method
+func NewRestartTargetRequest(server string, workspaceID WorkspaceID, scopeID ScopeID, environmentID EnvironmentPath, params *RestartTargetParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "scopeId", scopeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "environmentId", environmentID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/applications/" + pathParam1 + "/targets/" + pathParam2 + "/restarts"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+
+		if params.IdempotencyKey != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "Idempotency-Key", *params.IdempotencyKey, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("Idempotency-Key", headerParam0)
+		}
+
+	}
 
 	return req, nil
 }
@@ -15577,6 +16658,68 @@ func NewListInstancesRequest(server string, workspaceID WorkspaceID, params *Lis
 	return req, nil
 }
 
+// NewCommandInstancesRequest calls the generic CommandInstances builder with application/json body
+func NewCommandInstancesRequest(server string, workspaceID WorkspaceID, params *CommandInstancesParams, body CommandInstancesJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCommandInstancesRequestWithBody(server, workspaceID, params, "application/json", bodyReader)
+}
+
+// NewCommandInstancesRequestWithBody constructs an http.Request for the CommandInstances method, with any body, and a specified content type
+func NewCommandInstancesRequestWithBody(server string, workspaceID WorkspaceID, params *CommandInstancesParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/instances/commands"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	if params != nil {
+
+		if params.IdempotencyKey != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "Idempotency-Key", *params.IdempotencyKey, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("Idempotency-Key", headerParam0)
+		}
+
+	}
+
+	return req, nil
+}
+
 // NewGetInstanceRequest constructs an http.Request for the GetInstance method
 func NewGetInstanceRequest(server string, workspaceID WorkspaceID, instanceID openapi_types.UUID) (*http.Request, error) {
 	var err error
@@ -15682,6 +16825,47 @@ func NewCommandInstanceRequestWithBody(server string, workspaceID WorkspaceID, i
 			req.Header.Set("Idempotency-Key", headerParam0)
 		}
 
+	}
+
+	return req, nil
+}
+
+// NewGetInstanceUsageRequest constructs an http.Request for the GetInstanceUsage method
+func NewGetInstanceUsageRequest(server string, workspaceID WorkspaceID, instanceID openapi_types.UUID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "instanceId", instanceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/instances/" + pathParam1 + "/usage"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
 	}
 
 	return req, nil
@@ -19243,6 +20427,417 @@ func NewWriteUploadRequestWithBody(server string, workspaceID WorkspaceID, uploa
 	return req, nil
 }
 
+// NewListWebhooksRequest constructs an http.Request for the ListWebhooks method
+func NewListWebhooksRequest(server string, workspaceID WorkspaceID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/webhooks"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreateWebhookRequest calls the generic CreateWebhook builder with application/json body
+func NewCreateWebhookRequest(server string, workspaceID WorkspaceID, body CreateWebhookJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateWebhookRequestWithBody(server, workspaceID, "application/json", bodyReader)
+}
+
+// NewCreateWebhookRequestWithBody constructs an http.Request for the CreateWebhook method, with any body, and a specified content type
+func NewCreateWebhookRequestWithBody(server string, workspaceID WorkspaceID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/webhooks"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDeleteWebhookRequest constructs an http.Request for the DeleteWebhook method
+func NewDeleteWebhookRequest(server string, workspaceID WorkspaceID, webhookID WebhookPath) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "webhookId", webhookID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/webhooks/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetWebhookRequest constructs an http.Request for the GetWebhook method
+func NewGetWebhookRequest(server string, workspaceID WorkspaceID, webhookID WebhookPath) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "webhookId", webhookID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/webhooks/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewUpdateWebhookRequest calls the generic UpdateWebhook builder with application/json body
+func NewUpdateWebhookRequest(server string, workspaceID WorkspaceID, webhookID WebhookPath, body UpdateWebhookJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewUpdateWebhookRequestWithBody(server, workspaceID, webhookID, "application/json", bodyReader)
+}
+
+// NewUpdateWebhookRequestWithBody constructs an http.Request for the UpdateWebhook method, with any body, and a specified content type
+func NewUpdateWebhookRequestWithBody(server string, workspaceID WorkspaceID, webhookID WebhookPath, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "webhookId", webhookID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/webhooks/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPatch, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewListWebhookDeliveriesRequest constructs an http.Request for the ListWebhookDeliveries method
+func NewListWebhookDeliveriesRequest(server string, workspaceID WorkspaceID, webhookID WebhookPath, params *ListWebhookDeliveriesParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "webhookId", webhookID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/webhooks/" + pathParam1 + "/deliveries"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.State != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "state", *params.State, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewRetryWebhookDeliveryRequest constructs an http.Request for the RetryWebhookDelivery method
+func NewRetryWebhookDeliveryRequest(server string, workspaceID WorkspaceID, webhookID WebhookPath, deliveryID WebhookDeliveryPath) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "webhookId", webhookID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "deliveryId", deliveryID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/webhooks/" + pathParam1 + "/deliveries/" + pathParam2 + "/retry"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewRotateWebhookSecretRequest calls the generic RotateWebhookSecret builder with application/json body
+func NewRotateWebhookSecretRequest(server string, workspaceID WorkspaceID, webhookID WebhookPath, body RotateWebhookSecretJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewRotateWebhookSecretRequestWithBody(server, workspaceID, webhookID, "application/json", bodyReader)
+}
+
+// NewRotateWebhookSecretRequestWithBody constructs an http.Request for the RotateWebhookSecret method, with any body, and a specified content type
+func NewRotateWebhookSecretRequestWithBody(server string, workspaceID WorkspaceID, webhookID WebhookPath, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "webhookId", webhookID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/webhooks/" + pathParam1 + "/secret"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 func (c *Client) applyEditors(ctx context.Context, req *http.Request, additionalEditors []RequestEditorFn) error {
 	for _, r := range c.RequestEditors {
 		if err := r(ctx, req); err != nil {
@@ -19879,6 +21474,13 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PATCH /workspaces/{workspaceId}/agents/{agentId} (the `UpdateAgent` operationId).
 	UpdateAgentWithResponse(ctx context.Context, workspaceID WorkspaceID, agentID openapi_types.UUID, body UpdateAgentJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateAgentResponse, error)
 
+	// GetAgentUsageWithResponse Report what an agent's machine uses now and used in the last day.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/agents/{agentId}/usage (the `GetAgentUsage` operationId).
+	GetAgentUsageWithResponse(ctx context.Context, workspaceID WorkspaceID, agentID openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetAgentUsageResponse, error)
+
 	// GetEffectiveWithResponse Resolve an application's configuration for an environment.
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -19917,6 +21519,15 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with PUT /workspaces/{workspaceId}/applications/{scopeId}/targets/{environmentId} (the `PutTarget` operationId).
 	PutTargetWithResponse(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, environmentID EnvironmentPath, body PutTargetJSONRequestBody, reqEditors ...RequestEditorFn) (*PutTargetResponse, error)
+
+	// RestartTargetWithResponse Restart an application's running instances a few at a time.
+	//
+	// Creates a deployment of kind `restart` that keeps within `maxUnavailable` and changes no release, so it needs no approval. Requires `instance.control`. Fails with `deployment_active` while another deployment is unfinished.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/applications/{scopeId}/targets/{environmentId}/restarts (the `RestartTarget` operationId).
+	RestartTargetWithResponse(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, environmentID EnvironmentPath, params *RestartTargetParams, reqEditors ...RequestEditorFn) (*RestartTargetResponse, error)
 
 	// ListAssetsWithResponse List assets at scopes the caller can read, or that such scopes reference.
 	//
@@ -20098,6 +21709,8 @@ type ClientWithResponsesInterface interface {
 	VerifyAuditsWithResponse(ctx context.Context, workspaceID WorkspaceID, params *VerifyAuditsParams, reqEditors ...RequestEditorFn) (*VerifyAuditsResponse, error)
 
 	// GetCapacityWithResponse Report agent capacity and instances that could not be placed.
+	//
+	// Everything that a system outside Runtime needs to add or remove machines. A deployment that waits for approval is not demand yet.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -20506,6 +22119,24 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /workspaces/{workspaceId}/instances (the `ListInstances` operationId).
 	ListInstancesWithResponse(ctx context.Context, workspaceID WorkspaceID, params *ListInstancesParams, reqEditors ...RequestEditorFn) (*ListInstancesResponse, error)
 
+	// CommandInstancesWithBodyWithResponse Start, stop, or restart several instances at once.
+	//
+	// Commands each instance on its own, so some can be refused while others are queued. `maxUnavailable` does not apply. Restart the target instead to keep it available.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/instances/commands (the `CommandInstances` operationId).
+	CommandInstancesWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, params *CommandInstancesParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CommandInstancesResponse, error)
+
+	// CommandInstancesWithResponse Start, stop, or restart several instances at once.
+	//
+	// Commands each instance on its own, so some can be refused while others are queued. `maxUnavailable` does not apply. Restart the target instead to keep it available.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/instances/commands (the `CommandInstances` operationId).
+	CommandInstancesWithResponse(ctx context.Context, workspaceID WorkspaceID, params *CommandInstancesParams, body CommandInstancesJSONRequestBody, reqEditors ...RequestEditorFn) (*CommandInstancesResponse, error)
+
 	// GetInstanceWithResponse Read an instance's desired and observed state.
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -20526,6 +22157,13 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/commands (the `CommandInstance` operationId).
 	CommandInstanceWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID openapi_types.UUID, params *CommandInstanceParams, body CommandInstanceJSONRequestBody, reqEditors ...RequestEditorFn) (*CommandInstanceResponse, error)
+
+	// GetInstanceUsageWithResponse Report what an instance uses now and used in the last day.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/instances/{instanceId}/usage (the `GetInstanceUsage` operationId).
+	GetInstanceUsageWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetInstanceUsageResponse, error)
 
 	// ListMembersWithResponse List members.
 	//
@@ -21137,6 +22775,105 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with PUT /workspaces/{workspaceId}/uploads/{uploadId}/content (the `WriteUpload` operationId).
 	WriteUploadWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, uploadID UploadPath, params *WriteUploadParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*WriteUploadResponse, error)
+
+	// ListWebhooksWithResponse List the endpoints that are told about events, and whether they accept them.
+	//
+	// Requires `audit.read` for the whole workspace.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/webhooks (the `ListWebhooks` operationId).
+	ListWebhooksWithResponse(ctx context.Context, workspaceID WorkspaceID, reqEditors ...RequestEditorFn) (*ListWebhooksResponse, error)
+
+	// CreateWebhookWithBodyWithResponse Send events to an HTTPS endpoint.
+	//
+	// Runtime sends each event as one `POST` with a `WebhookMessage`, signed as the Standard Webhooks specification describes. It repeats a message until the endpoint answers with a 2xx status, so the endpoint must ignore an `id` that it already has. Messages can arrive out of order. An answer never approves or changes anything. The signing secret is returned only now. Requires `policy.manage` for the whole workspace.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/webhooks (the `CreateWebhook` operationId).
+	CreateWebhookWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateWebhookResponse, error)
+
+	// CreateWebhookWithResponse Send events to an HTTPS endpoint.
+	//
+	// Runtime sends each event as one `POST` with a `WebhookMessage`, signed as the Standard Webhooks specification describes. It repeats a message until the endpoint answers with a 2xx status, so the endpoint must ignore an `id` that it already has. Messages can arrive out of order. An answer never approves or changes anything. The signing secret is returned only now. Requires `policy.manage` for the whole workspace.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/webhooks (the `CreateWebhook` operationId).
+	CreateWebhookWithResponse(ctx context.Context, workspaceID WorkspaceID, body CreateWebhookJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateWebhookResponse, error)
+
+	// DeleteWebhookWithResponse Stop sending events to an endpoint and forget it.
+	//
+	// Its delivery history is deleted too. Requires `policy.manage` for the whole workspace.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /workspaces/{workspaceId}/webhooks/{webhookId} (the `DeleteWebhook` operationId).
+	DeleteWebhookWithResponse(ctx context.Context, workspaceID WorkspaceID, webhookID WebhookPath, reqEditors ...RequestEditorFn) (*DeleteWebhookResponse, error)
+
+	// GetWebhookWithResponse Read a webhook and the state of its delivery.
+	//
+	// Requires `audit.read` for the whole workspace.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/webhooks/{webhookId} (the `GetWebhook` operationId).
+	GetWebhookWithResponse(ctx context.Context, workspaceID WorkspaceID, webhookID WebhookPath, reqEditors ...RequestEditorFn) (*GetWebhookResponse, error)
+
+	// UpdateWebhookWithBodyWithResponse Rename, enable, or disable a webhook, or choose its events.
+	//
+	// The address cannot change. Create another webhook instead. Events that happen while a webhook is disabled are not sent later, but messages that were already waiting are. Requires `policy.manage` for the whole workspace.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /workspaces/{workspaceId}/webhooks/{webhookId} (the `UpdateWebhook` operationId).
+	UpdateWebhookWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, webhookID WebhookPath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateWebhookResponse, error)
+
+	// UpdateWebhookWithResponse Rename, enable, or disable a webhook, or choose its events.
+	//
+	// The address cannot change. Create another webhook instead. Events that happen while a webhook is disabled are not sent later, but messages that were already waiting are. Requires `policy.manage` for the whole workspace.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /workspaces/{workspaceId}/webhooks/{webhookId} (the `UpdateWebhook` operationId).
+	UpdateWebhookWithResponse(ctx context.Context, workspaceID WorkspaceID, webhookID WebhookPath, body UpdateWebhookJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateWebhookResponse, error)
+
+	// ListWebhookDeliveriesWithResponse List the messages of a webhook, newest first.
+	//
+	// The history covers seven days. Requires `audit.read` for the whole workspace.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/webhooks/{webhookId}/deliveries (the `ListWebhookDeliveries` operationId).
+	ListWebhookDeliveriesWithResponse(ctx context.Context, workspaceID WorkspaceID, webhookID WebhookPath, params *ListWebhookDeliveriesParams, reqEditors ...RequestEditorFn) (*ListWebhookDeliveriesResponse, error)
+
+	// RetryWebhookDeliveryWithResponse Send a message again.
+	//
+	// The message keeps its `id`, whether it was delivered before or not. Requires `policy.manage` for the whole workspace.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/webhooks/{webhookId}/deliveries/{deliveryId}/retry (the `RetryWebhookDelivery` operationId).
+	RetryWebhookDeliveryWithResponse(ctx context.Context, workspaceID WorkspaceID, webhookID WebhookPath, deliveryID WebhookDeliveryPath, reqEditors ...RequestEditorFn) (*RetryWebhookDeliveryResponse, error)
+
+	// RotateWebhookSecretWithBodyWithResponse Replace the signing secret.
+	//
+	// During the overlap every message carries a signature of each secret, so the endpoint can change over without refusing any. The new secret is returned only now. A second rotation fails with `rotation_pending` until the overlap ends, unless it asks for none. Requires `policy.manage` for the whole workspace.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/webhooks/{webhookId}/secret (the `RotateWebhookSecret` operationId).
+	RotateWebhookSecretWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, webhookID WebhookPath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RotateWebhookSecretResponse, error)
+
+	// RotateWebhookSecretWithResponse Replace the signing secret.
+	//
+	// During the overlap every message carries a signature of each secret, so the endpoint can change over without refusing any. The new secret is returned only now. A second rotation fails with `rotation_pending` until the overlap ends, unless it asks for none. Requires `policy.manage` for the whole workspace.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/webhooks/{webhookId}/secret (the `RotateWebhookSecret` operationId).
+	RotateWebhookSecretWithResponse(ctx context.Context, workspaceID WorkspaceID, webhookID WebhookPath, body RotateWebhookSecretJSONRequestBody, reqEditors ...RequestEditorFn) (*RotateWebhookSecretResponse, error)
 }
 
 type CompleteAccountResetResponse struct {
@@ -23518,6 +25255,54 @@ func (r UpdateAgentResponse) ContentType() string {
 	return ""
 }
 
+type GetAgentUsageResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *UsageHistory
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetAgentUsageResponse) GetJSON200() *UsageHistory {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetAgentUsageResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetAgentUsageResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetAgentUsageResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetAgentUsageResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetAgentUsageResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetEffectiveResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -23704,6 +25489,54 @@ func (r PutTargetResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r PutTargetResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RestartTargetResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *Deployment
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r RestartTargetResponse) GetJSON201() *Deployment {
+	return r.JSON201
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r RestartTargetResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r RestartTargetResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RestartTargetResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RestartTargetResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RestartTargetResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -26328,6 +28161,54 @@ func (r ListInstancesResponse) ContentType() string {
 	return ""
 }
 
+type CommandInstancesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *InstanceBatchResult
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r CommandInstancesResponse) GetJSON200() *InstanceBatchResult {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r CommandInstancesResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r CommandInstancesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CommandInstancesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CommandInstancesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CommandInstancesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetInstanceResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -26418,6 +28299,54 @@ func (r CommandInstanceResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r CommandInstanceResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetInstanceUsageResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *UsageHistory
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetInstanceUsageResponse) GetJSON200() *UsageHistory {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetInstanceUsageResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetInstanceUsageResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetInstanceUsageResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetInstanceUsageResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetInstanceUsageResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -29221,6 +31150,376 @@ func (r WriteUploadResponse) ContentType() string {
 	return ""
 }
 
+type ListWebhooksResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *WebhookList
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListWebhooksResponse) GetJSON200() *WebhookList {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListWebhooksResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListWebhooksResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListWebhooksResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListWebhooksResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListWebhooksResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CreateWebhookResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *WebhookSecret
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CreateWebhookResponse) GetJSON201() *WebhookSecret {
+	return r.JSON201
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r CreateWebhookResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateWebhookResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateWebhookResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateWebhookResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateWebhookResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeleteWebhookResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r DeleteWebhookResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteWebhookResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteWebhookResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteWebhookResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteWebhookResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetWebhookResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Webhook
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetWebhookResponse) GetJSON200() *Webhook {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetWebhookResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetWebhookResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetWebhookResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetWebhookResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetWebhookResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type UpdateWebhookResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Webhook
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r UpdateWebhookResponse) GetJSON200() *Webhook {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r UpdateWebhookResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r UpdateWebhookResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UpdateWebhookResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UpdateWebhookResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UpdateWebhookResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListWebhookDeliveriesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *WebhookDeliveryPage
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListWebhookDeliveriesResponse) GetJSON200() *WebhookDeliveryPage {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListWebhookDeliveriesResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListWebhookDeliveriesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListWebhookDeliveriesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListWebhookDeliveriesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListWebhookDeliveriesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RetryWebhookDeliveryResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r RetryWebhookDeliveryResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r RetryWebhookDeliveryResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RetryWebhookDeliveryResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RetryWebhookDeliveryResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RetryWebhookDeliveryResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RotateWebhookSecretResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *WebhookSecret
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r RotateWebhookSecretResponse) GetJSON200() *WebhookSecret {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r RotateWebhookSecretResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r RotateWebhookSecretResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RotateWebhookSecretResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RotateWebhookSecretResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RotateWebhookSecretResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 // CompleteAccountResetWithBodyWithResponse Set a new password with a one-time reset code.
 //
 // Ends every session of the account. Removes its second factors when the code was issued for that.
@@ -30233,6 +32532,19 @@ func (c *ClientWithResponses) UpdateAgentWithResponse(ctx context.Context, works
 	return ParseUpdateAgentResponse(rsp)
 }
 
+// GetAgentUsageWithResponse Report what an agent's machine uses now and used in the last day.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/agents/{agentId}/usage (the `GetAgentUsage` operationId).
+func (c *ClientWithResponses) GetAgentUsageWithResponse(ctx context.Context, workspaceID WorkspaceID, agentID openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetAgentUsageResponse, error) {
+	rsp, err := c.GetAgentUsage(ctx, workspaceID, agentID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetAgentUsageResponse(rsp)
+}
+
 // GetEffectiveWithResponse Resolve an application's configuration for an environment.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -30300,6 +32612,21 @@ func (c *ClientWithResponses) PutTargetWithResponse(ctx context.Context, workspa
 		return nil, err
 	}
 	return ParsePutTargetResponse(rsp)
+}
+
+// RestartTargetWithResponse Restart an application's running instances a few at a time.
+//
+// Creates a deployment of kind `restart` that keeps within `maxUnavailable` and changes no release, so it needs no approval. Requires `instance.control`. Fails with `deployment_active` while another deployment is unfinished.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/applications/{scopeId}/targets/{environmentId}/restarts (the `RestartTarget` operationId).
+func (c *ClientWithResponses) RestartTargetWithResponse(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, environmentID EnvironmentPath, params *RestartTargetParams, reqEditors ...RequestEditorFn) (*RestartTargetResponse, error) {
+	rsp, err := c.RestartTarget(ctx, workspaceID, scopeID, environmentID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRestartTargetResponse(rsp)
 }
 
 // ListAssetsWithResponse List assets at scopes the caller can read, or that such scopes reference.
@@ -30608,6 +32935,8 @@ func (c *ClientWithResponses) VerifyAuditsWithResponse(ctx context.Context, work
 }
 
 // GetCapacityWithResponse Report agent capacity and instances that could not be placed.
+//
+// Everything that a system outside Runtime needs to add or remove machines. A deployment that waits for approval is not demand yet.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -31322,6 +33651,36 @@ func (c *ClientWithResponses) ListInstancesWithResponse(ctx context.Context, wor
 	return ParseListInstancesResponse(rsp)
 }
 
+// CommandInstancesWithBodyWithResponse Start, stop, or restart several instances at once.
+//
+// Commands each instance on its own, so some can be refused while others are queued. `maxUnavailable` does not apply. Restart the target instead to keep it available.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/instances/commands (the `CommandInstances` operationId).
+func (c *ClientWithResponses) CommandInstancesWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, params *CommandInstancesParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CommandInstancesResponse, error) {
+	rsp, err := c.CommandInstancesWithBody(ctx, workspaceID, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCommandInstancesResponse(rsp)
+}
+
+// CommandInstancesWithResponse Start, stop, or restart several instances at once.
+//
+// Commands each instance on its own, so some can be refused while others are queued. `maxUnavailable` does not apply. Restart the target instead to keep it available.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/instances/commands (the `CommandInstances` operationId).
+func (c *ClientWithResponses) CommandInstancesWithResponse(ctx context.Context, workspaceID WorkspaceID, params *CommandInstancesParams, body CommandInstancesJSONRequestBody, reqEditors ...RequestEditorFn) (*CommandInstancesResponse, error) {
+	rsp, err := c.CommandInstances(ctx, workspaceID, params, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCommandInstancesResponse(rsp)
+}
+
 // GetInstanceWithResponse Read an instance's desired and observed state.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -31359,6 +33718,19 @@ func (c *ClientWithResponses) CommandInstanceWithResponse(ctx context.Context, w
 		return nil, err
 	}
 	return ParseCommandInstanceResponse(rsp)
+}
+
+// GetInstanceUsageWithResponse Report what an instance uses now and used in the last day.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/instances/{instanceId}/usage (the `GetInstanceUsage` operationId).
+func (c *ClientWithResponses) GetInstanceUsageWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetInstanceUsageResponse, error) {
+	rsp, err := c.GetInstanceUsage(ctx, workspaceID, instanceID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetInstanceUsageResponse(rsp)
 }
 
 // ListMembersWithResponse List members.
@@ -32432,6 +34804,171 @@ func (c *ClientWithResponses) WriteUploadWithBodyWithResponse(ctx context.Contex
 		return nil, err
 	}
 	return ParseWriteUploadResponse(rsp)
+}
+
+// ListWebhooksWithResponse List the endpoints that are told about events, and whether they accept them.
+//
+// Requires `audit.read` for the whole workspace.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/webhooks (the `ListWebhooks` operationId).
+func (c *ClientWithResponses) ListWebhooksWithResponse(ctx context.Context, workspaceID WorkspaceID, reqEditors ...RequestEditorFn) (*ListWebhooksResponse, error) {
+	rsp, err := c.ListWebhooks(ctx, workspaceID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListWebhooksResponse(rsp)
+}
+
+// CreateWebhookWithBodyWithResponse Send events to an HTTPS endpoint.
+//
+// Runtime sends each event as one `POST` with a `WebhookMessage`, signed as the Standard Webhooks specification describes. It repeats a message until the endpoint answers with a 2xx status, so the endpoint must ignore an `id` that it already has. Messages can arrive out of order. An answer never approves or changes anything. The signing secret is returned only now. Requires `policy.manage` for the whole workspace.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/webhooks (the `CreateWebhook` operationId).
+func (c *ClientWithResponses) CreateWebhookWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateWebhookResponse, error) {
+	rsp, err := c.CreateWebhookWithBody(ctx, workspaceID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateWebhookResponse(rsp)
+}
+
+// CreateWebhookWithResponse Send events to an HTTPS endpoint.
+//
+// Runtime sends each event as one `POST` with a `WebhookMessage`, signed as the Standard Webhooks specification describes. It repeats a message until the endpoint answers with a 2xx status, so the endpoint must ignore an `id` that it already has. Messages can arrive out of order. An answer never approves or changes anything. The signing secret is returned only now. Requires `policy.manage` for the whole workspace.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/webhooks (the `CreateWebhook` operationId).
+func (c *ClientWithResponses) CreateWebhookWithResponse(ctx context.Context, workspaceID WorkspaceID, body CreateWebhookJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateWebhookResponse, error) {
+	rsp, err := c.CreateWebhook(ctx, workspaceID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateWebhookResponse(rsp)
+}
+
+// DeleteWebhookWithResponse Stop sending events to an endpoint and forget it.
+//
+// Its delivery history is deleted too. Requires `policy.manage` for the whole workspace.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /workspaces/{workspaceId}/webhooks/{webhookId} (the `DeleteWebhook` operationId).
+func (c *ClientWithResponses) DeleteWebhookWithResponse(ctx context.Context, workspaceID WorkspaceID, webhookID WebhookPath, reqEditors ...RequestEditorFn) (*DeleteWebhookResponse, error) {
+	rsp, err := c.DeleteWebhook(ctx, workspaceID, webhookID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteWebhookResponse(rsp)
+}
+
+// GetWebhookWithResponse Read a webhook and the state of its delivery.
+//
+// Requires `audit.read` for the whole workspace.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/webhooks/{webhookId} (the `GetWebhook` operationId).
+func (c *ClientWithResponses) GetWebhookWithResponse(ctx context.Context, workspaceID WorkspaceID, webhookID WebhookPath, reqEditors ...RequestEditorFn) (*GetWebhookResponse, error) {
+	rsp, err := c.GetWebhook(ctx, workspaceID, webhookID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetWebhookResponse(rsp)
+}
+
+// UpdateWebhookWithBodyWithResponse Rename, enable, or disable a webhook, or choose its events.
+//
+// The address cannot change. Create another webhook instead. Events that happen while a webhook is disabled are not sent later, but messages that were already waiting are. Requires `policy.manage` for the whole workspace.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /workspaces/{workspaceId}/webhooks/{webhookId} (the `UpdateWebhook` operationId).
+func (c *ClientWithResponses) UpdateWebhookWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, webhookID WebhookPath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateWebhookResponse, error) {
+	rsp, err := c.UpdateWebhookWithBody(ctx, workspaceID, webhookID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateWebhookResponse(rsp)
+}
+
+// UpdateWebhookWithResponse Rename, enable, or disable a webhook, or choose its events.
+//
+// The address cannot change. Create another webhook instead. Events that happen while a webhook is disabled are not sent later, but messages that were already waiting are. Requires `policy.manage` for the whole workspace.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /workspaces/{workspaceId}/webhooks/{webhookId} (the `UpdateWebhook` operationId).
+func (c *ClientWithResponses) UpdateWebhookWithResponse(ctx context.Context, workspaceID WorkspaceID, webhookID WebhookPath, body UpdateWebhookJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateWebhookResponse, error) {
+	rsp, err := c.UpdateWebhook(ctx, workspaceID, webhookID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateWebhookResponse(rsp)
+}
+
+// ListWebhookDeliveriesWithResponse List the messages of a webhook, newest first.
+//
+// The history covers seven days. Requires `audit.read` for the whole workspace.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/webhooks/{webhookId}/deliveries (the `ListWebhookDeliveries` operationId).
+func (c *ClientWithResponses) ListWebhookDeliveriesWithResponse(ctx context.Context, workspaceID WorkspaceID, webhookID WebhookPath, params *ListWebhookDeliveriesParams, reqEditors ...RequestEditorFn) (*ListWebhookDeliveriesResponse, error) {
+	rsp, err := c.ListWebhookDeliveries(ctx, workspaceID, webhookID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListWebhookDeliveriesResponse(rsp)
+}
+
+// RetryWebhookDeliveryWithResponse Send a message again.
+//
+// The message keeps its `id`, whether it was delivered before or not. Requires `policy.manage` for the whole workspace.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/webhooks/{webhookId}/deliveries/{deliveryId}/retry (the `RetryWebhookDelivery` operationId).
+func (c *ClientWithResponses) RetryWebhookDeliveryWithResponse(ctx context.Context, workspaceID WorkspaceID, webhookID WebhookPath, deliveryID WebhookDeliveryPath, reqEditors ...RequestEditorFn) (*RetryWebhookDeliveryResponse, error) {
+	rsp, err := c.RetryWebhookDelivery(ctx, workspaceID, webhookID, deliveryID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRetryWebhookDeliveryResponse(rsp)
+}
+
+// RotateWebhookSecretWithBodyWithResponse Replace the signing secret.
+//
+// During the overlap every message carries a signature of each secret, so the endpoint can change over without refusing any. The new secret is returned only now. A second rotation fails with `rotation_pending` until the overlap ends, unless it asks for none. Requires `policy.manage` for the whole workspace.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/webhooks/{webhookId}/secret (the `RotateWebhookSecret` operationId).
+func (c *ClientWithResponses) RotateWebhookSecretWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, webhookID WebhookPath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RotateWebhookSecretResponse, error) {
+	rsp, err := c.RotateWebhookSecretWithBody(ctx, workspaceID, webhookID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRotateWebhookSecretResponse(rsp)
+}
+
+// RotateWebhookSecretWithResponse Replace the signing secret.
+//
+// During the overlap every message carries a signature of each secret, so the endpoint can change over without refusing any. The new secret is returned only now. A second rotation fails with `rotation_pending` until the overlap ends, unless it asks for none. Requires `policy.manage` for the whole workspace.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/webhooks/{webhookId}/secret (the `RotateWebhookSecret` operationId).
+func (c *ClientWithResponses) RotateWebhookSecretWithResponse(ctx context.Context, workspaceID WorkspaceID, webhookID WebhookPath, body RotateWebhookSecretJSONRequestBody, reqEditors ...RequestEditorFn) (*RotateWebhookSecretResponse, error) {
+	rsp, err := c.RotateWebhookSecret(ctx, workspaceID, webhookID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRotateWebhookSecretResponse(rsp)
 }
 
 // ParseCompleteAccountResetResponse parses an HTTP response from a CompleteAccountResetWithResponse call
@@ -34126,6 +36663,39 @@ func ParseUpdateAgentResponse(rsp *http.Response) (*UpdateAgentResponse, error) 
 	return response, nil
 }
 
+// ParseGetAgentUsageResponse parses an HTTP response from a GetAgentUsageWithResponse call
+func ParseGetAgentUsageResponse(rsp *http.Response) (*GetAgentUsageResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetAgentUsageResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest UsageHistory
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetEffectiveResponse parses an HTTP response from a GetEffectiveWithResponse call
 func ParseGetEffectiveResponse(rsp *http.Response) (*GetEffectiveResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -34251,6 +36821,39 @@ func ParsePutTargetResponse(rsp *http.Response) (*PutTargetResponse, error) {
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRestartTargetResponse parses an HTTP response from a RestartTargetWithResponse call
+func ParseRestartTargetResponse(rsp *http.Response) (*RestartTargetResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RestartTargetResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest Deployment
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
 		var dest Error
@@ -36087,6 +38690,39 @@ func ParseListInstancesResponse(rsp *http.Response) (*ListInstancesResponse, err
 	return response, nil
 }
 
+// ParseCommandInstancesResponse parses an HTTP response from a CommandInstancesWithResponse call
+func ParseCommandInstancesResponse(rsp *http.Response) (*CommandInstancesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CommandInstancesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest InstanceBatchResult
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetInstanceResponse parses an HTTP response from a GetInstanceWithResponse call
 func ParseGetInstanceResponse(rsp *http.Response) (*GetInstanceResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -36140,6 +38776,39 @@ func ParseCommandInstanceResponse(rsp *http.Response) (*CommandInstanceResponse,
 			return nil, err
 		}
 		response.JSON202 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetInstanceUsageResponse parses an HTTP response from a GetInstanceUsageWithResponse call
+func ParseGetInstanceUsageResponse(rsp *http.Response) (*GetInstanceUsageResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetInstanceUsageResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest UsageHistory
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
 		var dest Error
@@ -38069,6 +40738,262 @@ func ParseWriteUploadResponse(rsp *http.Response) (*WriteUploadResponse, error) 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest Upload
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListWebhooksResponse parses an HTTP response from a ListWebhooksWithResponse call
+func ParseListWebhooksResponse(rsp *http.Response) (*ListWebhooksResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListWebhooksResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest WebhookList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreateWebhookResponse parses an HTTP response from a CreateWebhookWithResponse call
+func ParseCreateWebhookResponse(rsp *http.Response) (*CreateWebhookResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateWebhookResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest WebhookSecret
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteWebhookResponse parses an HTTP response from a DeleteWebhookWithResponse call
+func ParseDeleteWebhookResponse(rsp *http.Response) (*DeleteWebhookResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteWebhookResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetWebhookResponse parses an HTTP response from a GetWebhookWithResponse call
+func ParseGetWebhookResponse(rsp *http.Response) (*GetWebhookResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetWebhookResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Webhook
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseUpdateWebhookResponse parses an HTTP response from a UpdateWebhookWithResponse call
+func ParseUpdateWebhookResponse(rsp *http.Response) (*UpdateWebhookResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UpdateWebhookResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Webhook
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListWebhookDeliveriesResponse parses an HTTP response from a ListWebhookDeliveriesWithResponse call
+func ParseListWebhookDeliveriesResponse(rsp *http.Response) (*ListWebhookDeliveriesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListWebhookDeliveriesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest WebhookDeliveryPage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRetryWebhookDeliveryResponse parses an HTTP response from a RetryWebhookDeliveryWithResponse call
+func ParseRetryWebhookDeliveryResponse(rsp *http.Response) (*RetryWebhookDeliveryResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RetryWebhookDeliveryResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRotateWebhookSecretResponse parses an HTTP response from a RotateWebhookSecretWithResponse call
+func ParseRotateWebhookSecretResponse(rsp *http.Response) (*RotateWebhookSecretResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RotateWebhookSecretResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest WebhookSecret
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

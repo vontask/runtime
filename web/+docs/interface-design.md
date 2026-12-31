@@ -74,12 +74,13 @@ navigation. "All environments" compares environments and is not merely an absent
 | Secrets | Which encrypted values exist |
 | Assets | Which large files exist, and in which versions |
 | Activity | Who did what, and whether the records can be trusted |
-| Settings | Environments, people, roles, tokens, policies, retention, and the workspace |
+| Settings | Environments, people, roles, tokens, policies, retention, the workspace, and for administrators of the installation its identity providers, accounts, and encryption keys |
 
 A scope has the views Running (Contents for a group), Configuration, and, for an application, Releases. A scope that
 holds a policy also has Policies, which shows every rule in effect there and the policy it comes from.
 
-Activity has the views Records, Integrity for those who may read every record, and Installation for administrators.
+Activity has the views Records, Integrity and Delivery for those who may read every record, and Installation for
+administrators.
 
 Future capabilities have these places:
 

@@ -49,8 +49,13 @@ tasks:
     cmds:
       - go test -count=1 -tags=e2e {{.CLI_ARGS | default "./test/e2e/..."}}
 
+  test:panel:
+    desc: Run the panel providers against real Pterodactyl and Pelican panels in Docker
+    cmds:
+      - go test -count=1 -timeout=40m -tags=panel {{.CLI_ARGS | default "./test/panel"}}
+
   test:all:
-    desc: Run every suite
+    desc: Run every suite except test:panel
     cmds:
       - task: test:integration
       - task: test:e2e

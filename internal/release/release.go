@@ -20,6 +20,10 @@ const Format = 1
 // FormatAssets adds files whose bytes are in asset storage. A manifest without any keeps Format, and so its digest.
 const FormatAssets = 2
 
+// FormatHooks adds lifecycle hooks, which an agent that does not know them must refuse instead of leaving out. Such a
+// manifest may also name assets.
+const FormatHooks = 3
+
 // ErrPath reports a path that cannot be written safely on every supported filesystem.
 var ErrPath = errors.New("invalid path")
 
@@ -92,6 +96,10 @@ type Workload struct {
 
 	// Live allows promotion while the application is running.
 	Live bool `json:"live,omitempty"`
+
+	Hooks Hooks `json:"hooks,omitzero"`
+
+	Rollout Rollout `json:"rollout,omitzero"`
 }
 
 // Port publishes an application port. A zero Host asks the provider to choose one.

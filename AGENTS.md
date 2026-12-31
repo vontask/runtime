@@ -57,6 +57,8 @@ you are changing.
 - [`+docs/panel-providers.md`](+docs/panel-providers.md): Pterodactyl and Pelican contracts, races, and file access.
 - [`+docs/change-governance.md`](+docs/change-governance.md): policies, proposals, approvals, and live drift.
 - [`+docs/audit-log.md`](+docs/audit-log.md): coverage, attribution, integrity, and failure behaviour.
+- [`+docs/event-webhooks.md`](+docs/event-webhooks.md): messages, signatures, retries, and external approvals.
+- [`+docs/telemetry-metrics.md`](+docs/telemetry-metrics.md): Prometheus metrics, and measured use of machines and instances.
 - [`+docs/key-rotation.md`](+docs/key-rotation.md): replacing the master key, and rotating secrets.
 - [`+docs/disconnected-operation.md`](+docs/disconnected-operation.md): retained policy, offline limits, evidence, and reconnection.
 - [`+docs/decision-log.md`](+docs/decision-log.md): settled decisions and open questions.

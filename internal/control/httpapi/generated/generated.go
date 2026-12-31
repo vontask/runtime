@@ -91,6 +91,33 @@ func (e AuditOutcome) Valid() bool {
 	}
 }
 
+// Defines values for CapacityCause.
+const (
+	CauseAgentsUnavailable CapacityCause = "agents_unavailable"
+	CauseNoAgents          CapacityCause = "no_agents"
+	CauseNoMatch           CapacityCause = "no_match"
+	CauseNoRoom            CapacityCause = "no_room"
+	CausePlacing           CapacityCause = "placing"
+)
+
+// Valid indicates whether the value is a known member of the CapacityCause enum.
+func (e CapacityCause) Valid() bool {
+	switch e {
+	case CauseAgentsUnavailable:
+		return true
+	case CauseNoAgents:
+		return true
+	case CauseNoMatch:
+		return true
+	case CauseNoRoom:
+		return true
+	case CausePlacing:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for CapacityReasonCode.
 const (
 	CapacityReasonCodeCapabilityMissing   CapacityReasonCode = "capability_missing"
@@ -163,6 +190,24 @@ func (e DecisionAction) Valid() bool {
 	case DecisionRejected:
 		return true
 	case DecisionSubmitted:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DeploymentKind.
+const (
+	DeploymentKindRelease DeploymentKind = "release"
+	DeploymentKindRestart DeploymentKind = "restart"
+)
+
+// Valid indicates whether the value is a known member of the DeploymentKind enum.
+func (e DeploymentKind) Valid() bool {
+	switch e {
+	case DeploymentKindRelease:
+		return true
+	case DeploymentKindRestart:
 		return true
 	default:
 		return false
@@ -337,6 +382,105 @@ func (e EntryKind) Valid() bool {
 	case EntryKindVariable:
 		return true
 	case EntryKindWorkload:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HookOnFailure.
+const (
+	Continue HookOnFailure = "continue"
+)
+
+// Valid indicates whether the value is a known member of the HookOnFailure enum.
+func (e HookOnFailure) Valid() bool {
+	switch e {
+	case Continue:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HookKind.
+const (
+	HookKindCommand HookKind = "command"
+	HookKindConsole HookKind = "console"
+	HookKindHTTP    HookKind = "http"
+)
+
+// Valid indicates whether the value is a known member of the HookKind enum.
+func (e HookKind) Valid() bool {
+	switch e {
+	case HookKindCommand:
+		return true
+	case HookKindConsole:
+		return true
+	case HookKindHTTP:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HookPassageState.
+const (
+	HookPassageStateFailed    HookPassageState = "failed"
+	HookPassageStateStarted   HookPassageState = "started"
+	HookPassageStateSucceeded HookPassageState = "succeeded"
+)
+
+// Valid indicates whether the value is a known member of the HookPassageState enum.
+func (e HookPassageState) Valid() bool {
+	switch e {
+	case HookPassageStateFailed:
+		return true
+	case HookPassageStateStarted:
+		return true
+	case HookPassageStateSucceeded:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HookPhase.
+const (
+	Drain    HookPhase = "drain"
+	Restore  HookPhase = "restore"
+	Validate HookPhase = "validate"
+)
+
+// Valid indicates whether the value is a known member of the HookPhase enum.
+func (e HookPhase) Valid() bool {
+	switch e {
+	case Drain:
+		return true
+	case Restore:
+		return true
+	case Validate:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for InstanceBatchAction.
+const (
+	InstanceBatchActionRestart InstanceBatchAction = "restart"
+	InstanceBatchActionStart   InstanceBatchAction = "start"
+	InstanceBatchActionStop    InstanceBatchAction = "stop"
+)
+
+// Valid indicates whether the value is a known member of the InstanceBatchAction enum.
+func (e InstanceBatchAction) Valid() bool {
+	switch e {
+	case InstanceBatchActionRestart:
+		return true
+	case InstanceBatchActionStart:
+		return true
+	case InstanceBatchActionStop:
 		return true
 	default:
 		return false
@@ -678,6 +822,8 @@ const (
 	ActionRetentionUpdate   ProposalAction = "retention.update"
 	ActionRoleUpdate        ProposalAction = "role.update"
 	ActionScopeMove         ProposalAction = "scope.move"
+	ActionWebhookDelete     ProposalAction = "webhook.delete"
+	ActionWebhookUpdate     ProposalAction = "webhook.update"
 )
 
 // Valid indicates whether the value is a known member of the ProposalAction enum.
@@ -712,6 +858,10 @@ func (e ProposalAction) Valid() bool {
 	case ActionRoleUpdate:
 		return true
 	case ActionScopeMove:
+		return true
+	case ActionWebhookDelete:
+		return true
+	case ActionWebhookUpdate:
 		return true
 	default:
 		return false
@@ -904,6 +1054,78 @@ func (e SubjectKind) Valid() bool {
 	case SubjectKindToken:
 		return true
 	case SubjectKindUser:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for UsageMetric.
+const (
+	UsageCPU     UsageMetric = "cpu"
+	UsageDisk    UsageMetric = "disk"
+	UsageMemory  UsageMetric = "memory"
+	UsageNetwork UsageMetric = "network"
+)
+
+// Valid indicates whether the value is a known member of the UsageMetric enum.
+func (e UsageMetric) Valid() bool {
+	switch e {
+	case UsageCPU:
+		return true
+	case UsageDisk:
+		return true
+	case UsageMemory:
+		return true
+	case UsageNetwork:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WebhookDeliveryState.
+const (
+	WebhookDeliveryStateDelivered WebhookDeliveryState = "delivered"
+	WebhookDeliveryStateFailed    WebhookDeliveryState = "failed"
+	WebhookDeliveryStatePending   WebhookDeliveryState = "pending"
+)
+
+// Valid indicates whether the value is a known member of the WebhookDeliveryState enum.
+func (e WebhookDeliveryState) Valid() bool {
+	switch e {
+	case WebhookDeliveryStateDelivered:
+		return true
+	case WebhookDeliveryStateFailed:
+		return true
+	case WebhookDeliveryStatePending:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WebhookState.
+const (
+	WebhookStateCurrent   WebhookState = "current"
+	WebhookStateDisabled  WebhookState = "disabled"
+	WebhookStateFailing   WebhookState = "failing"
+	WebhookStatePending   WebhookState = "pending"
+	WebhookStateSuspended WebhookState = "suspended"
+)
+
+// Valid indicates whether the value is a known member of the WebhookState enum.
+func (e WebhookState) Valid() bool {
+	switch e {
+	case WebhookStateCurrent:
+		return true
+	case WebhookStateDisabled:
+		return true
+	case WebhookStateFailing:
+		return true
+	case WebhookStatePending:
+		return true
+	case WebhookStateSuspended:
 		return true
 	default:
 		return false
@@ -1315,24 +1537,54 @@ type CapacityAgent struct {
 	FreeInstances *int `json:"freeInstances,omitempty"`
 
 	// Fresh Whether the agent reported before the deadline.
-	Fresh      bool       `json:"fresh"`
-	Name       string     `json:"name"`
-	ReportedAt *time.Time `json:"reportedAt,omitempty"`
-	Reserved   Resources  `json:"reserved"`
-	Total      Resources  `json:"total"`
+	Fresh bool `json:"fresh"`
+
+	// Instances Instances placed here. A machine without any can be removed.
+	Instances  int             `json:"instances"`
+	Labels     Labels          `json:"labels"`
+	Name       string          `json:"name"`
+	Providers  []AgentProvider `json:"providers"`
+	ReportedAt *time.Time      `json:"reportedAt,omitempty"`
+	Reserved   Resources       `json:"reserved"`
+
+	// ReservedPorts Host ports that instances hold, such as `tcp/25565`.
+	ReservedPorts []string   `json:"reservedPorts"`
+	State         AgentState `json:"state"`
+	Total         Resources  `json:"total"`
+
+	// Usage One measurement. A value that nothing could measure is absent and named in `unknown`. It never appears as zero.
+	Usage Usage `json:"usage"`
 }
+
+// CapacityCause `no_agents` when the workspace has none, `no_match` when none has the provider, capabilities, and labels, `agents_unavailable` when those that do are cordoned or do not report, `no_room` when they are full, and `placing` when an agent has room and Runtime is about to use it.
+type CapacityCause string
 
 // CapacityDemand defines model for CapacityDemand.
 type CapacityDemand struct {
 	ApplicationID openapi_types.UUID `json:"applicationId"`
+
+	// Capabilities What the provider must support.
+	Capabilities []string `json:"capabilities"`
+
+	// Cause `no_agents` when the workspace has none, `no_match` when none has the provider, capabilities, and labels, `agents_unavailable` when those that do are cordoned or do not report, `no_room` when they are full, and `placing` when an agent has room and Runtime is about to use it.
+	Cause         CapacityCause      `json:"cause"`
 	EnvironmentID openapi_types.UUID `json:"environmentId"`
 
+	// HostPorts Fixed host ports each instance needs, such as `tcp/25565`.
+	HostPorts []string `json:"hostPorts"`
+
 	// Instances Instances waiting for an agent.
-	Instances int              `json:"instances"`
-	Labels    Labels           `json:"labels"`
-	Provider  string           `json:"provider"`
-	Reasons   []CapacityReason `json:"reasons"`
-	Resources Resources        `json:"resources"`
+	Instances int    `json:"instances"`
+	Labels    Labels `json:"labels"`
+	Provider  string `json:"provider"`
+
+	// Reasons Why each agent cannot take one more instance.
+	Reasons   []CapacityReason   `json:"reasons"`
+	ReleaseID openapi_types.UUID `json:"releaseId"`
+	Resources Resources          `json:"resources"`
+
+	// WaitingSince When the oldest of these instances began to wait.
+	WaitingSince time.Time `json:"waitingSince"`
 }
 
 // CapacityReason defines model for CapacityReason.
@@ -1471,18 +1723,30 @@ type Deployment struct {
 	ApplicationID openapi_types.UUID `json:"applicationId"`
 
 	// Author Who performed an action. The name is the one recorded at the time.
-	Author        Actor              `json:"author"`
-	Cancelling    bool               `json:"cancelling"`
-	CreatedAt     time.Time          `json:"createdAt"`
-	EnvironmentID openapi_types.UUID `json:"environmentId"`
-	FinishedAt    *time.Time         `json:"finishedAt,omitempty"`
-	ID            openapi_types.UUID `json:"id"`
-	Message       *string            `json:"message,omitempty"`
+	Author Actor `json:"author"`
+
+	// AutomaticRollback Whether a failure returns the previous release by itself.
+	AutomaticRollback bool               `json:"automaticRollback"`
+	Cancelling        bool               `json:"cancelling"`
+	CreatedAt         time.Time          `json:"createdAt"`
+	EnvironmentID     openapi_types.UUID `json:"environmentId"`
+
+	// FailureThreshold How many failed instances stop the deployment.
+	FailureThreshold int                `json:"failureThreshold"`
+	FinishedAt       *time.Time         `json:"finishedAt,omitempty"`
+	ID               openapi_types.UUID `json:"id"`
+
+	// Kind `restart` restarts instances on the release they already have.
+	Kind    DeploymentKind `json:"kind"`
+	Message *string        `json:"message,omitempty"`
 
 	// PreviousReleaseID The active release when the deployment started.
 	PreviousReleaseID *openapi_types.UUID `json:"previousReleaseId,omitempty"`
 	Progress          DeploymentProgress  `json:"progress"`
 	ReleaseID         openapi_types.UUID  `json:"releaseId"`
+
+	// RollbackOf The failed deployment that this one undoes.
+	RollbackOf *openapi_types.UUID `json:"rollbackOf,omitempty"`
 
 	// State `awaiting_approval` has started nothing and holds back no other deployment. Starting it needs an approval.
 	State DeploymentState `json:"state"`
@@ -1507,6 +1771,9 @@ type DeploymentApproval struct {
 type DeploymentCreate struct {
 	ReleaseID openapi_types.UUID `json:"releaseId"`
 }
+
+// DeploymentKind `restart` restarts instances on the release they already have.
+type DeploymentKind string
 
 // DeploymentPage defines model for DeploymentPage.
 type DeploymentPage struct {
@@ -1957,6 +2224,59 @@ type GroupMappingPage struct {
 // GroupsClaim The claim that lists a person's groups. Defaults to `groups`.
 type GroupsClaim = string
 
+// Hook defines model for Hook.
+type Hook struct {
+	Body *string `json:"body,omitempty"`
+
+	// Command The name of a program that the agent's own configuration allows, followed by its arguments.
+	Command *[]string          `json:"command,omitempty"`
+	Headers *map[string]string `json:"headers,omitempty"`
+
+	// Input One console line.
+	Input     *string        `json:"input,omitempty"`
+	Kind      HookKind       `json:"kind"`
+	Method    *string        `json:"method,omitempty"`
+	OnFailure *HookOnFailure `json:"onFailure,omitempty"`
+
+	// Repeatable Whether running the hook again does no harm.
+	Repeatable     *bool   `json:"repeatable,omitempty"`
+	Retries        *int    `json:"retries,omitempty"`
+	TimeoutSeconds *int    `json:"timeoutSeconds,omitempty"`
+	URL            *string `json:"url,omitempty"`
+
+	// WaitSeconds How long to wait after a success.
+	WaitSeconds *int `json:"waitSeconds,omitempty"`
+}
+
+// HookOnFailure defines model for Hook.OnFailure.
+type HookOnFailure string
+
+// HookKind defines model for HookKind.
+type HookKind string
+
+// HookPassage What one run of a lifecycle hook did. The event's message holds its output.
+type HookPassage struct {
+	Code         *string          `json:"code,omitempty"`
+	Kind         HookKind         `json:"kind"`
+	Milliseconds int64            `json:"milliseconds"`
+	Phase        HookPhase        `json:"phase"`
+	State        HookPassageState `json:"state"`
+	Try          int              `json:"try"`
+}
+
+// HookPassageState defines model for HookPassage.State.
+type HookPassageState string
+
+// HookPhase defines model for HookPhase.
+type HookPhase string
+
+// Hooks Steps around an application's stop and start.
+type Hooks struct {
+	Drain    *Hook `json:"drain,omitempty"`
+	Restore  *Hook `json:"restore,omitempty"`
+	Validate *Hook `json:"validate,omitempty"`
+}
+
 // IdentityProvider defines model for IdentityProvider.
 type IdentityProvider struct {
 	// CallbackURL Register this redirect address with the provider.
@@ -2070,6 +2390,20 @@ type Instance struct {
 	OperationID *openapi_types.UUID `json:"operationId,omitempty"`
 }
 
+// InstanceBatch defines model for InstanceBatch.
+type InstanceBatch struct {
+	Action      InstanceBatchAction  `json:"action"`
+	InstanceIds []openapi_types.UUID `json:"instanceIds"`
+}
+
+// InstanceBatchAction defines model for InstanceBatch.Action.
+type InstanceBatchAction string
+
+// InstanceBatchResult defines model for InstanceBatchResult.
+type InstanceBatchResult struct {
+	Items []InstanceOutcome `json:"items"`
+}
+
 // InstanceCommand defines model for InstanceCommand.
 type InstanceCommand struct {
 	Action InstanceCommandAction `json:"action"`
@@ -2099,10 +2433,23 @@ type InstanceObserved struct {
 	State InstanceState `json:"state"`
 }
 
+// InstanceOutcome Either the queued operation or the reason why there is none.
+type InstanceOutcome struct {
+	Error      *InstanceRefusal   `json:"error,omitempty"`
+	InstanceID openapi_types.UUID `json:"instanceId"`
+	Operation  *Operation         `json:"operation,omitempty"`
+}
+
 // InstancePage defines model for InstancePage.
 type InstancePage struct {
 	Items      []Instance `json:"items"`
 	NextCursor *string    `json:"nextCursor,omitempty"`
+}
+
+// InstanceRefusal defines model for InstanceRefusal.
+type InstanceRefusal struct {
+	Code    string `json:"code"`
+	Message string `json:"message"`
 }
 
 // InstanceState `pending` has no agent, `unknown` has no recent report, and every other value came from the agent.
@@ -2194,7 +2541,7 @@ type MasterKeyUsage struct {
 	// AuditChains Audit logs whose newest signatures need the key.
 	AuditChains int64 `json:"auditChains"`
 
-	// Credentials Credentials of audit destinations.
+	// Credentials Credentials of audit destinations and signing secrets of webhooks.
 	Credentials    int64 `json:"credentials"`
 	SecretVersions int64 `json:"secretVersions"`
 
@@ -2277,11 +2624,14 @@ type OperationAttemptState string
 
 // OperationEvent defines model for OperationEvent.
 type OperationEvent struct {
-	At       time.Time `json:"at"`
-	Attempt  int       `json:"attempt"`
-	Message  string    `json:"message"`
-	Sequence int       `json:"sequence"`
-	Stage    string    `json:"stage"`
+	At      time.Time `json:"at"`
+	Attempt int       `json:"attempt"`
+
+	// Hook What one run of a lifecycle hook did. The event's message holds its output.
+	Hook     *HookPassage `json:"hook,omitempty"`
+	Message  string       `json:"message"`
+	Sequence int          `json:"sequence"`
+	Stage    string       `json:"stage"`
 }
 
 // OperationKind defines model for OperationKind.
@@ -2524,12 +2874,13 @@ type ProposalChange struct {
 	ParentID *openapi_types.UUID `json:"parentId,omitempty"`
 	Policy   *PolicyCreate       `json:"policy,omitempty"`
 
-	// ResourceID The policy, grant, user, scope, audit destination, role, or group mapping to change.
+	// ResourceID The policy, grant, user, scope, audit destination, webhook, role, or group mapping to change.
 	ResourceID *openapi_types.UUID `json:"resourceId,omitempty"`
 	Restart    *AuditRestart       `json:"restart,omitempty"`
 	Retention  *AuditRetentionPut  `json:"retention,omitempty"`
 	Role       *RoleUpdate         `json:"role,omitempty"`
 	Update     *PolicyUpdate       `json:"update,omitempty"`
+	Webhook    *WebhookUpdate      `json:"webhook,omitempty"`
 }
 
 // ProposalCreate Takes either a draft or a change.
@@ -2746,6 +3097,15 @@ type RoleUpdate struct {
 	Name        *DisplayName     `json:"name,omitempty"`
 	Permissions *RolePermissions `json:"permissions,omitempty"`
 	Version     int              `json:"version"`
+}
+
+// Rollout defines model for Rollout.
+type Rollout struct {
+	// FailureThreshold How many failed instances stop a deployment. The default is 1.
+	FailureThreshold *int `json:"failureThreshold,omitempty"`
+
+	// Rollback Whether a failed deployment returns to the previous release by itself.
+	Rollback *bool `json:"rollback,omitempty"`
 }
 
 // Scope defines model for Scope.
@@ -3107,6 +3467,46 @@ type UploadPage struct {
 	NextCursor *string  `json:"nextCursor,omitempty"`
 }
 
+// Usage One measurement. A value that nothing could measure is absent and named in `unknown`. It never appears as zero.
+type Usage struct {
+	// CPUMillis Thousandths of a CPU core in use.
+	CPUMillis *int64 `json:"cpuMillis,omitempty"`
+
+	// DiskBytes Space in use: by the files of an instance, or on the disk that holds the data of an agent.
+	DiskBytes *int64 `json:"diskBytes,omitempty"`
+
+	// DiskTotalBytes Only for a machine.
+	DiskTotalBytes *int64 `json:"diskTotalBytes,omitempty"`
+
+	// Fresh Whether the measurement still describes the present.
+	Fresh      bool       `json:"fresh"`
+	MeasuredAt *time.Time `json:"measuredAt,omitempty"`
+
+	// MemoryBytes Memory in use without caches that can be dropped.
+	MemoryBytes *int64 `json:"memoryBytes,omitempty"`
+
+	// MemoryTotalBytes Only for a machine.
+	MemoryTotalBytes       *int64 `json:"memoryTotalBytes,omitempty"`
+	ReceivedBytesPerSecond *int64 `json:"receivedBytesPerSecond,omitempty"`
+	SentBytesPerSecond     *int64 `json:"sentBytesPerSecond,omitempty"`
+
+	// Source Who measured it: `machine`, or the name of the provider. Absent when nothing was measured.
+	Source  *string       `json:"source,omitempty"`
+	Unknown []UsageMetric `json:"unknown"`
+}
+
+// UsageHistory defines model for UsageHistory.
+type UsageHistory struct {
+	// Current One measurement. A value that nothing could measure is absent and named in `unknown`. It never appears as zero.
+	Current Usage `json:"current"`
+
+	// Points The last measurement of every five minutes for one day, oldest first.
+	Points []Usage `json:"points"`
+}
+
+// UsageMetric defines model for UsageMetric.
+type UsageMetric string
+
 // User defines model for User.
 type User struct {
 	// Administrator Whether the user may create workspaces.
@@ -3177,17 +3577,143 @@ type Violation struct {
 	Path          *string             `json:"path,omitempty"`
 }
 
+// Webhook defines model for Webhook.
+type Webhook struct {
+	// Code Why the latest attempt failed.
+	Code              *string            `json:"code,omitempty"`
+	CreatedAt         time.Time          `json:"createdAt"`
+	DeliveredAt       *time.Time         `json:"deliveredAt,omitempty"`
+	Enabled           bool               `json:"enabled"`
+	FailingSince      *time.Time         `json:"failingSince,omitempty"`
+	ID                openapi_types.UUID `json:"id"`
+	Name              string             `json:"name"`
+	NextAttemptAt     *time.Time         `json:"nextAttemptAt,omitempty"`
+	PendingDeliveries int64              `json:"pendingDeliveries"`
+
+	// PreviousSecretExpiresAt Until when the previous secret signs too, after a rotation.
+	PreviousSecretExpiresAt *time.Time `json:"previousSecretExpiresAt,omitempty"`
+
+	// State `suspended` when Runtime disabled it because it failed for three days.
+	State WebhookState `json:"state"`
+
+	// Status The HTTP status of the latest failed attempt.
+	Status      *int       `json:"status,omitempty"`
+	SuspendedAt *time.Time `json:"suspendedAt,omitempty"`
+
+	// Types Empty when it gets every event.
+	Types []WebhookEventType `json:"types"`
+	URL   string             `json:"url"`
+}
+
+// WebhookCreate defines model for WebhookCreate.
+type WebhookCreate struct {
+	// Enabled Create it disabled when a policy governs administration, and propose to enable it.
+	Enabled *bool  `json:"enabled,omitempty"`
+	Name    string `json:"name"`
+
+	// Types Omit it to get every event.
+	Types *[]WebhookEventType `json:"types,omitempty"`
+
+	// URL An HTTPS address without a user, query, or fragment.
+	URL string `json:"url"`
+}
+
+// WebhookDelivery defines model for WebhookDelivery.
+type WebhookDelivery struct {
+	AttemptedAt *time.Time `json:"attemptedAt,omitempty"`
+	Attempts    int        `json:"attempts"`
+
+	// Code Why the latest attempt failed.
+	Code        *string            `json:"code,omitempty"`
+	CreatedAt   time.Time          `json:"createdAt"`
+	DeliveredAt *time.Time         `json:"deliveredAt,omitempty"`
+	ID          openapi_types.UUID `json:"id"`
+
+	// Message What an endpoint receives. The `webhook-id` header repeats `id`. Read the resource through the API before acting on it, because it can have changed since.
+	Message       WebhookMessage       `json:"message"`
+	NextAttemptAt *time.Time           `json:"nextAttemptAt,omitempty"`
+	State         WebhookDeliveryState `json:"state"`
+
+	// Status The HTTP status of the latest failed attempt.
+	Status *int `json:"status,omitempty"`
+}
+
+// WebhookDeliveryPage defines model for WebhookDeliveryPage.
+type WebhookDeliveryPage struct {
+	Items      []WebhookDelivery `json:"items"`
+	NextCursor *string           `json:"nextCursor,omitempty"`
+}
+
+// WebhookDeliveryState defines model for WebhookDeliveryState.
+type WebhookDeliveryState string
+
+// WebhookEventType An event type such as `deployment.held`, or every type of one kind as in `deployment.*`.
+//
+// Example: deployment.held
+type WebhookEventType = string
+
+// WebhookList defines model for WebhookList.
+type WebhookList struct {
+	Items []Webhook `json:"items"`
+}
+
+// WebhookMessage What an endpoint receives. The `webhook-id` header repeats `id`. Read the resource through the API before acting on it, because it can have changed since.
+type WebhookMessage struct {
+	// At When the event happened.
+	At            time.Time           `json:"at"`
+	EnvironmentID *openapi_types.UUID `json:"environmentId,omitempty"`
+
+	// ID Identifies the event. The event stream uses the same value.
+	ID         string              `json:"id"`
+	ResourceID *openapi_types.UUID `json:"resourceId,omitempty"`
+	ScopeID    *openapi_types.UUID `json:"scopeId,omitempty"`
+
+	// State The state that a deployment, operation, instance, agent, proposal, or draft had when Runtime prepared the message.
+	State *string `json:"state,omitempty"`
+
+	// Type Example: deployment.held
+	Type        string             `json:"type"`
+	WorkspaceID openapi_types.UUID `json:"workspaceId"`
+}
+
+// WebhookRotation defines model for WebhookRotation.
+type WebhookRotation struct {
+	// OverlapMinutes How long the previous secret signs too. Zero ends every earlier secret at once.
+	OverlapMinutes *int `json:"overlapMinutes,omitempty"`
+}
+
+// WebhookSecret defines model for WebhookSecret.
+type WebhookSecret struct {
+	// Secret The key that signs messages. It is never returned again.
+	Secret  string  `json:"secret"`
+	Webhook Webhook `json:"webhook"`
+}
+
+// WebhookState `suspended` when Runtime disabled it because it failed for three days.
+type WebhookState string
+
+// WebhookUpdate defines model for WebhookUpdate.
+type WebhookUpdate struct {
+	Enabled *bool               `json:"enabled,omitempty"`
+	Name    *string             `json:"name,omitempty"`
+	Types   *[]WebhookEventType `json:"types,omitempty"`
+}
+
 // Workload defines model for Workload.
 type Workload struct {
 	Command     *[]string          `json:"command,omitempty"`
 	Environment *map[string]string `json:"environment,omitempty"`
-	Image       *string            `json:"image,omitempty"`
-	Live        *bool              `json:"live,omitempty"`
-	Mount       *string            `json:"mount,omitempty"`
-	Ports       *[]Port            `json:"ports,omitempty"`
-	Readiness   *Readiness         `json:"readiness,omitempty"`
-	Resources   *Resources         `json:"resources,omitempty"`
-	StopSeconds *int               `json:"stopSeconds,omitempty"`
+
+	// Hooks Steps around an application's stop and start.
+	Hooks       *Hooks     `json:"hooks,omitempty"`
+	Image       *string    `json:"image,omitempty"`
+	Live        *bool      `json:"live,omitempty"`
+	Mount       *string    `json:"mount,omitempty"`
+	Ports       *[]Port    `json:"ports,omitempty"`
+	Readiness   *Readiness `json:"readiness,omitempty"`
+	Resources   *Resources `json:"resources,omitempty"`
+	Rollout     *Rollout   `json:"rollout,omitempty"`
+	StopSeconds *int       `json:"stopSeconds,omitempty"`
 
 	// User A numeric user, or user and group joined by a colon.
 	User *string `json:"user,omitempty"`
@@ -3320,6 +3846,12 @@ type SecretID = openapi_types.UUID
 // UploadPath defines model for UploadPath.
 type UploadPath = openapi_types.UUID
 
+// WebhookDeliveryPath defines model for WebhookDeliveryPath.
+type WebhookDeliveryPath = openapi_types.UUID
+
+// WebhookPath defines model for WebhookPath.
+type WebhookPath = openapi_types.UUID
+
 // WorkspaceID defines model for WorkspaceId.
 type WorkspaceID = openapi_types.UUID
 
@@ -3440,6 +3972,12 @@ type ReadEffectiveParams struct {
 
 	// DraftID Apply this draft over the revision.
 	DraftID *DraftFilter `form:"draftId,omitempty" json:"draftId,omitempty"`
+}
+
+// RestartTargetParams defines parameters for RestartTarget.
+type RestartTargetParams struct {
+	// IdempotencyKey Repeating a key returns the original result. Reusing one with a different request fails with `idempotency_mismatch`.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
 // ListAssetsParams defines parameters for ListAssets.
@@ -3652,6 +4190,12 @@ type ListInstancesParams struct {
 	AgentID       *AgentFilter       `form:"agentId,omitempty" json:"agentId,omitempty"`
 }
 
+// CommandInstancesParams defines parameters for CommandInstances.
+type CommandInstancesParams struct {
+	// IdempotencyKey Repeating a key returns the original result. Reusing one with a different request fails with `idempotency_mismatch`.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
 // CommandInstanceParams defines parameters for CommandInstance.
 type CommandInstanceParams struct {
 	// IdempotencyKey Repeating a key returns the original result. Reusing one with a different request fails with `idempotency_mismatch`.
@@ -3849,6 +4393,15 @@ type WriteUploadParams struct {
 	Offset int64 `form:"offset" json:"offset"`
 }
 
+// ListWebhookDeliveriesParams defines parameters for ListWebhookDeliveries.
+type ListWebhookDeliveriesParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor *Cursor               `form:"cursor,omitempty" json:"cursor,omitempty"`
+	State  *WebhookDeliveryState `form:"state,omitempty" json:"state,omitempty"`
+}
+
 // CompleteAccountResetJSONRequestBody defines body for CompleteAccountReset for application/json ContentType.
 type CompleteAccountResetJSONRequestBody = AccountRecovery
 
@@ -3960,6 +4513,9 @@ type CreateGrantJSONRequestBody = GrantCreate
 // CreateGroupMappingJSONRequestBody defines body for CreateGroupMapping for application/json ContentType.
 type CreateGroupMappingJSONRequestBody = GroupMappingCreate
 
+// CommandInstancesJSONRequestBody defines body for CommandInstances for application/json ContentType.
+type CommandInstancesJSONRequestBody = InstanceBatch
+
 // CommandInstanceJSONRequestBody defines body for CommandInstance for application/json ContentType.
 type CommandInstanceJSONRequestBody = InstanceCommand
 
@@ -4016,6 +4572,15 @@ type CreateTokenJSONRequestBody = TokenCreate
 
 // CreateUploadJSONRequestBody defines body for CreateUpload for application/json ContentType.
 type CreateUploadJSONRequestBody = UploadCreate
+
+// CreateWebhookJSONRequestBody defines body for CreateWebhook for application/json ContentType.
+type CreateWebhookJSONRequestBody = WebhookCreate
+
+// UpdateWebhookJSONRequestBody defines body for UpdateWebhook for application/json ContentType.
+type UpdateWebhookJSONRequestBody = WebhookUpdate
+
+// RotateWebhookSecretJSONRequestBody defines body for RotateWebhookSecret for application/json ContentType.
+type RotateWebhookSecretJSONRequestBody = WebhookRotation
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
@@ -4169,6 +4734,9 @@ type ServerInterface interface {
 	// UpdateAgent Rename or cordon an agent.
 	// (PATCH /workspaces/{workspaceId}/agents/{agentId})
 	UpdateAgent(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, agentID openapi_types.UUID)
+	// GetAgentUsage Report what an agent's machine uses now and used in the last day.
+	// (GET /workspaces/{workspaceId}/agents/{agentId}/usage)
+	GetAgentUsage(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, agentID openapi_types.UUID)
 	// GetEffective Resolve an application's configuration for an environment.
 	// (GET /workspaces/{workspaceId}/applications/{scopeId}/effective)
 	GetEffective(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, scopeID ScopeID, params GetEffectiveParams)
@@ -4181,6 +4749,9 @@ type ServerInterface interface {
 	// PutTarget Create or replace an application's settings in an environment.
 	// (PUT /workspaces/{workspaceId}/applications/{scopeId}/targets/{environmentId})
 	PutTarget(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, scopeID ScopeID, environmentID EnvironmentPath)
+	// RestartTarget Restart an application's running instances a few at a time.
+	// (POST /workspaces/{workspaceId}/applications/{scopeId}/targets/{environmentId}/restarts)
+	RestartTarget(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, scopeID ScopeID, environmentID EnvironmentPath, params RestartTargetParams)
 	// ListAssets List assets at scopes the caller can read, or that such scopes reference.
 	// (GET /workspaces/{workspaceId}/assets)
 	ListAssets(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, params ListAssetsParams)
@@ -4349,12 +4920,18 @@ type ServerInterface interface {
 	// ListInstances List instances.
 	// (GET /workspaces/{workspaceId}/instances)
 	ListInstances(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, params ListInstancesParams)
+	// CommandInstances Start, stop, or restart several instances at once.
+	// (POST /workspaces/{workspaceId}/instances/commands)
+	CommandInstances(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, params CommandInstancesParams)
 	// GetInstance Read an instance's desired and observed state.
 	// (GET /workspaces/{workspaceId}/instances/{instanceId})
 	GetInstance(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, instanceID openapi_types.UUID)
 	// CommandInstance Start, stop, or restart an instance.
 	// (POST /workspaces/{workspaceId}/instances/{instanceId}/commands)
 	CommandInstance(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, instanceID openapi_types.UUID, params CommandInstanceParams)
+	// GetInstanceUsage Report what an instance uses now and used in the last day.
+	// (GET /workspaces/{workspaceId}/instances/{instanceId}/usage)
+	GetInstanceUsage(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, instanceID openapi_types.UUID)
 	// ListMembers List members.
 	// (GET /workspaces/{workspaceId}/members)
 	ListMembers(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, params ListMembersParams)
@@ -4532,6 +5109,30 @@ type ServerInterface interface {
 	// WriteUpload Send the next part.
 	// (PUT /workspaces/{workspaceId}/uploads/{uploadId}/content)
 	WriteUpload(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, uploadID UploadPath, params WriteUploadParams)
+	// ListWebhooks List the endpoints that are told about events, and whether they accept them.
+	// (GET /workspaces/{workspaceId}/webhooks)
+	ListWebhooks(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID)
+	// CreateWebhook Send events to an HTTPS endpoint.
+	// (POST /workspaces/{workspaceId}/webhooks)
+	CreateWebhook(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID)
+	// DeleteWebhook Stop sending events to an endpoint and forget it.
+	// (DELETE /workspaces/{workspaceId}/webhooks/{webhookId})
+	DeleteWebhook(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, webhookID WebhookPath)
+	// GetWebhook Read a webhook and the state of its delivery.
+	// (GET /workspaces/{workspaceId}/webhooks/{webhookId})
+	GetWebhook(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, webhookID WebhookPath)
+	// UpdateWebhook Rename, enable, or disable a webhook, or choose its events.
+	// (PATCH /workspaces/{workspaceId}/webhooks/{webhookId})
+	UpdateWebhook(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, webhookID WebhookPath)
+	// ListWebhookDeliveries List the messages of a webhook, newest first.
+	// (GET /workspaces/{workspaceId}/webhooks/{webhookId}/deliveries)
+	ListWebhookDeliveries(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, webhookID WebhookPath, params ListWebhookDeliveriesParams)
+	// RetryWebhookDelivery Send a message again.
+	// (POST /workspaces/{workspaceId}/webhooks/{webhookId}/deliveries/{deliveryId}/retry)
+	RetryWebhookDelivery(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, webhookID WebhookPath, deliveryID WebhookDeliveryPath)
+	// RotateWebhookSecret Replace the signing secret.
+	// (POST /workspaces/{workspaceId}/webhooks/{webhookId}/secret)
+	RotateWebhookSecret(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, webhookID WebhookPath)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -5930,6 +6531,41 @@ func (siw *ServerInterfaceWrapper) UpdateAgent(w http.ResponseWriter, r *http.Re
 	handler.ServeHTTP(w, r)
 }
 
+// GetAgentUsage operation middleware
+func (siw *ServerInterfaceWrapper) GetAgentUsage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "agentId" -------------
+	var agentID openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "agentId", r.PathValue("agentId"), &agentID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "agentId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAgentUsage(w, r, workspaceID, agentID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetEffective operation middleware
 func (siw *ServerInterfaceWrapper) GetEffective(w http.ResponseWriter, r *http.Request) {
 
@@ -6176,6 +6812,74 @@ func (siw *ServerInterfaceWrapper) PutTarget(w http.ResponseWriter, r *http.Requ
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.PutTarget(w, r, workspaceID, scopeID, environmentID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RestartTarget operation middleware
+func (siw *ServerInterfaceWrapper) RestartTarget(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "scopeId" -------------
+	var scopeID ScopeID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "scopeId", r.PathValue("scopeId"), &scopeID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "scopeId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "environmentId" -------------
+	var environmentID EnvironmentPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "environmentId", r.PathValue("environmentId"), &environmentID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "environmentId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params RestartTargetParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RestartTarget(w, r, workspaceID, scopeID, environmentID, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -8911,6 +9615,56 @@ func (siw *ServerInterfaceWrapper) ListInstances(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
+// CommandInstances operation middleware
+func (siw *ServerInterfaceWrapper) CommandInstances(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CommandInstancesParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CommandInstances(w, r, workspaceID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetInstance operation middleware
 func (siw *ServerInterfaceWrapper) GetInstance(w http.ResponseWriter, r *http.Request) {
 
@@ -8996,6 +9750,41 @@ func (siw *ServerInterfaceWrapper) CommandInstance(w http.ResponseWriter, r *htt
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.CommandInstance(w, r, workspaceID, instanceID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetInstanceUsage operation middleware
+func (siw *ServerInterfaceWrapper) GetInstanceUsage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "instanceId" -------------
+	var instanceID openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "instanceId", r.PathValue("instanceId"), &instanceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "instanceId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetInstanceUsage(w, r, workspaceID, instanceID)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -11756,6 +12545,319 @@ func (siw *ServerInterfaceWrapper) WriteUpload(w http.ResponseWriter, r *http.Re
 	handler.ServeHTTP(w, r)
 }
 
+// ListWebhooks operation middleware
+func (siw *ServerInterfaceWrapper) ListWebhooks(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListWebhooks(w, r, workspaceID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateWebhook operation middleware
+func (siw *ServerInterfaceWrapper) CreateWebhook(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateWebhook(w, r, workspaceID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteWebhook operation middleware
+func (siw *ServerInterfaceWrapper) DeleteWebhook(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "webhookId" -------------
+	var webhookID WebhookPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "webhookId", r.PathValue("webhookId"), &webhookID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "webhookId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteWebhook(w, r, workspaceID, webhookID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetWebhook operation middleware
+func (siw *ServerInterfaceWrapper) GetWebhook(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "webhookId" -------------
+	var webhookID WebhookPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "webhookId", r.PathValue("webhookId"), &webhookID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "webhookId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetWebhook(w, r, workspaceID, webhookID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateWebhook operation middleware
+func (siw *ServerInterfaceWrapper) UpdateWebhook(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "webhookId" -------------
+	var webhookID WebhookPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "webhookId", r.PathValue("webhookId"), &webhookID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "webhookId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateWebhook(w, r, workspaceID, webhookID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListWebhookDeliveries operation middleware
+func (siw *ServerInterfaceWrapper) ListWebhookDeliveries(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "webhookId" -------------
+	var webhookID WebhookPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "webhookId", r.PathValue("webhookId"), &webhookID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "webhookId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListWebhookDeliveriesParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "state" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "state", r.URL.Query(), &params.State, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "state"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "state", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListWebhookDeliveries(w, r, workspaceID, webhookID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RetryWebhookDelivery operation middleware
+func (siw *ServerInterfaceWrapper) RetryWebhookDelivery(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "webhookId" -------------
+	var webhookID WebhookPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "webhookId", r.PathValue("webhookId"), &webhookID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "webhookId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "deliveryId" -------------
+	var deliveryID WebhookDeliveryPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "deliveryId", r.PathValue("deliveryId"), &deliveryID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "deliveryId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RetryWebhookDelivery(w, r, workspaceID, webhookID, deliveryID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RotateWebhookSecret operation middleware
+func (siw *ServerInterfaceWrapper) RotateWebhookSecret(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "webhookId" -------------
+	var webhookID WebhookPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "webhookId", r.PathValue("webhookId"), &webhookID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "webhookId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RotateWebhookSecret(w, r, workspaceID, webhookID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 type UnescapedCookieParamError struct {
 	ParamName string
 	Err       error
@@ -11979,6 +13081,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/targets", wrapper.ListTargets)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/applications/{scopeId}/targets/{environmentId}", wrapper.GetTarget)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/workspaces/{workspaceId}/applications/{scopeId}/targets/{environmentId}", wrapper.PutTarget)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/applications/{scopeId}/targets/{environmentId}/restarts", wrapper.RestartTarget)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/deployments", wrapper.ListDeployments)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/deployments", wrapper.CreateDeployment)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/deployments/{deploymentId}", wrapper.GetDeployment)
@@ -12006,6 +13109,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/proposals/{proposalId}/publish", wrapper.PublishProposal)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/proposals/{proposalId}/override", wrapper.OverrideProposal)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/instances", wrapper.ListInstances)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/instances/commands", wrapper.CommandInstances)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/instances/{instanceId}", wrapper.GetInstance)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/instances/{instanceId}/commands", wrapper.CommandInstance)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/agents", wrapper.ListAgents)
@@ -12017,6 +13121,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/workspaces/{workspaceId}/enrolments/{enrolmentId}", wrapper.RevokeEnrolment)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/operations", wrapper.ListOperations)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/operations/{operationId}", wrapper.GetOperation)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/instances/{instanceId}/usage", wrapper.GetInstanceUsage)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/agents/{agentId}/usage", wrapper.GetAgentUsage)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/capacity", wrapper.GetCapacity)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/audit", wrapper.ListAudits)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/audit/export", wrapper.ExportAudits)
@@ -12030,6 +13136,14 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/workspaces/{workspaceId}/audit/destinations/{destinationId}", wrapper.DeleteDestination)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/audit/destinations/{destinationId}", wrapper.GetDestination)
 	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/workspaces/{workspaceId}/audit/destinations/{destinationId}", wrapper.UpdateDestination)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/webhooks", wrapper.ListWebhooks)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/webhooks", wrapper.CreateWebhook)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/workspaces/{workspaceId}/webhooks/{webhookId}", wrapper.DeleteWebhook)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/webhooks/{webhookId}", wrapper.GetWebhook)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/workspaces/{workspaceId}/webhooks/{webhookId}", wrapper.UpdateWebhook)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/webhooks/{webhookId}/secret", wrapper.RotateWebhookSecret)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/webhooks/{webhookId}/deliveries", wrapper.ListWebhookDeliveries)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/webhooks/{webhookId}/deliveries/{deliveryId}/retry", wrapper.RetryWebhookDelivery)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/audit/restart", wrapper.RestartInstallationAudits)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/audit/destinations", wrapper.ListInstallationDestinations)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/audit/destinations", wrapper.CreateInstallationDestination)

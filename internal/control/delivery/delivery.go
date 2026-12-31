@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"log/slog"
 	"math"
-	"math/rand/v2"
 	"net/http"
 	"net/netip"
 	"sync"
@@ -91,7 +90,7 @@ func NewPump(pool *pgxpool.Pool, vault *secrets.Vault, options Options, logger *
 		pool:   pool,
 		vault:  vault,
 		logger: logger,
-		client: newClient(options.Networks, options.Roots),
+		client: NewClient(options.Networks, options.Roots),
 		stream: options.Stream,
 	}
 }
@@ -270,7 +269,7 @@ func (pump *Pump) deliver(ctx context.Context, kind string, claimed job) error {
 		return err
 	}
 
-	var failed *failure
+	var failed *Failure
 
 	switch {
 	case len(batch.Content) == 0:
@@ -292,7 +291,7 @@ func (pump *Pump) deliver(ctx context.Context, kind string, claimed job) error {
 	return pump.advance(ctx, claimed, batch.Through)
 }
 
-func (pump *Pump) write(ctx context.Context, content []byte) *failure {
+func (pump *Pump) write(ctx context.Context, content []byte) *Failure {
 	err := appendStream(pump.stream, content)
 
 	if err == nil {
@@ -301,11 +300,11 @@ func (pump *Pump) write(ctx context.Context, content []byte) *failure {
 
 	pump.logger.ErrorContext(ctx, "The audit stream could not be written.", "error", err)
 
-	return &failure{code: codeWrite}
+	return &Failure{Code: codeWrite}
 }
 
-func (pump *Pump) send(ctx context.Context, claimed job, content []byte) *failure {
-	var credential string
+func (pump *Pump) send(ctx context.Context, claimed job, content []byte) *Failure {
+	header := http.Header{"Content-Type": {"application/x-ndjson"}}
 
 	if len(claimed.sealed.Ciphertext) > 0 {
 		value, err := pump.vault.Unseal(
@@ -313,13 +312,13 @@ func (pump *Pump) send(ctx context.Context, claimed job, content []byte) *failur
 		)
 
 		if err != nil {
-			return &failure{code: codeCredential}
+			return &Failure{Code: CodeCredential}
 		}
 
-		credential = value
+		header.Set("Authorization", "Bearer "+value)
 	}
 
-	return post(ctx, pump.client, claimed.address, credential, content)
+	return Post(ctx, pump.client, claimed.address, header, content)
 }
 
 func (pump *Pump) advance(ctx context.Context, claimed job, through int64) error {
@@ -350,7 +349,7 @@ func (pump *Pump) advance(ctx context.Context, claimed job, through int64) error
 	})
 }
 
-func (pump *Pump) postpone(ctx context.Context, claimed job, failed failure) error {
+func (pump *Pump) postpone(ctx context.Context, claimed job, failed Failure) error {
 	const statement = `
 		UPDATE audit_positions SET attempts = attempts + 1, next_at = now() + make_interval(secs => $4),
 			failing_since = coalesce(failing_since, now()), code = $5, status = nullif($6::int, 0), lease_id = NULL,
@@ -361,8 +360,8 @@ func (pump *Pump) postpone(ctx context.Context, claimed job, failed failure) err
 
 	return database.Transact(ctx, pump.pool, func(tx pgx.Tx) error {
 		tag, err := tx.Exec(
-			ctx, statement, claimed.destination, claimed.chain, claimed.lease, backoff(attempts).Seconds(), failed.code,
-			failed.status,
+			ctx, statement, claimed.destination, claimed.chain, claimed.lease, Backoff(attempts, retryCeiling).Seconds(), failed.Code,
+			failed.Status,
 		)
 
 		if err != nil {
@@ -375,26 +374,19 @@ func (pump *Pump) postpone(ctx context.Context, claimed job, failed failure) err
 
 		pump.logger.ErrorContext(
 			ctx, "Audit records wait because their destination does not accept them.",
-			"destination", claimed.destination, "code", failed.code, "status", failed.status,
+			"destination", claimed.destination, "code", failed.Code, "status", failed.Status,
 		)
 
 		details := map[string]any{"after": claimed.sequence}
 
-		if failed.status != 0 {
-			details["status"] = failed.status
+		if failed.Status != 0 {
+			details["status"] = failed.Status
 		}
 
 		return note(ctx, tx, claimed, audit.Record{
-			Action: "destination.failed", Outcome: audit.Failed, Code: failed.code, Details: details,
+			Action: "destination.failed", Outcome: audit.Failed, Code: failed.Code, Details: details,
 		})
 	})
-}
-
-// backoff doubles from one second and spreads retries over the second half of each step.
-func backoff(attempts int) time.Duration {
-	step := min(time.Duration(math.Exp2(float64(min(attempts-1, 16))))*time.Second, retryCeiling)
-
-	return step/2 + rand.N(step/2)
 }
 
 func note(ctx context.Context, tx pgx.Tx, claimed job, record audit.Record) error {

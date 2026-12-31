@@ -67,7 +67,8 @@ func TestEveryOperationMatchesContract(test *testing.T) {
 		{"deploy", id, "--env", id}, {"rollback", id, "--env", id, "--to", id},
 		{"deployment", "list", "--state", "failed"}, {"deployment", "get", id}, {"deployment", "cancel", id},
 		{"instance", "list", "--agent", id}, {"instance", "get", id}, {"instance", "start", id},
-		{"instance", "stop", id}, {"instance", "restart", id},
+		{"instance", "stop", id}, {"instance", "restart", id}, {"instance", "restart", id, otherID},
+		{"restart", id, "--env", id},
 		{"agent", "list", "--revoked"}, {"agent", "get", id}, {"agent", "update", id, "--cordon"},
 		{"agent", "revoke", id},
 		{"enrolment", "list"}, {"enrolment", "create", "--lifetime-minutes", "5"}, {"enrolment", "revoke", id},
@@ -106,6 +107,11 @@ func TestEveryOperationMatchesContract(test *testing.T) {
 		{"audit", "destination", "delete", id}, {"audit", "destination", "delete", id, "--installation"},
 		{"master-key", "list"}, {"master-key", "activate", "abcdef", "--reason", "Yearly", "--abandon"},
 		{"secret", "usage", id},
+		{"webhook", "list"}, {"webhook", "get", id}, {"webhook", "delete", id},
+		{"webhook", "create", "approvals", "--url", "https://example.com/", "--type", "deployment.held,proposal.*"},
+		{"webhook", "update", id, "--enabled=false", "--type", ""}, {"webhook", "rotate-secret", id, "--overlap", "0"},
+		{"webhook", "rotate-secret", id}, {"webhook", "deliveries", id, "--state", "failed"},
+		{"webhook", "retry", id, id}, {"agent", "usage", id}, {"instance", "usage", id},
 		{"audit", "retention", "set", "90"}, {"audit", "retention", "set", "forever", "--installation"},
 	}
 
@@ -538,10 +544,41 @@ func TestRetriesOnlyRepeatableRequests(test *testing.T) {
 	}
 }
 
+func TestBatchReportsEachInstance(test *testing.T) {
+	stub := newFake(test, func(received call) reply {
+		if received.method != http.MethodPost {
+			return automatic(received)
+		}
+
+		return reply{body: map[string]any{"items": []any{
+			map[string]any{"instanceId": firstID, "error": map[string]any{"code": "agent_revoked", "message": "Gone."}},
+			map[string]any{"instanceId": otherID, "error": map[string]any{"code": "not_found", "message": "Unseen."}},
+		}}}
+	})
+
+	run := stub.session(test)
+
+	result := run.exec("instance", "stop", firstID, otherID, firstID)
+
+	if result.code != 7 || !strings.Contains(result.output, "agent_revoked") || !strings.Contains(result.output, "not_found") {
+		test.Fatalf("exit %d: %s %s", result.code, result.output, result.errors)
+	}
+
+	calls := stub.recorded()
+
+	if last := calls[len(calls)-1]; strings.Count(last.body, firstID) != 1 || last.header.Get("Idempotency-Key") == "" {
+		test.Fatalf("unexpected request %s", last.body)
+	}
+
+	if result := run.exec("instance", "stop"); result.code != 2 {
+		test.Fatalf("no instance exited %d", result.code)
+	}
+}
+
 func deployment(state string) map[string]any {
 	return map[string]any{
 		"id": firstID, "applicationId": firstID, "environmentId": firstID, "releaseId": otherID, "state": state,
-		"cancelling": false, "createdAt": "2026-12-31T00:00:00Z",
+		"kind": "release", "failureThreshold": 1, "automaticRollback": false, "cancelling": false, "createdAt": "2026-12-31T00:00:00Z",
 		"author":   map[string]any{"kind": "user", "name": "Ada"},
 		"progress": map[string]any{"total": 2, "succeeded": 1, "failed": 0},
 	}

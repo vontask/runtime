@@ -22,7 +22,8 @@ func (r *rig) start() func() {
 	r.t.Helper()
 	agent, err := New(Settings{
 		Address: r.plane.server.URL, Token: "token", Directory: r.directory, Name: "host", Build: "test",
-		Providers: []Provider{r.engine, Files{}}, Substitute: resolve.Substitute, Clock: r.clock, Concurrency: 2, Evidence: smallest, fault: r.fault, Location: r.location,
+		Providers: []Provider{r.supplied(), Files{}}, Substitute: resolve.Substitute, Clock: r.clock, Concurrency: 2, Evidence: smallest, fault: r.fault, Location: r.location,
+		Commands: r.commands, Destinations: r.destinations, Metrics: r.metrics,
 		Logger: slog.New(slog.NewTextHandler(r.logs, nil)),
 	})
 	if err != nil {

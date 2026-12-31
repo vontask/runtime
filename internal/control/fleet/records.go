@@ -19,12 +19,18 @@ var codePattern = regexp.MustCompile(`^[a-z][a-z0-9_]{0,62}$`)
 // recognised lists the codes that may enter the audit log. An agent could otherwise put any text there.
 var recognised = map[string]bool{
 	"abandoned":            true,
+	"adoption_required":    true,
 	"agent_revoked":        true,
 	"approval_required":    true,
 	"attempts_exhausted":   true,
 	"cancelled":            true,
 	"deployment_stopped":   true,
+	"drain_failed":         true,
 	"evidence_unavailable": true,
+	"hook_failed":          true,
+	"hook_interrupted":     true,
+	"hook_refused":         true,
+	"hook_timed_out":       true,
 	"instance_damaged":     true,
 	"instance_removed":     true,
 	"internal":             true,
@@ -41,9 +47,11 @@ var recognised = map[string]bool{
 	"promotion_failed":     true,
 	"provider_failed":      true,
 	"ports_exhausted":      true,
+	"restore_failed":       true,
 	"start_failed":         true,
 	"superseded":           true,
 	"unsupported":          true,
+	"validation_failed":    true,
 	"variable_undefined":   true,
 }
 
@@ -117,7 +125,9 @@ func recordRollout(
 		Outcome:     translateStatus(status),
 		Code:        code,
 		Release:     ended.release,
-		Details:     map[string]any{"status": status, "requestedBy": describeActor(ended.author)},
+		Details: map[string]any{
+			"status": status, "kind": ended.kind, "requestedBy": describeActor(ended.author),
+		},
 	})
 }
 

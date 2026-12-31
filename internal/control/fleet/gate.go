@@ -15,6 +15,7 @@ import (
 	"github.com/vontask/runtime/internal/control/access"
 	"github.com/vontask/runtime/internal/control/audit"
 	"github.com/vontask/runtime/internal/control/fault"
+	"github.com/vontask/runtime/internal/control/httpapi/generated"
 	"github.com/vontask/runtime/internal/control/idempotency"
 	"github.com/vontask/runtime/internal/protocol"
 )
@@ -89,8 +90,8 @@ type Ruling struct {
 	Policies []map[string]any
 }
 
-// createDeployment is the only way a deployment comes to exist. It returns the deployment and the target to reconcile,
-// which is zero when a repeated key created nothing.
+// createDeployment records a request to deploy a release. It returns the deployment and the target to reconcile, which
+// is zero when a repeated key created nothing.
 func (handler *Handler) createDeployment(
 	ctx context.Context,
 	tx pgx.Tx,
@@ -102,11 +103,6 @@ func (handler *Handler) createDeployment(
 		SELECT r.application_id, r.environment_id, r.digest, t.id, r.expired_at IS NOT NULL FROM releases r
 		LEFT JOIN targets t ON t.application_id = r.application_id AND t.environment_id = r.environment_id
 		WHERE r.workspace_id = $1 AND r.id = $2 FOR SHARE OF r`
-
-	const insert = `
-		INSERT INTO deployments (id, workspace_id, application_id, environment_id, release_id, settings, state,
-			author_kind, author_id, author_name, created_at, release_digest)
-		VALUES ($1, $2, $3, $4, $5, $6, 'awaiting_approval', $7, $8, $9, $10, $11)`
 
 	var application, environment uuid.UUID
 	var digest string
@@ -172,32 +168,88 @@ func (handler *Handler) createDeployment(
 		return uuid.Nil, uuid.Nil, fault.Missing("target")
 	}
 
-	now, err := handler.clock(ctx, tx)
-
-	if err != nil {
-		return uuid.Nil, uuid.Nil, err
-	}
-
-	author := access.Current(ctx)
-
-	err = runStatement(
-		ctx, tx, "create deployment", insert, id, workspace, application, environment, release, owner.settings(),
-		author.Kind, author.Identifier(), author.Name, now, digest,
-	)
-
-	if err != nil {
-		return uuid.Nil, uuid.Nil, err
-	}
-
-	requested := Candidate{Deployment: id, Release: release}
-
-	err = recordDeployment(ctx, tx, owner, requested, "deployment.created", nil, nil)
+	err = handler.insertDeployment(ctx, tx, owner, draft{
+		id:      id,
+		kind:    generated.DeploymentKindRelease,
+		release: release,
+		digest:  digest,
+		author:  access.Current(ctx),
+	})
 
 	if err != nil {
 		return uuid.Nil, uuid.Nil, err
 	}
 
 	return id, owner.id, handler.StartDeployment(ctx, tx, workspace, id)
+}
+
+// draft is a deployment that is about to exist.
+type draft struct {
+	id uuid.UUID
+
+	kind generated.DeploymentKind
+
+	release uuid.UUID
+
+	digest string
+
+	author access.Principal
+
+	// origin is the failed deployment that this one undoes.
+	origin *uuid.UUID
+}
+
+// insertDeployment is the only way a deployment comes to exist. One that brings a release waits until StartDeployment
+// has asked the gate. A restart changes nothing that the gate judges and is ready at once. The caller holds the target.
+func (handler *Handler) insertDeployment(ctx context.Context, tx pgx.Tx, owner *target, draft draft) error {
+	const statement = `
+		INSERT INTO deployments (id, workspace_id, application_id, environment_id, release_id, settings, state,
+			author_kind, author_id, author_name, created_at, release_digest, kind, failure_threshold,
+			automatic_rollback, rollback_of)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)`
+
+	manifest, _, err := handler.loader(ctx, tx, owner.workspace, draft.release)
+
+	if err != nil {
+		return fmt.Errorf("load release %s: %w", draft.release, err)
+	}
+
+	now, err := handler.clock(ctx, tx)
+
+	if err != nil {
+		return err
+	}
+
+	state := awaiting
+	author := draft.author
+	rules := manifest.Workload.Rollout
+	reverts := rules.Rollback
+
+	var details map[string]any
+
+	if draft.kind == generated.DeploymentKindRestart {
+		state = "pending"
+		reverts = false
+		details = map[string]any{"kind": draft.kind}
+	}
+
+	if draft.origin != nil {
+		details = map[string]any{"rollbackOf": draft.origin, "requestedBy": describeActor(author)}
+	}
+
+	err = runStatement(
+		ctx, tx, "create deployment", statement, draft.id, owner.workspace, owner.application, owner.environment,
+		draft.release, owner.settings(), state, author.Kind, author.Identifier(), author.Name, now, draft.digest,
+		draft.kind, max(rules.FailureThreshold, 1), reverts, draft.origin,
+	)
+
+	if err != nil {
+		return err
+	}
+
+	requested := Candidate{Deployment: draft.id, Release: draft.release}
+
+	return recordDeployment(ctx, tx, owner, requested, "deployment.created", nil, details)
 }
 
 // StartDeployment is the only way a rollout begins. It asks the gate, and a deployment the gate holds stays

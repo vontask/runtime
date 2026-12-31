@@ -31,7 +31,7 @@ async function watch(page: Page, run: (page: Page) => Promise<void>): Promise<vo
     page.on("console", message => {
         // The browser logs every refused request, and being signed out is a normal answer.
         const expected: boolean = message.text().includes("status of 401")
-            || (refusals.has(page) && message.text().includes("status of 403"));
+            || (refusals.has(page) && /status of (403|409)/.test(message.text()));
 
         if (message.type() === "error" && !expected) {
             problems.push(`${message.text()} (${message.location().url})`);

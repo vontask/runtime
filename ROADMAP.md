@@ -76,7 +76,7 @@ tasks, and CI runs every suite on `main`.
 - [x] Second factor for password accounts, and recovery of a lost password or factor
 - [x] API tokens limited to chosen network addresses
 - [x] Rate limits for authentication and expensive requests
-- [ ] Dashboard screens for identity providers, account resets, and group mappings. The API and CLI cover them
+- [x] Dashboard screens for identity providers, account resets, group mappings, audit delivery, and master key state
 
 **Complete when** tests exercise every public endpoint as another workspace's member, an out-of-scope member, and a
 revoked principal, and none of them can read or change protected data.
@@ -186,7 +186,7 @@ with the CLI, without either using an undocumented endpoint.
 - [x] Separate deployment approval
 - [x] Approval for policy, grant, and audit-setting changes
 - [x] Audited emergency override
-- [ ] External approvals through the API, events, and webhooks
+- [x] External approvals through the API, events, and webhooks
 - [x] Policies, proposals, approvals, and audit history in the CLI
 - [x] Policies, proposals, approvals, and audit history in the dashboard
 - [x] Policies, proposals, approvals, and audit history in the MCP server
@@ -210,21 +210,21 @@ concurrent publication never removes a reachable object.
 
 ## 10. Providers and provisioning
 
-- [ ] Provider contract with declared capabilities
+- [x] Provider contract with declared capabilities
 - [x] Docker instances created, replaced, and removed by Runtime
 - [x] File-only provider for externally managed applications
 - [x] Placement by labels and reserved resources
 - [x] Desired replica counts reconciled automatically
 - [x] Unsatisfied demand with a reason for each ineligible agent
-- [ ] Orphan detection and safe adoption
+- [x] Orphan detection and safe adoption
 - [ ] Private registry authentication through Runtime secrets
-- [ ] Readiness probes addressed through the provider, including when the agent runs in a container
-- [ ] Contract support for external panels: a data directory supplied by the provider, waiting for installation, an
+- [x] Readiness probes addressed through the provider, including when the agent runs in a container
+- [x] Contract support for external panels: a data directory supplied by the provider, waiting for installation, an
   exclusive hold during promotion, and refusal of workload settings the provider cannot apply
-- [ ] Pterodactyl
+- [x] Pterodactyl 2.x
 - [ ] Docker Compose
 - [ ] Kubernetes through its own controllers
-- [ ] Pelican
+- [x] Pelican 1.x
 
 **Complete when** Pterodactyl and Docker pass the same provider contract suite, repeated provisioning never duplicates
 an instance, and unsupported capabilities are refused before work begins.
@@ -233,12 +233,12 @@ an instance, and unsupported capabilities are refused before work begins.
 
 - [x] Rollouts limited by a target's maximum unavailable instances
 - [x] Readiness gates and a stop on failure
-- [ ] Rolling restarts
-- [ ] Lifecycle commands for several instances at once
-- [ ] Failure thresholds and automatic rollout rollback
-- [ ] Lifecycle hooks for drain, validation, and traffic restoration
-- [ ] Agent command, provider console, and HTTP hook adapters
-- [ ] Hook permissions, timeouts, cancellation, and recorded results
+- [x] Rolling restarts
+- [x] Lifecycle commands for several instances at once
+- [x] Failure thresholds and automatic rollout rollback
+- [x] Lifecycle hooks for drain, validation, and traffic restoration
+- [x] Agent command, provider console, and HTTP hook adapters
+- [x] Hook permissions, timeouts, cancellation, and recorded results
 
 **Complete when** a multi-instance application that supports draining can be updated without refusing work, and a
 release that never becomes ready stops within its configured limits.
@@ -247,11 +247,11 @@ release that never becomes ready stops within its configured limits.
 
 - [ ] Documented OpenAPI contract with structured errors and pagination
 - [x] Resumable event stream
-- [ ] Capacity, reservations, pending demand, constraints, and machine health for external provisioners
-- [ ] Signed webhooks with event identity and retry
+- [x] Capacity, reservations, pending demand, constraints, and machine health for external provisioners
+- [x] Signed webhooks with event identity, retry, delivery history, and secret rotation
 - [ ] Email notices for events a person chooses
-- [ ] Prometheus metrics for the control plane and agents
-- [ ] CPU, memory, disk, and network use per instance and machine
+- [x] Prometheus metrics for the control plane and agents
+- [x] CPU, memory, disk, and network use per instance and machine, explicitly unknown where a provider cannot measure it
 - [ ] Custom application metrics with unit, source, time, and freshness
 - [ ] API compatibility policy and generated SDKs
 - [ ] Reference external provisioner
@@ -327,9 +327,9 @@ history, and one workspace's load cannot stop another's operations.
 ## 17. Native execution and operations
 
 Runtime becomes able to replace Pterodactyl v2 and Pelican completely, for any kind of application and without a
-separate
-game server subsystem. [Native Execution](+docs/native-execution.md) holds the rules and the contracts that must change
-first. The phases are ordered. This milestone is not part of any release stage until it is scheduled.
+separate game server subsystem. [Native Execution](+docs/native-execution.md) holds the rules and the contracts that
+must change first. Work starts once the panel providers and lifecycle hooks are complete. The phases are ordered, except
+that the live console and file management are built alongside phase B. This milestone belongs to no release stage yet.
 
 ### Phase A: Comparative audit and contracts
 
@@ -339,6 +339,8 @@ Depends on milestones 6 and 10. Finish it before designing the later phases.
 - [x] Capability matrix: implemented, partial, planned, required, or excluded with a reason, and linked to this roadmap
 - [x] Review of reusable MIT-licensed code, particularly Wings, with licence notices and a decision for each part
 - [ ] Every constraint in the native execution guide settled in the guide that owns it
+- [ ] A choice for each capability on which the two panels differ, taking the stronger design or combining both, with
+  the reason recorded in the capability matrix
 
 **Complete when** every capability of the four codebases, at recorded commits, has a classification and evidence, and
 each one marked required has an entry below.
@@ -369,7 +371,8 @@ machines under injected failures never runs twice or loses data.
 
 ### Phase C: Operational management
 
-Depends on phase B and milestones 7, 8, 12, and 13.
+Depends on phase B and milestones 7, 8, 12, and 13. The live console and file management need only the agent session
+channel and milestones 7 and 8.
 
 - [ ] Live console, commands, and searchable history with retention
 - [ ] Live and historical resource use for each instance
@@ -399,6 +402,8 @@ another machine passes verification.
 
 Depends on phases B and C and on the Pterodactyl and Pelican providers in milestone 10, which stay supported.
 
+- [ ] Change of an application's provider from Pterodactyl or Pelican to native execution, keeping its configuration,
+  releases, history, and permissions, and moving its data with one writer at all times
 - [ ] Import of nodes, instances, templates, startup settings, limits, and port allocations
 - [ ] Import of variables and secrets without exposing their values
 - [ ] Transfer of files and volumes with integrity checks and a short final stop
@@ -406,8 +411,9 @@ Depends on phases B and C and on the Pterodactyl and Pelican providers in milest
 - [ ] Dry run that lists differences and everything with no equivalent
 - [ ] Controlled cutover for one instance at a time, and a tested return to the panel
 
-**Complete when** test installations of Pterodactyl v2 and Pelican migrate with verified data, and a migration
-interrupted at any step can be resumed or returned to the source without data loss.
+**Complete when** test installations of Pterodactyl v2 and Pelican migrate with verified data, whether or not Runtime
+already managed their servers through a provider, and a migration interrupted at any step can be resumed or returned to
+the source without data loss.
 
 ### Phase E: Production verification
 
@@ -425,6 +431,6 @@ machine failure without the panel, and no capability in the matrix is unresolved
 ## Next workstreams
 
 1. Finish milestones 1 to 8 for the Docker and file providers, starting with agent recovery and isolation.
-2. The Pterodactyl provider and a shared provider contract suite.
-3. Lifecycle hooks and rolling restarts.
-4. Signed policy bundles and drift observation, in preparation for Loop.
+2. Native execution (milestone 17, phase B), together with the live console and file management from phase C, which also
+   serve the existing Docker provider.
+3. Signed policy bundles and drift observation, in preparation for Loop.

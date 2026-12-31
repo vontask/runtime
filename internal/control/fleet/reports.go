@@ -144,6 +144,10 @@ func (handler *Handler) acceptReport(
 			return err
 		}
 
+		if err := storeUsage(ctx, tx, caller, report.Usage, now); err != nil {
+			return err
+		}
+
 		verdict.Fenced, err = findFenced(ctx, tx, caller, report.Instances)
 
 		if err != nil {
@@ -240,6 +244,10 @@ func checkReport(report protocol.Report) error {
 		if err := checkInstance(instance); err != nil {
 			return err
 		}
+	}
+
+	if err := checkUsage(report.Usage); err != nil {
+		return err
 	}
 
 	return checkLabels(report.Labels)

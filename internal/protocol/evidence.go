@@ -19,6 +19,9 @@ const (
 	// ActionOperation prefixes the kind of an operation, as in operation.deploy.
 	ActionOperation = "operation."
 
+	// ActionHook prefixes the phase of a lifecycle hook, as in hook.drain.
+	ActionHook = "hook."
+
 	ActionPromote = "release.promoted"
 
 	ActionRollback = "release.rolled_back"
@@ -36,6 +39,9 @@ const (
 
 	// ActionFence stops an instance that was placed again without this agent.
 	ActionFence = "instance.fenced"
+
+	// ActionAdopt reports that an operator on the machine gave the agent an object that it did not create.
+	ActionAdopt = "instance.adopted"
 
 	// ActionErase deletes the retained files of a removed instance.
 	ActionErase = "instance.erased"

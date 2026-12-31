@@ -228,6 +228,52 @@ func TestDeployedReleasesNeverExpire(t *testing.T) {
 	}
 }
 
+func TestRestartsDoNotCountTowardsRetention(t *testing.T) {
+	f := newFixture(t)
+	version := f.upload(t, f.left, "plugin.jar", []byte("deployed"))
+
+	f.publish(t, reference(f.left, "a.jar", version))
+
+	built := f.release(t, f.left)
+
+	controltest.Expect[any](t, f.root, 200, put, f.prefix+"/applications/"+f.left.String()+"/targets/"+f.environment.String(),
+		object{"replicas": 1, "provider": "files"})
+	controltest.Expect[any](t, f.root, 201, post, f.prefix+"/deployments", object{"releaseId": built.ID})
+	f.publish(t, object{"scopeId": f.left, "kind": "asset", "path": "a.jar", "delete": true})
+	f.upload(t, f.left, "plugin.jar", []byte("newer"))
+
+	later := f.release(t, f.left)
+
+	// Leave the deployment as the only thing that refers to the first release.
+	f.execute(t, "UPDATE deployments SET state = 'succeeded', finished_at = now()")
+	f.execute(t, "UPDATE targets SET active_release_id = '"+later.ID.String()+"'")
+	f.execute(t, "UPDATE instances SET desired_release_id = '"+later.ID.String()+"'")
+
+	record := func(kind string, prefix string) {
+		f.execute(t, `INSERT INTO deployments (id, workspace_id, application_id, environment_id, release_id, release_digest,
+				state, kind, author_kind, author_name, finished_at)
+			SELECT ('ffffffff-ffff-7fff-bfff-`+prefix+`' || lpad(n::text, 4, '0'))::uuid, r.workspace_id, r.application_id,
+				r.environment_id, r.id, r.digest, 'succeeded', '`+kind+`', 'system', 'test', now()
+			FROM releases r, generate_series(1, 10) n WHERE r.id = '`+later.ID.String()+`'`)
+	}
+
+	controltest.Expect[any](t, f.root, 200, put, f.prefix+"/retention",
+		object{"releaseCount": 1, "revisionCount": 1, "graceDays": 1})
+	record("restart", "00000000")
+	f.collect(t)
+
+	if f.audited(t, "release.expired") != 0 {
+		t.Fatal("ten restarts expired the release before them")
+	}
+
+	record("release", "00000001")
+	f.collect(t)
+
+	if f.audited(t, "release.expired") != 1 {
+		t.Fatal("ten newer deployments did not expire the release before them")
+	}
+}
+
 func TestRetentionNeedsPermission(t *testing.T) {
 	f := newFixture(t)
 	path := f.prefix + "/retention"
@@ -369,14 +415,25 @@ func TestCollectionRacingPublication(t *testing.T) {
 		outcomes[outcome]++
 	}
 
-	limit := time.Now().Add(8 * time.Second)
+	begun := time.Now()
+
+	// On a busy machine the collectors can win every round for a while, so the writers go on until one has published.
+	unfinished := func() bool {
+		mutex.Lock()
+
+		defer mutex.Unlock()
+
+		passed := time.Since(begun)
+
+		return passed < 8*time.Second || (outcomes["published"] == 0 && passed < time.Minute)
+	}
 
 	for writer := range 4 {
 		writers.Go(func() {
 			scope := []uuid.UUID{f.left, f.right}[writer%2]
 			name := fmt.Sprintf("plugin-%d.jar", writer)
 
-			for round := 0; time.Now().Before(limit); round++ {
+			for round := 0; unfinished(); round++ {
 				// Two writers share content, so an object is collected through one while it is published through the other.
 				old := f.upload(t, scope, name, fmt.Appendf(nil, "content %d %d", writer/2, round))
 

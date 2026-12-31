@@ -74,7 +74,7 @@ func TestDockerDeploysAndRollsBack(t *testing.T) {
 	if testing.Short() {
 		t.Skip("needs a Docker engine")
 	}
-	docker, err := NewDocker(testRanges)
+	docker, err := NewDocker(testRanges, "")
 	if err != nil {
 		t.Fatal(err)
 	}

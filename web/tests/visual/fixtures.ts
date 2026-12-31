@@ -159,14 +159,26 @@ export const agents: Schema<"Agent">[] = [
 ];
 
 function room(index: number, reserved: number, cores: number): Schema<"CapacityAgent"> {
-    const {id, name, state, cordoned, capacity} = agents[index]!;
+    const {id, name, state, cordoned, capacity, labels, providers, reportedAt} = agents[index]!;
     const memoryBytes = reserved * GIB;
 
     return {
         agentId: id,
         name,
+        state,
         fresh: state === "online",
         cordoned,
+        labels,
+        providers,
+        instances: 0,
+        reservedPorts: [],
+        usage: {
+            source: "machine",
+            measuredAt: reportedAt,
+            fresh: state === "online",
+            unknown: ["memory", "disk", "network"],
+            cpuMillis: 900,
+        },
         total: capacity,
         reserved: {memoryBytes, cpuMillis: cores * 1000},
         available: {
@@ -181,9 +193,14 @@ export const capacity: Schema<"Capacity"> = {
     unsatisfied: [{
         applicationId: apps.arena.id,
         environmentId: events.id,
+        releaseId: uuid("release/arena/events/12"),
         instances: 2,
         provider: "docker",
         labels: {region: "per"},
+        hostPorts: [],
+        capabilities: ["files", "resources"],
+        waitingSince: ago(4),
+        cause: "agents_unavailable",
         resources: {memoryBytes: 12 * GIB, cpuMillis: 4000},
         reasons: [
             {agentId: uuid("syd-01"), code: "label_mismatch", message: "The label region is syd, not per."},
@@ -348,6 +365,9 @@ export const targets: Schema<"Target">[] = shapes.map(({app, place, number, coun
 export const deployments: Schema<"Deployment">[] = [
     {
         id: uuid("deployment/north"),
+        kind: "release",
+        failureThreshold: 1,
+        automaticRollback: false,
         applicationId: apps.north.id,
         environmentId: production.id,
         releaseId: releaseId("north", production, 48),
@@ -365,6 +385,9 @@ export const deployments: Schema<"Deployment">[] = [
     },
     {
         id: uuid("deployment/site"),
+        kind: "release",
+        failureThreshold: 1,
+        automaticRollback: false,
         applicationId: apps.site.id,
         environmentId: production.id,
         releaseId: releaseId("site", production, 48),
@@ -377,6 +400,9 @@ export const deployments: Schema<"Deployment">[] = [
     },
     {
         id: uuid("deployment/moderation"),
+        kind: "release",
+        failureThreshold: 1,
+        automaticRollback: false,
         applicationId: apps.moderation.id,
         environmentId: production.id,
         releaseId: releaseId("moderation", production, 47),
@@ -389,6 +415,9 @@ export const deployments: Schema<"Deployment">[] = [
     },
     {
         id: uuid("deployment/arena"),
+        kind: "release",
+        failureThreshold: 1,
+        automaticRollback: false,
         applicationId: apps.arena.id,
         environmentId: production.id,
         releaseId: releaseId("arena", production, 45),
@@ -411,6 +440,9 @@ export const deployments: Schema<"Deployment">[] = [
     },
     {
         id: uuid("deployment/lobby"),
+        kind: "release",
+        failureThreshold: 1,
+        automaticRollback: false,
         applicationId: apps.lobby.id,
         environmentId: production.id,
         releaseId: releaseId("lobby", production, 44),
@@ -420,6 +452,30 @@ export const deployments: Schema<"Deployment">[] = [
         author: jonas,
         createdAt: ago(60 * 24 * 5),
         finishedAt: ago(60 * 24 * 5 - 2),
+    },
+    {
+        id: uuid("deployment/restart"),
+        kind: "restart",
+        failureThreshold: 1,
+        automaticRollback: false,
+        applicationId: apps.north.id,
+        environmentId: production.id,
+        releaseId: releaseId("north", production, 46),
+        state: "failed",
+        cancelling: false,
+        message: "north-production-2: The drain hook failed.",
+        progress: {total: 3, succeeded: 1, failed: 1},
+        steps: [
+            {
+                instanceId: uuid("instance/north/production/2"),
+                operationId: uuid("operation/restart"),
+                state: "failed",
+                message: "The drain hook failed.",
+            },
+        ],
+        author: mira,
+        createdAt: ago(60 * 24 * 6),
+        finishedAt: ago(60 * 24 * 6 - 1),
     },
 ];
 
@@ -469,6 +525,35 @@ export const operation: Schema<"Operation"> = {
             stage: "ready",
             message: "Waiting for port http to accept a connection.",
             at: ago(0.9),
+        },
+    ],
+};
+
+export const drained: Schema<"Operation"> = {
+    ...operation,
+    id: uuid("operation/restart"),
+    kind: "restart",
+    state: "failed",
+    code: "drain_failed",
+    deploymentId: uuid("deployment/restart"),
+    attempt: 1,
+    attempts: [],
+    events: [
+        {
+            attempt: 1,
+            sequence: 1,
+            stage: "drain",
+            message: "Running the drain hook.",
+            at: ago(60 * 24 * 6),
+            hook: {phase: "drain", kind: "http", state: "started", try: 1, milliseconds: 0},
+        },
+        {
+            attempt: 1,
+            sequence: 2,
+            stage: "drain",
+            message: "The proxy has no server of that name.",
+            at: ago(60 * 24 * 6),
+            hook: {phase: "drain", kind: "http", state: "failed", code: "hook_failed", try: 2, milliseconds: 1240},
         },
     ],
 };
@@ -1192,3 +1277,116 @@ export function deploymentApproval(received: number): Schema<"DeploymentApproval
         decisions: received === 0 ? [] : [{...approval, requirements: [{policyId: rollout.id, version: 1}]}],
     };
 }
+
+export const providers: Schema<"IdentityProvider">[] = [
+    {
+        id: uuid("directory"),
+        name: "Tidewater Directory",
+        issuer: "https://login.tidewater.example/realms/operators",
+        clientId: "runtime-dashboard",
+        clientSecretSet: true,
+        scopes: ["groups"],
+        groupsClaim: "groups",
+        provision: true,
+        enabled: true,
+        callbackUrl: "https://runtime.tidewater.example/api/v1/sign-ins/callback",
+        createdAt: ago(60 * 24 * 90),
+    },
+    {
+        id: uuid("contractors"),
+        name: "Contractors",
+        issuer: "https://id.contractors.example",
+        clientId: "tidewater",
+        clientSecretSet: false,
+        scopes: [],
+        groupsClaim: "roles",
+        provision: false,
+        enabled: false,
+        callbackUrl: "https://runtime.tidewater.example/api/v1/sign-ins/callback",
+        createdAt: ago(60 * 24 * 30),
+    },
+];
+
+export const accounts: Schema<"UserAccount">[] = [
+    {
+        user: {id: uuid("mira"), email: "mira@tidewater.example", name: "Mira Okafor", administrator: true},
+        password: true,
+        secondFactor: true,
+        providers: ["Tidewater Directory"],
+        createdAt: ago(60 * 24 * 200),
+    },
+    {
+        user: {id: uuid("jonas"), email: "jonas@tidewater.example", name: "Jonas Lindqvist", administrator: false},
+        password: false,
+        secondFactor: false,
+        providers: ["Tidewater Directory"],
+        createdAt: ago(60 * 24 * 40),
+    },
+];
+
+export const mappings: Schema<"GroupMapping">[] = [{
+    id: uuid("mapping"),
+    providerId: uuid("directory"),
+    providerName: "Tidewater Directory",
+    group: "platform-operators",
+    role: "operator",
+    scopeId: uuid("survival"),
+    environmentId: uuid("production"),
+    createdAt: ago(60 * 24 * 20),
+}];
+
+export const destinations: Schema<"Destination">[] = [
+    {
+        id: uuid("siem"),
+        name: "Security archive",
+        kind: "https",
+        url: "https://collector.tidewater.example/v1/audit",
+        enabled: true,
+        authenticated: true,
+        state: "failing",
+        pendingRecords: 1_284,
+        deliveredThrough: 16_920,
+        deliveredAt: ago(95),
+        failingSince: ago(90),
+        code: "rejected",
+        status: 503,
+        nextAttemptAt: ago(-4),
+        createdAt: ago(60 * 24 * 60),
+    },
+    {
+        id: uuid("stream"),
+        name: "Operator stream",
+        kind: "stream",
+        enabled: true,
+        authenticated: false,
+        state: "current",
+        pendingRecords: 0,
+        deliveredAt: ago(1),
+        createdAt: ago(60 * 24 * 60),
+    },
+];
+
+const unused = {secretVersions: 0, credentials: 0, signInSecrets: 0, auditChains: 0};
+
+export const masterKeys: Schema<"MasterKeyList"> = {
+    replicas: 2,
+    unassigned: unused,
+    items: [
+        {
+            keyId: "9f2c41d07a5be813",
+            state: "active",
+            held: true,
+            replicas: 2,
+            activatedAt: ago(30),
+            usage: {secretVersions: 41, credentials: 1, signInSecrets: 3, auditChains: 1},
+        },
+        {
+            keyId: "04b7e6a9c1d35f28",
+            state: "retiring",
+            held: true,
+            replicas: 2,
+            activatedAt: ago(60 * 24 * 200),
+            usage: {secretVersions: 12, credentials: 0, signInSecrets: 0, auditChains: 1},
+        },
+    ],
+};

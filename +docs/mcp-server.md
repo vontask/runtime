@@ -45,7 +45,7 @@ its own.
 | `decide` | Destructive | Approve, reject, or comment on a proposal, or approve or reject a waiting deployment |
 | `publish_proposal` | Destructive | Publish an approved proposal |
 | `deploy`, `rollback` | Destructive | Roll out a release, or return to an earlier one |
-| `control` | Destructive | Start or cancel a deployment, or start, stop, or restart an instance |
+| `control` | Destructive | Start or cancel a deployment, start, stop, or restart one or several instances, or restart an application within its limits |
 
 Each tool declares input and output schemas and read-only and destructive annotations. Annotations are hints for the
 client. The server's permission checks are the control.

@@ -19,6 +19,7 @@ import {Section} from "@/ui/page";
 import {Pair} from "@/ui/pair";
 import {Status, type StatusTone} from "@/ui/status";
 
+import {RestartDialog} from "./restart-dialog";
 import {TargetDialog} from "./target-dialog";
 
 type Target = Schema<"Target">;
@@ -176,9 +177,11 @@ function Placement({node, environment, target}: PlacementProps): ReactElement {
     const {id, can} = useWorkspace();
     const {scope} = node;
     const [editing, setEditorOpen] = useState(false);
+    const [restarting, setRestartOpen] = useState(false);
     const filter = {applicationId: scope.id, environmentId: environment.id};
     const instances = useQuery({...instancesQuery(id, filter), enabled: target !== undefined});
     const deployments = useInfiniteQuery({...deploymentsQuery(id, filter), enabled: target !== undefined});
+    const controllable: boolean = can("instance.control", {scopeId: scope.id, environmentId: environment.id});
     const adjustable: boolean = can("target.write", {scopeId: scope.id, environmentId: environment.id});
 
     const dialog: ReactNode = editing && (
@@ -203,6 +206,11 @@ function Placement({node, environment, target}: PlacementProps): ReactElement {
 
     const current: readonly Schema<"Instance">[] = (instances.data ?? []).filter(item => !item.desired.removed);
     const ready: number = current.filter(item => assessInstance(item).tone === "settled").length;
+
+    const restartable: boolean = controllable
+        && target.activeReleaseId !== undefined
+        && current.some(item => item.desired.running && item.observed.state !== "managed");
+
     const moving: boolean = current.some(item => item.operationId !== undefined);
     const unready: StatusTone = moving ? "moving" : "warning";
     const readyTone: StatusTone = ready === target.replicas ? "settled" : unready;
@@ -241,7 +249,12 @@ function Placement({node, environment, target}: PlacementProps): ReactElement {
                     </dd>
                 </div>
             </dl>
-            <Section title="Instances">
+            <Section
+                title="Instances"
+                actions={restartable && (
+                    <Button small icon="restart" onClick={() => setRestartOpen(true)}>Restart {scope.name}</Button>
+                )}
+            >
                 <InstanceTable
                     query={instances}
                     hidden={["application", "environment"]}
@@ -259,6 +272,14 @@ function Placement({node, environment, target}: PlacementProps): ReactElement {
                 />
             </Section>
             {dialog}
+            {restarting && (
+                <RestartDialog
+                    node={node}
+                    environment={environment}
+                    target={target}
+                    onClose={() => setRestartOpen(false)}
+                />
+            )}
         </>
     );
 }

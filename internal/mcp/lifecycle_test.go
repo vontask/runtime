@@ -150,6 +150,29 @@ func TestRolloutRollbackAndInstanceCommands(t *testing.T) {
 	}
 
 	admin.refuse("usage", "control", object{"kind": "instance", "action": "cancel", "id": instance})
+
+	unknown := "00000000-0000-4000-8000-000000000001"
+	batch := admin.call("control", object{
+		"kind": "instance", "action": "restart", "id": instance, "others": []string{unknown, instance},
+	})
+	outcomes := batch["record"].(object)["items"].([]any)
+
+	if len(outcomes) != 2 || field(outcomes[1].(object), "error", "code") != "not_found" {
+		t.Fatalf("batch: %v", batch)
+	}
+
+	admin.settle("operation", field(outcomes[0].(object), "operation", "id"))
+
+	restarted := admin.call("control", object{
+		"kind": "application", "action": "restart", "id": "app", "environment": "live",
+	})
+
+	if field(restarted, "record", "kind") != "restart" {
+		t.Fatalf("restart: %v", restarted)
+	}
+
+	admin.settle("deployment", field(restarted, "record", "id"))
+	admin.refuse("usage", "control", object{"kind": "application", "action": "stop", "id": "app", "environment": "live"})
 }
 
 func TestDeploymentApprovalThroughTheSession(t *testing.T) {

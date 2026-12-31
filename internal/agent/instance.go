@@ -51,6 +51,9 @@ type settlement struct {
 
 	// Condemned is the tree of a release that failed and has yet to be rolled back.
 	Condemned string `json:"condemned,omitempty"`
+
+	// Absence is set while hooks may have left the application without traffic. It outlives the operation.
+	Absence absence `json:"absence,omitzero"`
 }
 
 func (settled settlement) conclude() settlement {
@@ -71,6 +74,11 @@ type instance struct {
 	// vacant marks a placeholder that only excludes operations. It is never reported.
 	vacant bool
 
+	// supplier decides where the files are, although the record does not name the provider yet. vacated is true once
+	// they were moved back here for a removal. Both are guarded by mutex.
+	supplier Supplier
+	vacated  bool
+
 	// trip runs before the record is written.
 	trip func(step string) error
 
@@ -90,6 +98,11 @@ type instance struct {
 	audited  time.Duration
 	retry    time.Duration
 	failures int
+
+	// returning is the reading of Clock.Elapsed after which traffic may be returned again, and setbacks counts the
+	// attempts that failed.
+	returning time.Duration
+	setbacks  int
 
 	// fence is a newer placement that the control plane reported and that is not yet in the settlement.
 	fence int64
@@ -179,11 +192,13 @@ func (item *instance) describe() protocol.Instance {
 	defer item.mutex.Unlock()
 
 	observed := item.observed
+	absent := item.settled.Absence != (absence{}) && observed.running()
+
 	described := protocol.Instance{
 		ID:        item.id,
 		Placement: item.settled.Placement,
 		State:     observed.State,
-		Ready:     observed.running() && observed.Process == item.ready,
+		Ready:     observed.running() && observed.Process == item.ready && !absent,
 		ReleaseID: item.release,
 		Message:   observed.Message,
 		StartedAt: observed.Started,
@@ -197,6 +212,10 @@ func (item *instance) describe() protocol.Instance {
 
 	if item.starting && observed.running() {
 		described.State = protocol.StateStarting
+	}
+
+	if absent && !item.starting {
+		described.Message = "Traffic has not been returned to this instance."
 	}
 
 	if item.settled.Fenced > 0 {
@@ -312,8 +331,15 @@ func (agent *Agent) forget(item *instance) {
 }
 
 func (agent *Agent) open(item *instance) (*deploy.Engine, error) {
+	files, err := agent.house(item)
+
+	if err != nil {
+		return nil, err
+	}
+
 	return deploy.Open(deploy.Settings{
 		Directory:  item.directory,
+		Files:      files,
 		Objects:    agent.objects,
 		Substitute: agent.settings.Substitute,
 		Now:        agent.clock.Now,
@@ -498,6 +524,8 @@ func (agent *Agent) repair(ctx context.Context, item *instance) error {
 	provider := agent.providers[settled.Provider]
 	controlled := provider != nil && hasCapability(provider, protocol.CapabilityLifecycle)
 
+	defer agent.unhand(ctx, item, provider)
+
 	if settled.Fenced > 0 {
 		if controlled {
 			if err := provider.Stop(ctx, item.id); err != nil {
@@ -511,6 +539,13 @@ func (agent *Agent) repair(ctx context.Context, item *instance) error {
 	}
 
 	engine, err := agent.open(item)
+
+	// There is nothing left to recover. A deployment creates the instance again.
+	if errors.Is(err, ErrAbsent) {
+		item.update(func() { item.recovered = true })
+
+		return nil
+	}
 
 	if err != nil {
 		return err
@@ -538,7 +573,7 @@ func (agent *Agent) repair(ctx context.Context, item *instance) error {
 
 	if pending && controlled {
 		// The provider may have started the application on a half-written release before this process ran.
-		if err := provider.Stop(ctx, item.id); err != nil {
+		if err := quiesce(ctx, provider, item.id); err != nil {
 			return err
 		}
 	}
@@ -607,6 +642,8 @@ func (agent *Agent) repair(ctx context.Context, item *instance) error {
 	}
 
 	if settled.Interrupted {
+		settled.Absence = item.settlement().Absence
+
 		if err := item.persist(settled.conclude()); err != nil {
 			return err
 		}
@@ -638,7 +675,7 @@ func (agent *Agent) advance(ctx context.Context, item *instance, engine *deploy.
 	}
 
 	// The engine may still be restarting a crashed one.
-	if err := provider.Stop(ctx, item.id); err != nil {
+	if err := quiesce(ctx, provider, item.id); err != nil {
 		return err
 	}
 
@@ -680,7 +717,7 @@ func (agent *Agent) retreat(
 		return settled, err
 	}
 
-	if err := provider.Stop(ctx, item.id); err != nil {
+	if err := quiesce(ctx, provider, item.id); err != nil {
 		return settled, err
 	}
 
@@ -728,6 +765,10 @@ func (agent *Agent) resume(ctx context.Context, item *instance, engine *deploy.E
 		return err
 	}
 
+	if err := agent.distrust(item, engine, provider); err != nil {
+		return err
+	}
+
 	record := protocol.Record{Action: protocol.ActionResume, InstanceID: item.id, ReleaseID: item.active()}
 
 	return agent.witness(record, codeStart, func() error {
@@ -753,7 +794,7 @@ func (agent *Agent) specify(item *instance, engine *deploy.Engine) (Spec, error)
 		Instance:  item.id,
 		Owner:     agent.id,
 		Name:      item.settlement().Name,
-		Directory: liveDirectory(item),
+		Directory: engine.Location(),
 		Workload:  workload,
 	}, err
 }
@@ -853,8 +894,4 @@ func (agent *Agent) retired(id string) ([]string, error) {
 
 func (agent *Agent) retention(name string) string {
 	return filepath.Join(agent.settings.Directory, "retired", name)
-}
-
-func liveDirectory(item *instance) string {
-	return filepath.Join(item.directory, deploy.FilesDirectory)
 }

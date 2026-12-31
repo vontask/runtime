@@ -668,7 +668,7 @@ func (engine *Engine) reinstate(change *transition, adoption Adoption) error {
 		return err
 	}
 
-	if _, err := engine.files.replace(target, backup, liveMode(adoption.Executable), adoption.Digest); err != nil {
+	if _, err := engine.files.replace(target, backup, engine.files.permit(adoption.Executable), adoption.Digest); err != nil {
 		return err
 	}
 
@@ -719,7 +719,7 @@ func (engine *Engine) place(change *transition, entry Entry) error {
 
 	defer source.Close()
 
-	if _, err := engine.files.replace(target, source, liveMode(entry.Executable), entry.Digest); err != nil {
+	if _, err := engine.files.replace(target, source, engine.files.permit(entry.Executable), entry.Digest); err != nil {
 		return err
 	}
 

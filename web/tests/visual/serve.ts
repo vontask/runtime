@@ -48,10 +48,18 @@ function answerAudit(part: string | undefined): unknown {
             return data.health;
         case "key":
             return data.auditKey;
+        case "destinations":
+            return page(data.destinations);
         default:
             return undefined;
     }
 }
+
+const INSTALLATION: Readonly<Record<string, unknown>> = {
+    "identity-providers": {items: data.providers},
+    users: page(data.accounts),
+    "master-keys": data.masterKeys,
+};
 
 const HANDLERS: Readonly<Record<string, Handler>> = {
     "": () => data.workspace,
@@ -84,7 +92,9 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
             ? page(choose(data.deployments, address).filter(item => state === null || item.state === state))
             : find(data.deployments, id);
     },
-    operations: (_, [, id]) => id === undefined ? page([data.operation]) : data.operation,
+    operations: (_, [, id]) => id === undefined
+        ? page([data.operation])
+        : [data.operation, data.drained].find(item => item.id === id) ?? data.operation,
     releases: (address, [, id, part]) => {
         if (part === "manifest") {
             return data.manifest;
@@ -147,6 +157,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
         return id === undefined ? page(data.assets) : find(data.assets, id);
     },
     members: () => page(data.members),
+    "group-mappings": () => page(data.mappings),
     grants: () => page(data.grants),
     tokens: () => page(data.tokens),
     roles: () => page(data.roles),
@@ -197,7 +208,9 @@ export async function serve(target: Page, overrides: Overrides = {}): Promise<vo
             return;
         }
 
-        if (path === "me") {
+        if (path in INSTALLATION) {
+            await answer(route, INSTALLATION[path]);
+        } else if (path === "me") {
             await answer(route, data.principal());
         } else if (path === "setup") {
             await answer(route, {required: false});

@@ -230,14 +230,23 @@ func (tenant *tenant) scope(t *testing.T, slug string) uuid.UUID {
 // release stores a release whose content differs for every name.
 func (tenant *tenant) release(t *testing.T, application uuid.UUID, name string, memory int64) uuid.UUID {
 	t.Helper()
+	return tenant.shape(t, application, name, func(workload *release.Workload) { workload.Resources.MemoryBytes = memory })
+}
+
+// shape stores a release whose workload the caller completes.
+func (tenant *tenant) shape(
+	t *testing.T, application uuid.UUID, name string, change func(workload *release.Workload),
+) uuid.UUID {
+	t.Helper()
 	content := []byte("content of " + name)
 	digest := release.HashContent(content)
 	manifest := release.Manifest{
 		Format:    release.Format,
 		Files:     []release.File{{Path: "server.properties", Digest: digest, Size: int64(len(content))}},
 		Variables: []release.Variable{{Name: "PASSWORD", Secret: &release.Secret{ID: uuid.NewString(), Version: 1}}},
-		Workload:  release.Workload{Image: "app:" + name, Resources: release.Resources{MemoryBytes: memory}},
+		Workload:  release.Workload{Image: "app:" + name},
 	}
+	change(&manifest.Workload)
 	encoded, sum, err := release.EncodeManifest(manifest)
 	if err != nil {
 		t.Fatal(err)

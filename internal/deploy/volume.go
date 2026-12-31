@@ -29,6 +29,9 @@ type volume struct {
 	mode fs.FileMode
 
 	volatile bool
+
+	// owner is set when the directory belongs to somebody else, who then gets every new file.
+	owner *tenant
 }
 
 type kind int
@@ -123,6 +126,10 @@ func (store *volume) fill(file *os.File, target string, source io.Reader, mode f
 		err = file.Chmod(mode)
 	}
 
+	if err == nil && store.owner != nil && store.owner.user >= 0 {
+		err = file.Chown(store.owner.user, store.owner.group)
+	}
+
 	if err == nil {
 		err = store.announce("flush", target)
 	}
@@ -210,7 +217,11 @@ func (store *volume) mkdir(target string) error {
 		return err
 	}
 
-	return store.root.Chmod(target, store.mode)
+	if err := store.root.Chmod(target, store.mode); err != nil || store.owner == nil || store.owner.user < 0 {
+		return err
+	}
+
+	return store.root.Lchown(target, store.owner.user, store.owner.group)
 }
 
 // reachable reports whether every existing parent of target is a real directory. A symbolic link in the way would send

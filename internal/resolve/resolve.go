@@ -585,8 +585,16 @@ func (resolver *resolver) finish() Result {
 		}
 	}
 
-	references := collectReferencePaths(templates, result.Manifest.Workload.Environment)
-	result.Manifest.Variables = resolver.bind(references, result.Manifest.Workload.Ports)
+	workload := result.Manifest.Workload
+	references := collectReferencePaths(templates, workload.Environment)
+
+	if workload.Hooks != (release.Hooks{}) {
+		result.Manifest.Format = release.FormatHooks
+
+		collectHookReferences(references, workload.Hooks)
+	}
+
+	result.Manifest.Variables = resolver.bind(references, workload.Ports)
 
 	return result
 }

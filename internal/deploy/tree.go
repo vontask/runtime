@@ -139,9 +139,31 @@ func (engine *Engine) Prepare(ctx context.Context, source Package) (Tree, error)
 	return tree, nil
 }
 
-// Workload returns the tree's workload with its environment substituted. It may contain secrets.
+// rendition is a rendered workload as it is stored beside the tree's files.
+type rendition struct {
+	release.Workload
+
+	// Masks holds the release's secret values, so that a hook's output can be redacted in a later operation, which does
+	// not receive them again. Every one is already in the tree, because a release only names variables it uses.
+	Masks []string `json:"masks,omitempty"`
+}
+
+// Workload returns the tree's workload with its variables substituted. It may contain secrets.
 func (engine *Engine) Workload(tree Tree) (release.Workload, error) {
-	var workload release.Workload
+	stored, err := engine.rendition(tree)
+
+	return stored.Workload, err
+}
+
+// Masks returns the secret values a hook of this tree could print. They must not be logged.
+func (engine *Engine) Masks(tree Tree) ([]string, error) {
+	stored, err := engine.rendition(tree)
+
+	return stored.Masks, err
+}
+
+func (engine *Engine) rendition(tree Tree) (rendition, error) {
+	var workload rendition
 
 	content, err := engine.state.root.ReadFile(path.Join(treesPath, tree.ID, workloadName))
 
@@ -198,8 +220,28 @@ func (engine *Engine) build(
 		workload.Environment[name] = string(content)
 	}
 
+	stored := rendition{Workload: workload}
+
+	if workload.Hooks != (release.Hooks{}) {
+		stored.Hooks, err = workload.Hooks.ExpandText(func(place string, text string) (string, error) {
+			content, err := engine.settings.Substitute(known.mix([]byte(text)))
+
+			if err != nil {
+				return "", fmt.Errorf("%w: %s: %w", ErrInvalid, place, err)
+			}
+
+			return string(content), nil
+		})
+
+		if err != nil {
+			return Tree{}, err
+		}
+
+		stored.Masks = slices.Sorted(maps.Values(source.Secrets))
+	}
+
 	tree := Tree{ID: id, Inputs: inputs, Builtins: known.used, Files: files}
-	tree.Workload, err = engine.state.encode(path.Join(directory, workloadName), workload)
+	tree.Workload, err = engine.state.encode(path.Join(directory, workloadName), stored)
 
 	if err != nil {
 		return Tree{}, err
@@ -478,7 +520,7 @@ func (engine *Engine) name() (string, error) {
 func (source Package) resolve() (*valueSet, string, error) {
 	manifest := source.Manifest
 
-	if manifest.Format != release.Format && manifest.Format != release.FormatAssets {
+	if manifest.Format < release.Format || manifest.Format > release.FormatHooks {
 		return nil, "", fmt.Errorf("%w: unsupported manifest format %d", ErrInvalid, manifest.Format)
 	}
 

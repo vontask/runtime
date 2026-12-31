@@ -16,7 +16,7 @@ whether or not a workspace has policies, and no setting disables it.
 ## Coverage
 
 Authentication, permission, configuration, asset, retention, secret, policy, proposal, deployment, provisioning,
-reconciliation, operation, agent, and audit-setting changes are recorded with an outcome of `succeeded`, `failed`, or
+reconciliation, operation, agent, webhook, and audit-setting changes are recorded with an outcome of `succeeded`, `failed`, or
 `denied`. Reading a secret value or exporting the audit log is also recorded. Ordinary reads are not.
 
 A record contains the time, actor, action, resource, scope, environment, outcome and code, request correlation ID,
@@ -206,7 +206,8 @@ key separately from the file, since whoever replaces both can make any file veri
 
 Runtime can send sealed records to HTTPS endpoints and to one operator stream, which is a file or standard output. A
 workspace's endpoint receives that workspace's log, and an installation endpoint receives the installation's log. The
-stream receives every log.
+stream receives every log. Webhooks are separate: they announce events, as `event-webhooks.md` defines, and carry no
+audit records.
 
 A batch is newline-delimited JSON of up to 500 records or about 1 MiB. Each line has a `type`, `chain`, and `sequence`:
 

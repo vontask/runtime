@@ -97,6 +97,19 @@ const (
 	CapabilityResources Capability = "resources"
 
 	CapabilityPorts Capability = "ports"
+
+	// CapabilityConsole accepts lines for the application's own console.
+	CapabilityConsole Capability = "console"
+
+	// CapabilityDirectory means that the provider decides where an instance's files are, so it must create the instance
+	// before they can be written.
+	CapabilityDirectory Capability = "directory"
+
+	// CapabilityHold keeps others from starting an instance while its files are replaced.
+	CapabilityHold Capability = "hold"
+
+	// CapabilityAdoption finds objects of other owners and takes one over when an operator asks for it.
+	CapabilityAdoption Capability = "adoption"
 )
 
 type Enrolment struct {
@@ -138,6 +151,9 @@ type Report struct {
 	Providers []Provider `json:"providers"`
 
 	Instances []Instance `json:"instances"`
+
+	// Usage is empty while nothing has been measured. It never affects what else the report says.
+	Usage []Usage `json:"usage,omitempty"`
 }
 
 type Provider struct {
@@ -259,7 +275,38 @@ type Event struct {
 	Message string `json:"message"`
 
 	At time.Time `json:"at"`
+
+	// Hook is set when the event is about one run of a lifecycle hook. The message then ends with its output.
+	Hook *Passage `json:"hook,omitempty"`
 }
+
+// Passage describes one run of a lifecycle hook.
+type Passage struct {
+	Phase string `json:"phase"`
+
+	Kind string `json:"kind"`
+
+	State PassageState `json:"state"`
+
+	// Code explains a failure.
+	Code string `json:"code,omitempty"`
+
+	// Try counts the runs of this hook in the operation, from one.
+	Try int `json:"try"`
+
+	Milliseconds int64 `json:"milliseconds,omitempty"`
+}
+
+// PassageState is how far one run of a hook has come.
+type PassageState string
+
+const (
+	PassageStarted PassageState = "started"
+
+	PassageSucceeded PassageState = "succeeded"
+
+	PassageFailed PassageState = "failed"
+)
 
 type Result struct {
 	Attempt int `json:"attempt"`

@@ -171,6 +171,16 @@ const SCREENS: readonly Screen[] = [
     {name: "revision", path: `${base}/revisions/48`},
     {name: "deployments", path: `${base}/deployments`},
     {name: "deployment", path: `${base}/deployments/${uuid("deployment/north")}`},
+    {name: "restart-failed", path: `${base}/deployments/${uuid("deployment/restart")}`},
+    {
+        name: "instances-chosen",
+        path: `${base}/instances?env=production`,
+        act: async page => {
+            await page.getByRole("button", {name: /^Choose all/}).click();
+            await page.getByRole("button", {name: "Restart", exact: true}).click();
+            await expect(page.getByRole("dialog")).toBeVisible();
+        },
+    },
     {name: "deployment-failed", path: `${base}/deployments/${uuid("deployment/arena")}`},
     {name: "operation", path: `${base}/operations/${uuid("operation/2")}`},
     {name: "instances", path: `${base}/instances`},
@@ -624,6 +634,96 @@ const SCREENS: readonly Screen[] = [
         name: "installation-unhealthy",
         path: `${base}/activity/installation`,
         overrides: {"audit/health": {...data.health, healthy: false, brokenChains: 1, verificationFailures: 2}},
+    },
+    {name: "providers", path: `${base}/settings/providers`},
+    {name: "providers-empty", path: `${base}/settings/providers`, overrides: {"identity-providers": EMPTY}},
+    {
+        name: "providers-stale",
+        path: `${base}/settings/providers`,
+        overrides: {"me/security": {...data.security, fresh: false}},
+    },
+    {
+        name: "provider-edit",
+        path: `${base}/settings/providers`,
+        act: async page => {
+            await page.getByRole("button", {name: "Edit Tidewater Directory"}).click();
+            await expect(page.getByLabel("New client secret (optional)")).toHaveValue("");
+        },
+    },
+    {
+        name: "provider-delete-refused",
+        path: `${base}/settings/providers`,
+        overrides: {
+            [`DELETE identity-providers/${uuid("directory")}`]: refuse(409, "provider_in_use", "A workspace uses it."),
+        },
+        act: async page => {
+            await page.getByRole("button", {name: "Delete Tidewater Directory"}).click();
+            await page.getByRole("button", {name: "Delete provider"}).click();
+            await expect(page.getByRole("alert")).toContainText("A workspace uses it.");
+        },
+    },
+    {name: "users", path: `${base}/settings/users`},
+    {
+        name: "user-reset",
+        path: `${base}/settings/users`,
+        overrides: {
+            [`POST users/${uuid("jonas")}/reset`]: new Status(201, {
+                code: "vtx_EXAMPLE_ONLY_7Q2M9KD4",
+                expiresAt: "2026-11-30T05:20:00Z",
+            }),
+        },
+        act: async page => {
+            await page.getByRole("button", {name: "Issue a reset code for Jonas Lindqvist"}).click();
+            await expect(page.getByRole("dialog").getByText("survive a reset")).toBeVisible();
+            await page.getByRole("button", {name: "Issue reset code"}).click();
+            await expect(page.getByText("vtx_EXAMPLE_ONLY_7Q2M9KD4")).toBeVisible();
+        },
+    },
+    {name: "encryption-keys", path: `${base}/settings/keys`},
+    {
+        name: "encryption-keys-failed",
+        path: `${base}/settings/keys`,
+        overrides: {"master-keys": refuse(403, "forbidden", "Not allowed.")},
+    },
+    {
+        name: "members-mappings-empty",
+        path: `${base}/settings/members`,
+        overrides: {"group-mappings": EMPTY},
+        act: page => page.getByRole("button", {name: "Map a group"}).scrollIntoViewIfNeeded(),
+    },
+    {
+        name: "mapping-refused",
+        path: `${base}/settings/members`,
+        overrides: {...GOVERNED, "POST group-mappings": NEEDS_APPROVAL},
+        act: async page => {
+            await page.getByRole("button", {name: "Map a group"}).click();
+            await page.getByLabel("Group", {exact: true}).fill("release-managers");
+            await page.getByRole("button", {name: "Map group", exact: true}).click();
+            await expect(page.getByRole("dialog", {name: "This needs approval"})).toBeVisible();
+        },
+    },
+    {name: "delivery", path: `${base}/activity/delivery`},
+    {
+        name: "delivery-empty",
+        path: `${base}/activity/delivery`,
+        overrides: {"audit/destinations": EMPTY},
+    },
+    {
+        name: "delivery-forbidden",
+        path: `${base}/activity/delivery`,
+        overrides: {"audit/destinations": refuse(403, "forbidden", "Not allowed.")},
+    },
+    {
+        name: "destination-governed",
+        path: `${base}/activity/delivery`,
+        overrides: {...GOVERNED, "POST audit/destinations": NEEDS_APPROVAL},
+        act: async page => {
+            await page.getByRole("button", {name: "Add destination"}).click();
+            await page.getByLabel("Name").fill("Second archive");
+            await page.getByLabel("Endpoint").fill("https://archive.tidewater.example/audit");
+            await page.getByRole("dialog").getByRole("button", {name: "Add destination"}).click();
+            await expect(page.getByRole("button", {name: "Add switched off"})).toBeVisible();
+        },
     },
 ];
 

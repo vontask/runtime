@@ -167,7 +167,9 @@ func occupied(port release.Port) bool {
 func (task *errand) supply(source release.Workload) (map[string]string, map[string]int, error) {
 	var allocation map[string]int
 
-	if hasCapability(task.provider, protocol.CapabilityPorts) {
+	if _, able := task.provider.(Supplier); able {
+		allocation = task.ports
+	} else if hasCapability(task.provider, protocol.CapabilityPorts) {
 		observation, err := task.provider.Observe(task.soft, task.item.id)
 
 		if err != nil {

@@ -8,6 +8,7 @@ import (
 	"os"
 	"runtime"
 	"slices"
+	"sync"
 	"time"
 
 	"github.com/vontask/runtime/internal/protocol"
@@ -108,6 +109,8 @@ func (agent *Agent) compile(ctx context.Context) protocol.Report {
 			described.Limit = agent.measure(ctx, limited)
 		}
 
+		agent.tally.mark(name, described.Available)
+
 		detected.MemoryBytes = max(detected.MemoryBytes, resources.MemoryBytes)
 		detected.CPUMillis = max(detected.CPUMillis, resources.CPUMillis)
 
@@ -131,6 +134,7 @@ func (agent *Agent) compile(ctx context.Context) protocol.Report {
 	}
 
 	report.Capacity = detected
+	report.Usage = agent.readings()
 
 	return report
 }
@@ -219,21 +223,42 @@ func (agent *Agent) observe(ctx context.Context, provider Provider) (release.Res
 	return resources, nil
 }
 
-// maintain retries recovery, re-checks readiness of restarted applications, looks for drift, and erases expired data.
+// maintain retries recovery, re-checks readiness of restarted applications, returns traffic that an interrupted
+// operation left away, looks for drift, and erases expired data.
 func (agent *Agent) maintain(ctx context.Context) {
 	next := agent.clock.Elapsed()
 
+	var hooks sync.WaitGroup
+
+	defer hooks.Wait()
+
 	for {
+		agent.acknowledge()
+
 		for _, item := range agent.snapshot() {
 			if ctx.Err() != nil {
 				return
 			}
 
 			// An operation that holds the instance does all of this itself.
-			if item.attempt() {
-				agent.inspect(ctx, item)
-				item.free()
+			if !item.attempt() {
+				continue
 			}
+
+			agent.inspect(ctx, item)
+
+			if !agent.absent(item) {
+				item.free()
+
+				continue
+			}
+
+			// A hook can take minutes, which other instances must not wait for.
+			hooks.Go(func() {
+				defer item.free()
+
+				agent.readmit(ctx, item)
+			})
 		}
 
 		if agent.clock.Elapsed() >= next {
@@ -331,8 +356,15 @@ func (agent *Agent) inspect(ctx context.Context, item *instance) {
 
 	item.mutex.Unlock()
 
-	// A process seen in two passes has stayed up, which is all that the running check can establish.
-	if ready || previous != observation.Process {
+	if ready {
+		return
+	}
+
+	// A process seen in two passes has stayed up, which is all that the running check can establish. Reports do not
+	// look at it while the control plane cannot be reached.
+	if previous != observation.Process {
+		item.update(func() { item.observed = observation })
+
 		return
 	}
 

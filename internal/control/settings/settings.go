@@ -50,6 +50,9 @@ type Settings struct {
 
 	Assets Assets
 
+	// Metrics is the TCP address that serves Prometheus metrics to anybody who can reach it, or empty to serve none.
+	Metrics string
+
 	Level slog.Level
 }
 
@@ -61,6 +64,7 @@ func Load(lookup func(string) string) (Settings, error) {
 		Setup:     lookup("RUNTIME_SETUP_TOKEN"),
 		Dashboard: lookup("RUNTIME_DASHBOARD_DIR"),
 		Stream:    lookup("RUNTIME_AUDIT_STREAM"),
+		Metrics:   lookup("RUNTIME_METRICS_LISTEN"),
 	}
 
 	var problems []error

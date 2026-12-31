@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -269,6 +270,10 @@ func (*engine) Name() string { return "docker" }
 
 func (*engine) Capabilities() []protocol.Capability { return (&Docker{}).Capabilities() }
 
+func (*engine) Attach(string) {}
+
+func (*engine) Check(release.Manifest) error { return nil }
+
 func (fake *engine) Probe(context.Context) (release.Resources, error) {
 	fake.mutex.Lock()
 	defer fake.mutex.Unlock()
@@ -442,6 +447,24 @@ type rig struct {
 	location  string
 	logs      *logBuffer
 	fault     func(string) error
+
+	// provider replaces engine, and the others are what the machine's operator allows hooks to use.
+	provider     Provider
+	commands     map[string]string
+	destinations []Destination
+	metrics      string
+
+	// step is what the clock advances for each real millisecond, and patience ends a wait. Both have defaults.
+	step     time.Duration
+	patience time.Duration
+}
+
+func (r *rig) supplied() Provider {
+	if r.provider != nil {
+		return r.provider
+	}
+
+	return r.engine
 }
 
 type logBuffer struct {
@@ -475,12 +498,12 @@ func newRig(t *testing.T) *rig {
 // until advances the clock while real I/O settles.
 func (r *rig) until(what string, condition func() bool) {
 	r.t.Helper()
-	limit := time.Now().Add(30 * time.Second)
+	limit := time.Now().Add(cmp.Or(r.patience, 30*time.Second))
 	for !condition() {
 		if time.Now().After(limit) {
 			r.t.Fatalf("timed out waiting until %s\n%s", what, r.logs)
 		}
-		r.clock.advance(250 * time.Millisecond)
+		r.clock.advance(cmp.Or(r.step, 250*time.Millisecond))
 		time.Sleep(time.Millisecond)
 	}
 }

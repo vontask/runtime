@@ -53,8 +53,8 @@ Keep the old key for as long as you keep any database backup made before it reti
 
 ## Lost master keys
 
-If nobody holds the active key, `--abandon` activates another one. Secrets, credentials, and sign-in secrets that only
-the lost key could decrypt stay unreadable, and need new values. Each audit log that it signed continues in a new
+If nobody holds the active key, `--abandon` activates another one. Secrets, credentials, sign-in secrets, and webhook
+signing secrets that only the lost key could decrypt stay unreadable, and need new values. Each audit log that it signed continues in a new
 segment with the cause `key`. Runtime refuses this while any running server holds the old key.
 
 ## Adding protected data
@@ -64,6 +64,8 @@ renews them. A value that is not registered is lost when its key is removed. Enc
 beside them, and bind their table, workspace, owner, and version as associated data.
 
 ## Rotating a secret
+
+This section covers the secrets that applications use. `event-webhooks.md` covers the signing secret of a webhook.
 
 A release names exact secret versions, so a new version reaches an application only through a new release.
 

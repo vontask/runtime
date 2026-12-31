@@ -33,7 +33,8 @@ An environment layer at a shared scope is weaker than a general entry at a more 
 - **Variable.** Defines one name as a literal or a secret reference. The most specific definition replaces the whole
   definition, including its source.
 - **Workload.** A JSON object at the reserved path `workload` describing how to run the application. Layers combine with
-  JSON Merge Patch: objects merge by key, other values replace, and `null` removes.
+  JSON Merge Patch: objects merge by key, other values replace, and `null` removes. To change the kind of an inherited
+  hook, set the fields of the old kind to `null`, because a hook with fields of two kinds is invalid.
 
 Paths are relative and slash-separated. Empty segments, `.`, `..`, backslashes, control characters, drive prefixes, and
 a leading `.runtime` segment are invalid. Resolution rejects two paths that differ only by case or where one path is
@@ -105,7 +106,8 @@ returns the original bytes.
 
 ## Variables
 
-Substitution replaces `${name}` only in files marked as templates and in workload environment values. Names use
+Substitution replaces `${name}` only in files marked as templates, in workload environment values, and in the command
+arguments, URL, headers, body, and console input of hooks. Names use
 lowercase segments of letters, digits, and hyphens joined by dots, such as `database.password`. `$${` produces a literal
 `${`. An undefined name fails with `variable_undefined` and lists every affected file. Text that does not form a
 valid reference is left alone, so shell expansions such as `${HOME}` survive.

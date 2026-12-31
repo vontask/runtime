@@ -12,6 +12,7 @@ import (
 	"github.com/vontask/runtime/internal/control/database"
 	"github.com/vontask/runtime/internal/control/events"
 	"github.com/vontask/runtime/internal/control/fault"
+	"github.com/vontask/runtime/internal/control/httpapi/generated"
 	"github.com/vontask/runtime/internal/protocol"
 	"github.com/vontask/runtime/internal/release"
 )
@@ -345,9 +346,10 @@ func storeEvents(
 	received []protocol.Event,
 ) (bool, error) {
 	const statement = `
-		INSERT INTO operation_events (workspace_id, operation_id, attempt, sequence, stage, message, at)
-		SELECT $1, $2, $3, item.sequence, item.stage, item.message, item.at
-		FROM unnest($4::int[], $5::text[], $6::text[], $7::timestamptz[]) AS item (sequence, stage, message, at)
+		INSERT INTO operation_events (workspace_id, operation_id, attempt, sequence, stage, message, at, hook)
+		SELECT $1, $2, $3, item.sequence, item.stage, item.message, item.at, item.hook
+		FROM unnest($4::int[], $5::text[], $6::text[], $7::timestamptz[], $8::jsonb[])
+			AS item (sequence, stage, message, at, hook)
 		ON CONFLICT DO NOTHING`
 
 	received = received[:min(len(received), eventLimit)]
@@ -360,6 +362,7 @@ func storeEvents(
 	stages := make([]string, len(received))
 	messages := make([]string, len(received))
 	times := make([]time.Time, len(received))
+	hooks := make([]*generated.HookPassage, len(received))
 
 	for index, event := range received {
 		if event.Sequence < 1 || event.Sequence > eventLimit {
@@ -370,15 +373,38 @@ func storeEvents(
 		stages[index] = cleanText(event.Stage, 100)
 		messages[index] = cleanText(event.Message, messageLimit)
 		times[index] = event.At
+		hooks[index] = describePassage(event.Hook)
 	}
 
-	tag, err := tx.Exec(ctx, statement, workspace, operation, attempt, sequences, stages, messages, times)
+	tag, err := tx.Exec(ctx, statement, workspace, operation, attempt, sequences, stages, messages, times, hooks)
 
 	if err != nil {
 		return false, fmt.Errorf("store operation events: %w", err)
 	}
 
 	return tag.RowsAffected() > 0, nil
+}
+
+// describePassage returns nil for a run it does not recognise. The event keeps its message either way.
+func describePassage(passage *protocol.Passage) *generated.HookPassage {
+	if passage == nil {
+		return nil
+	}
+
+	described := &generated.HookPassage{
+		Phase:        generated.HookPhase(passage.Phase),
+		Kind:         generated.HookKind(passage.Kind),
+		State:        generated.HookPassageState(passage.State),
+		Code:         optionalText(cleanCode(passage.Code)),
+		Try:          max(passage.Try, 1),
+		Milliseconds: max(passage.Milliseconds, 0),
+	}
+
+	if !described.Phase.Valid() || !described.Kind.Valid() || !described.State.Valid() {
+		return nil
+	}
+
+	return described
 }
 
 // concludeOperation ends an open operation and records what that means for its attempt, instance, and deployment step.

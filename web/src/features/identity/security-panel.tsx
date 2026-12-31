@@ -1,5 +1,4 @@
 import {useMutation, useQuery, useQueryClient} from "@tanstack/react-query";
-import {useNavigate, useRouterState} from "@tanstack/react-router";
 import {useState} from "react";
 import type {ReactElement} from "react";
 
@@ -8,13 +7,14 @@ import {methodsQuery, securityQuery} from "@/api/queries";
 import {Button} from "@/ui/button";
 import {Dialog, Form} from "@/ui/dialog";
 import {Moment} from "@/ui/moment";
-import {Callout, Failure, Pending, Refusal} from "@/ui/notice";
+import {Failure, Pending, Refusal} from "@/ui/notice";
 import {Section} from "@/ui/page";
 import {useToast} from "@/ui/toast";
 
 import {CodeDialog} from "./code-dialog";
 import {FactorDialog} from "./factor-dialog";
 import {PasswordForm} from "./password-form";
+import {Renewal} from "./renewal";
 
 type Factor = Schema<"SecondFactor">;
 type Identity = Schema<"LinkedIdentity">;
@@ -37,7 +37,11 @@ export function SecurityPanel({user}: {readonly user: Schema<"User"> | undefined
 
     return (
         <div>
-            {!fresh && <Renewal />}
+            {!fresh && (
+                <Renewal>
+                    You signed in a while ago. Sign in again to change second factors or linked identities.
+                </Renewal>
+            )}
             <FactorSection security={security.data} />
             <IdentitySection security={security.data} providers={methods.data?.providers ?? []} />
             {password && (
@@ -45,23 +49,6 @@ export function SecurityPanel({user}: {readonly user: Schema<"User"> | undefined
                     <PasswordForm email={user?.email} />
                 </Section>
             )}
-        </div>
-    );
-}
-
-/** Second factors and linked identities change only soon after signing in. */
-function Renewal(): ReactElement {
-    const navigate = useNavigate();
-    const next: string = useRouterState({select: ({location}) => location.pathname});
-
-    return (
-        <div className="mb-6 max-w-2xl">
-            <Callout>
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                    <span>You signed in a while ago. Sign in again to change second factors or linked identities.</span>
-                    <Button small onClick={() => void navigate({to: "/sign-in", search: {next}})}>Sign in again</Button>
-                </div>
-            </Callout>
         </div>
     );
 }

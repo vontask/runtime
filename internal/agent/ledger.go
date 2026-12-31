@@ -82,6 +82,9 @@ type deed struct {
 	// Retired names the retention directory a removal moves the instance to.
 	Retired string `json:"retired,omitempty"`
 
+	// Hooks lists the hooks that have run or may have run.
+	Hooks []rite `json:"hooks,omitempty"`
+
 	// Failure is why a deployed release was given up, recorded before it is rolled back.
 	Failure *failure `json:"failure,omitempty"`
 
@@ -260,6 +263,22 @@ func (ledger *ledger) placement(instance string) int64 {
 	defer ledger.mutex.Unlock()
 
 	return ledger.books[instance].Placement
+}
+
+// recall returns what an operation did, unless its record was dropped or lost.
+func (ledger *ledger) recall(instance, operation string) (deed, bool) {
+	ledger.mutex.Lock()
+
+	defer ledger.mutex.Unlock()
+
+	current := ledger.books[instance]
+	index := current.find(operation)
+
+	if index < 0 {
+		return deed{}, false
+	}
+
+	return current.Deeds[index], true
 }
 
 // amend replaces what is known about one operation. It returns once that is on disk.

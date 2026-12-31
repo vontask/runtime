@@ -714,3 +714,43 @@ export const auditKeyQuery = queryOptions({
     queryFn: ({signal}) => unwrap(api.GET("/audit/key", {signal})),
     staleTime: Infinity,
 });
+
+export function mappingsQuery(workspaceId: string) {
+    return queryOptions({
+        queryKey: [workspaceId, "group_mapping"],
+        queryFn: ({signal}) => collect(cursor => unwrap(api.GET("/workspaces/{workspaceId}/group-mappings", {
+            signal,
+            params: {path: {workspaceId}, query: {limit, cursor}},
+        }))),
+    });
+}
+
+export const providersQuery = queryOptions({
+    queryKey: ["installation", "providers"],
+    queryFn: ({signal}) => unwrap(api.GET("/identity-providers", {signal})),
+});
+
+export const usersQuery = queryOptions({
+    queryKey: ["installation", "users"],
+    queryFn: ({signal}) => collect(cursor => unwrap(api.GET("/users", {
+        signal,
+        params: {query: {limit, cursor}},
+    }))),
+});
+
+export const keysQuery = queryOptions({
+    queryKey: ["installation", "master-keys"],
+    queryFn: ({signal}) => unwrap(api.GET("/master-keys", {signal})),
+});
+
+export function destinationsQuery(chain: Chain) {
+    return queryOptions({
+        queryKey: [chain ?? "installation", "destination"],
+        queryFn: ({signal}) => chain === undefined
+            ? unwrap(api.GET("/audit/destinations", {signal}))
+            : unwrap(api.GET("/workspaces/{workspaceId}/audit/destinations", {
+                signal,
+                params: {path: {workspaceId: chain}},
+            })),
+    });
+}

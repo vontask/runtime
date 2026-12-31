@@ -58,7 +58,7 @@ export function DeploymentsPage(): ReactElement {
 }
 
 export function DeploymentPage(): ReactElement {
-    const {id, can, findScope, findEnvironment} = useWorkspace();
+    const {id, slug, can, findScope, findEnvironment} = useWorkspace();
     const {deploymentId = ""} = useParams({strict: false});
     const {data, error, refetch} = useQuery(deploymentQuery(id, deploymentId));
     const [returning, setReturnOpen] = useState(false);
@@ -89,24 +89,46 @@ export function DeploymentPage(): ReactElement {
         return <div className="px-4 pt-7 sm:px-8"><Pending /></div>;
     }
 
-    const {applicationId, environmentId, releaseId, previousReleaseId, state, progress, steps = []} = data;
+    const {applicationId, environmentId, releaseId, previousReleaseId, state, progress, rollbackOf, steps = []} = data;
+    const restart: boolean = data.kind === "restart";
     const {tone, label} = assessDeployment(data);
     const node: ScopeNode | undefined = findScope(applicationId);
     const environment = findEnvironment(environmentId);
+    const name: string = node?.scope.name ?? (restart ? "an application" : "Deployment");
+    const place: string = environment?.name ?? "an archived environment";
     const live: boolean = state === "awaiting_approval" || state === "pending" || state === "running";
-    const permitted: boolean = can("deployment.create", {scopeId: applicationId, environmentId});
+    const permission = restart ? "instance.control" : "deployment.create";
+    const permitted: boolean = can(permission, {scopeId: applicationId, environmentId});
     const names = new Map((instances.data ?? []).map(instance => [instance.id, instance.name]));
 
     return (
         <Page
-            title={`${node?.scope.name ?? "Deployment"} to ${environment?.name ?? "an archived environment"}`}
-            trail={<>Deployment of <ScopeLink scopeId={applicationId} environmentId={environmentId} /></>}
+            title={restart ? `Restart ${name} in ${place}` : `${name} to ${place}`}
+            trail={(
+                <>
+                    {restart ? "Restart" : "Deployment"} of{" "}
+                    <ScopeLink scopeId={applicationId} environmentId={environmentId} />
+                </>
+            )}
             summary={(
                 <>
                     {state === "awaiting_approval" ? "Requested" : "Started"}{" "}
                     <Moment at={data.createdAt} /> by {data.author.name}
                     {state !== "awaiting_approval"
                         && `, ${describeSpan(state)} ${formatSpan(data.createdAt, data.finishedAt, now)}`}
+                    {rollbackOf !== undefined && (
+                        <>
+                            . Returns the release that was active before{" "}
+                            <Link
+                                to="/$workspace/deployments/$deploymentId"
+                                params={{workspace: slug, deploymentId: rollbackOf}}
+                                search={previous => ({env: previous.env})}
+                                className="underline decoration-edge underline-offset-3"
+                            >
+                                a failed deployment
+                            </Link>
+                        </>
+                    )}
                 </>
             )}
             actions={permitted && (
@@ -140,20 +162,31 @@ export function DeploymentPage(): ReactElement {
                 </div>
             )}
             {state === "awaiting_approval" && <DeploymentApproval deployment={data} />}
+            {data.automaticRollback && live && state !== "awaiting_approval" && (
+                <p className="mt-3 text-ink-soft">
+                    If this fails after other instances have changed, the previous release returns by itself.
+                </p>
+            )}
             {data.cancelling && live && (
                 <p className="mt-3 text-ink-soft">
-                    No further instances will start updating. One that is changing files finishes first.
+                    No further instances will start {restart ? "restarting" : "updating"}. One whose files or process
+                    are already changing finishes first.
                 </p>
             )}
             <Section title="Instances">
                 {steps.length === 0 && <p className="py-2 text-ink-mute">No instance is part of this deployment yet.</p>}
                 <ol className="border-t border-edge">
                     {steps.map(step => (
-                        <DeploymentStep key={step.instanceId} step={step} name={names.get(step.instanceId)} />
+                        <DeploymentStep
+                            key={step.instanceId}
+                            kind={data.kind}
+                            step={step}
+                            name={names.get(step.instanceId)}
+                        />
                     ))}
                 </ol>
             </Section>
-            {state !== "awaiting_approval" && <DeploymentApproval deployment={data} />}
+            {state !== "awaiting_approval" && !restart && <DeploymentApproval deployment={data} />}
             {returning && node !== undefined && environment !== undefined && previousReleaseId !== undefined && (
                 <DeployDialog
                     node={node}
@@ -201,14 +234,15 @@ function Progress({progress}: {readonly progress: Schema<"DeploymentProgress">})
 }
 
 interface StepProps {
+    readonly kind: Schema<"DeploymentKind">;
     readonly step: Schema<"DeploymentStep">;
     readonly name: string | undefined;
 }
 
-function DeploymentStep({step, name}: StepProps): ReactElement {
+function DeploymentStep({kind, step, name}: StepProps): ReactElement {
     const {id, slug} = useWorkspace();
     const {operationId, state, message, instanceId} = step;
-    const {tone, label} = assessDeployment({state, cancelling: false});
+    const {tone, label} = assessDeployment({kind, state, cancelling: false});
     const [expanded, setExpansion] = useState<boolean>();
     // Work in progress and failures explain themselves without being asked.
     const open: boolean = expanded ?? (state === "running" || state === "failed");

@@ -39,12 +39,14 @@ func (engine *Engine) checkSpace(files []release.File) error {
 
 	counted := map[string]bool{}
 	needed := int64(spare)
+	written := int64(spare)
 
 	for _, file := range files {
 		needed += file.Size
 
 		if !live[identity{path: file.Path, digest: file.Digest}] {
 			needed += file.Size
+			written += file.Size
 		}
 
 		if !counted[file.Digest] {
@@ -56,6 +58,15 @@ func (engine *Engine) checkSpace(files []release.File) error {
 
 	if needed > free {
 		return fmt.Errorf("%w: the release needs %d bytes and %d are free", ErrSpace, needed, free)
+	}
+
+	if engine.settings.Files == "" {
+		return nil
+	}
+
+	// The supplied directory may be on another disk.
+	if free, err := inquire(engine.settings.Files); err == nil && written > free {
+		return fmt.Errorf("%w: the live files need %d bytes and %d are free", ErrSpace, written, free)
 	}
 
 	return nil

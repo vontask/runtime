@@ -1631,6 +1631,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/workspaces/{workspaceId}/applications/{scopeId}/targets/{environmentId}/restarts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                scopeId: components["parameters"]["ScopeId"];
+                environmentId: components["parameters"]["EnvironmentPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restart an application's running instances a few at a time.
+         * @description Creates a deployment of kind `restart` that keeps within `maxUnavailable` and changes no release, so it needs no approval. Requires `instance.control`. Fails with `deployment_active` while another deployment is unfinished.
+         */
+        post: operations["restartTarget"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/workspaces/{workspaceId}/deployments": {
         parameters: {
             query?: never;
@@ -2116,6 +2140,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/workspaces/{workspaceId}/instances/commands": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start, stop, or restart several instances at once.
+         * @description Commands each instance on its own, so some can be refused while others are queued. `maxUnavailable` does not apply. Restart the target instead to keep it available.
+         */
+        post: operations["commandInstances"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/workspaces/{workspaceId}/instances/{instanceId}": {
         parameters: {
             query?: never;
@@ -2282,6 +2328,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/workspaces/{workspaceId}/instances/{instanceId}/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                instanceId: string;
+            };
+            cookie?: never;
+        };
+        /** Report what an instance uses now and used in the last day. */
+        get: operations["getInstanceUsage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/agents/{agentId}/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                agentId: string;
+            };
+            cookie?: never;
+        };
+        /** Report what an agent's machine uses now and used in the last day. */
+        get: operations["getAgentUsage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/workspaces/{workspaceId}/capacity": {
         parameters: {
             query?: never;
@@ -2291,7 +2377,10 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** Report agent capacity and instances that could not be placed. */
+        /**
+         * Report agent capacity and instances that could not be placed.
+         * @description Everything that a system outside Runtime needs to add or remove machines. A deployment that waits for approval is not demand yet.
+         */
         get: operations["getCapacity"];
         put?: never;
         post?: never;
@@ -2486,6 +2575,133 @@ export interface paths {
          * @description The address cannot change. Create another destination instead. Requires `policy.manage` for the whole workspace.
          */
         patch: operations["updateDestination"];
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/webhooks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List the endpoints that are told about events, and whether they accept them.
+         * @description Requires `audit.read` for the whole workspace.
+         */
+        get: operations["listWebhooks"];
+        put?: never;
+        /**
+         * Send events to an HTTPS endpoint.
+         * @description Runtime sends each event as one `POST` with a `WebhookMessage`, signed as the Standard Webhooks specification describes. It repeats a message until the endpoint answers with a 2xx status, so the endpoint must ignore an `id` that it already has. Messages can arrive out of order. An answer never approves or changes anything. The signing secret is returned only now. Requires `policy.manage` for the whole workspace.
+         */
+        post: operations["createWebhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/webhooks/{webhookId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                webhookId: components["parameters"]["WebhookPath"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Read a webhook and the state of its delivery.
+         * @description Requires `audit.read` for the whole workspace.
+         */
+        get: operations["getWebhook"];
+        put?: never;
+        post?: never;
+        /**
+         * Stop sending events to an endpoint and forget it.
+         * @description Its delivery history is deleted too. Requires `policy.manage` for the whole workspace.
+         */
+        delete: operations["deleteWebhook"];
+        options?: never;
+        head?: never;
+        /**
+         * Rename, enable, or disable a webhook, or choose its events.
+         * @description The address cannot change. Create another webhook instead. Events that happen while a webhook is disabled are not sent later, but messages that were already waiting are. Requires `policy.manage` for the whole workspace.
+         */
+        patch: operations["updateWebhook"];
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/webhooks/{webhookId}/secret": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                webhookId: components["parameters"]["WebhookPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Replace the signing secret.
+         * @description During the overlap every message carries a signature of each secret, so the endpoint can change over without refusing any. The new secret is returned only now. A second rotation fails with `rotation_pending` until the overlap ends, unless it asks for none. Requires `policy.manage` for the whole workspace.
+         */
+        post: operations["rotateWebhookSecret"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/webhooks/{webhookId}/deliveries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                webhookId: components["parameters"]["WebhookPath"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List the messages of a webhook, newest first.
+         * @description The history covers seven days. Requires `audit.read` for the whole workspace.
+         */
+        get: operations["listWebhookDeliveries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/webhooks/{webhookId}/deliveries/{deliveryId}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                webhookId: components["parameters"]["WebhookPath"];
+                deliveryId: components["parameters"]["WebhookDeliveryPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a message again.
+         * @description The message keeps its `id`, whether it was delivered before or not. Requires `policy.manage` for the whole workspace.
+         */
+        post: operations["retryWebhookDelivery"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/audit/restart": {
@@ -3864,6 +4080,45 @@ export interface components {
             readiness?: components["schemas"]["Readiness"];
             stopSeconds?: number;
             live?: boolean;
+            hooks?: components["schemas"]["Hooks"];
+            rollout?: components["schemas"]["Rollout"];
+        };
+        /** @description Steps around an application's stop and start. */
+        Hooks: {
+            drain?: components["schemas"]["Hook"];
+            validate?: components["schemas"]["Hook"];
+            restore?: components["schemas"]["Hook"];
+        };
+        Hook: {
+            kind: components["schemas"]["HookKind"];
+            /** @description The name of a program that the agent's own configuration allows, followed by its arguments. */
+            command?: string[];
+            url?: string;
+            method?: string;
+            headers?: {
+                [key: string]: string;
+            };
+            body?: string;
+            /** @description One console line. */
+            input?: string;
+            timeoutSeconds?: number;
+            /** @description How long to wait after a success. */
+            waitSeconds?: number;
+            /** @description Whether running the hook again does no harm. */
+            repeatable?: boolean;
+            retries?: number;
+            /** @enum {string} */
+            onFailure?: "continue";
+        };
+        /** @enum {string} */
+        HookKind: "command" | "http" | "console";
+        /** @enum {string} */
+        HookPhase: "drain" | "validate" | "restore";
+        Rollout: {
+            /** @description How many failed instances stop a deployment. The default is 1. */
+            failureThreshold?: number;
+            /** @description Whether a failed deployment returns to the previous release by itself. */
+            rollback?: boolean;
         };
         Port: {
             name: string;
@@ -3929,11 +4184,17 @@ export interface components {
          * @enum {string}
          */
         DeploymentState: "awaiting_approval" | "pending" | "running" | "succeeded" | "failed" | "cancelled";
+        /**
+         * @description `restart` restarts instances on the release they already have.
+         * @enum {string}
+         */
+        DeploymentKind: "release" | "restart";
         /** @enum {string} */
         DeploymentStepState: "pending" | "running" | "succeeded" | "failed" | "cancelled";
         Deployment: {
             /** Format: uuid */
             id: string;
+            kind: components["schemas"]["DeploymentKind"];
             /** Format: uuid */
             applicationId: string;
             /** Format: uuid */
@@ -3948,6 +4209,15 @@ export interface components {
             state: components["schemas"]["DeploymentState"];
             cancelling: boolean;
             message?: string;
+            /** @description How many failed instances stop the deployment. */
+            failureThreshold: number;
+            /** @description Whether a failure returns the previous release by itself. */
+            automaticRollback: boolean;
+            /**
+             * Format: uuid
+             * @description The failed deployment that this one undoes.
+             */
+            rollbackOf?: string;
             progress: components["schemas"]["DeploymentProgress"];
             /** @description Progress on each instance. Present only when reading one deployment. */
             steps?: components["schemas"]["DeploymentStep"][];
@@ -4111,13 +4381,13 @@ export interface components {
         /** @enum {string} */
         ProposalState: "open" | "published" | "rejected" | "cancelled";
         /** @enum {string} */
-        ProposalAction: "policy.create" | "policy.update" | "policy.delete" | "grant.create" | "grant.delete" | "member.delete" | "scope.move" | "retention.update" | "audit.restart" | "destination.update" | "destination.delete" | "role.update" | "group_mapping.create" | "group_mapping.delete" | "content_retention.update";
+        ProposalAction: "policy.create" | "policy.update" | "policy.delete" | "grant.create" | "grant.delete" | "member.delete" | "scope.move" | "retention.update" | "audit.restart" | "destination.update" | "destination.delete" | "role.update" | "group_mapping.create" | "group_mapping.delete" | "content_retention.update" | "webhook.update" | "webhook.delete";
         /** @description One administrative request, with the properties its own endpoint takes. */
         ProposalChange: {
             action: components["schemas"]["ProposalAction"];
             /**
              * Format: uuid
-             * @description The policy, grant, user, scope, audit destination, role, or group mapping to change.
+             * @description The policy, grant, user, scope, audit destination, webhook, role, or group mapping to change.
              */
             resourceId?: string;
             policy?: components["schemas"]["PolicyCreate"];
@@ -4135,6 +4405,7 @@ export interface components {
             role?: components["schemas"]["RoleUpdate"];
             mapping?: components["schemas"]["GroupMappingCreate"];
             contentRetention?: components["schemas"]["ContentRetention"];
+            webhook?: components["schemas"]["WebhookUpdate"];
         };
         /** @description Takes either a draft or a change. */
         ProposalCreate: {
@@ -4269,6 +4540,25 @@ export interface components {
             /** @enum {string} */
             action: "start" | "stop" | "restart";
         };
+        InstanceBatch: {
+            /** @enum {string} */
+            action: "start" | "stop" | "restart";
+            instanceIds: string[];
+        };
+        InstanceBatchResult: {
+            items: components["schemas"]["InstanceOutcome"][];
+        };
+        /** @description Either the queued operation or the reason why there is none. */
+        InstanceOutcome: {
+            /** Format: uuid */
+            instanceId: string;
+            operation?: components["schemas"]["Operation"];
+            error?: components["schemas"]["InstanceRefusal"];
+        };
+        InstanceRefusal: {
+            code: string;
+            message: string;
+        };
         /** @enum {string} */
         AgentState: "online" | "offline" | "incompatible" | "revoked";
         Agent: {
@@ -4391,6 +4681,18 @@ export interface components {
             message: string;
             /** Format: date-time */
             at: string;
+            hook?: components["schemas"]["HookPassage"];
+        };
+        /** @description What one run of a lifecycle hook did. The event's message holds its output. */
+        HookPassage: {
+            phase: components["schemas"]["HookPhase"];
+            kind: components["schemas"]["HookKind"];
+            /** @enum {string} */
+            state: "started" | "succeeded" | "failed";
+            code?: string;
+            try: number;
+            /** Format: int64 */
+            milliseconds: number;
         };
         OperationPage: {
             items: components["schemas"]["Operation"][];
@@ -4404,6 +4706,7 @@ export interface components {
             /** Format: uuid */
             agentId: string;
             name: string;
+            state: components["schemas"]["AgentState"];
             /** @description Whether the agent reported before the deadline. */
             fresh: boolean;
             cordoned: boolean;
@@ -4414,25 +4717,96 @@ export interface components {
             available: components["schemas"]["Resources"];
             /** @description How many more instances fit, when a provider limits them. */
             freeInstances?: number;
+            labels: components["schemas"]["Labels"];
+            providers: components["schemas"]["AgentProvider"][];
+            /** @description Instances placed here. A machine without any can be removed. */
+            instances: number;
+            /** @description Host ports that instances hold, such as `tcp/25565`. */
+            reservedPorts: string[];
+            usage: components["schemas"]["Usage"];
         };
         CapacityDemand: {
             /** Format: uuid */
             applicationId: string;
             /** Format: uuid */
             environmentId: string;
+            /** Format: uuid */
+            releaseId: string;
             /** @description Instances waiting for an agent. */
             instances: number;
             provider: string;
             labels: components["schemas"]["Labels"];
             resources: components["schemas"]["Resources"];
+            /** @description Fixed host ports each instance needs, such as `tcp/25565`. */
+            hostPorts: string[];
+            /** @description What the provider must support. */
+            capabilities: string[];
+            /**
+             * Format: date-time
+             * @description When the oldest of these instances began to wait.
+             */
+            waitingSince: string;
+            cause: components["schemas"]["CapacityCause"];
+            /** @description Why each agent cannot take one more instance. */
             reasons: components["schemas"]["CapacityReason"][];
         };
+        /**
+         * @description `no_agents` when the workspace has none, `no_match` when none has the provider, capabilities, and labels, `agents_unavailable` when those that do are cordoned or do not report, `no_room` when they are full, and `placing` when an agent has room and Runtime is about to use it.
+         * @enum {string}
+         */
+        CapacityCause: "no_agents" | "no_match" | "agents_unavailable" | "no_room" | "placing";
         CapacityReason: {
             /** Format: uuid */
             agentId: string;
             /** @enum {string} */
             code: "stale" | "cordoned" | "incompatible" | "provider_missing" | "provider_unavailable" | "capability_missing" | "label_mismatch" | "insufficient_memory" | "insufficient_cpu" | "port_conflict" | "instance_limit";
             message: string;
+        };
+        /** @enum {string} */
+        UsageMetric: "cpu" | "memory" | "disk" | "network";
+        /** @description One measurement. A value that nothing could measure is absent and named in `unknown`. It never appears as zero. */
+        Usage: {
+            /** @description Who measured it: `machine`, or the name of the provider. Absent when nothing was measured. */
+            source?: string;
+            /** Format: date-time */
+            measuredAt?: string;
+            /** @description Whether the measurement still describes the present. */
+            fresh: boolean;
+            unknown: components["schemas"]["UsageMetric"][];
+            /**
+             * Format: int64
+             * @description Thousandths of a CPU core in use.
+             */
+            cpuMillis?: number;
+            /**
+             * Format: int64
+             * @description Memory in use without caches that can be dropped.
+             */
+            memoryBytes?: number;
+            /**
+             * Format: int64
+             * @description Only for a machine.
+             */
+            memoryTotalBytes?: number;
+            /**
+             * Format: int64
+             * @description Space in use: by the files of an instance, or on the disk that holds the data of an agent.
+             */
+            diskBytes?: number;
+            /**
+             * Format: int64
+             * @description Only for a machine.
+             */
+            diskTotalBytes?: number;
+            /** Format: int64 */
+            receivedBytesPerSecond?: number;
+            /** Format: int64 */
+            sentBytesPerSecond?: number;
+        };
+        UsageHistory: {
+            current: components["schemas"]["Usage"];
+            /** @description The last measurement of every five minutes for one day, oldest first. */
+            points: components["schemas"]["Usage"][];
         };
         /** @enum {string} */
         AuditOutcome: "succeeded" | "failed" | "denied";
@@ -4710,12 +5084,132 @@ export interface components {
             /** @description An empty value removes it. */
             credential?: string;
         };
+        /**
+         * @description An event type such as `deployment.held`, or every type of one kind as in `deployment.*`.
+         * @example deployment.held
+         */
+        WebhookEventType: string;
+        /**
+         * @description `suspended` when Runtime disabled it because it failed for three days.
+         * @enum {string}
+         */
+        WebhookState: "current" | "pending" | "failing" | "disabled" | "suspended";
+        Webhook: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            url: string;
+            enabled: boolean;
+            /** @description Empty when it gets every event. */
+            types: components["schemas"]["WebhookEventType"][];
+            state: components["schemas"]["WebhookState"];
+            /** Format: int64 */
+            pendingDeliveries: number;
+            /** Format: date-time */
+            deliveredAt?: string;
+            /** Format: date-time */
+            failingSince?: string;
+            /** Format: date-time */
+            suspendedAt?: string;
+            /** @description Why the latest attempt failed. */
+            code?: string;
+            /** @description The HTTP status of the latest failed attempt. */
+            status?: number;
+            /** Format: date-time */
+            nextAttemptAt?: string;
+            /**
+             * Format: date-time
+             * @description Until when the previous secret signs too, after a rotation.
+             */
+            previousSecretExpiresAt?: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        WebhookList: {
+            items: components["schemas"]["Webhook"][];
+        };
+        WebhookCreate: {
+            name: string;
+            /** @description An HTTPS address without a user, query, or fragment. */
+            url: string;
+            /** @description Omit it to get every event. */
+            types?: components["schemas"]["WebhookEventType"][];
+            /**
+             * @description Create it disabled when a policy governs administration, and propose to enable it.
+             * @default true
+             */
+            enabled?: boolean;
+        };
+        WebhookUpdate: {
+            name?: string;
+            types?: components["schemas"]["WebhookEventType"][];
+            enabled?: boolean;
+        };
+        WebhookRotation: {
+            /**
+             * @description How long the previous secret signs too. Zero ends every earlier secret at once.
+             * @default 1440
+             */
+            overlapMinutes?: number;
+        };
+        WebhookSecret: {
+            webhook: components["schemas"]["Webhook"];
+            /** @description The key that signs messages. It is never returned again. */
+            secret: string;
+        };
+        /** @description What an endpoint receives. The `webhook-id` header repeats `id`. Read the resource through the API before acting on it, because it can have changed since. */
+        WebhookMessage: {
+            /** @description Identifies the event. The event stream uses the same value. */
+            id: string;
+            /** @example deployment.held */
+            type: string;
+            /** Format: uuid */
+            workspaceId: string;
+            /** Format: uuid */
+            resourceId?: string;
+            /** Format: uuid */
+            scopeId?: string;
+            /** Format: uuid */
+            environmentId?: string;
+            /** @description The state that a deployment, operation, instance, agent, proposal, or draft had when Runtime prepared the message. */
+            state?: string;
+            /**
+             * Format: date-time
+             * @description When the event happened.
+             */
+            at: string;
+        };
+        /** @enum {string} */
+        WebhookDeliveryState: "pending" | "delivered" | "failed";
+        WebhookDelivery: {
+            /** Format: uuid */
+            id: string;
+            message: components["schemas"]["WebhookMessage"];
+            state: components["schemas"]["WebhookDeliveryState"];
+            attempts: number;
+            /** Format: date-time */
+            attemptedAt?: string;
+            /** Format: date-time */
+            deliveredAt?: string;
+            /** Format: date-time */
+            nextAttemptAt?: string;
+            /** @description Why the latest attempt failed. */
+            code?: string;
+            /** @description The HTTP status of the latest failed attempt. */
+            status?: number;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        WebhookDeliveryPage: {
+            items: components["schemas"]["WebhookDelivery"][];
+            nextCursor?: string;
+        };
         MasterKeyUsage: {
             /** Format: int64 */
             secretVersions: number;
             /**
              * Format: int64
-             * @description Credentials of audit destinations.
+             * @description Credentials of audit destinations and signing secrets of webhooks.
              */
             credentials: number;
             /**
@@ -4899,6 +5393,8 @@ export interface components {
         ProposalPath: string;
         AssetPath: string;
         UploadPath: string;
+        WebhookPath: string;
+        WebhookDeliveryPath: string;
         DestinationId: string;
         SecretId: string;
         ReleaseId: string;
@@ -7559,6 +8055,34 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    restartTarget: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Repeating a key returns the original result. Reusing one with a different request fails with `idempotency_mismatch`. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                scopeId: components["parameters"]["ScopeId"];
+                environmentId: components["parameters"]["EnvironmentPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deployment */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Deployment"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
     listDeployments: {
         parameters: {
             query?: {
@@ -8288,6 +8812,36 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    commandInstances: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Repeating a key returns the original result. Reusing one with a different request fails with `idempotency_mismatch`. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InstanceBatch"];
+            };
+        };
+        responses: {
+            /** @description One result for each instance */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstanceBatchResult"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
     getInstance: {
         parameters: {
             query?: never;
@@ -8574,6 +9128,54 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Operation"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getInstanceUsage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                instanceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Usage */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UsageHistory"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getAgentUsage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                agentId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Usage */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UsageHistory"];
                 };
             };
             default: components["responses"]["Error"];
@@ -8931,6 +9533,210 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Destination"];
                 };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listWebhooks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Webhooks */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookList"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    createWebhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WebhookCreate"];
+            };
+        };
+        responses: {
+            /** @description Webhook */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookSecret"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getWebhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                webhookId: components["parameters"]["WebhookPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Webhook */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Webhook"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    deleteWebhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                webhookId: components["parameters"]["WebhookPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    updateWebhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                webhookId: components["parameters"]["WebhookPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WebhookUpdate"];
+            };
+        };
+        responses: {
+            /** @description Webhook */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Webhook"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    rotateWebhookSecret: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                webhookId: components["parameters"]["WebhookPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WebhookRotation"];
+            };
+        };
+        responses: {
+            /** @description Webhook */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookSecret"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listWebhookDeliveries: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                state?: components["schemas"]["WebhookDeliveryState"];
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                webhookId: components["parameters"]["WebhookPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deliveries */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookDeliveryPage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    retryWebhookDelivery: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                webhookId: components["parameters"]["WebhookPath"];
+                deliveryId: components["parameters"]["WebhookDeliveryPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Scheduled */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             default: components["responses"]["Error"];
         };

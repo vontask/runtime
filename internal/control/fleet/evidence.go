@@ -427,11 +427,15 @@ func knownAction(action string) bool {
 		}, protocol.Kind(kind))
 	}
 
+	if phase, found := strings.CutPrefix(action, protocol.ActionHook); found {
+		return slices.Contains(release.ListPhases(), phase)
+	}
+
 	return slices.Contains([]string{
 		protocol.ActionPromote, protocol.ActionRollback, protocol.ActionRecover, protocol.ActionResume,
 		protocol.ActionDrift, protocol.ActionLost, protocol.ActionRegained, protocol.ActionPressure,
 		protocol.ActionAltered, protocol.ActionFence, protocol.ActionErase, protocol.ActionExpire,
-		protocol.ActionRebuild,
+		protocol.ActionRebuild, protocol.ActionAdopt,
 	}, action)
 }
 

@@ -3,6 +3,8 @@ package fleet
 import (
 	"context"
 	"net/http"
+	"slices"
+	"time"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -25,6 +27,8 @@ type shortage struct {
 	labels map[string]string
 
 	count int
+
+	since time.Time
 }
 
 func (handler *Handler) GetCapacity(w http.ResponseWriter, r *http.Request, workspaceID generated.WorkspaceID) {
@@ -60,13 +64,21 @@ func (handler *Handler) GetCapacity(w http.ResponseWriter, r *http.Request, work
 		return
 	}
 
+	usages, err := loadUsages(ctx, handler.pool, workspaceID, now)
+
+	if err != nil {
+		httpapi.Fail(w, r, err)
+
+		return
+	}
+
 	capacity := generated.Capacity{
 		Agents:      make([]generated.CapacityAgent, len(machines)),
 		Unsatisfied: []generated.CapacityDemand{},
 	}
 
 	for index, host := range machines {
-		capacity.Agents[index] = describeMachine(host)
+		capacity.Agents[index] = describeMachine(host, usages[host.id])
 	}
 
 	for _, item := range shortages {
@@ -86,7 +98,8 @@ func (handler *Handler) GetCapacity(w http.ResponseWriter, r *http.Request, work
 
 func (handler *Handler) findShortages(ctx context.Context, workspace uuid.UUID) ([]shortage, error) {
 	statement := `
-		SELECT t.application_id, t.environment_id, i.desired_release_id, t.provider, t.labels, count(*)
+		SELECT t.application_id, t.environment_id, i.desired_release_id, t.provider, t.labels, count(*),
+			min(i.created_at)
 		FROM instances i
 		JOIN targets t ON t.application_id = i.application_id AND t.environment_id = i.environment_id
 		WHERE i.workspace_id = $1 AND i.agent_id IS NULL AND i.removed_at IS NULL AND NOT i.desired_removed
@@ -95,7 +108,9 @@ func (handler *Handler) findShortages(ctx context.Context, workspace uuid.UUID) 
 		GROUP BY t.id, i.desired_release_id ORDER BY t.id, i.desired_release_id`
 
 	scan := func(row pgx.CollectableRow) (item shortage, err error) {
-		err = row.Scan(&item.application, &item.environment, &item.release, &item.provider, &item.labels, &item.count)
+		err = row.Scan(
+			&item.application, &item.environment, &item.release, &item.provider, &item.labels, &item.count, &item.since,
+		)
 
 		return item, err
 	}
@@ -111,10 +126,19 @@ func explainShortage(item shortage, wanted demand, machines []*machine) generate
 		ApplicationID: item.application,
 		EnvironmentID: item.environment,
 		Instances:     item.count,
+		ReleaseID:     item.release,
 		Provider:      item.provider,
 		Labels:        item.labels,
 		Resources:     describeResources(wanted.memory, wanted.cpu),
+		HostPorts:     slices.Concat([]string{}, wanted.ports),
+		Capabilities:  []string{},
+		WaitingSince:  item.since,
+		Cause:         item.diagnose(wanted, machines),
 		Reasons:       []generated.CapacityReason{},
+	}
+
+	for _, capability := range wanted.needs(item.provider != "files") {
+		described.Capabilities = append(described.Capabilities, string(capability))
 	}
 
 	for _, host := range machines {
@@ -128,7 +152,46 @@ func explainShortage(item shortage, wanted demand, machines []*machine) generate
 	return described
 }
 
-func describeMachine(host *machine) generated.CapacityAgent {
+// diagnose names the one thing that would let the instances be placed. An agent that never reported could still have
+// the provider, so it counts as unavailable.
+func (item shortage) diagnose(wanted demand, machines []*machine) generated.CapacityCause {
+	if len(machines) == 0 {
+		return generated.CauseNoAgents
+	}
+
+	cause := generated.CauseNoMatch
+
+	for _, host := range machines {
+		if host.admits(item.provider, item.labels, wanted) == nil {
+			return generated.CausePlacing
+		}
+
+		offered, exists := host.find(item.provider)
+
+		if host.differs(item.labels) != nil || (host.reported != nil && (!exists || offered.lacks(wanted) != "")) {
+			continue
+		}
+
+		if host.fresh && !host.cordoned && offered.Available {
+			cause = generated.CauseNoRoom
+		} else if cause == generated.CauseNoMatch {
+			cause = generated.CauseAgentsUnavailable
+		}
+	}
+
+	return cause
+}
+
+func describeMachine(host *machine, usage generated.Usage) generated.CapacityAgent {
+	state := generated.AgentStateOffline
+
+	switch {
+	case host.fresh:
+		state = generated.AgentStateOnline
+	case host.reported != nil && !host.compatible:
+		state = generated.AgentStateIncompatible
+	}
+
 	return generated.CapacityAgent{
 		AgentID:    host.id,
 		Name:       host.name,
@@ -141,5 +204,11 @@ func describeMachine(host *machine) generated.CapacityAgent {
 			max(host.total.memory-host.used.memory, 0), max(host.total.cpu-host.used.cpu, 0),
 		),
 		FreeInstances: host.spare(),
+		State:         state,
+		Labels:        host.labels,
+		Providers:     describeProviders(host.providers),
+		Instances:     host.load,
+		ReservedPorts: slices.Concat([]string{}, host.used.ports),
+		Usage:         usage,
 	}
 }

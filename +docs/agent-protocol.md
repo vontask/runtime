@@ -22,7 +22,7 @@ Agents make outbound HTTPS requests to the control plane. Managed machines need 
 | Request | Purpose |
 | --- | --- |
 | `POST /agent/v1/enrol` | Exchange a single-use token for an agent ID and register the agent's credential |
-| `POST /agent/v1/reports` | Replace the agent's observed state, capacity, and provider capabilities |
+| `POST /agent/v1/reports` | Replace the agent's observed state, capacity, measured use, and provider capabilities |
 | `POST /agent/v1/claims` | Wait for one operation. Returns `204` when the wait ends without work |
 | `POST /agent/v1/operations/{id}/renewals` | Extend a lease and deliver progress events |
 | `POST /agent/v1/operations/{id}/results` | Record the final result |
@@ -52,8 +52,8 @@ A lease lasts 30 seconds and the agent renews it every 10. A renewal or result m
 returns `lease_lost`, after which the agent stops at the next safe point and reports nothing further for that attempt
 except audit evidence. An agent that cannot renew treats its lease as expired when its own monotonic clock reaches the
 lease duration, and may not begin changing the instance after that. A repeated result for an attempt already recorded
-returns success. A renewal response may ask the agent to cancel. Cancellation is honoured until promotion begins. After
-that the operation runs to completion.
+returns success. A renewal response may ask the agent to cancel. Cancellation is honoured until the application is
+stopped or promotion begins, and also during a drain hook. After that the operation runs to completion.
 
 The agent writes a finished result to disk before sending it and retries until the server accepts or rejects it.
 
@@ -76,13 +76,17 @@ Every open operation of the instance ends first.
 
 - `deploy` ensures the instance exists with the release's workload definition, promotes the release, starts it if it
   should be running, and waits for readiness.
-- `start`, `stop`, and `restart` change only the process.
+- `start`, `stop`, and `restart` change only the process. `start` also returns traffic to a running application that a
+  failed hook left without it.
 - `remove` deletes the provider's instance and moves its files to a dated retention directory. Before the move it erases
   everything that may hold a secret: files rendered from templates, backups of them, and stored release trees. Other
   application data is erased when its retention ends, as `deployment-integrity.md` describes.
 
 An agent runs operations for different instances concurrently up to its configured limit. One instance never has two,
 because an operation holds the instance for as long as it runs.
+
+Operations that stop or start an application run the hooks of its release, as `deployment-rollouts.md` defines. Each
+run is an event with a `hook` object. The server keeps the message of an event whose `hook` it does not recognise.
 
 ## Instance values
 
@@ -130,6 +134,10 @@ records and marks the provider unavailable. The server treats those instances as
 never evidence of removal. Reports carry an increasing sequence, and an older sequence is ignored. The server uses its
 own receive time for freshness, so agent clock errors cannot make stale state look current.
 
+A report also carries the latest measurement of the machine and of each instance, with its age instead of its time for
+the same reason. A provider that can measure its instances implements `Metered`. Anything it cannot measure is left out,
+never sent as zero. `telemetry-metrics.md` defines the values.
+
 ## Providers
 
 A provider declares its capabilities, and the server refuses an operation or placement the provider cannot perform. It
@@ -138,10 +146,31 @@ may also report the most instances it can hold.
 | Provider | Lifecycle | Behaviour |
 | --- | --- | --- |
 | `docker` | Yes | Runs one container for each instance with its `files` directory mounted |
+| `pterodactyl`, `pelican` | Yes | Runs one server of an existing panel for each instance, as `panel-providers.md` describes |
 | `files` | No | Maintains files for an application that something else runs |
 
-Providers label what they create with the instance ID. After a restart the agent finds its instances from those labels,
-so losing agent state cannot cause a duplicate.
+The contract is the `Provider` interface in `internal/agent/provider.go`. Every method may be repeated. Four
+capabilities add an interface of their own:
+
+| Capability | Interface | Meaning |
+| --- | --- | --- |
+| `directory` | `Supplier` | The provider decides where the live files are, so the instance is created before its files are staged |
+| `hold` | `Holder` | Others can start the instance, so the provider prevents that while files are replaced |
+| `adoption` | `Adopter` | The provider lists what other agents left behind, and an operator can take it over |
+| `console` | `Console` | The provider sends a line to the application, which console hooks need |
+
+**Refusal.** A provider checks a release before the agent downloads, creates, or stops anything. A setting it cannot
+apply fails the deployment with `invalid_release`, and is never ignored.
+
+**Ownership.** Providers label what they create with the instance ID and the agent ID. After a restart the agent finds
+its instances from those labels, so losing its records cannot cause a duplicate. It never changes an object of another
+agent. When such an object already exists for the instance, a deployment fails with `adoption_required`. On the machine,
+`runtime-agent orphans` lists these objects and `runtime-agent adopt` takes one over. No operation from the control
+plane can do that. The agent journals the adoption as `instance.adopted`.
+
+**Readiness.** The agent checks readiness through the provider, which knows where a port is published. An agent in a
+container reaches the machine through the gateway of its own network. With a remote engine it uses the engine's host.
+`RUNTIME_PROBE_ADDRESS` replaces that choice.
 
 ## Container isolation
 
@@ -158,11 +187,12 @@ Every container starts with these restrictions, which a workload cannot lift:
 
 ### Instance networks
 
-The agent chooses the address range of each network itself, because Docker's own pools run out after about 30. It divides
-the private ranges in `RUNTIME_NETWORK_RANGES` into blocks of 16 addresses. The default, `10.213.0.0/16,172.30.0.0/16`,
-allows 8,192 instances. The agent skips every block that overlaps a route of the machine or another Docker network, and
-takes the next one when another program claims a block first. A route that covers half of all addresses or more, such as
-the default route, reserves nothing. A network that exists keeps its range after a restart or a changed setting.
+The agent chooses the address range of each network itself, because Docker's own pools run out after about 30. It
+divides the private ranges in `RUNTIME_NETWORK_RANGES` into blocks of 16 addresses. The default,
+`10.213.0.0/16,172.30.0.0/16`, allows 8,192 instances. The agent skips every block that overlaps a route of the machine
+or another Docker network, and takes the next one when another program claims a block first. A route that covers half of
+all addresses or more, such as the default route, reserves nothing. A network that exists keeps its range after a
+restart or a changed setting.
 
 When no block is free, a deployment fails with `networks_exhausted` before it touches the running release. The agent
 reports the most instances it can hold, so the server normally stops placing instances there first.

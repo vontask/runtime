@@ -24,6 +24,9 @@ type demand struct {
 	files bool
 
 	probed bool
+
+	// console is whether a hook sends a line to the application.
+	console bool
 }
 
 // reservation is what an instance holds on its agent.
@@ -95,6 +98,14 @@ func measureManifest(manifest release.Manifest) demand {
 		probed:      workload.Readiness.Kind == "tcp" || workload.Readiness.Kind == "http",
 	}
 
+	for _, phase := range release.ListPhases() {
+		hook := workload.Hooks.SelectPhase(phase)
+
+		if hook != nil && hook.Kind == release.HookConsole {
+			measured.console = true
+		}
+	}
+
 	for _, port := range workload.Ports {
 		if port.Host != 0 {
 			measured.ports = append(measured.ports, cmp.Or(port.Protocol, "tcp")+"/"+strconv.Itoa(port.Host))
@@ -119,7 +130,18 @@ func (chosen provider) offers(capability protocol.Capability) bool {
 
 // lacks returns the first capability the demand needs and the provider does not have.
 func (chosen provider) lacks(wanted demand) protocol.Capability {
-	runs := chosen.offers(protocol.CapabilityLifecycle)
+	for _, capability := range wanted.needs(chosen.offers(protocol.CapabilityLifecycle)) {
+		if !chosen.offers(capability) {
+			return capability
+		}
+	}
+
+	return ""
+}
+
+// needs lists the capabilities the demand uses. A provider that runs no process is only asked for files.
+func (wanted demand) needs(running bool) []protocol.Capability {
+	needed := []protocol.Capability{}
 
 	for _, need := range []struct {
 		capability protocol.Capability
@@ -127,16 +149,17 @@ func (chosen provider) lacks(wanted demand) protocol.Capability {
 		applies bool
 	}{
 		{protocol.CapabilityFiles, wanted.files},
-		{protocol.CapabilityReadiness, runs && wanted.probed},
-		{protocol.CapabilityResources, runs && (wanted.memory > 0 || wanted.cpu > 0)},
-		{protocol.CapabilityPorts, runs && len(wanted.ports) > 0},
+		{protocol.CapabilityReadiness, running && wanted.probed},
+		{protocol.CapabilityResources, running && (wanted.memory > 0 || wanted.cpu > 0)},
+		{protocol.CapabilityPorts, running && len(wanted.ports) > 0},
+		{protocol.CapabilityConsole, running && wanted.console},
 	} {
-		if need.applies && !chosen.offers(need.capability) {
-			return need.capability
+		if need.applies {
+			needed = append(needed, need.capability)
 		}
 	}
 
-	return ""
+	return needed
 }
 
 // widen covers both reservations, because either release may be running until a rollout settles.
@@ -181,12 +204,8 @@ func (host *machine) admits(name string, labels map[string]string, wanted demand
 		return problem
 	}
 
-	for key, value := range labels {
-		if held, exists := host.labels[key]; !exists || held != value {
-			message := fmt.Sprintf("The agent does not have the label %s=%s.", key, value)
-
-			return &reason{generated.CapacityReasonCodeLabelMismatch, message}
-		}
+	if problem := host.differs(labels); problem != nil {
+		return problem
 	}
 
 	offered, _ := host.find(name)
@@ -198,6 +217,18 @@ func (host *machine) admits(name string, labels map[string]string, wanted demand
 	}
 
 	return host.fits(reservation{}, wanted.within(offered))
+}
+
+func (host *machine) differs(labels map[string]string) *reason {
+	for key, value := range labels {
+		if held, exists := host.labels[key]; !exists || held != value {
+			message := fmt.Sprintf("The agent does not have the label %s=%s.", key, value)
+
+			return &reason{generated.CapacityReasonCodeLabelMismatch, message}
+		}
+	}
+
+	return nil
 }
 
 // spare returns how many more instances fit the provider with the least room, or nil when none has a limit.

@@ -90,7 +90,7 @@ func TestDockerHoldsManyInstanceNetworks(t *testing.T) {
 	route := netip.MustParsePrefix("10.251.1.4/32")
 	open := func() *Docker {
 		t.Helper()
-		docker, err := NewDocker(ranges)
+		docker, err := NewDocker(ranges, "")
 		if err != nil {
 			t.Fatal(err)
 		}

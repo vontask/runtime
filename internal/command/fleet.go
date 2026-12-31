@@ -2,10 +2,13 @@ package command
 
 import (
 	"bufio"
+	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 
 	"github.com/google/uuid"
@@ -13,6 +16,9 @@ import (
 
 	"github.com/vontask/runtime/internal/client"
 )
+
+// batchLimit is how many instances the server accepts in one command.
+const batchLimit = 100
 
 var instances = view[client.Instance]{
 	titles: []string{"NAME", "ID", "STATE", "READY", "DESIRED", "AGENT ID"},
@@ -152,11 +158,23 @@ func (cli *console) instances() *cobra.Command {
 		})
 
 	control := func(verb client.InstanceCommandAction, short string) *cobra.Command {
-		cmd := leaf(string(verb)+" <instance>", short, 1, func(ctx context.Context, arguments []string) error {
+		cmd := leaf(string(verb)+" <instance>...", short, 1, func(ctx context.Context, arguments []string) error {
 			api, space, err := cli.scoped(ctx)
 
 			if err != nil {
 				return err
+			}
+
+			if len(arguments) > 1 {
+				chosen := make([]uuid.UUID, len(arguments))
+
+				for index, reference := range arguments {
+					if chosen[index], err = cli.instance(ctx, space, reference, app, env); err != nil {
+						return err
+					}
+				}
+
+				return cli.batch(ctx, space, client.InstanceBatchAction(verb), chosen, keyed(key), wait)
 			}
 
 			found, err := cli.instance(ctx, space, arguments[0], app, env)
@@ -184,22 +202,146 @@ func (cli *console) instances() *cobra.Command {
 			return cli.watch(ctx, space, queued.value.ID)
 		})
 
-		cmd.Flags().BoolVar(&wait, "wait", false, "wait, and exit 7 if the operation fails")
+		cmd.Args = func(cmd *cobra.Command, arguments []string) error {
+			if len(arguments) == 0 || len(arguments) > batchLimit {
+				return usage(fmt.Sprintf("usage: %s, with at most %d instances", cmd.UseLine(), batchLimit))
+			}
+
+			return nil
+		}
+
+		cmd.Flags().BoolVar(&wait, "wait", false, "wait, and exit 7 if an operation fails")
 		cmd.Flags().StringVar(&key, "idempotency-key", "", "repeat safely across invocations")
 
 		return cmd
 	}
 
-	start := control(client.InstanceCommandActionStart, "Start an instance.")
-	stop := control(client.InstanceCommandActionStop, "Stop an instance.")
-	restart := control(client.InstanceCommandActionRestart, "Restart an instance.")
+	start := control(client.InstanceCommandActionStart, "Start one or more instances.")
+	stop := control(client.InstanceCommandActionStop, "Stop one or more instances.")
+	restart := control(client.InstanceCommandActionRestart, "Restart one or more instances at once, whatever that leaves available.")
 
 	for _, cmd := range []*cobra.Command{list, get, start, stop, restart} {
 		cmd.Flags().StringVar(&app, "app", "", "only instances of this application")
 		cmd.Flags().StringVar(&env, "env", "", "only instances in this environment")
 	}
 
-	return group("instance", "Inspect and control instances.", list, get, start, stop, restart)
+	return group("instance", "Inspect and control instances.", list, get, start, stop, restart,
+		cli.usageReport("instance", "Show what an instance uses now.",
+			func(ctx context.Context, api *client.Client, space, found uuid.UUID) (*http.Response, error) {
+				return api.GetInstanceUsage(ctx, space, found)
+			}))
+}
+
+// batch commands several instances, prints one row for each, and fails if any was refused or did not succeed.
+func (cli *console) batch(
+	ctx context.Context,
+	space uuid.UUID,
+	verb client.InstanceBatchAction,
+	chosen []uuid.UUID,
+	key string,
+	wait bool,
+) error {
+	slices.SortFunc(chosen, func(first uuid.UUID, second uuid.UUID) int { return bytes.Compare(first[:], second[:]) })
+
+	params := &client.CommandInstancesParams{IdempotencyKey: &key}
+
+	body := client.InstanceBatch{Action: verb, InstanceIds: slices.Compact(chosen)}
+
+	result, err := fetch[client.InstanceBatchResult](cli.api.CommandInstances(ctx, space, params, body))
+
+	if err != nil {
+		return err
+	}
+
+	items := result.value.Items
+
+	if wait {
+		for index := range items {
+			if err := cli.settle(ctx, space, &items[index]); err != nil {
+				return err
+			}
+		}
+
+		if result.raw, err = json.Marshal(result.value); err != nil {
+			return fmt.Errorf("encode the result: %w", err)
+		}
+	}
+
+	failed := 0
+
+	var rows [][]string
+
+	for _, item := range items {
+		row := []string{item.InstanceID.String(), "", "refused", "", ""}
+
+		switch {
+		case item.Error != nil:
+			failed++
+
+			row[3], row[4] = item.Error.Code, item.Error.Message
+		case item.Operation != nil:
+			operation := item.Operation
+
+			row[1], row[2] = operation.ID.String(), string(operation.State)
+			row[3], row[4] = optional(operation.Code), optional(operation.Message)
+
+			if wait && operation.State != client.OperationStateSucceeded {
+				failed++
+			}
+		}
+
+		rows = append(rows, row)
+	}
+
+	done, err := cli.structured(result.raw)
+
+	switch {
+	case err != nil:
+		return err
+	case done:
+	case cli.flags.format == formatName:
+		for _, row := range rows {
+			fmt.Fprintln(cli.streams.Output, cmp.Or(row[1], row[0]))
+		}
+	default:
+		titles := []string{"INSTANCE ID", "OPERATION ID", "STATE", "CODE", "MESSAGE"}
+
+		if err := cli.table(cli.streams.Output, titles, rows); err != nil {
+			return err
+		}
+	}
+
+	if failed == 0 {
+		return nil
+	}
+
+	message := fmt.Sprintf("%d of %d instances did not %s.", failed, len(items), verb)
+
+	return &failure{Code: "operation_failed", Message: message, exit: exitFailed}
+}
+
+// settle waits for the operation of one batch member, if it has one, and keeps its last state.
+func (cli *console) settle(ctx context.Context, space uuid.UUID, item *client.InstanceOutcome) error {
+	if item.Operation == nil {
+		return nil
+	}
+
+	return cli.poll(ctx, func() error {
+		current, err := fetch[client.Operation](cli.api.GetOperation(ctx, space, item.Operation.ID))
+
+		if err != nil {
+			return err
+		}
+
+		*item.Operation = current.value
+
+		switch current.value.State {
+		case client.OperationStateQueued, client.OperationStateLeased:
+			return errUnfinished
+		default:
+			return nil
+		}
+	})
 }
 
 func (cli *console) agents() *cobra.Command {
@@ -282,7 +424,11 @@ func (cli *console) agents() *cobra.Command {
 			return api.RevokeAgent(ctx, space, found)
 		})
 
-	return group("agent", "Manage agents.", list, get, update, revoke)
+	return group("agent", "Manage agents.", list, get, update, revoke,
+		cli.usageReport("agent", "Show what an agent's machine uses now.",
+			func(ctx context.Context, api *client.Client, space, found uuid.UUID) (*http.Response, error) {
+				return api.GetAgentUsage(ctx, space, found)
+			}))
 }
 
 func (cli *console) enrolments() *cobra.Command {
@@ -478,9 +624,9 @@ func (cli *console) capacity() *cobra.Command {
 				}
 
 				rows = append(rows, []string{
-					item.Name, fmt.Sprint(item.Fresh), fmt.Sprint(item.Cordoned),
+					item.Name, string(item.State), fmt.Sprint(item.Cordoned), number(item.Instances),
 					optional(item.Available.MemoryBytes), optional(item.Available.CPUMillis),
-					optional(item.FreeInstances),
+					optional(item.FreeInstances), measured(item.Usage.CPUMillis), measured(item.Usage.MemoryBytes),
 				})
 			}
 
@@ -488,7 +634,10 @@ func (cli *console) capacity() *cobra.Command {
 				return nil
 			}
 
-			titles := []string{"AGENT", "FRESH", "CORDONED", "FREE BYTES", "FREE MILLICPUS", "FREE INSTANCES"}
+			titles := []string{
+				"AGENT", "STATE", "CORDONED", "INSTANCES", "FREE BYTES", "FREE MILLICPUS", "FREE INSTANCES",
+				"USED MILLICPUS", "USED BYTES",
+			}
 
 			if err := cli.table(cli.streams.Output, titles, rows); err != nil {
 				return err
@@ -504,7 +653,8 @@ func (cli *console) capacity() *cobra.Command {
 				}
 
 				waiting = append(waiting, []string{
-					demand.ApplicationID.String(), number(demand.Instances), strings.Join(reasons, "; "),
+					demand.ApplicationID.String(), number(demand.Instances), string(demand.Cause),
+					elapsed(&demand.WaitingSince), strings.Join(reasons, "; "),
 				})
 			}
 
@@ -514,7 +664,9 @@ func (cli *console) capacity() *cobra.Command {
 
 			fmt.Fprintln(cli.streams.Output)
 
-			return cli.table(cli.streams.Output, []string{"UNPLACED APPLICATION ID", "INSTANCES", "REASONS"}, waiting)
+			titles = []string{"UNPLACED APPLICATION ID", "INSTANCES", "CAUSE", "WAITING", "REASONS"}
+
+			return cli.table(cli.streams.Output, titles, waiting)
 		})
 }
 

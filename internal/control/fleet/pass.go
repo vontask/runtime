@@ -16,6 +16,7 @@ import (
 	"github.com/vontask/runtime/internal/control/access"
 	"github.com/vontask/runtime/internal/control/database"
 	"github.com/vontask/runtime/internal/control/events"
+	"github.com/vontask/runtime/internal/control/httpapi/generated"
 	"github.com/vontask/runtime/internal/protocol"
 )
 
@@ -685,9 +686,10 @@ func (pass *pass) start(ctx context.Context, item *replica, release uuid.UUID, c
 	return nil, pass.enqueue(item, protocol.KindDeploy, &release, cause)
 }
 
-// converge deploys the active release to instances that no rollout covers.
+// converge deploys the active release to instances that no rollout covers. A restart brings no release, so it does not
+// hold this back.
 func (pass *pass) converge(ctx context.Context) error {
-	if pass.target.active == nil || pass.rolling() {
+	if pass.target.active == nil || (pass.rolling() && pass.rollout.kind == generated.DeploymentKindRelease) {
 		return nil
 	}
 

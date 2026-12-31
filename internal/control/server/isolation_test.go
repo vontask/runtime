@@ -50,7 +50,7 @@ var personal = []string{
 
 // shared lists the operations that return what belongs to the whole workspace. An agent serves every application, and
 // someone who manages access to one application needs to find the member, token, or role to grant.
-var shared = []string{"getAgent", "getCapacity", "listAgents", "listMembers", "listRoles", "listTokens"}
+var shared = []string{"getAgent", "getAgentUsage", "getCapacity", "listAgents", "listMembers", "listRoles", "listTokens"}
 
 // passing holds tables that change with any request or on a timer. usage holds columns that record only when something
 // was used.
@@ -58,7 +58,7 @@ var (
 	passing = []string{
 		"audits", "audit_chains", "audit_checkpoints", "audit_positions", "audit_queue", "audit_repeats", "audit_seals",
 		"event_horizon", "events", "goose_db_version", "known_browsers", "server_replicas", "sessions", "sign_in_flows",
-		"usage_windows",
+		"usage_points", "usage_windows",
 	}
 
 	usage = []string{"last_used_at", "last_seen_at"}
@@ -137,6 +137,9 @@ type estate struct {
 	// bodies replace the generated body of an operation, for schemas whose optional fields depend on each other.
 	bodies map[string][]any
 
+	// asked holds the paths each caller requested. The audit log repeats what somebody named without finding it.
+	asked map[*controltest.Caller]string
+
 	// secret holds the identifiers that a response to somebody without access must not contain.
 	secret []string
 }
@@ -156,6 +159,7 @@ func newEstate(t *testing.T) *estate {
 	estate := &estate{
 		control: control, root: root, workspace: workspace, prefix: prefix,
 		values: map[string]any{"workspaceId": workspace.ID}, bodies: map[string][]any{},
+		asked: map[*controltest.Caller]string{},
 	}
 
 	group := addScope(t, root, prefix, workspace.RootScopeID, "group", "hidden-group").ID
@@ -291,6 +295,18 @@ func (estate *estate) enlist(t *testing.T, provider *issuer) {
 	estate.hide("destinationId", local.ID)
 	estate.hide("installation destinationId", global.ID)
 
+	webhook := create[generated.WebhookSecret](t, root, prefix+"/webhooks", object{
+		"name": "hidden-hook", "url": "https://1.1.1.1/hook", "enabled": false,
+	}).Webhook
+	sent := uuid.New()
+
+	execute(t, estate.control, `INSERT INTO webhook_deliveries (id, webhook_id, event_id, message, expires_at)
+		SELECT $1, id, '1-1', json_build_object('id', '1-1', 'type', 'draft.created', 'at', now(), 'workspaceId',
+			workspace_id)::text, now() FROM webhooks WHERE id = $2`, sent, webhook.ID)
+
+	estate.hide("webhookId", webhook.ID)
+	estate.hide("deliveryId", sent)
+
 	keys := read[generated.MasterKeyList](t, root, "/master-keys")
 
 	estate.values["keyId"] = keys.Items[0].KeyID
@@ -322,6 +338,8 @@ func (estate *estate) propose() {
 		{"action": "content_retention.update", "contentRetention": object{"graceDays": 3}},
 		{"action": "destination.update", "resourceId": estate.values["destinationId"], "enabled": false},
 		{"action": "destination.delete", "resourceId": estate.values["destinationId"]},
+		{"action": "webhook.update", "resourceId": estate.values["webhookId"], "webhook": object{"enabled": false}},
+		{"action": "webhook.delete", "resourceId": estate.values["webhookId"]},
 		{"action": "role.update", "resourceId": estate.values["roleId"], "role": object{"version": 1, "name": "stolen"}},
 		{"action": "group_mapping.create", "mapping": mapped},
 		{"action": "group_mapping.delete", "resourceId": estate.values["mappingId"]},
@@ -378,7 +396,10 @@ func (estate *estate) roll(t *testing.T, environment uuid.UUID) {
 		}
 	}
 
-	estate.hide("instanceId", read[generated.InstancePage](t, root, prefix+"/instances").Items[0].ID)
+	instance := read[generated.InstancePage](t, root, prefix+"/instances").Items[0].ID
+
+	estate.hide("instanceId", instance)
+	estate.hide("instanceIds", instance)
 	estate.hide("agentId", read[generated.AgentPage](t, root, prefix+"/agents").Items[0].ID)
 
 	pending := create[generated.EnrolmentCreated](t, root, prefix+"/enrolments", object{"name": "hidden-next"})
@@ -725,10 +746,20 @@ func (estate *estate) call(
 	for _, request := range estate.requests(t, endpoint, workspace) {
 		response := estate.send(t, caller, endpoint.method, request.path, request.body)
 		code := failure(response)
+		sent := request.path
+
+		// A bulk command answers with the identifiers that the caller named in the body.
+		if endpoint.id == "commandInstances" {
+			sent += fmt.Sprint(request.body)
+		}
+
+		if estate.asked[caller] += request.path; endpoint.id == "listAudits" {
+			sent = estate.asked[caller]
+		}
 
 		if code == "invalid_request" || !check(code, response) {
 			t.Errorf("%s (%s %s): %d %s", endpoint.id, endpoint.method, request.path, response.Status, response.Body)
-		} else if !slices.Contains(shared, endpoint.id) && estate.reveals(string(response.Body), request.path) {
+		} else if !slices.Contains(shared, endpoint.id) && estate.reveals(string(response.Body), sent) {
 			t.Errorf("%s (%s %s) reveals %s", endpoint.id, endpoint.method, request.path, response.Body)
 		}
 	}

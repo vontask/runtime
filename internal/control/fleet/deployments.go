@@ -19,8 +19,8 @@ import (
 
 const describeDeployments = `
 	SELECT d.id, d.application_id, d.environment_id, d.release_id, d.previous_release_id, d.state, d.cancelling,
-		d.message, d.author_kind, d.author_id, d.author_name, d.created_at, d.finished_at, counts.total,
-		counts.succeeded, counts.failed
+		d.message, d.author_kind, d.author_id, d.author_name, d.created_at, d.finished_at, d.kind,
+		d.failure_threshold, d.automatic_rollback, d.rollback_of, counts.total, counts.succeeded, counts.failed
 	FROM deployments d
 	CROSS JOIN LATERAL (
 		SELECT count(*) AS total, count(*) FILTER (WHERE s.state = 'succeeded') AS succeeded,
@@ -288,7 +288,7 @@ func (handler *Handler) stopDeployment(
 	deployment uuid.UUID,
 ) (uuid.UUID, error) {
 	const find = `
-		SELECT d.application_id, d.environment_id, t.id FROM deployments d
+		SELECT d.application_id, d.environment_id, t.id, d.kind FROM deployments d
 		JOIN targets t ON t.application_id = d.application_id AND t.environment_id = d.environment_id
 		WHERE d.workspace_id = $1 AND d.id = $2`
 
@@ -302,8 +302,9 @@ func (handler *Handler) stopDeployment(
 		WHERE id = $1`
 
 	var application, environment, target uuid.UUID
+	var kind generated.DeploymentKind
 
-	err := tx.QueryRow(ctx, find, workspace, deployment).Scan(&application, &environment, &target)
+	err := tx.QueryRow(ctx, find, workspace, deployment).Scan(&application, &environment, &target, &kind)
 
 	if errors.Is(err, pgx.ErrNoRows) {
 		return uuid.Nil, fault.Missing("deployment")
@@ -313,8 +314,15 @@ func (handler *Handler) stopDeployment(
 		return uuid.Nil, fmt.Errorf("read deployment: %w", err)
 	}
 
+	permission := access.DeploymentCreate
+
+	// Whoever may restart instances may stop doing so.
+	if kind == generated.DeploymentKindRestart {
+		permission = access.InstanceControl
+	}
+
 	request := access.Request{
-		Workspace: workspace, Permission: access.DeploymentCreate, Scope: application, Environment: &environment,
+		Workspace: workspace, Permission: permission, Scope: application, Environment: &environment,
 	}
 
 	if err := requireResource(ctx, tx, request, "deployment"); err != nil {
@@ -421,6 +429,10 @@ func scanDeployment(row pgx.CollectableRow) (generated.Deployment, error) {
 		&author.Name,
 		&deployment.CreatedAt,
 		&deployment.FinishedAt,
+		&deployment.Kind,
+		&deployment.FailureThreshold,
+		&deployment.AutomaticRollback,
+		&deployment.RollbackOf,
 		&progress.Total,
 		&progress.Succeeded,
 		&progress.Failed,

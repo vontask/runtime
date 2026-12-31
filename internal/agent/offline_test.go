@@ -61,7 +61,7 @@ func TestLeaseTimeCannotBeExtended(t *testing.T) {
 		"suspended":     func(*lease) { clock.adjust(protocol.LeaseDuration) },
 		"slow response": func(hold *lease) { sent := mark(clock); clock.advance(protocol.LeaseDuration); hold.extend(sent) },
 	} {
-		hold := newLease(context.Background(), clock, mark(clock))
+		hold := newLease(context.Background(), context.Background(), clock, mark(clock))
 		prepare(hold)
 		if err := hold.commit(); !errors.Is(err, errExpired) {
 			t.Errorf("%s: err = %v", name, err)
@@ -71,7 +71,7 @@ func TestLeaseTimeCannotBeExtended(t *testing.T) {
 			t.Errorf("%s: an expired lease was revived: %v", name, err)
 		}
 	}
-	hold := newLease(context.Background(), clock, mark(clock))
+	hold := newLease(context.Background(), context.Background(), clock, mark(clock))
 	clock.advance(20 * time.Second)
 	hold.extend(mark(clock))
 	clock.advance(20 * time.Second)

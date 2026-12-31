@@ -93,7 +93,7 @@ func (handler *Handler) GetOperation(
 		WHERE operation_id = $1 ORDER BY attempt`
 
 	const history = `
-		SELECT attempt, sequence, stage, message, at FROM (
+		SELECT attempt, sequence, stage, message, at, hook FROM (
 			SELECT * FROM operation_events WHERE operation_id = $1 ORDER BY attempt DESC, sequence DESC LIMIT $2
 		) recent ORDER BY attempt, sequence`
 
@@ -206,7 +206,7 @@ func scanAttempt(row pgx.CollectableRow) (generated.OperationAttempt, error) {
 func scanEvent(row pgx.CollectableRow) (generated.OperationEvent, error) {
 	var event generated.OperationEvent
 
-	err := row.Scan(&event.Attempt, &event.Sequence, &event.Stage, &event.Message, &event.At)
+	err := row.Scan(&event.Attempt, &event.Sequence, &event.Stage, &event.Message, &event.At, &event.Hook)
 
 	return event, err
 }

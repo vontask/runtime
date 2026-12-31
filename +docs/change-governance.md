@@ -24,7 +24,8 @@ policy, and writes the audit record in the transaction that commits the change. 
 `git` is recorded, and never relaxes a check.
 
 Replicas added to a target run its already authorised active release and need no new approval. Restoring the last known
-good release after a failure needs none either. An operator's rollback is a deployment and passes the gate.
+good release after a failure needs none either. An operator's rollback is a deployment and passes the gate, and so does
+the automatic rollback of a whole rollout. A rolling restart changes no release and does not.
 
 If policy or approval state cannot be read, the gate refuses with `policy_unavailable`. A lost connection never
 satisfies a requirement. Behaviour while agents are disconnected is defined in `disconnected-operation.md`.
@@ -140,8 +141,12 @@ their tokens are one person. A person's approval counts once. A policy may also 
 A detected live change has an `unknown` author, reported by an agent. Whoever submits or edits it becomes an author.
 
 Reviewing requires `proposal.review` at every scope and environment the proposal changes. Losing that permission,
-leaving the workspace, or using a token that is later revoked or expires invalidates the approval. An external approval
-system uses a token granted that permission and appears as an integration.
+leaving the workspace, or using a token that is later revoked or expires invalidates the approval.
+
+An external approval system records its decision through the API with a token, and every rule above applies to it. Its
+approval appears as the token's and counts as the approval of the user who created the token, so give the system a user
+of its own. `event-webhooks.md` defines the events that announce a pending decision. No answer to a webhook is ever a
+decision.
 
 ## Deployment approval
 
@@ -166,6 +171,7 @@ An `administration` policy covers these changes at its scope, beneath it, and ab
 - changing audit retention, or restarting a broken audit log;
 - changing how long releases and revisions keep their assets;
 - enabling, disabling, or deleting an audit destination;
+- enabling, disabling, or deleting a webhook, and changing the events that an enabled one gets;
 - moving a scope.
 
 Without such a policy they are made directly, except that a scope move always takes every policy of any kind above the

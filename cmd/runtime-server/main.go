@@ -19,6 +19,7 @@ import (
 	"github.com/vontask/runtime/internal/control/identity"
 	"github.com/vontask/runtime/internal/control/server"
 	"github.com/vontask/runtime/internal/control/settings"
+	"github.com/vontask/runtime/internal/telemetry"
 )
 
 func main() {
@@ -134,6 +135,16 @@ func run(ctx context.Context) error {
 
 	if err != nil {
 		return fmt.Errorf("listen: %w", err)
+	}
+
+	if configured.Metrics != "" {
+		stop, err := telemetry.Serve(configured.Metrics, control.Metrics(), logger)
+
+		if err != nil {
+			return err
+		}
+
+		defer stop()
 	}
 
 	logger.Info("Server started.", "address", listener.Addr().String(), "version", build.Version())

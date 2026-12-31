@@ -161,7 +161,7 @@ func (handler *Handler) add(
 		return empty, err
 	}
 
-	if err := checkAddress(body.URL, handler.networks); err != nil {
+	if err := CheckAddress(body.URL, handler.networks); err != nil {
 		return empty, err
 	}
 

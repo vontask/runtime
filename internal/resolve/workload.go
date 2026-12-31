@@ -198,7 +198,14 @@ func checkWorkloadRules(workload release.Workload) []string {
 
 	problems = append(problems, checkPortRules(workload.Ports)...)
 
-	return append(problems, checkReadinessRules(workload)...)
+	problems = append(problems, checkReadinessRules(workload)...)
+	problems = append(problems, checkHookRules(workload.Hooks)...)
+
+	if threshold := workload.Rollout.FailureThreshold; threshold < 0 || threshold > maxThreshold {
+		problems = append(problems, fmt.Sprintf("rollout.failureThreshold must be between 0 and %d", maxThreshold))
+	}
+
+	return problems
 }
 
 func checkProcessRules(workload release.Workload) []string {

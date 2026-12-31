@@ -2,6 +2,7 @@ import {describe, expect, it} from "vitest";
 
 import type {Schema} from "@/api/client";
 import {assessAgent, assessDeployment, assessInstance} from "@/features/fleet/condition";
+import {describeHook} from "@/features/fleet/event-list";
 import {collectConcerns} from "@/features/overview/concerns";
 
 import {instance} from "./build";
@@ -42,6 +43,16 @@ describe("assessInstance", () => {
 it("does not call a silent agent failed, or a finished rollout cancelling", () => {
     expect(assessAgent({...agent, state: "offline"})).toEqual({tone: "unknown", label: "Not reporting"});
     expect(assessDeployment({state: "succeeded", cancelling: true}).label).toBe("Deployed");
+    expect(assessDeployment({kind: "restart", state: "succeeded", cancelling: false}).label).toBe("Restarted");
+});
+
+it("describes a finished hook and stays quiet while one runs", () => {
+    const hook = {
+        phase: "drain", kind: "http", state: "failed", code: "hook_timed_out", try: 2, milliseconds: 1500,
+    } as const;
+
+    expect(describeHook(hook)).toBe("Failed after 1.5 s with hook_timed_out (HTTP request, run 2)");
+    expect(describeHook({...hook, state: "started"})).toBeUndefined();
 });
 
 describe("collectConcerns", () => {

@@ -7,6 +7,8 @@ import (
 	"crypto/x509"
 	"errors"
 	"io"
+	"math"
+	"math/rand/v2"
 	"net"
 	"net/http"
 	"net/netip"
@@ -27,9 +29,11 @@ const (
 	answerLimit = 64 << 10
 )
 
+// CodeCredential means that a stored credential or signing secret could not be decrypted.
+const CodeCredential = "credential_unreadable"
+
 const (
 	codeAddress     = "address_forbidden"
-	codeCredential  = "credential_unreadable"
 	codeRedirected  = "redirected"
 	codeRejected    = "rejected"
 	codeTimeout     = "timed_out"
@@ -79,9 +83,9 @@ func permit(address netip.Addr, allowed []netip.Prefix) bool {
 	return address.IsValid()
 }
 
-// newClient connects only to permitted addresses. The check runs on the address that is dialled, after the name was
+// NewClient connects only to permitted addresses. The check runs on the address that is dialled, after the name was
 // resolved, so a name that changes its answer cannot pass it.
-func newClient(allowed []netip.Prefix, roots *x509.CertPool) *http.Client {
+func NewClient(allowed []netip.Prefix, roots *x509.CertPool) *http.Client {
 	dialer := &net.Dialer{
 		Timeout: dialTimeout,
 		Control: func(_ string, address string, _ syscall.RawConn) error {
@@ -113,8 +117,8 @@ func newClient(allowed []netip.Prefix, roots *x509.CertPool) *http.Client {
 	}
 }
 
-// checkAddress refuses what could never be delivered to. The connection itself is checked again each time.
-func checkAddress(address string, allowed []netip.Prefix) error {
+// CheckAddress refuses what could never be delivered to. The connection itself is checked again each time.
+func CheckAddress(address string, allowed []netip.Prefix) error {
 	target, err := url.Parse(address)
 
 	valid := err == nil && target.Scheme == "https" && target.Hostname() != "" && target.User == nil &&
@@ -139,33 +143,30 @@ func checkAddress(address string, allowed []netip.Prefix) error {
 	return nil
 }
 
-// failure is why a delivery did not succeed. It never holds text from the endpoint, which could repeat a record or the
+// Failure is why a delivery did not succeed. It never holds text from the endpoint, which could repeat a record or the
 // credential.
-type failure struct {
-	code string
+type Failure struct {
+	Code string
 
-	status int
+	Status int
 }
 
-// post sends one batch and returns nil only when the endpoint accepted it.
-func post(ctx context.Context, client *http.Client, address string, credential string, content []byte) *failure {
+// Post sends the content with the headers and returns nil only when the endpoint accepted it. Nothing the endpoint
+// answers is read beyond its status.
+func Post(ctx context.Context, client *http.Client, address string, header http.Header, content []byte) *Failure {
 	request, err := http.NewRequestWithContext(ctx, http.MethodPost, address, bytes.NewReader(content))
 
 	if err != nil {
-		return &failure{code: codeUnreachable}
+		return &Failure{Code: codeUnreachable}
 	}
 
-	request.Header.Set("Content-Type", "application/x-ndjson")
+	request.Header = header.Clone()
 	request.Header.Set("User-Agent", "vontask-runtime")
-
-	if credential != "" {
-		request.Header.Set("Authorization", "Bearer "+credential)
-	}
 
 	response, err := client.Do(request)
 
 	if err != nil {
-		return &failure{code: classify(err)}
+		return &Failure{Code: classify(err)}
 	}
 
 	_, _ = io.Copy(io.Discard, io.LimitReader(response.Body, answerLimit))
@@ -175,9 +176,9 @@ func post(ctx context.Context, client *http.Client, address string, credential s
 	case status >= 200 && status < 300:
 		return nil
 	case status >= 300 && status < 400:
-		return &failure{code: codeRedirected, status: status}
+		return &Failure{Code: codeRedirected, Status: status}
 	default:
-		return &failure{code: codeRejected, status: status}
+		return &Failure{Code: codeRejected, Status: status}
 	}
 }
 
@@ -198,4 +199,11 @@ func classify(err error) string {
 	default:
 		return codeUnreachable
 	}
+}
+
+// Backoff doubles from one second up to the ceiling and spreads retries over the second half of each step.
+func Backoff(attempts int, ceiling time.Duration) time.Duration {
+	step := min(time.Duration(math.Exp2(float64(min(attempts-1, 16))))*time.Second, ceiling)
+
+	return step/2 + rand.N(step/2)
 }

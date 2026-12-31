@@ -1,12 +1,15 @@
 # Panel Providers
 
-Contract facts for a provider that runs instances through Pterodactyl, and what Pelican does differently. They come from
-the source revisions in [`capability-matrix.md`](capability-matrix.md#sources), which also defines the path prefixes
-used here. The provider contract itself is in [`agent-protocol.md`](agent-protocol.md#providers).
+The `pterodactyl` and `pelican` providers run each instance as one server of an existing panel. This guide covers their
+setup, the panel behaviour they depend on, and how they respond to it. Paths with a prefix refer to the source revisions
+in [`capability-matrix.md`](capability-matrix.md#sources). The provider contract itself is in
+[`agent-protocol.md`](agent-protocol.md#providers).
 
 ## Annotated Contents
 
 - [Design](#design) - **Mandatory:** Which component uses which interface, and what is never used.
+- [Setup](#setup) - **Mandatory:** What an operator prepares in the panel, and the agent's settings.
+- [Ownership and adoption](#ownership-and-adoption) - **Mandatory:** How servers are marked, and taking over others.
 - [Endpoints](#endpoints) - **Reference:** The panel endpoints a provider needs, and what success means.
 - [Authentication and permissions](#authentication-and-permissions) - **Mandatory:** The two credentials and their
   scope.
@@ -17,7 +20,8 @@ used here. The provider contract itself is in [`agent-protocol.md`](agent-protoc
 - [Files on the volume](#files-on-the-volume) - **Mandatory:** Direct access, ownership, and paths the panel manages.
 - [Removal](#removal) - **Mandatory:** Keeping data that the panel would delete.
 - [Workload differences](#workload-differences) - **Mandatory:** Definitions a panel cannot represent.
-- [Changes to the provider contract](#changes-to-the-provider-contract) - **Mandatory:** What Runtime must change first.
+- [Records and observation](#records-and-observation) - **Mandatory:** What the agent stores, and how it detects
+  changes.
 - [Version differences](#version-differences) - **Reference:** Pterodactyl 1.x, Pterodactyl 2.x, and Pelican.
 - [Reference implementation](#reference-implementation) - **Contextual:** How it used a panel, and what failed.
 
@@ -29,9 +33,9 @@ volume for files.
 | Concern | Interface | Reason |
 | --- | --- | --- |
 | Create, find, suspend, and delete a server | Application API | Only the panel can keep its database and Wings in agreement |
-| Start, stop, and read state | Client API | Wings must know a stop was intended, or it restarts the server |
+| Start and stop | Client API | Wings must know a stop was intended, or it restarts the server |
 | Read and write release files | The volume, directly | Promotion needs staging, a journal, and atomic replacement, which the file API lacks |
-| Confirm what is running | Client API, with read-only container inspection as a second source | The panel caches state and reports `running` too early in one case |
+| Confirm what is running | Read-only inspection of the container that Wings created | The panel caches state and reports `running` too early in one case |
 
 A provider never uses:
 
@@ -39,6 +43,64 @@ A provider never uses:
 - **The panel's database.** Its schema is private and changes between releases.
 - **The container engine to change a server.** Wings treats an outside stop as a crash.
 - **A panel plugin.** An installation must work with an unmodified panel.
+
+Both providers share one adapter, `internal/agent/panel.go`. What differs is declared in `NewPterodactyl` and
+`NewPelican`: the name, the way to recognise the product, the label of its containers, and the setting for the
+out-of-memory killer. Pelican's code is under the AGPL and must never be copied. Take its behaviour from the public API,
+the documentation, and observation.
+
+## Setup
+
+One agent manages one node of one panel, and must run on that node's machine. In the panel, an operator:
+
+1. Imports `deploy/panel/pterodactyl-egg.json`, which both products accept, and adds a variable for every environment
+   name that the workloads use.
+2. Creates a user without administrator rights that will own the servers, and a client key for that user.
+3. Creates an application key with write access to servers, and read access to nodes, allocations, and eggs.
+4. Gives the node an allocation for every port that the workloads need.
+
+The provider is enabled by adding its name to `RUNTIME_PROVIDERS`. It takes its settings only from the environment,
+because other users of the machine can read a process's arguments. Every name begins with `RUNTIME_PTERODACTYL_` or
+`RUNTIME_PELICAN_`.
+
+| Setting | Meaning |
+| --- | --- |
+| `URL` | The panel's address. The host must be the one the panel is configured with |
+| `APPLICATION_KEY`, `CLIENT_KEY` | The keys. With `_FILE` appended, the path of a file that holds the key |
+| `NODE`, `USER`, `EGG` | The numbers that the panel shows for the node, the owner of the servers, and the egg |
+| `VOLUMES` | The directory with one directory per server, `/var/lib/pterodactyl/volumes` or `/var/lib/pelican/volumes` by default |
+| `CREATE` | `false` stops the agent from creating servers, so that an operator has to adopt one for each instance |
+| `INSTALL_LIMIT` | The time a server may take to install, five minutes by default |
+
+The agent needs access to the Docker socket, and to the volumes with the right to write as the user that owns them. In
+practice it runs as root. In a container, the volumes must be mounted, and `RUNTIME_PROBE_ADDRESS` can name the address
+of published ports when the agent does not find it.
+
+At every probe, the provider reads its node and refuses a panel of the other product. Pterodactyl nodes belong to a
+location, and Pelican nodes have a separate connection port. Before its first use, it also refuses a client key that
+belongs to an administrator, and a panel that does not list eggs by number, as Pterodactyl 1.x does not. Neither API
+states the panel's version.
+
+## Ownership and adoption
+
+Every server that an agent creates has the external ID `runtime:<agent>:<instance>`. The panel keeps that value unique.
+An agent acts only on servers with its own ID in that place, on its own node.
+
+If another agent's server exists for an instance, for example because this machine enrolled again after losing its data,
+a deployment fails with `adoption_required` instead of creating a second one. An operator then decides on the machine:
+
+```sh
+runtime-agent orphans -provider pterodactyl
+runtime-agent adopt -provider pterodactyl -instance <instance ID>
+```
+
+Adoption replaces the external ID and changes neither the files nor the running application. `-object` names a server by
+its number, and is needed for one that has no mark. A server whose external ID belongs to another system is refused, as
+is one with another egg, owner, or node. The next deployment brings the server to its release. Memory and processor
+limits that the release does not state are kept from the adopted server.
+
+Adopt only after a deployment was refused. The control plane has then assigned the instance to this agent. An agent that
+reports an instance assigned elsewhere is told to stop it.
 
 ## Endpoints
 
@@ -56,6 +118,7 @@ full server UUID.
 | Reinstall | `POST /servers/{id}/reinstall` | Accepted. Runs in the background |
 | Delete | `DELETE /servers/{id}`, or `/servers/{id}/force` | `204`. The files are gone |
 | Free ports | `GET /nodes/{id}/allocations` | One page |
+| Mark a server | `PATCH /servers/{id}/details` | Stored. Needs the name and owner as well as `external_id` |
 | Egg definition | `GET /eggs/{id}?include=variables` | 1.x uses `/nests/{nest}/eggs/{id}` |
 | Power | `POST /servers/{uuid}/power` (client) | `204`. Accepted only |
 | State and use | `GET /servers/{uuid}/resources` (client) | A value up to 20 seconds old |
@@ -63,8 +126,8 @@ full server UUID.
 | Console and live state | `GET /servers/{uuid}/websocket` (client) | A Wings address and a token that lasts ten minutes |
 | Files | `/servers/{uuid}/files/*` (client) | Not used for releases |
 
-The numeric `id` belongs to the application API, and the UUID names the volume directory and the container. Store both
-with the instance. Routes are in `P2:routes/api-application.php` and `P2:routes/api-client.php`.
+The numeric `id` belongs to the application API, and the UUID names the volume directory and the container. The agent
+stores both with the instance. Routes are in `P2:routes/api-application.php` and `P2:routes/api-client.php`.
 
 The panel calls Wings under `/api/servers` with the node token (`W:router/router.go`). Those endpoints are listed here
 only to explain panel behaviour: `/power`, `/commands`, `/install`, `/reinstall`, `/sync`, `/files`, `/backup`, and
@@ -85,9 +148,8 @@ addresses.
 Permission names are in `P2:app/Models/Permission.php`. Neither API offers one key for both purposes, and an application
 key cannot send power actions.
 
-Store both keys as secrets that only the agent on that machine can open. Setup must check each key with a harmless read,
-state which permission is missing, and refuse a client key that belongs to an administrator unless the operator accepts
-it. An agent must act only on servers whose `external_id` it recorded and whose node is its own machine.
+An error from the panel is reduced to its status, code, field, and rule, because its text can quote the request. The
+agent follows no redirect, which would send a key to another address.
 
 ## Rate limits
 
@@ -100,19 +162,20 @@ it. An agent must act only on servers whose `external_id` it recorded and whose 
 Operators can change the first two (`P2:config/http.php`). Fixed limits for one server are in
 `P2:app/Enum/ResourceLimit.php`. A refusal is `429`.
 
-- All agents that share a user share the budget. Reading `/resources` for each instance every 10 seconds uses all of it
-  at about 42 instances. Use read-only container inspection for routine observation, and the panel to confirm
-  operations.
-- Keep part of the budget for operations, so that observation cannot delay a stop.
-- Follow `Retry-After` and the `X-RateLimit-Remaining` header. Add jitter, and never retry a refused request in a loop.
+- All agents that share a user share the budget. Reading `/resources` for each instance every 10 seconds would use all
+  of it at about 42 instances. Routine observation therefore inspects containers, and reads the list of servers from the
+  panel at most every 45 seconds.
+- After a refusal, no request is sent with that key until the time in `Retry-After` has passed.
 - A `429` means unknown state. It never means a server is absent or stopped.
 
 ## Creation
 
-The panel has no idempotency keys. `external_id` is unique, so it takes that role. Set it to the instance ID.
+The panel has no idempotency keys. `external_id` is unique, so it takes that role.
 
-1. Look up `external_id`. If it exists, check the node, egg, and owner, then adopt it.
-2. Create with `external_id`, the node's allocation, `start_on_completion` false, and the full variable set.
+1. Look up `external_id`. If it exists, check the node, egg, and owner, then use it. If a recorded server lost its mark,
+   or another agent holds one for the instance, fail.
+2. Create with `external_id`, the node's allocations, `start_on_completion` false, `skip_scripts` true, and the full
+   variable set.
 3. After a timeout, a `5xx`, or a lost response, return to step 1. Do not create again until the lookup answers `404`
    after the panel's own request to Wings must have ended.
 4. Treat `422` with the rule `unique` on `external_id` as proof that it exists, and return to step 1.
@@ -120,8 +183,8 @@ The panel has no idempotency keys. `external_id` is unique, so it takes that rol
 
 The panel commits the record before it calls Wings, and deletes it when Wings fails
 (`P2:app/Actions/Servers/CreateServer.php`). An early lookup can therefore find a record that is about to disappear. If
-Wings accepted the request and only its answer was lost, a volume and container can remain without a record. Report such
-an orphan. Never adopt or delete it by guess.
+Wings accepted the request and only its answer was lost, a volume and container can remain without a record. The
+provider does not list such a remainder, and never deletes it.
 
 | `status` | Meaning | Provider action |
 | --- | --- | --- |
@@ -131,13 +194,15 @@ an orphan. Never adopt or delete it by guess.
 | `restoring_backup` | Files are being replaced | Wait. Do not write files |
 | Null | None of these | Continue |
 
+Suspending a server ends its `installing` status in Pelican, so a server is held only after its installation.
+
 **A null status does not prove that installation worked.** Wings ignores the script's exit code (`W:server/install.go`),
-so a script that exits with an error still counts as success. It also sets no time limit. Prefer an egg whose
-installation does nothing, or `skip_scripts`, and let the release provide the files. Otherwise require evidence, such as
-a named file.
+so a script that exits with an error still counts as success. It also sets no time limit. The provider therefore skips
+the egg's script, limits the wait, and requires the volume to exist. The release provides the files.
 
 Two agents never share an allocation, because the panel assigns it to one server. An allocation can still be taken
-between reading the list and creating the server. That returns `422`, and the provider reads the list again.
+between reading the list and creating the server. That returns `422`, and the provider reads the list again. When no
+suitable allocation is free, the deployment fails with `ports_exhausted`.
 
 ## Power and state
 
@@ -183,13 +248,16 @@ Promotion must follow this order:
    the journal.
 5. Commit, then start and check readiness.
 
-This order leaves a gap in which a panel user or schedule can start the server. Suspension closes it. A suspended server
-refuses power actions from both the panel and Wings. It also ends users' console and SFTP sessions, needs the
-application key, and must be released on every path, including after an agent restart. Record it in the journal before
-requesting it. Releasing it sets `status` to null whatever it was before, so suspend only a server whose status is null.
-The panel does not record who suspended a server. If an administrator suspends it during Runtime's hold, the release
-would undo that too, and the audit record must name the release. Use suspension for promotion by default, and let a
-target turn it off.
+This order leaves a gap in which a panel user or schedule can start the server. The provider closes it by suspending the
+server after the stop and until the start. A suspended server refuses power actions from both the panel and Wings, and
+its users' console and SFTP sessions end. The agent records the hold before requesting it, so that a restarted agent can
+release it. A server whose files are half replaced, or already moved away for its removal, stays suspended until
+recovery or removal has finished.
+
+Releasing a suspension sets `status` to null whatever it was before, so the provider suspends only a server whose status
+is null, and never releases a suspension that it did not record. The panel does not say who suspended a server. **If an
+administrator suspends it during Runtime's hold, the release undoes that too.** An administrator who wants a server to
+stay down should stop the instance in Runtime.
 
 **Wings restart.** Wings restores the last state of each server when it starts, and may start those that were running.
 It also resets servers that were installing or restoring. An interrupted promotion must therefore finish or roll back
@@ -197,8 +265,8 @@ when the agent starts, whatever state the container is in. Suspension protects t
 
 **Configuration rewriting.** Before each start, Wings edits the files named by the egg's `config.files`
 (`W:server/config_parser.go`). A managed file on that list changes after promotion and looks like drift, and a value
-that Runtime wrote can be replaced. Read the list from the egg. Refuse to manage a whole file that is on it, or require
-an egg with an empty list. A patch may manage other keys of that file.
+that Runtime wrote can be replaced. The provider reads the list from the egg and refuses a release that manages a file
+on it.
 
 **Panel users.** Subusers, SFTP, schedules, and restored backups can change managed files at any time. This is live
 drift, and [`change-governance.md`](change-governance.md) decides what happens to it. A restore replaces files without
@@ -207,9 +275,9 @@ any notice to Runtime, so scan again after `restoring_backup`.
 ## Files on the volume
 
 The volume is `<data root>/<server UUID>`. The root is `/var/lib/pterodactyl/volumes` by default and
-`/var/lib/pelican/volumes` for Pelican, but operators change it. Read `system.data` from the Wings configuration, or
-make it a required setting. Confirm it by finding the UUID of a known server. Never create the directory when it is
-missing.
+`/var/lib/pelican/volumes` for Pelican, but operators change it. The agent takes it from its
+own setting and opens a server's directory only if it exists. It never creates one, because a missing directory means
+that the setting is wrong.
 
 | Direct access is safe for | Use the panel for |
 | --- | --- |
@@ -219,16 +287,16 @@ missing.
 | Replacing a file that the workload marks as live | Deleting the server |
 
 - **Ownership.** Everything must belong to the Wings user, by default UID and GID 988 for the official container and a
-  system-assigned ID for a host installation. Read the IDs from the owner of the server directory. Set owner and mode on
-  the staged file, before replacement. Wings repairs owners at start unless `check_permissions_on_boot` is off.
+  system-assigned ID for a host installation. The agent takes the IDs from the owner of the server directory, and sets
+  owner and mode on the staged file before replacement.
 - **Privileges.** The agent needs to write as that user and to change ownership. Running as the same user avoids the
   second need, but then every server on the machine is within its reach.
 - **Links.** The application and its users control this directory. Every path must be opened relative to the server
   directory without following links, and checked again at the moment of writing.
-- **Same filesystem.** An atomic rename needs staging on the volume's filesystem. Keep it outside the server directory
-  where possible. Inside it, users can read and change staged files, and the panel's backups include them.
+- **Same filesystem.** An atomic rename needs a temporary file on the volume's filesystem. Release trees and backups
+  stay in the agent's data directory, and only the file being replaced has a temporary name in the volume.
 - **Quota.** Direct writes are not checked against the disk limit. Wings notices them at its next count and can then
-  refuse to start the server. Check the free part of the limit before staging, including space for rollback.
+  refuse to start the server. The provider sets no disk limit on the servers it creates.
 - **Panel paths.** Never touch `.sftp` under the data root, other servers' directories, or files that Wings rewrites.
 - **Egg file denylist.** It restricts panel users only. It gives no protection from Runtime or the application.
 
@@ -237,63 +305,57 @@ and loses an update when interrupted.
 
 ## Removal
 
-Deletion asks Wings to delete the volume first, and then removes the record. A `404` from Wings counts as deleted. This
-conflicts with Runtime's rule that removal retains data, so a provider must:
+Deletion makes Wings delete the volume, while Runtime's rule is that removal retains data. The agent therefore:
 
-1. Suspend the server and confirm that it stopped.
-2. Erase managed secrets, then move the files to Runtime's retention directory and record the move in the journal.
-3. Check that the server still has the recorded UUID and `external_id`.
-4. Delete it, and treat `404` on lookup as completion.
+1. Stops the server and suspends it.
+2. Erases managed secrets, then moves the files into its own data directory. Across filesystems, each entry is copied
+   completely before it is deleted.
+3. Deletes the server, and treats `404` as completion.
 
-When retention is on another filesystem, copy and verify before deleting. If the data cannot be retained, fail and leave
-the server suspended. Do not use `force` automatically. It removes the record even when Wings fails, and leaves an
-orphan.
+If the files cannot be moved, the removal fails and leaves the server suspended. The provider never uses `force`, which
+removes the record even when Wings fails. Wings deletes the volume in the background, after the panel has answered.
 
-The panel drops the server's databases and forgets its backups. Show both in the removal preview, and treat backups as
-lost.
+The panel drops the server's databases and forgets its backups.
 
 ## Workload differences
+
+The provider refuses what a panel cannot represent before anything is downloaded or created. What depends on the egg is
+refused before the server is created.
 
 | Runtime workload | Panel | Consequence |
 | --- | --- | --- |
 | `image` | Any image that reads `STARTUP`. Wings sets no command | An ordinary image starts its own entry point and ignores the command |
-| `command` | One string in `startup`, with `{{VARIABLE}}` replacement | Reject arguments that cannot be quoted safely |
-| `environment` | Only variables that the egg defines | Unknown names are dropped without an error. Compare before creating |
-| Secret variables | Stored as plain values and shown to panel users with access | Refuse by default. Use a secret file with restricted access |
-| `ports` | Allocations of the node, for TCP and UDP together | Container and host ports are equal. Container port choice is lost |
-| `mount` | Always `/home/container` | Refuse another path |
+| `command` | One string in `startup`, read by a shell and with `{{VARIABLE}}` replacement | Arguments may hold only letters, digits, and `_./:=,@%+-` |
+| `environment` | Only variables that the egg defines | Another name is refused, because the panel would drop it silently |
+| Secret variables | Stored as plain values and shown to panel users with access | Refused. Use a managed file |
+| `ports` | Allocations of the node, for TCP and UDP together | Container and host ports are equal |
+| `mount` | Always `/home/container` | Another path is refused |
+| `user` | Chosen by Wings | Refused |
 | `resources` | Memory and processor limits, plus swap, disk, and I/O | Wings adds up to 15 percent to the memory limit |
 | `readiness` | The egg's `done` text | Runtime runs its own check |
 | `stopSeconds` | The egg's stop command, and a fixed wait for some actions | Runtime's limit decides when to `kill` |
 
-Wings writes the environment to the installation log, so a secret variable also reaches that file.
+A port that names no host port gets the allocation with the container port's number. A workload whose environment refers
+to `${runtime.port.<name>}` is told its port, so it may get any free allocation. Several instances of one target on the
+same node need this.
 
-Use one egg made for Runtime, with an empty `config.files` list, no installation script, and the variables that the
-workload needs. The application API cannot create eggs in Pterodactyl, so the operator imports it once.
+Wings writes the environment to the installation log, so a secret variable would also reach that file.
 
-## Changes to the provider contract
+## Records and observation
 
-The present interface in `internal/agent/provider.go` was made for Docker. A panel provider needs these changes:
+The panel has no field for the digest of a definition. For each instance, the agent keeps a private record in
+`providers/<name>/` of its data directory. It holds the server's number and UUID, its allocations, the settings that
+were applied, their digest, and whether the agent holds the server.
 
-- **Directory ownership.** `Spec.Directory` is chosen by the agent. A panel chooses the path when it creates the server.
-  `Ensure` must return the directory, or a provider must resolve it, before promotion.
-- **Provider identity.** The agent must store the panel's ID and UUID for each instance, and rebuild that record from
-  `external_id` if it is lost.
-- **Digest storage.** Docker labels hold the definition's digest. A panel has no suitable field, so the agent must
-  compare the server's actual settings.
-- **Slow creation.** Installation can take minutes. `Prepare` or `Ensure` needs progress, a time limit, and cancellation
-  that does not leave a half-created server.
-- **Definition limits.** A provider must state which workload fields it supports, so that validation can refuse a
-  release before rollout.
-- **Assigned ports.** Allocations are chosen before creation and are not free for the provider to change later.
-- **Exclusive hold.** Promotion needs an optional step that prevents starts by others and is released after a failure.
-- **Weaker guarantees.** `Stop` promises that nothing restarts the instance. A panel keeps that promise only while the
-  server is suspended.
-- **Fresh and partial state.** An observation needs its age and source, and a list must fail when any page fails.
-
-The shared contract suite must cover a lost response after creation, a dropped power action, a crash during promotion, a
-panel outage with the node running, a Wings restart, a `429` during observation, and an installer that fails without
-saying so.
+- **Changes in the panel.** An observation compares the server's settings with those applied. A difference is reported
+  on the instance with the names of the changed settings, never their values, and the next deployment applies the
+  release's settings again.
+- **Outage.** The record is enough to locate the files and inspect the container. Applications keep running, the
+  provider is reported as unavailable, and a deployment fails before it stops anything.
+- **Lost record.** Everything except the hold is found again through the external ID. A server that was held when its
+  record was lost is reported as suspended, and an administrator has to release it in the panel.
+- **Lost mark.** When a recorded server no longer has its external ID, the provider refuses to create another one or to
+  control it. Restore the external ID in the panel, or adopt the server by its number.
 
 ## Version differences
 
@@ -309,8 +371,9 @@ saying so.
 | Container status | On request | On request | Also sent to the panel by Wings |
 | Install during another action | Can be refused late | Same | Refused and reported |
 
-Pelican needs its own adapter with shared behaviour. Its request fields, status names, and egg format are close but not
-equal, and may diverge further. Detect the product and version at setup, and refuse an untested major version.
+Three details of the APIs are easy to miss. An object without included relationships has an empty list in their place, a
+`null` list in a request is refused, and Pelican ignores `oom_disabled` without an error. The Pelican panel also answers
+with an empty page when the request's host is not the one it is configured with.
 
 ## Reference implementation
 

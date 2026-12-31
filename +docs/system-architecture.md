@@ -54,6 +54,7 @@ internal/patch       semantic patches, no I/O
 internal/resolve     inheritance, provenance, and substitution, no I/O
 internal/deploy      crash-safe release promotion on a filesystem
 internal/agent       agent process and its providers
+internal/telemetry   Prometheus registry and listener shared by server and agent
 internal/control     control-plane domains and their PostgreSQL stores
 internal/client      generated public API client
 web/                 dashboard
@@ -92,9 +93,24 @@ Creating a revision or a deployment passes the policy gate in `change-governance
 
 ## Infrastructure boundary
 
-Runtime places instances on enrolled agents. When no eligible agent has room, the instance stays `pending` and the
-capacity endpoint reports the unsatisfied demand and why each agent was ineligible. An external provisioner reads that
-report, creates a machine, and enrols an agent. Runtime never buys or creates machines.
+Runtime places instances on enrolled agents. When no eligible agent has room, the instance stays `pending` and
+`GET /capacity` reports the unsatisfied demand. An external provisioner reads that report, creates a machine, and enrols
+an agent. Runtime never buys or creates machines.
+
+The report states what a machine must offer: the provider and its capabilities, labels, memory, CPU, and fixed host ports
+of one instance, with the number of instances and how long the oldest has waited. Its `cause` says whether a machine
+would help:
+
+| Cause | Meaning |
+| --- | --- |
+| `no_agents`, `no_match` | No agent has the provider, capabilities, and labels |
+| `no_room` | Suitable agents are full, or a fixed port is taken on them |
+| `agents_unavailable` | Suitable agents are cordoned or do not report. Repairing them may be enough |
+| `placing` | An agent has room, and the reconciler is about to use it |
+
+Every agent is listed with its health, total, reserved, and available resources, held ports, measured use, and number of
+instances. Placement counts reservations, never measured use, because an idle application may need its memory again. A
+machine whose agent holds no instances can be removed after it is cordoned.
 
 Within enrolled machines Runtime owns provisioning, placement, execution, and lifecycle. `native-execution.md` describes
 how that grows into complete operational management without a second model of applications.

@@ -11,6 +11,7 @@ import (
 	"github.com/vontask/runtime/internal/control/access"
 	"github.com/vontask/runtime/internal/control/controltest"
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
+	"github.com/vontask/runtime/internal/control/settings"
 )
 
 const (
@@ -48,7 +49,13 @@ type fixture struct {
 func newFixture(t *testing.T) *fixture {
 	t.Helper()
 
-	control := controltest.Start(t)
+	return buildFixture(t)
+}
+
+func buildFixture(t *testing.T, options ...func(*settings.Settings)) *fixture {
+	t.Helper()
+
+	control := controltest.Start(t, options...)
 	f := &fixture{control: control, root: &person{Caller: control.Setup(t)}}
 	f.root.id = controltest.Expect[generated.Principal](t, f.root.Caller, 200, get, "/me", nil).ID
 	f.workspace, f.prefix = controltest.Tenant(t, f.root.Caller, "main")

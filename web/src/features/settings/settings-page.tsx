@@ -9,16 +9,24 @@ import {Page} from "@/ui/page";
 import {AccountPanel} from "./account-panel";
 import {EnvironmentPanel} from "./environment-panel";
 import {GeneralPanel} from "./general-panel";
+import {KeyPanel} from "./key-panel";
 import {MemberPanel} from "./member-panel";
+import {ProviderPanel} from "./provider-panel";
 import {RetentionPanel} from "./retention-panel";
 import {RolePanel} from "./role-panel";
 import {TokenPanel} from "./token-panel";
+import {UserPanel} from "./user-panel";
 
 interface Panel {
     readonly key: string;
     readonly label: string;
     readonly view: () => ReactElement | null;
     readonly allowed: (workspace: Workspace) => boolean;
+}
+
+/** Screens about the installation, which no workspace grant opens. */
+function administers({principal}: Workspace): boolean {
+    return principal.user?.administrator === true;
 }
 
 const PANELS: readonly Panel[] = [
@@ -29,6 +37,9 @@ const PANELS: readonly Panel[] = [
     {key: "policies", label: "Policies", view: PolicyPanel, allowed: ({holds}) => holds("config.read")},
     {key: "retention", label: "Retention", view: RetentionPanel, allowed: ({can}) => can("config.read")},
     {key: "workspace", label: "Workspace", view: GeneralPanel, allowed: ({can}) => can("workspace.manage")},
+    {key: "providers", label: "Identity providers", view: ProviderPanel, allowed: administers},
+    {key: "users", label: "User accounts", view: UserPanel, allowed: administers},
+    {key: "keys", label: "Encryption keys", view: KeyPanel, allowed: administers},
     {key: "account", label: "Account", view: AccountPanel, allowed: ({principal}) => principal.kind === "user"},
 ];
 

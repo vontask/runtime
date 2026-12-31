@@ -11,6 +11,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/vontask/runtime/internal/control/httpapi/generated"
 	"github.com/vontask/runtime/internal/protocol"
 )
 
@@ -20,18 +21,41 @@ func (pass *pass) rolling() bool {
 	return pass.rollout != nil && (pass.rollout.state == "pending" || pass.rollout.state == "running")
 }
 
-// halted is whether the rollout must start nothing more.
+// halted is whether the rollout must start nothing more. Below the threshold it still stops once failed instances use
+// up the whole allowance, because it would otherwise wait for them forever.
 func (pass *pass) halted() bool {
 	if pass.rollout.cancelling {
 		return true
 	}
 
-	return slices.ContainsFunc(pass.items, func(item *replica) bool {
-		return item.step != nil && (item.step.state == "failed" || item.step.state == "cancelled")
-	})
+	running := 0
+	failed := 0
+	lost := 0
+
+	for _, item := range pass.items {
+		if item.step == nil {
+			continue
+		}
+
+		switch item.step.state {
+		case "cancelled":
+			return true
+		case "running":
+			running++
+		case "failed":
+			failed++
+
+			if item.counted() && item.down() {
+				lost++
+			}
+		}
+	}
+
+	return failed >= pass.rollout.threshold || (failed > 0 && running == 0 && lost >= pass.rollout.allowance)
 }
 
-// enlist adds instances created during the rollout and drops those nothing can change any more.
+// enlist adds instances created during the rollout and drops those nothing can change any more. A restart covers only
+// the instances that ran when it was requested, and leaves out any that somebody has stopped since.
 func (pass *pass) enlist(context.Context) error {
 	const add = `
 		INSERT INTO deployment_steps (workspace_id, deployment_id, instance_id) VALUES ($1, $2, $3)
@@ -43,14 +67,18 @@ func (pass *pass) enlist(context.Context) error {
 		return nil
 	}
 
+	restarting := pass.rollout.kind == generated.DeploymentKindRestart
+
 	for _, item := range pass.items {
-		if item.severed && item.step != nil && item.step.state == "pending" {
+		excluded := item.severed || (restarting && !item.running)
+
+		if excluded && item.step != nil && item.step.state == "pending" {
 			item.step = nil
 
 			pass.queue(drop, pass.rollout.id, item.id)
 		}
 
-		if !item.severed && item.step == nil {
+		if !excluded && !restarting && item.step == nil {
 			item.step = &step{instance: item.id, state: "pending"}
 
 			pass.queue(add, pass.target.workspace, pass.rollout.id, item.id)
@@ -158,7 +186,7 @@ func (pass *pass) advance(ctx context.Context) error {
 			break
 		}
 
-		problem, err := pass.start(ctx, item, pass.rollout.release, pass.rollout)
+		problem, err := pass.begin(ctx, item)
 
 		if err != nil {
 			return err
@@ -169,6 +197,9 @@ func (pass *pass) advance(ctx context.Context) error {
 			item.step.message = &problem.message
 
 			pass.queue(refuse, pass.rollout.id, item.id, problem.message)
+
+			// Whether other instances may still start depends on the threshold.
+			pass.again = true
 
 			return nil
 		}
@@ -185,6 +216,15 @@ func (pass *pass) advance(ctx context.Context) error {
 	}
 
 	return nil
+}
+
+// begin queues one step. A restart needs nothing from the agent that the instance does not already hold.
+func (pass *pass) begin(ctx context.Context, item *replica) (*reason, error) {
+	if pass.rollout.kind == generated.DeploymentKindRestart {
+		return nil, pass.enqueue(item, protocol.KindRestart, nil, pass.rollout)
+	}
+
+	return pass.start(ctx, item, pass.rollout.release, pass.rollout)
 }
 
 // finish records the rollout's state. The active release changes only here, once every instance has the new one.
@@ -244,7 +284,7 @@ func (pass *pass) finish(ctx context.Context) error {
 	pass.rollout.state = state
 	pass.rollout.message = optionalText(message)
 
-	if state == "succeeded" {
+	if state == "succeeded" && pass.rollout.kind == generated.DeploymentKindRelease {
 		pass.target.active = &pass.rollout.release
 
 		pass.queue(activate, pass.target.id, pass.rollout.release, pass.now)
@@ -266,7 +306,15 @@ func (pass *pass) finish(ctx context.Context) error {
 		code = "cancelled"
 	}
 
-	return recordRollout(ctx, pass.tx, pass.target, pass.rollout, protocol.Status(state), code)
+	if err := recordRollout(ctx, pass.tx, pass.target, pass.rollout, protocol.Status(state), code); err != nil {
+		return err
+	}
+
+	if state != "failed" {
+		return nil
+	}
+
+	return pass.revert(ctx)
 }
 
 // explain says why nothing is in progress.
@@ -310,6 +358,8 @@ func haltDeployment(
 		UPDATE deployment_steps SET state = 'cancelled' WHERE deployment_id = $1 AND state = 'pending'
 		RETURNING instance_id`
 
+	const read = "SELECT kind FROM deployments WHERE id = $1"
+
 	operations, err := collectRows(
 		ctx, tx, pgx.RowTo[uuid.UUID], "find deployment operations", find, deployment, interrupt,
 	)
@@ -334,7 +384,20 @@ func haltDeployment(
 		return false, err
 	}
 
-	return len(operations)+len(instances) > 0, revertInstances(ctx, tx, instances)
+	kind, err := collectOne(ctx, tx, pgx.RowTo[generated.DeploymentKind], "deployment", read, deployment)
+
+	if err != nil {
+		return false, err
+	}
+
+	changed := len(operations)+len(instances) > 0
+
+	// A restart never changed which release an instance should have.
+	if kind == generated.DeploymentKindRestart {
+		return changed, nil
+	}
+
+	return changed, revertInstances(ctx, tx, instances)
 }
 
 func pointed(text *string, fallback string) string {

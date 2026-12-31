@@ -68,7 +68,13 @@ func (gate Gate) AdmitPublication(
 	}
 
 	if publication.Proposal == uuid.Nil {
-		return describePolicies(policies), refuseDirect(policies)
+		if err := refuseDirect(policies); err != nil {
+			return describePolicies(policies), err
+		}
+
+		err := announceLapses(ctx, tx, publication.Workspace, uuid.Nil, false)
+
+		return describePolicies(policies), protectReading(err)
 	}
 
 	carried, _ := ctx.Value(passKey{}).(*pass)
@@ -86,6 +92,10 @@ func (gate Gate) AdmitPublication(
 	}
 
 	err = settleProposal(ctx, tx, carried, matter, policies, publication.Draft)
+
+	if err == nil {
+		err = announceLapses(ctx, tx, publication.Workspace, publication.Proposal, false)
+	}
 
 	return describePolicies(policies), protectReading(err)
 }
@@ -112,17 +122,26 @@ func (gate Gate) AdmitChange(ctx context.Context, tx pgx.Tx, change access.Chang
 		return protectReading(err)
 	}
 
+	proposal := uuid.Nil
+
 	if carried == nil {
-		return refuseDirect(policies)
+		err = refuseDirect(policies)
+	} else {
+		var matter matter
+
+		proposal = carried.proposal
+		matter, err = describeChange(change, proposal)
+
+		if err == nil {
+			err = settleProposal(ctx, tx, carried, matter, policies, uuid.Nil)
+		}
 	}
 
-	matter, err := describeChange(change, carried.proposal)
-
-	if err != nil {
-		return err
+	if err == nil && affectsReview(change) {
+		err = announceLapses(ctx, tx, change.Workspace, proposal, true)
 	}
 
-	return protectReading(settleProposal(ctx, tx, carried, matter, policies, uuid.Nil))
+	return protectReading(err)
 }
 
 // Judge implements fleet.Gate.

@@ -13,6 +13,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/prometheus/client_golang/prometheus"
 
 	"github.com/vontask/runtime/internal/asset"
 	"github.com/vontask/runtime/internal/control/assets"
@@ -29,11 +30,14 @@ import (
 	"github.com/vontask/runtime/internal/control/identity"
 	"github.com/vontask/runtime/internal/control/keyring"
 	"github.com/vontask/runtime/internal/control/membership"
+	"github.com/vontask/runtime/internal/control/metrics"
 	"github.com/vontask/runtime/internal/control/releases"
 	"github.com/vontask/runtime/internal/control/secrets"
 	"github.com/vontask/runtime/internal/control/settings"
+	"github.com/vontask/runtime/internal/control/webhooks"
 	"github.com/vontask/runtime/internal/control/workspace"
 	"github.com/vontask/runtime/internal/release"
+	"github.com/vontask/runtime/internal/telemetry"
 )
 
 const (
@@ -55,6 +59,8 @@ type Server struct {
 	closing chan struct{}
 
 	once sync.Once
+
+	registry *prometheus.Registry
 }
 
 // New wires every domain. It starts nothing.
@@ -93,14 +99,15 @@ func New(
 
 	sealer := audit.NewSealer(pool, ring, logger)
 
-	pump := delivery.NewPump(
-		pool, vault, delivery.Options{Networks: settings.Networks, Stream: settings.Stream, Roots: settings.Roots}, logger,
-	)
+	outward := delivery.Options{Networks: settings.Networks, Stream: settings.Stream, Roots: settings.Roots}
+	pump := delivery.NewPump(pool, vault, outward, logger)
+	courier := webhooks.NewCourier(pool, vault, outward, logger)
 
 	ring.Adopt(
 		secrets.RecordRetirement,
 		vault.Holding(pool, secrets.Versions, logger),
 		vault.Holding(pool, delivery.Credentials, logger),
+		vault.Holding(pool, webhooks.Secrets, logger),
 		vault.Holding(pool, identity.ClientSecrets, logger),
 		vault.Holding(pool, identity.AuthenticatorKeys, logger),
 		sealer.Holding(),
@@ -110,6 +117,7 @@ func New(
 	gate := governance.Gate{}
 	records := audit.NewHandler(pool, sealer, journal, gate)
 	destinations := delivery.NewHandler(pool, vault, gate, settings.Networks)
+	listeners := webhooks.NewHandler(pool, vault, gate, settings.Networks)
 
 	store, err := openStore(settings.Assets)
 
@@ -154,10 +162,11 @@ func New(
 		fleetHandler:      agents,
 		governanceHandler: governance.NewHandler(pool, governance.Options{
 			Drafts: drafts, Rollouts: agents, Members: members, Scopes: scopes, Records: records,
-			Destinations: destinations, Content: content,
+			Destinations: destinations, Webhooks: listeners, Content: content,
 		}),
 		deliveryHandler: destinations,
 		assetsHandler:   content,
+		webhooksHandler: listeners,
 	}
 
 	rules, err := newContract(ctx, pool, identities, journal)
@@ -200,13 +209,25 @@ func New(
 			if err := identity.Prune(ctx, pool); err != nil && ctx.Err() == nil {
 				logger.WarnContext(ctx, "Expired sign-in records could not be pruned.", "error", err)
 			}
+
+			if err := agents.PruneUsage(ctx); err != nil && ctx.Err() == nil {
+				logger.WarnContext(ctx, "Old usage measurements could not be pruned.", "error", err)
+			}
 		})
 	}
 
+	registry := telemetry.NewRegistry()
+	requests := metrics.NewRequests(registry)
+
+	registry.MustRegister(metrics.NewInventory(pool, logger))
+
 	return &Server{
-		handler: locate(settings.Proxies, observe(logger, router)),
-		logger:  logger,
-		loops:   []func(context.Context){hub.Run, journal.Run, ring.Run, sealer.Run, pump.Run, agents.RunLoops, content.Run, prune},
+		handler:  locate(settings.Proxies, observe(logger, requests, router)),
+		logger:   logger,
+		registry: registry,
+		loops: []func(context.Context){
+			hub.Run, journal.Run, ring.Run, sealer.Run, pump.Run, courier.Run, agents.RunLoops, content.Run, prune,
+		},
 		closing: closing,
 	}, nil
 }
@@ -233,6 +254,11 @@ func openStore(configured settings.Assets) (asset.Store, error) {
 // Handler returns the complete HTTP surface for tests that supply their own listener.
 func (server *Server) Handler() http.Handler {
 	return server.handler
+}
+
+// Metrics returns what the server counts, for a listener of its own.
+func (server *Server) Metrics() prometheus.Gatherer {
+	return server.registry
 }
 
 // Start runs the background loops until the context ends and returns a function that waits for them.

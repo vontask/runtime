@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5"
 
 	"github.com/vontask/runtime/internal/control/access"
+	"github.com/vontask/runtime/internal/control/httpapi/generated"
 	"github.com/vontask/runtime/internal/protocol"
 )
 
@@ -59,6 +60,19 @@ type rollout struct {
 	allowance int
 
 	author access.Principal
+
+	kind generated.DeploymentKind
+
+	// threshold is how many failed instances stop the rollout.
+	threshold int
+
+	// reverts is whether a failure brings back the previous release.
+	reverts bool
+
+	previous *uuid.UUID
+
+	// origin is the failed deployment that this one undoes.
+	origin *uuid.UUID
 }
 
 // replica is one instance with everything the reconciler decides from.
@@ -172,7 +186,8 @@ func lockTarget(ctx context.Context, tx pgx.Tx, id uuid.UUID, skip bool) (*targe
 func loadRollout(ctx context.Context, tx pgx.Tx, owner *target) (*rollout, error) {
 	const statement = `
 		SELECT id, release_id, state, cancelling, message, (settings ->> 'maxUnavailable')::int, author_kind,
-			coalesce(author_id, '00000000-0000-0000-0000-000000000000'), author_name
+			coalesce(author_id, '00000000-0000-0000-0000-000000000000'), author_name, kind, failure_threshold,
+			automatic_rollback, previous_release_id, rollback_of
 		FROM deployments
 		WHERE workspace_id = $1 AND application_id = $2 AND environment_id = $3 AND state IN ('pending', 'running')`
 
@@ -188,6 +203,11 @@ func loadRollout(ctx context.Context, tx pgx.Tx, owner *target) (*rollout, error
 		&current.author.Kind,
 		&current.author.ID,
 		&current.author.Name,
+		&current.kind,
+		&current.threshold,
+		&current.reverts,
+		&current.previous,
+		&current.origin,
 	)
 
 	if errors.Is(err, pgx.ErrNoRows) {

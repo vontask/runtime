@@ -11,7 +11,12 @@ missed notification only adds delay.
 - [Starting](#starting) - **Mandatory:** The gate, and what a held deployment may not do.
 - [Progress](#progress) - **Mandatory:** The unavailability limit, readiness, and the active release.
 - [Failure and cancellation](#failure-and-cancellation) - **Mandatory:** What stops, and what each instance keeps.
-- [Commands](#commands) - **Mandatory:** Starting, stopping, and restarting one instance.
+- [Automatic rollback](#automatic-rollback) - **Mandatory:** When a failed rollout returns the previous release.
+- [Rolling restarts](#rolling-restarts) - **Mandatory:** Restarting an application within its limits.
+- [Commands](#commands) - **Mandatory:** Starting, stopping, and restarting chosen instances.
+- [Lifecycle hooks](#lifecycle-hooks) - **Mandatory:** Draining, validation, and returning traffic.
+- [Hook permissions](#hook-permissions) - **Mandatory:** Who may define a command that runs on a machine.
+- [Hook failures](#hook-failures) - **Mandatory:** What each failure, cancellation, or crash leaves behind.
 - [Unreachable agents](#unreachable-agents) - **Mandatory:** Stale and revoked agents.
 - [Evidence intake](#evidence-intake) - **Mandatory:** How delivered journals enter the audit log.
 - [Concurrency](#concurrency) - **Mandatory:** Lock order and lease recovery with several servers.
@@ -27,7 +32,8 @@ Reservations are made under one lock for each workspace, so concurrent placement
 During an update an instance reserves the larger of its old and new needs until the agent confirms the release. A
 provider without `lifecycle` reserves nothing, because it runs no process.
 
-An instance that fits nowhere stays `pending`, and capacity reports a reason for each agent. Placing an instance raises
+An instance that fits nowhere stays `pending`, and capacity reports the cause and a reason for each agent, as
+`system-architecture.md` describes. Placing an instance raises
 its placement generation, which fences every earlier assignment as `agent-protocol.md` describes. The reconciler places
 only instances without an agent and never moves one by itself. Changed labels therefore affect only later placements, and
 the provider cannot change while instances exist.
@@ -79,9 +85,14 @@ use the previous one. A deployment to zero instances succeeds at once.
 
 ## Failure and cancellation
 
-The first failed update stops the rollout. Queued work is withdrawn, work with an agent finishes, and the deployment is
-`failed`. Instances already updated keep the new release. The active release does not change. An instance whose update
-failed wants the release it last ran successfully, which its agent has restored.
+By default the first failed update stops the rollout. Queued work is withdrawn, work with an agent finishes, and the
+deployment is `failed`. Instances already updated keep the new release. The active release does not change. An instance
+whose update failed wants the release it last ran successfully, which its agent has restored.
+
+A workload can set `rollout.failureThreshold` to the number of failed instances that stops the rollout. Below it the
+other instances are still updated, but any failure makes the deployment `failed`, and its release does not become
+active. The rollout also stops below the threshold once nothing is in progress and the instances that are down use up
+`maxUnavailable`, because it could never continue.
 
 Cancelling does the same and also asks agents to stop work in progress. If every update had already succeeded, the
 deployment is `succeeded`.
@@ -89,11 +100,132 @@ deployment is `succeeded`.
 The reconciler never retries a release that failed on an instance. Create another deployment to retry it, to finish the
 remaining instances, or to return to an earlier release.
 
+## Automatic rollback
+
+An application asks for this with `rollout.rollback` in its workload. When such a deployment fails, Runtime creates
+another one that returns every instance to the release that was active before. It follows these rules:
+
+- It happens only if an instance runs, or should run, the failed release. When the agents have already restored every
+  instance themselves, there is nothing to undo.
+- It passes the gate like any other deployment, so it can wait in `awaiting_approval`. It keeps the author of the failed
+  deployment, who therefore still cannot approve it where a policy forbids that. The audit log names the system as the
+  one who acted.
+- If the gate refuses it, or its release has expired, the failed deployment's message says so and the refusal is
+  audited. If policy cannot be read, the failed deployment stays unfinished until the reconciler can decide.
+- A deployment with `rollbackOf` never causes another rollback, so two failing releases cannot alternate.
+- A deployment that somebody cancelled is not rolled back.
+
+## Rolling restarts
+
+Restarting an application creates a deployment of kind `restart`. It keeps to `maxUnavailable`, readiness, and the
+failure threshold like an update, and restarts each instance on the release it already has. It needs the
+`instance.control` permission, also to cancel it. It changes no release and therefore does not pass the gate.
+
+A restart leaves out instances that somebody stopped, and never adds instances. It is refused with `not_deployed`
+without an active release, with `deployment_active` while another deployment is running, and with `nothing_to_restart`
+when no instance is running. A release deployment that starts replaces an unfinished restart.
+
 ## Commands
 
 `start`, `stop`, and `restart` record whether the instance should run and queue an operation behind any update. A later
 command replaces one that is still queued. A command is refused while the instance is being removed, has no agent, or
 has no release, and with `provider_unsupported` when its provider lacks `lifecycle`.
+
+One request can command up to 100 instances. Each is checked, committed, and audited separately, so the response lists
+an operation or an error for every instance and one refusal does not affect the others. `maxUnavailable` does not apply,
+because the person chose the instances. Use a rolling restart to keep an application available.
+
+## Lifecycle hooks
+
+Hooks let a load balancer, proxy, or the application itself prepare for a stop. They belong to the workload, so they are
+reviewed, released, and rolled back with it:
+
+```json
+{
+  "hooks": {
+    "drain": {"kind": "http", "method": "POST", "url": "http://balancer.internal:8404/drain", "waitSeconds": 5},
+    "validate": {"kind": "command", "command": ["smoke-test", "${runtime.port.web}"], "timeoutSeconds": 60},
+    "restore": {"kind": "http", "method": "POST", "url": "http://balancer.internal:8404/restore", "repeatable": true}
+  }
+}
+```
+
+| Hook | Runs | Success means |
+| --- | --- | --- |
+| `drain` | Before a running application is stopped | New work goes elsewhere and existing work has finished |
+| `validate` | After readiness, before traffic returns | The application may receive traffic |
+| `restore` | After validation, or when a drained application is not stopped after all | Traffic has returned |
+
+A deployment uses the hooks of the release it brings, including `drain`. Other operations use those of the active
+release. A first deployment has nothing to drain, and a removal only drains. When a failed release is replaced by the
+one before it, that release's `restore` runs without another validation, and an instance counts as ready only once
+`restore` has succeeded. Hooks do not run when a provider restarts a crashed application or a machine starts again, and
+are ignored for a provider without `lifecycle`. `drain` requires `restore`, because a cancelled operation could not
+return traffic otherwise.
+
+**Kinds.** `command` runs a program on the agent's machine, `http` sends a request, and `console` sends one line through
+a provider with the `console` capability. Placement leaves out agents whose provider lacks a capability that a hook
+needs. An older agent refuses a release with hooks, because its manifest has format 3.
+
+**Identity.** Every instance of a release has the same hook, so the agent says which one is meant. An HTTP request
+carries the headers `Runtime-Hook-Phase`, `Runtime-Instance-Id`, `Runtime-Instance-Name`, and `Runtime-Operation-Id`,
+which a release cannot replace. A program gets the same values as `RUNTIME_HOOK_PHASE`, `RUNTIME_INSTANCE_ID`,
+`RUNTIME_INSTANCE_NAME`, and `RUNTIME_OPERATION_ID`. Neither proves who sent a request. Give the hook a secret variable
+in a header for that. Text in a hook can refer to variables, as `configuration-resolution.md` describes.
+
+**Limits.** A run may take 30 seconds unless `timeoutSeconds` allows up to 3600. `waitSeconds` waits after a success,
+for a balancer that answers before its connections have finished. `retries` allows up to 10 more runs and requires
+`repeatable`, which declares that running the hook again does no harm.
+
+**Results.** Each run is an operation event with its phase, kind, state, error code, number, and duration, and is
+recorded in the agent's evidence journal. Output is limited to 2048 bytes. Control characters and the release's secret
+values, also in common encodings, are removed before it leaves the machine. A secret that a hook transforms in another
+way cannot be recognised, so hooks should not print them.
+
+## Hook permissions
+
+A release can only name a command. In the agent's own configuration, the machine's administrator decides which names
+exist and which program each one runs. The control plane cannot read or change that list, and an agent allows no command
+by default. Without this rule, anyone who can publish a workload could run any program as the agent's account.
+
+| Setting | Allows | Default |
+| --- | --- | --- |
+| `RUNTIME_HOOK_COMMANDS` | Programs by name, such as `smoke-test=/usr/local/bin/smoke-test` | None |
+| `RUNTIME_HOOK_DESTINATIONS` | Guarded addresses, such as `127.0.0.1:8404` or `169.254.10.0/24` | None |
+
+A release still chooses the arguments, so an allowed program must treat them as untrusted input. Do not allow a shell or
+an interpreter. The program runs as the agent's account without a shell or input. Of the agent's environment it gets
+only basic variables such as `PATH`, and none of the agent's settings. Whatever it started is ended with it.
+
+HTTP hooks can reach other machines without local permission, including private networks. Loopback, link-local,
+multicast, and cloud metadata addresses and the machine's own addresses need it. The agent checks the address it
+connects to, not only the name, follows no redirect, and uses no proxy. A status from 200 to 299 is a success.
+
+A hook that the agent does not allow fails the operation with `hook_refused` before anything changes.
+
+## Hook failures
+
+| What happens | Result |
+| --- | --- |
+| `drain` fails | `restore` runs, the application keeps running, and the operation fails with `drain_failed` |
+| `drain` fails with `onFailure: continue`, or during a removal | The operation continues |
+| `validate` fails during a deployment | The previous release is restored, and the operation fails with `validation_failed` |
+| `restore` fails during a deployment | The previous release is restored, and the operation fails with `restore_failed` |
+| Either fails during a start or restart | The application runs without traffic, is not ready, and the operation fails |
+| The operation is cancelled during `drain` | The hook is stopped, `restore` runs, and the operation is `cancelled` |
+| The operation is cancelled later | It runs to completion, because the application has been stopped |
+
+An instance left without traffic says so and uses up `maxUnavailable`. Correct the cause and send `start`, which
+validates the running application and returns its traffic.
+
+**Crashes.** The agent records a hook on disk before running it. After a crash it cannot know whether the hook finished.
+A `repeatable` hook runs again. Any other hook runs at most once in an operation, so the next attempt records
+`hook_interrupted` and treats it as failed, with the result in the table. The same applies when the record itself was
+lost. An agent that restarts while the control plane is unreachable still returns traffic to an application that is
+running and ready, under the same rule. Mark `restore` as `repeatable` wherever possible, because otherwise a crash
+during it leaves the instance without traffic until somebody acts.
+
+An agent fenced by a newer placement stops the application without draining it.
 
 ## Unreachable agents
 

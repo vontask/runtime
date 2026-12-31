@@ -279,14 +279,7 @@ func scanAgent(now time.Time) pgx.RowToFunc[generated.Agent] {
 		)
 
 		agent.Capacity = describeResources(memory, cpu)
-		agent.Providers = make([]generated.AgentProvider, len(providers))
-
-		for index, item := range providers {
-			agent.Providers[index] = generated.AgentProvider{
-				Name: item.Name, Available: item.Available, Message: item.Message, Capabilities: item.Capabilities,
-				InstanceLimit: item.Limit,
-			}
-		}
+		agent.Providers = describeProviders(providers)
 
 		switch {
 		case agent.RevokedAt != nil:
@@ -301,6 +294,19 @@ func scanAgent(now time.Time) pgx.RowToFunc[generated.Agent] {
 
 		return agent, err
 	}
+}
+
+func describeProviders(providers []provider) []generated.AgentProvider {
+	described := make([]generated.AgentProvider, len(providers))
+
+	for index, item := range providers {
+		described[index] = generated.AgentProvider{
+			Name: item.Name, Available: item.Available, Message: item.Message, Capabilities: item.Capabilities,
+			InstanceLimit: item.Limit,
+		}
+	}
+
+	return described
 }
 
 func describeResources(memory int64, cpu int64) generated.Resources {

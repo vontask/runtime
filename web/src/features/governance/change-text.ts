@@ -92,6 +92,10 @@ export function describeChange(change: Change, directory: Directory): string {
             return `${enabled === false ? "Stop" : "Start"} delivering audit records to a destination`;
         case "destination.delete":
             return "Delete an audit destination";
+        case "webhook.update":
+            return "Change a webhook";
+        case "webhook.delete":
+            return "Delete a webhook";
     }
 }
 
@@ -132,6 +136,8 @@ export function readDemand(change: Change, {findPolicy, findGrant}: Directory): 
         case "audit.restart":
         case "destination.update":
         case "destination.delete":
+        case "webhook.update":
+        case "webhook.delete":
             return {permission: "policy.manage", place: {}};
     }
 }

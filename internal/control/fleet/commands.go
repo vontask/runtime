@@ -43,9 +43,10 @@ func (handler *Handler) queueCommand(
 	action generated.InstanceCommandAction,
 	key *string,
 ) (generated.Operation, error) {
+	// A queued restart that belongs to a deployment is that deployment's to end.
 	const supersede = `
 		SELECT id FROM operations
-		WHERE instance_id = $1 AND state = 'queued' AND kind IN ('start', 'stop', 'restart')`
+		WHERE instance_id = $1 AND state = 'queued' AND kind IN ('start', 'stop', 'restart') AND deployment_id IS NULL`
 
 	const desire = "UPDATE instances SET desired_running = $2 WHERE id = $1"
 

@@ -1,0 +1,53 @@
+import {useQuery} from "@tanstack/react-query";
+import type {ReactElement} from "react";
+
+import type {Schema} from "@/api/client";
+import {rolesQuery} from "@/api/queries";
+import {useWorkspace} from "@/app/workspace";
+import {Field, Select} from "@/ui/field";
+
+import {labelPermission, ROLES} from "./roles";
+
+type Role = keyof typeof ROLES;
+
+type Definition = Schema<"RoleDefinition">;
+
+/** The role part of a grant or mapping. A built-in role goes by name, and a custom one by ID. */
+export interface RoleChoice {
+    readonly role: Schema<"Role">;
+    readonly roleId?: string;
+}
+
+export function readRole(chosen: string): RoleChoice {
+    return chosen in ROLES ? {role: chosen as Role} : {role: "custom", roleId: chosen};
+}
+
+interface FieldProps {
+    readonly value: string;
+    readonly onChange: (value: string) => void;
+}
+
+export function RoleField({value, onChange}: FieldProps): ReactElement {
+    const {id} = useWorkspace();
+    const roles = useQuery(rolesQuery(id));
+    const custom: readonly Definition[] = roles.data?.items.filter(item => item.role === "custom") ?? [];
+    const definition: Definition | undefined = custom.find(item => item.id === value);
+
+    const detail: string | undefined = definition?.permissions.map(labelPermission).join(", ")
+        ?? ROLES[value as Role]?.detail;
+
+    return (
+        <Field label="Role" hint={detail}>
+            {links => (
+                <Select {...links} value={value} onChange={event => onChange(event.target.value)}>
+                    {Object.entries(ROLES).map(([key, {label}]) => <option key={key} value={key}>{label}</option>)}
+                    {custom.length > 0 && (
+                        <optgroup label="Custom roles">
+                            {custom.map(({id: key, name}) => <option key={key} value={key}>{name}</option>)}
+                        </optgroup>
+                    )}
+                </Select>
+            )}
+        </Field>
+    );
+}

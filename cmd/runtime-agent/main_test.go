@@ -14,10 +14,11 @@ func TestParsePrefersFlagsToEnvironment(t *testing.T) {
 		"RUNTIME_PROVIDERS": "files", "RUNTIME_CAPACITY_CPU_MILLIS": "1500", "RUNTIME_ENROLMENT_TOKEN": "token",
 		"RUNTIME_SECRET_RETENTION": "never", "RUNTIME_PORT_RANGE": "3000-3010", "RUNTIME_NETWORK_RANGES": "192.168.64.0/20",
 	}
-	settings, providers, networks, err := parse([]string{"-server", "https://flag"}, func(name string) string { return environment[name] })
+	settings, chosen, err := parse([]string{"-server", "https://flag"}, func(name string) string { return environment[name] })
 	if err != nil {
 		t.Fatal(err)
 	}
+	providers, networks := chosen.providers, chosen.networks
 	if len(networks) != 1 || networks[0].String() != "192.168.64.0/20" {
 		t.Fatalf("networks = %v", networks)
 	}
@@ -26,6 +27,9 @@ func TestParsePrefersFlagsToEnvironment(t *testing.T) {
 	}
 	if settings.Retention != 30*24*time.Hour || settings.Exposure >= 0 || settings.Ports != (agent.Range{First: 3000, Last: 3010}) || settings.Location != "" {
 		t.Fatalf("settings = %+v", settings)
+	}
+	if len(settings.Commands) != 0 || len(settings.Destinations) != 0 {
+		t.Fatalf("hooks may use %v and %v by default", settings.Commands, settings.Destinations)
 	}
 	if !reflect.DeepEqual(settings.Labels, map[string]string{"region": "au", "disk": "ssd"}) || !reflect.DeepEqual(providers, []string{"files"}) {
 		t.Fatalf("labels = %v, providers = %v", settings.Labels, providers)
@@ -40,9 +44,10 @@ func TestParseRejectsInvalidValues(t *testing.T) {
 		"secret retention": {"-server", "https://x", "-secret-retention", "-1h"}, "ports": {"-server", "https://x", "-ports", "9-3"},
 		"public network": {"-server", "https://x", "-networks", "8.8.0.0/16"}, "small network": {"-server", "https://x", "-networks", "10.0.0.0/29"},
 		"host bits": {"-server", "https://x", "-networks", "10.0.0.1/16"}, "overlap": {"-server", "https://x", "-networks", "10.0.0.0/16,10.0.1.0/24"},
+		"relative hook command": {"-server", "https://x", "-hook-commands", "drain=bin/drain"}, "hook destination": {"-server", "https://x", "-hook-destinations", "localhost"},
 		"port zero": {"-server", "https://x", "-ports", "0-10"}, "address": {"-server", "https://x", "-address", "http://x"},
 	} {
-		if _, _, _, err := parse(arguments, func(string) string { return "" }); err == nil {
+		if _, _, err := parse(arguments, func(string) string { return "" }); err == nil {
 			t.Errorf("%s was accepted", name)
 		}
 	}

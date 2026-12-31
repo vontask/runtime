@@ -7,6 +7,7 @@ import {Failure, Pending} from "@/ui/notice";
 import {Section} from "@/ui/page";
 import {Status} from "@/ui/status";
 
+import {DeliverySection} from "./delivery-section";
 import {IntegrityPanel} from "./integrity-panel";
 import {RecordList} from "./record-list";
 
@@ -19,6 +20,7 @@ export function InstallationPanel(): ReactElement {
             <HealthSection />
             <IntegrityPanel chain={undefined} />
             <KeySection />
+            <DeliverySection chain={undefined} />
             <Section
                 title="Installation records"
                 note="Actions that belong to no workspace, such as signing in. Each workspace keeps its own records."

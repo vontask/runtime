@@ -250,6 +250,7 @@ func (handler *Handler) submitProposal(
 	submitted := matter{workspace: workspace, proposal: id}
 
 	var place access.Place
+	var demanded bool
 
 	// The trial run holds the caller to every permission and check of the change itself.
 	if body.Change != nil {
@@ -267,6 +268,17 @@ func (handler *Handler) submitProposal(
 
 		kind = generated.ProposalAdministration
 		place = change.Places[0]
+		demanded, err = handler.demandChange(ctx, change)
+
+		if err != nil {
+			return uuid.Nil, err
+		}
+	} else {
+		demanded, err = handler.demandReview(ctx, workspace, *body.DraftID)
+
+		if err != nil {
+			return uuid.Nil, err
+		}
 	}
 
 	author := access.Current(ctx)
@@ -300,7 +312,11 @@ func (handler *Handler) submitProposal(
 			record.Details["action"] = body.Change.Action
 		}
 
-		return audit.Write(ctx, tx, record)
+		if err := audit.Write(ctx, tx, record); err != nil || !demanded {
+			return err
+		}
+
+		return announceDemand(ctx, tx, submitted)
 	})
 
 	return id, err
@@ -778,6 +794,10 @@ func (handler *Handler) performChange(
 		})
 	case change.Action == generated.ActionDestinationDelete:
 		err = handler.destinations.RemoveDestination(ctx, tx, workspace, resource)
+	case change.Action == generated.ActionWebhookUpdate && change.Webhook != nil:
+		_, err = handler.webhooks.ChangeWebhook(ctx, tx, workspace, resource, *change.Webhook)
+	case change.Action == generated.ActionWebhookDelete:
+		err = handler.webhooks.RemoveWebhook(ctx, tx, workspace, resource)
 	case change.Action == generated.ActionRoleUpdate && change.Role != nil:
 		_, err = handler.members.ChangeRole(ctx, tx, workspace, resource, *change.Role)
 	case change.Action == generated.ActionMappingCreate && change.Mapping != nil:

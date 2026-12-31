@@ -54,10 +54,13 @@ type followInput struct {
 
 type controlInput struct {
 	Kind      string `json:"kind" jsonschema:"what to act on"`
-	Reference string `json:"id" jsonschema:"deployment or instance ID"`
-	Action    string `json:"action" jsonschema:"deployment: start or cancel. instance: start, stop, or restart"`
-	Workspace string `json:"workspace,omitempty" jsonschema:"workspace slug or ID"`
-	Key       string `json:"idempotencyKey,omitempty" jsonschema:"repeat an instance command safely"`
+	Reference string `json:"id" jsonschema:"deployment or instance ID, or application path or ID"`
+	Action    string `json:"action" jsonschema:"deployment: start or cancel. instance: start, stop, or restart. application: restart"`
+
+	Others      []string `json:"others,omitempty" jsonschema:"up to 99 further instance IDs that take the same action at once"`
+	Environment string   `json:"environment,omitempty" jsonschema:"environment slug or ID, needed for an application"`
+	Workspace   string   `json:"workspace,omitempty" jsonschema:"workspace slug or ID"`
+	Key         string   `json:"idempotencyKey,omitempty" jsonschema:"repeat an instance command or application restart safely"`
 }
 
 func (link *bridge) deployment() {
@@ -73,9 +76,10 @@ func (link *bridge) deployment() {
 		replaces, nil, bounded(link, link.rollback))
 
 	register(link, "control",
-		"Start an approved deployment or cancel one, or start, stop, or restart an instance.",
+		"Start an approved deployment or cancel one, start, stop, or restart instances, or restart an application a few "+
+			"instances at a time so that it stays available.",
 		replaces, choices[controlInput](map[string][]string{
-			"kind":   {"deployment", "instance"},
+			"kind":   {"deployment", "instance", "application"},
 			"action": {"start", "stop", "restart", "cancel"},
 		}), bounded(link, link.control))
 }
@@ -323,12 +327,29 @@ func (link *bridge) control(ctx context.Context, input controlInput) (report, er
 
 	allowed := []string{"start", "stop", "restart"}
 
-	if input.Kind == "deployment" {
+	switch input.Kind {
+	case "deployment":
 		allowed = []string{"start", "cancel"}
+	case "application":
+		allowed = []string{"restart"}
 	}
 
 	if !slices.Contains(allowed, input.Action) {
 		return result, invalid("For this kind the action is one of " + strings.Join(allowed, ", ") + ".")
+	}
+
+	if len(input.Others) > 0 && input.Kind != "instance" {
+		return result, invalid("Only instances can be named together.")
+	}
+
+	key := input.Key
+
+	if key == "" {
+		key = uuid.NewString()
+	}
+
+	if input.Kind == "application" {
+		return link.restart(ctx, input, key)
 	}
 
 	space, found, err := link.target(ctx, input.Workspace, input.Kind, input.Reference)
@@ -338,13 +359,9 @@ func (link *bridge) control(ctx context.Context, input controlInput) (report, er
 	}
 
 	switch {
+	case len(input.Others) > 0:
+		return link.batch(ctx, input, space, found, key)
 	case input.Kind == "instance":
-		key := input.Key
-
-		if key == "" {
-			key = uuid.NewString()
-		}
-
 		params := &client.CommandInstanceParams{IdempotencyKey: &key}
 		body := client.InstanceCommand{Action: client.InstanceCommandAction(input.Action)}
 
@@ -360,6 +377,69 @@ func (link *bridge) control(ctx context.Context, input controlInput) (report, er
 
 	if err != nil {
 		result.Next = ""
+	}
+
+	return result, err
+}
+
+func (link *bridge) restart(ctx context.Context, input controlInput, key string) (report, error) {
+	result := report{Record: map[string]any{}, Notice: notice}
+
+	if input.Environment == "" {
+		return result, invalid("Name the environment to restart the application in.")
+	}
+
+	space, err := link.workspace(ctx, input.Workspace)
+
+	if err != nil {
+		return result, err
+	}
+
+	scope, stage, err := link.pair(ctx, space, input.Reference, input.Environment)
+
+	if err != nil {
+		return result, err
+	}
+
+	params := &client.RestartTargetParams{IdempotencyKey: &key}
+
+	result.Related = map[string]any{"idempotencyKey": key}
+	result.Record, err = record(link.api.RestartTarget(ctx, space, scope, stage, params))
+
+	if err == nil {
+		result.Next = "Call follow with this deployment ID."
+	}
+
+	return result, err
+}
+
+// batch commands several instances at once. The server answers for each one.
+func (link *bridge) batch(ctx context.Context, input controlInput, space, first uuid.UUID, key string) (report, error) {
+	result := report{Record: map[string]any{}, Notice: notice}
+	chosen := []uuid.UUID{first}
+
+	for _, reference := range input.Others {
+		found, err := identifier("instance", reference)
+
+		if err != nil {
+			return result, err
+		}
+
+		if !slices.Contains(chosen, found) {
+			chosen = append(chosen, found)
+		}
+	}
+
+	params := &client.CommandInstancesParams{IdempotencyKey: &key}
+	body := client.InstanceBatch{Action: client.InstanceBatchAction(input.Action), InstanceIds: chosen}
+
+	var err error
+
+	result.Related = map[string]any{"idempotencyKey": key}
+	result.Record, err = record(link.api.CommandInstances(ctx, space, params, body))
+
+	if err == nil {
+		result.Next = "Call follow with each operation ID. An item with an error was refused."
 	}
 
 	return result, err

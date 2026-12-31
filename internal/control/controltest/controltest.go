@@ -37,6 +37,9 @@ type Control struct {
 	// Logs holds what the server logged. A request is logged after its response is sent.
 	Logs *Journal
 
+	// Server is what answers at URL.
+	Server *server.Server
+
 	seeds *Seeds
 }
 
@@ -144,7 +147,7 @@ func serve(t testing.TB, pool *pgxpool.Pool, seeds *Seeds, options ...func(*sett
 		seeds.search(t, pool, logs)
 	})
 
-	return &Control{Pool: pool, URL: address, Logs: logs, seeds: seeds}
+	return &Control{Pool: pool, URL: address, Logs: logs, Server: control, seeds: seeds}
 }
 
 // Anonymous returns a caller without a credential.

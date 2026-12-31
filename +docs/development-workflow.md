@@ -38,7 +38,8 @@ pnpm -C web exec playwright install --only-shell chromium
 | `test` | Runs fast Go and dashboard tests without Docker |
 | `test:integration` | Runs all untagged Go tests, including those that need Docker |
 | `test:e2e` | Runs end-to-end tests, including the dashboard in a browser |
-| `test:all` | Runs every suite |
+| `test:panel` | Runs the panel providers against disposable Pterodactyl and Pelican installations |
+| `test:all` | Runs every suite except `test:panel` |
 | `test:coverage` | Writes `coverage/go.out` and prints a summary |
 | `lint` | Runs golangci-lint, ESLint, and the TypeScript compiler |
 | `generate` | Regenerates code from `api/openapi.yaml` |
@@ -89,6 +90,11 @@ working meanwhile, use the container images.
 - A test that needs Docker or takes more than a few seconds skips itself under `testing.Short()`.
 - An end-to-end test carries the `e2e` build tag and lives under `test/e2e/`. It runs the built server, agent, and
   client, and keeps its files under `.data/e2e/` while it runs.
+- A panel test carries the `panel` build tag. `test/panel/` starts pinned versions of a panel and its Wings, and runs
+  the agent's tagged tests in a container beside them. It needs an engine whose volumes are under
+  `/var/lib/docker/volumes`, and the free ranges `10.251.250.0/24` and `10.251.251.0/24`. `PANEL_RUN` selects tests by
+  name. Every provider also passes the shared suite in `internal/agent/contract_test.go`, for the panels against a fake
+  one, without Docker.
 - `web/tests/visual/` shows the dashboard with fixtures. `web/tests/live/` drives it against the real server, so only
   `test/e2e/` can start it. Its screenshots are written to `.data/screenshots/live/`.
 - A test creates its own containers, databases, ports, and directories, and removes them even when it fails. It never

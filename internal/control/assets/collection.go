@@ -26,7 +26,7 @@ const (
 	cleanSize = 20
 
 	// needed is true for a release, r, that runs, is on its way, or could be returned to. The last ten deployments of a
-	// target keep their releases whatever the rule says.
+	// target keep their releases whatever the rule says. A restart changes no release, so it does not count towards them.
 	needed = `(
 		EXISTS (SELECT 1 FROM targets t WHERE t.active_release_id = r.id)
 		OR EXISTS (SELECT 1 FROM instances i WHERE i.desired_release_id = r.id AND i.removed_at IS NULL)
@@ -36,7 +36,7 @@ const (
 		OR EXISTS (SELECT 1 FROM deployments d WHERE (d.release_id = r.id OR d.previous_release_id = r.id)
 			AND (d.finished_at IS NULL OR (SELECT count(*) FROM deployments n
 				WHERE n.application_id = d.application_id AND n.environment_id = d.environment_id
-					AND n.id > d.id) < 10)))`
+					AND n.kind = 'release' AND n.id > d.id) < 10)))`
 
 	// outdated is true for a release, r, that the rule gives up. The third and fourth parameters are its release limits.
 	outdated = `(

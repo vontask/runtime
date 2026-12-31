@@ -86,6 +86,27 @@ test("returns focus to the button that opened a dialog, and keeps it inside unti
     await expect(trigger).toBeFocused();
 });
 
+test("chooses instances from the keyboard, announces how many, and returns focus", async ({page}) => {
+    await visit(page, `${base}/instances?env=production`);
+
+    const [first, second] = [page.getByRole("checkbox").nth(0), page.getByRole("checkbox").nth(1)];
+
+    await tabTo(page, first);
+    await page.keyboard.press("Space");
+    await tabTo(page, second);
+    await page.keyboard.press("Space");
+
+    await expect(page.getByRole("status").filter({hasText: "2 instances chosen"})).toBeVisible();
+
+    const trigger = page.getByRole("button", {name: "Restart", exact: true});
+
+    await trigger.focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(trigger).toBeFocused();
+});
+
 test("returns focus to the menu button after a dialog opened from its menu", async ({page}) => {
     await visit(page, `${base}/agents/${uuid("syd-02")}`);
 

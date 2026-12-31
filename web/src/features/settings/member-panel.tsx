@@ -15,6 +15,7 @@ import {useToast} from "@/ui/toast";
 
 import {GrantDialog, type GrantSubject} from "./grant-dialog";
 import {GrantList} from "./grant-list";
+import {MappingSection} from "./mapping-section";
 
 type Member = Schema<"Member">;
 
@@ -42,64 +43,75 @@ export function MemberPanel(): ReactElement {
     }
 
     return (
-        <Section
-            title="Members"
-            note="A grant gives a role on one scope and everything below it, in every environment or in one."
-            actions={can("access.manage") && (
-                <Button tone="primary" icon="add" onClick={() => setMemberOpen(true)}>Add member</Button>
-            )}
-        >
-            <ul className="border-t border-edge">
-                {members.data.map(member => (
-                    <li
-                        key={member.userId}
-                        className="grid gap-x-8 gap-y-2 border-b border-rule py-3.5 lg:grid-cols-[16rem_minmax(0,1fr)_auto]"
-                    >
-                        <div className="min-w-0">
-                            <p className="font-semibold">
-                                {member.name}
-                                {member.userId === principal.id && <span className="font-normal text-ink-mute"> (you)</span>}
-                            </p>
-                            <p className="truncate text-note text-ink-mute">{member.email}</p>
-                        </div>
-                        <GrantList
-                            grants={grants.data.filter(({subject}) => subject.kind === "user"
-                                && subject.id === member.userId)}
-                        />
-                        <div className="flex items-start gap-1 lg:min-w-36">
-                            <Button
-                                small
-                                onClick={() => setGrantSubject({kind: "user", id: member.userId, name: member.name})}
-                            >
-                                Grant access
-                            </Button>
-                            {can("access.manage") && member.userId !== principal.id && (
+        <>
+            <Section
+                title="Members"
+                note="A grant gives a role on one scope and everything below it, in every environment or in one."
+                actions={can("access.manage") && (
+                    <Button tone="primary" icon="add" onClick={() => setMemberOpen(true)}>Add member</Button>
+                )}
+            >
+                <ul className="border-t border-edge">
+                    {members.data.map(member => (
+                        <li
+                            key={member.userId}
+                            className="grid gap-x-8 gap-y-2 border-b border-rule py-3.5 lg:grid-cols-[16rem_minmax(0,1fr)_auto]"
+                        >
+                            <div className="min-w-0">
+                                <p className="font-semibold">
+                                    {member.name}
+                                    {member.userId === principal.id && <span className="font-normal text-ink-mute"> (you)</span>}
+                                </p>
+                                <p className="truncate text-note text-ink-mute">{member.email}</p>
+                            </div>
+                            <GrantList
+                                grants={grants.data.filter(({subject}) => subject.kind === "user"
+                                    && subject.id === member.userId)}
+                            />
+                            <div className="flex items-start gap-1 lg:min-w-36">
                                 <Button
                                     small
-                                    tone="quiet"
-                                    icon="remove"
-                                    aria-label={`Remove ${member.name}`}
-                                    onClick={() => setRemovedMember(member)}
-                                />
-                            )}
-                        </div>
-                    </li>
-                ))}
-            </ul>
-            {adding && (
-                <MemberDialog
-                    onClose={() => setMemberOpen(false)}
-                    onAdded={member => {
-                        setMemberOpen(false);
+                                    onClick={() => setGrantSubject({
+                                        kind: "user",
+                                        id: member.userId,
+                                        name: member.name,
+                                    })}
+                                >
+                                    Grant access
+                                </Button>
+                                {can("access.manage") && member.userId !== principal.id && (
+                                    <Button
+                                        small
+                                        tone="quiet"
+                                        icon="remove"
+                                        aria-label={`Remove ${member.name}`}
+                                        onClick={() => setRemovedMember(member)}
+                                    />
+                                )}
+                            </div>
+                        </li>
+                    ))}
+                </ul>
+                {adding && (
+                    <MemberDialog
+                        onClose={() => setMemberOpen(false)}
+                        onAdded={member => {
+                            setMemberOpen(false);
 
-                        // A new member sees nothing without a grant, so granting is the natural next step.
-                        setGrantSubject({kind: "user", id: member.userId, name: member.name});
-                    }}
-                />
-            )}
-            {granting !== undefined && <GrantDialog subject={granting} onClose={() => setGrantSubject(undefined)} />}
-            {removing !== undefined && <RemovalDialog member={removing} onClose={() => setRemovedMember(undefined)} />}
-        </Section>
+                            // A new member sees nothing without a grant, so granting is the natural next step.
+                            setGrantSubject({kind: "user", id: member.userId, name: member.name});
+                        }}
+                    />
+                )}
+                {granting !== undefined && (
+                    <GrantDialog subject={granting} onClose={() => setGrantSubject(undefined)} />
+                )}
+                {removing !== undefined && (
+                    <RemovalDialog member={removing} onClose={() => setRemovedMember(undefined)} />
+                )}
+            </Section>
+            <MappingSection />
+        </>
     );
 }
 

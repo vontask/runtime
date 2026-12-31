@@ -22,6 +22,7 @@ what an agent may do from what it already holds, and how both sides agree again 
 | Starting active releases again after the machine restarts, for instances that should be running | Yes |
 | Finishing a promotion that has begun, or restoring the last known good release after it fails | Yes |
 | Recovering an interrupted promotion from its journal | Yes |
+| Returning traffic that an interrupted operation took away, as `deployment-rollouts.md` describes | Yes |
 | Erasing files whose configured retention has ended | Yes |
 | Restoring already published content over drift, when retained policy requires it | Yes |
 | Beginning a promotion, start, stop, restart, or removal after its lease expired | No |
@@ -63,6 +64,7 @@ An operation reissued with a higher attempt continues from recorded effects inst
 - `remove` records its retention directory before moving anything, so a repeat finishes the same move and never touches
   files created by a later instance.
 - `deploy` resumes from the promotion journal, and does not back up or delete the same path twice.
+- A hook that is not marked `repeatable` never runs again in the same operation.
 - A late attempt never acts after a newer operation has completed on the instance.
 
 If the record itself is damaged, an effect whose outcome cannot be established is not repeated. `agent-protocol.md`

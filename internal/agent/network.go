@@ -270,8 +270,14 @@ func (docker *Docker) Reclaim(ctx context.Context, owner, instance string) error
 	return docker.discard(ctx, networks)
 }
 
-// disconnect removes every network of the instance. Its containers must be gone.
+// disconnect removes every network of the instance once no container has its identity.
 func (docker *Docker) disconnect(ctx context.Context, instance string) error {
+	items, err := docker.find(ctx, client.Filters{}.Add("label", labelInstance+"="+instance))
+
+	if err != nil || len(items) > 0 {
+		return err
+	}
+
 	networks, err := docker.networks(ctx, labelInstance+"="+instance)
 
 	if err != nil {

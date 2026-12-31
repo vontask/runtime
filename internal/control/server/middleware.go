@@ -13,6 +13,7 @@ import (
 
 	"github.com/vontask/runtime/internal/control/assets"
 	"github.com/vontask/runtime/internal/control/httpapi"
+	"github.com/vontask/runtime/internal/control/metrics"
 )
 
 const (
@@ -61,7 +62,7 @@ func chooseLimit(r *http.Request) int64 {
 
 // observe assigns the request ID, limits the request, contains panics, and logs the outcome. It never logs paths with
 // query strings, headers, or bodies.
-func observe(logger *slog.Logger, next http.Handler) http.Handler {
+func observe(logger *slog.Logger, requests *metrics.Requests, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		started := time.Now()
 		id := uuid.NewString()
@@ -102,6 +103,9 @@ func observe(logger *slog.Logger, next http.Handler) http.Handler {
 			if recorded.status >= http.StatusInternalServerError {
 				level = slog.LevelWarn
 			}
+
+			// The router has set the pattern. The path itself could hold anything.
+			requests.Record(r.Method, r.Pattern, recorded.status, time.Since(started))
 
 			logger.Log(
 				r.Context(), level, "Request completed.",

@@ -28,6 +28,11 @@ type lease struct {
 	cancel context.CancelCauseFunc
 	clock  Clock
 
+	// brake ends when the operation is cancelled after commit. Only a drain hook heeds it, because the application has
+	// not been stopped yet.
+	brake context.Context
+	halt  context.CancelCauseFunc
+
 	mutex     sync.Mutex
 	sent      moment
 	committed bool
@@ -35,10 +40,11 @@ type lease struct {
 }
 
 // newLease counts from when the claim was sent, because the control plane may have issued the lease at any time since.
-func newLease(ctx context.Context, clock Clock, sent moment) *lease {
+func newLease(ctx, work context.Context, clock Clock, sent moment) *lease {
 	scope, cancel := context.WithCancelCause(ctx)
+	brake, halt := context.WithCancelCause(work)
 
-	return &lease{ctx: scope, cancel: cancel, clock: clock, sent: sent}
+	return &lease{ctx: scope, cancel: cancel, clock: clock, brake: brake, halt: halt, sent: sent}
 }
 
 // commit marks the point after which the operation runs to completion. Stopping halfway would leave the application
@@ -95,6 +101,8 @@ func (hold *lease) revoke(cause error) {
 
 	if !hold.committed {
 		hold.cancel(cause)
+	} else if errors.Is(cause, errCancelled) {
+		hold.halt(cause)
 	}
 }
 
@@ -171,31 +179,31 @@ type recorder struct {
 	sent   int
 }
 
-func newRecorder(clock Clock, secrets map[string]string) *recorder {
-	var pairs []string
-
-	for _, value := range secrets {
-		if value != "" {
-			pairs = append(pairs, value, "[redacted]")
-		}
-	}
-
-	return &recorder{clock: clock, secrets: strings.NewReplacer(pairs...)}
+func newRecorder(clock Clock, masks []string) *recorder {
+	return &recorder{clock: clock, secrets: redactor(masks)}
 }
 
 // record is given names, paths, and counts. The redaction only guards against text that a provider or the operating
 // system wrote.
 func (journey *recorder) record(stage, message string) {
+	journey.add(protocol.Event{Stage: stage, Message: message})
+}
+
+// report records what one run of a hook did.
+func (journey *recorder) report(passage protocol.Passage, message string) {
+	journey.add(protocol.Event{Stage: "hook", Message: message, Hook: &passage})
+}
+
+func (journey *recorder) add(event protocol.Event) {
 	journey.mutex.Lock()
 
 	defer journey.mutex.Unlock()
 
-	journey.events = append(journey.events, protocol.Event{
-		Sequence: len(journey.events) + 1,
-		Stage:    stage,
-		Message:  journey.secrets.Replace(message),
-		At:       journey.clock.Now().UTC(),
-	})
+	event.Sequence = len(journey.events) + 1
+	event.Message = journey.secrets.Replace(event.Message)
+	event.At = journey.clock.Now().UTC()
+
+	journey.events = append(journey.events, event)
 }
 
 func (journey *recorder) pending() []protocol.Event {

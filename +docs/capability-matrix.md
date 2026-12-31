@@ -66,8 +66,8 @@ commits and replace the source table in the same change.
 | Send console commands | `W:router/router_server.go` | **Planned** | [17C](../ROADMAP.md#phase-c-operational-management) |
 | Console output throttling | `W:server/console.go` | **Planned** | Part of the console in [17C](../ROADMAP.md#phase-c-operational-management) |
 | Log excerpt through the API | `P2:routes/api-client.php` | **Planned** | Pterodactyl 2.x only. Searchable history in [17C](../ROADMAP.md#phase-c-operational-management) |
-| Live processor, memory, network, and disk use | `W:environment/docker/stats.go`, `W:server/resources.go` | **Planned** | [12](../ROADMAP.md#12-telemetry-and-external-automation) and [17C](../ROADMAP.md#phase-c-operational-management) |
-| Bulk power actions | `P2:app/Console/Commands/Server/BulkPowerActionCommand.php` | **Required** | A deployment covers many instances, but a lifecycle command takes one |
+| Live processor, memory, network, and disk use | `W:environment/docker/stats.go`, `W:server/resources.go` | **Partial** | Measured every 30 seconds, files every five minutes: `internal/agent/usage_test.go`. A live stream is in [17C](../ROADMAP.md#phase-c-operational-management) |
+| Bulk power actions | `P2:app/Console/Commands/Server/BulkPowerActionCommand.php` | **Implemented** | Reports a result for each instance. A whole application restarts within its limits. `internal/control/fleet/restart_test.go`, `test/e2e/rollout_test.go` |
 | Suspend a server | `P2:routes/api-application.php` | **Required** | Stopping is not a hold, because any operator can start the instance again |
 | Prompts for known failures, such as an unaccepted EULA | `LP:app/Extensions/Features` | **Excluded** | Specific to single games. Template variables and readiness messages express the same need |
 
@@ -116,7 +116,7 @@ commits and replace the source table in the same change.
 | Choose a machine automatically | `P2:app/Actions/Servers/CreateServer.php` | **Implemented** | Same test |
 | Allocate more memory or disk than exists | `P2:app/Models/Node.php` | **Planned** | [17B](../ROADMAP.md#phase-b-native-execution-parity) separates limits from reservations |
 | Maintenance mode | `P2:app/Models/Node.php` | **Partial** | A cordon stops new placement, tested as above. Draining is in [17B](../ROADMAP.md#phase-b-native-execution-parity) |
-| Machine use and versions | `W:router/router_system.go` | **Planned** | [12](../ROADMAP.md#12-telemetry-and-external-automation) |
+| Machine use and versions | `W:router/router_system.go` | **Implemented** | `internal/control/fleet/usage_test.go::TestUsageIsStoredWithSourceTimeAndFreshness`. Agents report their version |
 | Diagnostics report | `W:cmd/diagnostics.go` | **Excluded** | Collecting daemon logs remotely can expose secrets. The agent reports structured faults instead |
 | Remove unused images | `LW:router/router_system.go` | **Planned** | Pelican only. Image cleanup in [17B](../ROADMAP.md#phase-b-native-execution-parity) |
 | Address and port allocations | `P2:app/Models/Allocation.php`, `W:environment/allocations.go` | **Partial** | Fixed or engine-chosen ports: `internal/agent/docker_test.go::TestDockerDeploysAndRollsBack`. Allocation and addresses are in [17B](../ROADMAP.md#phase-b-native-execution-parity) |
@@ -174,7 +174,7 @@ commits and replace the source table in the same change.
 | Request limits | `P2:config/http.php`, `P2:app/Enum/ResourceLimit.php` | **Implemented** | Authentication and expensive requests. `internal/control/server/role_test.go` |
 | Safe repetition of requests | None. `external_id` is only unique | **Implemented** | Neither panel offers it. `internal/control/fleet/queue_test.go::TestIdempotencyKeyRepeatsTheAnswer` |
 | External identifiers for billing systems | `P2:routes/api-application.php` | **Excluded** | Selling hosting is not a goal. Integrations keep Runtime's stable IDs |
-| Webhooks | `LP:app/Jobs/ProcessWebhook.php` | **Planned** | Pelican only, and a signature depends on the webhook type. Signed delivery is in [12](../ROADMAP.md#12-telemetry-and-external-automation) |
+| Webhooks | `LP:app/Jobs/ProcessWebhook.php` | **Implemented** | Always signed and retried. Pelican only, where a signature depends on the webhook type. `internal/control/webhooks/webhooks_test.go` |
 | Live events | `W:events/events.go` | **Implemented** | Resumable events for a workspace. `internal/control/server/history_test.go` |
 | Plugins inside the panel | `P2:app/Services/Extensions`, `LP:app/Models/Plugin.php` | **Excluded** | Foreign code inside the control plane could bypass permissions, policies, and auditing. The API, events, webhooks, and MCP server are the extension points |
 | Themes | `P2:routes/api-admin.php` | **Excluded** | Presentation for hosting resellers, with a maintenance cost on every interface change |
@@ -189,7 +189,6 @@ Each of these needs a roadmap entry before the phase that owns it is designed.
 
 | Addition | Milestone | What it must provide |
 | --- | --- | --- |
-| Bulk lifecycle commands | 11 | Start, stop, or restart a selection, with a limit on how many are unavailable |
 | Notices to people | 12 | Chosen events by email, separate from webhooks, and without secret values |
 | Crash policy | 17B | Attempts within a period, whether a clean exit counts, and a record with the exit code and memory exhaustion |
 | Shared host directories | 17B | An allow list held by the agent, read-only by default, and checked after links are resolved |

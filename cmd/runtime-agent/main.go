@@ -26,9 +26,15 @@ const usage = `Usage: runtime-agent <command> [flags]
 
 Commands:
   run      Connect to the control plane and carry out operations
+  orphans  List containers and panel servers that another agent left on this machine
+  adopt    Take over one of them for an instance of this agent
   version  Print the build version
 
-Run "runtime-agent run -help" for its flags.
+Run "runtime-agent <command> -help" for a command's flags.
+
+The pterodactyl and pelican providers read their settings only from the environment. With the prefix
+RUNTIME_PTERODACTYL_ or RUNTIME_PELICAN_, these are URL, APPLICATION_KEY or APPLICATION_KEY_FILE,
+CLIENT_KEY or CLIENT_KEY_FILE, NODE, USER, EGG, VOLUMES, CREATE, and INSTALL_LIMIT.
 `
 
 func main() {
@@ -43,8 +49,16 @@ func execute(arguments []string) int {
 	}
 
 	switch arguments[0] {
-	case "run":
-		if err := run(arguments[1:]); err != nil {
+	case "run", "orphans", "adopt":
+		var err error
+
+		if arguments[0] == "run" {
+			err = run(arguments[1:])
+		} else {
+			err = adopt(arguments[1:], arguments[0] == "adopt")
+		}
+
+		if err != nil {
 			if errors.Is(err, flag.ErrHelp) {
 				return 0
 			}
@@ -72,7 +86,7 @@ func execute(arguments []string) int {
 
 func run(arguments []string) error {
 	logger := slog.New(slog.NewTextHandler(os.Stderr, nil))
-	settings, selected, networks, err := parse(arguments, os.Getenv)
+	settings, chosen, err := parse(arguments, os.Getenv)
 
 	if err != nil {
 		return err
@@ -80,23 +94,16 @@ func run(arguments []string) error {
 
 	settings.Logger = logger
 
-	for _, name := range selected {
-		switch name {
-		case "docker":
-			docker, err := agent.NewDocker(networks)
+	for _, name := range chosen.providers {
+		provider, release, err := connect(name, settings.Directory, chosen.probe, chosen.networks, os.Getenv)
 
-			if err != nil {
-				return err
-			}
-
-			defer docker.Close()
-
-			settings.Providers = append(settings.Providers, docker)
-		case "files":
-			settings.Providers = append(settings.Providers, agent.Files{})
-		default:
-			return fmt.Errorf("unknown provider %q", name)
+		if err != nil {
+			return err
 		}
+
+		defer func() { _ = release() }()
+
+		settings.Providers = append(settings.Providers, provider)
 	}
 
 	if strings.HasPrefix(settings.Address, "http://") {
@@ -119,9 +126,16 @@ func run(arguments []string) error {
 	return process.Run(ctx)
 }
 
+// choice is what parse returns for the providers.
+type choice struct {
+	providers []string
+	networks  []netip.Prefix
+	probe     string
+}
+
 // parse reads each flag's default from its environment variable. The enrolment token has no flag because other users
 // can read a process's arguments.
-func parse(arguments []string, lookup func(string) string) (agent.Settings, []string, []netip.Prefix, error) {
+func parse(arguments []string, lookup func(string) string) (agent.Settings, choice, error) {
 	settings := agent.Settings{
 		Token:      lookup("RUNTIME_ENROLMENT_TOKEN"),
 		Build:      build.Version(),
@@ -155,6 +169,8 @@ func parse(arguments []string, lookup func(string) string) (agent.Settings, []st
 	}
 
 	var labels, providers, grace, retention, exposure, ports, networks string
+	var commands, destinations string
+	var chosen choice
 	var concurrency int64
 
 	hostname, _ := os.Hostname()
@@ -165,12 +181,19 @@ func parse(arguments []string, lookup func(string) string) (agent.Settings, []st
 	text(&labels, "labels", "RUNTIME_AGENT_LABELS", "", "Placement labels, such as region=au,disk=ssd")
 	text(&settings.Location, "address", "RUNTIME_MACHINE_ADDRESS", "", "Address of this machine, or empty to detect")
 	text(&ports, "ports", "RUNTIME_PORT_RANGE", "20000-29999", "Host ports for workload ports that name none")
-	text(&networks, "networks", "RUNTIME_NETWORK_RANGES", "10.213.0.0/16,172.30.0.0/16",
+	text(&networks, "networks", "RUNTIME_NETWORK_RANGES", networkRanges,
 		"Private ranges to divide into one Docker network for each instance")
 	text(&providers, "providers", "RUNTIME_PROVIDERS", "docker,files", "Providers to enable")
+	text(&chosen.probe, "probe-address", "RUNTIME_PROBE_ADDRESS", "", probeUsage)
 	text(&retention, "retention", "RUNTIME_RETENTION", "720h", "Time to keep a removed instance's files, or never")
 	text(&exposure, "secret-retention", "RUNTIME_SECRET_RETENTION", "168h",
 		"Time to keep rendered files of superseded releases, or never")
+	text(&commands, "hook-commands", "RUNTIME_HOOK_COMMANDS", "",
+		"Programs that release hooks may run, such as drain=/usr/local/bin/drain")
+	text(&destinations, "hook-destinations", "RUNTIME_HOOK_DESTINATIONS", "",
+		"Loopback, link-local, or metadata addresses that HTTP hooks may reach, such as 127.0.0.1:8404")
+	text(&settings.Metrics, "metrics", "RUNTIME_AGENT_METRICS_LISTEN", "",
+		"Address that serves Prometheus metrics without authentication, such as 127.0.0.1:9465, or empty for none")
 	text(&grace, "grace", "RUNTIME_SHUTDOWN_GRACE", "1m", "Time allowed for running operations at shutdown")
 
 	number(&concurrency, "concurrency", "RUNTIME_CONCURRENCY", 4, "Operations to run at once")
@@ -181,7 +204,7 @@ func parse(arguments []string, lookup func(string) string) (agent.Settings, []st
 	number(&settings.Evidence, "evidence", "RUNTIME_EVIDENCE_BYTES", 16<<20, "Space reserved for the audit journal")
 
 	if err := flags.Parse(arguments); err != nil {
-		return agent.Settings{}, nil, nil, err
+		return agent.Settings{}, choice{}, err
 	}
 
 	if flags.NArg() > 0 {
@@ -217,9 +240,15 @@ func parse(arguments []string, lookup func(string) string) (agent.Settings, []st
 		failures = append(failures, err)
 	}
 
-	ranges, err := splitRanges(networks)
+	if settings.Commands, err = agent.ParseCommands(commands); err != nil {
+		failures = append(failures, err)
+	}
 
-	if err != nil {
+	if settings.Destinations, err = agent.ParseDestinations(destinations); err != nil {
+		failures = append(failures, err)
+	}
+
+	if chosen.networks, err = splitRanges(networks); err != nil {
 		failures = append(failures, err)
 	}
 
@@ -231,15 +260,13 @@ func parse(arguments []string, lookup func(string) string) (agent.Settings, []st
 		failures = append(failures, err)
 	}
 
-	var selected []string
-
 	for name := range strings.SplitSeq(providers, ",") {
 		if name = strings.TrimSpace(name); name != "" {
-			selected = append(selected, name)
+			chosen.providers = append(chosen.providers, name)
 		}
 	}
 
-	return settings, selected, ranges, errors.Join(failures...)
+	return settings, chosen, errors.Join(failures...)
 }
 
 func splitRanges(text string) ([]netip.Prefix, error) {

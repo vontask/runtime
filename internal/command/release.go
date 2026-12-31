@@ -34,11 +34,11 @@ var targets = view[client.Target]{
 }
 
 var deployments = view[client.Deployment]{
-	titles: []string{"ID", "STATE", "SUCCEEDED", "FAILED", "TOTAL", "RELEASE ID", "CREATED"},
+	titles: []string{"ID", "KIND", "STATE", "SUCCEEDED", "FAILED", "TOTAL", "RELEASE ID", "CREATED"},
 	row: func(item client.Deployment) []string {
 		return []string{
-			item.ID.String(), string(item.State), number(item.Progress.Succeeded), number(item.Progress.Failed),
-			number(item.Progress.Total), item.ReleaseID.String(), moment(item.CreatedAt),
+			item.ID.String(), string(item.Kind), string(item.State), number(item.Progress.Succeeded),
+			number(item.Progress.Failed), number(item.Progress.Total), item.ReleaseID.String(), moment(item.CreatedAt),
 		}
 	},
 	name: func(item client.Deployment) string { return item.ID.String() },

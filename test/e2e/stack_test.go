@@ -81,6 +81,9 @@ type stack struct {
 	database  *postgres.PostgresContainer
 	agent     *exec.Cmd
 
+	// extra adds settings to the agent's environment.
+	extra []string
+
 	// client names the settings file of whoever is using the command-line client, and so their session.
 	client string
 
@@ -337,13 +340,13 @@ func clean() []string {
 func (stack *stack) connect(enrolment string) {
 	stack.t.Helper()
 
-	stack.agent = stack.spawn("agent", "runtime-agent", []string{"run"}, []string{
+	stack.agent = stack.spawn("agent", "runtime-agent", []string{"run"}, append([]string{
 		"RUNTIME_SERVER_URL=" + stack.address,
 		"RUNTIME_ENROLMENT_TOKEN=" + enrolment,
 		"RUNTIME_DATA_DIRECTORY=" + filepath.Join(stack.directory, "agent"),
 		"RUNTIME_AGENT_LABELS=region=au",
 		"RUNTIME_PROVIDERS=docker,files",
-	})
+	}, stack.extra...))
 }
 
 // run executes the command-line client and records what it printed.

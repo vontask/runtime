@@ -234,6 +234,8 @@ func sample(reference *openapi3.SchemaRef) any {
 		return 1
 	case schema.Type.Is("boolean"):
 		return false
+	case schema.Pattern != "" && schema.Example != nil:
+		return schema.Example
 	case schema.Format == "byte":
 		return "c2FtcGxl"
 	case schema.Pattern == "^[0-9a-f]{64}$":

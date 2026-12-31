@@ -78,7 +78,17 @@ type Settings struct {
 	// Location is the address where other machines reach this one. The agent detects it when it is empty.
 	Location string
 
+	// Metrics is the TCP address that serves Prometheus metrics to anybody who can reach it, or empty to serve none.
+	Metrics string
+
 	Providers []Provider
+
+	// Commands holds the absolute path of every program that a hook may run, by the name hooks use. None may run by
+	// default, because the control plane must not gain a way to run programs on the machine.
+	Commands map[string]string
+
+	// Destinations lists guarded addresses that HTTP hooks may reach, such as a load balancer on this machine.
+	Destinations []Destination
 
 	Substitute deploy.Substitute
 
@@ -108,6 +118,8 @@ type Agent struct {
 	journal   *Journal
 	barrier   *barrier
 	ports     *registry
+	meter     *meter
+	tally     *tally
 
 	// testifying allows one evidence request at a time.
 	testifying sync.Mutex
@@ -150,6 +162,10 @@ func New(settings Settings) (*Agent, error) {
 		return nil, err
 	}
 
+	if err := checkCommands(settings.Commands); err != nil {
+		return nil, err
+	}
+
 	if settings.Clock == nil {
 		settings.Clock = realtime{origin: time.Now()}
 	}
@@ -174,6 +190,8 @@ func New(settings Settings) (*Agent, error) {
 		sequence:  &Sequence{path: filepath.Join(directory, "sequence.json")},
 		barrier:   newBarrier(),
 		ports:     &registry{limits: settings.Ports, taken: occupied, held: make(map[string]map[string]int)},
+		meter:     &meter{},
+		tally:     &tally{operations: make(map[[2]string]int), available: make(map[string]bool)},
 		severed:   make(chan struct{}, 1),
 		changed:   make(chan struct{}, 1),
 		finished:  make(chan struct{}, 1),
@@ -219,6 +237,14 @@ func (agent *Agent) Run(ctx context.Context) error {
 
 	defer lock.Close()
 
+	conceal, err := agent.expose()
+
+	if err != nil {
+		return err
+	}
+
+	defer conceal()
+
 	directory := filepath.Join(agent.settings.Directory, "objects")
 
 	agent.objects, err = deploy.NewCache(directory, agent.settings.Cache, agent.fetch)
@@ -252,6 +278,8 @@ func (agent *Agent) Run(ctx context.Context) error {
 		agent.id = stored.Identity.AgentID
 	}
 
+	agent.attach()
+
 	// Local recovery needs nothing from the control plane, so it also happens when enrolment is not possible yet.
 	if err := agent.discover(ctx); err != nil {
 		return err
@@ -277,6 +305,8 @@ func (agent *Agent) Run(ctx context.Context) error {
 	background.Go(func() { agent.report(work) })
 	background.Go(func() { agent.deliver(work) })
 	background.Go(func() { agent.maintain(work) })
+	background.Go(func() { agent.gauge(work) })
+	background.Go(func() { agent.weigh(work) })
 
 	var operations sync.WaitGroup
 
@@ -434,6 +464,14 @@ func (agent *Agent) adopt(stored credentials) {
 	agent.client.credential = stored.Credential
 	agent.id = stored.Identity.AgentID
 	agent.name = stored.Identity.Name
+
+	agent.attach()
+}
+
+func (agent *Agent) attach() {
+	for _, provider := range agent.providers {
+		provider.Attach(agent.id)
+	}
 }
 
 // claim takes a slot before asking for work, so the agent never holds an operation it cannot start.

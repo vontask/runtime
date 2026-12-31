@@ -1486,6 +1486,25 @@ paths:
         '200': {description: Target, content: {application/json: {schema: {$ref: '#/components/schemas/Target'}}}}
         default: {$ref: '#/components/responses/Error'}
 
+  /workspaces/{workspaceId}/applications/{scopeId}/targets/{environmentId}/restarts:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/ScopeId'
+      - $ref: '#/components/parameters/EnvironmentPath'
+    post:
+      operationId: restartTarget
+      x-audit: deployment.created
+      tags: [fleet]
+      summary: Restart an application's running instances a few at a time.
+      description: >-
+        Creates a deployment of kind `restart` that keeps within `maxUnavailable` and changes no release, so it needs no
+        approval. Requires `instance.control`. Fails with `deployment_active` while another deployment is unfinished.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '201': {description: Deployment, content: {application/json: {schema: {$ref: '#/components/schemas/Deployment'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
   /workspaces/{workspaceId}/deployments:
     parameters:
       - $ref: '#/components/parameters/WorkspaceId'
@@ -1901,6 +1920,26 @@ paths:
         '200': {description: Instances, content: {application/json: {schema: {$ref: '#/components/schemas/InstancePage'}}}}
         default: {$ref: '#/components/responses/Error'}
 
+  /workspaces/{workspaceId}/instances/commands:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    post:
+      operationId: commandInstances
+      x-audit: instance.commanded
+      tags: [fleet]
+      summary: Start, stop, or restart several instances at once.
+      description: >-
+        Commands each instance on its own, so some can be refused while others are queued. `maxUnavailable` does not
+        apply. Restart the target instead to keep it available.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/InstanceBatch'}}}
+      responses:
+        '200': {description: One result for each instance, content: {application/json: {schema: {$ref: '#/components/schemas/InstanceBatchResult'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
   /workspaces/{workspaceId}/instances/{instanceId}:
     parameters:
       - $ref: '#/components/parameters/WorkspaceId'
@@ -2049,6 +2088,30 @@ paths:
         '200': {description: Operation, content: {application/json: {schema: {$ref: '#/components/schemas/Operation'}}}}
         default: {$ref: '#/components/responses/Error'}
 
+  /workspaces/{workspaceId}/instances/{instanceId}/usage:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - {name: instanceId, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      operationId: getInstanceUsage
+      tags: [fleet]
+      summary: Report what an instance uses now and used in the last day.
+      responses:
+        '200': {description: Usage, content: {application/json: {schema: {$ref: '#/components/schemas/UsageHistory'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/agents/{agentId}/usage:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - {name: agentId, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      operationId: getAgentUsage
+      tags: [fleet]
+      summary: Report what an agent's machine uses now and used in the last day.
+      responses:
+        '200': {description: Usage, content: {application/json: {schema: {$ref: '#/components/schemas/UsageHistory'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
   /workspaces/{workspaceId}/capacity:
     parameters:
       - $ref: '#/components/parameters/WorkspaceId'
@@ -2056,6 +2119,9 @@ paths:
       operationId: getCapacity
       tags: [fleet]
       summary: Report agent capacity and instances that could not be placed.
+      description: >-
+        Everything that a system outside Runtime needs to add or remove machines. A deployment that waits for approval is
+        not demand yet.
       responses:
         '200': {description: Capacity, content: {application/json: {schema: {$ref: '#/components/schemas/Capacity'}}}}
         default: {$ref: '#/components/responses/Error'}
@@ -2261,6 +2327,127 @@ paths:
       description: Requires `policy.manage` for the whole workspace.
       responses:
         '204': {description: Deleted}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/webhooks:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: listWebhooks
+      x-audit: audit.read
+      tags: [history]
+      summary: List the endpoints that are told about events, and whether they accept them.
+      description: Requires `audit.read` for the whole workspace.
+      responses:
+        '200': {description: Webhooks, content: {application/json: {schema: {$ref: '#/components/schemas/WebhookList'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: createWebhook
+      x-audit: webhook.created
+      tags: [history]
+      summary: Send events to an HTTPS endpoint.
+      description: >-
+        Runtime sends each event as one `POST` with a `WebhookMessage`, signed as the Standard Webhooks specification
+        describes. It repeats a message until the endpoint answers with a 2xx status, so the endpoint must ignore an `id`
+        that it already has. Messages can arrive out of order. An answer never approves or changes anything. The signing
+        secret is returned only now. Requires `policy.manage` for the whole workspace.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/WebhookCreate'}}}
+      responses:
+        '201': {description: Webhook, content: {application/json: {schema: {$ref: '#/components/schemas/WebhookSecret'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/webhooks/{webhookId}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/WebhookPath'
+    get:
+      operationId: getWebhook
+      x-audit: audit.read
+      tags: [history]
+      summary: Read a webhook and the state of its delivery.
+      description: Requires `audit.read` for the whole workspace.
+      responses:
+        '200': {description: Webhook, content: {application/json: {schema: {$ref: '#/components/schemas/Webhook'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    patch:
+      operationId: updateWebhook
+      x-audit: webhook.updated
+      tags: [history]
+      summary: Rename, enable, or disable a webhook, or choose its events.
+      description: >-
+        The address cannot change. Create another webhook instead. Events that happen while a webhook is disabled are not
+        sent later, but messages that were already waiting are. Requires `policy.manage` for the whole workspace.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/WebhookUpdate'}}}
+      responses:
+        '200': {description: Webhook, content: {application/json: {schema: {$ref: '#/components/schemas/Webhook'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    delete:
+      operationId: deleteWebhook
+      x-audit: webhook.deleted
+      tags: [history]
+      summary: Stop sending events to an endpoint and forget it.
+      description: Its delivery history is deleted too. Requires `policy.manage` for the whole workspace.
+      responses:
+        '204': {description: Deleted}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/webhooks/{webhookId}/secret:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/WebhookPath'
+    post:
+      operationId: rotateWebhookSecret
+      x-audit: webhook.secret_rotated
+      tags: [history]
+      summary: Replace the signing secret.
+      description: >-
+        During the overlap every message carries a signature of each secret, so the endpoint can change over without
+        refusing any. The new secret is returned only now. A second rotation fails with `rotation_pending` until the
+        overlap ends, unless it asks for none. Requires `policy.manage` for the whole workspace.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/WebhookRotation'}}}
+      responses:
+        '200': {description: Webhook, content: {application/json: {schema: {$ref: '#/components/schemas/WebhookSecret'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/webhooks/{webhookId}/deliveries:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/WebhookPath'
+    get:
+      operationId: listWebhookDeliveries
+      x-audit: audit.read
+      tags: [history]
+      summary: List the messages of a webhook, newest first.
+      description: The history covers seven days. Requires `audit.read` for the whole workspace.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - {name: state, in: query, schema: {$ref: '#/components/schemas/WebhookDeliveryState'}}
+      responses:
+        '200': {description: Deliveries, content: {application/json: {schema: {$ref: '#/components/schemas/WebhookDeliveryPage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/webhooks/{webhookId}/deliveries/{deliveryId}/retry:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/WebhookPath'
+      - $ref: '#/components/parameters/WebhookDeliveryPath'
+    post:
+      operationId: retryWebhookDelivery
+      x-audit: webhook.delivery_retried
+      tags: [history]
+      summary: Send a message again.
+      description: >-
+        The message keeps its `id`, whether it was delivered before or not. Requires `policy.manage` for the whole
+        workspace.
+      responses:
+        '204': {description: Scheduled}
         default: {$ref: '#/components/responses/Error'}
 
   /audit/restart:
@@ -2530,6 +2717,8 @@ components:
     ProposalPath: {name: proposalId, in: path, required: true, schema: {type: string, format: uuid}}
     AssetPath: {name: assetId, in: path, required: true, schema: {type: string, format: uuid}}
     UploadPath: {name: uploadId, in: path, required: true, schema: {type: string, format: uuid}}
+    WebhookPath: {name: webhookId, in: path, required: true, schema: {type: string, format: uuid}}
+    WebhookDeliveryPath: {name: deliveryId, in: path, required: true, schema: {type: string, format: uuid}}
     DestinationId: {name: destinationId, in: path, required: true, schema: {type: string, format: uuid}}
     SecretId: {name: secretId, in: path, required: true, schema: {type: string, format: uuid}}
     ReleaseId: {name: releaseId, in: path, required: true, schema: {type: string, format: uuid}}
@@ -3730,6 +3919,41 @@ components:
         readiness: {$ref: '#/components/schemas/Readiness'}
         stopSeconds: {type: integer}
         live: {type: boolean}
+        hooks: {$ref: '#/components/schemas/Hooks'}
+        rollout: {$ref: '#/components/schemas/Rollout'}
+    Hooks:
+      type: object
+      description: Steps around an application's stop and start.
+      properties:
+        drain: {$ref: '#/components/schemas/Hook'}
+        validate: {$ref: '#/components/schemas/Hook'}
+        restore: {$ref: '#/components/schemas/Hook'}
+    Hook:
+      type: object
+      required: [kind]
+      properties:
+        kind: {$ref: '#/components/schemas/HookKind'}
+        command:
+          type: array
+          description: The name of a program that the agent's own configuration allows, followed by its arguments.
+          items: {type: string}
+        url: {type: string}
+        method: {type: string}
+        headers: {type: object, additionalProperties: {type: string}}
+        body: {type: string}
+        input: {type: string, description: One console line.}
+        timeoutSeconds: {type: integer}
+        waitSeconds: {type: integer, description: How long to wait after a success.}
+        repeatable: {type: boolean, description: Whether running the hook again does no harm.}
+        retries: {type: integer}
+        onFailure: {type: string, enum: [continue]}
+    HookKind: {type: string, enum: [command, http, console]}
+    HookPhase: {type: string, enum: [drain, validate, restore]}
+    Rollout:
+      type: object
+      properties:
+        failureThreshold: {type: integer, description: How many failed instances stop a deployment. The default is 1.}
+        rollback: {type: boolean, description: Whether a failed deployment returns to the previous release by itself.}
     Port:
       type: object
       required: [name, container]
@@ -3797,12 +4021,17 @@ components:
       description: >-
         `awaiting_approval` has started nothing and holds back no other deployment. Starting it needs an approval.
       enum: [awaiting_approval, pending, running, succeeded, failed, cancelled]
+    DeploymentKind:
+      type: string
+      description: '`restart` restarts instances on the release they already have.'
+      enum: [release, restart]
     DeploymentStepState: {type: string, enum: [pending, running, succeeded, failed, cancelled]}
     Deployment:
       type: object
-      required: [id, applicationId, environmentId, releaseId, state, cancelling, progress, author, createdAt]
+      required: [id, kind, applicationId, environmentId, releaseId, state, cancelling, failureThreshold, automaticRollback, progress, author, createdAt]
       properties:
         id: {type: string, format: uuid}
+        kind: {$ref: '#/components/schemas/DeploymentKind'}
         applicationId: {type: string, format: uuid}
         environmentId: {type: string, format: uuid}
         releaseId: {type: string, format: uuid}
@@ -3810,6 +4039,9 @@ components:
         state: {$ref: '#/components/schemas/DeploymentState'}
         cancelling: {type: boolean}
         message: {type: string}
+        failureThreshold: {type: integer, description: How many failed instances stop the deployment.}
+        automaticRollback: {type: boolean, description: Whether a failure returns the previous release by itself.}
+        rollbackOf: {type: string, format: uuid, description: The failed deployment that this one undoes.}
         progress: {$ref: '#/components/schemas/DeploymentProgress'}
         steps:
           type: array
@@ -4003,7 +4235,7 @@ components:
         - ProposalCancelled
     ProposalAction:
       type: string
-      enum: [policy.create, policy.update, policy.delete, grant.create, grant.delete, member.delete, scope.move, retention.update, audit.restart, destination.update, destination.delete, role.update, group_mapping.create, group_mapping.delete, content_retention.update]
+      enum: [policy.create, policy.update, policy.delete, grant.create, grant.delete, member.delete, scope.move, retention.update, audit.restart, destination.update, destination.delete, role.update, group_mapping.create, group_mapping.delete, content_retention.update, webhook.update, webhook.delete]
       x-enum-varnames:
         - ActionPolicyCreate
         - ActionPolicyUpdate
@@ -4020,6 +4252,8 @@ components:
         - ActionMappingCreate
         - ActionMappingDelete
         - ActionContentRetention
+        - ActionWebhookUpdate
+        - ActionWebhookDelete
     ProposalChange:
       type: object
       description: >-
@@ -4027,7 +4261,7 @@ components:
       required: [action]
       properties:
         action: {$ref: '#/components/schemas/ProposalAction'}
-        resourceId: {type: string, format: uuid, description: 'The policy, grant, user, scope, audit destination, role, or group mapping to change.'}
+        resourceId: {type: string, format: uuid, description: 'The policy, grant, user, scope, audit destination, webhook, role, or group mapping to change.'}
         policy: {$ref: '#/components/schemas/PolicyCreate'}
         update: {$ref: '#/components/schemas/PolicyUpdate'}
         grant: {$ref: '#/components/schemas/GrantCreate'}
@@ -4038,6 +4272,7 @@ components:
         role: {$ref: '#/components/schemas/RoleUpdate'}
         mapping: {$ref: '#/components/schemas/GroupMappingCreate'}
         contentRetention: {$ref: '#/components/schemas/ContentRetention'}
+        webhook: {$ref: '#/components/schemas/WebhookUpdate'}
     ProposalCreate:
       type: object
       description: >-
@@ -4178,6 +4413,31 @@ components:
       required: [action]
       properties:
         action: {type: string, enum: [start, stop, restart]}
+    InstanceBatch:
+      type: object
+      required: [action, instanceIds]
+      properties:
+        action: {type: string, enum: [start, stop, restart]}
+        instanceIds: {type: array, minItems: 1, maxItems: 100, uniqueItems: true, items: {type: string, format: uuid}}
+    InstanceBatchResult:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/InstanceOutcome'}}
+    InstanceOutcome:
+      type: object
+      description: Either the queued operation or the reason why there is none.
+      required: [instanceId]
+      properties:
+        instanceId: {type: string, format: uuid}
+        operation: {$ref: '#/components/schemas/Operation'}
+        error: {$ref: '#/components/schemas/InstanceRefusal'}
+    InstanceRefusal:
+      type: object
+      required: [code, message]
+      properties:
+        code: {type: string}
+        message: {type: string}
 
     AgentState: {type: string, enum: [online, offline, incompatible, revoked]}
     Agent:
@@ -4297,6 +4557,18 @@ components:
         stage: {type: string}
         message: {type: string}
         at: {type: string, format: date-time}
+        hook: {$ref: '#/components/schemas/HookPassage'}
+    HookPassage:
+      type: object
+      description: What one run of a lifecycle hook did. The event's message holds its output.
+      required: [phase, kind, state, try, milliseconds]
+      properties:
+        phase: {$ref: '#/components/schemas/HookPhase'}
+        kind: {$ref: '#/components/schemas/HookKind'}
+        state: {type: string, enum: [started, succeeded, failed]}
+        code: {type: string}
+        try: {type: integer}
+        milliseconds: {type: integer, format: int64}
     OperationPage:
       type: object
       required: [items]
@@ -4312,10 +4584,11 @@ components:
         unsatisfied: {type: array, items: {$ref: '#/components/schemas/CapacityDemand'}}
     CapacityAgent:
       type: object
-      required: [agentId, name, fresh, cordoned, total, reserved, available]
+      required: [agentId, name, state, fresh, cordoned, labels, providers, instances, reservedPorts, total, reserved, available, usage]
       properties:
         agentId: {type: string, format: uuid}
         name: {type: string}
+        state: {$ref: '#/components/schemas/AgentState'}
         fresh: {type: boolean, description: Whether the agent reported before the deadline.}
         cordoned: {type: boolean}
         reportedAt: {type: string, format: date-time}
@@ -4323,17 +4596,35 @@ components:
         reserved: {$ref: '#/components/schemas/Resources'}
         available: {$ref: '#/components/schemas/Resources'}
         freeInstances: {type: integer, description: 'How many more instances fit, when a provider limits them.'}
+        labels: {$ref: '#/components/schemas/Labels'}
+        providers: {type: array, items: {$ref: '#/components/schemas/AgentProvider'}}
+        instances: {type: integer, description: Instances placed here. A machine without any can be removed.}
+        reservedPorts: {type: array, description: 'Host ports that instances hold, such as `tcp/25565`.', items: {type: string}}
+        usage: {$ref: '#/components/schemas/Usage'}
     CapacityDemand:
       type: object
-      required: [applicationId, environmentId, instances, provider, labels, resources, reasons]
+      required: [applicationId, environmentId, releaseId, instances, provider, labels, resources, hostPorts, capabilities, waitingSince, cause, reasons]
       properties:
         applicationId: {type: string, format: uuid}
         environmentId: {type: string, format: uuid}
+        releaseId: {type: string, format: uuid}
         instances: {type: integer, description: Instances waiting for an agent.}
         provider: {type: string}
         labels: {$ref: '#/components/schemas/Labels'}
         resources: {$ref: '#/components/schemas/Resources'}
-        reasons: {type: array, items: {$ref: '#/components/schemas/CapacityReason'}}
+        hostPorts: {type: array, description: 'Fixed host ports each instance needs, such as `tcp/25565`.', items: {type: string}}
+        capabilities: {type: array, description: What the provider must support., items: {type: string}}
+        waitingSince: {type: string, format: date-time, description: When the oldest of these instances began to wait.}
+        cause: {$ref: '#/components/schemas/CapacityCause'}
+        reasons: {type: array, description: Why each agent cannot take one more instance., items: {$ref: '#/components/schemas/CapacityReason'}}
+    CapacityCause:
+      type: string
+      description: >-
+        `no_agents` when the workspace has none, `no_match` when none has the provider, capabilities, and labels,
+        `agents_unavailable` when those that do are cordoned or do not report, `no_room` when they are full, and `placing`
+        when an agent has room and Runtime is about to use it.
+      enum: [no_agents, no_match, agents_unavailable, no_room, placing]
+      x-enum-varnames: [CauseNoAgents, CauseNoMatch, CauseAgentsUnavailable, CauseNoRoom, CausePlacing]
     CapacityReason:
       type: object
       required: [agentId, code, message]
@@ -4343,6 +4634,34 @@ components:
           type: string
           enum: [stale, cordoned, incompatible, provider_missing, provider_unavailable, capability_missing, label_mismatch, insufficient_memory, insufficient_cpu, port_conflict, instance_limit]
         message: {type: string}
+
+    UsageMetric:
+      type: string
+      enum: [cpu, memory, disk, network]
+      x-enum-varnames: [UsageCPU, UsageMemory, UsageDisk, UsageNetwork]
+    Usage:
+      type: object
+      description: >-
+        One measurement. A value that nothing could measure is absent and named in `unknown`. It never appears as zero.
+      required: [fresh, unknown]
+      properties:
+        source: {type: string, description: 'Who measured it: `machine`, or the name of the provider. Absent when nothing was measured.'}
+        measuredAt: {type: string, format: date-time}
+        fresh: {type: boolean, description: Whether the measurement still describes the present.}
+        unknown: {type: array, items: {$ref: '#/components/schemas/UsageMetric'}}
+        cpuMillis: {type: integer, format: int64, description: Thousandths of a CPU core in use.}
+        memoryBytes: {type: integer, format: int64, description: Memory in use without caches that can be dropped.}
+        memoryTotalBytes: {type: integer, format: int64, description: Only for a machine.}
+        diskBytes: {type: integer, format: int64, description: 'Space in use: by the files of an instance, or on the disk that holds the data of an agent.'}
+        diskTotalBytes: {type: integer, format: int64, description: Only for a machine.}
+        receivedBytesPerSecond: {type: integer, format: int64}
+        sentBytesPerSecond: {type: integer, format: int64}
+    UsageHistory:
+      type: object
+      required: [current, points]
+      properties:
+        current: {$ref: '#/components/schemas/Usage'}
+        points: {type: array, description: 'The last measurement of every five minutes for one day, oldest first.', items: {$ref: '#/components/schemas/Usage'}}
 
     AuditOutcome: {type: string, enum: [succeeded, failed, denied]}
     Audit:
@@ -4523,12 +4842,119 @@ components:
         name: {type: string, minLength: 1, maxLength: 100}
         enabled: {type: boolean}
         credential: {type: string, maxLength: 8192, writeOnly: true, description: An empty value removes it.}
+    WebhookEventType:
+      type: string
+      maxLength: 100
+      pattern: '^[a-z_]+\.([a-z_]+|\*)$'
+      example: deployment.held
+      description: An event type such as `deployment.held`, or every type of one kind as in `deployment.*`.
+    WebhookState:
+      type: string
+      description: '`suspended` when Runtime disabled it because it failed for three days.'
+      enum: [current, pending, failing, disabled, suspended]
+    Webhook:
+      type: object
+      required: [id, name, url, enabled, types, state, pendingDeliveries, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        url: {type: string}
+        enabled: {type: boolean}
+        types: {type: array, description: Empty when it gets every event., items: {$ref: '#/components/schemas/WebhookEventType'}}
+        state: {$ref: '#/components/schemas/WebhookState'}
+        pendingDeliveries: {type: integer, format: int64}
+        deliveredAt: {type: string, format: date-time}
+        failingSince: {type: string, format: date-time}
+        suspendedAt: {type: string, format: date-time}
+        code: {type: string, description: Why the latest attempt failed.}
+        status: {type: integer, description: The HTTP status of the latest failed attempt.}
+        nextAttemptAt: {type: string, format: date-time}
+        previousSecretExpiresAt: {type: string, format: date-time, description: 'Until when the previous secret signs too, after a rotation.'}
+        createdAt: {type: string, format: date-time}
+    WebhookList:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Webhook'}}
+    WebhookCreate:
+      type: object
+      required: [name, url]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 100}
+        url: {type: string, minLength: 1, maxLength: 2000, description: 'An HTTPS address without a user, query, or fragment.'}
+        types: {type: array, maxItems: 50, description: Omit it to get every event., items: {$ref: '#/components/schemas/WebhookEventType'}}
+        enabled:
+          type: boolean
+          default: true
+          description: Create it disabled when a policy governs administration, and propose to enable it.
+    WebhookUpdate:
+      type: object
+      minProperties: 1
+      properties:
+        name: {type: string, minLength: 1, maxLength: 100}
+        types: {type: array, maxItems: 50, items: {$ref: '#/components/schemas/WebhookEventType'}}
+        enabled: {type: boolean}
+    WebhookRotation:
+      type: object
+      properties:
+        overlapMinutes:
+          type: integer
+          minimum: 0
+          maximum: 10080
+          default: 1440
+          description: How long the previous secret signs too. Zero ends every earlier secret at once.
+    WebhookSecret:
+      type: object
+      required: [webhook, secret]
+      properties:
+        webhook: {$ref: '#/components/schemas/Webhook'}
+        secret: {type: string, description: The key that signs messages. It is never returned again.}
+    WebhookMessage:
+      type: object
+      description: >-
+        What an endpoint receives. The `webhook-id` header repeats `id`. Read the resource through the API before acting on
+        it, because it can have changed since.
+      required: [id, type, workspaceId, at]
+      properties:
+        id: {type: string, description: Identifies the event. The event stream uses the same value.}
+        type: {type: string, example: deployment.held}
+        workspaceId: {type: string, format: uuid}
+        resourceId: {type: string, format: uuid}
+        scopeId: {type: string, format: uuid}
+        environmentId: {type: string, format: uuid}
+        state:
+          type: string
+          description: >-
+            The state that a deployment, operation, instance, agent, proposal, or draft had when Runtime prepared the
+            message.
+        at: {type: string, format: date-time, description: When the event happened.}
+    WebhookDeliveryState: {type: string, enum: [pending, delivered, failed]}
+    WebhookDelivery:
+      type: object
+      required: [id, message, state, attempts, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        message: {$ref: '#/components/schemas/WebhookMessage'}
+        state: {$ref: '#/components/schemas/WebhookDeliveryState'}
+        attempts: {type: integer}
+        attemptedAt: {type: string, format: date-time}
+        deliveredAt: {type: string, format: date-time}
+        nextAttemptAt: {type: string, format: date-time}
+        code: {type: string, description: Why the latest attempt failed.}
+        status: {type: integer, description: The HTTP status of the latest failed attempt.}
+        createdAt: {type: string, format: date-time}
+    WebhookDeliveryPage:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/WebhookDelivery'}}
+        nextCursor: {type: string}
     MasterKeyUsage:
       type: object
       required: [secretVersions, credentials, signInSecrets, auditChains]
       properties:
         secretVersions: {type: integer, format: int64}
-        credentials: {type: integer, format: int64, description: Credentials of audit destinations.}
+        credentials: {type: integer, format: int64, description: Credentials of audit destinations and signing secrets of webhooks.}
         signInSecrets: {type: integer, format: int64, description: Client secrets of identity providers and keys of authenticator apps.}
         auditChains: {type: integer, format: int64, description: Audit logs whose newest signatures need the key.}
     MasterKey:

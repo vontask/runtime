@@ -209,6 +209,47 @@ func (cli *console) rollback() *cobra.Command {
 	return cmd
 }
 
+func (cli *console) restart() *cobra.Command {
+	var plan rollout
+
+	cmd := leaf("restart <application>", "Restart an application's instances a few at a time.", 1,
+		func(ctx context.Context, arguments []string) error {
+			api, space, err := cli.scoped(ctx)
+
+			if err != nil {
+				return err
+			}
+
+			scope, stage, err := cli.pair(ctx, space, arguments[0], plan.env)
+
+			if err != nil {
+				return err
+			}
+
+			key := keyed(plan.key)
+
+			params := &client.RestartTargetParams{IdempotencyKey: &key}
+
+			created, err := fetch[client.Deployment](api.RestartTarget(ctx, space, scope, stage, params))
+
+			if err != nil {
+				return err
+			}
+
+			if !plan.wait {
+				return show(cli, deployments, created)
+			}
+
+			return cli.follow(ctx, space, created.value.ID)
+		})
+
+	cmd.Flags().StringVar(&plan.env, "env", "", "environment")
+	cmd.Flags().BoolVar(&plan.wait, "wait", false, "wait, and exit 7 if the restart fails")
+	cmd.Flags().StringVar(&plan.key, "idempotency-key", "", "repeat safely across invocations")
+
+	return cmd
+}
+
 func (cli *console) deployments() *cobra.Command {
 	var app, env, state string
 

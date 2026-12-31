@@ -62,6 +62,10 @@ type Settings struct {
 	// Directory is the instance directory that contains files and state.
 	Directory string
 
+	// Files is the absolute path of the live files when a provider supplies that directory. It must exist, and
+	// everything written there gets its owner. Empty means a directory below Directory that the engine creates.
+	Files string
+
 	Objects *Cache
 
 	Substitute Substitute
@@ -163,7 +167,14 @@ func Open(settings Settings) (*Engine, error) {
 	}
 
 	// An application may run as any user inside its container, so everything beneath the private parent is writable.
-	files, err := openVolume(settings, FilesDirectory, 0o777)
+	var files *volume
+	var err error
+
+	if settings.Files != "" {
+		files, err = openTenancy(settings)
+	} else {
+		files, err = openVolume(settings, FilesDirectory, 0o777)
+	}
 
 	if err != nil {
 		return nil, err
@@ -249,6 +260,15 @@ func (engine *Engine) Active() (Tree, error) {
 	}
 
 	return engine.read(state.Active.Tree)
+}
+
+// Find returns a tree by its ID, which may have been pruned since.
+func (engine *Engine) Find(id string) (Tree, error) {
+	if _, err := engine.state.root.Lstat(path.Join(treesPath, id)); errors.Is(err, fs.ErrNotExist) {
+		return Tree{}, fmt.Errorf("%w: tree %s", ErrUnavailable, id)
+	}
+
+	return engine.read(id)
 }
 
 // Confirm marks the active release as last known good. Files it took over can no longer be returned by a rollback.

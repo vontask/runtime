@@ -9,6 +9,7 @@ import (
 	"github.com/vontask/runtime/internal/control/delivery"
 	"github.com/vontask/runtime/internal/control/fleet"
 	"github.com/vontask/runtime/internal/control/membership"
+	"github.com/vontask/runtime/internal/control/webhooks"
 	"github.com/vontask/runtime/internal/control/workspace"
 )
 
@@ -30,6 +31,8 @@ type Handler struct {
 
 	destinations *delivery.Handler
 
+	webhooks *webhooks.Handler
+
 	content *assets.Handler
 }
 
@@ -47,6 +50,8 @@ type Options struct {
 
 	Destinations *delivery.Handler
 
+	Webhooks *webhooks.Handler
+
 	Content *assets.Handler
 }
 
@@ -58,6 +63,7 @@ func NewHandler(pool *pgxpool.Pool, options Options) *Handler {
 		members:  options.Members,
 		scopes:   options.Scopes,
 		records:  options.Records,
+		webhooks: options.Webhooks,
 		content:  options.Content,
 
 		destinations: options.Destinations,

@@ -17,13 +17,30 @@ var (
 
 	// ErrWorkload reports a workload the provider can never run as defined.
 	ErrWorkload = errors.New("invalid workload")
+
+	// ErrForeign reports an object that belongs to another agent. An operator has to adopt it before it may change.
+	ErrForeign = errors.New("another owner holds the instance and must be replaced by adoption")
+
+	// ErrAbsent reports an instance whose object no longer exists, so that its files are gone too.
+	ErrAbsent = errors.New("the provider no longer has the instance")
 )
 
-// Provider runs instances. Every method is safe to repeat and safe for concurrent use on different instances.
+// Provider runs instances. Every method is safe to repeat and safe for concurrent use on different instances. A
+// provider refuses what it cannot do with an error and never ignores it. Methods that change an instance act only on
+// objects of the attached agent.
 type Provider interface {
 	Name() string
 
+	// Capabilities never changes. A capability with an interface of its own is declared only together with it.
 	Capabilities() []protocol.Capability
+
+	// Attach names the agent that owns what the provider creates. The agent calls it before any other method that
+	// takes a context, and once more after enrolling. The ID is empty until the agent has one.
+	Attach(owner string)
+
+	// Check refuses a workload that the provider could never apply. It contacts nothing and runs before any other work
+	// on a release. Environment values and hooks still hold variable references.
+	Check(manifest release.Manifest) error
 
 	// Probe checks that the provider can be reached and returns what the machine offers, where it knows.
 	Probe(ctx context.Context) (release.Resources, error)
@@ -49,7 +66,30 @@ type Provider interface {
 	// Ready makes one attempt at the workload's readiness check and explains a failure.
 	Ready(ctx context.Context, spec Spec, observation Observation) error
 
+	// Remove deletes the instance's object. An object that is already gone counts as removed.
 	Remove(ctx context.Context, instance string) error
+}
+
+// Supplier is implemented by a provider that declares the directory capability, because it decides where an instance's
+// files are. Such an instance has to exist before its files can be written.
+type Supplier interface {
+	// Provision makes the instance exist without starting it, and waits until its files may be written. It returns the
+	// host port for each named port. After any failure, including a lost response, a repeated call finds the same object.
+	Provision(ctx context.Context, instance, name string, manifest release.Manifest) (map[string]int, error)
+
+	// Locate returns the absolute path of the live files as this process sees it. It works while the provider cannot
+	// be reached, and returns ErrAbsent only when the instance is known to be gone.
+	Locate(ctx context.Context, instance string) (string, error)
+}
+
+// Holder is implemented by a provider that declares the hold capability, because others can start its instances.
+type Holder interface {
+	// Hold keeps everyone from starting the instance or changing its files until Start or Release. The application must
+	// be stopped. The hold is recorded first, so that it can be released after a crash.
+	Hold(ctx context.Context, instance string) error
+
+	// Release ends only a hold that this agent placed.
+	Release(ctx context.Context, instance string) error
 }
 
 // Spec describes one instance to a provider. Its workload may contain secrets.
@@ -99,11 +139,13 @@ func (observation Observation) running() bool {
 // isolation changes whenever a provider restricts instances in a new way, which existing ones must then adopt.
 const isolation = 1
 
-// Digest covers only what requires the instance to be recreated. Readiness and names may change in place.
+// Digest covers only what requires the instance to be recreated. Readiness, hooks, and names may change in place.
 func (spec Spec) Digest() (string, error) {
 	workload := spec.Workload
 	workload.Readiness = release.Readiness{}
 	workload.Live = false
+	workload.Hooks = release.Hooks{}
+	workload.Rollout = release.Rollout{}
 
 	content, err := json.Marshal(struct {
 		Isolation int
@@ -118,6 +160,19 @@ func hasCapability(provider Provider, capability protocol.Capability) bool {
 	return slices.Contains(provider.Capabilities(), capability)
 }
 
+// quiesce stops the application and, where others could start it again, holds it until it is started or released.
+func quiesce(ctx context.Context, provider Provider, instance string) error {
+	if err := provider.Stop(ctx, instance); err != nil {
+		return err
+	}
+
+	if holder, able := provider.(Holder); able {
+		return holder.Hold(ctx, instance)
+	}
+
+	return nil
+}
+
 // Files maintains files for an application that something else runs.
 type Files struct{}
 
@@ -129,6 +184,14 @@ func (Files) Name() string {
 // Capabilities excludes everything that needs a process.
 func (Files) Capabilities() []protocol.Capability {
 	return []protocol.Capability{protocol.CapabilityFiles}
+}
+
+// Attach has nothing to mark.
+func (Files) Attach(string) {}
+
+// Check accepts every workload, because the application is somebody else's.
+func (Files) Check(release.Manifest) error {
+	return nil
 }
 
 // Probe always succeeds because there is no engine to reach.
