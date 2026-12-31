@@ -218,6 +218,11 @@ func checkCandidate(detector *sensitive.Detector, candidate protocol.Candidate) 
 		reason = discovery.Credentials
 	}
 
+	// Empty content is lost in transit, but its digest is not.
+	if reason == "" && candidate.Content == nil && candidate.Digest == release.HashContent(nil) {
+		candidate.Content = []byte{}
+	}
+
 	collected := reason == "" && candidate.Content != nil
 
 	// The digest of content with credentials is keyed, and nobody but the agent can calculate it.

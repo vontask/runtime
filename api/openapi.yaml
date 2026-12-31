@@ -4022,7 +4022,8 @@ paths:
       summary: Read the collected text of a discovered file.
       description: >-
         Requires permission to read the instance's files and the target's configuration. References stand in the text
-        for every credential that the agent recognised. Fails with `content_unavailable` when nothing was collected or the content has expired. Every reading is recorded.
+        for every credential that the agent recognised. Fails with `content_unavailable` when nothing was collected or
+        the content has expired. Every reading is recorded.
       responses:
         '200': {description: Content, content: {application/json: {schema: {$ref: '#/components/schemas/DiscoveredContent'}}}}
         default: {$ref: '#/components/responses/Error'}
@@ -4075,14 +4076,13 @@ paths:
       tags: [discovery]
       summary: Put discovered files into a draft.
       description: >-
-        Adds the files to an open draft of the caller, or to a new one, at their application or at a scope above it. Each
-        file is decided on its own. Runtime imports the text it collected. A binary or large file becomes a reference to
-        an asset with the same digest. Until asset storage has one, its result is `needs_upload`. A file with
-        credentials is refused with `credentials_detected`, and its result names the findings. The data files of a
-        database, logs, and session data are never imported. When several of the files have the same
-        path in one destination, their content must agree, or all of them are refused with `content_differs`. When every
-        file is refused, the request fails with `nothing_imported`, `details.items` holds the results, and no draft is
-        created.
+        Adds the files to an open draft of the caller, or to a new one, at their application or at a scope above it.
+        Each file is decided on its own. Runtime imports the text it collected. A binary or large file becomes a
+        reference to an asset with the same digest. Until asset storage has one, its result is `needs_upload`. A file
+        with credentials is refused with `credentials_detected`, and its result names the findings. The data files of a
+        database, logs, and session data are never imported. When several of the files have the same path in one
+        destination, their content must agree, or all of them are refused with `content_differs`. When every file is
+        refused, the request fails with `nothing_imported`, `details.items` holds the results, and no draft is created.
       requestBody:
         required: true
         content: {application/json: {schema: {$ref: '#/components/schemas/FileImport'}}}
