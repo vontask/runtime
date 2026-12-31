@@ -186,7 +186,9 @@ recorded once with its reason, audited, and published as an event.
 
 People decide with `POST /workspaces/{workspaceId}/loop/decisions`, for any number of changes at once: `publish`,
 `propose`, `restore`, `keep`, or `retry`. `publish` and `propose` use the caller's own permissions and pass the gate as
-the caller. Every decision takes a reason.
+the caller. Every decision takes a reason. The content of a change needs `file.read`, and a [protected
+path](change-governance.md) hides it as in a file session. Whoever may not read such a file cannot publish or propose it
+either. What a policy lets Loop publish by itself is unaffected.
 
 ## Turning a change into configuration
 

@@ -159,6 +159,20 @@ func (handler *Handler) decideChanges(
 			continue
 		}
 
+		if body.Action == generated.LoopPublish || body.Action == generated.LoopPropose {
+			hidden, err := hidesPath(ctx, handler.pool, change)
+
+			if err != nil {
+				return nil, err
+			}
+
+			if hidden {
+				decided.refuse(change.ID, "secret_protected", "A policy protects this file, and you may not read it.")
+
+				continue
+			}
+		}
+
 		groups[target] = append(groups[target], change)
 	}
 

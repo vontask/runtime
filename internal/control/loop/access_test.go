@@ -55,6 +55,45 @@ func TestAccessFollowsTheApplication(t *testing.T) {
 	}
 }
 
+// Content of a protected path is no easier to reach through Loop than through a file session.
+func TestProtectedPathsStayHidden(t *testing.T) {
+	f := newFixture(t)
+
+	f.policy(t, generated.LoopObserve)
+	f.execute(t, "UPDATE agents SET capabilities = ARRAY['files.protected']")
+
+	change := f.edit(t, 0, "notes.txt", edited)
+	open := f.edit(t, 0, "config.yml", replace(inherited, "motd: hi", "motd: x"))
+	editor := f.member(t, "editor", "operator", f.app, nil)
+	one := f.prefix + "/loop/changes/"
+
+	if found := expect[generated.LoopChange](t, editor, 200, get, one+change.ID.String(), nil); found.Detail == nil {
+		t.Fatal("an operator cannot see the content of an ordinary file")
+	}
+
+	expect[any](t, f.root, 201, post, f.prefix+"/policies", object{
+		"kind": "protected", "scopeId": f.app, "path": "notes.txt", "settings": object{
+			"mandatory": true, "approvals": 0, "separateAuthors": false, "separatePublisher": false,
+		},
+	})
+
+	if found := expect[generated.LoopChange](t, editor, 200, get, one+change.ID.String(), nil); found.Detail != nil {
+		t.Errorf("an operator sees %+v", found.Detail)
+	}
+
+	if found := expect[generated.LoopChange](t, editor, 200, get, one+open.ID.String(), nil); found.Detail == nil {
+		t.Error("another file is hidden as well")
+	}
+
+	if verdict := f.decide(t, editor, "propose", change.ID)[0]; verdict.Accepted || *verdict.Code != "secret_protected" {
+		t.Errorf("verdict %+v", verdict)
+	}
+
+	if found := f.change(t, change.ID); found.Detail == nil {
+		t.Error("an administrator cannot see the content")
+	}
+}
+
 // Every filter of the fleet and a decision about several changes, each with an answer of its own.
 func TestFleetFiltersAndBulkDecisions(t *testing.T) {
 	f := newFixture(t)
