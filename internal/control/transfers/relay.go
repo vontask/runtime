@@ -33,6 +33,10 @@ const fresh = "requested_at > clock_timestamp() - interval '30 seconds'"
 type desk struct {
 	transfer uuid.UUID
 
+	offset int64
+
+	token uuid.UUID
+
 	arrival chan *parcel
 
 	left chan struct{}
@@ -57,14 +61,65 @@ type passage struct {
 	wait time.Duration
 }
 
+// summon asks the sender for a part, which then arrives at the desk. The caller dismisses the desk in the end.
+func (handler *Handler) summon(ctx context.Context, found *Transfer, offset int64) (*desk, error) {
+	waiting := &desk{
+		transfer: found.ID, offset: offset, token: uuid.New(), arrival: make(chan *parcel), left: make(chan struct{}),
+	}
+
+	handler.mutex.Lock()
+
+	handler.desks[waiting.token] = waiting
+
+	handler.mutex.Unlock()
+
+	if err := handler.request(ctx, waiting, true); err != nil {
+		handler.dismiss(ctx, waiting)
+
+		return nil, err
+	}
+
+	return waiting, nil
+}
+
+// request records that a desk waits, or that it still does. Only a first request takes the place of another desk.
+func (handler *Handler) request(ctx context.Context, waiting *desk, first bool) error {
+	const statement = `
+		INSERT INTO transfer_relays (transfer_id, position, token, address) VALUES ($1, $2, $3, $4)
+		ON CONFLICT (transfer_id, position) DO UPDATE SET token = $3, address = $4, requested_at = clock_timestamp()
+			WHERE $5 OR transfer_relays.token = $3 OR NOT transfer_relays.` + fresh
+
+	return pgx.BeginFunc(ctx, handler.pool, func(tx pgx.Tx) error {
+		_, err := tx.Exec(ctx, statement, waiting.transfer, waiting.offset, waiting.token, handler.address, first)
+
+		if err != nil {
+			return fmt.Errorf("request part: %w", err)
+		}
+
+		return notify(ctx, tx, waiting.transfer)
+	})
+}
+
+func (handler *Handler) dismiss(ctx context.Context, waiting *desk) {
+	const statement = "DELETE FROM transfer_relays WHERE transfer_id = $1 AND position = $2 AND token = $3"
+
+	handler.mutex.Lock()
+
+	delete(handler.desks, waiting.token)
+
+	handler.mutex.Unlock()
+
+	close(waiting.left)
+
+	ctx = context.WithoutCancel(ctx)
+
+	if _, err := handler.pool.Exec(ctx, statement, waiting.transfer, waiting.offset, waiting.token); err != nil {
+		handler.logger.WarnContext(ctx, "A request for a part could not be withdrawn.", "error", err)
+	}
+}
+
 // accept holds the request of a receiver until the part arrives, and answers with it.
 func (handler *Handler) accept(w http.ResponseWriter, r *http.Request, found *Transfer, offset int64) error {
-	const request = `
-		INSERT INTO transfer_relays (transfer_id, position, token, address) VALUES ($1, $2, $3, $4)
-		ON CONFLICT (transfer_id, position) DO UPDATE SET token = $3, address = $4, requested_at = clock_timestamp()`
-
-	const withdraw = "DELETE FROM transfer_relays WHERE transfer_id = $1 AND position = $2 AND token = $3"
-
 	size, exists := found.partAt(offset)
 
 	if !exists {
@@ -72,40 +127,13 @@ func (handler *Handler) accept(w http.ResponseWriter, r *http.Request, found *Tr
 	}
 
 	ctx := r.Context()
-	token := uuid.New()
-	waiting := &desk{transfer: found.ID, arrival: make(chan *parcel), left: make(chan struct{})}
-
-	handler.mutex.Lock()
-
-	handler.desks[token] = waiting
-
-	handler.mutex.Unlock()
-
-	defer func() {
-		handler.mutex.Lock()
-
-		delete(handler.desks, token)
-
-		handler.mutex.Unlock()
-
-		close(waiting.left)
-
-		if _, err := handler.pool.Exec(context.WithoutCancel(ctx), withdraw, found.ID, offset, token); err != nil {
-			handler.logger.WarnContext(ctx, "A request for a part could not be withdrawn.", "error", err)
-		}
-	}()
-
-	err := pgx.BeginFunc(ctx, handler.pool, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, request, found.ID, offset, token, handler.address); err != nil {
-			return fmt.Errorf("request part: %w", err)
-		}
-
-		return notify(ctx, tx, found.ID)
-	})
+	waiting, err := handler.summon(ctx, found, offset)
 
 	if err != nil {
 		return err
 	}
+
+	defer handler.dismiss(ctx, waiting)
 
 	timer := time.NewTimer(holdLimit)
 

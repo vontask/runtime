@@ -95,7 +95,7 @@ func (handler *Handler) UploadFile(
 ) {
 	handler.change(w, r, workspace, instance, change{
 		FileRequest: protocol.FileRequest{
-			Action: protocol.FileWrite, Volume: optional(params.Volume, ""), Path: params.Path, Digest: optional(params.Digest, ""), Limit: TransferLimit,
+			Action: protocol.FileWrite, Volume: optional(params.Volume, ""), Path: params.Path, Digest: optional(params.Digest, ""), Limit: handler.Limit,
 			Replace: optional(params.Replace, false),
 		},
 		action: "file.uploaded", managed: optional(params.Managed, false), lifetime: transferLifetime, body: r.Body,
@@ -276,7 +276,7 @@ func (handler *Handler) perform(
 	admitted, err := handler.admit(ctx, workspace, instance, permissions...)
 
 	if err == nil {
-		err = handler.checkVolume(ctx, admitted, change.Volume)
+		err = CheckVolume(ctx, handler.pool, instance, admitted.agent, change.Volume)
 	}
 
 	if err != nil {
@@ -420,7 +420,7 @@ func interrupted(opened *passage, failure error, err error) error {
 	}
 
 	if errors.As(failure, &limit) {
-		return fault.Unprocessable("file_too_large", "The file is larger than 16 GiB.")
+		return fault.Unprocessable("file_too_large", "The file is larger than this installation allows.")
 	}
 
 	return fault.Unprocessable("body_incomplete", "The content did not arrive completely, so nothing was changed.")

@@ -25,9 +25,6 @@ import (
 )
 
 const (
-	// TransferLimit is the largest file that an upload may bring.
-	TransferLimit = 16 << 30
-
 	textLimit = 1 << 20
 
 	// transferLifetime allows the largest file to pass over a slow connection.
@@ -90,7 +87,7 @@ func (handler *Handler) inspect(
 	admitted, err := handler.admit(r.Context(), workspace, instance, access.FileRead)
 
 	if err == nil {
-		err = handler.checkVolume(r.Context(), admitted, request.Volume)
+		err = CheckVolume(r.Context(), handler.pool, instance, admitted.agent, request.Volume)
 	}
 
 	if err != nil {

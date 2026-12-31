@@ -1568,7 +1568,11 @@ export interface paths {
             };
             cookie?: never;
         };
-        get?: never;
+        /**
+         * Receive the content of a download.
+         * @description Only the author can receive content. The `ETag` never changes, so an interrupted download can continue with `Range`. Bytes that have not left the instance yet are waited for. A range that is exactly one part carries its `Content-Digest`. While the size of an archive is unknown, a range must name its end, and what the client received long ago can no longer be requested, which fails with `transfer_passed`. The transfer succeeds when the client completes it, or by itself a minute after all of its content has been sent. A response that fails after it began ends early.
+         */
+        get: operations["readTransfer"];
         /**
          * Send one part.
          * @description Only the author can send content. Every part but the last must have exactly `partSize` bytes and start at a multiple of it. Several parts can be sent at once over separate connections. The server leaves a part unread until those before it have arrived. A part that differs from its digest fails with `part_mismatch`. Sending a received part again succeeds and changes nothing. Only refusals are audited.
@@ -1595,7 +1599,7 @@ export interface paths {
         put?: never;
         /**
          * Verify the whole file, and publish or place it.
-         * @description Only the author can complete a transfer. The digest is required unless it was declared at the beginning. An upload to storage has ended when this returns. An agent finishes a file for an instance afterwards, so read the transfer until it has ended. Repeating the request returns the first result.
+         * @description Only the author can complete a transfer. The digest is required unless it was declared at the beginning. An upload to storage has ended when this returns. An agent finishes a file for an instance afterwards, so read the transfer until it has ended. For a download, the digest is the one that the client calculated, and a wrong one fails the transfer with `digest_mismatch`. Repeating the request returns the first result.
          */
         post: operations["completeTransfer"];
         delete?: never;
@@ -2943,15 +2947,41 @@ export interface paths {
         };
         /**
          * Download a file.
-         * @description Needs `file.read`, and `secret.reveal` for a file that Runtime rendered. A download that fails after it began closes the connection before `Content-Length` bytes have arrived.
+         * @description Needs `file.read`, and `secret.reveal` for a file that Runtime rendered. An interrupted download has to start again, so prefer `beginFileTransfer` unless the instance's agent does not support it. A download that fails after it began closes the connection before `Content-Length` bytes have arrived.
          */
         get: operations["downloadFile"];
         /**
-         * Upload a file of at most 16 GiB.
-         * @description Needs `file.write`. The file appears only after all of it has arrived. See `FileChange` for the rules that every change follows.
+         * Upload a file in one request.
+         * @description Needs `file.write`. An interrupted upload has to start again, so prefer `beginFileTransfer` unless the instance's agent does not support it. The file appears only after all of it has arrived. See `FileChange` for the rules that every change follows.
          */
         put: operations["uploadFile"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/instances/{instanceId}/files/transfers": {
+        parameters: {
+            query?: {
+                /** @description Work in this volume instead of the live directory. Nothing in a volume belongs to a release, so `managed` has no effect there. */
+                volume?: components["parameters"]["VolumeFilter"];
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                instanceId: components["parameters"]["InstancePath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Begin an upload to an instance or a download from it.
+         * @description An upload needs `file.write`, and also `config.write` with `managed`. A download needs `file.read`, and `secret.reveal` for whatever Runtime rendered. An unfinished upload of yours with the same declaration is returned instead of a new one, so repeating the request continues it. Send or receive the content through the transfer. An agent that cannot take part fails the request with `transfer_unsupported`.
+         */
+        post: operations["beginFileTransfer"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4683,11 +4713,13 @@ export interface components {
             volume?: string;
             /** @description The path of a file, or the name of an asset. */
             path?: string;
+            /** @description The path is a folder that is sent as a `.tar.gz` archive. */
+            archive?: boolean;
         };
         Transfer: {
             /** Format: uuid */
             id: string;
-            /** @description What the transfer serves, such as `asset` or `copy`. */
+            /** @description What the transfer serves, such as `asset`, `upload`, or `download`. */
             purpose: string;
             state: components["schemas"]["TransferState"];
             reason?: components["schemas"]["TransferReason"];
@@ -4699,7 +4731,7 @@ export interface components {
             target: components["schemas"]["TransferEnd"];
             /**
              * Format: int64
-             * @description Absent until the source has reported it.
+             * @description Absent until the source has reported it. An archive has one once all of it is written.
              */
             size?: number;
             /** Format: int64 */
@@ -4725,6 +4757,41 @@ export interface components {
             expiresAt: string;
             /** Format: date-time */
             finishedAt?: string;
+        };
+        FileTransferCreate: {
+            /** @enum {string} */
+            direction: "upload" | "download";
+            /** @description The file, or the folder of an archive, where `.` is the live directory itself. */
+            path: string;
+            /**
+             * Format: int64
+             * @description Bytes of an upload. Required for one.
+             */
+            size?: number;
+            /** @description SHA-256 of the whole upload. Declare it now or when you complete the transfer. */
+            digest?: string;
+            /**
+             * @description Allow an existing file to be replaced.
+             * @default false
+             */
+            replace?: boolean;
+            /**
+             * @description Allow a change to a file that the active release owns.
+             * @default false
+             */
+            managed?: boolean;
+            /** @description Replace the file only if it still has this digest. */
+            expected?: string;
+            /**
+             * @description Copy the file on its machine before a download. Use it for a file that keeps changing.
+             * @default false
+             */
+            snapshot?: boolean;
+            /**
+             * @description Download a folder as a `.tar.gz` archive that is written while it is sent.
+             * @default false
+             */
+            archive?: boolean;
         };
         TransferPage: {
             items: components["schemas"]["Transfer"][];
@@ -9299,6 +9366,10 @@ export interface operations {
             query?: {
                 /** @description Include finished transfers. */
                 finished?: boolean;
+                /** @description Only transfers in one of these states. This includes finished ones without `finished`. */
+                state?: components["schemas"]["TransferState"][];
+                /** @description Only transfers to or from this instance. */
+                instanceId?: string;
                 limit?: components["parameters"]["Limit"];
                 /** @description The `nextCursor` of the previous page. */
                 cursor?: components["parameters"]["Cursor"];
@@ -9388,6 +9459,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TransferParts"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    readTransfer: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description One range of bytes. */
+                Range?: string;
+                "If-Range"?: string;
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                transferId: components["parameters"]["TransferPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The whole content */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+            /** @description The requested range */
+            206: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
                 };
             };
             default: components["responses"]["Error"];
@@ -11521,6 +11629,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FileChange"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    beginFileTransfer: {
+        parameters: {
+            query?: {
+                /** @description Work in this volume instead of the live directory. Nothing in a volume belongs to a release, so `managed` has no effect there. */
+                volume?: components["parameters"]["VolumeFilter"];
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                instanceId: components["parameters"]["InstancePath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FileTransferCreate"];
+            };
+        };
+        responses: {
+            /** @description The unfinished upload */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Transfer"];
+                };
+            };
+            /** @description The new transfer */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Transfer"];
                 };
             };
             default: components["responses"]["Error"];

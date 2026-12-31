@@ -115,7 +115,8 @@ working meanwhile, use the container images.
   so it does not show the effects of packet loss or of TCP's own windows. `go test -run '^$' -bench .` with
   `./internal/protocol/channel` measures throughput and console latency at several round-trip times. Setting
   `RUNTIME_TEST_LARGE_FILES=1` for `internal/control/sessions` also moves a file of 2.5 GiB through two servers, which
-  needs about 3 GiB in the temporary directory.
+  needs about 3 GiB in the temporary directory. For `internal/control/transfers` it uploads a file of 17 GiB to an
+  instance and measures the memory of the server and the agent.
 - Storage profiles are tested against Versity Gateway and [Garage](https://garagehq.deuxfleurs.fr/), two maintained and
   independent implementations. Both run in containers that a test creates and removes.
 - Tests against Cloudflare R2 and Amazon S3 run only when their credentials are given. Each run works below a new

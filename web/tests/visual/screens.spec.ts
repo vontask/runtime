@@ -399,6 +399,31 @@ const SCREENS: readonly Screen[] = [
             await expect(page.locator(".cm-content")).toContainText("player-backups");
         },
     },
+    {
+        name: "transfers",
+        path: `${base}/transfers`,
+        act: async page => {
+            await expect(page.getByText("region.tar")).toBeVisible();
+            await expect(page.getByRole("progressbar")).not.toHaveCount(0);
+        },
+    },
+    {
+        name: "transfers-failed",
+        path: `${base}/transfers`,
+        act: async page => {
+            await page.getByRole("radio", {name: "Failed"}).check({force: true});
+            await expect(page.getByText("The file changed while it was read")).toBeVisible();
+        },
+    },
+    {
+        name: "transfers-cancel",
+        path: `${base}/transfers`,
+        act: async page => {
+            await page.getByRole("button", {name: "Cancel region.tar"}).click();
+            await expect(page.getByRole("dialog")).toBeVisible();
+        },
+    },
+    {name: "transfers-empty", path: `${base}/transfers`, overrides: {transfers: EMPTY}},
     {name: "retained-data", path: `${base}/retained-data`},
     {
         name: "retained-data-deleting",
@@ -545,6 +570,10 @@ const SCREENS: readonly Screen[] = [
     {
         name: "files-upload",
         path: `${PEER}/files`,
+        overrides: {
+            [`POST ${SESSION}/files/transfers`]: {...data.transfers[0], id: "sent"},
+            "transfers/sent": {...data.transfers[0], id: "sent", state: "succeeded"},
+        },
         act: async page => {
             await expect(page.getByRole("link", {name: "notes.txt"})).toBeVisible();
 
@@ -555,6 +584,23 @@ const SCREENS: readonly Screen[] = [
             ]);
 
             await expect(page.getByText("2 of 3 not uploaded")).toBeVisible();
+        },
+    },
+    {
+        name: "files-transfers",
+        path: `${PEER}/files`,
+        overrides: {
+            transfers: {items: data.transfers.filter(({purpose}) => purpose === "download")},
+            [`POST ${SESSION}/files/transfers`]: data.transfers[2],
+            [`transfers/${data.transfers[2]?.id}`]: data.transfers[2],
+        },
+        act: async page => {
+            await page.getByLabel("Choose files to upload").setInputFiles([
+                {name: "season-4.tar.gz", mimeType: "application/gzip", buffer: Buffer.alloc(180_000)},
+            ]);
+
+            await expect(page.getByRole("button", {name: "Resume season-4.tar.gz"})).toBeVisible();
+            await expect(page.getByRole("region", {name: "Downloads"})).toBeVisible();
         },
     },
     {

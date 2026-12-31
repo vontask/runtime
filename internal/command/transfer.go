@@ -45,6 +45,8 @@ func place(end client.TransferEnd) string {
 
 func (cli *console) transfers() *cobra.Command {
 	var finished bool
+	var instance string
+	var states []string
 
 	type operation func(api *client.Client, ctx context.Context, space, id uuid.UUID) (*http.Response, error)
 
@@ -74,14 +76,41 @@ func (cli *console) transfers() *cobra.Command {
 				return nil, err
 			}
 
-			return func(limit *int, cursor *string) (*http.Response, error) {
-				params := &client.ListTransfersParams{Limit: limit, Cursor: cursor, Finished: &finished}
+			filter := client.ListTransfersParams{Finished: &finished}
 
-				return api.ListTransfers(ctx, space, params)
+			if len(states) > 0 {
+				chosen := make([]client.TransferState, len(states))
+
+				for index, state := range states {
+					if chosen[index] = client.TransferState(state); !chosen[index].Valid() {
+						return nil, usage("--state does not know " + state + ".")
+					}
+				}
+
+				filter.State = &chosen
+			}
+
+			if instance != "" {
+				found, err := cli.instance(ctx, space, instance, "", "")
+
+				if err != nil {
+					return nil, err
+				}
+
+				filter.InstanceID = &found
+			}
+
+			return func(limit *int, cursor *string) (*http.Response, error) {
+				params := filter
+				params.Limit, params.Cursor = limit, cursor
+
+				return api.ListTransfers(ctx, space, &params)
 			}, nil
 		})
 
 	list.Flags().BoolVar(&finished, "finished", false, "include finished transfers")
+	list.Flags().StringSliceVar(&states, "state", nil, "only transfers in these states, such as running or failed")
+	list.Flags().StringVar(&instance, "instance", "", "only transfers of this instance")
 
 	return group(
 		"transfer", "Follow and control transfers of large files.", list,

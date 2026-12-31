@@ -6,10 +6,9 @@ import type {KeyboardEvent, ReactElement, ReactNode} from "react";
 import {api, isCode, unwrap, type Schema} from "@/api/client";
 import {listingQuery, textQuery} from "@/api/queries";
 import {useWorkspace} from "@/app/workspace";
-import {Button, buttonClass} from "@/ui/button";
+import {Button} from "@/ui/button";
 import {CodeView} from "@/ui/code";
 import {Dialog, Form} from "@/ui/dialog";
-import {Icon} from "@/ui/icon";
 import {Pending} from "@/ui/notice";
 import {Status} from "@/ui/status";
 import {useToast} from "@/ui/toast";
@@ -31,7 +30,7 @@ import {
     type FileVersion,
     type LineEnding,
 } from "./file-draft";
-import {buildAddress, joinPath} from "./file-path";
+import {joinPath} from "./file-path";
 import {ManagedNotice} from "./managed-notice";
 import {SessionNotice, SessionRefusal} from "./session-notice";
 
@@ -55,10 +54,7 @@ export function FilePage({place, name}: PageProps): ReactElement {
     const text = useQuery({...textQuery(id, instance.id, {path, volume}), enabled: readable});
 
     const download: ReactElement = (
-        <a href={buildAddress(id, instance.id, {path, volume})} download={name} className={buttonClass()}>
-            <Icon name="download" />
-            Download
-        </a>
+        <Button icon="download" onClick={() => place.download({path, volume})}>Download</Button>
     );
 
     if (listing.error !== null) {

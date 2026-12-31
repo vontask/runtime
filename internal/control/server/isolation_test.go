@@ -250,6 +250,10 @@ func (estate *estate) populate(t *testing.T, environment uuid.UUID) {
 	})
 
 	estate.hide("templateId", designed.ID)
+	estate.bodies["beginFileTransfer"] = []any{
+		object{"direction": "download", "path": "hidden.txt"},
+		object{"direction": "upload", "path": "hidden.txt", "size": 1},
+	}
 	estate.bodies["createTemplate"] = []any{object{"scopeId": estate.near, "name": "stolen", "definition": outline}}
 	estate.bodies["importTemplate"] = []any{object{"scopeId": estate.near, "content": "{}"}}
 	estate.bodies["createTemplateVersion"] = []any{object{"definition": outline}}

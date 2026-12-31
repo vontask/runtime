@@ -68,7 +68,7 @@ type Ends interface {
 	// Placed reports whether the content is in place already. It is asked when the agent was interrupted while placing.
 	Placed(ctx context.Context, transfer protocol.Transfer, digest string) (bool, error)
 
-	// Discard deletes what an attempt received, when the transfer is no longer wanted.
+	// Discard deletes what an end has kept for itself, when the transfer is no longer wanted.
 	Discard(transfer protocol.Transfer) error
 }
 
@@ -84,6 +84,31 @@ type Source interface {
 
 	// Check fails with CodeChanged when the content is no longer what it was when it was opened.
 	Check() error
+}
+
+// Discreet is a source that knows whether it may hold a secret that Runtime rendered.
+type Discreet interface {
+	Rendered() bool
+}
+
+// Growing is a source that is created while it is sent. Its Size means nothing before Result does.
+type Growing interface {
+	Source
+
+	// Bound is the most that the content is expected to have.
+	Bound() int64
+
+	// Fill creates the content, at most the given number of bytes ahead of what Await was asked for.
+	Fill(ctx context.Context, ahead int64) error
+
+	// Await returns how much of a run of bytes exists, once all of it does or the content has turned out to be shorter.
+	Await(ctx context.Context, offset int64, size int64) (int64, error)
+
+	// Result returns the size and the digest once the content is complete.
+	Result() (int64, string, bool)
+
+	// Release says that nothing before a position will be read again.
+	Release(position int64) error
 }
 
 // Target is content that arrives in parts, in any order and from several writers.

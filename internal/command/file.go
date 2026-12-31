@@ -4,11 +4,11 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"os"
-	"path"
 
 	"github.com/google/uuid"
 	"github.com/spf13/cobra"
@@ -181,8 +181,9 @@ func (cli *console) fileWrite(find located, volume *string) *cobra.Command {
 
 func (cli *console) fileDownload(find located, volume *string) *cobra.Command {
 	var target string
+	var archive, snapshot bool
 
-	cmd := leaf("download <instance> <path>", "Download a file.", 2,
+	cmd := leaf("download <instance> <path>", "Download a file, or a folder as an archive.", 2,
 		func(ctx context.Context, arguments []string) error {
 			api, space, found, err := find(ctx, arguments[0])
 
@@ -190,51 +191,97 @@ func (cli *console) fileDownload(find located, volume *string) *cobra.Command {
 				return err
 			}
 
-			params := &client.DownloadFileParams{Volume: volume, Path: arguments[1]}
+			origin := origin{
+				Space: space, Instance: found, Volume: *volume, Path: arguments[1], Archive: archive, Snapshot: snapshot,
+			}
 
-			response, err := api.DownloadFile(ctx, space, found, params)
+			begin := func() (record[client.Transfer], error) {
+				params := &client.BeginFileTransferParams{Volume: volume}
+
+				return fetch[client.Transfer](api.BeginFileTransfer(ctx, space, found, params, client.FileTransferCreate{
+					Direction: client.FileTransferCreateDirectionDownload, Path: arguments[1], Archive: &archive,
+					Snapshot: &snapshot,
+				}))
+			}
+
+			if target == "-" {
+				err = cli.printFile(ctx, origin, begin)
+			} else {
+				err = cli.saveFile(ctx, first(target, origin.name()), origin, begin)
+			}
+
+			if archive || snapshot || !unsupported(err) {
+				return err
+			}
+
+			return cli.downloadWhole(ctx, origin, target)
+		})
+
+	cmd.Annotations = map[string]string{annotationStream: "true"}
+
+	cmd.Long = "Download a file, or a folder as an archive.\n\n" +
+		"What arrives is kept beside the new file, so running an interrupted command again continues it."
+
+	cmd.Example = "  runtime file download lobby-1 world --archive -f world.tar.gz\n" +
+		"  runtime file download lobby-1 logs/latest.log --snapshot"
+
+	cmd.Flags().StringVarP(&target, "file", "f", "", "file to create, - for standard output (default the file's name)")
+	cmd.Flags().BoolVar(&archive, "archive", false, "download a folder as a .tar.gz archive")
+	cmd.Flags().BoolVar(&snapshot, "snapshot", false, "copy the file on its machine first, because it keeps changing")
+
+	return cmd
+}
+
+// unsupported reports whether the instance's agent is from before transfers.
+func unsupported(err error) bool {
+	var fault *failure
+
+	return errors.As(err, &fault) && fault.Code == codeUnsupported
+}
+
+// downloadWhole uses the request from before transfers, which has to start again after an interruption.
+func (cli *console) downloadWhole(ctx context.Context, origin origin, target string) error {
+	params := &client.DownloadFileParams{Volume: &origin.Volume, Path: origin.Path}
+
+	response, err := cli.api.DownloadFile(ctx, origin.Space, origin.Instance, params)
+
+	if err != nil {
+		return err
+	}
+
+	if response.StatusCode != http.StatusOK {
+		return discard(response, nil)
+	}
+
+	defer response.Body.Close()
+
+	if target == "-" {
+		return copyWhole(cli.streams.Output, response.Body)
+	}
+
+	return saveWhole(first(target, origin.name()), func(file io.Writer) error {
+		return copyWhole(file, response.Body)
+	})
+}
+
+func (cli *console) fileUpload(find located, volume *string) *cobra.Command {
+	var expected string
+	var replace, managed bool
+
+	var cmd *cobra.Command
+
+	cmd = leaf("upload <instance> <file> <path>", "Upload a local file.", 3,
+		func(ctx context.Context, arguments []string) error {
+			api, space, found, err := find(ctx, arguments[0])
 
 			if err != nil {
 				return err
 			}
 
-			if response.StatusCode != http.StatusOK {
-				return discard(response, nil)
-			}
-
-			defer response.Body.Close()
-
-			if target == "-" {
-				return copyWhole(cli.streams.Output, response.Body)
-			}
-
-			return saveWhole(first(target, path.Base(arguments[1])), func(file io.Writer) error {
-				return copyWhole(file, response.Body)
-			})
-		})
-
-	cmd.Annotations = map[string]string{annotationStream: "true"}
-
-	cmd.Flags().StringVarP(&target, "file", "f", "", "file to create, - for standard output (default the file's name)")
-
-	return cmd
-}
-
-func (cli *console) fileUpload(find located, volume *string) *cobra.Command {
-	var replace, managed bool
-
-	cmd := shown(cli, "upload <instance> <file> <path>", "Upload a local file.", 3, fileChanges,
-		func(ctx context.Context, arguments []string) (*http.Response, error) {
-			api, space, found, err := find(ctx, arguments[0])
-
-			if err != nil {
-				return nil, err
-			}
-
 			file, err := os.Open(arguments[1])
 
 			if err != nil {
-				return nil, usage(err.Error())
+				return usage(err.Error())
 			}
 
 			defer file.Close()
@@ -243,28 +290,60 @@ func (cli *console) fileUpload(find located, volume *string) *cobra.Command {
 			size, err := io.Copy(hash, file)
 
 			if err != nil {
-				return nil, usage("Could not read the input: " + err.Error())
-			}
-
-			if _, err := file.Seek(0, io.SeekStart); err != nil {
-				return nil, usage("Could not read the input: " + err.Error())
+				return usage("Could not read the input: " + err.Error())
 			}
 
 			digest := hex.EncodeToString(hash.Sum(nil))
+			params := &client.BeginFileTransferParams{Volume: volume}
 
-			params := &client.UploadFileParams{
+			begun, err := fetch[client.Transfer](api.BeginFileTransfer(ctx, space, found, params, client.FileTransferCreate{
+				Direction: client.FileTransferCreateDirectionUpload, Path: arguments[2], Size: &size, Digest: &digest,
+				Expected: changed(cmd, "expected", &expected), Replace: &replace, Managed: &managed,
+			}))
+
+			if err == nil {
+				exchange := cli.exchange(space, begun)
+
+				if err := exchange.upload(ctx, file); err != nil {
+					exchange.continues(err)
+
+					return err
+				}
+
+				return show(cli, transfers, exchange.transfer)
+			}
+
+			if !unsupported(err) || expected != "" {
+				return err
+			}
+
+			if _, err := file.Seek(0, io.SeekStart); err != nil {
+				return usage("Could not read the input: " + err.Error())
+			}
+
+			whole := &client.UploadFileParams{
 				Volume: volume, Path: arguments[2], Digest: &digest, Replace: &replace, Managed: &managed,
 			}
 
-			return api.UploadFileWithBody(
-				ctx, space, found, params, "application/octet-stream", file, contentLength(size),
-			)
+			placed, err := fetch[client.FileChange](api.UploadFileWithBody(
+				ctx, space, found, whole, "application/octet-stream", file, contentLength(size),
+			))
+
+			if err != nil {
+				return err
+			}
+
+			return show(cli, fileChanges, placed)
 		})
 
 	cmd.Annotations = map[string]string{annotationStream: "true"}
 
+	cmd.Long = "Upload a local file.\n\n" +
+		"The file appears once all of it has arrived. Running an interrupted command again continues it."
+
 	cmd.Example = "  runtime file upload lobby-1 world.zip backups/world.zip"
 
+	cmd.Flags().StringVar(&expected, "expected", "", "replace the file only if it still has this digest")
 	cmd.Flags().BoolVar(&replace, "replace", false, "replace a file at the path")
 
 	allowManaged(cmd, &managed)

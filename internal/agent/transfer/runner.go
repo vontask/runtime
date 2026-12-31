@@ -259,7 +259,7 @@ func (runner *Runner) remove(transfer protocol.Transfer) {
 
 	var err error
 
-	if transfer.Side == protocol.TransferTarget && ends != nil {
+	if ends != nil {
 		err = ends.Discard(transfer)
 	}
 
@@ -406,7 +406,7 @@ func (runner *Runner) conclude(ctx context.Context, transfer protocol.Transfer, 
 func (runner *Runner) clear(ends Ends, transfer protocol.Transfer, logger *slog.Logger) {
 	var err error
 
-	if transfer.Side == protocol.TransferTarget && ends != nil {
+	if ends != nil {
 		err = ends.Discard(transfer)
 	}
 

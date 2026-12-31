@@ -431,6 +431,24 @@ func (e FileKind) Valid() bool {
 	}
 }
 
+// Defines values for FileTransferCreateDirection.
+const (
+	FileTransferCreateDirectionDownload FileTransferCreateDirection = "download"
+	FileTransferCreateDirectionUpload   FileTransferCreateDirection = "upload"
+)
+
+// Valid indicates whether the value is a known member of the FileTransferCreateDirection enum.
+func (e FileTransferCreateDirection) Valid() bool {
+	switch e {
+	case FileTransferCreateDirectionDownload:
+		return true
+	case FileTransferCreateDirectionUpload:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for HookOnFailure.
 const (
 	Continue HookOnFailure = "continue"
@@ -2636,6 +2654,37 @@ type FileText struct {
 	Path   string        `json:"path"`
 }
 
+// FileTransferCreate defines model for FileTransferCreate.
+type FileTransferCreate struct {
+	// Archive Download a folder as a `.tar.gz` archive that is written while it is sent.
+	Archive *bool `json:"archive,omitempty"`
+
+	// Digest SHA-256 of the whole upload. Declare it now or when you complete the transfer.
+	Digest    *string                     `json:"digest,omitempty"`
+	Direction FileTransferCreateDirection `json:"direction"`
+
+	// Expected Replace the file only if it still has this digest.
+	Expected *string `json:"expected,omitempty"`
+
+	// Managed Allow a change to a file that the active release owns.
+	Managed *bool `json:"managed,omitempty"`
+
+	// Path The file, or the folder of an archive, where `.` is the live directory itself.
+	Path string `json:"path"`
+
+	// Replace Allow an existing file to be replaced.
+	Replace *bool `json:"replace,omitempty"`
+
+	// Size Bytes of an upload. Required for one.
+	Size *int64 `json:"size,omitempty"`
+
+	// Snapshot Copy the file on its machine before a download. Use it for a file that keeps changing.
+	Snapshot *bool `json:"snapshot,omitempty"`
+}
+
+// FileTransferCreateDirection defines model for FileTransferCreate.Direction.
+type FileTransferCreateDirection string
+
 // FileWrite defines model for FileWrite.
 type FileWrite struct {
 	// Content At most 1 MiB in UTF-8.
@@ -4364,7 +4413,7 @@ type Transfer struct {
 	ID         openapi_types.UUID `json:"id"`
 	PartSize   *int64             `json:"partSize,omitempty"`
 
-	// Purpose What the transfer serves, such as `asset` or `copy`.
+	// Purpose What the transfer serves, such as `asset`, `upload`, or `download`.
 	Purpose string `json:"purpose"`
 
 	// Rate Recent bytes for each second. Zero unless the transfer is running.
@@ -4375,7 +4424,7 @@ type Transfer struct {
 	Received int64           `json:"received"`
 	Route    TransferRoute   `json:"route"`
 
-	// Size Absent until the source has reported it.
+	// Size Absent until the source has reported it. An archive has one once all of it is written.
 	Size      *int64        `json:"size,omitempty"`
 	Source    TransferEnd   `json:"source"`
 	StartedAt *time.Time    `json:"startedAt,omitempty"`
@@ -4394,6 +4443,8 @@ type TransferComplete struct {
 
 // TransferEnd defines model for TransferEnd.
 type TransferEnd struct {
+	// Archive The path is a folder that is sent as a `.tar.gz` archive.
+	Archive       *bool               `json:"archive,omitempty"`
 	EnvironmentID *openapi_types.UUID `json:"environmentId,omitempty"`
 	InstanceID    *openapi_types.UUID `json:"instanceId,omitempty"`
 	Kind          TransferEndKind     `json:"kind"`
@@ -5358,6 +5409,12 @@ type WriteFileParams struct {
 	Volume *VolumeFilter `form:"volume,omitempty" json:"volume,omitempty"`
 }
 
+// BeginFileTransferParams defines parameters for BeginFileTransfer.
+type BeginFileTransferParams struct {
+	// Volume Work in this volume instead of the live directory. Nothing in a volume belongs to a release, so `managed` has no effect there.
+	Volume *VolumeFilter `form:"volume,omitempty" json:"volume,omitempty"`
+}
+
 // TakeVolumeParams defines parameters for TakeVolume.
 type TakeVolumeParams struct {
 	// IdempotencyKey Repeating a key returns the original result. Reusing one with a different request fails with `idempotency_mismatch`.
@@ -5578,11 +5635,24 @@ type ListTokensParams struct {
 // ListTransfersParams defines parameters for ListTransfers.
 type ListTransfersParams struct {
 	// Finished Include finished transfers.
-	Finished *bool  `form:"finished,omitempty" json:"finished,omitempty"`
-	Limit    *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+	Finished *bool `form:"finished,omitempty" json:"finished,omitempty"`
+
+	// State Only transfers in one of these states. This includes finished ones without `finished`.
+	State *[]TransferState `form:"state,omitempty" json:"state,omitempty"`
+
+	// InstanceID Only transfers to or from this instance.
+	InstanceID *openapi_types.UUID `form:"instanceId,omitempty" json:"instanceId,omitempty"`
+	Limit      *Limit              `form:"limit,omitempty" json:"limit,omitempty"`
 
 	// Cursor The `nextCursor` of the previous page.
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// ReadTransferParams defines parameters for ReadTransfer.
+type ReadTransferParams struct {
+	// Range One range of bytes.
+	Range   *string `json:"Range,omitempty"`
+	IfRange *string `json:"If-Range,omitempty"`
 }
 
 // WriteTransferParams defines parameters for WriteTransfer.
@@ -5761,6 +5831,9 @@ type MoveFileJSONRequestBody = FileMove
 
 // WriteFileJSONRequestBody defines body for WriteFile for application/json ContentType.
 type WriteFileJSONRequestBody = FileWrite
+
+// BeginFileTransferJSONRequestBody defines body for BeginFileTransfer for application/json ContentType.
+type BeginFileTransferJSONRequestBody = FileTransferCreate
 
 // TakeVolumeJSONRequestBody defines body for TakeVolume for application/json ContentType.
 type TakeVolumeJSONRequestBody = VolumeTakeover
@@ -7164,14 +7237,14 @@ type ClientInterface interface {
 
 	// DownloadFile Download a file.
 	//
-	// Needs `file.read`, and `secret.reveal` for a file that Runtime rendered. A download that fails after it began closes the connection before `Content-Length` bytes have arrived.
+	// Needs `file.read`, and `secret.reveal` for a file that Runtime rendered. An interrupted download has to start again, so prefer `beginFileTransfer` unless the instance's agent does not support it. A download that fails after it began closes the connection before `Content-Length` bytes have arrived.
 	//
 	// Corresponds with GET /workspaces/{workspaceId}/instances/{instanceId}/files/content (the `DownloadFile` operationId).
 	DownloadFile(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *DownloadFileParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// UploadFileWithBody Upload a file of at most 16 GiB.
+	// UploadFileWithBody Upload a file in one request.
 	//
-	// Needs `file.write`. The file appears only after all of it has arrived. See `FileChange` for the rules that every change follows.
+	// Needs `file.write`. An interrupted upload has to start again, so prefer `beginFileTransfer` unless the instance's agent does not support it. The file appears only after all of it has arrived. See `FileChange` for the rules that every change follows.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -7262,6 +7335,24 @@ type ClientInterface interface {
 	//
 	// Corresponds with PUT /workspaces/{workspaceId}/instances/{instanceId}/files/text (the `WriteFile` operationId).
 	WriteFile(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *WriteFileParams, body WriteFileJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// BeginFileTransferWithBody Begin an upload to an instance or a download from it.
+	//
+	// An upload needs `file.write`, and also `config.write` with `managed`. A download needs `file.read`, and `secret.reveal` for whatever Runtime rendered. An unfinished upload of yours with the same declaration is returned instead of a new one, so repeating the request continues it. Send or receive the content through the transfer. An agent that cannot take part fails the request with `transfer_unsupported`.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/transfers (the `BeginFileTransfer` operationId).
+	BeginFileTransferWithBody(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *BeginFileTransferParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// BeginFileTransfer Begin an upload to an instance or a download from it.
+	//
+	// An upload needs `file.write`, and also `config.write` with `managed`. A download needs `file.read`, and `secret.reveal` for whatever Runtime rendered. An unfinished upload of yours with the same declaration is returned instead of a new one, so repeating the request continues it. Send or receive the content through the transfer. An agent that cannot take part fails the request with `transfer_unsupported`.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/transfers (the `BeginFileTransfer` operationId).
+	BeginFileTransfer(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *BeginFileTransferParams, body BeginFileTransferJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetInstanceUsage Report what an instance uses now and used in the last day.
 	//
@@ -7929,7 +8020,7 @@ type ClientInterface interface {
 
 	// CompleteTransferWithBody Verify the whole file, and publish or place it.
 	//
-	// Only the author can complete a transfer. The digest is required unless it was declared at the beginning. An upload to storage has ended when this returns. An agent finishes a file for an instance afterwards, so read the transfer until it has ended. Repeating the request returns the first result.
+	// Only the author can complete a transfer. The digest is required unless it was declared at the beginning. An upload to storage has ended when this returns. An agent finishes a file for an instance afterwards, so read the transfer until it has ended. For a download, the digest is the one that the client calculated, and a wrong one fails the transfer with `digest_mismatch`. Repeating the request returns the first result.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -7938,12 +8029,19 @@ type ClientInterface interface {
 
 	// CompleteTransfer Verify the whole file, and publish or place it.
 	//
-	// Only the author can complete a transfer. The digest is required unless it was declared at the beginning. An upload to storage has ended when this returns. An agent finishes a file for an instance afterwards, so read the transfer until it has ended. Repeating the request returns the first result.
+	// Only the author can complete a transfer. The digest is required unless it was declared at the beginning. An upload to storage has ended when this returns. An agent finishes a file for an instance afterwards, so read the transfer until it has ended. For a download, the digest is the one that the client calculated, and a wrong one fails the transfer with `digest_mismatch`. Repeating the request returns the first result.
 	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /workspaces/{workspaceId}/transfers/{transferId}/complete (the `CompleteTransfer` operationId).
 	CompleteTransfer(ctx context.Context, workspaceID WorkspaceID, transferID TransferPath, body CompleteTransferJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReadTransfer Receive the content of a download.
+	//
+	// Only the author can receive content. The `ETag` never changes, so an interrupted download can continue with `Range`. Bytes that have not left the instance yet are waited for. A range that is exactly one part carries its `Content-Digest`. While the size of an archive is unknown, a range must name its end, and what the client received long ago can no longer be requested, which fails with `transfer_passed`. The transfer succeeds when the client completes it, or by itself a minute after all of its content has been sent. A response that fails after it began ends early.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/transfers/{transferId}/content (the `ReadTransfer` operationId).
+	ReadTransfer(ctx context.Context, workspaceID WorkspaceID, transferID TransferPath, params *ReadTransferParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// WriteTransferWithBody Send one part.
 	//
@@ -11036,7 +11134,7 @@ func (c *Client) CompressFiles(ctx context.Context, workspaceID WorkspaceID, ins
 
 // DownloadFile Download a file.
 //
-// Needs `file.read`, and `secret.reveal` for a file that Runtime rendered. A download that fails after it began closes the connection before `Content-Length` bytes have arrived.
+// Needs `file.read`, and `secret.reveal` for a file that Runtime rendered. An interrupted download has to start again, so prefer `beginFileTransfer` unless the instance's agent does not support it. A download that fails after it began closes the connection before `Content-Length` bytes have arrived.
 //
 // Corresponds with GET /workspaces/{workspaceId}/instances/{instanceId}/files/content (the `DownloadFile` operationId).
 func (c *Client) DownloadFile(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *DownloadFileParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -11051,9 +11149,9 @@ func (c *Client) DownloadFile(ctx context.Context, workspaceID WorkspaceID, inst
 	return c.Client.Do(req)
 }
 
-// UploadFileWithBody Upload a file of at most 16 GiB.
+// UploadFileWithBody Upload a file in one request.
 //
-// Needs `file.write`. The file appears only after all of it has arrived. See `FileChange` for the rules that every change follows.
+// Needs `file.write`. An interrupted upload has to start again, so prefer `beginFileTransfer` unless the instance's agent does not support it. The file appears only after all of it has arrived. See `FileChange` for the rules that every change follows.
 //
 // Takes any type of body and a specified content type.
 //
@@ -11255,6 +11353,44 @@ func (c *Client) WriteFileWithBody(ctx context.Context, workspaceID WorkspaceID,
 // Corresponds with PUT /workspaces/{workspaceId}/instances/{instanceId}/files/text (the `WriteFile` operationId).
 func (c *Client) WriteFile(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *WriteFileParams, body WriteFileJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewWriteFileRequest(c.Server, workspaceID, instanceID, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// BeginFileTransferWithBody Begin an upload to an instance or a download from it.
+//
+// An upload needs `file.write`, and also `config.write` with `managed`. A download needs `file.read`, and `secret.reveal` for whatever Runtime rendered. An unfinished upload of yours with the same declaration is returned instead of a new one, so repeating the request continues it. Send or receive the content through the transfer. An agent that cannot take part fails the request with `transfer_unsupported`.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/transfers (the `BeginFileTransfer` operationId).
+func (c *Client) BeginFileTransferWithBody(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *BeginFileTransferParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewBeginFileTransferRequestWithBody(c.Server, workspaceID, instanceID, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// BeginFileTransfer Begin an upload to an instance or a download from it.
+//
+// An upload needs `file.write`, and also `config.write` with `managed`. A download needs `file.read`, and `secret.reveal` for whatever Runtime rendered. An unfinished upload of yours with the same declaration is returned instead of a new one, so repeating the request continues it. Send or receive the content through the transfer. An agent that cannot take part fails the request with `transfer_unsupported`.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/transfers (the `BeginFileTransfer` operationId).
+func (c *Client) BeginFileTransfer(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *BeginFileTransferParams, body BeginFileTransferJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewBeginFileTransferRequest(c.Server, workspaceID, instanceID, params, body)
 	if err != nil {
 		return nil, err
 	}
@@ -12891,7 +13027,7 @@ func (c *Client) GetTransfer(ctx context.Context, workspaceID WorkspaceID, trans
 
 // CompleteTransferWithBody Verify the whole file, and publish or place it.
 //
-// Only the author can complete a transfer. The digest is required unless it was declared at the beginning. An upload to storage has ended when this returns. An agent finishes a file for an instance afterwards, so read the transfer until it has ended. Repeating the request returns the first result.
+// Only the author can complete a transfer. The digest is required unless it was declared at the beginning. An upload to storage has ended when this returns. An agent finishes a file for an instance afterwards, so read the transfer until it has ended. For a download, the digest is the one that the client calculated, and a wrong one fails the transfer with `digest_mismatch`. Repeating the request returns the first result.
 //
 // Takes any type of body and a specified content type.
 //
@@ -12910,13 +13046,30 @@ func (c *Client) CompleteTransferWithBody(ctx context.Context, workspaceID Works
 
 // CompleteTransfer Verify the whole file, and publish or place it.
 //
-// Only the author can complete a transfer. The digest is required unless it was declared at the beginning. An upload to storage has ended when this returns. An agent finishes a file for an instance afterwards, so read the transfer until it has ended. Repeating the request returns the first result.
+// Only the author can complete a transfer. The digest is required unless it was declared at the beginning. An upload to storage has ended when this returns. An agent finishes a file for an instance afterwards, so read the transfer until it has ended. For a download, the digest is the one that the client calculated, and a wrong one fails the transfer with `digest_mismatch`. Repeating the request returns the first result.
 //
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /workspaces/{workspaceId}/transfers/{transferId}/complete (the `CompleteTransfer` operationId).
 func (c *Client) CompleteTransfer(ctx context.Context, workspaceID WorkspaceID, transferID TransferPath, body CompleteTransferJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewCompleteTransferRequest(c.Server, workspaceID, transferID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReadTransfer Receive the content of a download.
+//
+// Only the author can receive content. The `ETag` never changes, so an interrupted download can continue with `Range`. Bytes that have not left the instance yet are waited for. A range that is exactly one part carries its `Content-Digest`. While the size of an archive is unknown, a range must name its end, and what the client received long ago can no longer be requested, which fails with `transfer_passed`. The transfer succeeds when the client completes it, or by itself a minute after all of its content has been sent. A response that fails after it began ends early.
+//
+// Corresponds with GET /workspaces/{workspaceId}/transfers/{transferId}/content (the `ReadTransfer` operationId).
+func (c *Client) ReadTransfer(ctx context.Context, workspaceID WorkspaceID, transferID TransferPath, params *ReadTransferParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReadTransferRequest(c.Server, workspaceID, transferID, params)
 	if err != nil {
 		return nil, err
 	}
@@ -20814,6 +20967,87 @@ func NewWriteFileRequestWithBody(server string, workspaceID WorkspaceID, instanc
 	return req, nil
 }
 
+// NewBeginFileTransferRequest calls the generic BeginFileTransfer builder with application/json body
+func NewBeginFileTransferRequest(server string, workspaceID WorkspaceID, instanceID InstancePath, params *BeginFileTransferParams, body BeginFileTransferJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewBeginFileTransferRequestWithBody(server, workspaceID, instanceID, params, "application/json", bodyReader)
+}
+
+// NewBeginFileTransferRequestWithBody constructs an http.Request for the BeginFileTransfer method, with any body, and a specified content type
+func NewBeginFileTransferRequestWithBody(server string, workspaceID WorkspaceID, instanceID InstancePath, params *BeginFileTransferParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "instanceId", instanceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/instances/" + pathParam1 + "/files/transfers"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Volume != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "volume", *params.Volume, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewGetInstanceUsageRequest constructs an http.Request for the GetInstanceUsage method
 func NewGetInstanceUsageRequest(server string, workspaceID WorkspaceID, instanceID openapi_types.UUID) (*http.Request, error) {
 	var err error
@@ -25045,6 +25279,30 @@ func NewListTransfersRequest(server string, workspaceID WorkspaceID, params *Lis
 
 		}
 
+		if params.State != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "state", *params.State, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.InstanceID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "instanceId", *params.InstanceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
 		if params.Limit != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
@@ -25215,6 +25473,73 @@ func NewCompleteTransferRequestWithBody(server string, workspaceID WorkspaceID, 
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewReadTransferRequest constructs an http.Request for the ReadTransfer method
+func NewReadTransferRequest(server string, workspaceID WorkspaceID, transferID TransferPath, params *ReadTransferParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "transferId", transferID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/transfers/" + pathParam1 + "/content"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+
+		if params.Range != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "Range", *params.Range, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("Range", headerParam0)
+		}
+
+		if params.IfRange != nil {
+			var headerParam1 string
+
+			headerParam1, err = runtime.StyleParamWithOptions("simple", false, "If-Range", *params.IfRange, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("If-Range", headerParam1)
+		}
+
+	}
 
 	return req, nil
 }
@@ -27608,16 +27933,16 @@ type ClientWithResponsesInterface interface {
 
 	// DownloadFileWithResponse Download a file.
 	//
-	// Needs `file.read`, and `secret.reveal` for a file that Runtime rendered. A download that fails after it began closes the connection before `Content-Length` bytes have arrived.
+	// Needs `file.read`, and `secret.reveal` for a file that Runtime rendered. An interrupted download has to start again, so prefer `beginFileTransfer` unless the instance's agent does not support it. A download that fails after it began closes the connection before `Content-Length` bytes have arrived.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /workspaces/{workspaceId}/instances/{instanceId}/files/content (the `DownloadFile` operationId).
 	DownloadFileWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *DownloadFileParams, reqEditors ...RequestEditorFn) (*DownloadFileResponse, error)
 
-	// UploadFileWithBodyWithResponse Upload a file of at most 16 GiB.
+	// UploadFileWithBodyWithResponse Upload a file in one request.
 	//
-	// Needs `file.write`. The file appears only after all of it has arrived. See `FileChange` for the rules that every change follows.
+	// Needs `file.write`. An interrupted upload has to start again, so prefer `beginFileTransfer` unless the instance's agent does not support it. The file appears only after all of it has arrived. See `FileChange` for the rules that every change follows.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -27710,6 +28035,24 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with PUT /workspaces/{workspaceId}/instances/{instanceId}/files/text (the `WriteFile` operationId).
 	WriteFileWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *WriteFileParams, body WriteFileJSONRequestBody, reqEditors ...RequestEditorFn) (*WriteFileResponse, error)
+
+	// BeginFileTransferWithBodyWithResponse Begin an upload to an instance or a download from it.
+	//
+	// An upload needs `file.write`, and also `config.write` with `managed`. A download needs `file.read`, and `secret.reveal` for whatever Runtime rendered. An unfinished upload of yours with the same declaration is returned instead of a new one, so repeating the request continues it. Send or receive the content through the transfer. An agent that cannot take part fails the request with `transfer_unsupported`.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/transfers (the `BeginFileTransfer` operationId).
+	BeginFileTransferWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *BeginFileTransferParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*BeginFileTransferResponse, error)
+
+	// BeginFileTransferWithResponse Begin an upload to an instance or a download from it.
+	//
+	// An upload needs `file.write`, and also `config.write` with `managed`. A download needs `file.read`, and `secret.reveal` for whatever Runtime rendered. An unfinished upload of yours with the same declaration is returned instead of a new one, so repeating the request continues it. Send or receive the content through the transfer. An agent that cannot take part fails the request with `transfer_unsupported`.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/transfers (the `BeginFileTransfer` operationId).
+	BeginFileTransferWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *BeginFileTransferParams, body BeginFileTransferJSONRequestBody, reqEditors ...RequestEditorFn) (*BeginFileTransferResponse, error)
 
 	// GetInstanceUsageWithResponse Report what an instance uses now and used in the last day.
 	//
@@ -28477,7 +28820,7 @@ type ClientWithResponsesInterface interface {
 
 	// CompleteTransferWithBodyWithResponse Verify the whole file, and publish or place it.
 	//
-	// Only the author can complete a transfer. The digest is required unless it was declared at the beginning. An upload to storage has ended when this returns. An agent finishes a file for an instance afterwards, so read the transfer until it has ended. Repeating the request returns the first result.
+	// Only the author can complete a transfer. The digest is required unless it was declared at the beginning. An upload to storage has ended when this returns. An agent finishes a file for an instance afterwards, so read the transfer until it has ended. For a download, the digest is the one that the client calculated, and a wrong one fails the transfer with `digest_mismatch`. Repeating the request returns the first result.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -28486,12 +28829,21 @@ type ClientWithResponsesInterface interface {
 
 	// CompleteTransferWithResponse Verify the whole file, and publish or place it.
 	//
-	// Only the author can complete a transfer. The digest is required unless it was declared at the beginning. An upload to storage has ended when this returns. An agent finishes a file for an instance afterwards, so read the transfer until it has ended. Repeating the request returns the first result.
+	// Only the author can complete a transfer. The digest is required unless it was declared at the beginning. An upload to storage has ended when this returns. An agent finishes a file for an instance afterwards, so read the transfer until it has ended. For a download, the digest is the one that the client calculated, and a wrong one fails the transfer with `digest_mismatch`. Repeating the request returns the first result.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /workspaces/{workspaceId}/transfers/{transferId}/complete (the `CompleteTransfer` operationId).
 	CompleteTransferWithResponse(ctx context.Context, workspaceID WorkspaceID, transferID TransferPath, body CompleteTransferJSONRequestBody, reqEditors ...RequestEditorFn) (*CompleteTransferResponse, error)
+
+	// ReadTransferWithResponse Receive the content of a download.
+	//
+	// Only the author can receive content. The `ETag` never changes, so an interrupted download can continue with `Range`. Bytes that have not left the instance yet are waited for. A range that is exactly one part carries its `Content-Digest`. While the size of an archive is unknown, a range must name its end, and what the client received long ago can no longer be requested, which fails with `transfer_passed`. The transfer succeeds when the client completes it, or by itself a minute after all of its content has been sent. A response that fails after it began ends early.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/transfers/{transferId}/content (the `ReadTransfer` operationId).
+	ReadTransferWithResponse(ctx context.Context, workspaceID WorkspaceID, transferID TransferPath, params *ReadTransferParams, reqEditors ...RequestEditorFn) (*ReadTransferResponse, error)
 
 	// WriteTransferWithBodyWithResponse Send one part.
 	//
@@ -34949,6 +35301,61 @@ func (r WriteFileResponse) ContentType() string {
 	return ""
 }
 
+type BeginFileTransferResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Transfer
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *Transfer
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r BeginFileTransferResponse) GetJSON200() *Transfer {
+	return r.JSON200
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r BeginFileTransferResponse) GetJSON201() *Transfer {
+	return r.JSON201
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r BeginFileTransferResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r BeginFileTransferResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r BeginFileTransferResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r BeginFileTransferResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r BeginFileTransferResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetInstanceUsageResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -38452,6 +38859,47 @@ func (r CompleteTransferResponse) ContentType() string {
 	return ""
 }
 
+type ReadTransferResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ReadTransferResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ReadTransferResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ReadTransferResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ReadTransferResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ReadTransferResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type WriteTransferResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -41711,7 +42159,7 @@ func (c *ClientWithResponses) CompressFilesWithResponse(ctx context.Context, wor
 
 // DownloadFileWithResponse Download a file.
 //
-// Needs `file.read`, and `secret.reveal` for a file that Runtime rendered. A download that fails after it began closes the connection before `Content-Length` bytes have arrived.
+// Needs `file.read`, and `secret.reveal` for a file that Runtime rendered. An interrupted download has to start again, so prefer `beginFileTransfer` unless the instance's agent does not support it. A download that fails after it began closes the connection before `Content-Length` bytes have arrived.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -41724,9 +42172,9 @@ func (c *ClientWithResponses) DownloadFileWithResponse(ctx context.Context, work
 	return ParseDownloadFileResponse(rsp)
 }
 
-// UploadFileWithBodyWithResponse Upload a file of at most 16 GiB.
+// UploadFileWithBodyWithResponse Upload a file in one request.
 //
-// Needs `file.write`. The file appears only after all of it has arrived. See `FileChange` for the rules that every change follows.
+// Needs `file.write`. An interrupted upload has to start again, so prefer `beginFileTransfer` unless the instance's agent does not support it. The file appears only after all of it has arrived. See `FileChange` for the rules that every change follows.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -41890,6 +42338,36 @@ func (c *ClientWithResponses) WriteFileWithResponse(ctx context.Context, workspa
 		return nil, err
 	}
 	return ParseWriteFileResponse(rsp)
+}
+
+// BeginFileTransferWithBodyWithResponse Begin an upload to an instance or a download from it.
+//
+// An upload needs `file.write`, and also `config.write` with `managed`. A download needs `file.read`, and `secret.reveal` for whatever Runtime rendered. An unfinished upload of yours with the same declaration is returned instead of a new one, so repeating the request continues it. Send or receive the content through the transfer. An agent that cannot take part fails the request with `transfer_unsupported`.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/transfers (the `BeginFileTransfer` operationId).
+func (c *ClientWithResponses) BeginFileTransferWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *BeginFileTransferParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*BeginFileTransferResponse, error) {
+	rsp, err := c.BeginFileTransferWithBody(ctx, workspaceID, instanceID, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseBeginFileTransferResponse(rsp)
+}
+
+// BeginFileTransferWithResponse Begin an upload to an instance or a download from it.
+//
+// An upload needs `file.write`, and also `config.write` with `managed`. A download needs `file.read`, and `secret.reveal` for whatever Runtime rendered. An unfinished upload of yours with the same declaration is returned instead of a new one, so repeating the request continues it. Send or receive the content through the transfer. An agent that cannot take part fails the request with `transfer_unsupported`.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/transfers (the `BeginFileTransfer` operationId).
+func (c *ClientWithResponses) BeginFileTransferWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *BeginFileTransferParams, body BeginFileTransferJSONRequestBody, reqEditors ...RequestEditorFn) (*BeginFileTransferResponse, error) {
+	rsp, err := c.BeginFileTransfer(ctx, workspaceID, instanceID, params, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseBeginFileTransferResponse(rsp)
 }
 
 // GetInstanceUsageWithResponse Report what an instance uses now and used in the last day.
@@ -43234,7 +43712,7 @@ func (c *ClientWithResponses) GetTransferWithResponse(ctx context.Context, works
 
 // CompleteTransferWithBodyWithResponse Verify the whole file, and publish or place it.
 //
-// Only the author can complete a transfer. The digest is required unless it was declared at the beginning. An upload to storage has ended when this returns. An agent finishes a file for an instance afterwards, so read the transfer until it has ended. Repeating the request returns the first result.
+// Only the author can complete a transfer. The digest is required unless it was declared at the beginning. An upload to storage has ended when this returns. An agent finishes a file for an instance afterwards, so read the transfer until it has ended. For a download, the digest is the one that the client calculated, and a wrong one fails the transfer with `digest_mismatch`. Repeating the request returns the first result.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -43249,7 +43727,7 @@ func (c *ClientWithResponses) CompleteTransferWithBodyWithResponse(ctx context.C
 
 // CompleteTransferWithResponse Verify the whole file, and publish or place it.
 //
-// Only the author can complete a transfer. The digest is required unless it was declared at the beginning. An upload to storage has ended when this returns. An agent finishes a file for an instance afterwards, so read the transfer until it has ended. Repeating the request returns the first result.
+// Only the author can complete a transfer. The digest is required unless it was declared at the beginning. An upload to storage has ended when this returns. An agent finishes a file for an instance afterwards, so read the transfer until it has ended. For a download, the digest is the one that the client calculated, and a wrong one fails the transfer with `digest_mismatch`. Repeating the request returns the first result.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -43260,6 +43738,21 @@ func (c *ClientWithResponses) CompleteTransferWithResponse(ctx context.Context, 
 		return nil, err
 	}
 	return ParseCompleteTransferResponse(rsp)
+}
+
+// ReadTransferWithResponse Receive the content of a download.
+//
+// Only the author can receive content. The `ETag` never changes, so an interrupted download can continue with `Range`. Bytes that have not left the instance yet are waited for. A range that is exactly one part carries its `Content-Digest`. While the size of an archive is unknown, a range must name its end, and what the client received long ago can no longer be requested, which fails with `transfer_passed`. The transfer succeeds when the client completes it, or by itself a minute after all of its content has been sent. A response that fails after it began ends early.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/transfers/{transferId}/content (the `ReadTransfer` operationId).
+func (c *ClientWithResponses) ReadTransferWithResponse(ctx context.Context, workspaceID WorkspaceID, transferID TransferPath, params *ReadTransferParams, reqEditors ...RequestEditorFn) (*ReadTransferResponse, error) {
+	rsp, err := c.ReadTransfer(ctx, workspaceID, transferID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReadTransferResponse(rsp)
 }
 
 // WriteTransferWithBodyWithResponse Send one part.
@@ -47974,6 +48467,46 @@ func ParseWriteFileResponse(rsp *http.Response) (*WriteFileResponse, error) {
 	return response, nil
 }
 
+// ParseBeginFileTransferResponse parses an HTTP response from a BeginFileTransferWithResponse call
+func ParseBeginFileTransferResponse(rsp *http.Response) (*BeginFileTransferResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &BeginFileTransferResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Transfer
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest Transfer
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetInstanceUsageResponse parses an HTTP response from a GetInstanceUsageWithResponse call
 func ParseGetInstanceUsageResponse(rsp *http.Response) (*GetInstanceUsageResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -50382,6 +50915,32 @@ func ParseCompleteTransferResponse(rsp *http.Response) (*CompleteTransferRespons
 		}
 		response.JSON200 = &dest
 
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseReadTransferResponse parses an HTTP response from a ReadTransferWithResponse call
+func ParseReadTransferResponse(rsp *http.Response) (*ReadTransferResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ReadTransferResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
 		var dest Error
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {

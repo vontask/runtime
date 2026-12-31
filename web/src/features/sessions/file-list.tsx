@@ -22,7 +22,7 @@ import {
     SELECTION_LIMIT,
     type FilePlace,
 } from "./file-dialogs";
-import {buildAddress, checkArchive, joinPath, writeSearch} from "./file-path";
+import {checkArchive, joinPath, writeSearch} from "./file-path";
 
 type Entry = Schema<"FileEntry">;
 
@@ -201,20 +201,11 @@ interface RowProps {
 }
 
 function FileRow({place, entry, marked, onMark, onAct}: RowProps): ReactElement {
-    const {instance, access, folder, volume} = place;
-    const {id} = useWorkspace();
+    const {access, folder, volume, download} = place;
     const {name, kind, size, modifiedAt, drifted, rendered} = entry;
-    const address: string = buildAddress(id, instance.id, {path: joinPath(folder, name), volume});
+    const path: string = joinPath(folder, name);
     const downloadable: boolean = kind === "file" && (!rendered || access.reveal);
-
-    function download(): void {
-        const link: HTMLAnchorElement = document.createElement("a");
-
-        link.href = address;
-        link.download = name;
-
-        link.click();
-    }
+    const offered: boolean = downloadable || kind === "folder" || access.write;
 
     return (
         <tr>
@@ -243,9 +234,21 @@ function FileRow({place, entry, marked, onMark, onAct}: RowProps): ReactElement 
                 : <Cell />}
             <Cell label="Modified"><Moment at={modifiedAt} /></Cell>
             <Cell>
-                {(access.write || downloadable) && (
+                {offered && (
                     <Menu trigger={<Button small tone="quiet" icon="more" aria-label={`Actions for ${name}`} />}>
-                        {downloadable && <Item icon="download" onSelect={download}>Download</Item>}
+                        {downloadable && (
+                            <>
+                                <Item icon="download" onSelect={() => download({path, volume})}>Download</Item>
+                                <Item icon="copy" onSelect={() => download({path, volume, snapshot: true})}>
+                                    Download a snapshot
+                                </Item>
+                            </>
+                        )}
+                        {kind === "folder" && (
+                            <Item icon="download" onSelect={() => download({path, volume, archive: true})}>
+                                Download as .tar.gz
+                            </Item>
+                        )}
                         {access.write && (
                             <>
                                 <Item icon="draft" onSelect={() => onAct("move")}>Rename or move</Item>

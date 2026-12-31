@@ -430,6 +430,24 @@ func (e FileKind) Valid() bool {
 	}
 }
 
+// Defines values for FileTransferCreateDirection.
+const (
+	FileTransferCreateDirectionDownload FileTransferCreateDirection = "download"
+	FileTransferCreateDirectionUpload   FileTransferCreateDirection = "upload"
+)
+
+// Valid indicates whether the value is a known member of the FileTransferCreateDirection enum.
+func (e FileTransferCreateDirection) Valid() bool {
+	switch e {
+	case FileTransferCreateDirectionDownload:
+		return true
+	case FileTransferCreateDirectionUpload:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for HookOnFailure.
 const (
 	Continue HookOnFailure = "continue"
@@ -2635,6 +2653,37 @@ type FileText struct {
 	Path   string        `json:"path"`
 }
 
+// FileTransferCreate defines model for FileTransferCreate.
+type FileTransferCreate struct {
+	// Archive Download a folder as a `.tar.gz` archive that is written while it is sent.
+	Archive *bool `json:"archive,omitempty"`
+
+	// Digest SHA-256 of the whole upload. Declare it now or when you complete the transfer.
+	Digest    *string                     `json:"digest,omitempty"`
+	Direction FileTransferCreateDirection `json:"direction"`
+
+	// Expected Replace the file only if it still has this digest.
+	Expected *string `json:"expected,omitempty"`
+
+	// Managed Allow a change to a file that the active release owns.
+	Managed *bool `json:"managed,omitempty"`
+
+	// Path The file, or the folder of an archive, where `.` is the live directory itself.
+	Path string `json:"path"`
+
+	// Replace Allow an existing file to be replaced.
+	Replace *bool `json:"replace,omitempty"`
+
+	// Size Bytes of an upload. Required for one.
+	Size *int64 `json:"size,omitempty"`
+
+	// Snapshot Copy the file on its machine before a download. Use it for a file that keeps changing.
+	Snapshot *bool `json:"snapshot,omitempty"`
+}
+
+// FileTransferCreateDirection defines model for FileTransferCreate.Direction.
+type FileTransferCreateDirection string
+
 // FileWrite defines model for FileWrite.
 type FileWrite struct {
 	// Content At most 1 MiB in UTF-8.
@@ -4363,7 +4412,7 @@ type Transfer struct {
 	ID         openapi_types.UUID `json:"id"`
 	PartSize   *int64             `json:"partSize,omitempty"`
 
-	// Purpose What the transfer serves, such as `asset` or `copy`.
+	// Purpose What the transfer serves, such as `asset`, `upload`, or `download`.
 	Purpose string `json:"purpose"`
 
 	// Rate Recent bytes for each second. Zero unless the transfer is running.
@@ -4374,7 +4423,7 @@ type Transfer struct {
 	Received int64           `json:"received"`
 	Route    TransferRoute   `json:"route"`
 
-	// Size Absent until the source has reported it.
+	// Size Absent until the source has reported it. An archive has one once all of it is written.
 	Size      *int64        `json:"size,omitempty"`
 	Source    TransferEnd   `json:"source"`
 	StartedAt *time.Time    `json:"startedAt,omitempty"`
@@ -4393,6 +4442,8 @@ type TransferComplete struct {
 
 // TransferEnd defines model for TransferEnd.
 type TransferEnd struct {
+	// Archive The path is a folder that is sent as a `.tar.gz` archive.
+	Archive       *bool               `json:"archive,omitempty"`
 	EnvironmentID *openapi_types.UUID `json:"environmentId,omitempty"`
 	InstanceID    *openapi_types.UUID `json:"instanceId,omitempty"`
 	Kind          TransferEndKind     `json:"kind"`
@@ -5357,6 +5408,12 @@ type WriteFileParams struct {
 	Volume *VolumeFilter `form:"volume,omitempty" json:"volume,omitempty"`
 }
 
+// BeginFileTransferParams defines parameters for BeginFileTransfer.
+type BeginFileTransferParams struct {
+	// Volume Work in this volume instead of the live directory. Nothing in a volume belongs to a release, so `managed` has no effect there.
+	Volume *VolumeFilter `form:"volume,omitempty" json:"volume,omitempty"`
+}
+
 // TakeVolumeParams defines parameters for TakeVolume.
 type TakeVolumeParams struct {
 	// IdempotencyKey Repeating a key returns the original result. Reusing one with a different request fails with `idempotency_mismatch`.
@@ -5577,11 +5634,24 @@ type ListTokensParams struct {
 // ListTransfersParams defines parameters for ListTransfers.
 type ListTransfersParams struct {
 	// Finished Include finished transfers.
-	Finished *bool  `form:"finished,omitempty" json:"finished,omitempty"`
-	Limit    *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+	Finished *bool `form:"finished,omitempty" json:"finished,omitempty"`
+
+	// State Only transfers in one of these states. This includes finished ones without `finished`.
+	State *[]TransferState `form:"state,omitempty" json:"state,omitempty"`
+
+	// InstanceID Only transfers to or from this instance.
+	InstanceID *openapi_types.UUID `form:"instanceId,omitempty" json:"instanceId,omitempty"`
+	Limit      *Limit              `form:"limit,omitempty" json:"limit,omitempty"`
 
 	// Cursor The `nextCursor` of the previous page.
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// ReadTransferParams defines parameters for ReadTransfer.
+type ReadTransferParams struct {
+	// Range One range of bytes.
+	Range   *string `json:"Range,omitempty"`
+	IfRange *string `json:"If-Range,omitempty"`
 }
 
 // WriteTransferParams defines parameters for WriteTransfer.
@@ -5760,6 +5830,9 @@ type MoveFileJSONRequestBody = FileMove
 
 // WriteFileJSONRequestBody defines body for WriteFile for application/json ContentType.
 type WriteFileJSONRequestBody = FileWrite
+
+// BeginFileTransferJSONRequestBody defines body for BeginFileTransfer for application/json ContentType.
+type BeginFileTransferJSONRequestBody = FileTransferCreate
 
 // TakeVolumeJSONRequestBody defines body for TakeVolume for application/json ContentType.
 type TakeVolumeJSONRequestBody = VolumeTakeover
@@ -6225,7 +6298,7 @@ type ServerInterface interface {
 	// DownloadFile Download a file.
 	// (GET /workspaces/{workspaceId}/instances/{instanceId}/files/content)
 	DownloadFile(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, instanceID InstancePath, params DownloadFileParams)
-	// UploadFile Upload a file of at most 16 GiB.
+	// UploadFile Upload a file in one request.
 	// (PUT /workspaces/{workspaceId}/instances/{instanceId}/files/content)
 	UploadFile(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, instanceID InstancePath, params UploadFileParams)
 	// DeleteFiles Delete files and folders with everything in them.
@@ -6246,6 +6319,9 @@ type ServerInterface interface {
 	// WriteFile Create or replace a text file of at most 1 MiB.
 	// (PUT /workspaces/{workspaceId}/instances/{instanceId}/files/text)
 	WriteFile(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, instanceID InstancePath, params WriteFileParams)
+	// BeginFileTransfer Begin an upload to an instance or a download from it.
+	// (POST /workspaces/{workspaceId}/instances/{instanceId}/files/transfers)
+	BeginFileTransfer(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, instanceID InstancePath, params BeginFileTransferParams)
 	// GetInstanceUsage Report what an instance uses now and used in the last day.
 	// (GET /workspaces/{workspaceId}/instances/{instanceId}/usage)
 	GetInstanceUsage(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, instanceID openapi_types.UUID)
@@ -6468,6 +6544,9 @@ type ServerInterface interface {
 	// CompleteTransfer Verify the whole file, and publish or place it.
 	// (POST /workspaces/{workspaceId}/transfers/{transferId}/complete)
 	CompleteTransfer(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, transferID TransferPath)
+	// ReadTransfer Receive the content of a download.
+	// (GET /workspaces/{workspaceId}/transfers/{transferId}/content)
+	ReadTransfer(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, transferID TransferPath, params ReadTransferParams)
 	// WriteTransfer Send one part.
 	// (PUT /workspaces/{workspaceId}/transfers/{transferId}/content)
 	WriteTransfer(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, transferID TransferPath, params WriteTransferParams)
@@ -12057,6 +12136,57 @@ func (siw *ServerInterfaceWrapper) WriteFile(w http.ResponseWriter, r *http.Requ
 	handler.ServeHTTP(w, r)
 }
 
+// BeginFileTransfer operation middleware
+func (siw *ServerInterfaceWrapper) BeginFileTransfer(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "instanceId" -------------
+	var instanceID InstancePath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "instanceId", r.PathValue("instanceId"), &instanceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "instanceId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params BeginFileTransferParams
+
+	// ------------- Optional query parameter "volume" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "volume", r.URL.Query(), &params.Volume, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "volume"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "volume", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.BeginFileTransfer(w, r, workspaceID, instanceID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetInstanceUsage operation middleware
 func (siw *ServerInterfaceWrapper) GetInstanceUsage(w http.ResponseWriter, r *http.Request) {
 
@@ -15323,6 +15453,32 @@ func (siw *ServerInterfaceWrapper) ListTransfers(w http.ResponseWriter, r *http.
 		return
 	}
 
+	// ------------- Optional query parameter "state" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "state", r.URL.Query(), &params.State, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "state"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "state", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "instanceId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "instanceId", r.URL.Query(), &params.InstanceID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "instanceId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "instanceId", Err: err})
+		}
+		return
+	}
+
 	// ------------- Optional query parameter "limit" -------------
 
 	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
@@ -15456,6 +15612,84 @@ func (siw *ServerInterfaceWrapper) CompleteTransfer(w http.ResponseWriter, r *ht
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.CompleteTransfer(w, r, workspaceID, transferID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReadTransfer operation middleware
+func (siw *ServerInterfaceWrapper) ReadTransfer(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "transferId" -------------
+	var transferID TransferPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "transferId", r.PathValue("transferId"), &transferID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "transferId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ReadTransferParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Range" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Range")]; found {
+		var Range string
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Range", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Range", valueList[0], &Range, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Range", Err: err})
+			return
+		}
+
+		params.Range = &Range
+
+	}
+
+	// ------------- Optional header parameter "If-Range" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("If-Range")]; found {
+		var IfRange string
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "If-Range", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "If-Range", valueList[0], &IfRange, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "If-Range", Err: err})
+			return
+		}
+
+		params.IfRange = &IfRange
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReadTransfer(w, r, workspaceID, transferID, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -16436,6 +16670,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/workspaces/{workspaceId}/transfers/{transferId}", wrapper.CancelTransfer)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/transfers/{transferId}", wrapper.GetTransfer)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/transfers/{transferId}/parts", wrapper.ListTransferParts)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/transfers/{transferId}/content", wrapper.ReadTransfer)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/workspaces/{workspaceId}/transfers/{transferId}/content", wrapper.WriteTransfer)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/transfers/{transferId}/complete", wrapper.CompleteTransfer)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/transfers/{transferId}/pause", wrapper.PauseTransfer)
@@ -16515,6 +16750,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/workspaces/{workspaceId}/instances/{instanceId}/files/text", wrapper.WriteFile)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/instances/{instanceId}/files/content", wrapper.DownloadFile)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/workspaces/{workspaceId}/instances/{instanceId}/files/content", wrapper.UploadFile)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/instances/{instanceId}/files/transfers", wrapper.BeginFileTransfer)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/instances/{instanceId}/files/folders", wrapper.CreateFolder)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/instances/{instanceId}/files/move", wrapper.MoveFile)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/instances/{instanceId}/files/delete", wrapper.DeleteFiles)

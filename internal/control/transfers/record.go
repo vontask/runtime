@@ -88,6 +88,17 @@ type Details struct {
 	Replace bool `json:"replace,omitempty"`
 
 	Expected *string `json:"expected,omitempty"`
+
+	Snapshot bool `json:"snapshot,omitempty"`
+
+	// Archive means that Path is a folder, which is packed while it is sent.
+	Archive bool `json:"archive,omitempty"`
+
+	// Rendered is set once the source has said that it holds something Runtime rendered.
+	Rendered bool `json:"rendered,omitempty"`
+
+	// Disclosed is set once the audit log says that a client receives the content.
+	Disclosed bool `json:"disclosed,omitempty"`
 }
 
 // End is one of the two sides of a transfer. Agent, Instance, and Placement are set only for an agent. An end without a
@@ -240,8 +251,31 @@ func (transfer *Transfer) needs(side protocol.TransferSide) bool {
 	return side == protocol.TransferTarget || !transfer.complete() || transfer.Digest == nil
 }
 
-// partAt returns the size of the part at an offset, or false when no part begins there.
+// delivered reports whether a client has been sent everything, so that only its silence or its approval is missing.
+func (transfer *Transfer) delivered() bool {
+	return transfer.Target.Kind == KindClient && transfer.complete() && transfer.Digest != nil &&
+		transfer.Source.Details.Disclosed
+}
+
+// passed returns the offset before which a client cannot ask for an archive again. Some of what was sent stays
+// available, because a connection that breaks loses what was on its way.
+func (transfer *Transfer) passed() int64 {
+	const reserve = 2
+
+	if !transfer.Source.Details.Archive || len(transfer.spans) == 0 || transfer.spans[0].Offset != 0 {
+		return 0
+	}
+
+	return max(transfer.spans[0].Size / *transfer.PartSize - reserve, 0) * *transfer.PartSize
+}
+
+// partAt returns the size of the part at an offset, or false when no part begins there. Until the size of the content is
+// known, every part counts as a full one.
 func (transfer *Transfer) partAt(offset int64) (int64, bool) {
+	if transfer.PartSize != nil && transfer.Size == nil {
+		return *transfer.PartSize, offset >= 0 && offset%*transfer.PartSize == 0
+	}
+
 	if transfer.Size == nil || offset < 0 || offset >= *transfer.Size || offset%*transfer.PartSize != 0 {
 		return 0, false
 	}
@@ -591,6 +625,10 @@ func finish(ctx context.Context, tx pgx.Tx, transfer *Transfer, state string, co
 	}
 
 	if err := audit.Write(ctx, tx, record); err != nil {
+		return err
+	}
+
+	if err := settleUpload(ctx, tx, transfer); err != nil {
 		return err
 	}
 

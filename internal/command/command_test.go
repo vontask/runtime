@@ -11,7 +11,14 @@ import (
 )
 
 func TestEveryOperationMatchesContract(test *testing.T) {
-	stub := newFake(test, automatic)
+	stub := newFake(test, func(received call) reply {
+		// The smallest transfer never ends. The tests of transfers have a server that lets them.
+		if received.route.Operation.OperationID == "beginFileTransfer" {
+			return refusal(http.StatusConflict, "transfer_unsupported", "The agent cannot take part.")
+		}
+
+		return automatic(received)
+	})
 
 	run := stub.session(test)
 

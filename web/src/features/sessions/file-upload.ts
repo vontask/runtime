@@ -1,76 +1,29 @@
-import {ApiError, readFailure, type Schema} from "@/api/client";
+import {api, ApiError, isCode, settle, unwrap, type Schema} from "@/api/client";
 import type {FileAddress} from "@/api/queries";
 import {digestFile} from "@/features/assets/asset-upload";
+import {sendBody} from "@/features/transfers/send-body";
+import {createMeter, sendContent} from "@/features/transfers/transfer-flow";
 
 import {buildAddress, joinPath} from "./file-path";
 
 type Change = Schema<"FileChange">;
 type FileEntry = Schema<"FileEntry">;
+type Transfer = Schema<"Transfer">;
 
 export interface UploadChoices {
     readonly replace: boolean;
     readonly managed: boolean;
 }
 
-interface UploadRequest extends UploadChoices {
-    readonly address: string;
-    readonly file: Blob;
-    readonly digest: string | undefined;
-    readonly report: (done: number) => void;
-    readonly signal: AbortSignal;
-}
-
-function readBody(text: string): unknown {
-    try {
-        return JSON.parse(text);
-    } catch {
-        return undefined;
-    }
-}
-
-/** Uses `XMLHttpRequest`, because `fetch` does not report how much of a body has been sent. */
-export function sendFile(options: UploadRequest): Promise<Change> {
-    const {address, file, digest, replace, managed, report, signal} = options;
-
-    return new Promise((resolve, reject) => {
-        const request = new XMLHttpRequest();
-        const query = new URLSearchParams({replace: String(replace), managed: String(managed)});
-
-        if (digest !== undefined) {
-            query.set("digest", digest);
-        }
-
-        function cancel(): void {
-            request.abort();
-        }
-
-        request.open("PUT", `${address}&${query}`);
-        request.setRequestHeader("Content-Type", "application/octet-stream");
-
-        request.upload.onprogress = event => report(event.loaded);
-
-        request.onload = () => {
-            const body: unknown = readBody(request.responseText);
-
-            if (request.status === 200) {
-                resolve(body as Change);
-            } else {
-                reject(readFailure(body, request.status));
-            }
-        };
-
-        request.onerror = () => reject(new ApiError("session_lost", "The upload was interrupted.", 0));
-        request.onabort = () => reject(signal.reason as Error);
-        request.onloadend = () => signal.removeEventListener("abort", cancel);
-
-        signal.throwIfAborted();
-        signal.addEventListener("abort", cancel, {once: true});
-
-        request.send(file);
-    });
-}
-
-export type UploadStage = "waiting" | "reading" | "sending" | "finishing" | "done" | "failed" | "cancelled";
+export type UploadStage =
+    | "waiting"
+    | "reading"
+    | "sending"
+    | "finishing"
+    | "paused"
+    | "done"
+    | "failed"
+    | "cancelled";
 
 export interface UploadItem extends UploadChoices {
     readonly key: number;
@@ -80,6 +33,12 @@ export interface UploadItem extends UploadChoices {
     readonly volume: string | undefined;
     readonly stage: UploadStage;
     readonly done: number;
+    /** Bytes for each second. */
+    readonly rate: number;
+    /** Calculated once, because reading a large file again takes minutes. */
+    readonly digest?: string;
+    /** Missing before the upload has begun, and for an agent that cannot resume one. */
+    readonly transfer?: string;
     readonly error?: unknown;
 }
 
@@ -88,8 +47,11 @@ export interface UploadQueue {
     readonly watch: (listener: () => void) => () => void;
     readonly add: (folder: FileAddress, files: readonly File[], entries: ReadonlyMap<string, FileEntry>) => void;
     readonly retry: (key: number, choices: Partial<UploadChoices>) => void;
+    readonly pause: (key: number) => void;
+    readonly resume: (key: number) => void;
     readonly cancel: (key: number) => void;
     readonly clear: () => void;
+    /** Stops sending. What the machine has received stays there, so choosing the same file again continues. */
     readonly stop: () => void;
 }
 
@@ -98,9 +60,6 @@ const ACTIVE: ReadonlySet<UploadStage> = new Set(["waiting", "reading", "sending
 export function isActive({stage}: UploadItem): boolean {
     return ACTIVE.has(stage);
 }
-
-/** Reading a larger file twice costs more than the check is worth, because the connection already protects it. */
-const DIGEST_LIMIT = 256 * 1024 * 1024;
 
 /** Says at once what the machine would refuse, before a large file is sent for nothing. */
 function refuseEarly(entry: FileEntry | undefined): ApiError | undefined {
@@ -136,28 +95,87 @@ export function createQueue(workspaceId: string, instanceId: string, onStored: (
         publish(items.map(item => item.key === key ? {...item, ...change} : item));
     }
 
-    async function transfer(item: UploadItem, signal: AbortSignal): Promise<void> {
+    function find(key: number): UploadItem | undefined {
+        return items.find(item => item.key === key);
+    }
+
+    function track(key: number, size: number): (done: number) => void {
+        const measure = createMeter();
+
+        return done => update(key, {done, rate: measure(done), stage: done >= size ? "finishing" : "sending"});
+    }
+
+    /** Sends a file in one request, to an agent that knows nothing of transfers. */
+    async function deliver(item: UploadItem, digest: string, signal: AbortSignal): Promise<void> {
         const {key, file, path, volume, replace, managed} = item;
+        const query = new URLSearchParams({replace: String(replace), managed: String(managed), digest});
 
-        let digest: string | undefined;
+        try {
+            await sendBody<Change>({
+                address: `${buildAddress(workspaceId, instanceId, {path, volume})}&${query}`,
+                body: file,
+                report: track(key, file.size),
+                signal,
+            });
+        } catch (exception) {
+            // Nobody knows how far the machine came, and nothing can be continued.
+            throw isCode(exception, "unreachable")
+                ? new ApiError("session_lost", "The upload was interrupted.", 0)
+                : exception;
+        }
+    }
 
-        if (file.size <= DIGEST_LIMIT) {
-            update(key, {stage: "reading", done: 0});
+    function begin({file, path, volume, replace, managed}: UploadItem, digest: string): Promise<Transfer> {
+        return unwrap(api.POST("/workspaces/{workspaceId}/instances/{instanceId}/files/transfers", {
+            params: {path: {workspaceId, instanceId}, query: {volume}},
+            body: {direction: "upload", path, size: file.size, digest, replace, managed},
+        }));
+    }
 
-            digest = await digestFile(file, () => undefined, signal);
+    async function send(item: UploadItem, signal: AbortSignal): Promise<void> {
+        const {key, file} = item;
+
+        let {digest} = item;
+
+        if (digest === undefined) {
+            update(key, {stage: "reading"});
+
+            digest = await digestFile(file, ({done}) => update(key, {done}), signal);
+
+            update(key, {digest});
         }
 
+        signal.throwIfAborted();
         update(key, {stage: "sending", done: 0});
 
-        await sendFile({
-            address: buildAddress(workspaceId, instanceId, {path, volume}),
-            file,
-            digest,
-            replace,
-            managed,
-            signal,
-            report: done => update(key, {done, stage: done >= file.size ? "finishing" : "sending"}),
-        });
+        let transfer: Transfer;
+
+        try {
+            // A cancellation needs the ID that the answer holds, so this request is never aborted.
+            transfer = await begin(item, digest);
+        } catch (exception) {
+            if (!isCode(exception, "transfer_unsupported")) {
+                throw exception;
+            }
+
+            await deliver(item, digest, signal);
+
+            return;
+        }
+
+        const {id: transferId, state, received} = transfer;
+
+        update(key, {transfer: transferId, done: received});
+        signal.throwIfAborted();
+
+        // The same file was chosen again, or its upload was paused here.
+        if (state === "paused") {
+            await unwrap(api.POST("/workspaces/{workspaceId}/transfers/{transferId}/resume", {
+                params: {path: {workspaceId, transferId}},
+            }));
+        }
+
+        await sendContent({workspaceId, transferId}, file, track(key, file.size), signal);
     }
 
     async function advance(): Promise<void> {
@@ -173,15 +191,69 @@ export function createQueue(workspaceId: string, instanceId: string, onStored: (
         current = {key, controller};
 
         try {
-            await transfer(next, controller.signal);
+            await send(next, controller.signal);
 
-            update(key, {stage: "done", done: next.file.size});
+            update(key, {stage: "done", done: next.file.size, rate: 0});
             onStored();
         } catch (error) {
-            update(key, controller.signal.aborted ? {stage: "cancelled"} : {stage: "failed", error});
+            conclude(key, controller.signal, error);
         }
 
         current = undefined;
+
+        void advance();
+    }
+
+    function conclude(key: number, {aborted, reason}: AbortSignal, error: unknown): void {
+        if (reason === "pause" || (!aborted && isCode(error, "transfer_paused"))) {
+            update(key, {stage: "paused", rate: 0});
+        } else if (aborted || isCode(error, "cancelled")) {
+            update(key, {stage: "cancelled", rate: 0});
+        } else {
+            update(key, {stage: "failed", rate: 0, error});
+        }
+
+        if (reason === "cancel") {
+            void discard(key);
+        }
+    }
+
+    /** Deletes what the machine has received. If that fails, the transfer expires by itself. */
+    async function discard(key: number): Promise<void> {
+        const transferId: string | undefined = find(key)?.transfer;
+
+        if (transferId === undefined) {
+            return;
+        }
+
+        try {
+            await settle(api.DELETE("/workspaces/{workspaceId}/transfers/{transferId}", {
+                params: {path: {workspaceId, transferId}},
+            }));
+        } catch (error) {
+            if (isCode(error, "transfer_placing", "transfer_ended")) {
+                update(key, {stage: "failed", error});
+            }
+        }
+    }
+
+    async function hold(key: number, transferId: string): Promise<void> {
+        try {
+            await unwrap(api.POST("/workspaces/{workspaceId}/transfers/{transferId}/pause", {
+                params: {path: {workspaceId, transferId}},
+            }));
+        } catch {
+            // It has ended or cannot be reached, which the upload itself notices and explains.
+            return;
+        }
+
+        if (current?.key === key) {
+            current.controller.abort("pause");
+        }
+    }
+
+    function restart(key: number, change: Partial<UploadChoices>): void {
+        update(key, {...change, stage: "waiting", done: 0, error: undefined});
 
         void advance();
     }
@@ -204,6 +276,7 @@ export function createQueue(workspaceId: string, instanceId: string, onStored: (
                     volume,
                     stage: error === undefined ? "waiting" : "failed",
                     done: 0,
+                    rate: 0,
                     replace: false,
                     managed: false,
                     ...(error === undefined ? {} : {error}),
@@ -214,23 +287,31 @@ export function createQueue(workspaceId: string, instanceId: string, onStored: (
 
             void advance();
         },
-        retry: (key, choices) => {
-            update(key, {...choices, stage: "waiting", done: 0, error: undefined});
+        retry: restart,
+        pause: key => {
+            const transferId: string | undefined = find(key)?.transfer;
 
-            void advance();
-        },
-        cancel: key => {
-            if (current?.key === key) {
-                current.controller.abort();
-            } else {
-                update(key, {stage: "cancelled"});
+            if (transferId !== undefined) {
+                void hold(key, transferId);
             }
         },
-        clear: () => publish(items.filter(isActive)),
+        resume: key => restart(key, {}),
+        cancel: key => {
+            if (current?.key === key) {
+                current.controller.abort("cancel");
+
+                return;
+            }
+
+            update(key, {stage: "cancelled"});
+
+            void discard(key);
+        },
+        clear: () => publish(items.filter(item => isActive(item) || item.stage === "paused")),
         stop: () => {
             items = items.map(item => item.stage === "waiting" ? {...item, stage: "cancelled"} : item);
 
-            current?.controller.abort();
+            current?.controller.abort("stop");
         },
     };
 }

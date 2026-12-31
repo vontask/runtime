@@ -60,6 +60,9 @@ type Options struct {
 	// Closing ends sessions when the server shuts down.
 	Closing <-chan struct{}
 
+	// Limit is the largest file that an upload may bring. Zero means no limit.
+	Limit int64
+
 	// Archives is sent with every request to pack or unpack. Zero leaves a limit to the agent.
 	Archives Archives
 
@@ -159,8 +162,15 @@ func (handler *Handler) admit(
 	return admitted, nil
 }
 
-// checkVolume refuses a volume that the agent would not recognise. It would use the live directory instead.
-func (handler *Handler) checkVolume(ctx context.Context, admitted visit, volume string) error {
+// CheckVolume refuses a volume that the agent of an instance would not recognise. It would use the live directory
+// instead.
+func CheckVolume(
+	ctx context.Context,
+	source database.Source,
+	instance uuid.UUID,
+	agent uuid.UUID,
+	volume string,
+) error {
 	const find = `
 		SELECT EXISTS (SELECT 1 FROM instances i
 			JOIN agent_providers p ON p.agent_id = i.agent_id AND p.name = i.provider
@@ -178,7 +188,7 @@ func (handler *Handler) checkVolume(ctx context.Context, admitted visit, volume 
 
 	capability := string(protocol.CapabilityBrowsing)
 
-	if err := handler.pool.QueryRow(ctx, find, admitted.instance, admitted.agent, capability).Scan(&able); err != nil {
+	if err := source.QueryRow(ctx, find, instance, agent, capability).Scan(&able); err != nil {
 		return fmt.Errorf("read capabilities: %w", err)
 	}
 

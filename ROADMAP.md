@@ -419,8 +419,7 @@ and credentials. No feature that uses it may need object storage, which only tak
   each other. Slots, turns, and memory are tested, deployments and consoles beside a saturated server are not
 - [x] A relay between agents through the control plane, for which no agent has to accept connections
 - [ ] Transfers of whole directory trees, and of only what changed since an earlier copy
-- [ ] **Partial:** One record for each transfer, with progress, cancellation, and recovery, the same in the API, CLI,
-  and dashboard. The dashboard does not show transfers yet
+- [x] One record for each transfer, with progress, cancellation, and recovery, the same in the API, CLI, and dashboard
 - [x] Cleanup of abandoned transfers, unfinished multipart uploads, and temporary objects
 - [x] Limits for transfers and archives set by the operator, instead of fixed ceilings
 
@@ -444,7 +443,9 @@ and credentials. No feature that uses it may need object storage, which only tak
 
 - [ ] **Partial:** Assets moved onto the shared core, with local storage and agent caches verified across several
   machines. Uploads use the core. The caches have not been verified across machines
-- [ ] File manager uploads and downloads that resume, are always verified, and use object storage where it exists
+- [ ] **Partial:** File manager uploads and downloads that resume, are always verified, and use object storage where it
+  exists. They resume and are verified over the relay, also a file of 17 GiB, and folders as archives. Object storage is
+  not used yet, and a browser cannot verify what it saves
 - [ ] Transfers of files between instances
 
 **Order of the work.** Each workstream owns its migration, so those listed as parallel can be built at the same time.

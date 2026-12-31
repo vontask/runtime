@@ -99,6 +99,19 @@ func (packer tarPacker) Close() error {
 	return errors.Join(packer.Writer.Close(), packer.compressor.Close())
 }
 
+// resumer is a packer that continues an archive after an interruption.
+type resumer interface {
+	// resume returns false for an entry that the archive holds already.
+	resume(name string) bool
+}
+
+// excerpt is content that a resumer can skip instead of reading it.
+type excerpt struct {
+	contextual
+
+	io.Seeker
+}
+
 func newPacker(name string, writer io.Writer) (packer, error) {
 	switch lower := strings.ToLower(name); {
 	case strings.HasSuffix(lower, ".zip"):
@@ -121,6 +134,9 @@ type collection struct {
 	limit   int64
 	members int
 	skipped int
+
+	// rendered is true once something was included that may hold a secret.
+	rendered bool
 }
 
 // Compress stages an archive of files and folders. It returns how many entries were left out: links, special files, and
@@ -224,6 +240,9 @@ func (collection *collection) include(parent *os.Root, name string, label string
 		return refuse(CodeArchive, "An archive can hold at most %d files and folders.", collection.tree.entries())
 	}
 
+	resumed, able := collection.packer.(resumer)
+	wanted := !able || resumed.resume(label)
+
 	if info.IsDir() {
 		child, err := descend(parent, name, false)
 
@@ -233,8 +252,10 @@ func (collection *collection) include(parent *os.Root, name string, label string
 
 		defer child.Close()
 
-		if err := collection.packer.add(label, info, nil); err != nil {
-			return err
+		if wanted {
+			if err := collection.packer.add(label, info, nil); err != nil {
+				return err
+			}
 		}
 
 		return collection.walk(child, label, location)
@@ -250,10 +271,14 @@ func (collection *collection) include(parent *os.Root, name string, label string
 
 	_, secret := collection.owned.covers(location)
 
-	if (secret || collection.tree.identifies(collection.owned, info)) && !collection.tree.options.Reveal {
-		collection.skipped++
+	if secret || collection.tree.identifies(collection.owned, info) {
+		if !collection.tree.options.Reveal {
+			collection.skipped++
 
-		return nil
+			return nil
+		}
+
+		collection.rendered = true
 	}
 
 	// Reading more than the output may hold would let sparse files keep the machine busy for hours.
@@ -261,7 +286,13 @@ func (collection *collection) include(parent *os.Root, name string, label string
 		return refuse(CodeSize, "The files are too large for one archive.")
 	}
 
-	return collection.packer.add(label, info, contextual{collection.ctx, io.LimitReader(file, info.Size())})
+	if !wanted {
+		return nil
+	}
+
+	content := io.NewSectionReader(file, 0, info.Size())
+
+	return collection.packer.add(label, info, excerpt{contextual{collection.ctx, content}, content})
 }
 
 func (collection *collection) walk(directory *os.Root, label string, location string) error {

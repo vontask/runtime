@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"path"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -43,18 +44,58 @@ var holders = func() [2][]string {
 	return pairs
 }()
 
-func admit(ctx context.Context, source database.Source, workspace uuid.UUID, end *End) error {
+// needed returns every permission that an end takes. Changing what a release owns is a change to configuration.
+func (end *End) needed() []access.Permission {
 	if end.Permission == "" {
 		return nil
 	}
 
-	return access.Require(ctx, source, access.Request{
-		Workspace: workspace, Permission: end.Permission, Scope: end.Scope, Environment: end.Environment,
-	})
+	needed := []access.Permission{end.Permission}
+
+	if end.Details.Managed {
+		needed = append(needed, access.ConfigWrite)
+	}
+
+	if end.Details.Rendered {
+		needed = append(needed, access.SecretReveal)
+	}
+
+	return needed
 }
 
-// authorise repeats the checks that began the transfer in the name of its author, because the grant may have ended.
-func authorise(ctx context.Context, source database.Source, transfer *Transfer) error {
+func admit(ctx context.Context, source database.Source, workspace uuid.UUID, end *End) error {
+	for _, permission := range end.needed() {
+		err := access.Require(ctx, source, access.Request{
+			Workspace: workspace, Permission: permission, Scope: end.Scope, Environment: end.Environment,
+		})
+
+		if err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// judge asks the gate whether a file that a release owns may be changed. It returns the policies that allowed it.
+func (handler *Handler) judge(
+	ctx context.Context,
+	source database.Source,
+	workspace uuid.UUID,
+	end *End,
+) ([]map[string]any, error) {
+	if handler.gate == nil || end.Kind != KindAgent || !end.Details.Managed {
+		return nil, nil
+	}
+
+	place := access.Place{Scope: end.Scope, Environment: end.Environment}
+
+	return handler.gate.AdmitEdit(ctx, source, workspace, place, []string{path.Clean(end.Details.Path)})
+}
+
+// authorise repeats the checks that began the transfer in the name of its author, because the grant may have ended or
+// a policy may have been added.
+func (handler *Handler) authorise(ctx context.Context, source database.Source, transfer *Transfer) error {
 	const alive = `
 		SELECT EXISTS (
 			SELECT 1 FROM tokens WHERE id = $1 AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > now()))`
@@ -79,22 +120,39 @@ func authorise(ctx context.Context, source database.Source, transfer *Transfer) 
 		}
 	}
 
-	return nil
+	_, err := handler.judge(ctx, source, transfer.Workspace, &transfer.Target)
+
+	return err
 }
 
 // withdrawn reports whether an error of authorise means that the author has lost the permission.
 func withdrawn(err error) bool {
 	var failure *fault.Error
 
-	return errors.As(err, &failure) && (failure.Status == http.StatusForbidden || failure.Status == http.StatusNotFound)
+	return errors.As(err, &failure) && (failure.Code == codeForbidden || failure.Status == http.StatusNotFound)
 }
 
-// confirm authorises a request about a transfer, and cancels the transfer when its author has lost the permission. The
-// error is still returned.
-func (handler *Handler) confirm(ctx context.Context, transfer *Transfer) error {
-	refused := authorise(ctx, handler.pool, transfer)
+// refuse ends a transfer that authorise did not allow. It returns false when the check itself failed.
+func refuse(ctx context.Context, tx pgx.Tx, transfer *Transfer, cause error) (bool, error) {
+	var failure *fault.Error
 
-	if !withdrawn(refused) || transfer.Ended() || transfer.State == statePlacing {
+	if withdrawn(cause) {
+		return true, revoke(ctx, tx, transfer)
+	}
+
+	if errors.As(cause, &failure) && failure.Status < http.StatusInternalServerError {
+		return true, fail(ctx, tx, transfer, failure.Code)
+	}
+
+	return false, cause
+}
+
+// confirm authorises a request about a transfer, and ends the transfer when its author may no longer make it. The error
+// is still returned.
+func (handler *Handler) confirm(ctx context.Context, transfer *Transfer) error {
+	refused := handler.authorise(ctx, handler.pool, transfer)
+
+	if refused == nil || transfer.Ended() || transfer.State == statePlacing {
 		return refused
 	}
 
@@ -105,8 +163,15 @@ func (handler *Handler) confirm(ctx context.Context, transfer *Transfer) error {
 			return nil
 		}
 
-		return revoke(ctx, tx, transfer)
+		_, err := refuse(ctx, tx, transfer, refused)
+
+		return err
 	})
+
+	// A check that failed is returned by both.
+	if errors.Is(err, refused) {
+		return refused
+	}
 
 	return errors.Join(refused, err)
 }

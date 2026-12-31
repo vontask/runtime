@@ -267,6 +267,34 @@ export function assetVersionsQuery(workspaceId: string, assetId: string) {
     });
 }
 
+export interface TransferFilter {
+    /** Without a state only unfinished transfers are listed. */
+    readonly state: readonly Schema<"TransferState">[];
+}
+
+export function transfersQuery(workspaceId: string, {state}: TransferFilter) {
+    return infiniteQueryOptions({
+        queryKey: [workspaceId, "transfer", "list", state],
+        queryFn: ({signal, pageParam}) => unwrap(api.GET("/workspaces/{workspaceId}/transfers", {
+            signal,
+            params: {path: {workspaceId}, query: {limit: HISTORY_SIZE, cursor: pageParam, state: [...state]}},
+        })),
+        ...paging,
+        placeholderData: keepPreviousData,
+    });
+}
+
+/** The newest transfers of one instance, including finished ones. */
+export function instanceTransfersQuery(workspaceId: string, instanceId: string) {
+    return queryOptions({
+        queryKey: [workspaceId, "transfer", "instance", instanceId],
+        queryFn: ({signal}) => unwrap(api.GET("/workspaces/{workspaceId}/transfers", {
+            signal,
+            params: {path: {workspaceId}, query: {limit: HISTORY_SIZE, instanceId, finished: true}},
+        })),
+    });
+}
+
 export function templatesQuery(workspaceId: string, archived = false) {
     return queryOptions({
         queryKey: [workspaceId, "template", "list", archived],

@@ -56,12 +56,30 @@ func (handler *Handler) settle(ctx context.Context) error {
 		}
 
 		for _, side := range []protocol.TransferSide{protocol.TransferSource, protocol.TransferTarget} {
-			if transfer.needs(side) && !transfer.end(side).live() {
+			if transfer.needs(side) && !transfer.end(side).live() && !transfer.delivered() {
 				return move(ctx, tx, transfer, stateWaiting, reasonAway)
 			}
 		}
 
 		return nil
+	})
+}
+
+// retire ends downloads whose client has been sent everything and has asked for nothing since.
+func (handler *Handler) retire(ctx context.Context) error {
+	const statement = `
+		SELECT t.id, t.workspace_id FROM transfers t
+		JOIN transfer_ends e ON e.transfer_id = t.id AND e.side = 'target' AND e.kind = 'client'
+		WHERE t.finished_at IS NULL AND t.state <> 'paused' AND t.received = t.size AND t.digest IS NOT NULL
+			AND (e.claimed_until IS NULL OR e.claimed_until < now())
+		LIMIT $1`
+
+	return handler.each(ctx, statement, []any{batchSize}, func(tx pgx.Tx, transfer *Transfer) error {
+		if transfer.Ended() || transfer.State == statePaused || transfer.Target.claimed || !transfer.delivered() {
+			return nil
+		}
+
+		return finish(access.Attach(ctx, transfer.Author), tx, transfer, stateSucceeded, "")
 	})
 }
 

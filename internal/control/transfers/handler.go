@@ -24,8 +24,11 @@ func (handler *Handler) ListTransfers(
 	params generated.ListTransfersParams,
 ) {
 	const statement = "SELECT " + transferColumns + ` FROM transfers t
-		WHERE t.workspace_id = $4 AND ($5::uuid IS NULL OR t.id < $5) AND ($6 OR t.finished_at IS NULL) AND ` + visible + `
-		ORDER BY t.id DESC LIMIT $7`
+		WHERE t.workspace_id = $4 AND ($5::uuid IS NULL OR t.id < $5) AND ($6 OR t.finished_at IS NULL)
+			AND ($7::text[] IS NULL OR t.state = ANY ($7)) AND ($8::uuid IS NULL OR EXISTS (
+				SELECT 1 FROM transfer_ends e WHERE e.transfer_id = t.id AND e.instance_id = $8))
+			AND ` + visible + `
+		ORDER BY t.id DESC LIMIT $9`
 
 	ctx := r.Context()
 
@@ -44,11 +47,12 @@ func (handler *Handler) ListTransfers(
 	}
 
 	limit := httpapi.Limit(params.Limit)
-	finished := params.Finished != nil && *params.Finished
+	finished := value(params.Finished) || params.State != nil
 	caller := access.Current(ctx).ID
 
 	found, err := collect(
-		ctx, handler.pool, scanTransfer, statement, caller, holders[0], holders[1], workspace, before, finished, limit+1,
+		ctx, handler.pool, scanTransfer, statement, caller, holders[0], holders[1], workspace, before, finished,
+		value(params.State), params.InstanceID, limit+1,
 	)
 
 	if err == nil {
@@ -343,6 +347,7 @@ func (end *End) present() generated.TransferEnd {
 	return generated.TransferEnd{
 		Kind: kinds[end.Kind], ScopeID: optional(end.Scope), EnvironmentID: end.Environment,
 		InstanceID: optional(end.Instance), Volume: optional(end.Details.Volume), Path: optional(end.Details.Path),
+		Archive: optional(end.Details.Archive),
 	}
 }
 

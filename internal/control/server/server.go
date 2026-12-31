@@ -137,7 +137,7 @@ func New(
 	}
 
 	carrier := transfers.NewHandler(pool, transfers.Options{
-		Limits: settings.Transfers, Address: settings.Replica, Masters: settings.Masters, Roots: settings.Roots,
+		Limits: settings.Transfers, Gate: gate, Archives: settings.Archives, Address: settings.Replica, Masters: settings.Masters, Roots: settings.Roots,
 		Closing: closing, Logger: logger,
 	})
 
@@ -197,7 +197,8 @@ func New(
 		templatesHandler:  templates.NewHandler(pool),
 		storageHandler:    storage.NewHandler(depot),
 		sessionsHandler: sessions.NewHandler(pool, exchange, sessions.Options{
-			Gate: gate, Hub: hub, Verify: verify, Closing: closing, Logger: logger, Archives: settings.Archives,
+			Gate: gate, Hub: hub, Verify: verify, Closing: closing, Logger: logger, Limit: settings.Transfers.Size,
+			Archives: settings.Archives,
 		}),
 		transfersHandler: carrier,
 	}
@@ -257,7 +258,7 @@ func New(
 	registry.MustRegister(metrics.NewInventory(pool, logger))
 
 	return &Server{
-		handler:  locate(settings.Proxies, observe(logger, requests, router)),
+		handler:  locate(settings.Proxies, observe(logger, requests, heaviest(settings.Transfers), router)),
 		logger:   logger,
 		registry: registry,
 		exchange: exchange,

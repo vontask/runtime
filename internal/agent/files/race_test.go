@@ -79,6 +79,18 @@ func TestSwappedLinksNeverLeadOutside(t *testing.T) {
 					_ = erase()
 				}
 				_, _, _ = tree.List("folder")
+				if original, err := tree.Original("folder/file"); err == nil {
+					content, _ := io.ReadAll(io.NewSectionReader(original, 0, original.Size()))
+					_ = original.Close()
+					if string(content) == "OUTSIDE" || string(content) == "SECRET" {
+						t.Errorf("sent %q", content)
+					}
+				}
+				if partial, err := tree.Partial("folder/file", "id", 7, false); err == nil {
+					_, _ = partial.WriteAt([]byte("written"), 0)
+					_ = partial.Commit(true, nil)
+					_ = partial.Close()
+				}
 			})
 			if get(t, outside, "file") != "OUTSIDE" || get(t, location, "secret/file") != "SECRET" {
 				t.Fatal("a protected file changed")

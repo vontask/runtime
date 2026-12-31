@@ -1,21 +1,25 @@
 package files
 
 import (
+	"context"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path"
+	"path/filepath"
 )
 
 // Original is a file that stays open while a transfer reads it. The application may change it meanwhile.
 type Original struct {
 	*os.File
 
-	tree  *Tree
-	name  string
-	info  fs.FileInfo
-	stamp string
+	tree     *Tree
+	name     string
+	info     fs.FileInfo
+	stamp    string
+	rendered bool
 }
 
 // Original opens a file for reading in parts.
@@ -38,13 +42,63 @@ func (tree *Tree) Original(name string) (*Original, error) {
 		return nil, err
 	}
 
-	if _, err := tree.vet(name, info); err != nil {
+	entry, err := tree.vet(name, info)
+
+	if err != nil {
 		_ = file.Close()
 
 		return nil, err
 	}
 
-	return &Original{File: file, tree: tree, name: name, info: info, stamp: stamp(info)}, nil
+	original := &Original{File: file, tree: tree, name: name, info: info, stamp: stamp(info), rendered: entry.Rendered}
+
+	return original, nil
+}
+
+// Rendered reports whether the file may hold a secret.
+func (original *Original) Rendered() bool {
+	return original.rendered
+}
+
+// Snapshot copies the file as it is now to a path outside the live files. The path exists only once the copy is
+// complete.
+func (original *Original) Snapshot(ctx context.Context, target string) error {
+	free, err := freeSpace(filepath.Dir(target))
+
+	if err != nil {
+		return err
+	}
+
+	if free-headroom < original.Size() {
+		return refuse(CodeSpace, "The machine does not have enough free space to copy the file.")
+	}
+
+	temporary := target + ".tmp"
+	file, err := os.OpenFile(temporary, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0o600)
+
+	if err != nil {
+		return err
+	}
+
+	content := io.NewSectionReader(original.File, 0, original.Size())
+
+	_, err = io.CopyBuffer(struct{ io.Writer }{file}, contextual{ctx, content}, make([]byte, 256<<10))
+
+	if err == nil {
+		err = file.Sync()
+	}
+
+	if err = errors.Join(err, file.Close()); err == nil {
+		err = os.Rename(temporary, target)
+	}
+
+	if err != nil {
+		_ = os.Remove(temporary)
+
+		return translate(err)
+	}
+
+	return nil
 }
 
 // Size returns how large the file was when it was opened.
@@ -154,6 +208,30 @@ func (tree *Tree) Partial(name string, key string, size int64, resume bool) (*Pa
 	}
 
 	return &Partial{Staged: staged, file: file}, nil
+}
+
+// Vacant refuses a name that is taken, so that nobody sends a large file for nothing. Commit has the last word.
+func (tree *Tree) Vacant(name string) error {
+	parent, err := tree.enter(path.Dir(name), false)
+
+	if err != nil {
+		return err
+	}
+
+	defer parent.close()
+
+	info, err := parent.root.Lstat(path.Base(name))
+
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return nil
+	case err != nil:
+		return translate(err)
+	case !info.Mode().IsRegular():
+		return refuseKind(info, "file")
+	default:
+		return refuse(CodeExists, "The file already exists.")
+	}
 }
 
 // PartialName is the name under which the content of a transfer waits.

@@ -32,6 +32,7 @@ import {EditPage} from "@/features/templates/edit-page";
 import {ImportPage} from "@/features/templates/import-page";
 import {ListPage} from "@/features/templates/list-page";
 import {TemplatePage} from "@/features/templates/template-page";
+import {TransfersPage} from "@/features/transfers/transfers-page";
 import {buttonClass} from "@/ui/button";
 import {Failure} from "@/ui/notice";
 
@@ -196,6 +197,7 @@ const pages = [
     createRoute({getParentRoute, path: "/agents/$agentId", component: AgentPage}),
     createRoute({getParentRoute, path: "/secrets", component: SecretsPage, staticData}),
     createRoute({getParentRoute, path: "/assets", component: AssetsPage}),
+    createRoute({getParentRoute, path: "/transfers", component: TransfersPage}),
     createRoute({getParentRoute, path: "/templates", component: ListPage}),
     createRoute({getParentRoute, path: "/templates/new", component: EditPage}),
     createRoute({getParentRoute, path: "/templates/import", component: ImportPage}),

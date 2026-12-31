@@ -1,4 +1,4 @@
-import {afterEach, beforeEach, describe, expect, it, vi} from "vitest";
+import {describe, expect, it} from "vitest";
 
 import type {Schema} from "@/api/client";
 import {
@@ -23,7 +23,6 @@ import {
     splitPath,
     writeSearch,
 } from "@/features/sessions/file-path";
-import {createQueue, type UploadItem, type UploadQueue} from "@/features/sessions/file-upload";
 
 const original = {content: "one", digest: "d1"};
 const other = {content: "two", digest: "d2"};
@@ -119,114 +118,4 @@ it("lists folders first, and numbers in their order", () => {
     const names = sortEntries([entry("b10"), entry("b9"), entry("z", {kind: "folder"})]).map(item => item.name);
 
     expect(names).toEqual(["z", "b9", "b10"]);
-});
-
-describe("createQueue", () => {
-    let requests: FakeRequest[];
-    let queue: UploadQueue;
-
-    const stored = vi.fn();
-
-    class FakeRequest {
-        public readonly upload: {onprogress?: (event: {loaded: number}) => void} = {};
-
-        public onload: () => void = () => undefined;
-
-        public onabort: () => void = () => undefined;
-
-        public onloadend: () => void = () => undefined;
-
-        public address = "";
-
-        public status = 0;
-
-        public responseText = "";
-
-        public open(_: string, address: string): void {
-            this.address = address;
-        }
-
-        public setRequestHeader(): void {
-            // The queue sets one fixed header.
-        }
-
-        public send(): void {
-            requests.push(this);
-        }
-
-        public abort(): void {
-            this.onabort();
-            this.onloadend();
-        }
-
-        public finish(status: number, body: unknown): void {
-            this.status = status;
-            this.responseText = JSON.stringify(body);
-            this.onload();
-            this.onloadend();
-        }
-    }
-
-    function stages(): UploadItem["stage"][] {
-        return queue.read().map(item => item.stage);
-    }
-
-    beforeEach(() => {
-        requests = [];
-        stored.mockReset();
-        vi.stubGlobal("XMLHttpRequest", FakeRequest);
-
-        queue = createQueue("w", "i", stored);
-    });
-
-    afterEach(() => vi.unstubAllGlobals());
-
-    it("sends one file at a time, reports progress, and cancels", async () => {
-        const files = [new File(["12345678"], "a.bin"), new File(["1"], "b.bin")];
-
-        queue.add({path: "maps", volume: "world"}, files, new Map());
-
-        await vi.waitFor(() => expect(requests).toHaveLength(1));
-
-        const address = new URL(requests[0]!.address, "http://runtime.test");
-
-        expect(Object.fromEntries(address.searchParams)).toMatchObject({
-            path: "maps/a.bin",
-            volume: "world",
-            replace: "false",
-            managed: "false",
-            digest: "ef797c8118f02dfb649607dd5d3f8c7623048c9c063d532cc95c5ed7a898a64f",
-        });
-
-        requests[0]!.upload.onprogress?.({loaded: 4});
-
-        expect(queue.read()[0]).toMatchObject({stage: "sending", done: 4});
-        expect(stages()[1]).toBe("waiting");
-
-        queue.cancel(queue.read()[0]!.key);
-
-        await vi.waitFor(() => expect(requests).toHaveLength(2));
-
-        requests[1]!.finish(200, {changed: 1});
-
-        await vi.waitFor(() => expect(stages()).toEqual(["cancelled", "done"]));
-        expect(stored).toHaveBeenCalledOnce();
-    });
-
-    it("sends nothing over an existing or managed file until somebody agrees", async () => {
-        const entries = new Map([
-            ["notes.txt", entry("notes.txt")],
-            ["server.yaml", entry("server.yaml", {managed: true})],
-        ]);
-
-        queue.add({path: ""}, [new File(["1"], "notes.txt"), new File(["2"], "server.yaml")], entries);
-
-        expect(queue.read().map(item => (item.error as {code: string}).code)).toEqual(["file_exists", "path_managed"]);
-        expect(requests).toHaveLength(0);
-
-        queue.retry(queue.read()[0]!.key, {replace: true});
-
-        await vi.waitFor(() => expect(requests).toHaveLength(1));
-        expect(requests[0]!.address).toContain("replace=true&managed=false");
-    });
 });

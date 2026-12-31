@@ -83,6 +83,7 @@ const DEPENDANTS: Readonly<Record<string, readonly string[]>> = {
     target: ["instance", "capacity"],
     template: [],
     token: ["grant", "proposal", "deployment"],
+    transfer: [],
     workspace: [],
 };
 

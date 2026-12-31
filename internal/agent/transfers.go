@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"net/http"
 	"net/url"
+	"os"
 	"path"
 	"path/filepath"
 	"strconv"
@@ -18,8 +19,14 @@ import (
 	"github.com/vontask/runtime/internal/protocol"
 )
 
-// purposeCopy names transfers between files of instances.
-const purposeCopy = "copy"
+// Purposes of transfers with files of instances at one end or both.
+const (
+	purposeCopy = "copy"
+
+	purposeUpload = "upload"
+
+	purposeDownload = "download"
+)
 
 // exchange takes part in transfers of large files until the context ends.
 func (agent *Agent) exchange(ctx context.Context) {
@@ -32,7 +39,10 @@ func (agent *Agent) exchange(ctx context.Context) {
 		Logger:    agent.logger,
 	})
 
-	runner.Register(purposeCopy, &fileEnds{agent: agent})
+	for _, purpose := range []string{purposeCopy, purposeUpload, purposeDownload} {
+		runner.Register(purpose, &fileEnds{agent: agent})
+	}
+
 	runner.Run(ctx)
 }
 
@@ -170,13 +180,26 @@ func interpret(err error) error {
 	}
 }
 
+// altered is interpret for content that is only read, of which a transfer says that its source has changed.
+func altered(err error) error {
+	var refusal *files.Refusal
+
+	if errors.As(err, &refusal) && refusal.Code == files.CodeChanged {
+		return &transfer.Fault{Code: transfer.CodeChanged, Cause: err}
+	}
+
+	return interpret(err)
+}
+
 func (ends *fileEnds) session(current protocol.Transfer) protocol.Session {
 	file := current.File
 
 	return protocol.Session{
 		ID: current.ID, AgentID: ends.agent.id, InstanceID: file.InstanceID, Placement: file.Placement,
 		Reveal: file.Reveal, Managed: file.Managed, ExpiresAt: ends.agent.clock.Now().Add(time.Hour),
-		File: &protocol.FileRequest{Action: protocol.FileWrite, Path: file.Path, Volume: file.Volume},
+		File: &protocol.FileRequest{
+			Action: protocol.FileWrite, Path: file.Path, Volume: file.Volume, Entries: file.Entries,
+		},
 	}
 }
 
@@ -193,11 +216,28 @@ func (ends *fileEnds) enter(current protocol.Transfer) (*files.Tree, *instance, 
 	return tree, item, interpret(err)
 }
 
-func (ends *fileEnds) Source(_ context.Context, current protocol.Transfer) (transfer.Source, error) {
+// kept returns where an end keeps something of its own that is not a record.
+func (ends *fileEnds) kept(current protocol.Transfer, kind string) string {
+	return filepath.Join(ends.agent.settings.Directory, "transfers", current.ID+kind)
+}
+
+func (ends *fileEnds) Source(ctx context.Context, current protocol.Transfer) (transfer.Source, error) {
+	if current.File.Snapshot {
+		copied, err := ends.reopen(current)
+
+		if err != nil || copied != nil {
+			return copied, err
+		}
+	}
+
 	tree, _, err := ends.enter(current)
 
 	if err != nil {
 		return nil, err
+	}
+
+	if current.File.Archive {
+		return ends.pack(ctx, current, tree)
 	}
 
 	original, err := tree.Original(current.File.Path)
@@ -206,7 +246,82 @@ func (ends *fileEnds) Source(_ context.Context, current protocol.Transfer) (tran
 		return nil, errors.Join(interpret(err), tree.Close())
 	}
 
-	return &fileSource{Original: original, tree: tree}, nil
+	source := &fileSource{Original: original, tree: tree}
+
+	if !current.File.Snapshot {
+		return source, nil
+	}
+
+	defer source.Close()
+
+	kind := kindCopy
+
+	if original.Rendered() {
+		kind = kindSecret
+	}
+
+	if err := original.Snapshot(ctx, ends.kept(current, kind)); err != nil {
+		return nil, interpret(err)
+	}
+
+	return ends.reopen(current)
+}
+
+// The name of a copy says whether the original may have held a secret, because that has to survive a restart.
+const (
+	kindCopy = ".copy"
+
+	kindSecret = ".secret"
+
+	kindArchive = ".archive"
+)
+
+// reopen returns the copy that an earlier attempt completed, or nothing.
+func (ends *fileEnds) reopen(current protocol.Transfer) (transfer.Source, error) {
+	for _, kind := range []string{kindSecret, kindCopy} {
+		file, err := os.Open(ends.kept(current, kind))
+
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+
+		if err != nil {
+			return nil, err
+		}
+
+		info, err := file.Stat()
+
+		if err != nil {
+			return nil, errors.Join(err, file.Close())
+		}
+
+		return &copySource{File: file, size: info.Size(), rendered: kind == kindSecret}, nil
+	}
+
+	return nil, nil
+}
+
+func (ends *fileEnds) pack(
+	ctx context.Context,
+	current protocol.Transfer,
+	tree *files.Tree,
+) (transfer.Source, error) {
+	limit := ends.agent.settings.Archive.Bytes
+
+	if current.File.Bytes > 0 {
+		limit = min(limit, current.File.Bytes)
+	}
+
+	packing, err := tree.Pack(ctx, current.File.Path, files.Bundle{
+		Directory: ends.kept(current, kindArchive), Records: files.Records{Read: readRecord, Write: writeRecord},
+		Bytes: limit,
+	})
+
+	if err != nil {
+		return nil, errors.Join(altered(err), tree.Close())
+	}
+
+	return &packSource{Packing: packing, tree: tree}, nil
 }
 
 func (ends *fileEnds) Target(_ context.Context, current protocol.Transfer) (transfer.Target, error) {
@@ -227,6 +342,10 @@ func (ends *fileEnds) open(current protocol.Transfer, needed int64, resume bool)
 	target := &fileTarget{ends: ends, transfer: current, item: item, tree: tree}
 
 	target.place, err = tree.Root()
+
+	if err == nil && !resume && !current.File.Replace && current.File.Expected == nil {
+		err = tree.Vacant(current.File.Path)
+	}
 
 	if err == nil && needed > 0 {
 		var available int64
@@ -268,6 +387,16 @@ func (ends *fileEnds) Placed(_ context.Context, current protocol.Transfer, diges
 }
 
 func (ends *fileEnds) Discard(current protocol.Transfer) error {
+	if current.Side == protocol.TransferSource {
+		var failures []error
+
+		for _, kind := range []string{kindCopy, kindSecret, kindCopy + ".tmp", kindSecret + ".tmp", kindArchive} {
+			failures = append(failures, os.RemoveAll(ends.kept(current, kind)))
+		}
+
+		return errors.Join(failures...)
+	}
+
 	file := current.File
 	name := path.Join(path.Dir(file.Path), files.PartialName(current.ID))
 
@@ -290,6 +419,66 @@ func (source *fileSource) Check() error {
 
 func (source *fileSource) Close() error {
 	return errors.Join(source.Original.Close(), source.tree.Close())
+}
+
+// copySource is a copy of a file as it was when the transfer began.
+type copySource struct {
+	*os.File
+
+	size int64
+
+	rendered bool
+}
+
+func (source *copySource) Size() int64 {
+	return source.size
+}
+
+func (source *copySource) Stamp() string {
+	return "copy"
+}
+
+func (source *copySource) Check() error {
+	return nil
+}
+
+func (source *copySource) Rendered() bool {
+	return source.rendered
+}
+
+// packSource is an archive of a folder that is written while it is sent.
+type packSource struct {
+	*files.Packing
+
+	tree *files.Tree
+}
+
+func (source *packSource) Fill(ctx context.Context, ahead int64) error {
+	return altered(source.Packing.Fill(ctx, ahead))
+}
+
+func (source *packSource) Await(ctx context.Context, offset int64, size int64) (int64, error) {
+	count, err := source.Packing.Await(ctx, offset, size)
+
+	return count, altered(err)
+}
+
+func (source *packSource) Size() int64 {
+	size, _, _ := source.Result()
+
+	return size
+}
+
+func (source *packSource) Stamp() string {
+	return ""
+}
+
+func (source *packSource) Check() error {
+	return nil
+}
+
+func (source *packSource) Close() error {
+	return errors.Join(source.Stop(), source.tree.Close())
 }
 
 type fileTarget struct {

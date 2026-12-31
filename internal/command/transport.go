@@ -184,7 +184,9 @@ func changesFiles(request *http.Request) bool {
 }
 
 func takesLong(request *http.Request) bool {
-	return changesFiles(request) || strings.Contains(request.URL.Path, "/api/v1/storage/")
+	path := request.URL.Path
+
+	return changesFiles(request) || strings.Contains(path, "/api/v1/storage/") || strings.Contains(path, "/transfers/")
 }
 
 func transient(status int) bool {

@@ -1,4 +1,5 @@
 import {ApiError} from "@/api/client";
+import {explainCode} from "@/features/transfers/transfer-text";
 
 export interface SessionText {
     readonly title: string;
@@ -36,7 +37,7 @@ const TEXTS: Readonly<Record<string, SessionText>> = {
     },
     file_too_large: {
         title: "This file is too large",
-        detail: "Text can be shown and edited up to 1 MiB, and uploads can hold up to 16 GiB.",
+        detail: "Text can be shown and edited up to 1 MiB, and larger files can be uploaded and downloaded.",
     },
     forbidden: {
         title: "You no longer have access",
@@ -89,6 +90,22 @@ const TEXTS: Readonly<Record<string, SessionText>> = {
         title: "The connection to the agent was lost",
         detail: "If you were making a change, check whether it took effect before you repeat it.",
     },
+    transfer_ended: {
+        title: "The transfer has already ended",
+        detail: "It finished, or somebody cancelled it.",
+    },
+    transfer_limit: {
+        title: "Too many transfers are under way",
+        detail: "Wait until some of them have finished, or cancel one on the Transfers page.",
+    },
+    transfer_placing: {
+        title: "The file is already being put in place",
+        detail: "It is too late to cancel. Refresh the folder to see it.",
+    },
+    transfer_stalled: {
+        title: "Nothing has moved for a while",
+        detail: "The machine keeps what it has received, so trying again continues from there.",
+    },
     unauthenticated: {
         title: "You are signed out",
         detail: "Sign in again in another tab, and then continue here.",
@@ -108,5 +125,7 @@ export function explainSession(error: unknown): SessionText {
         return {title: "The request failed", detail: error instanceof Error ? error.message : "The reason is unknown."};
     }
 
-    return TEXTS[error.code] ?? {title: "The agent refused this", detail: error.message};
+    const {code, message} = error;
+
+    return TEXTS[code] ?? {title: "The agent refused this", detail: explainCode(code) ?? message};
 }

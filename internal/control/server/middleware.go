@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math"
 	"net/http"
 	"runtime/debug"
 	"strings"
@@ -13,7 +14,6 @@ import (
 
 	"github.com/vontask/runtime/internal/control/httpapi"
 	"github.com/vontask/runtime/internal/control/metrics"
-	"github.com/vontask/runtime/internal/control/sessions"
 	"github.com/vontask/runtime/internal/control/transfers"
 	"github.com/vontask/runtime/internal/protocol"
 )
@@ -51,9 +51,19 @@ func (recorder *recorder) Unwrap() http.ResponseWriter {
 	return recorder.ResponseWriter
 }
 
+// heaviest returns the size of the largest file that may arrive in one request. The free space of a machine is the only
+// other limit.
+func heaviest(limits transfers.Limits) int64 {
+	if limits.Size == 0 {
+		return math.MaxInt64 - 1
+	}
+
+	return limits.Size
+}
+
 // chooseLimit allows larger bodies only for parts of transfers and uploads to an instance, whose handlers read the body after
 // they have authorised the caller.
-func chooseLimit(r *http.Request) int64 {
+func chooseLimit(r *http.Request, largest int64) int64 {
 	path := strings.TrimPrefix(r.URL.Path, basePath+"/workspaces/")
 
 	part := strings.HasSuffix(path, "/content") &&
@@ -67,7 +77,8 @@ func chooseLimit(r *http.Request) int64 {
 	}
 
 	if r.Method == http.MethodPut && strings.Contains(path, "/instances/") && strings.HasSuffix(path, "/files/content") {
-		return sessions.TransferLimit + 1
+		// One more byte tells content that is too large from content that ends exactly there.
+		return largest + 1
 	}
 
 	return bodyLimit
@@ -75,13 +86,13 @@ func chooseLimit(r *http.Request) int64 {
 
 // observe assigns the request ID, limits the request, contains panics, and logs the outcome. It never logs paths with
 // query strings, headers, or bodies.
-func observe(logger *slog.Logger, requests *metrics.Requests, next http.Handler) http.Handler {
+func observe(logger *slog.Logger, requests *metrics.Requests, largest int64, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		started := time.Now()
 		id := uuid.NewString()
 
 		r = r.WithContext(httpapi.Correlate(r.Context(), id))
-		r.Body = http.MaxBytesReader(w, r.Body, chooseLimit(r))
+		r.Body = http.MaxBytesReader(w, r.Body, chooseLimit(r, largest))
 
 		header := w.Header()
 		header.Set("X-Request-ID", id)

@@ -12,6 +12,7 @@ import {Icon} from "@/ui/icon";
 import {Pending} from "@/ui/notice";
 
 import {CreateDialog, type FilePlace} from "./file-dialogs";
+import {DownloadList, useDownloads} from "./file-download";
 import {FilePage} from "./file-editor";
 import {FileList} from "./file-list";
 import {joinPath, listCrumbs, splitPath, writeSearch} from "./file-path";
@@ -32,7 +33,8 @@ export function FilesView({instance, access, provider}: ViewProps): ReactElement
     const {workload} = useTerms(instance);
     const client = useQueryClient();
     const navigate = useNavigate();
-    const place: FilePlace = {instance, access, folder, volume};
+    const downloads = useDownloads(instance.id);
+    const place: FilePlace = {instance, access, folder, volume, download: downloads.start};
     const offered: boolean = provider?.capabilities.has("volumes.files") === true;
     const volumes: readonly string[] = offered ? (workload?.volumes ?? []).map(({name}) => name) : [];
 
@@ -45,7 +47,7 @@ export function FilesView({instance, access, provider}: ViewProps): ReactElement
 
     useEffect(() => queue.stop, [queue]);
 
-    // Moving between folders keeps the uploads. Leaving the files ends them.
+    // Moving between folders keeps the uploads. Leaving the files stops them.
     const blocker = useBlocker({
         shouldBlockFn: ({current, next}) => active && current.pathname !== next.pathname,
         enableBeforeUnload: () => active,
@@ -70,6 +72,7 @@ export function FilesView({instance, access, provider}: ViewProps): ReactElement
             <PlaceLinks instanceId={instance.id} volumes={volumes} current={volume} />
             <FileCrumbs key={volume ?? ""} instanceId={instance.id} folder={folder} file={file} volume={volume} />
             <UploadList instance={instance} access={access} items={uploads} queue={queue} />
+            <DownloadList instanceId={instance.id} downloads={downloads} />
             {file === undefined
                 ? <FolderPage key={`${volume ?? ""}:${folder}`} place={place} queue={queue} onOpen={openFile} />
                 : <FilePage key={`${volume ?? ""}:${folder}/${file}`} place={place} name={file} />}
@@ -84,7 +87,10 @@ export function FilesView({instance, access, provider}: ViewProps): ReactElement
                         onCancel={blocker.reset}
                         dismissal="Stay"
                     >
-                        <p>Uploads that have not finished are cancelled. The files on the machine stay as they were.</p>
+                        <p>
+                            Uploads that have not finished stop. To continue one from where it stopped, choose the same
+                            file again.
+                        </p>
                     </Form>
                 </Dialog>
             )}
@@ -229,7 +235,7 @@ interface FolderProps {
 }
 
 function FolderPage({place, queue, onOpen}: FolderProps): ReactElement {
-    const {instance, access, folder, volume} = place;
+    const {instance, access, folder, volume, download} = place;
     const {id} = useWorkspace();
     const [creating, setCreateKind] = useState<"file" | "folder">();
     const [hovered, setDropHovered] = useState(false);
@@ -294,6 +300,13 @@ function FolderPage({place, queue, onOpen}: FolderProps): ReactElement {
                         />
                     </>
                 )}
+                <Button
+                    tone="quiet"
+                    icon="download"
+                    onClick={() => download({path: folder === "" ? "." : folder, volume, archive: true})}
+                >
+                    Download folder
+                </Button>
                 <Button
                     tone="quiet"
                     icon="restart"

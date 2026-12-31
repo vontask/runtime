@@ -175,6 +175,23 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
             : entry ?? refuse(404, "not_found", "Not found.");
     },
     "retained-data": () => page(data.retained),
+    transfers: (address, [, id]) => {
+        const states = address.searchParams.getAll("state");
+        const instance = address.searchParams.get("instanceId");
+
+        if (id !== undefined) {
+            return find(data.transfers, id);
+        }
+
+        // An instance's own page shows only what a test puts there.
+        if (instance !== null) {
+            return page([]);
+        }
+
+        return page(data.transfers.filter(({state, finishedAt}) => states.length === 0
+            ? finishedAt === undefined
+            : states.includes(state)));
+    },
     registries: () => page(data.registries),
     templates: (address, [, id, part, version]) => {
         const hidden = address.searchParams.get("archived") !== "true";

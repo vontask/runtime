@@ -133,7 +133,13 @@ func attend(ctx context.Context, tx pgx.Tx, transfer *Transfer) error {
 		UPDATE transfer_ends SET claimed_at = coalesce(claimed_at, clock_timestamp()),
 			claimed_until = clock_timestamp() + $2::interval WHERE transfer_id = $1 AND kind = 'client'`
 
-	if transfer.Source.Kind != KindClient {
+	client, other := &transfer.Source, &transfer.Target
+
+	if client.Kind != KindClient {
+		client, other = other, client
+	}
+
+	if client.Kind != KindClient {
 		return nil
 	}
 
@@ -141,14 +147,14 @@ func attend(ctx context.Context, tx pgx.Tx, transfer *Transfer) error {
 		return fmt.Errorf("note client of transfer: %w", err)
 	}
 
-	if transfer.Source.claimed {
+	if client.claimed {
 		return nil
 	}
 
-	transfer.Source.claimed = true
+	client.claimed = true
 
-	if transfer.Target.Kind == KindAgent {
-		if err := notify(ctx, tx, transfer.Target.Agent); err != nil {
+	if other.Kind == KindAgent {
+		if err := notify(ctx, tx, other.Agent); err != nil {
 			return err
 		}
 	}
@@ -517,6 +523,10 @@ func (handler *Handler) Complete(
 		return nil, err
 	}
 
+	if found.Target.Kind == KindClient {
+		return handler.approve(ctx, found, digest)
+	}
+
 	if found.Source.Kind != KindClient {
 		return nil, fault.Conflict("transfer_unsupported", "The agents complete this transfer themselves.")
 	}
@@ -705,7 +715,7 @@ func (handler *Handler) deliver(ctx context.Context, claim *claim, publisher Pub
 				return err
 			}
 
-			if err := authorise(ctx, tx, current); err != nil {
+			if err := handler.authorise(ctx, tx, current); err != nil {
 				return err
 			}
 

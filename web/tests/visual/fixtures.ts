@@ -1576,6 +1576,69 @@ export const crashes: Schema<"CrashList"> = {
     ],
 };
 
+type TransferChange = Partial<Schema<"Transfer">>;
+
+function transfer(name: string, {size = 48.2 * GIB, ...extra}: TransferChange): Schema<"Transfer"> {
+    return {
+        id: uuid(`transfer/${name}`),
+        purpose: "upload",
+        state: "running",
+        route: "relay",
+        source: {kind: "client"},
+        target: {kind: "instance", instanceId: instances[0]?.id ?? "", path: name},
+        ...(extra.source?.archive === true ? {} : {size}),
+        partSize: 16 * 1024 * 1024,
+        received: 0,
+        rate: 0,
+        author: {kind: "user", id: uuid("transfer/author"), name: "Wren Halloran"},
+        createdAt: ago(12),
+        startedAt: ago(12),
+        expiresAt: ago(-60 * 24),
+        ...extra,
+    };
+}
+
+export const transfers: Schema<"Transfer">[] = [
+    transfer("world/region.tar", {
+        received: 19.6 * GIB,
+        rate: 118 * 1024 * 1024,
+        target: {kind: "instance", instanceId: instances[0]?.id ?? "", volume: "world", path: "region.tar"},
+    }),
+    transfer("logs", {
+        purpose: "download",
+        source: {kind: "instance", instanceId: instances[0]?.id ?? "", path: "logs", archive: true},
+        target: {kind: "client"},
+        received: 412 * 1024 * 1024,
+        rate: 22 * 1024 * 1024,
+    }),
+    transfer("backups/season-4.tar.gz", {state: "paused", received: 3.1 * GIB}),
+    transfer("maps/arena.schem", {state: "waiting", reason: "insufficient_space", size: 6.4 * GIB}),
+    transfer("terrain-pack.zip", {
+        purpose: "asset",
+        state: "verifying",
+        target: {kind: "storage", scopeId: apps.arena.id, path: "terrain-pack.zip"},
+        size: 1.8 * GIB,
+        received: 1.8 * GIB,
+    }),
+    transfer("logs/latest.log", {
+        purpose: "download",
+        state: "failed",
+        code: "source_changed",
+        source: {kind: "instance", instanceId: instances[0]?.id ?? "", path: "logs/latest.log"},
+        target: {kind: "client"},
+        size: 310 * 1024 * 1024,
+        received: 64 * 1024 * 1024,
+        finishedAt: ago(4),
+    }),
+    transfer("level.dat", {
+        state: "succeeded",
+        size: 88_000,
+        received: 88_000,
+        digest: digest("level"),
+        finishedAt: ago(30),
+    }),
+];
+
 export const retained: Schema<"RetainedData">[] = [
     {
         instanceId: uuid("retained/south"),

@@ -22,9 +22,11 @@ import (
 	"golang.org/x/time/rate"
 
 	"github.com/vontask/runtime/internal/asset"
+	"github.com/vontask/runtime/internal/control/access"
 	"github.com/vontask/runtime/internal/control/database"
 	"github.com/vontask/runtime/internal/control/fault"
 	"github.com/vontask/runtime/internal/control/replica"
+	"github.com/vontask/runtime/internal/control/sessions"
 )
 
 const (
@@ -83,9 +85,26 @@ type Publisher interface {
 // ErrReplaced means that content which seemed to be stored already was collected before it could be used.
 var ErrReplaced = errors.New("stored content was collected")
 
+// Gate judges changes to files that a release owns.
+type Gate interface {
+	AdmitEdit(
+		ctx context.Context,
+		reader database.Source,
+		workspace uuid.UUID,
+		place access.Place,
+		names []string,
+	) ([]map[string]any, error)
+}
+
 // Options holds what transfers borrow from the rest of the control plane.
 type Options struct {
 	Limits Limits
+
+	// Gate may be nil when nothing changes files of instances.
+	Gate Gate
+
+	// Archives limits folders that are packed while they are sent.
+	Archives sessions.Archives
 
 	// Address is where other servers reach this one, or empty when there are none.
 	Address string
@@ -106,6 +125,10 @@ type Handler struct {
 	pool *pgxpool.Pool
 
 	limits Limits
+
+	gate Gate
+
+	archives sessions.Archives
 
 	address string
 
@@ -148,7 +171,7 @@ func NewHandler(pool *pgxpool.Pool, options Options) *Handler {
 	}
 
 	handler := &Handler{
-		pool: pool, limits: limits, address: options.Address, signer: replica.NewSigner(replicaPurpose, options.Masters),
+		pool: pool, limits: limits, gate: options.Gate, archives: options.Archives, address: options.Address, signer: replica.NewSigner(replicaPurpose, options.Masters),
 		client: &http.Client{Transport: transport}, closing: options.Closing,
 		logger: options.Logger, publishers: map[string]Publisher{}, signals: newSwitchboard(pool),
 		slots: newSlots(limits.Slots), desks: map[uuid.UUID]*desk{}, queues: map[uuid.UUID]int{},
@@ -179,7 +202,7 @@ func (handler *Handler) Run(ctx context.Context) {
 
 	tasks.Go(func() {
 		every(ctx, watchInterval, func() {
-			if err := handler.settle(ctx); err != nil && ctx.Err() == nil {
+			if err := errors.Join(handler.retire(ctx), handler.settle(ctx)); err != nil && ctx.Err() == nil {
 				handler.logger.WarnContext(ctx, "Interrupted transfers could not be updated.", "error", err)
 			}
 		})

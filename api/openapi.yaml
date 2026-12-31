@@ -1393,6 +1393,11 @@ paths:
         Finished transfers are kept for 30 days.
       parameters:
         - {name: finished, in: query, description: Include finished transfers., schema: {type: boolean, default: false}}
+        - name: state
+          in: query
+          description: Only transfers in one of these states. This includes finished ones without `finished`.
+          schema: {type: array, maxItems: 9, items: {$ref: '#/components/schemas/TransferState'}}
+        - {name: instanceId, in: query, description: Only transfers to or from this instance., schema: {type: string, format: uuid}}
         - $ref: '#/components/parameters/Limit'
         - $ref: '#/components/parameters/Cursor'
       responses:
@@ -1438,6 +1443,25 @@ paths:
     parameters:
       - $ref: '#/components/parameters/WorkspaceId'
       - $ref: '#/components/parameters/TransferPath'
+    get:
+      operationId: readTransfer
+      x-audit: file.downloaded
+      tags: [transfers]
+      summary: Receive the content of a download.
+      description: >-
+        Only the author can receive content. The `ETag` never changes, so an interrupted download can continue with
+        `Range`. Bytes that have not left the instance yet are waited for. A range that is exactly one part carries its
+        `Content-Digest`. While the size of an archive is unknown, a range must name its end, and what the client
+        received long ago can no longer be requested, which fails with `transfer_passed`. The transfer succeeds when
+        the client completes it, or by itself a minute after all of its content has been sent. A response that fails
+        after it began ends early.
+      parameters:
+        - {name: Range, in: header, description: One range of bytes., schema: {type: string, maxLength: 100}}
+        - {name: If-Range, in: header, schema: {type: string, maxLength: 200}}
+      responses:
+        '200': {description: The whole content, content: {application/octet-stream: {schema: {type: string, format: binary}}}}
+        '206': {description: The requested range, content: {application/octet-stream: {schema: {type: string, format: binary}}}}
+        default: {$ref: '#/components/responses/Error'}
     put:
       operationId: writeTransfer
       x-audit: transfer.written
@@ -1470,7 +1494,8 @@ paths:
       description: >-
         Only the author can complete a transfer. The digest is required unless it was declared at the beginning. An
         upload to storage has ended when this returns. An agent finishes a file for an instance afterwards, so read the
-        transfer until it has ended. Repeating the request returns the first result.
+        transfer until it has ended. For a download, the digest is the one that the client calculated, and a wrong one
+        fails the transfer with `digest_mismatch`. Repeating the request returns the first result.
       requestBody:
         required: false
         content: {application/json: {schema: {$ref: '#/components/schemas/TransferComplete'}}}
@@ -2623,8 +2648,9 @@ paths:
       tags: [sessions]
       summary: Download a file.
       description: >-
-        Needs `file.read`, and `secret.reveal` for a file that Runtime rendered. A download that fails after it began
-        closes the connection before `Content-Length` bytes have arrived.
+        Needs `file.read`, and `secret.reveal` for a file that Runtime rendered. An interrupted download has to start
+        again, so prefer `beginFileTransfer` unless the instance's agent does not support it. A download that fails
+        after it began closes the connection before `Content-Length` bytes have arrived.
       parameters:
         - $ref: '#/components/parameters/FilePath'
       responses:
@@ -2635,9 +2661,10 @@ paths:
       x-audit: file.uploaded
       x-rate-limit: expensive
       tags: [sessions]
-      summary: Upload a file of at most 16 GiB.
+      summary: Upload a file in one request.
       description: >-
-        Needs `file.write`. The file appears only after all of it has arrived. See `FileChange` for the rules that every
+        Needs `file.write`. An interrupted upload has to start again, so prefer `beginFileTransfer` unless the
+        instance's agent does not support it. The file appears only after all of it has arrived. See `FileChange` for the rules that every
         change follows.
       parameters:
         - $ref: '#/components/parameters/FilePath'
@@ -2649,6 +2676,30 @@ paths:
         content: {application/octet-stream: {schema: {type: string, format: binary}}}
       responses:
         '200': {description: The change was made, content: {application/json: {schema: {$ref: '#/components/schemas/FileChange'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/instances/{instanceId}/files/transfers:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/InstancePath'
+      - $ref: '#/components/parameters/VolumeFilter'
+    post:
+      operationId: beginFileTransfer
+      x-audit: transfer.started
+      x-rate-limit: expensive
+      tags: [transfers]
+      summary: Begin an upload to an instance or a download from it.
+      description: >-
+        An upload needs `file.write`, and also `config.write` with `managed`. A download needs `file.read`, and
+        `secret.reveal` for whatever Runtime rendered. An unfinished upload of yours with the same declaration is
+        returned instead of a new one, so repeating the request continues it. Send or receive the content through the
+        transfer. An agent that cannot take part fails the request with `transfer_unsupported`.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/FileTransferCreate'}}}
+      responses:
+        '200': {description: The unfinished upload, content: {application/json: {schema: {$ref: '#/components/schemas/Transfer'}}}}
+        '201': {description: The new transfer, content: {application/json: {schema: {$ref: '#/components/schemas/Transfer'}}}}
         default: {$ref: '#/components/responses/Error'}
 
   /workspaces/{workspaceId}/instances/{instanceId}/files/folders:
@@ -4440,19 +4491,20 @@ components:
         instanceId: {type: string, format: uuid}
         volume: {type: string}
         path: {type: string, description: 'The path of a file, or the name of an asset.'}
+        archive: {type: boolean, description: The path is a folder that is sent as a `.tar.gz` archive.}
     Transfer:
       type: object
       required: [id, purpose, state, route, source, target, received, rate, author, createdAt, expiresAt]
       properties:
         id: {type: string, format: uuid}
-        purpose: {type: string, description: 'What the transfer serves, such as `asset` or `copy`.'}
+        purpose: {type: string, description: 'What the transfer serves, such as `asset`, `upload`, or `download`.'}
         state: {$ref: '#/components/schemas/TransferState'}
         reason: {$ref: '#/components/schemas/TransferReason'}
         code: {type: string, description: Why the transfer ended without success.}
         route: {type: string, enum: [relay, storage, direct]}
         source: {$ref: '#/components/schemas/TransferEnd'}
         target: {$ref: '#/components/schemas/TransferEnd'}
-        size: {type: integer, format: int64, description: Absent until the source has reported it.}
+        size: {type: integer, format: int64, description: Absent until the source has reported it. An archive has one once all of it is written.}
         partSize: {type: integer, format: int64}
         received: {type: integer, format: int64}
         rate: {type: integer, format: int64, description: Recent bytes for each second. Zero unless the transfer is running.}
@@ -4462,6 +4514,19 @@ components:
         startedAt: {type: string, format: date-time}
         expiresAt: {type: string, format: date-time, description: Progress extends this.}
         finishedAt: {type: string, format: date-time}
+    FileTransferCreate:
+      type: object
+      required: [direction, path]
+      properties:
+        direction: {type: string, enum: [upload, download]}
+        path: {type: string, minLength: 1, maxLength: 1024, description: 'The file, or the folder of an archive, where `.` is the live directory itself.'}
+        size: {type: integer, format: int64, minimum: 0, description: Bytes of an upload. Required for one.}
+        digest: {type: string, pattern: '^[0-9a-f]{64}$', description: SHA-256 of the whole upload. Declare it now or when you complete the transfer.}
+        replace: {type: boolean, default: false, description: Allow an existing file to be replaced.}
+        managed: {type: boolean, default: false, description: Allow a change to a file that the active release owns.}
+        expected: {type: string, pattern: '^[0-9a-f]{64}$', description: Replace the file only if it still has this digest.}
+        snapshot: {type: boolean, default: false, description: Copy the file on its machine before a download. Use it for a file that keeps changing.}
+        archive: {type: boolean, default: false, description: Download a folder as a `.tar.gz` archive that is written while it is sent.}
     TransferPage:
       type: object
       required: [items]

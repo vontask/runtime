@@ -78,7 +78,7 @@ commits and replace the source table in the same change.
 | --- | --- | --- | --- |
 | Browse, read, and edit files | `W:router/router_server_files.go` | **Implemented** | Docker provider, through the API, CLI, and dashboard. Marks managed, rendered, and drifted files. `internal/control/sessions/sessions_test.go::TestFilesAcrossServers`, `web/tests/live/sessions.spec.ts` |
 | Create, rename, copy, delete, and change mode | `W:router/router_server_files.go` | **Partial** | Copying and changing the mode are missing, and belong to [17C](../ROADMAP.md#phase-c-operational-management). `internal/agent/files/files_test.go::TestMoveAndDelete` |
-| Upload and download through signed links | `W:router/router_download.go`, `W:router/tokens/upload.go` | **Implemented** | Authenticated requests instead of links. `internal/control/sessions/sessions_test.go::TestFilesAcrossServers` |
+| Upload and download through signed links | `W:router/router_download.go`, `W:router/tokens/upload.go` | **Implemented** | Authenticated requests instead of links. They resume, and folders can be downloaded as archives. `internal/control/transfers/files_test.go::TestUploadSurvivesEveryInterruption`, `internal/control/transfers/files_test.go::TestDownloadSurvivesEveryInterruption` |
 | Compress and extract | `W:server/filesystem/compress.go` | **Implemented** | ZIP and gzip-compressed TAR. `internal/agent/files/files_test.go::TestHostileArchivesAreRefusedWhole` |
 | Fetch a remote URL into a server | `W:router/downloader/downloader.go` | **Required** | Needs protection against internal addresses |
 | Search files | `LW:router/router_server_files.go` | **Planned** | Pelican only. Part of browsing in [17C](../ROADMAP.md#phase-c-operational-management) |

@@ -10,6 +10,7 @@ import {Checkbox, Field, Input} from "@/ui/field";
 import {useToast} from "@/ui/toast";
 
 import {checkArchive, checkName, cleanFolder, joinPath, nameRoot} from "./file-path";
+import type {StartDownload} from "./file-download";
 import type {UploadChoices} from "./file-upload";
 import {ConfigurationLink, ManagedNotice} from "./managed-notice";
 import type {SessionAccess} from "./session-access";
@@ -25,6 +26,7 @@ export interface FilePlace {
     readonly folder: string;
     /** The volume that holds the folder, or undefined for the live directory. */
     readonly volume: string | undefined;
+    readonly download: StartDownload;
 }
 
 interface DialogProps {

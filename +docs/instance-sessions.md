@@ -77,12 +77,14 @@ managed or rendered if anything inside it is.
   capability.
 - **Text.** Reading and writing text is limited to 1 MiB of UTF-8. Writing accepts the digest of the version that was
   read as `expected`, and fails with `file_changed` if somebody else has changed the file since.
-- **Transfers.** An upload may be 16 GiB. The content is written under a temporary name and takes its real one only once
-  all of it has arrived and matches the digest, if one was given. An interrupted transfer has no effect and cannot be
-  resumed. The agent notes each temporary name first, so it can delete what a crash leaves behind. A transfer that makes
-  no progress for a minute is stopped. `file-transfers.md` defines uploads and downloads that resume, are always
-  verified, and follow limits set by the operator. They keep the rules of this guide for paths, permissions, managed
-  files, and placement.
+- **Transfers.** `file-transfers.md` defines uploads and downloads that resume, are always verified, and follow limits
+  set by the operator. The dashboard and the CLI use them. They keep the rules of this guide for paths, permissions,
+  managed files, and placement.
+- **Content in one request.** `GET` and `PUT /files/content` remain for agents without the capability `transfers`, and
+  for small files. An upload follows the operator's limit as well. Its content is written under a temporary name and
+  takes its real one only once all of it has arrived and matches the digest, if one was given. An interrupted request
+  has no effect and cannot be resumed. The agent notes each temporary name first, so it can delete what a crash leaves
+  behind. A request that makes no progress for a minute is stopped.
 - **Archives.** `.zip`, `.tar.gz`, and `.tgz` archives can be created and unpacked. The operator limits the entries of
   an archive and the size of its unpacked content, with the [settings](file-transfers.md#limits)
   `RUNTIME_ARCHIVE_ENTRIES` and `RUNTIME_ARCHIVE_BYTES`. The defaults are 50,000 entries and 16 GiB. The free space of
@@ -113,7 +115,7 @@ In a workspace without policies, `managed` and the two permissions are all that 
 ## Auditing
 
 Records are written before the effect they describe, and the request fails with `audit_unavailable` if that is not
-possible. Each one names the person, the instance, and the session.
+possible. Each one names the person, the instance, and the session or transfer.
 
 | Action | Recorded |
 | --- | --- |
@@ -121,7 +123,7 @@ possible. Each one names the person, the instance, and the session.
 | `console.history_read` | Before output is returned, with whether it was a search. The search text is not recorded |
 | `console.command_sent` | Before the agent receives the command. The text is never recorded, because it may hold a secret |
 | `file.read`, `file.downloaded` | Before content is returned, with the path, size, and whether it was rendered |
-| `file.change_requested` | Before the agent receives a change, with its paths and the policies that allowed it |
+| `file.change_requested` | Before the agent receives a change, with its paths and the policies that allowed it. For an upload as a transfer, when it begins |
 | `file.written`, `file.uploaded`, `file.folder_created`, `file.moved`, `file.deleted`, `file.compressed`, `file.extracted` | After the change |
 
 A change whose connection was lost leaves the request without a result. The agent journals every change it makes as
@@ -162,10 +164,12 @@ A comment arrives every 15 seconds while there is no output. A client should rec
 **Sending a command.** `POST /console/commands` answers `204` once the application's input has accepted the line. Its
 effect, if any, appears in the stream.
 
-**Files.** The other endpoints are ordinary requests that answer with JSON. For a download, link to
-`GET /files/content?path=…` on the same origin. It is always an attachment, so a file is never displayed on Runtime's
-origin. An upload is a `PUT` to the same address with the file as its body and `application/octet-stream` as its type.
-Add `digest` where the client can calculate one.
+**Files.** The other endpoints are ordinary requests that answer with JSON. Begin an upload or a download with
+`POST /files/transfers`. For a download, wait until the transfer has a `partSize`, and then link to its content on the
+same origin. It is always an attachment, so a file is never displayed on Runtime's origin. If an agent is too old, the
+request fails with `transfer_unsupported`. Then link to `GET /files/content?path=…` instead, and upload with a `PUT` to
+the same address, with the file as its body and `application/octet-stream` as its type. Add `digest` where the client
+can calculate one.
 
 **Errors that clients should handle:**
 

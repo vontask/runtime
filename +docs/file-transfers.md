@@ -191,7 +191,12 @@ renames the file. If the instance stays busy, the transfer waits and keeps what 
 **Reading.** An application can change a file while it is being read. The agent notes the file's identity, size, and
 times of change when the transfer begins and compares them after every part. If they differ, the transfer fails with
 `source_changed`. For a file that is always changing, such as a log, the caller can set `snapshot`. The agent then
-copies the file to its own directory first and sends the copy.
+copies the file to its own directory first and sends the copy. The copy survives a restart of the agent and still counts
+as rendered if the original did.
+
+**Early refusals.** A path that can lead nowhere fails with `path_invalid` when the transfer begins. Before the first
+part of an upload is stored, the agent checks the path, whether a release owns the file, the free space, and whether a
+file that must not be replaced exists. All of this is checked again when the file is put in place.
 
 **Between instances.** A copy needs permission to read at the source and to write at the destination. It never contains
 a rendered file, because its variables belong to the source. Within one machine the agent copies the file itself.
@@ -200,6 +205,17 @@ a rendered file, because its variables belong to the source. Within one machine 
 folder can be downloaded as an archive that is written while it is sent. The agent ends the compressed stream at regular
 points and starts a new section, which `gzip` readers accept as one file. It keeps on disk only the sections that have
 not been acknowledged and journals where each one began, so a restart continues at the last section.
+
+- The size and digest are unknown until the end. Until then the transfer has no `size`, and the size of its parts
+  follows from the most that the archive may hold.
+- The agent packs only a little ahead of the client, so a slow client does not fill the disk of the machine.
+- Links, special files, and rendered files that the author may not read are left out. If a single file is all there is
+  to pack, the transfer fails instead.
+- A file that grows while it is packed is included with the size it had when its turn came. If it becomes shorter, or
+  a restart finds that the part already packed has changed, the transfer fails with `source_changed`. Stop the
+  application for an archive whose files belong to one moment.
+- Beside the sections the agent keeps a list with the path, size, mode, time of change, and SHA-256 digest of every
+  file. Backups send the same list with their archive.
 
 ## Directory trees
 
@@ -295,10 +311,27 @@ finds damage that happened in storage or on the way after the server's verificat
 For a file on its way to an instance, none of this is necessary. That agent calculates the whole digest before it places
 the file.
 
+**Resuming an upload.** `POST /instances/{instanceId}/files/transfers` answers `200` with the caller's own unfinished
+upload if the destination, size, digest, and options are the same, and `201` with a new transfer otherwise. The
+dashboard therefore continues as soon as somebody chooses the same file again.
+
 **Downloads.** A client reads `GET /transfers/{transferId}/content`, which accepts `Range` and has a strong `ETag`, so a
 browser can resume an interrupted download by itself. The CLI fetches parts and verifies the whole file. A browser that
 saves a file cannot do that, so the dashboard shows the digest for comparison. Files in storage are read directly from
 the store.
+
+- Nothing is kept on the server. It asks the agent for each part and passes it on as it arrives. The answer to a range
+  within one part carries its `Content-Digest`.
+- A client that verifies the content sends the digest with `POST /transfers/{transferId}/complete`, which ends the
+  download or fails with `digest_mismatch`. Otherwise it ends by itself once everything has been sent and the client has
+  asked for nothing for a minute.
+- `transfer_waiting` means that the agent has not described the content yet, for example because it is still making a
+  copy.
+- While an archive grows, a request without a range receives it as it is written. A range needs an end, or it fails with
+  `transfer_growing`. Sections that the client has received are deleted, and asking for them fails with
+  `transfer_passed`. A browser that lost its connection to an archive may therefore have to start again, while the CLI
+  continues.
+- If the source fails after the response has begun, the server cuts the connection. A shorter file never looks complete.
 
 ## Storage profiles
 
@@ -664,6 +697,11 @@ Agents add these requests to those in `agent-protocol.md`:
 Every request about a claimed transfer names its attempt, in the body or, for a part, as `?attempt=N`. When the wait for
 a part ends without one, the answer is `204`, and for wanted offsets an empty list. The agent then asks again.
 
+A renewal of the sending end can name a `bound`, the most that content of a still unknown size can become, and says with
+`rendered` that the content may hold a secret, which the server compares with the author's permissions. The answer says
+with `passed` before which offset nothing will be asked for again, and with `wanted` that somebody still waits. A sender
+that has sent everything keeps its claim until then, because a client may have lost what it received.
+
 The capabilities `transfers`, `transfers.trees`, and `transfers.direct` say what an agent can do. An agent without the
 first keeps using file sessions, with their limits.
 
@@ -686,6 +724,11 @@ A code without a status appears only as the reason why a transfer failed.
 | `transfer_paused`, `transfer_ended`, `transfer_placing` | 409 | The state does not allow the request |
 | `transfer_limit` | 429 | Too many transfers, or no free slot. `Retry-After` says when to try again |
 | `transfer_too_large` | 413 | A limit of the operator, which `details` names |
+| `transfer_waiting` | 503 | The source has not described or sent the content yet. Try again |
+| `transfer_growing` | 416 | The archive is still being written, so a range needs an end |
+| `transfer_passed` | 409 | This part of an archive has been received and is no longer kept |
+| `range_invalid` | 416 | The content ends before the requested range |
+| `path_invalid` | 422 | The path is not relative to the instance, or not in its simplest form |
 | `relay_elsewhere` | 503 | Another server holds the receiver and has no address |
 | `insufficient_space` | 507 | The destination's disk is too full |
 | `storage_missing`, `storage_moved`, `storage_foreign`, `storage_unavailable` | 503 | The purpose has no usable profile |

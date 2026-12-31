@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"io/fs"
 	"net/http"
 	"net/url"
 	"os"
@@ -339,8 +338,8 @@ func saveAsset(path string, source io.Reader, digest string) error {
 
 // saveWhole creates the file only when write succeeds, and never replaces one.
 func saveWhole(path string, write func(io.Writer) error) error {
-	if _, err := os.Lstat(path); !errors.Is(err, fs.ErrNotExist) {
-		return usage(path + " already exists. Name another file with -f.")
+	if err := vacant(path); err != nil {
+		return err
 	}
 
 	file, err := os.CreateTemp(filepath.Dir(path), ".download-*")

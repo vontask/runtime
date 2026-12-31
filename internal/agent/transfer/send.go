@@ -27,11 +27,16 @@ type sender struct {
 
 	hold *hold
 
-	size int64
-
 	mutex sync.Mutex
 
+	// size is absent until the source is open, and until a growing one is complete.
+	size *int64
+
 	digest string
+
+	bound int64
+
+	rendered bool
 
 	// furthest is the end of the last part that was sent.
 	furthest int64
@@ -45,15 +50,26 @@ type sender struct {
 }
 
 func (runner *Runner) send(ctx context.Context, ends Ends, transfer protocol.Transfer) error {
-	source, err := ends.Source(ctx, transfer)
+	// A source may keep a copy of its content, which has to be found again after a restart.
+	record := runner.journal.load(transfer)
 
-	if err != nil {
+	if err := runner.journal.save(record); err != nil {
 		return err
 	}
 
-	defer source.Close()
+	sender := &sender{runner: runner, transfer: transfer, moved: make(chan struct{})}
+	sender.hold = keep(ctx, runner.settings.Plane, transfer, sender.describe)
 
-	record := runner.journal.load(transfer)
+	defer sender.hold.release()
+
+	// Copying a file or looking at a whole folder can take longer than a claim lasts.
+	source, err := ends.Source(sender.hold.ctx, transfer)
+
+	if err != nil {
+		return sender.hold.reason(err)
+	}
+
+	defer source.Close()
 
 	if stamp := source.Stamp(); stamp == "" || record.Stamp != stamp {
 		record.Hashed, record.State, record.Stamp = 0, nil, stamp
@@ -63,13 +79,10 @@ func (runner *Runner) send(ctx context.Context, ends Ends, transfer protocol.Tra
 		return err
 	}
 
-	sender := &sender{
-		runner: runner, transfer: transfer, source: source, size: source.Size(), moved: make(chan struct{}),
-	}
+	growing := sender.open(source)
 
-	sender.hold = keep(ctx, runner.settings.Plane, transfer, sender.describe)
-
-	defer sender.hold.release()
+	// If this fails, the next renewal repeats it.
+	_ = sender.hold.renew(sender.hold.ctx)
 
 	partSize, err := sender.measure()
 
@@ -77,7 +90,7 @@ func (runner *Runner) send(ctx context.Context, ends Ends, transfer protocol.Tra
 		return sender.hold.reason(err)
 	}
 
-	sender.transfer.Size, sender.transfer.PartSize = &sender.size, partSize
+	sender.transfer.Size, sender.transfer.PartSize = sender.size, partSize
 
 	var working sync.WaitGroup
 
@@ -85,10 +98,22 @@ func (runner *Runner) send(ctx context.Context, ends Ends, transfer protocol.Tra
 
 	working.Go(sender.observe)
 	working.Go(func() {
-		if err := sender.calculate(record); err != nil {
+		var err error
+
+		if growing != nil {
+			err = sender.grow(growing)
+		} else {
+			err = sender.calculate(record)
+		}
+
+		if err != nil {
 			sender.hold.cancel(err)
 		}
 	})
+
+	if growing != nil {
+		working.Go(func() { sender.shed(growing) })
+	}
 
 	err = sender.deliver(&working)
 
@@ -97,20 +122,106 @@ func (runner *Runner) send(ctx context.Context, ends Ends, transfer protocol.Tra
 	return sender.hold.reason(err)
 }
 
+// open notes what the source says of itself, and returns it once more if it is still growing.
+func (sender *sender) open(source Source) Growing {
+	sender.mutex.Lock()
+
+	defer sender.mutex.Unlock()
+
+	sender.source = source
+
+	if discreet, able := source.(Discreet); able {
+		sender.rendered = discreet.Rendered()
+	}
+
+	growing, able := source.(Growing)
+
+	if !able {
+		sender.size = new(source.Size())
+
+		return nil
+	}
+
+	sender.bound = growing.Bound()
+
+	if size, digest, complete := growing.Result(); complete {
+		sender.size, sender.digest = &size, digest
+	}
+
+	return growing
+}
+
 func (sender *sender) describe() protocol.TransferRenewal {
 	sender.mutex.Lock()
 
 	defer sender.mutex.Unlock()
 
-	return protocol.TransferRenewal{Phase: protocol.TransferMoving, Size: &sender.size, Digest: sender.digest}
+	return protocol.TransferRenewal{
+		Phase: protocol.TransferMoving, Size: sender.size, Digest: sender.digest, Bound: sender.bound,
+		Rendered: sender.rendered,
+	}
 }
 
-// measure reports the size, and returns how large the parts are.
+func (sender *sender) extent() *int64 {
+	sender.mutex.Lock()
+
+	defer sender.mutex.Unlock()
+
+	return sender.size
+}
+
+// grow creates the content while it is sent, and reports what has become of it.
+func (sender *sender) grow(growing Growing) error {
+	if err := growing.Fill(sender.hold.ctx, int64(sender.transfer.Parts)*sender.transfer.PartSize); err != nil {
+		return err
+	}
+
+	size, digest, _ := growing.Result()
+
+	sender.mutex.Lock()
+
+	sender.size, sender.digest = &size, digest
+
+	if discreet, able := growing.(Discreet); able {
+		sender.rendered = discreet.Rendered()
+	}
+
+	sender.mutex.Unlock()
+
+	_ = sender.hold.renew(sender.hold.ctx)
+
+	return nil
+}
+
+// shed deletes what the receiver will not ask for again.
+func (sender *sender) shed(growing Growing) {
+	passed := int64(0)
+
+	for {
+		directive, news := sender.hold.latest()
+
+		if directive.Passed > passed {
+			passed = directive.Passed
+
+			if err := growing.Release(passed); err != nil {
+				sender.runner.settings.Logger.Warn("Content that was sent cannot be deleted yet.", "error", err)
+			}
+		}
+
+		select {
+		case <-sender.hold.ctx.Done():
+			return
+		case <-news:
+		}
+	}
+}
+
+// measure waits until the control plane has decided how large the parts are.
 func (sender *sender) measure() (int64, error) {
 	for {
 		directive, news := sender.hold.latest()
 
-		if directive.Size != nil && directive.PartSize > 0 {
+		if directive.PartSize > 0 && (directive.Size != nil || sender.bound > 0) {
 			return directive.PartSize, nil
 		}
 
@@ -127,7 +238,9 @@ func (sender *sender) observe() {
 	for {
 		directive, news := sender.hold.latest()
 
-		if directive.Digest != "" && directive.Received == sender.size {
+		size := sender.extent()
+
+		if directive.Digest != "" && size != nil && directive.Received == *size && !directive.Wanted {
 			sender.hold.cancel(errReleased)
 
 			return
@@ -149,13 +262,14 @@ func (sender *sender) calculate(record *record) error {
 	window := int64(sender.transfer.Parts) * sender.transfer.PartSize * 2
 	buffer := make([]byte, bufferSize)
 	saved := record.Hashed
+	size := *sender.transfer.Size
 
-	for position := record.Hashed; position < sender.size; {
+	for position := record.Hashed; position < size; {
 		if err := sender.await(position - window); err != nil {
 			return err
 		}
 
-		count := min(bufferSize, sender.size-position)
+		count := min(bufferSize, size-position)
 		section := io.NewSectionReader(sender.source, position, count)
 
 		if copied, err := io.CopyBuffer(whole, &interrupted{ctx: ctx, Reader: section}, buffer); err != nil {
@@ -166,7 +280,7 @@ func (sender *sender) calculate(record *record) error {
 
 		position += count
 
-		if position-saved < stride && position < sender.size {
+		if position-saved < stride && position < size {
 			continue
 		}
 
@@ -271,7 +385,9 @@ func (sender *sender) deliver(working *sync.WaitGroup) error {
 		failures = 0
 
 		for _, offset := range offsets {
-			if offset < 0 || offset >= sender.size || offset%sender.transfer.PartSize != 0 {
+			size := sender.transfer.Size
+
+			if offset < 0 || (size != nil && offset >= *size) || offset%sender.transfer.PartSize != 0 {
 				return fmt.Errorf("a part at %d does not exist", offset)
 			}
 
@@ -297,9 +413,50 @@ func (sender *sender) deliver(working *sync.WaitGroup) error {
 	}
 }
 
+// gather waits until a part exists, and returns its size.
+func (sender *sender) gather(ctx context.Context, offset int64) (int64, error) {
+	growing, able := sender.source.(Growing)
+
+	if !able {
+		return partSize(sender.transfer, offset), nil
+	}
+
+	size, err := growing.Await(ctx, offset, sender.transfer.PartSize)
+
+	if err != nil || size == sender.transfer.PartSize {
+		return size, err
+	}
+
+	// The control plane accepts a shorter part only as the last one, and so has to know the size first.
+	for {
+		directive, news := sender.hold.latest()
+
+		if directive.Size != nil {
+			break
+		}
+
+		select {
+		case <-ctx.Done():
+			return 0, context.Cause(ctx)
+		case <-news:
+		}
+	}
+
+	if size == 0 {
+		return 0, &Refusal{Code: codeUnwanted, Cause: errors.New("the content ends before this part")}
+	}
+
+	return size, nil
+}
+
 // dispatch sends one part. The content is checked afterwards, so that nobody keeps a part of two versions.
 func (sender *sender) dispatch(ctx context.Context, offset int64) error {
-	size := partSize(sender.transfer, offset)
+	size, err := sender.gather(ctx, offset)
+
+	if err != nil {
+		return err
+	}
+
 	section := io.NewSectionReader(sender.source, offset, size)
 	calculated := sha256.New()
 
@@ -347,7 +504,7 @@ func (sender *sender) settle(ctx context.Context, offset int64, err error) {
 	switch {
 	case err == nil:
 		sender.failures = 0
-		sender.furthest = max(sender.furthest, offset+partSize(sender.transfer, offset))
+		sender.furthest = max(sender.furthest, offset+sender.transfer.PartSize)
 
 		close(sender.moved)
 

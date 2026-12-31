@@ -112,6 +112,17 @@ type TransferFile struct {
 
 	// Expected is the digest that a replaced file must still have.
 	Expected *string `json:"expected,omitempty"`
+
+	// Snapshot copies the file on its machine before any of it is sent.
+	Snapshot bool `json:"snapshot,omitempty"`
+
+	// Archive means that the path is a folder, whose content is packed while it is sent. Entries and Bytes limit what is
+	// packed, and zero leaves a limit to the agent.
+	Archive bool `json:"archive,omitempty"`
+
+	Entries int `json:"entries,omitempty"`
+
+	Bytes int64 `json:"bytes,omitempty"`
 }
 
 // TransferSpan is a run of received bytes.
@@ -132,6 +143,12 @@ type TransferRenewal struct {
 
 	Digest string `json:"digest,omitempty"`
 
+	// Bound is the most that content of a still unknown size is expected to have. It decides how large the parts are.
+	Bound int64 `json:"bound,omitempty"`
+
+	// Rendered says that the source holds something that Runtime rendered, which may be a secret.
+	Rendered bool `json:"rendered,omitempty"`
+
 	// Received lists what the target holds, in order.
 	Received []TransferSpan `json:"received,omitempty"`
 
@@ -150,6 +167,12 @@ type TransferDirective struct {
 
 	// Received is how many bytes the target holds.
 	Received int64 `json:"received"`
+
+	// Passed is the offset before which nothing will be asked for again.
+	Passed int64 `json:"passed,omitempty"`
+
+	// Wanted means that somebody waits for a part or may ask for one again, even if the target once held all of them.
+	Wanted bool `json:"wanted,omitempty"`
 
 	// Placing allows the target to put the content in place. The transfer can no longer be cancelled.
 	Placing bool `json:"placing,omitempty"`

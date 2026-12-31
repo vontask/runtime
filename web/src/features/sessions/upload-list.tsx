@@ -2,6 +2,8 @@ import type {ReactElement} from "react";
 
 import {isCode, type Schema} from "@/api/client";
 import {formatBytes} from "@/features/configuration/layers";
+import {ProgressBar} from "@/features/transfers/transfer-parts";
+import {describeProgress} from "@/features/transfers/transfer-text";
 import {Button} from "@/ui/button";
 import {Status, type StatusTone} from "@/ui/status";
 
@@ -16,6 +18,7 @@ const STAGES: Readonly<Record<UploadStage, readonly [StatusTone, string]>> = {
     reading: ["moving", "Reading the file"],
     sending: ["moving", "Uploading"],
     finishing: ["moving", "Finishing"],
+    paused: ["idle", "Paused"],
     done: ["settled", "Uploaded"],
     failed: ["failed", "Not uploaded"],
     cancelled: ["idle", "Cancelled"],
@@ -35,16 +38,19 @@ export function UploadList({instance, access, items, queue}: ListProps): ReactEl
 
     const active: number = items.filter(isActive).length;
     const failed: number = items.filter(item => item.stage === "failed").length;
+    const paused: number = items.filter(item => item.stage === "paused").length;
 
     const summary: string = active > 0
         ? `Uploading, ${active} of ${items.length} left`
-        : failed > 0 ? `${failed} of ${items.length} not uploaded` : "Uploads finished";
+        : failed > 0
+            ? `${failed} of ${items.length} not uploaded`
+            : paused > 0 ? `${paused} of ${items.length} paused` : "Uploads finished";
 
     return (
         <section aria-label="Uploads" className="mb-5 rounded-sm bg-sunk px-3 pt-2 pb-1">
             <div className="flex min-h-7 items-center justify-between gap-3">
                 <p role="status" className="font-medium">{summary}</p>
-                {active < items.length && (
+                {active + paused < items.length && (
                     <Button small tone="quiet" onClick={queue.clear}>Clear finished</Button>
                 )}
             </div>
@@ -67,10 +73,10 @@ interface RowProps {
 }
 
 function UploadRow({item, queue, instance, access}: RowProps): ReactElement {
-    const {key, file, path, volume, stage, done, error} = item;
+    const {key, file, path, volume, stage, done, rate, transfer, error} = item;
     const {name} = splitPath(path);
     const [tone, label] = STAGES[stage];
-    const share: number = file.size === 0 ? 0 : Math.floor(done / file.size * 100);
+    const partial: boolean = stage === "reading" || stage === "sending" || stage === "paused";
     const managed: boolean = isCode(error, "path_managed");
     const exists: boolean = isCode(error, "file_exists");
 
@@ -85,9 +91,15 @@ function UploadRow({item, queue, instance, access}: RowProps): ReactElement {
                 </span>
                 <Status tone={tone}>{label}</Status>
                 <span className="text-note text-ink-mute">
-                    {stage === "sending" ? `${formatBytes(done)} of ${formatBytes(file.size)}` : formatBytes(file.size)}
+                    {partial ? describeProgress({done, size: file.size, rate}) : formatBytes(file.size)}
                 </span>
-                {isActive(item) && (
+                {stage === "sending" && transfer !== undefined && (
+                    <Button small aria-label={`Pause ${name}`} onClick={() => queue.pause(key)}>Pause</Button>
+                )}
+                {stage === "paused" && (
+                    <Button small aria-label={`Resume ${name}`} onClick={() => queue.resume(key)}>Resume</Button>
+                )}
+                {(isActive(item) || stage === "paused") && (
                     <Button small tone="quiet" aria-label={`Cancel ${name}`} onClick={() => queue.cancel(key)}>
                         Cancel
                     </Button>
@@ -103,17 +115,12 @@ function UploadRow({item, queue, instance, access}: RowProps): ReactElement {
                     </Button>
                 )}
             </div>
-            {stage === "sending" && (
-                <div
-                    role="progressbar"
-                    aria-label={`Uploading ${name}`}
-                    aria-valuenow={share}
-                    aria-valuemin={0}
-                    aria-valuemax={100}
-                    className="mt-1.5 h-1.5 bg-rule"
-                >
-                    <div className="h-full bg-action" style={{width: `${share}%`}} />
-                </div>
+            {partial && (
+                <ProgressBar
+                    label={stage === "reading" ? `Reading ${name}` : `Uploading ${name}`}
+                    done={done}
+                    size={file.size}
+                />
             )}
             {stage === "failed" && managed && (
                 <div className="mt-1">

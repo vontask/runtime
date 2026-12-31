@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"math"
 	"os"
 	"path/filepath"
 
@@ -16,9 +17,6 @@ import (
 	"github.com/vontask/runtime/internal/protocol/channel"
 	"github.com/vontask/runtime/internal/release"
 )
-
-// heaviest is the most that writing one file may take, whatever the control plane asks for.
-const heaviest = 16 << 30
 
 var errCrowded = &files.Refusal{Code: codeInvalid, Message: "The request must name between 1 and 100 paths."}
 
@@ -337,7 +335,7 @@ func (change *change) prepare(ctx context.Context, stream *channel.Stream) error
 	tree := change.tree
 	request := change.request
 	reply := &change.reply
-	limit := int64(heaviest)
+	limit := int64(math.MaxInt64)
 
 	if request.Action == protocol.FileCompress || request.Action == protocol.FileExtract {
 		limit = change.heaviest

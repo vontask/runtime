@@ -3,7 +3,6 @@ package transfers
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"math/rand/v2"
 	"net/http"
@@ -27,6 +26,9 @@ const (
 
 	// spanLimit is more runs than a transfer has parts.
 	spanLimit = partCount + 1
+
+	// awaited is true for a transfer, t, one of whose parts somebody waits for.
+	awaited = "EXISTS (SELECT 1 FROM transfer_relays r WHERE r.transfer_id = t.id AND r." + fresh + ")"
 
 	// present is true for an agent, a, that has reported recently enough to take part.
 	present = "a.revoked_at IS NULL AND a.reported_at > now() - interval '90 seconds'"
@@ -205,11 +207,11 @@ func (handler *Handler) claimEnd(ctx context.Context, caller courier, urgent boo
 		WHERE e.agent_id = $1 AND t.finished_at IS NULL AND t.state <> 'paused' AND (NOT $2 OR t.class <= 1)
 			AND (e.claimed_until IS NULL OR e.claimed_until < now()) AND (e.retry_at IS NULL OR e.retry_at <= now())
 			AND CASE e.side
-				WHEN 'source' THEN t.received IS DISTINCT FROM t.size OR t.digest IS NULL
+				WHEN 'source' THEN t.received IS DISTINCT FROM t.size OR t.digest IS NULL OR ` + awaited + `
 				ELSE t.size IS NOT NULL END
 			AND ((e.side = 'target' AND t.received = t.size AND t.digest IS NOT NULL) OR CASE o.kind
 				WHEN 'object' THEN true
-				WHEN 'client' THEN o.claimed_until > now()
+				WHEN 'client' THEN o.claimed_until > now() OR (e.side = 'source' AND t.received = t.size)
 				ELSE ` + present + ` END)
 		ORDER BY t.class, t.served_at NULLS FIRST, t.id LIMIT $3`
 
@@ -298,6 +300,8 @@ func (handler *Handler) assign(transfer *Transfer, end *End) *protocol.Transfer 
 		File: protocol.TransferFile{
 			InstanceID: end.Instance.String(), Placement: end.Placement, Volume: details.Volume, Path: details.Path,
 			Reveal: details.Reveal, Managed: details.Managed, Replace: details.Replace, Expected: details.Expected,
+			Snapshot: details.Snapshot, Archive: details.Archive, Entries: handler.archives.Entries,
+			Bytes: handler.archives.Bytes,
 		},
 	}
 }
@@ -312,14 +316,8 @@ func (handler *Handler) examine(ctx context.Context, tx pgx.Tx, transfer *Transf
 		return false, nil
 	}
 
-	err := authorise(ctx, tx, transfer)
-
-	if withdrawn(err) {
-		return true, revoke(ctx, tx, transfer)
-	}
-
-	if err != nil {
-		return false, err
+	if err := handler.authorise(ctx, tx, transfer); err != nil {
+		return refuse(ctx, tx, transfer, err)
 	}
 
 	for _, end := range []*End{&transfer.Source, &transfer.Target} {
@@ -356,6 +354,8 @@ func (handler *Handler) renew(
 ) (protocol.TransferDirective, error) {
 	const extend = `
 		UPDATE transfer_ends SET claimed_until = clock_timestamp() + $3::interval WHERE transfer_id = $1 AND side = $2`
+
+	const wanted = "SELECT " + awaited + " FROM transfers t WHERE t.id = $1"
 
 	var directive protocol.TransferDirective
 	var refused error
@@ -396,6 +396,16 @@ func (handler *Handler) renew(
 		directive = protocol.TransferDirective{
 			Size: transfer.Size, PartSize: value(transfer.PartSize), Digest: value(transfer.Digest),
 			Received: transfer.Received, Placing: transfer.State == statePlacing && end.side == protocol.TransferTarget,
+			Passed: transfer.passed(),
+		}
+
+		if transfer.Target.Kind == KindClient && end.side == protocol.TransferSource {
+			if err := tx.QueryRow(ctx, wanted, transfer.ID).Scan(&directive.Wanted); err != nil {
+				return fmt.Errorf("read requests for parts: %w", err)
+			}
+
+			// A client that has everything may still have lost some of it, and must not wait for another claim then.
+			directive.Wanted = directive.Wanted || transfer.Target.live()
 		}
 
 		if renewal.Yield != "" {
@@ -511,55 +521,78 @@ func (handler *Handler) learnSource(
 	transfer *Transfer,
 	renewal protocol.TransferRenewal,
 ) (bool, error) {
-	const measure = "UPDATE transfers SET size = $2, part_size = $3 WHERE id = $1"
+	const record = "UPDATE transfers SET size = $2, part_size = $3, digest = $4 WHERE id = $1"
 
-	const declare = "UPDATE transfers SET digest = $2 WHERE id = $1"
+	size, digest := transfer.Size, transfer.Digest
 
-	known := transfer.Size
-
-	if renewal.Size != nil && known != nil && *known != *renewal.Size {
+	if renewal.Size != nil && size != nil && *size != *renewal.Size {
 		return true, fail(ctx, tx, transfer, "source_changed")
 	}
 
-	if renewal.Digest != "" && transfer.Digest != nil && *transfer.Digest != renewal.Digest {
+	if renewal.Digest != "" && digest != nil && *digest != renewal.Digest {
 		return true, fail(ctx, tx, transfer, "source_changed")
 	}
 
-	if renewal.Size != nil && known == nil {
-		if *renewal.Size < 0 {
-			return false, fault.Invalid("The size is not valid.")
+	if renewal.Digest != "" && !digestPattern.MatchString(renewal.Digest) {
+		return false, fault.Invalid("The digest is not valid.")
+	}
+
+	if value(renewal.Size) < 0 || renewal.Bound < 0 {
+		return false, fault.Invalid("The size is not valid.")
+	}
+
+	if handler.exceeds(value(renewal.Size)) {
+		return true, fail(ctx, tx, transfer, "transfer_too_large")
+	}
+
+	if renewal.Rendered && !transfer.Source.Details.Rendered {
+		if err := learnRendered(ctx, tx, transfer); err != nil {
+			return false, err
 		}
 
-		if handler.exceeds(*renewal.Size) {
-			return true, fail(ctx, tx, transfer, "transfer_too_large")
-		}
-
-		transfer.Size, transfer.PartSize = renewal.Size, new(ChoosePart(*renewal.Size))
-
-		if _, err := tx.Exec(ctx, measure, transfer.ID, *transfer.Size, *transfer.PartSize); err != nil {
-			return false, fmt.Errorf("record size: %w", err)
+		// The author may see such content only with one more permission.
+		if stopped, err := handler.examine(ctx, tx, transfer); err != nil || stopped {
+			return stopped, err
 		}
 	}
 
-	if renewal.Digest != "" && transfer.Digest == nil {
-		if !digestPattern.MatchString(renewal.Digest) {
-			return false, fault.Invalid("The digest is not valid.")
-		}
+	part := transfer.PartSize
 
-		transfer.Digest = &renewal.Digest
+	if part == nil && (renewal.Size != nil || renewal.Bound > 0) {
+		part = new(ChoosePart(max(value(renewal.Size), renewal.Bound)))
+	}
 
-		if _, err := tx.Exec(ctx, declare, transfer.ID, renewal.Digest); err != nil {
-			return false, fmt.Errorf("record digest: %w", err)
-		}
-	} else if known != nil || transfer.Size == nil {
+	learned := part != transfer.PartSize
+
+	if size == nil && renewal.Size != nil {
+		size, learned = renewal.Size, true
+	}
+
+	if digest == nil && renewal.Digest != "" {
+		digest, learned = &renewal.Digest, true
+	}
+
+	if !learned {
 		return false, nil
 	}
 
-	if transfer.Target.Kind != KindAgent {
-		return false, nil
+	transfer.Size, transfer.PartSize, transfer.Digest = size, part, digest
+
+	if _, err := tx.Exec(ctx, record, transfer.ID, size, part, digest); err != nil {
+		return false, fmt.Errorf("record source: %w", err)
 	}
 
-	return false, errors.Join(notify(ctx, tx, transfer.Target.Agent), notify(ctx, tx, transfer.ID))
+	if transfer.Target.Kind == KindAgent {
+		if err := notify(ctx, tx, transfer.Target.Agent); err != nil {
+			return false, err
+		}
+	}
+
+	if transfer.State == stateRunning && transfer.delivered() {
+		return false, move(ctx, tx, transfer, stateVerifying, "")
+	}
+
+	return false, notify(ctx, tx, transfer.ID)
 }
 
 var digestPattern = regexp.MustCompile(`^[0-9a-f]{64}$`)

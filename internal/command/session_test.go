@@ -61,7 +61,7 @@ func TestConsoleGivesUpReconnecting(test *testing.T) {
 	}
 }
 
-func TestFilesTravelWhole(test *testing.T) {
+func TestFilesTravelWholeToOldAgents(test *testing.T) {
 	directory := test.TempDir()
 	content := strings.Repeat("payload", 1000)
 	source := filepath.Join(directory, "source.bin")
@@ -77,6 +77,10 @@ func TestFilesTravelWhole(test *testing.T) {
 			return refusal(http.StatusServiceUnavailable, "session_lost", "The connection was lost.")
 		}
 
+		if received.route.Operation.OperationID == "beginFileTransfer" {
+			return refusal(http.StatusConflict, "transfer_unsupported", "The agent cannot take part.")
+		}
+
 		if received.method == http.MethodGet {
 			return reply{raw: content}
 		}
@@ -90,7 +94,7 @@ func TestFilesTravelWhole(test *testing.T) {
 		test.Fatalf("upload: %d %s", result.code, result.errors)
 	}
 
-	sent := stub.recorded()[0]
+	sent := stub.recorded()[1]
 	digest := sha256.Sum256([]byte(content))
 	query, _ := url.ParseQuery(sent.query)
 
