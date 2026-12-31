@@ -29,8 +29,10 @@ async function watch(page: Page, run: (page: Page) => Promise<void>): Promise<vo
     page.on("pageerror", error => problems.push(error.message));
 
     page.on("console", message => {
-        // The browser logs every refused request, and being signed out is a normal answer.
+        // The browser logs every refused request, and being signed out is a normal answer. It also ends requests when
+        // the machine gains or loses a network, which starting a container does, and the dashboard repeats those.
         const expected: boolean = message.text().includes("status of 401")
+            || message.text().includes("net::ERR_NETWORK_CHANGED")
             || (refusals.has(page) && /status of (403|409)/.test(message.text()));
 
         if (message.type() === "error" && !expected) {
