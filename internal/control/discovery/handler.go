@@ -1,49 +1,162 @@
-// Package discovery keeps what agents found beside the files of a release, and imports it into drafts.
+// Package discovery keeps what agents found beside the files of a release, and imports it into drafts. Nothing here
+// changes configuration by itself.
 package discovery
 
 import (
-	"net/http"
+	"context"
+	"fmt"
+	"log/slog"
+	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 
-	"github.com/vontask/runtime/internal/control/fault"
-	"github.com/vontask/runtime/internal/control/httpapi"
-	"github.com/vontask/runtime/internal/control/httpapi/generated"
+	"github.com/vontask/runtime/internal/control/bundles"
+	"github.com/vontask/runtime/internal/control/database"
+	"github.com/vontask/runtime/internal/control/secrets"
 )
 
-// Handler serves the discovery endpoints.
-type Handler struct{}
+const (
+	cleanInterval = 10 * time.Minute
 
-func refuse(w http.ResponseWriter, r *http.Request) {
-	httpapi.Fail(w, r, fault.New(http.StatusNotImplemented, "not_implemented", "Discovery is not available yet."))
+	// cleanBatch bounds how many rows one statement of the cleaning touches.
+	cleanBatch = 5000
+)
+
+// Contents is the shelf of the collected text.
+var Contents = secrets.Shelf{
+	Name:     "discoveredContent",
+	Table:    "discovery_files",
+	Kind:     "discovery:",
+	Identity: "workspace_id, id, version",
+	Present:  "ciphertext IS NOT NULL",
 }
 
-func (handler *Handler) ListDiscoveredFiles(
-	w http.ResponseWriter, r *http.Request, _ generated.WorkspaceID, _ generated.ListDiscoveredFilesParams,
-) {
-	refuse(w, r)
+// Refresher gives agents a new policy bundle once the transaction commits.
+type Refresher interface {
+	Refresh(ctx context.Context, tx pgx.Tx, workspace uuid.UUID, agents []uuid.UUID) error
 }
 
-func (handler *Handler) GetDiscoveredContent(
-	w http.ResponseWriter, r *http.Request, _ generated.WorkspaceID, _ uuid.UUID,
-) {
-	refuse(w, r)
+// Options holds what discovery borrows from the rest of the control plane.
+type Options struct {
+	Vault *secrets.Vault
+
+	// Refresher tells agents about a requested search. Without one, they learn of it with their next bundle.
+	Refresher Refresher
+
+	Logger *slog.Logger
 }
 
-func (handler *Handler) ListInventories(
-	w http.ResponseWriter, r *http.Request, _ generated.WorkspaceID, _ generated.ListInventoriesParams,
-) {
-	refuse(w, r)
+// Handler serves the discovery endpoints, and stores what agents send.
+type Handler struct {
+	pool *pgxpool.Pool
+
+	vault *secrets.Vault
+
+	refresher Refresher
+
+	logger *slog.Logger
 }
 
-func (handler *Handler) RequestSearch(w http.ResponseWriter, r *http.Request, _ generated.WorkspaceID) {
-	refuse(w, r)
+func NewHandler(pool *pgxpool.Pool, options Options) *Handler {
+	return &Handler{pool: pool, vault: options.Vault, refresher: options.Refresher, logger: options.Logger}
 }
 
-func (handler *Handler) ImportFiles(w http.ResponseWriter, r *http.Request, _ generated.WorkspaceID) {
-	refuse(w, r)
+// ListDecisions returns the number of the latest requested search for each of the agent's instances.
+func (handler *Handler) ListDecisions(
+	ctx context.Context,
+	source database.Source,
+	agent uuid.UUID,
+) (map[uuid.UUID]bundles.Decision, error) {
+	const statement = `
+		SELECT v.instance_id, v.request FROM discovery_inventories v JOIN instances i ON i.id = v.instance_id
+		WHERE i.agent_id = $1 AND i.removed_at IS NULL AND v.request > 0`
+
+	rows, err := source.Query(ctx, statement, agent)
+
+	if err != nil {
+		return nil, fmt.Errorf("read requested searches: %w", err)
+	}
+
+	var instance uuid.UUID
+	var request int64
+
+	decisions := map[uuid.UUID]bundles.Decision{}
+
+	_, err = pgx.ForEachRow(rows, []any{&instance, &request}, func() error {
+		decisions[instance] = bundles.Decision{Request: request}
+
+		return nil
+	})
+
+	if err != nil {
+		return nil, fmt.Errorf("read requested searches: %w", err)
+	}
+
+	return decisions, nil
 }
 
-func (handler *Handler) DismissFiles(w http.ResponseWriter, r *http.Request, _ generated.WorkspaceID) {
-	refuse(w, r)
+// Run deletes what is no longer needed until the context ends. Several servers may run it at once.
+func (handler *Handler) Run(ctx context.Context) {
+	ticker := time.NewTicker(cleanInterval)
+
+	defer ticker.Stop()
+
+	for {
+		if err := handler.Clean(ctx); err != nil && ctx.Err() == nil {
+			handler.logger.WarnContext(ctx, "Old discovered files could not be deleted.", "error", err)
+		}
+
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+		}
+	}
+}
+
+// Clean deletes expired content, files that were gone or managed for a month, and everything about removed instances.
+func (handler *Handler) Clean(ctx context.Context) error {
+	const expire = `
+		UPDATE discovery_files SET ciphertext = NULL, nonce = NULL, wrapped_key = NULL, key_nonce = NULL, key_id = NULL,
+			expires_at = NULL
+		WHERE id IN (
+			SELECT id FROM discovery_files WHERE expires_at <= now() ORDER BY id LIMIT $1 FOR UPDATE SKIP LOCKED
+		)`
+
+	const forget = `
+		DELETE FROM discovery_files WHERE id IN (
+			SELECT id FROM discovery_files WHERE (managed OR gone) AND latest_at < now() - interval '30 days'
+			ORDER BY id LIMIT $1 FOR UPDATE SKIP LOCKED
+		)`
+
+	const remove = `
+		DELETE FROM discovery_files WHERE id IN (
+			SELECT f.id FROM discovery_files f JOIN instances i ON i.id = f.instance_id WHERE i.removed_at IS NOT NULL
+			ORDER BY f.id LIMIT $1 FOR UPDATE OF f SKIP LOCKED
+		)`
+
+	const conclude = `
+		DELETE FROM discovery_inventories v USING instances i WHERE i.id = v.instance_id AND i.removed_at IS NOT NULL`
+
+	for _, statement := range []string{expire, forget, remove} {
+		for {
+			tag, err := handler.pool.Exec(ctx, statement, cleanBatch)
+
+			if err != nil {
+				return fmt.Errorf("clean discovered files: %w", err)
+			}
+
+			if tag.RowsAffected() < cleanBatch {
+				break
+			}
+		}
+	}
+
+	if _, err := handler.pool.Exec(ctx, conclude); err != nil {
+		return fmt.Errorf("clean searches: %w", err)
+	}
+
+	return nil
 }

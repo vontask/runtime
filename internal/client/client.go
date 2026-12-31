@@ -563,6 +563,7 @@ func (e DiscoveredState) Valid() bool {
 // Defines values for DiscoveryLimit.
 const (
 	LimitBytes      DiscoveryLimit = "bytes"
+	LimitContent    DiscoveryLimit = "content"
 	LimitDepth      DiscoveryLimit = "depth"
 	LimitFiles      DiscoveryLimit = "files"
 	LimitFolders    DiscoveryLimit = "folders"
@@ -575,6 +576,8 @@ const (
 func (e DiscoveryLimit) Valid() bool {
 	switch e {
 	case LimitBytes:
+		return true
+	case LimitContent:
 		return true
 	case LimitDepth:
 		return true
@@ -3083,7 +3086,7 @@ type DiscoveryInventory struct {
 	// At When the latest search ended. Absent until the first one arrives.
 	At *time.Time `json:"at,omitempty"`
 
-	// Complete False when a limit ended the search, so other files may exist.
+	// Complete False when a limit ended the search early, so other files may exist.
 	Complete      bool               `json:"complete"`
 	EnvironmentID openapi_types.UUID `json:"environmentId"`
 
@@ -3095,7 +3098,7 @@ type DiscoveryInventory struct {
 	InstanceID   openapi_types.UUID `json:"instanceId"`
 	InstanceName string             `json:"instanceName"`
 
-	// Limit What ended the search early. `unreadable` means that a file or folder could not be examined. `stored` means that the control plane keeps no more files for the instance.
+	// Limit What kept the result from holding everything. `unreadable` means that a folder could not be opened. `stored` means that the control plane keeps no more files for the instance. `content` means that every file is listed, but the text of some was left out.
 	Limit *DiscoveryLimit `json:"limit,omitempty"`
 
 	// RequestedAt When somebody asked for a search that has not arrived yet.
@@ -3108,7 +3111,7 @@ type DiscoveryInventoryPage struct {
 	NextCursor *string              `json:"nextCursor,omitempty"`
 }
 
-// DiscoveryLimit What ended the search early. `unreadable` means that a file or folder could not be examined. `stored` means that the control plane keeps no more files for the instance.
+// DiscoveryLimit What kept the result from holding everything. `unreadable` means that a folder could not be opened. `stored` means that the control plane keeps no more files for the instance. `content` means that every file is listed, but the text of some was left out.
 type DiscoveryLimit string
 
 // DisplayName defines model for DisplayName.
@@ -4345,7 +4348,7 @@ type MasterKeyUsage struct {
 	// AuditChains Audit logs whose newest signatures need the key.
 	AuditChains int64 `json:"auditChains"`
 
-	// Credentials Credentials of audit destinations and image registries, and signing secrets of webhooks.
+	// Credentials Credentials of audit destinations and image registries, signing secrets of webhooks, and the collected text of discovered files.
 	Credentials    int64 `json:"credentials"`
 	SecretVersions int64 `json:"secretVersions"`
 

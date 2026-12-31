@@ -7246,7 +7246,7 @@ export interface components {
              * @description When the latest search ended. Absent until the first one arrives.
              */
             at?: string;
-            /** @description False when a limit ended the search, so other files may exist. */
+            /** @description False when a limit ended the search early, so other files may exist. */
             complete: boolean;
             limit?: components["schemas"]["DiscoveryLimit"];
             /** @description The files that the latest search reported. */
@@ -7260,10 +7260,10 @@ export interface components {
             requestedAt?: string;
         };
         /**
-         * @description What ended the search early. `unreadable` means that a file or folder could not be examined. `stored` means that the control plane keeps no more files for the instance.
+         * @description What kept the result from holding everything. `unreadable` means that a folder could not be opened. `stored` means that the control plane keeps no more files for the instance. `content` means that every file is listed, but the text of some was left out.
          * @enum {string}
          */
-        DiscoveryLimit: "files" | "folders" | "depth" | "time" | "bytes" | "unreadable" | "stored";
+        DiscoveryLimit: "files" | "folders" | "depth" | "time" | "bytes" | "unreadable" | "content" | "stored";
         DiscoveryInventoryPage: {
             items: components["schemas"]["DiscoveryInventory"][];
             nextCursor?: string;
@@ -8191,7 +8191,7 @@ export interface components {
             secretVersions: number;
             /**
              * Format: int64
-             * @description Credentials of audit destinations and image registries, and signing secrets of webhooks.
+             * @description Credentials of audit destinations and image registries, signing secrets of webhooks, and the collected text of discovered files.
              */
             credentials: number;
             /**

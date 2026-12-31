@@ -85,6 +85,9 @@ type Options struct {
 	// Transfers moves large files. Without it, agents take part in none.
 	Transfers Transfers
 
+	// Inventories receives the results of searches for unmanaged files. Without it, agents cannot send any.
+	Inventories Inventories
+
 	// Settle decides about an instance that a change of its labels brought within reach of a grant on a group.
 	// Without it, such an instance waits for approval.
 	Settle func(ctx context.Context, tx pgx.Tx, workspace uuid.UUID) error
@@ -118,6 +121,8 @@ type Handler struct {
 
 	transfers Transfers
 
+	inventories Inventories
+
 	settle func(ctx context.Context, tx pgx.Tx, workspace uuid.UUID) error
 
 	refuse func(ctx context.Context, record audit.Record)
@@ -148,9 +153,11 @@ func NewHandler(pool *pgxpool.Pool, options Options) *Handler {
 		gate:       options.Gate,
 		sessions:   options.Sessions,
 		transfers:  options.Transfers,
-		refuse:     options.Refuse,
-		closing:    options.Closing,
-		signals:    newSwitchboard(pool),
+
+		inventories: options.Inventories,
+		refuse:      options.Refuse,
+		closing:     options.Closing,
+		signals:     newSwitchboard(pool),
 	}
 }
 

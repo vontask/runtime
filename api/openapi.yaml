@@ -6917,7 +6917,7 @@ components:
         applicationId: {type: string, format: uuid}
         environmentId: {type: string, format: uuid}
         at: {type: string, format: date-time, description: When the latest search ended. Absent until the first one arrives.}
-        complete: {type: boolean, description: 'False when a limit ended the search, so other files may exist.'}
+        complete: {type: boolean, description: 'False when a limit ended the search early, so other files may exist.'}
         limit: {$ref: '#/components/schemas/DiscoveryLimit'}
         files: {type: integer, description: The files that the latest search reported.}
         folders: {type: array, description: 'The folders that contributed most, largest first.', items: {$ref: '#/components/schemas/DiscoveryFolder'}}
@@ -6925,10 +6925,11 @@ components:
     DiscoveryLimit:
       type: string
       description: >-
-        What ended the search early. `unreadable` means that a file or folder could not be examined. `stored` means that
-        the control plane keeps no more files for the instance.
-      enum: [files, folders, depth, time, bytes, unreadable, stored]
-      x-enum-varnames: [LimitFiles, LimitFolders, LimitDepth, LimitTime, LimitBytes, LimitUnreadable, LimitStored]
+        What kept the result from holding everything. `unreadable` means that a folder could not be opened. `stored`
+        means that the control plane keeps no more files for the instance. `content` means that every file is listed,
+        but the text of some was left out.
+      enum: [files, folders, depth, time, bytes, unreadable, content, stored]
+      x-enum-varnames: [LimitFiles, LimitFolders, LimitDepth, LimitTime, LimitBytes, LimitUnreadable, LimitContent, LimitStored]
     DiscoveryInventoryPage:
       type: object
       required: [items]
@@ -7699,7 +7700,7 @@ components:
       required: [secretVersions, credentials, signInSecrets, auditChains]
       properties:
         secretVersions: {type: integer, format: int64}
-        credentials: {type: integer, format: int64, description: "Credentials of audit destinations and image registries, and signing secrets of webhooks."}
+        credentials: {type: integer, format: int64, description: "Credentials of audit destinations and image registries, signing secrets of webhooks, and the collected text of discovered files."}
         signInSecrets: {type: integer, format: int64, description: Client secrets of identity providers and keys of authenticator apps.}
         auditChains: {type: integer, format: int64, description: Audit logs whose newest signatures need the key.}
     MasterKey:
