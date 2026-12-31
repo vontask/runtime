@@ -1697,6 +1697,177 @@ func (e OperationState) Valid() bool {
 	}
 }
 
+// Defines values for PanelImportCreateProvider.
+const (
+	PanelImportCreateProviderDocker      PanelImportCreateProvider = "docker"
+	PanelImportCreateProviderPelican     PanelImportCreateProvider = "pelican"
+	PanelImportCreateProviderPterodactyl PanelImportCreateProvider = "pterodactyl"
+)
+
+// Valid indicates whether the value is a known member of the PanelImportCreateProvider enum.
+func (e PanelImportCreateProvider) Valid() bool {
+	switch e {
+	case PanelImportCreateProviderDocker:
+		return true
+	case PanelImportCreateProviderPelican:
+		return true
+	case PanelImportCreateProviderPterodactyl:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PanelImportItemAction.
+const (
+	PanelImportItemActionConflict    PanelImportItemAction = "conflict"
+	PanelImportItemActionCreate      PanelImportItemAction = "create"
+	PanelImportItemActionSkip        PanelImportItemAction = "skip"
+	PanelImportItemActionUnsupported PanelImportItemAction = "unsupported"
+	PanelImportItemActionUpdate      PanelImportItemAction = "update"
+)
+
+// Valid indicates whether the value is a known member of the PanelImportItemAction enum.
+func (e PanelImportItemAction) Valid() bool {
+	switch e {
+	case PanelImportItemActionConflict:
+		return true
+	case PanelImportItemActionCreate:
+		return true
+	case PanelImportItemActionSkip:
+		return true
+	case PanelImportItemActionUnsupported:
+		return true
+	case PanelImportItemActionUpdate:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PanelImportItemKind.
+const (
+	PanelImportItemKindAllocation  PanelImportItemKind = "allocation"
+	PanelImportItemKindApplication PanelImportItemKind = "application"
+	PanelImportItemKindBackup      PanelImportItemKind = "backup"
+	PanelImportItemKindCapability  PanelImportItemKind = "capability"
+	PanelImportItemKindDatabase    PanelImportItemKind = "database"
+	PanelImportItemKindInstance    PanelImportItemKind = "instance"
+	PanelImportItemKindNode        PanelImportItemKind = "node"
+	PanelImportItemKindPermission  PanelImportItemKind = "permission"
+	PanelImportItemKindRelease     PanelImportItemKind = "release"
+	PanelImportItemKindSchedule    PanelImportItemKind = "schedule"
+	PanelImportItemKindTarget      PanelImportItemKind = "target"
+	PanelImportItemKindTemplate    PanelImportItemKind = "template"
+	PanelImportItemKindVariable    PanelImportItemKind = "variable"
+)
+
+// Valid indicates whether the value is a known member of the PanelImportItemKind enum.
+func (e PanelImportItemKind) Valid() bool {
+	switch e {
+	case PanelImportItemKindAllocation:
+		return true
+	case PanelImportItemKindApplication:
+		return true
+	case PanelImportItemKindBackup:
+		return true
+	case PanelImportItemKindCapability:
+		return true
+	case PanelImportItemKindDatabase:
+		return true
+	case PanelImportItemKindInstance:
+		return true
+	case PanelImportItemKindNode:
+		return true
+	case PanelImportItemKindPermission:
+		return true
+	case PanelImportItemKindRelease:
+		return true
+	case PanelImportItemKindSchedule:
+		return true
+	case PanelImportItemKindTarget:
+		return true
+	case PanelImportItemKindTemplate:
+		return true
+	case PanelImportItemKindVariable:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PanelImportItemStatus.
+const (
+	PanelImportItemStatusApplied     PanelImportItemStatus = "applied"
+	PanelImportItemStatusFailed      PanelImportItemStatus = "failed"
+	PanelImportItemStatusPlanned     PanelImportItemStatus = "planned"
+	PanelImportItemStatusSkipped     PanelImportItemStatus = "skipped"
+	PanelImportItemStatusUnsupported PanelImportItemStatus = "unsupported"
+)
+
+// Valid indicates whether the value is a known member of the PanelImportItemStatus enum.
+func (e PanelImportItemStatus) Valid() bool {
+	switch e {
+	case PanelImportItemStatusApplied:
+		return true
+	case PanelImportItemStatusFailed:
+		return true
+	case PanelImportItemStatusPlanned:
+		return true
+	case PanelImportItemStatusSkipped:
+		return true
+	case PanelImportItemStatusUnsupported:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PanelImportState.
+const (
+	PanelImportCancelled PanelImportState = "cancelled"
+	PanelImportFailed    PanelImportState = "failed"
+	PanelImportQueued    PanelImportState = "queued"
+	PanelImportRunning   PanelImportState = "running"
+	PanelImportSucceeded PanelImportState = "succeeded"
+)
+
+// Valid indicates whether the value is a known member of the PanelImportState enum.
+func (e PanelImportState) Valid() bool {
+	switch e {
+	case PanelImportCancelled:
+		return true
+	case PanelImportFailed:
+		return true
+	case PanelImportQueued:
+		return true
+	case PanelImportRunning:
+		return true
+	case PanelImportSucceeded:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PanelProduct.
+const (
+	PanelPelican     PanelProduct = "pelican"
+	PanelPterodactyl PanelProduct = "pterodactyl"
+)
+
+// Valid indicates whether the value is a known member of the PanelProduct enum.
+func (e PanelProduct) Valid() bool {
+	switch e {
+	case PanelPelican:
+		return true
+	case PanelPterodactyl:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for Permission.
 const (
 	PermissionAccessManage       Permission = "access.manage"
@@ -6444,6 +6615,144 @@ type OverrideCreate struct {
 	Requirements []RequirementReference `json:"requirements"`
 }
 
+// PanelConnection defines model for PanelConnection.
+type PanelConnection struct {
+	Address           string             `json:"address"`
+	CreatedAt         time.Time          `json:"createdAt"`
+	HasApplicationKey bool               `json:"hasApplicationKey"`
+	HasClientKey      bool               `json:"hasClientKey"`
+	ID                openapi_types.UUID `json:"id"`
+	Name              string             `json:"name"`
+	Product           PanelProduct       `json:"product"`
+	UpdatedAt         time.Time          `json:"updatedAt"`
+
+	// VerifiedAt Last time a plan read the panel successfully.
+	VerifiedAt *time.Time `json:"verifiedAt,omitempty"`
+}
+
+// PanelConnectionCreate defines model for PanelConnectionCreate.
+type PanelConnectionCreate struct {
+	Address        string  `json:"address"`
+	ApplicationKey *string `json:"applicationKey,omitempty"`
+
+	// ClientKey Optional client API key.
+	ClientKey *string      `json:"clientKey,omitempty"`
+	Name      string       `json:"name"`
+	Product   PanelProduct `json:"product"`
+}
+
+// PanelConnectionPage defines model for PanelConnectionPage.
+type PanelConnectionPage struct {
+	Items []PanelConnection `json:"items"`
+}
+
+// PanelConnectionUpdate defines model for PanelConnectionUpdate.
+type PanelConnectionUpdate struct {
+	Address        *string `json:"address,omitempty"`
+	ApplicationKey *string `json:"applicationKey,omitempty"`
+
+	// ClientKey An empty string removes the stored client key.
+	ClientKey *string `json:"clientKey,omitempty"`
+	Name      *string `json:"name,omitempty"`
+}
+
+// PanelImport defines model for PanelImport.
+type PanelImport struct {
+	Applied int `json:"applied"`
+
+	// Author Who performed an action. The name is the one recorded at the time.
+	Author Actor `json:"author"`
+
+	// Code Stable reason the import failed or stopped.
+	Code          *string            `json:"code,omitempty"`
+	ConnectionID  openapi_types.UUID `json:"connectionId"`
+	CreatedAt     time.Time          `json:"createdAt"`
+	DryRun        bool               `json:"dryRun"`
+	EnvironmentID openapi_types.UUID `json:"environmentId"`
+	Failed        int                `json:"failed"`
+	FinishedAt    *time.Time         `json:"finishedAt,omitempty"`
+	ID            openapi_types.UUID `json:"id"`
+
+	// Message Safe explanation without panel text or secret values.
+	Message     *string            `json:"message,omitempty"`
+	Planned     int                `json:"planned"`
+	Provider    string             `json:"provider"`
+	ScopeID     openapi_types.UUID `json:"scopeId"`
+	Skipped     int                `json:"skipped"`
+	StartedAt   *time.Time         `json:"startedAt,omitempty"`
+	State       PanelImportState   `json:"state"`
+	Total       int                `json:"total"`
+	Unsupported int                `json:"unsupported"`
+	UpdatedAt   time.Time          `json:"updatedAt"`
+}
+
+// PanelImportCreate defines model for PanelImportCreate.
+type PanelImportCreate struct {
+	ConnectionID openapi_types.UUID `json:"connectionId"`
+
+	// DryRun Report the plan and change nothing in Runtime or the source panel.
+	DryRun        *bool              `json:"dryRun,omitempty"`
+	EnvironmentID openapi_types.UUID `json:"environmentId"`
+
+	// Provider Provider of the created targets and instances.
+	Provider *PanelImportCreateProvider `json:"provider,omitempty"`
+
+	// ScopeID Destination group or workspace root that receives the applications.
+	ScopeID openapi_types.UUID `json:"scopeId"`
+}
+
+// PanelImportCreateProvider Provider of the created targets and instances.
+type PanelImportCreateProvider string
+
+// PanelImportItem defines model for PanelImportItem.
+type PanelImportItem struct {
+	Action PanelImportItemAction `json:"action"`
+
+	// Details Safe metadata, never a credential or variable value.
+	Details map[string]any      `json:"details"`
+	ID      openapi_types.UUID  `json:"id"`
+	Kind    PanelImportItemKind `json:"kind"`
+	Message string              `json:"message"`
+
+	// SourceID Stable identifier in the source panel.
+	SourceID string `json:"sourceId"`
+
+	// SourceName Safe display name of the source object.
+	SourceName string                `json:"sourceName"`
+	Status     PanelImportItemStatus `json:"status"`
+	TargetID   *openapi_types.UUID   `json:"targetId,omitempty"`
+
+	// TargetKind Runtime target kind, such as application, target, instance, release, template, secret, variable, grant, or label.
+	TargetKind string `json:"targetKind"`
+}
+
+// PanelImportItemAction defines model for PanelImportItemAction.
+type PanelImportItemAction string
+
+// PanelImportItemKind defines model for PanelImportItemKind.
+type PanelImportItemKind string
+
+// PanelImportItemPage defines model for PanelImportItemPage.
+type PanelImportItemPage struct {
+	Items      []PanelImportItem `json:"items"`
+	NextCursor *string           `json:"nextCursor,omitempty"`
+}
+
+// PanelImportItemStatus defines model for PanelImportItemStatus.
+type PanelImportItemStatus string
+
+// PanelImportPage defines model for PanelImportPage.
+type PanelImportPage struct {
+	Items      []PanelImport `json:"items"`
+	NextCursor *string       `json:"nextCursor,omitempty"`
+}
+
+// PanelImportState defines model for PanelImportState.
+type PanelImportState string
+
+// PanelProduct defines model for PanelProduct.
+type PanelProduct string
+
 // PasswordChange defines model for PasswordChange.
 type PasswordChange struct {
 	CurrentPassword string      `json:"currentPassword"`
@@ -8549,6 +8858,12 @@ type Limit = int
 // MigrationPath defines model for MigrationPath.
 type MigrationPath = openapi_types.UUID
 
+// PanelConnectionPath defines model for PanelConnectionPath.
+type PanelConnectionPath = openapi_types.UUID
+
+// PanelImportPath defines model for PanelImportPath.
+type PanelImportPath = openapi_types.UUID
+
 // PolicyPath defines model for PolicyPath.
 type PolicyPath = openapi_types.UUID
 
@@ -9394,6 +9709,24 @@ type ListOperationsParams struct {
 	State         *OperationState     `form:"state,omitempty" json:"state,omitempty"`
 }
 
+// ListPanelImportsParams defines parameters for ListPanelImports.
+type ListPanelImportsParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// ListPanelImportItemsParams defines parameters for ListPanelImportItems.
+type ListPanelImportItemsParams struct {
+	Kind   *PanelImportItemKind   `form:"kind,omitempty" json:"kind,omitempty"`
+	Status *PanelImportItemStatus `form:"status,omitempty" json:"status,omitempty"`
+	Limit  *Limit                 `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
 // ListPoliciesParams defines parameters for ListPolicies.
 type ListPoliciesParams struct {
 	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
@@ -10022,6 +10355,15 @@ type TakeVolumeJSONRequestBody = VolumeTakeover
 
 // CreateMemberJSONRequestBody defines body for CreateMember for application/json ContentType.
 type CreateMemberJSONRequestBody = MemberCreate
+
+// CreatePanelConnectionJSONRequestBody defines body for CreatePanelConnection for application/json ContentType.
+type CreatePanelConnectionJSONRequestBody = PanelConnectionCreate
+
+// UpdatePanelConnectionJSONRequestBody defines body for UpdatePanelConnection for application/json ContentType.
+type UpdatePanelConnectionJSONRequestBody = PanelConnectionUpdate
+
+// CreatePanelImportJSONRequestBody defines body for CreatePanelImport for application/json ContentType.
+type CreatePanelImportJSONRequestBody = PanelImportCreate
 
 // CreatePolicyJSONRequestBody defines body for CreatePolicy for application/json ContentType.
 type CreatePolicyJSONRequestBody = PolicyCreate
@@ -12539,6 +12881,108 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /workspaces/{workspaceId}/operations/{operationId} (the `GetOperation` operationId).
 	GetOperation(ctx context.Context, workspaceID WorkspaceID, operationID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListPanelConnections List connections to Pterodactyl or Pelican panels.
+	//
+	// Requires `workspace.manage` anywhere in the workspace. Credentials are never returned.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/panel-connections (the `ListPanelConnections` operationId).
+	ListPanelConnections(ctx context.Context, workspaceID WorkspaceID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreatePanelConnectionWithBody Store a panel address and its application and optional client keys.
+	//
+	// Requires `workspace.manage` and a recent sign-in. Keys are encrypted at rest and never returned.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/panel-connections (the `CreatePanelConnection` operationId).
+	CreatePanelConnectionWithBody(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreatePanelConnection Store a panel address and its application and optional client keys.
+	//
+	// Requires `workspace.manage` and a recent sign-in. Keys are encrypted at rest and never returned.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/panel-connections (the `CreatePanelConnection` operationId).
+	CreatePanelConnection(ctx context.Context, workspaceID WorkspaceID, body CreatePanelConnectionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeletePanelConnection Remove a panel connection and its import plans.
+	//
+	// Requires `workspace.manage` and a recent sign-in. Resources already imported stay in the workspace.
+	//
+	// Corresponds with DELETE /workspaces/{workspaceId}/panel-connections/{connectionId} (the `DeletePanelConnection` operationId).
+	DeletePanelConnection(ctx context.Context, workspaceID WorkspaceID, connectionID PanelConnectionPath, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetPanelConnection Read a panel connection without its credentials.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/panel-connections/{connectionId} (the `GetPanelConnection` operationId).
+	GetPanelConnection(ctx context.Context, workspaceID WorkspaceID, connectionID PanelConnectionPath, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdatePanelConnectionWithBody Change a panel connection or replace its stored keys.
+	//
+	// Requires `workspace.manage` and a recent sign-in. An empty `clientKey` removes the stored client key.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PATCH /workspaces/{workspaceId}/panel-connections/{connectionId} (the `UpdatePanelConnection` operationId).
+	UpdatePanelConnectionWithBody(ctx context.Context, workspaceID WorkspaceID, connectionID PanelConnectionPath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdatePanelConnection Change a panel connection or replace its stored keys.
+	//
+	// Requires `workspace.manage` and a recent sign-in. An empty `clientKey` removes the stored client key.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PATCH /workspaces/{workspaceId}/panel-connections/{connectionId} (the `UpdatePanelConnection` operationId).
+	UpdatePanelConnection(ctx context.Context, workspaceID WorkspaceID, connectionID PanelConnectionPath, body UpdatePanelConnectionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListPanelImports List panel import plans and executions, newest first.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/panel-imports (the `ListPanelImports` operationId).
+	ListPanelImports(ctx context.Context, workspaceID WorkspaceID, params *ListPanelImportsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreatePanelImportWithBody Create a dry-run plan or execute a definition import from a panel.
+	//
+	// Requires `scope.manage`, `config.write`, `target.write`, `release.create`, and `secret.write` at the destination scope and environment. With `dryRun` true, nothing in Runtime or the source panel is changed besides the plan. With `dryRun` false, the same permissions and a recent sign-in are required. Never changes the source panel.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/panel-imports (the `CreatePanelImport` operationId).
+	CreatePanelImportWithBody(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreatePanelImport Create a dry-run plan or execute a definition import from a panel.
+	//
+	// Requires `scope.manage`, `config.write`, `target.write`, `release.create`, and `secret.write` at the destination scope and environment. With `dryRun` true, nothing in Runtime or the source panel is changed besides the plan. With `dryRun` false, the same permissions and a recent sign-in are required. Never changes the source panel.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/panel-imports (the `CreatePanelImport` operationId).
+	CreatePanelImport(ctx context.Context, workspaceID WorkspaceID, body CreatePanelImportJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetPanelImport Read a panel import and its counts.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/panel-imports/{panelImportId} (the `GetPanelImport` operationId).
+	GetPanelImport(ctx context.Context, workspaceID WorkspaceID, panelImportID PanelImportPath, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ExecutePanelImport Execute a completed dry-run plan as a definition import.
+	//
+	// Requires the import permissions at the destination and a recent sign-in. Only a succeeded dry-run plan can be executed, and executing it again returns the import already underway.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/panel-imports/{panelImportId}/execute (the `ExecutePanelImport` operationId).
+	ExecutePanelImport(ctx context.Context, workspaceID WorkspaceID, panelImportID PanelImportPath, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListPanelImportItems List what a panel import found and what became of it.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/panel-imports/{panelImportId}/items (the `ListPanelImportItems` operationId).
+	ListPanelImportItems(ctx context.Context, workspaceID WorkspaceID, panelImportID PanelImportPath, params *ListPanelImportItemsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RetryPanelImport Resume a failed or interrupted panel import.
+	//
+	// Requires the import permissions at the destination and a recent sign-in. Already applied objects are found by their mappings and are not created twice.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/panel-imports/{panelImportId}/retry (the `RetryPanelImport` operationId).
+	RetryPanelImport(ctx context.Context, workspaceID WorkspaceID, panelImportID PanelImportPath, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListPolicies List policies in effect.
 	//
@@ -19159,6 +19603,248 @@ func (c *Client) ListOperations(ctx context.Context, workspaceID WorkspaceID, pa
 // Corresponds with GET /workspaces/{workspaceId}/operations/{operationId} (the `GetOperation` operationId).
 func (c *Client) GetOperation(ctx context.Context, workspaceID WorkspaceID, operationID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetOperationRequest(c.Server, workspaceID, operationID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListPanelConnections List connections to Pterodactyl or Pelican panels.
+//
+// Requires `workspace.manage` anywhere in the workspace. Credentials are never returned.
+//
+// Corresponds with GET /workspaces/{workspaceId}/panel-connections (the `ListPanelConnections` operationId).
+func (c *Client) ListPanelConnections(ctx context.Context, workspaceID WorkspaceID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListPanelConnectionsRequest(c.Server, workspaceID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreatePanelConnectionWithBody Store a panel address and its application and optional client keys.
+//
+// Requires `workspace.manage` and a recent sign-in. Keys are encrypted at rest and never returned.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/panel-connections (the `CreatePanelConnection` operationId).
+func (c *Client) CreatePanelConnectionWithBody(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreatePanelConnectionRequestWithBody(c.Server, workspaceID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreatePanelConnection Store a panel address and its application and optional client keys.
+//
+// Requires `workspace.manage` and a recent sign-in. Keys are encrypted at rest and never returned.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/panel-connections (the `CreatePanelConnection` operationId).
+func (c *Client) CreatePanelConnection(ctx context.Context, workspaceID WorkspaceID, body CreatePanelConnectionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreatePanelConnectionRequest(c.Server, workspaceID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeletePanelConnection Remove a panel connection and its import plans.
+//
+// Requires `workspace.manage` and a recent sign-in. Resources already imported stay in the workspace.
+//
+// Corresponds with DELETE /workspaces/{workspaceId}/panel-connections/{connectionId} (the `DeletePanelConnection` operationId).
+func (c *Client) DeletePanelConnection(ctx context.Context, workspaceID WorkspaceID, connectionID PanelConnectionPath, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeletePanelConnectionRequest(c.Server, workspaceID, connectionID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetPanelConnection Read a panel connection without its credentials.
+//
+// Corresponds with GET /workspaces/{workspaceId}/panel-connections/{connectionId} (the `GetPanelConnection` operationId).
+func (c *Client) GetPanelConnection(ctx context.Context, workspaceID WorkspaceID, connectionID PanelConnectionPath, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetPanelConnectionRequest(c.Server, workspaceID, connectionID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdatePanelConnectionWithBody Change a panel connection or replace its stored keys.
+//
+// Requires `workspace.manage` and a recent sign-in. An empty `clientKey` removes the stored client key.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PATCH /workspaces/{workspaceId}/panel-connections/{connectionId} (the `UpdatePanelConnection` operationId).
+func (c *Client) UpdatePanelConnectionWithBody(ctx context.Context, workspaceID WorkspaceID, connectionID PanelConnectionPath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdatePanelConnectionRequestWithBody(c.Server, workspaceID, connectionID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdatePanelConnection Change a panel connection or replace its stored keys.
+//
+// Requires `workspace.manage` and a recent sign-in. An empty `clientKey` removes the stored client key.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PATCH /workspaces/{workspaceId}/panel-connections/{connectionId} (the `UpdatePanelConnection` operationId).
+func (c *Client) UpdatePanelConnection(ctx context.Context, workspaceID WorkspaceID, connectionID PanelConnectionPath, body UpdatePanelConnectionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdatePanelConnectionRequest(c.Server, workspaceID, connectionID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListPanelImports List panel import plans and executions, newest first.
+//
+// Corresponds with GET /workspaces/{workspaceId}/panel-imports (the `ListPanelImports` operationId).
+func (c *Client) ListPanelImports(ctx context.Context, workspaceID WorkspaceID, params *ListPanelImportsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListPanelImportsRequest(c.Server, workspaceID, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreatePanelImportWithBody Create a dry-run plan or execute a definition import from a panel.
+//
+// Requires `scope.manage`, `config.write`, `target.write`, `release.create`, and `secret.write` at the destination scope and environment. With `dryRun` true, nothing in Runtime or the source panel is changed besides the plan. With `dryRun` false, the same permissions and a recent sign-in are required. Never changes the source panel.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/panel-imports (the `CreatePanelImport` operationId).
+func (c *Client) CreatePanelImportWithBody(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreatePanelImportRequestWithBody(c.Server, workspaceID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreatePanelImport Create a dry-run plan or execute a definition import from a panel.
+//
+// Requires `scope.manage`, `config.write`, `target.write`, `release.create`, and `secret.write` at the destination scope and environment. With `dryRun` true, nothing in Runtime or the source panel is changed besides the plan. With `dryRun` false, the same permissions and a recent sign-in are required. Never changes the source panel.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/panel-imports (the `CreatePanelImport` operationId).
+func (c *Client) CreatePanelImport(ctx context.Context, workspaceID WorkspaceID, body CreatePanelImportJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreatePanelImportRequest(c.Server, workspaceID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetPanelImport Read a panel import and its counts.
+//
+// Corresponds with GET /workspaces/{workspaceId}/panel-imports/{panelImportId} (the `GetPanelImport` operationId).
+func (c *Client) GetPanelImport(ctx context.Context, workspaceID WorkspaceID, panelImportID PanelImportPath, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetPanelImportRequest(c.Server, workspaceID, panelImportID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ExecutePanelImport Execute a completed dry-run plan as a definition import.
+//
+// Requires the import permissions at the destination and a recent sign-in. Only a succeeded dry-run plan can be executed, and executing it again returns the import already underway.
+//
+// Corresponds with POST /workspaces/{workspaceId}/panel-imports/{panelImportId}/execute (the `ExecutePanelImport` operationId).
+func (c *Client) ExecutePanelImport(ctx context.Context, workspaceID WorkspaceID, panelImportID PanelImportPath, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewExecutePanelImportRequest(c.Server, workspaceID, panelImportID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListPanelImportItems List what a panel import found and what became of it.
+//
+// Corresponds with GET /workspaces/{workspaceId}/panel-imports/{panelImportId}/items (the `ListPanelImportItems` operationId).
+func (c *Client) ListPanelImportItems(ctx context.Context, workspaceID WorkspaceID, panelImportID PanelImportPath, params *ListPanelImportItemsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListPanelImportItemsRequest(c.Server, workspaceID, panelImportID, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RetryPanelImport Resume a failed or interrupted panel import.
+//
+// Requires the import permissions at the destination and a recent sign-in. Already applied objects are found by their mappings and are not created twice.
+//
+// Corresponds with POST /workspaces/{workspaceId}/panel-imports/{panelImportId}/retry (the `RetryPanelImport` operationId).
+func (c *Client) RetryPanelImport(ctx context.Context, workspaceID WorkspaceID, panelImportID PanelImportPath, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRetryPanelImportRequest(c.Server, workspaceID, panelImportID)
 	if err != nil {
 		return nil, err
 	}
@@ -35499,6 +36185,570 @@ func NewGetOperationRequest(server string, workspaceID WorkspaceID, operationID 
 	return req, nil
 }
 
+// NewListPanelConnectionsRequest constructs an http.Request for the ListPanelConnections method
+func NewListPanelConnectionsRequest(server string, workspaceID WorkspaceID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/panel-connections"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreatePanelConnectionRequest calls the generic CreatePanelConnection builder with application/json body
+func NewCreatePanelConnectionRequest(server string, workspaceID WorkspaceID, body CreatePanelConnectionJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreatePanelConnectionRequestWithBody(server, workspaceID, "application/json", bodyReader)
+}
+
+// NewCreatePanelConnectionRequestWithBody constructs an http.Request for the CreatePanelConnection method, with any body, and a specified content type
+func NewCreatePanelConnectionRequestWithBody(server string, workspaceID WorkspaceID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/panel-connections"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDeletePanelConnectionRequest constructs an http.Request for the DeletePanelConnection method
+func NewDeletePanelConnectionRequest(server string, workspaceID WorkspaceID, connectionID PanelConnectionPath) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "connectionId", connectionID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/panel-connections/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetPanelConnectionRequest constructs an http.Request for the GetPanelConnection method
+func NewGetPanelConnectionRequest(server string, workspaceID WorkspaceID, connectionID PanelConnectionPath) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "connectionId", connectionID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/panel-connections/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewUpdatePanelConnectionRequest calls the generic UpdatePanelConnection builder with application/json body
+func NewUpdatePanelConnectionRequest(server string, workspaceID WorkspaceID, connectionID PanelConnectionPath, body UpdatePanelConnectionJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewUpdatePanelConnectionRequestWithBody(server, workspaceID, connectionID, "application/json", bodyReader)
+}
+
+// NewUpdatePanelConnectionRequestWithBody constructs an http.Request for the UpdatePanelConnection method, with any body, and a specified content type
+func NewUpdatePanelConnectionRequestWithBody(server string, workspaceID WorkspaceID, connectionID PanelConnectionPath, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "connectionId", connectionID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/panel-connections/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPatch, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewListPanelImportsRequest constructs an http.Request for the ListPanelImports method
+func NewListPanelImportsRequest(server string, workspaceID WorkspaceID, params *ListPanelImportsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/panel-imports"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreatePanelImportRequest calls the generic CreatePanelImport builder with application/json body
+func NewCreatePanelImportRequest(server string, workspaceID WorkspaceID, body CreatePanelImportJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreatePanelImportRequestWithBody(server, workspaceID, "application/json", bodyReader)
+}
+
+// NewCreatePanelImportRequestWithBody constructs an http.Request for the CreatePanelImport method, with any body, and a specified content type
+func NewCreatePanelImportRequestWithBody(server string, workspaceID WorkspaceID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/panel-imports"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetPanelImportRequest constructs an http.Request for the GetPanelImport method
+func NewGetPanelImportRequest(server string, workspaceID WorkspaceID, panelImportID PanelImportPath) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "panelImportId", panelImportID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/panel-imports/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewExecutePanelImportRequest constructs an http.Request for the ExecutePanelImport method
+func NewExecutePanelImportRequest(server string, workspaceID WorkspaceID, panelImportID PanelImportPath) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "panelImportId", panelImportID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/panel-imports/" + pathParam1 + "/execute"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListPanelImportItemsRequest constructs an http.Request for the ListPanelImportItems method
+func NewListPanelImportItemsRequest(server string, workspaceID WorkspaceID, panelImportID PanelImportPath, params *ListPanelImportItemsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "panelImportId", panelImportID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/panel-imports/" + pathParam1 + "/items"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Kind != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "kind", *params.Kind, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Status != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "status", *params.Status, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewRetryPanelImportRequest constructs an http.Request for the RetryPanelImport method
+func NewRetryPanelImportRequest(server string, workspaceID WorkspaceID, panelImportID PanelImportPath) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "panelImportId", panelImportID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/panel-imports/" + pathParam1 + "/retry"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewListPoliciesRequest constructs an http.Request for the ListPolicies method
 func NewListPoliciesRequest(server string, workspaceID WorkspaceID, params *ListPoliciesParams) (*http.Request, error) {
 	var err error
@@ -45269,6 +46519,124 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /workspaces/{workspaceId}/operations/{operationId} (the `GetOperation` operationId).
 	GetOperationWithResponse(ctx context.Context, workspaceID WorkspaceID, operationID openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetOperationResponse, error)
+
+	// ListPanelConnectionsWithResponse List connections to Pterodactyl or Pelican panels.
+	//
+	// Requires `workspace.manage` anywhere in the workspace. Credentials are never returned.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/panel-connections (the `ListPanelConnections` operationId).
+	ListPanelConnectionsWithResponse(ctx context.Context, workspaceID WorkspaceID, reqEditors ...RequestEditorFn) (*ListPanelConnectionsResponse, error)
+
+	// CreatePanelConnectionWithBodyWithResponse Store a panel address and its application and optional client keys.
+	//
+	// Requires `workspace.manage` and a recent sign-in. Keys are encrypted at rest and never returned.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/panel-connections (the `CreatePanelConnection` operationId).
+	CreatePanelConnectionWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreatePanelConnectionResponse, error)
+
+	// CreatePanelConnectionWithResponse Store a panel address and its application and optional client keys.
+	//
+	// Requires `workspace.manage` and a recent sign-in. Keys are encrypted at rest and never returned.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/panel-connections (the `CreatePanelConnection` operationId).
+	CreatePanelConnectionWithResponse(ctx context.Context, workspaceID WorkspaceID, body CreatePanelConnectionJSONRequestBody, reqEditors ...RequestEditorFn) (*CreatePanelConnectionResponse, error)
+
+	// DeletePanelConnectionWithResponse Remove a panel connection and its import plans.
+	//
+	// Requires `workspace.manage` and a recent sign-in. Resources already imported stay in the workspace.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /workspaces/{workspaceId}/panel-connections/{connectionId} (the `DeletePanelConnection` operationId).
+	DeletePanelConnectionWithResponse(ctx context.Context, workspaceID WorkspaceID, connectionID PanelConnectionPath, reqEditors ...RequestEditorFn) (*DeletePanelConnectionResponse, error)
+
+	// GetPanelConnectionWithResponse Read a panel connection without its credentials.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/panel-connections/{connectionId} (the `GetPanelConnection` operationId).
+	GetPanelConnectionWithResponse(ctx context.Context, workspaceID WorkspaceID, connectionID PanelConnectionPath, reqEditors ...RequestEditorFn) (*GetPanelConnectionResponse, error)
+
+	// UpdatePanelConnectionWithBodyWithResponse Change a panel connection or replace its stored keys.
+	//
+	// Requires `workspace.manage` and a recent sign-in. An empty `clientKey` removes the stored client key.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /workspaces/{workspaceId}/panel-connections/{connectionId} (the `UpdatePanelConnection` operationId).
+	UpdatePanelConnectionWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, connectionID PanelConnectionPath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdatePanelConnectionResponse, error)
+
+	// UpdatePanelConnectionWithResponse Change a panel connection or replace its stored keys.
+	//
+	// Requires `workspace.manage` and a recent sign-in. An empty `clientKey` removes the stored client key.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /workspaces/{workspaceId}/panel-connections/{connectionId} (the `UpdatePanelConnection` operationId).
+	UpdatePanelConnectionWithResponse(ctx context.Context, workspaceID WorkspaceID, connectionID PanelConnectionPath, body UpdatePanelConnectionJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdatePanelConnectionResponse, error)
+
+	// ListPanelImportsWithResponse List panel import plans and executions, newest first.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/panel-imports (the `ListPanelImports` operationId).
+	ListPanelImportsWithResponse(ctx context.Context, workspaceID WorkspaceID, params *ListPanelImportsParams, reqEditors ...RequestEditorFn) (*ListPanelImportsResponse, error)
+
+	// CreatePanelImportWithBodyWithResponse Create a dry-run plan or execute a definition import from a panel.
+	//
+	// Requires `scope.manage`, `config.write`, `target.write`, `release.create`, and `secret.write` at the destination scope and environment. With `dryRun` true, nothing in Runtime or the source panel is changed besides the plan. With `dryRun` false, the same permissions and a recent sign-in are required. Never changes the source panel.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/panel-imports (the `CreatePanelImport` operationId).
+	CreatePanelImportWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreatePanelImportResponse, error)
+
+	// CreatePanelImportWithResponse Create a dry-run plan or execute a definition import from a panel.
+	//
+	// Requires `scope.manage`, `config.write`, `target.write`, `release.create`, and `secret.write` at the destination scope and environment. With `dryRun` true, nothing in Runtime or the source panel is changed besides the plan. With `dryRun` false, the same permissions and a recent sign-in are required. Never changes the source panel.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/panel-imports (the `CreatePanelImport` operationId).
+	CreatePanelImportWithResponse(ctx context.Context, workspaceID WorkspaceID, body CreatePanelImportJSONRequestBody, reqEditors ...RequestEditorFn) (*CreatePanelImportResponse, error)
+
+	// GetPanelImportWithResponse Read a panel import and its counts.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/panel-imports/{panelImportId} (the `GetPanelImport` operationId).
+	GetPanelImportWithResponse(ctx context.Context, workspaceID WorkspaceID, panelImportID PanelImportPath, reqEditors ...RequestEditorFn) (*GetPanelImportResponse, error)
+
+	// ExecutePanelImportWithResponse Execute a completed dry-run plan as a definition import.
+	//
+	// Requires the import permissions at the destination and a recent sign-in. Only a succeeded dry-run plan can be executed, and executing it again returns the import already underway.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/panel-imports/{panelImportId}/execute (the `ExecutePanelImport` operationId).
+	ExecutePanelImportWithResponse(ctx context.Context, workspaceID WorkspaceID, panelImportID PanelImportPath, reqEditors ...RequestEditorFn) (*ExecutePanelImportResponse, error)
+
+	// ListPanelImportItemsWithResponse List what a panel import found and what became of it.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/panel-imports/{panelImportId}/items (the `ListPanelImportItems` operationId).
+	ListPanelImportItemsWithResponse(ctx context.Context, workspaceID WorkspaceID, panelImportID PanelImportPath, params *ListPanelImportItemsParams, reqEditors ...RequestEditorFn) (*ListPanelImportItemsResponse, error)
+
+	// RetryPanelImportWithResponse Resume a failed or interrupted panel import.
+	//
+	// Requires the import permissions at the destination and a recent sign-in. Already applied objects are found by their mappings and are not created twice.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/panel-imports/{panelImportId}/retry (the `RetryPanelImport` operationId).
+	RetryPanelImportWithResponse(ctx context.Context, workspaceID WorkspaceID, panelImportID PanelImportPath, reqEditors ...RequestEditorFn) (*RetryPanelImportResponse, error)
 
 	// ListPoliciesWithResponse List policies in effect.
 	//
@@ -57466,6 +58834,527 @@ func (r GetOperationResponse) ContentType() string {
 	return ""
 }
 
+type ListPanelConnectionsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *PanelConnectionPage
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListPanelConnectionsResponse) GetJSON200() *PanelConnectionPage {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListPanelConnectionsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListPanelConnectionsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListPanelConnectionsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListPanelConnectionsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListPanelConnectionsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CreatePanelConnectionResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *PanelConnection
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CreatePanelConnectionResponse) GetJSON201() *PanelConnection {
+	return r.JSON201
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r CreatePanelConnectionResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r CreatePanelConnectionResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreatePanelConnectionResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreatePanelConnectionResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreatePanelConnectionResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeletePanelConnectionResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r DeletePanelConnectionResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r DeletePanelConnectionResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeletePanelConnectionResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeletePanelConnectionResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeletePanelConnectionResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetPanelConnectionResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *PanelConnection
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetPanelConnectionResponse) GetJSON200() *PanelConnection {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetPanelConnectionResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetPanelConnectionResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetPanelConnectionResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetPanelConnectionResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetPanelConnectionResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type UpdatePanelConnectionResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *PanelConnection
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r UpdatePanelConnectionResponse) GetJSON200() *PanelConnection {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r UpdatePanelConnectionResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r UpdatePanelConnectionResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UpdatePanelConnectionResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UpdatePanelConnectionResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UpdatePanelConnectionResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListPanelImportsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *PanelImportPage
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListPanelImportsResponse) GetJSON200() *PanelImportPage {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListPanelImportsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListPanelImportsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListPanelImportsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListPanelImportsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListPanelImportsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CreatePanelImportResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *PanelImport
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CreatePanelImportResponse) GetJSON201() *PanelImport {
+	return r.JSON201
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r CreatePanelImportResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r CreatePanelImportResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreatePanelImportResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreatePanelImportResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreatePanelImportResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetPanelImportResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *PanelImport
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetPanelImportResponse) GetJSON200() *PanelImport {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetPanelImportResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetPanelImportResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetPanelImportResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetPanelImportResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetPanelImportResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ExecutePanelImportResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *PanelImport
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ExecutePanelImportResponse) GetJSON200() *PanelImport {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ExecutePanelImportResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ExecutePanelImportResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ExecutePanelImportResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ExecutePanelImportResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ExecutePanelImportResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListPanelImportItemsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *PanelImportItemPage
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListPanelImportItemsResponse) GetJSON200() *PanelImportItemPage {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListPanelImportItemsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListPanelImportItemsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListPanelImportItemsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListPanelImportItemsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListPanelImportItemsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RetryPanelImportResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *PanelImport
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r RetryPanelImportResponse) GetJSON200() *PanelImport {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r RetryPanelImportResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r RetryPanelImportResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RetryPanelImportResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RetryPanelImportResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RetryPanelImportResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListPoliciesResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -67708,6 +69597,208 @@ func (c *ClientWithResponses) GetOperationWithResponse(ctx context.Context, work
 	return ParseGetOperationResponse(rsp)
 }
 
+// ListPanelConnectionsWithResponse List connections to Pterodactyl or Pelican panels.
+//
+// Requires `workspace.manage` anywhere in the workspace. Credentials are never returned.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/panel-connections (the `ListPanelConnections` operationId).
+func (c *ClientWithResponses) ListPanelConnectionsWithResponse(ctx context.Context, workspaceID WorkspaceID, reqEditors ...RequestEditorFn) (*ListPanelConnectionsResponse, error) {
+	rsp, err := c.ListPanelConnections(ctx, workspaceID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListPanelConnectionsResponse(rsp)
+}
+
+// CreatePanelConnectionWithBodyWithResponse Store a panel address and its application and optional client keys.
+//
+// Requires `workspace.manage` and a recent sign-in. Keys are encrypted at rest and never returned.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/panel-connections (the `CreatePanelConnection` operationId).
+func (c *ClientWithResponses) CreatePanelConnectionWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreatePanelConnectionResponse, error) {
+	rsp, err := c.CreatePanelConnectionWithBody(ctx, workspaceID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreatePanelConnectionResponse(rsp)
+}
+
+// CreatePanelConnectionWithResponse Store a panel address and its application and optional client keys.
+//
+// Requires `workspace.manage` and a recent sign-in. Keys are encrypted at rest and never returned.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/panel-connections (the `CreatePanelConnection` operationId).
+func (c *ClientWithResponses) CreatePanelConnectionWithResponse(ctx context.Context, workspaceID WorkspaceID, body CreatePanelConnectionJSONRequestBody, reqEditors ...RequestEditorFn) (*CreatePanelConnectionResponse, error) {
+	rsp, err := c.CreatePanelConnection(ctx, workspaceID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreatePanelConnectionResponse(rsp)
+}
+
+// DeletePanelConnectionWithResponse Remove a panel connection and its import plans.
+//
+// Requires `workspace.manage` and a recent sign-in. Resources already imported stay in the workspace.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /workspaces/{workspaceId}/panel-connections/{connectionId} (the `DeletePanelConnection` operationId).
+func (c *ClientWithResponses) DeletePanelConnectionWithResponse(ctx context.Context, workspaceID WorkspaceID, connectionID PanelConnectionPath, reqEditors ...RequestEditorFn) (*DeletePanelConnectionResponse, error) {
+	rsp, err := c.DeletePanelConnection(ctx, workspaceID, connectionID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeletePanelConnectionResponse(rsp)
+}
+
+// GetPanelConnectionWithResponse Read a panel connection without its credentials.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/panel-connections/{connectionId} (the `GetPanelConnection` operationId).
+func (c *ClientWithResponses) GetPanelConnectionWithResponse(ctx context.Context, workspaceID WorkspaceID, connectionID PanelConnectionPath, reqEditors ...RequestEditorFn) (*GetPanelConnectionResponse, error) {
+	rsp, err := c.GetPanelConnection(ctx, workspaceID, connectionID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetPanelConnectionResponse(rsp)
+}
+
+// UpdatePanelConnectionWithBodyWithResponse Change a panel connection or replace its stored keys.
+//
+// Requires `workspace.manage` and a recent sign-in. An empty `clientKey` removes the stored client key.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /workspaces/{workspaceId}/panel-connections/{connectionId} (the `UpdatePanelConnection` operationId).
+func (c *ClientWithResponses) UpdatePanelConnectionWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, connectionID PanelConnectionPath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdatePanelConnectionResponse, error) {
+	rsp, err := c.UpdatePanelConnectionWithBody(ctx, workspaceID, connectionID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdatePanelConnectionResponse(rsp)
+}
+
+// UpdatePanelConnectionWithResponse Change a panel connection or replace its stored keys.
+//
+// Requires `workspace.manage` and a recent sign-in. An empty `clientKey` removes the stored client key.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /workspaces/{workspaceId}/panel-connections/{connectionId} (the `UpdatePanelConnection` operationId).
+func (c *ClientWithResponses) UpdatePanelConnectionWithResponse(ctx context.Context, workspaceID WorkspaceID, connectionID PanelConnectionPath, body UpdatePanelConnectionJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdatePanelConnectionResponse, error) {
+	rsp, err := c.UpdatePanelConnection(ctx, workspaceID, connectionID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdatePanelConnectionResponse(rsp)
+}
+
+// ListPanelImportsWithResponse List panel import plans and executions, newest first.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/panel-imports (the `ListPanelImports` operationId).
+func (c *ClientWithResponses) ListPanelImportsWithResponse(ctx context.Context, workspaceID WorkspaceID, params *ListPanelImportsParams, reqEditors ...RequestEditorFn) (*ListPanelImportsResponse, error) {
+	rsp, err := c.ListPanelImports(ctx, workspaceID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListPanelImportsResponse(rsp)
+}
+
+// CreatePanelImportWithBodyWithResponse Create a dry-run plan or execute a definition import from a panel.
+//
+// Requires `scope.manage`, `config.write`, `target.write`, `release.create`, and `secret.write` at the destination scope and environment. With `dryRun` true, nothing in Runtime or the source panel is changed besides the plan. With `dryRun` false, the same permissions and a recent sign-in are required. Never changes the source panel.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/panel-imports (the `CreatePanelImport` operationId).
+func (c *ClientWithResponses) CreatePanelImportWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreatePanelImportResponse, error) {
+	rsp, err := c.CreatePanelImportWithBody(ctx, workspaceID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreatePanelImportResponse(rsp)
+}
+
+// CreatePanelImportWithResponse Create a dry-run plan or execute a definition import from a panel.
+//
+// Requires `scope.manage`, `config.write`, `target.write`, `release.create`, and `secret.write` at the destination scope and environment. With `dryRun` true, nothing in Runtime or the source panel is changed besides the plan. With `dryRun` false, the same permissions and a recent sign-in are required. Never changes the source panel.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/panel-imports (the `CreatePanelImport` operationId).
+func (c *ClientWithResponses) CreatePanelImportWithResponse(ctx context.Context, workspaceID WorkspaceID, body CreatePanelImportJSONRequestBody, reqEditors ...RequestEditorFn) (*CreatePanelImportResponse, error) {
+	rsp, err := c.CreatePanelImport(ctx, workspaceID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreatePanelImportResponse(rsp)
+}
+
+// GetPanelImportWithResponse Read a panel import and its counts.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/panel-imports/{panelImportId} (the `GetPanelImport` operationId).
+func (c *ClientWithResponses) GetPanelImportWithResponse(ctx context.Context, workspaceID WorkspaceID, panelImportID PanelImportPath, reqEditors ...RequestEditorFn) (*GetPanelImportResponse, error) {
+	rsp, err := c.GetPanelImport(ctx, workspaceID, panelImportID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetPanelImportResponse(rsp)
+}
+
+// ExecutePanelImportWithResponse Execute a completed dry-run plan as a definition import.
+//
+// Requires the import permissions at the destination and a recent sign-in. Only a succeeded dry-run plan can be executed, and executing it again returns the import already underway.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/panel-imports/{panelImportId}/execute (the `ExecutePanelImport` operationId).
+func (c *ClientWithResponses) ExecutePanelImportWithResponse(ctx context.Context, workspaceID WorkspaceID, panelImportID PanelImportPath, reqEditors ...RequestEditorFn) (*ExecutePanelImportResponse, error) {
+	rsp, err := c.ExecutePanelImport(ctx, workspaceID, panelImportID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseExecutePanelImportResponse(rsp)
+}
+
+// ListPanelImportItemsWithResponse List what a panel import found and what became of it.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/panel-imports/{panelImportId}/items (the `ListPanelImportItems` operationId).
+func (c *ClientWithResponses) ListPanelImportItemsWithResponse(ctx context.Context, workspaceID WorkspaceID, panelImportID PanelImportPath, params *ListPanelImportItemsParams, reqEditors ...RequestEditorFn) (*ListPanelImportItemsResponse, error) {
+	rsp, err := c.ListPanelImportItems(ctx, workspaceID, panelImportID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListPanelImportItemsResponse(rsp)
+}
+
+// RetryPanelImportWithResponse Resume a failed or interrupted panel import.
+//
+// Requires the import permissions at the destination and a recent sign-in. Already applied objects are found by their mappings and are not created twice.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/panel-imports/{panelImportId}/retry (the `RetryPanelImport` operationId).
+func (c *ClientWithResponses) RetryPanelImportWithResponse(ctx context.Context, workspaceID WorkspaceID, panelImportID PanelImportPath, reqEditors ...RequestEditorFn) (*RetryPanelImportResponse, error) {
+	rsp, err := c.RetryPanelImport(ctx, workspaceID, panelImportID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRetryPanelImportResponse(rsp)
+}
+
 // ListPoliciesWithResponse List policies in effect.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -77516,6 +79607,365 @@ func ParseGetOperationResponse(rsp *http.Response) (*GetOperationResponse, error
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest Operation
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListPanelConnectionsResponse parses an HTTP response from a ListPanelConnectionsWithResponse call
+func ParseListPanelConnectionsResponse(rsp *http.Response) (*ListPanelConnectionsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListPanelConnectionsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest PanelConnectionPage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreatePanelConnectionResponse parses an HTTP response from a CreatePanelConnectionWithResponse call
+func ParseCreatePanelConnectionResponse(rsp *http.Response) (*CreatePanelConnectionResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreatePanelConnectionResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest PanelConnection
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeletePanelConnectionResponse parses an HTTP response from a DeletePanelConnectionWithResponse call
+func ParseDeletePanelConnectionResponse(rsp *http.Response) (*DeletePanelConnectionResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeletePanelConnectionResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetPanelConnectionResponse parses an HTTP response from a GetPanelConnectionWithResponse call
+func ParseGetPanelConnectionResponse(rsp *http.Response) (*GetPanelConnectionResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetPanelConnectionResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest PanelConnection
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseUpdatePanelConnectionResponse parses an HTTP response from a UpdatePanelConnectionWithResponse call
+func ParseUpdatePanelConnectionResponse(rsp *http.Response) (*UpdatePanelConnectionResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UpdatePanelConnectionResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest PanelConnection
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListPanelImportsResponse parses an HTTP response from a ListPanelImportsWithResponse call
+func ParseListPanelImportsResponse(rsp *http.Response) (*ListPanelImportsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListPanelImportsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest PanelImportPage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreatePanelImportResponse parses an HTTP response from a CreatePanelImportWithResponse call
+func ParseCreatePanelImportResponse(rsp *http.Response) (*CreatePanelImportResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreatePanelImportResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest PanelImport
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetPanelImportResponse parses an HTTP response from a GetPanelImportWithResponse call
+func ParseGetPanelImportResponse(rsp *http.Response) (*GetPanelImportResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetPanelImportResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest PanelImport
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseExecutePanelImportResponse parses an HTTP response from a ExecutePanelImportWithResponse call
+func ParseExecutePanelImportResponse(rsp *http.Response) (*ExecutePanelImportResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ExecutePanelImportResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest PanelImport
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListPanelImportItemsResponse parses an HTTP response from a ListPanelImportItemsWithResponse call
+func ParseListPanelImportItemsResponse(rsp *http.Response) (*ListPanelImportItemsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListPanelImportItemsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest PanelImportItemPage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRetryPanelImportResponse parses an HTTP response from a RetryPanelImportWithResponse call
+func ParseRetryPanelImportResponse(rsp *http.Response) (*RetryPanelImportResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RetryPanelImportResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest PanelImport
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

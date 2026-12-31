@@ -1696,6 +1696,177 @@ func (e OperationState) Valid() bool {
 	}
 }
 
+// Defines values for PanelImportCreateProvider.
+const (
+	PanelImportCreateProviderDocker      PanelImportCreateProvider = "docker"
+	PanelImportCreateProviderPelican     PanelImportCreateProvider = "pelican"
+	PanelImportCreateProviderPterodactyl PanelImportCreateProvider = "pterodactyl"
+)
+
+// Valid indicates whether the value is a known member of the PanelImportCreateProvider enum.
+func (e PanelImportCreateProvider) Valid() bool {
+	switch e {
+	case PanelImportCreateProviderDocker:
+		return true
+	case PanelImportCreateProviderPelican:
+		return true
+	case PanelImportCreateProviderPterodactyl:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PanelImportItemAction.
+const (
+	PanelImportItemActionConflict    PanelImportItemAction = "conflict"
+	PanelImportItemActionCreate      PanelImportItemAction = "create"
+	PanelImportItemActionSkip        PanelImportItemAction = "skip"
+	PanelImportItemActionUnsupported PanelImportItemAction = "unsupported"
+	PanelImportItemActionUpdate      PanelImportItemAction = "update"
+)
+
+// Valid indicates whether the value is a known member of the PanelImportItemAction enum.
+func (e PanelImportItemAction) Valid() bool {
+	switch e {
+	case PanelImportItemActionConflict:
+		return true
+	case PanelImportItemActionCreate:
+		return true
+	case PanelImportItemActionSkip:
+		return true
+	case PanelImportItemActionUnsupported:
+		return true
+	case PanelImportItemActionUpdate:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PanelImportItemKind.
+const (
+	PanelImportItemKindAllocation  PanelImportItemKind = "allocation"
+	PanelImportItemKindApplication PanelImportItemKind = "application"
+	PanelImportItemKindBackup      PanelImportItemKind = "backup"
+	PanelImportItemKindCapability  PanelImportItemKind = "capability"
+	PanelImportItemKindDatabase    PanelImportItemKind = "database"
+	PanelImportItemKindInstance    PanelImportItemKind = "instance"
+	PanelImportItemKindNode        PanelImportItemKind = "node"
+	PanelImportItemKindPermission  PanelImportItemKind = "permission"
+	PanelImportItemKindRelease     PanelImportItemKind = "release"
+	PanelImportItemKindSchedule    PanelImportItemKind = "schedule"
+	PanelImportItemKindTarget      PanelImportItemKind = "target"
+	PanelImportItemKindTemplate    PanelImportItemKind = "template"
+	PanelImportItemKindVariable    PanelImportItemKind = "variable"
+)
+
+// Valid indicates whether the value is a known member of the PanelImportItemKind enum.
+func (e PanelImportItemKind) Valid() bool {
+	switch e {
+	case PanelImportItemKindAllocation:
+		return true
+	case PanelImportItemKindApplication:
+		return true
+	case PanelImportItemKindBackup:
+		return true
+	case PanelImportItemKindCapability:
+		return true
+	case PanelImportItemKindDatabase:
+		return true
+	case PanelImportItemKindInstance:
+		return true
+	case PanelImportItemKindNode:
+		return true
+	case PanelImportItemKindPermission:
+		return true
+	case PanelImportItemKindRelease:
+		return true
+	case PanelImportItemKindSchedule:
+		return true
+	case PanelImportItemKindTarget:
+		return true
+	case PanelImportItemKindTemplate:
+		return true
+	case PanelImportItemKindVariable:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PanelImportItemStatus.
+const (
+	PanelImportItemStatusApplied     PanelImportItemStatus = "applied"
+	PanelImportItemStatusFailed      PanelImportItemStatus = "failed"
+	PanelImportItemStatusPlanned     PanelImportItemStatus = "planned"
+	PanelImportItemStatusSkipped     PanelImportItemStatus = "skipped"
+	PanelImportItemStatusUnsupported PanelImportItemStatus = "unsupported"
+)
+
+// Valid indicates whether the value is a known member of the PanelImportItemStatus enum.
+func (e PanelImportItemStatus) Valid() bool {
+	switch e {
+	case PanelImportItemStatusApplied:
+		return true
+	case PanelImportItemStatusFailed:
+		return true
+	case PanelImportItemStatusPlanned:
+		return true
+	case PanelImportItemStatusSkipped:
+		return true
+	case PanelImportItemStatusUnsupported:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PanelImportState.
+const (
+	PanelImportCancelled PanelImportState = "cancelled"
+	PanelImportFailed    PanelImportState = "failed"
+	PanelImportQueued    PanelImportState = "queued"
+	PanelImportRunning   PanelImportState = "running"
+	PanelImportSucceeded PanelImportState = "succeeded"
+)
+
+// Valid indicates whether the value is a known member of the PanelImportState enum.
+func (e PanelImportState) Valid() bool {
+	switch e {
+	case PanelImportCancelled:
+		return true
+	case PanelImportFailed:
+		return true
+	case PanelImportQueued:
+		return true
+	case PanelImportRunning:
+		return true
+	case PanelImportSucceeded:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PanelProduct.
+const (
+	PanelPelican     PanelProduct = "pelican"
+	PanelPterodactyl PanelProduct = "pterodactyl"
+)
+
+// Valid indicates whether the value is a known member of the PanelProduct enum.
+func (e PanelProduct) Valid() bool {
+	switch e {
+	case PanelPelican:
+		return true
+	case PanelPterodactyl:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for Permission.
 const (
 	PermissionAccessManage       Permission = "access.manage"
@@ -6443,6 +6614,144 @@ type OverrideCreate struct {
 	Requirements []RequirementReference `json:"requirements"`
 }
 
+// PanelConnection defines model for PanelConnection.
+type PanelConnection struct {
+	Address           string             `json:"address"`
+	CreatedAt         time.Time          `json:"createdAt"`
+	HasApplicationKey bool               `json:"hasApplicationKey"`
+	HasClientKey      bool               `json:"hasClientKey"`
+	ID                openapi_types.UUID `json:"id"`
+	Name              string             `json:"name"`
+	Product           PanelProduct       `json:"product"`
+	UpdatedAt         time.Time          `json:"updatedAt"`
+
+	// VerifiedAt Last time a plan read the panel successfully.
+	VerifiedAt *time.Time `json:"verifiedAt,omitempty"`
+}
+
+// PanelConnectionCreate defines model for PanelConnectionCreate.
+type PanelConnectionCreate struct {
+	Address        string  `json:"address"`
+	ApplicationKey *string `json:"applicationKey,omitempty"`
+
+	// ClientKey Optional client API key.
+	ClientKey *string      `json:"clientKey,omitempty"`
+	Name      string       `json:"name"`
+	Product   PanelProduct `json:"product"`
+}
+
+// PanelConnectionPage defines model for PanelConnectionPage.
+type PanelConnectionPage struct {
+	Items []PanelConnection `json:"items"`
+}
+
+// PanelConnectionUpdate defines model for PanelConnectionUpdate.
+type PanelConnectionUpdate struct {
+	Address        *string `json:"address,omitempty"`
+	ApplicationKey *string `json:"applicationKey,omitempty"`
+
+	// ClientKey An empty string removes the stored client key.
+	ClientKey *string `json:"clientKey,omitempty"`
+	Name      *string `json:"name,omitempty"`
+}
+
+// PanelImport defines model for PanelImport.
+type PanelImport struct {
+	Applied int `json:"applied"`
+
+	// Author Who performed an action. The name is the one recorded at the time.
+	Author Actor `json:"author"`
+
+	// Code Stable reason the import failed or stopped.
+	Code          *string            `json:"code,omitempty"`
+	ConnectionID  openapi_types.UUID `json:"connectionId"`
+	CreatedAt     time.Time          `json:"createdAt"`
+	DryRun        bool               `json:"dryRun"`
+	EnvironmentID openapi_types.UUID `json:"environmentId"`
+	Failed        int                `json:"failed"`
+	FinishedAt    *time.Time         `json:"finishedAt,omitempty"`
+	ID            openapi_types.UUID `json:"id"`
+
+	// Message Safe explanation without panel text or secret values.
+	Message     *string            `json:"message,omitempty"`
+	Planned     int                `json:"planned"`
+	Provider    string             `json:"provider"`
+	ScopeID     openapi_types.UUID `json:"scopeId"`
+	Skipped     int                `json:"skipped"`
+	StartedAt   *time.Time         `json:"startedAt,omitempty"`
+	State       PanelImportState   `json:"state"`
+	Total       int                `json:"total"`
+	Unsupported int                `json:"unsupported"`
+	UpdatedAt   time.Time          `json:"updatedAt"`
+}
+
+// PanelImportCreate defines model for PanelImportCreate.
+type PanelImportCreate struct {
+	ConnectionID openapi_types.UUID `json:"connectionId"`
+
+	// DryRun Report the plan and change nothing in Runtime or the source panel.
+	DryRun        *bool              `json:"dryRun,omitempty"`
+	EnvironmentID openapi_types.UUID `json:"environmentId"`
+
+	// Provider Provider of the created targets and instances.
+	Provider *PanelImportCreateProvider `json:"provider,omitempty"`
+
+	// ScopeID Destination group or workspace root that receives the applications.
+	ScopeID openapi_types.UUID `json:"scopeId"`
+}
+
+// PanelImportCreateProvider Provider of the created targets and instances.
+type PanelImportCreateProvider string
+
+// PanelImportItem defines model for PanelImportItem.
+type PanelImportItem struct {
+	Action PanelImportItemAction `json:"action"`
+
+	// Details Safe metadata, never a credential or variable value.
+	Details map[string]any      `json:"details"`
+	ID      openapi_types.UUID  `json:"id"`
+	Kind    PanelImportItemKind `json:"kind"`
+	Message string              `json:"message"`
+
+	// SourceID Stable identifier in the source panel.
+	SourceID string `json:"sourceId"`
+
+	// SourceName Safe display name of the source object.
+	SourceName string                `json:"sourceName"`
+	Status     PanelImportItemStatus `json:"status"`
+	TargetID   *openapi_types.UUID   `json:"targetId,omitempty"`
+
+	// TargetKind Runtime target kind, such as application, target, instance, release, template, secret, variable, grant, or label.
+	TargetKind string `json:"targetKind"`
+}
+
+// PanelImportItemAction defines model for PanelImportItemAction.
+type PanelImportItemAction string
+
+// PanelImportItemKind defines model for PanelImportItemKind.
+type PanelImportItemKind string
+
+// PanelImportItemPage defines model for PanelImportItemPage.
+type PanelImportItemPage struct {
+	Items      []PanelImportItem `json:"items"`
+	NextCursor *string           `json:"nextCursor,omitempty"`
+}
+
+// PanelImportItemStatus defines model for PanelImportItemStatus.
+type PanelImportItemStatus string
+
+// PanelImportPage defines model for PanelImportPage.
+type PanelImportPage struct {
+	Items      []PanelImport `json:"items"`
+	NextCursor *string       `json:"nextCursor,omitempty"`
+}
+
+// PanelImportState defines model for PanelImportState.
+type PanelImportState string
+
+// PanelProduct defines model for PanelProduct.
+type PanelProduct string
+
 // PasswordChange defines model for PasswordChange.
 type PasswordChange struct {
 	CurrentPassword string      `json:"currentPassword"`
@@ -8548,6 +8857,12 @@ type Limit = int
 // MigrationPath defines model for MigrationPath.
 type MigrationPath = openapi_types.UUID
 
+// PanelConnectionPath defines model for PanelConnectionPath.
+type PanelConnectionPath = openapi_types.UUID
+
+// PanelImportPath defines model for PanelImportPath.
+type PanelImportPath = openapi_types.UUID
+
 // PolicyPath defines model for PolicyPath.
 type PolicyPath = openapi_types.UUID
 
@@ -9393,6 +9708,24 @@ type ListOperationsParams struct {
 	State         *OperationState     `form:"state,omitempty" json:"state,omitempty"`
 }
 
+// ListPanelImportsParams defines parameters for ListPanelImports.
+type ListPanelImportsParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// ListPanelImportItemsParams defines parameters for ListPanelImportItems.
+type ListPanelImportItemsParams struct {
+	Kind   *PanelImportItemKind   `form:"kind,omitempty" json:"kind,omitempty"`
+	Status *PanelImportItemStatus `form:"status,omitempty" json:"status,omitempty"`
+	Limit  *Limit                 `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
 // ListPoliciesParams defines parameters for ListPolicies.
 type ListPoliciesParams struct {
 	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
@@ -10021,6 +10354,15 @@ type TakeVolumeJSONRequestBody = VolumeTakeover
 
 // CreateMemberJSONRequestBody defines body for CreateMember for application/json ContentType.
 type CreateMemberJSONRequestBody = MemberCreate
+
+// CreatePanelConnectionJSONRequestBody defines body for CreatePanelConnection for application/json ContentType.
+type CreatePanelConnectionJSONRequestBody = PanelConnectionCreate
+
+// UpdatePanelConnectionJSONRequestBody defines body for UpdatePanelConnection for application/json ContentType.
+type UpdatePanelConnectionJSONRequestBody = PanelConnectionUpdate
+
+// CreatePanelImportJSONRequestBody defines body for CreatePanelImport for application/json ContentType.
+type CreatePanelImportJSONRequestBody = PanelImportCreate
 
 // CreatePolicyJSONRequestBody defines body for CreatePolicy for application/json ContentType.
 type CreatePolicyJSONRequestBody = PolicyCreate
@@ -10825,6 +11167,39 @@ type ServerInterface interface {
 	// GetOperation Read an operation with its attempts and most recent events.
 	// (GET /workspaces/{workspaceId}/operations/{operationId})
 	GetOperation(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, operationID openapi_types.UUID)
+	// ListPanelConnections List connections to Pterodactyl or Pelican panels.
+	// (GET /workspaces/{workspaceId}/panel-connections)
+	ListPanelConnections(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID)
+	// CreatePanelConnection Store a panel address and its application and optional client keys.
+	// (POST /workspaces/{workspaceId}/panel-connections)
+	CreatePanelConnection(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID)
+	// DeletePanelConnection Remove a panel connection and its import plans.
+	// (DELETE /workspaces/{workspaceId}/panel-connections/{connectionId})
+	DeletePanelConnection(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, connectionID PanelConnectionPath)
+	// GetPanelConnection Read a panel connection without its credentials.
+	// (GET /workspaces/{workspaceId}/panel-connections/{connectionId})
+	GetPanelConnection(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, connectionID PanelConnectionPath)
+	// UpdatePanelConnection Change a panel connection or replace its stored keys.
+	// (PATCH /workspaces/{workspaceId}/panel-connections/{connectionId})
+	UpdatePanelConnection(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, connectionID PanelConnectionPath)
+	// ListPanelImports List panel import plans and executions, newest first.
+	// (GET /workspaces/{workspaceId}/panel-imports)
+	ListPanelImports(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, params ListPanelImportsParams)
+	// CreatePanelImport Create a dry-run plan or execute a definition import from a panel.
+	// (POST /workspaces/{workspaceId}/panel-imports)
+	CreatePanelImport(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID)
+	// GetPanelImport Read a panel import and its counts.
+	// (GET /workspaces/{workspaceId}/panel-imports/{panelImportId})
+	GetPanelImport(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, panelImportID PanelImportPath)
+	// ExecutePanelImport Execute a completed dry-run plan as a definition import.
+	// (POST /workspaces/{workspaceId}/panel-imports/{panelImportId}/execute)
+	ExecutePanelImport(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, panelImportID PanelImportPath)
+	// ListPanelImportItems List what a panel import found and what became of it.
+	// (GET /workspaces/{workspaceId}/panel-imports/{panelImportId}/items)
+	ListPanelImportItems(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, panelImportID PanelImportPath, params ListPanelImportItemsParams)
+	// RetryPanelImport Resume a failed or interrupted panel import.
+	// (POST /workspaces/{workspaceId}/panel-imports/{panelImportId}/retry)
+	RetryPanelImport(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, panelImportID PanelImportPath)
 	// ListPolicies List policies in effect.
 	// (GET /workspaces/{workspaceId}/policies)
 	ListPolicies(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, params ListPoliciesParams)
@@ -21563,6 +21938,439 @@ func (siw *ServerInterfaceWrapper) GetOperation(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
+// ListPanelConnections operation middleware
+func (siw *ServerInterfaceWrapper) ListPanelConnections(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListPanelConnections(w, r, workspaceID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreatePanelConnection operation middleware
+func (siw *ServerInterfaceWrapper) CreatePanelConnection(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreatePanelConnection(w, r, workspaceID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeletePanelConnection operation middleware
+func (siw *ServerInterfaceWrapper) DeletePanelConnection(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "connectionId" -------------
+	var connectionID PanelConnectionPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "connectionId", r.PathValue("connectionId"), &connectionID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "connectionId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeletePanelConnection(w, r, workspaceID, connectionID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetPanelConnection operation middleware
+func (siw *ServerInterfaceWrapper) GetPanelConnection(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "connectionId" -------------
+	var connectionID PanelConnectionPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "connectionId", r.PathValue("connectionId"), &connectionID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "connectionId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetPanelConnection(w, r, workspaceID, connectionID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdatePanelConnection operation middleware
+func (siw *ServerInterfaceWrapper) UpdatePanelConnection(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "connectionId" -------------
+	var connectionID PanelConnectionPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "connectionId", r.PathValue("connectionId"), &connectionID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "connectionId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdatePanelConnection(w, r, workspaceID, connectionID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListPanelImports operation middleware
+func (siw *ServerInterfaceWrapper) ListPanelImports(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListPanelImportsParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListPanelImports(w, r, workspaceID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreatePanelImport operation middleware
+func (siw *ServerInterfaceWrapper) CreatePanelImport(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreatePanelImport(w, r, workspaceID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetPanelImport operation middleware
+func (siw *ServerInterfaceWrapper) GetPanelImport(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "panelImportId" -------------
+	var panelImportID PanelImportPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "panelImportId", r.PathValue("panelImportId"), &panelImportID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "panelImportId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetPanelImport(w, r, workspaceID, panelImportID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ExecutePanelImport operation middleware
+func (siw *ServerInterfaceWrapper) ExecutePanelImport(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "panelImportId" -------------
+	var panelImportID PanelImportPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "panelImportId", r.PathValue("panelImportId"), &panelImportID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "panelImportId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExecutePanelImport(w, r, workspaceID, panelImportID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListPanelImportItems operation middleware
+func (siw *ServerInterfaceWrapper) ListPanelImportItems(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "panelImportId" -------------
+	var panelImportID PanelImportPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "panelImportId", r.PathValue("panelImportId"), &panelImportID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "panelImportId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListPanelImportItemsParams
+
+	// ------------- Optional query parameter "kind" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "kind", r.URL.Query(), &params.Kind, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "kind"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "kind", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "status" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "status", r.URL.Query(), &params.Status, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "status"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "status", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListPanelImportItems(w, r, workspaceID, panelImportID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RetryPanelImport operation middleware
+func (siw *ServerInterfaceWrapper) RetryPanelImport(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "panelImportId" -------------
+	var panelImportID PanelImportPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "panelImportId", r.PathValue("panelImportId"), &panelImportID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "panelImportId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RetryPanelImport(w, r, workspaceID, panelImportID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListPolicies operation middleware
 func (siw *ServerInterfaceWrapper) ListPolicies(w http.ResponseWriter, r *http.Request) {
 
@@ -27644,6 +28452,17 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/access/export", wrapper.ExportAccess)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/access/bulk/preview", wrapper.PreviewAccessBulk)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/access/bulk/apply", wrapper.ApplyAccessBulk)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/panel-connections", wrapper.ListPanelConnections)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/panel-connections", wrapper.CreatePanelConnection)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/workspaces/{workspaceId}/panel-connections/{connectionId}", wrapper.DeletePanelConnection)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/panel-connections/{connectionId}", wrapper.GetPanelConnection)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/workspaces/{workspaceId}/panel-connections/{connectionId}", wrapper.UpdatePanelConnection)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/panel-imports", wrapper.ListPanelImports)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/panel-imports", wrapper.CreatePanelImport)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/panel-imports/{panelImportId}", wrapper.GetPanelImport)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/panel-imports/{panelImportId}/execute", wrapper.ExecutePanelImport)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/panel-imports/{panelImportId}/retry", wrapper.RetryPanelImport)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/panel-imports/{panelImportId}/items", wrapper.ListPanelImportItems)
 
 	return m
 }

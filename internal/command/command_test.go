@@ -173,6 +173,19 @@ func TestEveryOperationMatchesContract(test *testing.T) {
 		{"template", "import", "-", "--scope", id, "--port", "7777"},
 		{"template", "import", "-", "--scope", id, "--template", id, "--preview"},
 		{"template", "use", id, id, id, "--env", id, "--version", "2", "--set", "motd=a=b", "--secret", "token=" + id},
+		{"panel", "connections", "list"},
+		{"panel", "connections", "get", id},
+		{"panel", "connections", "create", "pterodactyl", "--product", "pterodactyl",
+			"--address", "https://panel.example.com", "--application-key-file", "-"},
+		{"panel", "connections", "update", id, "--name", "panel", "--clear-client-key"},
+		{"panel", "connections", "delete", id},
+		{"panel", "imports", "list"},
+		{"panel", "imports", "get", id},
+		{"panel", "imports", "items", id, "--kind", "application", "--status", "planned"},
+		{"panel", "imports", "plan", id, "--scope", id, "--env", id, "--provider", "docker"},
+		{"panel", "imports", "apply", id, "--scope", id, "--env", id},
+		{"panel", "imports", "execute", id},
+		{"panel", "imports", "retry", id},
 		{"storage", "list"}, {"storage", "check"}, {"storage", "check", "assets"}, {"storage", "accept", "assets"},
 		{"registry", "list"}, {"registry", "delete", "registry.example.com:5000"},
 		{"registry", "set", "registry.example.com", "--username", "deploy"},
@@ -222,6 +235,10 @@ func TestEveryOperationMatchesContract(test *testing.T) {
 			if arguments[0] == "workflow" {
 				run.input = "{\"name\":\"nightly\",\"steps\":[{\"kind\":\"wait\",\"seconds\":1}]," +
 					"\"targets\":[{\"kind\":\"scope\",\"id\":\"" + id + "\"}]}"
+			}
+
+			if arguments[0] == "panel" {
+				run.input = "panel-key-value"
 			}
 
 			result := run.exec(append(arguments, "-o", format)...)

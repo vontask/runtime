@@ -100,6 +100,29 @@ func (handler *Handler) ListReleases(
 	httpapi.Respond(w, r, http.StatusOK, generated.ReleasePage{Items: items, NextCursor: next})
 }
 
+// EnsureRelease creates a release from one revision as the context's principal. A repeated key returns the release
+// that was created first. It is the work behind CreateRelease, for callers inside the control plane.
+func (handler *Handler) EnsureRelease(
+	ctx context.Context,
+	workspace uuid.UUID,
+	application uuid.UUID,
+	environment uuid.UUID,
+	revision int64,
+	key string,
+) (generated.Release, error) {
+	var created generated.Release
+
+	err := database.Transact(ctx, handler.pool, func(tx pgx.Tx) (err error) {
+		created, err = createRelease(ctx, tx, workspace, generated.ReleaseCreate{
+			ApplicationID: application, EnvironmentID: environment, Revision: &revision,
+		}, &key)
+
+		return err
+	})
+
+	return created, err
+}
+
 func (handler *Handler) CreateRelease(
 	w http.ResponseWriter,
 	r *http.Request,

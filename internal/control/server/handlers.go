@@ -16,6 +16,7 @@ import (
 	"github.com/vontask/runtime/internal/control/identity"
 	"github.com/vontask/runtime/internal/control/imports"
 	"github.com/vontask/runtime/internal/control/membership"
+	"github.com/vontask/runtime/internal/control/panelimports"
 	"github.com/vontask/runtime/internal/control/registries"
 	"github.com/vontask/runtime/internal/control/releases"
 	"github.com/vontask/runtime/internal/control/secrets"
@@ -30,30 +31,31 @@ import (
 
 // Aliases give the embedded handlers distinct field names.
 type (
-	identityHandler   = identity.Handler
-	membershipHandler = membership.Handler
-	workspaceHandler  = workspace.Handler
-	auditHandler      = audit.Handler
-	eventsHandler     = events.Handler
-	configHandler     = configuration.Handler
-	secretsHandler    = secrets.Handler
-	datastoresHandler = datastores.Handler
-	releasesHandler   = releases.Handler
-	fleetHandler      = fleet.Handler
-	governanceHandler = governance.Handler
-	deliveryHandler   = delivery.Handler
-	assetsHandler     = assets.Handler
-	backupsHandler    = backups.Handler
-	webhooksHandler   = webhooks.Handler
-	registriesHandler = registries.Handler
-	templatesHandler  = templates.Handler
-	storageHandler    = storage.Handler
-	sessionsHandler   = sessions.Handler
-	transfersHandler  = transfers.Handler
-	importsHandler    = imports.Handler
-	groupsHandler     = groups.Handler
-	bulkHandler       = bulk.Handler
-	workflowsHandler  = workflows.Handler
+	identityHandler     = identity.Handler
+	membershipHandler   = membership.Handler
+	workspaceHandler    = workspace.Handler
+	auditHandler        = audit.Handler
+	eventsHandler       = events.Handler
+	configHandler       = configuration.Handler
+	secretsHandler      = secrets.Handler
+	datastoresHandler   = datastores.Handler
+	releasesHandler     = releases.Handler
+	fleetHandler        = fleet.Handler
+	governanceHandler   = governance.Handler
+	deliveryHandler     = delivery.Handler
+	assetsHandler       = assets.Handler
+	backupsHandler      = backups.Handler
+	webhooksHandler     = webhooks.Handler
+	registriesHandler   = registries.Handler
+	templatesHandler    = templates.Handler
+	storageHandler      = storage.Handler
+	sessionsHandler     = sessions.Handler
+	transfersHandler    = transfers.Handler
+	importsHandler      = imports.Handler
+	groupsHandler       = groups.Handler
+	bulkHandler         = bulk.Handler
+	workflowsHandler    = workflows.Handler
+	panelImportsHandler = panelimports.Handler
 )
 
 // handlers serves the whole contract. Each domain promotes its own endpoints.
@@ -82,6 +84,7 @@ type handlers struct {
 	*groupsHandler
 	*bulkHandler
 	*workflowsHandler
+	*panelImportsHandler
 }
 
 var _ generated.ServerInterface = handlers{}

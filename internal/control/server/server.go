@@ -40,6 +40,7 @@ import (
 	"github.com/vontask/runtime/internal/control/keyring"
 	"github.com/vontask/runtime/internal/control/membership"
 	"github.com/vontask/runtime/internal/control/metrics"
+	"github.com/vontask/runtime/internal/control/panelimports"
 	"github.com/vontask/runtime/internal/control/registries"
 	"github.com/vontask/runtime/internal/control/releases"
 	"github.com/vontask/runtime/internal/control/secrets"
@@ -132,6 +133,7 @@ func New(
 		vault.Holding(pool, registries.Passwords, logger),
 		vault.Holding(pool, identity.ClientSecrets, logger),
 		vault.Holding(pool, identity.AuthenticatorKeys, logger),
+		vault.Holding(pool, panelimports.CredentialShelf, logger),
 		sealer.Holding(),
 	)
 	sealer.Protect(delivery.Guard)
@@ -233,6 +235,12 @@ func New(
 		return nil, err
 	}
 
+	templateHandler := templates.NewHandler(pool)
+	panelImports := panelimports.NewHandler(pool, panelimports.Options{
+		Vault: vault, Config: drafts, Templates: templateHandler, Scopes: scopes, Fleet: agents,
+		Releases: releases.NewHandler(pool), Members: members, Gate: gate, Logger: logger,
+	})
+
 	domains := handlers{
 		identityHandler:   identities,
 		membershipHandler: members,
@@ -250,19 +258,20 @@ func New(
 			Drafts: drafts, Rollouts: agents, Members: members, Scopes: scopes, Records: records,
 			Destinations: destinations, Webhooks: listeners, Content: content, Groups: collections,
 		}),
-		deliveryHandler:   destinations,
-		assetsHandler:     content,
-		backupsHandler:    archives,
-		webhooksHandler:   listeners,
-		registriesHandler: shelves,
-		templatesHandler:  templates.NewHandler(pool),
-		storageHandler:    storage.NewHandler(depot),
-		sessionsHandler:   sessionHandler,
-		transfersHandler:  carrier,
-		importsHandler:    intake,
-		groupsHandler:     collections,
-		bulkHandler:       batches,
-		workflowsHandler:  workflowHandler,
+		deliveryHandler:     destinations,
+		assetsHandler:       content,
+		backupsHandler:      archives,
+		webhooksHandler:     listeners,
+		registriesHandler:   shelves,
+		templatesHandler:    templateHandler,
+		storageHandler:      storage.NewHandler(depot),
+		sessionsHandler:     sessionHandler,
+		transfersHandler:    carrier,
+		importsHandler:      intake,
+		groupsHandler:       collections,
+		bulkHandler:         batches,
+		workflowsHandler:    workflowHandler,
+		panelImportsHandler: panelImports,
 	}
 
 	rules, err := newContract(ctx, pool, identities, journal)
@@ -322,6 +331,7 @@ func New(
 	loops := []func(context.Context){
 		hub.Run, journal.Run, ring.Run, sealer.Run, pump.Run, courier.Run, agents.RunLoops, content.Run, prune,
 		exchange.Run, depot.Run, carrier.Run, intake.Run, batches.Run, workflowHandler.Run, archives.Run,
+		panelImports.Run,
 	}
 
 	var gateway *sftp.Server

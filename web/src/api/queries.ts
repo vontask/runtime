@@ -1452,3 +1452,52 @@ export function backupBatchesQuery(workspaceId: string) {
         })).then(page => page.items),
     });
 }
+
+export function panelConnectionsQuery(workspaceId: string) {
+    return queryOptions({
+        queryKey: [workspaceId, "panel_connection", "list"],
+        queryFn: ({signal}) => unwrap(api.GET("/workspaces/{workspaceId}/panel-connections", {
+            signal, params: {path: {workspaceId}},
+        })),
+        retry: false,
+    });
+}
+
+export function panelImportsQuery(workspaceId: string) {
+    return queryOptions({
+        queryKey: [workspaceId, "panel_import", "list"],
+        queryFn: ({signal}) => collect(cursor => unwrap(api.GET("/workspaces/{workspaceId}/panel-imports", {
+            signal, params: {path: {workspaceId}, query: {limit, cursor}},
+        }))),
+        retry: false,
+    });
+}
+
+export function panelImportQuery(workspaceId: string, importId: string) {
+    return queryOptions({
+        queryKey: [workspaceId, "panel_import", importId],
+        queryFn: ({signal}) => unwrap(api.GET("/workspaces/{workspaceId}/panel-imports/{panelImportId}", {
+            signal, params: {path: {workspaceId, panelImportId: importId}},
+        })),
+        refetchInterval: query => {
+            const state = query.state.data?.state;
+
+            return state === "queued" || state === "running" ? 1000 : false;
+        },
+    });
+}
+
+export function panelImportItemsQuery(workspaceId: string, importId: string) {
+    return queryOptions({
+        queryKey: [workspaceId, "panel_import", importId, "items"],
+        queryFn: ({signal}) => collect(cursor => unwrap(api.GET(
+            "/workspaces/{workspaceId}/panel-imports/{panelImportId}/items",
+            {signal, params: {path: {workspaceId, panelImportId: importId}, query: {limit, cursor}}},
+        ))),
+        refetchInterval: query => {
+            const list = query.state.data;
+
+            return list === undefined ? false : 1500;
+        },
+    });
+}

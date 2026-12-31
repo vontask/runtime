@@ -635,8 +635,15 @@ Depends on phases B and C and on the Pterodactyl and Pelican providers in milest
 
 - [ ] Change of an application's provider from Pterodactyl or Pelican to native execution, keeping its configuration,
   releases, history, and permissions, and moving its data with one writer at all times
-- [ ] Import of nodes, instances, templates, startup settings, limits, and port allocations
-- [ ] Import of variables and secrets without exposing their values
+- [ ] **Partial:** Import of nodes, instances, templates, startup settings, limits, and port allocations. Definition
+  import turns Eggs into template versions, servers into applications, targets, instances, and releases, and nodes and
+  allocations into target labels and fixed workload ports. Panel memories and CPU limits become workload resources.
+  Nodes do not become enrolled agents, and a server's startup and stop behaviour comes from its Egg rather than a
+  per-server override. **Verified:** the panel import tests cover Pterodactyl 2.x, Pterodactyl 1.x nests, Pelican,
+  pagination, rate limits, and idempotent re-import
+- [ ] **Partial:** Import of variables and secrets without exposing their values. Secret-named Egg variables are stored
+  as encrypted secrets and literal variables as configuration entries; reports, responses, logs, and the scanned tables
+  contain no values. Secret classification is by Egg name convention, and there is no review UI for changing a class
 - [ ] Transfer of files and volumes through the transfer subsystem, with integrity checks and a short final stop
 - [ ] **Partial:** Import of the panel's backups and their metadata by reference from an S3-compatible `imports`
   profile, with checksum and size verification and a derived Runtime file list. Listing backups through the panel API
@@ -644,8 +651,13 @@ Depends on phases B and C and on the Pterodactyl and Pelican providers in milest
 - [x] Restoration of imported backups from the storage that already holds them, without copying them first
 - [x] Imported backups never deleted by Runtime's retention, and verified handover into a `backups` profile that leaves
   the panel's original archive untouched
-- [ ] Import of permissions, schedules, and databases
-- [ ] Dry run that lists differences and everything with no equivalent
+- [ ] **Partial:** Import of permissions, schedules, and databases. Panel owners and subusers whose email matches a
+  workspace member receive operator or viewer grants at the new application; unmatched emails, schedules, and databases
+  are listed as unsupported items. Schedule conversion to workflows and database records remain unimplemented
+- [ ] **Partial:** Dry run that lists differences and everything with no equivalent. A dry-run plan reports every
+  planned scope, template, target, instance, release, variable, secret, grant, and unsupported item before execution,
+  and a second import of unchanged definitions publishes nothing. Live file, volume, backup, and data differences are
+  not compared yet
 - [ ] Controlled cutover for one instance at a time, and a tested return to the panel
 
 **Complete when** test installations of Pterodactyl v2 and Pelican migrate with verified data, whether or not Runtime

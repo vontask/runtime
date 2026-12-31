@@ -225,8 +225,6 @@ func add(
 
 // ImportTemplate converts an Egg. The Egg is untrusted, and nothing in it runs here.
 func (handler *Handler) ImportTemplate(w http.ResponseWriter, r *http.Request, workspace generated.WorkspaceID) {
-	ctx := r.Context()
-
 	var body generated.TemplateImport
 
 	if err := httpapi.Decode(r, &body); err != nil {
@@ -235,11 +233,27 @@ func (handler *Handler) ImportTemplate(w http.ResponseWriter, r *http.Request, w
 		return
 	}
 
-	// Converting costs time, so it is not done for callers who could not store the result.
-	if err := admit(ctx, handler.pool, workspace, body.ScopeID); err != nil {
+	result, err := handler.Import(r.Context(), workspace, body)
+
+	if err != nil {
 		httpapi.Fail(w, r, err)
 
 		return
+	}
+
+	httpapi.Respond(w, r, http.StatusOK, result)
+}
+
+// Import converts and optionally stores an Egg as the context's principal. The Egg is untrusted, and nothing in it
+// runs here. It is the work behind ImportTemplate, for callers inside the control plane.
+func (handler *Handler) Import(
+	ctx context.Context,
+	workspace uuid.UUID,
+	body generated.TemplateImport,
+) (generated.TemplateConversion, error) {
+	// Converting costs time, so it is not done for callers who could not store the result.
+	if err := admit(ctx, handler.pool, workspace, body.ScopeID); err != nil {
+		return generated.TemplateConversion{}, err
 	}
 
 	port := egg.DefaultPort
@@ -255,17 +269,13 @@ func (handler *Handler) ImportTemplate(w http.ResponseWriter, r *http.Request, w
 	}
 
 	if err != nil {
-		httpapi.Fail(w, r, err)
-
-		return
+		return generated.TemplateConversion{}, err
 	}
 
 	result, fresh, err := describe(converted)
 
 	if err != nil {
-		httpapi.Fail(w, r, err)
-
-		return
+		return generated.TemplateConversion{}, err
 	}
 
 	if body.Name != nil {
@@ -274,9 +284,7 @@ func (handler *Handler) ImportTemplate(w http.ResponseWriter, r *http.Request, w
 
 	if body.Description != nil {
 		if hasControls(*body.Description) {
-			httpapi.Fail(w, r, refuseText())
-
-			return
+			return generated.TemplateConversion{}, refuseText()
 		}
 
 		result.Description = *body.Description
@@ -284,18 +292,14 @@ func (handler *Handler) ImportTemplate(w http.ResponseWriter, r *http.Request, w
 
 	if body.Note != nil {
 		if hasControls(*body.Note) {
-			httpapi.Fail(w, r, refuseText())
-
-			return
+			return generated.TemplateConversion{}, refuseText()
 		}
 
 		fresh.note = body.Note
 	}
 
 	if body.Preview != nil && *body.Preview {
-		httpapi.Respond(w, r, http.StatusOK, result)
-
-		return
+		return result, nil
 	}
 
 	err = database.Transact(ctx, handler.pool, func(tx pgx.Tx) error {
@@ -325,12 +329,10 @@ func (handler *Handler) ImportTemplate(w http.ResponseWriter, r *http.Request, w
 	})
 
 	if err != nil {
-		httpapi.Fail(w, r, err)
-
-		return
+		return generated.TemplateConversion{}, err
 	}
 
-	httpapi.Respond(w, r, http.StatusOK, result)
+	return result, nil
 }
 
 // place returns the template that receives an imported version.

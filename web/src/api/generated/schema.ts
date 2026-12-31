@@ -5862,6 +5862,169 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/workspaces/{workspaceId}/panel-connections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List connections to Pterodactyl or Pelican panels.
+         * @description Requires `workspace.manage` anywhere in the workspace. Credentials are never returned.
+         */
+        get: operations["listPanelConnections"];
+        put?: never;
+        /**
+         * Store a panel address and its application and optional client keys.
+         * @description Requires `workspace.manage` and a recent sign-in. Keys are encrypted at rest and never returned.
+         */
+        post: operations["createPanelConnection"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/panel-connections/{connectionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                connectionId: components["parameters"]["PanelConnectionPath"];
+            };
+            cookie?: never;
+        };
+        /** Read a panel connection without its credentials. */
+        get: operations["getPanelConnection"];
+        put?: never;
+        post?: never;
+        /**
+         * Remove a panel connection and its import plans.
+         * @description Requires `workspace.manage` and a recent sign-in. Resources already imported stay in the workspace.
+         */
+        delete: operations["deletePanelConnection"];
+        options?: never;
+        head?: never;
+        /**
+         * Change a panel connection or replace its stored keys.
+         * @description Requires `workspace.manage` and a recent sign-in. An empty `clientKey` removes the stored client key.
+         */
+        patch: operations["updatePanelConnection"];
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/panel-imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /** List panel import plans and executions, newest first. */
+        get: operations["listPanelImports"];
+        put?: never;
+        /**
+         * Create a dry-run plan or execute a definition import from a panel.
+         * @description Requires `scope.manage`, `config.write`, `target.write`, `release.create`, and `secret.write` at the destination scope and environment. With `dryRun` true, nothing in Runtime or the source panel is changed besides the plan. With `dryRun` false, the same permissions and a recent sign-in are required. Never changes the source panel.
+         */
+        post: operations["createPanelImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/panel-imports/{panelImportId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                panelImportId: components["parameters"]["PanelImportPath"];
+            };
+            cookie?: never;
+        };
+        /** Read a panel import and its counts. */
+        get: operations["getPanelImport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/panel-imports/{panelImportId}/execute": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                panelImportId: components["parameters"]["PanelImportPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Execute a completed dry-run plan as a definition import.
+         * @description Requires the import permissions at the destination and a recent sign-in. Only a succeeded dry-run plan can be executed, and executing it again returns the import already underway.
+         */
+        post: operations["executePanelImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/panel-imports/{panelImportId}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                panelImportId: components["parameters"]["PanelImportPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resume a failed or interrupted panel import.
+         * @description Requires the import permissions at the destination and a recent sign-in. Already applied objects are found by their mappings and are not created twice.
+         */
+        post: operations["retryPanelImport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/panel-imports/{panelImportId}/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                panelImportId: components["parameters"]["PanelImportPath"];
+            };
+            cookie?: never;
+        };
+        /** List what a panel import found and what became of it. */
+        get: operations["listPanelImportItems"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -10922,6 +11085,134 @@ export interface components {
             removedGrantIds: string[];
             people: components["schemas"]["AccessBulkPerson"][];
         };
+        /** @enum {string} */
+        PanelProduct: "pterodactyl" | "pelican";
+        PanelConnection: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            product: components["schemas"]["PanelProduct"];
+            address: string;
+            hasApplicationKey: boolean;
+            hasClientKey: boolean;
+            /**
+             * Format: date-time
+             * @description Last time a plan read the panel successfully.
+             */
+            verifiedAt?: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        PanelConnectionPage: {
+            items: components["schemas"]["PanelConnection"][];
+        };
+        PanelConnectionCreate: {
+            name: string;
+            product: components["schemas"]["PanelProduct"];
+            address: string;
+            applicationKey: string;
+            /** @description Optional client API key. */
+            clientKey?: string;
+        };
+        PanelConnectionUpdate: {
+            name?: string;
+            address?: string;
+            applicationKey?: string;
+            /** @description An empty string removes the stored client key. */
+            clientKey?: string;
+        };
+        /** @enum {string} */
+        PanelImportState: "queued" | "running" | "succeeded" | "failed" | "cancelled";
+        PanelImportCreate: {
+            /** Format: uuid */
+            connectionId: string;
+            /**
+             * Format: uuid
+             * @description Destination group or workspace root that receives the applications.
+             */
+            scopeId: string;
+            /** Format: uuid */
+            environmentId: string;
+            /**
+             * @description Provider of the created targets and instances.
+             * @default docker
+             * @enum {string}
+             */
+            provider?: "docker" | "pterodactyl" | "pelican";
+            /**
+             * @description Report the plan and change nothing in Runtime or the source panel.
+             * @default true
+             */
+            dryRun?: boolean;
+        };
+        PanelImport: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            connectionId: string;
+            /** Format: uuid */
+            scopeId: string;
+            /** Format: uuid */
+            environmentId: string;
+            provider: string;
+            dryRun: boolean;
+            state: components["schemas"]["PanelImportState"];
+            /** @description Stable reason the import failed or stopped. */
+            code?: string;
+            /** @description Safe explanation without panel text or secret values. */
+            message?: string;
+            total: number;
+            planned: number;
+            applied: number;
+            skipped: number;
+            unsupported: number;
+            failed: number;
+            author: components["schemas"]["Actor"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            startedAt?: string;
+            /** Format: date-time */
+            finishedAt?: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        PanelImportPage: {
+            items: components["schemas"]["PanelImport"][];
+            nextCursor?: string;
+        };
+        /** @enum {string} */
+        PanelImportItemKind: "node" | "allocation" | "template" | "application" | "target" | "instance" | "release" | "variable" | "permission" | "schedule" | "database" | "backup" | "capability";
+        /** @enum {string} */
+        PanelImportItemAction: "create" | "update" | "skip" | "unsupported" | "conflict";
+        /** @enum {string} */
+        PanelImportItemStatus: "planned" | "applied" | "skipped" | "unsupported" | "failed";
+        PanelImportItem: {
+            /** Format: uuid */
+            id: string;
+            kind: components["schemas"]["PanelImportItemKind"];
+            /** @description Stable identifier in the source panel. */
+            sourceId: string;
+            /** @description Safe display name of the source object. */
+            sourceName: string;
+            action: components["schemas"]["PanelImportItemAction"];
+            status: components["schemas"]["PanelImportItemStatus"];
+            /** @description Runtime target kind, such as application, target, instance, release, template, secret, variable, grant, or label. */
+            targetKind: string;
+            /** Format: uuid */
+            targetId?: string;
+            message: string;
+            /** @description Safe metadata, never a credential or variable value. */
+            details: {
+                [key: string]: unknown;
+            };
+        };
+        PanelImportItemPage: {
+            items: components["schemas"]["PanelImportItem"][];
+            nextCursor?: string;
+        };
     };
     responses: {
         /** @description Request failed */
@@ -10963,6 +11254,8 @@ export interface components {
         DatastoreBindingPath: string;
         AssetPath: string;
         ImportPath: string;
+        PanelConnectionPath: string;
+        PanelImportPath: string;
         TransferPath: string;
         UploadPath: string;
         WebhookPath: string;
@@ -20346,6 +20639,286 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AccessBulkResult"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listPanelConnections: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Connections */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PanelConnectionPage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    createPanelConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PanelConnectionCreate"];
+            };
+        };
+        responses: {
+            /** @description Connection */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PanelConnection"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getPanelConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                connectionId: components["parameters"]["PanelConnectionPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Connection */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PanelConnection"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    deletePanelConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                connectionId: components["parameters"]["PanelConnectionPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    updatePanelConnection: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                connectionId: components["parameters"]["PanelConnectionPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PanelConnectionUpdate"];
+            };
+        };
+        responses: {
+            /** @description Connection */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PanelConnection"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listPanelImports: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Imports */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PanelImportPage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    createPanelImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PanelImportCreate"];
+            };
+        };
+        responses: {
+            /** @description Import */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PanelImport"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getPanelImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                panelImportId: components["parameters"]["PanelImportPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Import */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PanelImport"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    executePanelImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                panelImportId: components["parameters"]["PanelImportPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Import */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PanelImport"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    retryPanelImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                panelImportId: components["parameters"]["PanelImportPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Import */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PanelImport"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listPanelImportItems: {
+        parameters: {
+            query?: {
+                kind?: components["schemas"]["PanelImportItemKind"];
+                status?: components["schemas"]["PanelImportItemStatus"];
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                panelImportId: components["parameters"]["PanelImportPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Items */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PanelImportItemPage"];
                 };
             };
             default: components["responses"]["Error"];

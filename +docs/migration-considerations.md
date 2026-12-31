@@ -19,6 +19,10 @@ by hand. Item IDs refer to [Regression Catalogue](regression-catalogue.md).
 - [Manual Decisions](#manual-decisions) - **Mandatory:** Data an importer must report instead of guessing.
 - [Incremental Migration](#incremental-migration) - **Mandatory:** One writer per instance, compared before promotion.
 
+[Panel Imports](panel-imports.md) defines how definitions from Pterodactyl 1.x, Pterodactyl 2.x, and Pelican map onto
+scopes, templates, targets, instances, releases, secrets, and grants, and which panel objects are reported as having no
+equivalent.
+
 ## Concept Mapping
 
 | Reference | Runtime | Fit |

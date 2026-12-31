@@ -64,6 +64,7 @@ you are changing.
 - [`+docs/workflows.md`](+docs/workflows.md): workflow definitions, schedules, runs, steps, and per-instance results.
 - [`+docs/capability-matrix.md`](+docs/capability-matrix.md): panel capabilities, their status here, and reusable code.
 - [`+docs/panel-providers.md`](+docs/panel-providers.md): Pterodactyl and Pelican contracts, races, and file access.
+- [`+docs/panel-imports.md`](+docs/panel-imports.md): panel connections, dry-run plans, idempotent definition import, and unsupported items.
 - [`+docs/change-governance.md`](+docs/change-governance.md): policies, proposals, approvals, and live drift.
 - [`+docs/audit-log.md`](+docs/audit-log.md): coverage, attribution, integrity, and failure behaviour.
 - [`+docs/event-webhooks.md`](+docs/event-webhooks.md): messages, signatures, retries, and external approvals.

@@ -141,6 +141,10 @@ Migration copies, verifies, and then moves authority:
 
 Only one side may run an instance or write its data at any moment.
 
+[Panel Imports](panel-imports.md) defines the connection, read limits, dry-run report, definition import, idempotent
+mapping, and governance of step 1. Definition import creates templates, applications, targets, instances, releases,
+secrets, and matching grants without changing the source panel; data copy and cutover remain separate steps.
+
 Code from other projects may be reused when it fits this design. Pterodactyl's Panel and Wings and Pelican's Wings are
 published under the MIT licence, and Pelican's Panel under the AGPL-3.0. Check the licence at the exact commit, keep its
 notices, record the origin, and import only what is needed. Reused code must follow the same operation, permission, and

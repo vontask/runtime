@@ -220,6 +220,7 @@ func newEstate(t *testing.T) *estate {
 	estate.backups(t, environment)
 	estate.datastores(t)
 	estate.migrations(t, environment)
+	estate.panels(t, environment)
 	estate.propose()
 
 	return estate
@@ -413,6 +414,37 @@ func (estate *estate) migrations(t *testing.T, environment uuid.UUID) {
 	estate.values["placement"] = 99
 	estate.bodies["createInstanceMigration"] = []any{object{
 		"kind": "clone", "instanceId": instance, "targetAgentId": uuid.New(),
+	}}
+}
+
+// panels adds a panel connection and a completed dry-run import for the import endpoints.
+func (estate *estate) panels(t *testing.T, environment uuid.UUID) {
+	t.Helper()
+
+	connection := create[generated.PanelConnection](t, estate.root, estate.prefix+"/panel-connections", object{
+		"name": "panel-gateway", "product": "pterodactyl", "address": "http://127.0.0.1:1",
+		"applicationKey": "application-key-for-tests", "clientKey": "client-key-for-tests",
+	}).ID
+	imported, item := uuid.New(), uuid.New()
+
+	execute(t, estate.control, `INSERT INTO panel_imports (id, workspace_id, connection_id, scope_id, environment_id,
+		provider, dry_run, state, author_kind, author_id, author_name, finished_at)
+		SELECT $1, $2, $3, $4, $5, 'docker', true, 'succeeded', 'user', u.id, 'Root', now()
+		FROM users u WHERE u.email = 'root@example.com'`, imported, estate.workspace.ID, connection, estate.near, environment)
+	execute(t, estate.control, `INSERT INTO panel_import_items (id, workspace_id, import_id, kind, source_id,
+		source_name, action, status, target_kind, message, details)
+		VALUES ($1, $2, $3, 'capability', 'hidden-capability', 'hidden-source', 'unsupported', 'unsupported', '',
+			'hidden import item', '{}')`, item, estate.workspace.ID, imported)
+
+	estate.hide("connectionId", connection)
+	estate.hide("panelImportId", imported)
+	estate.bodies["createPanelConnection"] = []any{object{
+		"name": "panel-new", "product": "pterodactyl", "address": "http://127.0.0.1:1",
+		"applicationKey": "application-key-for-tests", "clientKey": "client-key-for-tests",
+	}}
+	estate.bodies["updatePanelConnection"] = []any{object{"name": "panel-renamed", "clientKey": ""}}
+	estate.bodies["createPanelImport"] = []any{object{
+		"connectionId": connection, "scopeId": estate.near, "environmentId": environment, "dryRun": true,
 	}}
 }
 

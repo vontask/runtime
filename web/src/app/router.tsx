@@ -27,6 +27,8 @@ import {SetupPage} from "@/features/identity/setup-page";
 import {SignInPage} from "@/features/identity/sign-in-page";
 import {WelcomePage} from "@/features/identity/welcome-page";
 import {OverviewPage} from "@/features/overview/overview-page";
+import {PanelImportPage} from "@/features/panels/import-page";
+import {PanelsPage} from "@/features/panels/panels-page";
 import {ReleasePage} from "@/features/releases/release-page";
 import {ScopePage} from "@/features/scopes/scope-page";
 import {SecretsPage} from "@/features/secrets/secrets-page";
@@ -213,6 +215,8 @@ const pages = [
     createRoute({getParentRoute, path: "/assets", component: AssetsPage}),
     createRoute({getParentRoute, path: "/backups", component: BackupsPage}),
     createRoute({getParentRoute, path: "/transfers", component: TransfersPage}),
+    createRoute({getParentRoute, path: "/panels", component: PanelsPage}),
+    createRoute({getParentRoute, path: "/panels/$importId", component: PanelImportPage}),
     createRoute({getParentRoute, path: "/templates", component: ListPage}),
     createRoute({getParentRoute, path: "/templates/new", component: EditPage}),
     createRoute({getParentRoute, path: "/templates/import", component: ImportPage}),

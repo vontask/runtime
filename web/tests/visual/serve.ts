@@ -3,6 +3,7 @@ import type {Page, Route} from "@playwright/test";
 import {accessOverview, accessSelf, accessSummary} from "./access-fixtures";
 import * as data from "./fixtures";
 import {uuid} from "./fixtures";
+import {panelConnection, panelConnections, panelImport, panelImportItems, panelImports} from "./panel-fixtures";
 import {bulkOperations, bulkPreview, contents} from "./group-fixtures";
 import {
     archivedTemplate,
@@ -104,6 +105,14 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
         }
     },
     holds: () => page([]),
+    "panel-connections": (_, [, id]) => id === undefined ? page(panelConnections) : find([panelConnection], id),
+    "panel-imports": (_, [, id, part]) => {
+        if (id === undefined) {
+            return page(panelImports);
+        }
+
+        return part === "items" ? page(panelImportItems) : find([panelImport], id);
+    },
     "instance-access-requests": () => page([]),
     "instance-grants": () => page([]),
     environments: () => page(data.environments),

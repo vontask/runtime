@@ -34,6 +34,7 @@ tags:
   - name: governance
   - name: history
   - name: datastores
+  - name: imports
 
 paths:
   /version:
@@ -5357,6 +5358,153 @@ paths:
         '200': {description: Result, content: {application/json: {schema: {$ref: '#/components/schemas/AccessBulkResult'}}}}
         default: {$ref: '#/components/responses/Error'}
 
+  /workspaces/{workspaceId}/panel-connections:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: listPanelConnections
+      tags: [imports]
+      summary: List connections to Pterodactyl or Pelican panels.
+      description: Requires `workspace.manage` anywhere in the workspace. Credentials are never returned.
+      responses:
+        '200': {description: Connections, content: {application/json: {schema: {$ref: '#/components/schemas/PanelConnectionPage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: createPanelConnection
+      x-audit: panel_connection.created
+      tags: [imports]
+      summary: Store a panel address and its application and optional client keys.
+      description: Requires `workspace.manage` and a recent sign-in. Keys are encrypted at rest and never returned.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/PanelConnectionCreate'}}}
+      responses:
+        '201': {description: Connection, content: {application/json: {schema: {$ref: '#/components/schemas/PanelConnection'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/panel-connections/{connectionId}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/PanelConnectionPath'
+    get:
+      operationId: getPanelConnection
+      tags: [imports]
+      summary: Read a panel connection without its credentials.
+      responses:
+        '200': {description: Connection, content: {application/json: {schema: {$ref: '#/components/schemas/PanelConnection'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    patch:
+      operationId: updatePanelConnection
+      x-audit: panel_connection.updated
+      tags: [imports]
+      summary: Change a panel connection or replace its stored keys.
+      description: Requires `workspace.manage` and a recent sign-in. An empty `clientKey` removes the stored client key.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/PanelConnectionUpdate'}}}
+      responses:
+        '200': {description: Connection, content: {application/json: {schema: {$ref: '#/components/schemas/PanelConnection'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    delete:
+      operationId: deletePanelConnection
+      x-audit: panel_connection.deleted
+      tags: [imports]
+      summary: Remove a panel connection and its import plans.
+      description: Requires `workspace.manage` and a recent sign-in. Resources already imported stay in the workspace.
+      responses:
+        '204': {description: Deleted}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/panel-imports:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: listPanelImports
+      tags: [imports]
+      summary: List panel import plans and executions, newest first.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200': {description: Imports, content: {application/json: {schema: {$ref: '#/components/schemas/PanelImportPage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: createPanelImport
+      x-audit: panel_import.created
+      tags: [imports]
+      summary: Create a dry-run plan or execute a definition import from a panel.
+      description: >-
+        Requires `scope.manage`, `config.write`, `target.write`, `release.create`, and `secret.write` at the destination
+        scope and environment. With `dryRun` true, nothing in Runtime or the source panel is changed besides the plan.
+        With `dryRun` false, the same permissions and a recent sign-in are required. Never changes the source panel.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/PanelImportCreate'}}}
+      responses:
+        '201': {description: Import, content: {application/json: {schema: {$ref: '#/components/schemas/PanelImport'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/panel-imports/{panelImportId}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/PanelImportPath'
+    get:
+      operationId: getPanelImport
+      tags: [imports]
+      summary: Read a panel import and its counts.
+      responses:
+        '200': {description: Import, content: {application/json: {schema: {$ref: '#/components/schemas/PanelImport'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/panel-imports/{panelImportId}/execute:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/PanelImportPath'
+    post:
+      operationId: executePanelImport
+      x-audit: panel_import.executed
+      tags: [imports]
+      summary: Execute a completed dry-run plan as a definition import.
+      description: >-
+        Requires the import permissions at the destination and a recent sign-in. Only a succeeded dry-run plan can be
+        executed, and executing it again returns the import already underway.
+      responses:
+        '200': {description: Import, content: {application/json: {schema: {$ref: '#/components/schemas/PanelImport'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/panel-imports/{panelImportId}/retry:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/PanelImportPath'
+    post:
+      operationId: retryPanelImport
+      x-audit: panel_import.retried
+      tags: [imports]
+      summary: Resume a failed or interrupted panel import.
+      description: >-
+        Requires the import permissions at the destination and a recent sign-in. Already applied objects are found by
+        their mappings and are not created twice.
+      responses:
+        '200': {description: Import, content: {application/json: {schema: {$ref: '#/components/schemas/PanelImport'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/panel-imports/{panelImportId}/items:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/PanelImportPath'
+    get:
+      operationId: listPanelImportItems
+      tags: [imports]
+      summary: List what a panel import found and what became of it.
+      parameters:
+        - {name: kind, in: query, schema: {$ref: '#/components/schemas/PanelImportItemKind'}}
+        - {name: status, in: query, schema: {$ref: '#/components/schemas/PanelImportItemStatus'}}
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200': {description: Items, content: {application/json: {schema: {$ref: '#/components/schemas/PanelImportItemPage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
 components:
   securitySchemes:
     bearer: {type: http, scheme: bearer}
@@ -5388,6 +5536,8 @@ components:
     DatastoreBindingPath: {name: bindingId, in: path, required: true, schema: {type: string, format: uuid}}
     AssetPath: {name: assetId, in: path, required: true, schema: {type: string, format: uuid}}
     ImportPath: {name: importId, in: path, required: true, schema: {type: string, format: uuid}}
+    PanelConnectionPath: {name: connectionId, in: path, required: true, schema: {type: string, format: uuid}}
+    PanelImportPath: {name: panelImportId, in: path, required: true, schema: {type: string, format: uuid}}
     TransferPath: {name: transferId, in: path, required: true, schema: {type: string, format: uuid}}
     UploadPath: {name: uploadId, in: path, required: true, schema: {type: string, format: uuid}}
     WebhookPath: {name: webhookId, in: path, required: true, schema: {type: string, format: uuid}}
@@ -10285,3 +10435,115 @@ components:
         updatedGrantIds: {type: array, items: {type: string, format: uuid}}
         removedGrantIds: {type: array, items: {type: string, format: uuid}}
         people: {type: array, items: {$ref: '#/components/schemas/AccessBulkPerson'}}
+
+    PanelProduct:
+      type: string
+      enum: [pterodactyl, pelican]
+      x-enum-varnames: [PanelPterodactyl, PanelPelican]
+    PanelConnection:
+      type: object
+      required: [id, name, product, address, hasApplicationKey, hasClientKey, createdAt, updatedAt]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        product: {$ref: '#/components/schemas/PanelProduct'}
+        address: {type: string}
+        hasApplicationKey: {type: boolean}
+        hasClientKey: {type: boolean}
+        verifiedAt: {type: string, format: date-time, description: Last time a plan read the panel successfully.}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+    PanelConnectionPage:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/PanelConnection'}}
+    PanelConnectionCreate:
+      type: object
+      required: [name, product, address, applicationKey]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 100}
+        product: {$ref: '#/components/schemas/PanelProduct'}
+        address: {type: string, minLength: 8, maxLength: 2048}
+        applicationKey: {type: string, minLength: 1, maxLength: 8192, writeOnly: true}
+        clientKey: {type: string, maxLength: 8192, writeOnly: true, description: Optional client API key.}
+    PanelConnectionUpdate:
+      type: object
+      minProperties: 1
+      properties:
+        name: {type: string, minLength: 1, maxLength: 100}
+        address: {type: string, minLength: 8, maxLength: 2048}
+        applicationKey: {type: string, minLength: 1, maxLength: 8192, writeOnly: true}
+        clientKey: {type: string, maxLength: 8192, writeOnly: true, description: An empty string removes the stored client key.}
+    PanelImportState:
+      type: string
+      enum: [queued, running, succeeded, failed, cancelled]
+      x-enum-varnames: [PanelImportQueued, PanelImportRunning, PanelImportSucceeded, PanelImportFailed, PanelImportCancelled]
+    PanelImportCreate:
+      type: object
+      required: [connectionId, scopeId, environmentId]
+      properties:
+        connectionId: {type: string, format: uuid}
+        scopeId: {type: string, format: uuid, description: 'Destination group or workspace root that receives the applications.'}
+        environmentId: {type: string, format: uuid}
+        provider: {type: string, enum: [docker, pterodactyl, pelican], default: docker, description: Provider of the created targets and instances.}
+        dryRun: {type: boolean, default: true, description: Report the plan and change nothing in Runtime or the source panel.}
+    PanelImport:
+      type: object
+      required: [id, connectionId, scopeId, environmentId, provider, dryRun, state, total, planned, applied, skipped, unsupported, failed, author, createdAt, updatedAt]
+      properties:
+        id: {type: string, format: uuid}
+        connectionId: {type: string, format: uuid}
+        scopeId: {type: string, format: uuid}
+        environmentId: {type: string, format: uuid}
+        provider: {type: string}
+        dryRun: {type: boolean}
+        state: {$ref: '#/components/schemas/PanelImportState'}
+        code: {type: string, description: Stable reason the import failed or stopped.}
+        message: {type: string, description: Safe explanation without panel text or secret values.}
+        total: {type: integer}
+        planned: {type: integer}
+        applied: {type: integer}
+        skipped: {type: integer}
+        unsupported: {type: integer}
+        failed: {type: integer}
+        author: {$ref: '#/components/schemas/Actor'}
+        createdAt: {type: string, format: date-time}
+        startedAt: {type: string, format: date-time}
+        finishedAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+    PanelImportPage:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/PanelImport'}}
+        nextCursor: {type: string}
+    PanelImportItemKind:
+      type: string
+      enum: [node, allocation, template, application, target, instance, release, variable, permission, schedule, database, backup, capability]
+    PanelImportItemAction:
+      type: string
+      enum: [create, update, skip, unsupported, conflict]
+    PanelImportItemStatus:
+      type: string
+      enum: [planned, applied, skipped, unsupported, failed]
+    PanelImportItem:
+      type: object
+      required: [id, kind, sourceId, action, status, sourceName, targetKind, message, details]
+      properties:
+        id: {type: string, format: uuid}
+        kind: {$ref: '#/components/schemas/PanelImportItemKind'}
+        sourceId: {type: string, description: Stable identifier in the source panel.}
+        sourceName: {type: string, description: Safe display name of the source object.}
+        action: {$ref: '#/components/schemas/PanelImportItemAction'}
+        status: {$ref: '#/components/schemas/PanelImportItemStatus'}
+        targetKind: {type: string, description: 'Runtime target kind, such as application, target, instance, release, template, secret, variable, grant, or label.'}
+        targetId: {type: string, format: uuid}
+        message: {type: string}
+        details: {type: object, additionalProperties: true, description: 'Safe metadata, never a credential or variable value.'}
+    PanelImportItemPage:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/PanelImportItem'}}
+        nextCursor: {type: string}

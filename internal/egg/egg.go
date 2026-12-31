@@ -77,6 +77,9 @@ type Conversion struct {
 
 	Definition template.Definition
 
+	// Variables maps each environment variable name in the Egg to its template variable name.
+	Variables map[string]string
+
 	Findings []Finding
 }
 
@@ -90,6 +93,9 @@ type converter struct {
 
 	// variables maps the name in the environment to its declaration.
 	variables map[string]template.Variable
+
+	// names maps each environment variable name to its declaration name.
+	names map[string]string
 
 	order []string
 
@@ -135,7 +141,9 @@ func Convert(content []byte, port int) (Conversion, error) {
 		port = DefaultPort
 	}
 
-	converter := &converter{source: source, port: port, variables: map[string]template.Variable{}}
+	converter := &converter{
+		source: source, port: port, variables: map[string]template.Variable{}, names: map[string]string{},
+	}
 
 	converter.declare()
 	converter.furnish()
@@ -158,6 +166,7 @@ func Convert(content []byte, port int) (Conversion, error) {
 		Name:        name,
 		Description: clip(asText(source.find("description")), textLimit),
 		Definition:  definition,
+		Variables:   converter.names,
 		Findings:    converter.findings,
 	}, err
 }

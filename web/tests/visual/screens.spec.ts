@@ -14,6 +14,7 @@ import {
     winter,
 } from "./group-fixtures";
 import {encodeOutput, refuse, serve, Status, type Overrides} from "./serve";
+import {panelImport} from "./panel-fixtures";
 import {archivedTemplate, EGG, reinstalled} from "./template-fixtures";
 import {failedRun, run} from "./workflow-fixtures";
 
@@ -320,6 +321,28 @@ const SCREENS: readonly Screen[] = [
         },
     },
     {name: "templates", path: `${base}/templates`},
+    {name: "panels", path: `${base}/panels`},
+    {
+        name: "panels-new-connection",
+        path: `${base}/panels`,
+        act: async page => {
+            await page.getByRole("button", {name: "Add connection"}).click();
+            await expect(page.getByRole("dialog")).toContainText("Add a panel connection");
+        },
+    },
+    {
+        name: "panels-new-import",
+        path: `${base}/panels`,
+        act: async page => {
+            await page.getByRole("button", {name: "Plan an import"}).click();
+            await expect(page.getByRole("dialog")).toContainText("Plan an import");
+        },
+    },
+    {
+        name: "panel-import",
+        path: `${base}/panels/${panelImport.id}`,
+        act: page => expect(page.getByText("Stored as an encrypted secret")).toBeVisible(),
+    },
     {name: "templates-empty", path: `${base}/templates`, overrides: {templates: EMPTY}},
     {
         name: "templates-archived",
