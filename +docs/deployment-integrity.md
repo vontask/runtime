@@ -78,6 +78,10 @@ drifted. The same applies before deleting an owned file that was edited. Drift f
 `change-governance.md`. Promotion never writes through a symbolic link and refuses a destination whose parent resolves
 outside `files`.
 
+People can change live files through sessions, including owned ones under the conditions in `instance-sessions.md`. Such
+a change never alters the manifest, so the file counts as drifted. It takes the instance while files are put in place
+and therefore cannot overlap with a promotion.
+
 ## Recovery and rollback
 
 On start, before claiming work, the agent looks for a journal. If the incoming tree is `READY` and verifies, promotion

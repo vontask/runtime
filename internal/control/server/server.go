@@ -33,6 +33,7 @@ import (
 	"github.com/vontask/runtime/internal/control/metrics"
 	"github.com/vontask/runtime/internal/control/releases"
 	"github.com/vontask/runtime/internal/control/secrets"
+	"github.com/vontask/runtime/internal/control/sessions"
 	"github.com/vontask/runtime/internal/control/settings"
 	"github.com/vontask/runtime/internal/control/webhooks"
 	"github.com/vontask/runtime/internal/control/workspace"
@@ -61,6 +62,8 @@ type Server struct {
 	once sync.Once
 
 	registry *prometheus.Registry
+
+	exchange *sessions.Exchange
 }
 
 // New wires every domain. It starts nothing.
@@ -127,6 +130,8 @@ func New(
 
 	content := assets.NewHandler(pool, store, settings.Assets.Limit, gate, logger)
 
+	exchange := sessions.NewExchange(pool, settings.Replica, settings.Masters, settings.Roots, logger)
+
 	agents := fleet.NewHandler(pool, fleet.Options{
 		Loader: func(
 			ctx context.Context,
@@ -138,12 +143,13 @@ func New(
 
 			return stored.Manifest, stored.Digest, err
 		},
-		Reader:  configuration.ReadBlob,
-		Assets:  content,
-		Vault:   vault,
-		Refuse:  journal.Refuse,
-		Closing: closing,
-		Gate:    gate,
+		Reader:   configuration.ReadBlob,
+		Assets:   content,
+		Vault:    vault,
+		Refuse:   journal.Refuse,
+		Closing:  closing,
+		Gate:     gate,
+		Sessions: exchange,
 	})
 
 	members := membership.NewHandler(pool, gate)
@@ -167,6 +173,9 @@ func New(
 		deliveryHandler: destinations,
 		assetsHandler:   content,
 		webhooksHandler: listeners,
+		sessionsHandler: sessions.NewHandler(pool, exchange, sessions.Options{
+			Gate: gate, Hub: hub, Verify: verify, Closing: closing, Logger: logger,
+		}),
 	}
 
 	rules, err := newContract(ctx, pool, identities, journal)
@@ -191,6 +200,7 @@ func New(
 	router.HandleFunc("GET /healthz/audit", records.Healthy)
 	router.HandleFunc("/api/", missing)
 	router.Handle("/agent/", agents.Gateway())
+	router.HandleFunc("GET "+sessions.PathReplica, exchange.ServeReplica)
 
 	if settings.Dashboard != "" {
 		files, err := dashboard(settings.Dashboard)
@@ -225,8 +235,10 @@ func New(
 		handler:  locate(settings.Proxies, observe(logger, requests, router)),
 		logger:   logger,
 		registry: registry,
+		exchange: exchange,
 		loops: []func(context.Context){
 			hub.Run, journal.Run, ring.Run, sealer.Run, pump.Run, courier.Run, agents.RunLoops, content.Run, prune,
+			exchange.Run,
 		},
 		closing: closing,
 	}, nil
@@ -278,6 +290,7 @@ func (server *Server) Start(ctx context.Context) func() {
 func (server *Server) Close() {
 	server.once.Do(func() {
 		close(server.closing)
+		server.exchange.Close()
 	})
 }
 

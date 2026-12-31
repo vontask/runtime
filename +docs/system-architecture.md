@@ -49,7 +49,7 @@ while servers run.
 api/                 OpenAPI document, the source of the public contract
 cmd/                 runtime, runtime-agent, and runtime-server entry points
 internal/release     manifest format shared by server and agent
-internal/protocol    agent wire format
+internal/protocol    agent wire format, and the channel that carries sessions
 internal/ledger      audit chain, signatures, and export format, no I/O beyond streams
 internal/asset       storage of large files on a filesystem or in S3-compatible storage
 internal/patch       semantic patches, no I/O
@@ -67,9 +67,10 @@ web/                 dashboard
 
 ## Operation coordination
 
-An operation is the only way to change an instance. Deployments, lifecycle commands, scaling, and Loop all create
-operations, and an instance has at most one leased operation at any time. This is the rule that stops independent
-workflows from interleaving writes to one filesystem.
+Deployments, lifecycle commands, scaling, and Loop all change an instance through operations, and an instance has at
+most one leased operation at any time. This is the rule that stops independent workflows from interleaving writes to one
+filesystem. A person's console command or file change goes through a session instead, as `instance-sessions.md` defines.
+A file change holds the same lock on the agent while it is put in place.
 
 `queued` → `leased` → `succeeded`, `failed`, or `cancelled`. An expired lease returns the operation to `queued` with a
 higher attempt number until its attempts run out. Every agent write names the attempt it holds. A stale attempt is

@@ -374,15 +374,19 @@ machines under injected failures never runs twice or loses data.
 Depends on phase B and milestones 7, 8, 12, and 13. The live console and file management need only the agent session
 channel and milestones 7 and 8.
 
-- [ ] Live console, commands, and searchable history with retention
+- [x] Live console, commands, and searchable history with retention
 - [ ] Live and historical resource use for each instance
-- [ ] File browsing and editing that shows which paths Runtime manages
-- [ ] Uploads, downloads, transfers, compression, and extraction
+- [x] File browsing and editing that shows which paths Runtime manages
+- [x] Uploads, downloads, compression, and extraction
+- [ ] Copying files, changing their mode, and searching for them
+- [ ] Transfers of files between instances
 - [ ] SFTP or an equivalent, using Runtime identities and permissions
 - [ ] Personal SSH keys for file access
 - [ ] Fetching a remote file into an instance, with internal addresses refused
 - [ ] Data paths a template or administrator protects from delegated users
-- [ ] Live file changes subject to ownership, permissions, Loop, and governance
+- [x] Live file changes subject to ownership, permissions, and governance
+- [ ] Live file changes subject to Loop
+- [ ] Console and file screens in the dashboard
 - [ ] Scheduled operations with time zones, missed-run rules, and recorded results
 - [ ] Backups with schedules, retention, verification, and restoration
 - [ ] Backups protected from retention and removal

@@ -136,8 +136,8 @@ func (observation Observation) running() bool {
 	return observation.State == protocol.StateRunning
 }
 
-// isolation changes whenever a provider restricts instances in a new way, which existing ones must then adopt.
-const isolation = 1
+// isolation changes whenever a provider creates instances in a new way, which existing ones must then adopt.
+const isolation = 2
 
 // Digest covers only what requires the instance to be recreated. Readiness, hooks, and names may change in place.
 func (spec Spec) Digest() (string, error) {

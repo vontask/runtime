@@ -46,8 +46,8 @@ None of these blocks present work. Each must be settled in its owning guide befo
 
 | Present contract | What it obstructs | Change required |
 | --- | --- | --- |
-| Agents only make requests, and claims return one operation | Console, live metrics, and file browsing | The session channel that `agent-protocol.md` defines |
-| An operation is the only way to change an instance | Console commands, file edits, and SFTP | Sessions with their own authorisation, attribution, and limits. Writes to managed paths wait for, or are refused during, an operation |
+| Agents only make requests, and claims return one operation | Live metrics | None for the console and files, which use the session channel in `agent-protocol.md`. Metrics need a kind of session of their own |
+| An operation is the only way to change an instance | SFTP | None for commands and file changes, which `instance-sessions.md` defines. SFTP needs sign-in with Runtime identities and must use the same rules for changes |
 | The reconciler never moves an instance | Migration, draining, and evacuation | A recorded move that copies data and issues a new placement generation once the old agent has stopped the instance |
 | Published ports are open on every address of the machine | Private backends behind a proxy | Ports limited to chosen addresses, and networks that chosen instances share |
 | The workload lists only memory and CPU, and they are placement reservations | Enforced limits, disk quotas, and overcommitment | Separate reservations from limits, and add disk and input and output |
@@ -55,13 +55,13 @@ None of these blocks present work. Each must be settled in its owning guide befo
 | Resources are part of a release | Resizing one instance without a deployment | Decide which settings belong to the target, and keep releases reproducible |
 | A workload has one image and command | Installation, upgrades, and one-off jobs | Installation steps as recorded, repeatable operations with their own image and limits |
 | Grants stop at an application and environment | Access to one instance | None. `domain-model.md` makes a delegated instance a separate application |
-| `operator` covers every lifecycle action | Delegating only the console, or only files | Each route checks the console, file, backup, or schedule permission that `domain-model.md` reserves. Custom roles grant them separately |
+| `operator` covers every lifecycle action | Delegating only the console, or only files | None for the console and files. Backup and schedule routes check the permissions that `domain-model.md` reserves |
 | An agent belongs to one workspace | Several tenants sharing a machine | Close the gaps that `agent-protocol.md` lists under container isolation. Tenants on one machine share a workspace until then |
-| Rendered files may contain secrets | File browsing, SFTP, and backups | Reading a rendered file needs permission to reveal the secrets in it. Backups leave out or encrypt rendered files |
-| PostgreSQL holds all history | Console output and metrics from many instances | Keep recent output on the agent and long history in configurable storage. The database holds only references |
+| Rendered files may contain secrets | SFTP and backups | Reading a rendered file needs `secret.reveal`, as `instance-sessions.md` defines. Backups leave out or encrypt rendered files |
+| PostgreSQL holds all history | Metrics, and console output older than the agent keeps | Recent output stays on the agent. Long history needs configurable storage, with only references in the database |
 
-A console can print or accept secrets. Audit records name the session, the person, and that a command was sent, and
-never contain the output. Whether they include the command is a policy choice with a safe default.
+A console can print or accept secrets. Audit records name the session, the person, and that a command was sent. They
+never contain the command or the output.
 
 ## Decisions that already fit
 

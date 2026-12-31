@@ -70,6 +70,9 @@ type Options struct {
 	// Gate judges deployments before they start. Without one, nothing needs approval.
 	Gate Gate
 
+	// Sessions keeps agents' session channels. Without it, agents have none.
+	Sessions Sessions
+
 	// Refuse records an attempt that was denied, outside the transaction that failed.
 	Refuse func(ctx context.Context, record audit.Record)
 
@@ -93,6 +96,8 @@ type Handler struct {
 
 	gate Gate
 
+	sessions Sessions
+
 	refuse func(ctx context.Context, record audit.Record)
 
 	grace grace
@@ -110,16 +115,17 @@ func NewHandler(pool *pgxpool.Pool, options Options) *Handler {
 	}
 
 	return &Handler{
-		pool:    pool,
-		loader:  options.Loader,
-		reader:  options.Reader,
-		assets:  options.Assets,
-		vault:   options.Vault,
-		clock:   clock,
-		gate:    options.Gate,
-		refuse:  options.Refuse,
-		closing: options.Closing,
-		signals: newSwitchboard(pool),
+		pool:     pool,
+		loader:   options.Loader,
+		reader:   options.Reader,
+		assets:   options.Assets,
+		vault:    options.Vault,
+		clock:    clock,
+		gate:     options.Gate,
+		sessions: options.Sessions,
+		refuse:   options.Refuse,
+		closing:  options.Closing,
+		signals:  newSwitchboard(pool),
 	}
 }
 

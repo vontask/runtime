@@ -26,6 +26,7 @@ func TestLoadReportsEveryProblemWithoutQuotingTheKey(t *testing.T) {
 	values := map[string]string{
 		"RUNTIME_PUBLIC_URL":      "runtime.example",
 		"RUNTIME_LOG_LEVEL":       "loud",
+		"RUNTIME_REPLICA_URL":     "ws://10.0.0.2",
 		"RUNTIME_MASTER_KEY_FILE": write(t, "too-short-key"),
 	}
 
@@ -37,6 +38,7 @@ func TestLoadReportsEveryProblemWithoutQuotingTheKey(t *testing.T) {
 
 	for _, name := range []string{
 		"RUNTIME_DATABASE_URL", "RUNTIME_PUBLIC_URL", "RUNTIME_LOG_LEVEL", "RUNTIME_MASTER_KEY_FILE",
+		"RUNTIME_REPLICA_URL",
 	} {
 		if !strings.Contains(err.Error(), name) {
 			t.Errorf("the error does not mention %s: %v", name, err)

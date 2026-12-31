@@ -164,6 +164,24 @@ func (e CapacityReasonCode) Valid() bool {
 	}
 }
 
+// Defines values for ConsoleLineStream.
+const (
+	ConsoleStderr ConsoleLineStream = "stderr"
+	ConsoleStdout ConsoleLineStream = "stdout"
+)
+
+// Valid indicates whether the value is a known member of the ConsoleLineStream enum.
+func (e ConsoleLineStream) Valid() bool {
+	switch e {
+	case ConsoleStderr:
+		return true
+	case ConsoleStdout:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DecisionAction.
 const (
 	DecisionApproved   DecisionAction = "approved"
@@ -383,6 +401,30 @@ func (e EntryKind) Valid() bool {
 	case EntryKindVariable:
 		return true
 	case EntryKindWorkload:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FileKind.
+const (
+	EntryFile   FileKind = "file"
+	EntryFolder FileKind = "folder"
+	EntryLink   FileKind = "link"
+	EntryOther  FileKind = "other"
+)
+
+// Valid indicates whether the value is a known member of the FileKind enum.
+func (e FileKind) Valid() bool {
+	switch e {
+	case EntryFile:
+		return true
+	case EntryFolder:
+		return true
+	case EntryLink:
+		return true
+	case EntryOther:
 		return true
 	default:
 		return false
@@ -1679,6 +1721,46 @@ type Conflict struct {
 	Revision int64              `json:"revision"`
 }
 
+// ConsoleCommand defines model for ConsoleCommand.
+type ConsoleCommand struct {
+	// Command One line without its line break, of at most 4,096 bytes.
+	Command string `json:"command"`
+}
+
+// ConsoleLine defines model for ConsoleLine.
+type ConsoleLine struct {
+	At time.Time `json:"at"`
+
+	// Dropped Lines that were not kept because the application wrote too quickly. `text` is then empty.
+	Dropped int64 `json:"dropped"`
+
+	// Position Increases by an arbitrary amount from line to line.
+	Position int64             `json:"position"`
+	Stream   ConsoleLineStream `json:"stream"`
+
+	// Text Raw output, which may hold secrets, terminal control sequences, and markup. Never insert it into a page as HTML.
+	Text string `json:"text"`
+}
+
+// ConsoleLineStream defines model for ConsoleLine.Stream.
+type ConsoleLineStream string
+
+// ConsoleOutput defines model for ConsoleOutput.
+type ConsoleOutput struct {
+	// Earlier More output precedes these lines. Read it with `before` set to the first line's position.
+	Earlier bool          `json:"earlier"`
+	Lines   []ConsoleLine `json:"lines"`
+
+	// Lost Output before these lines had already been deleted.
+	Lost bool `json:"lost"`
+
+	// Next The position after the last line.
+	Next int64 `json:"next"`
+}
+
+// ContentDigest A SHA-256 digest in lowercase hexadecimal.
+type ContentDigest = string
+
 // ContentRetention A release or revision is kept when either of its limits covers it. When both are absent, all are kept. Only releases that use assets expire. An expired release keeps its history but cannot be deployed.
 type ContentRetention struct {
 	// GraceDays How long unreferenced asset content is kept.
@@ -2125,6 +2207,33 @@ type Event struct {
 	Type string `json:"type"`
 }
 
+// FileChange The result of a change to live files. Every change needs `file.write` and is audited with its paths before the agent receives it. A change to a file that the active release owns fails with `path_managed` unless the request sets `managed`. That also needs `config.write`, fails with `approval_required` where a policy demands an approval, and is reported as drift until a deployment replaces it. A change waits up to 5 seconds for a running deployment and then fails with `instance_busy`.
+type FileChange struct {
+	// Changed Files that were written or deleted.
+	Changed int `json:"changed"`
+
+	// Digest A SHA-256 digest in lowercase hexadecimal.
+	Digest *ContentDigest `json:"digest,omitempty"`
+	Entry  *FileEntry     `json:"entry,omitempty"`
+
+	// SessionID Names the change in the audit log.
+	SessionID openapi_types.UUID `json:"sessionId"`
+
+	// Skipped Links, special files, and files with secrets that an archive leaves out.
+	Skipped int `json:"skipped"`
+}
+
+// FileCompress defines model for FileCompress.
+type FileCompress struct {
+	Paths []LivePath `json:"paths"`
+
+	// Replace Replace a file at the target.
+	Replace *bool `json:"replace,omitempty"`
+
+	// Target A path below the instance's live directory, with forward slashes.
+	Target LivePath `json:"target"`
+}
+
 // FileContent defines model for FileContent.
 type FileContent struct {
 	// Asset Whether the bytes are in asset storage instead of the content endpoints.
@@ -2139,12 +2248,112 @@ type FileContent struct {
 	Template bool `json:"template"`
 }
 
+// FileDelete defines model for FileDelete.
+type FileDelete struct {
+	// Managed Allow a change to files that the active release owns. See `FileChange`.
+	Managed *ManagedFlag `json:"managed,omitempty"`
+	Paths   []LivePath   `json:"paths"`
+}
+
+// FileEntry defines model for FileEntry.
+type FileEntry struct {
+	// Drifted The content differed from the active release when it was last compared.
+	Drifted    bool     `json:"drifted"`
+	Executable bool     `json:"executable"`
+	Kind       FileKind `json:"kind"`
+
+	// Managed The active release owns the file, or something inside the folder.
+	Managed    bool      `json:"managed"`
+	ModifiedAt time.Time `json:"modifiedAt"`
+	Name       string    `json:"name"`
+
+	// Rendered Runtime wrote variables into the file, or into one inside the folder, so it may hold secrets.
+	Rendered bool `json:"rendered"`
+
+	// Size Bytes. Zero for a folder.
+	Size int64 `json:"size"`
+}
+
+// FileExtract defines model for FileExtract.
+type FileExtract struct {
+	// Managed Allow a change to files that the active release owns. See `FileChange`.
+	Managed *ManagedFlag `json:"managed,omitempty"`
+
+	// Path A path below the instance's live directory, with forward slashes.
+	Path LivePath `json:"path"`
+
+	// Replace Replace files that already exist.
+	Replace *bool `json:"replace,omitempty"`
+
+	// Target The folder to unpack into. The live directory itself when absent.
+	Target *string `json:"target,omitempty"`
+}
+
 // FileInput Exactly one of `text` and `base64` is required. Content is limited to 1 MiB.
 type FileInput struct {
 	Base64     *string `json:"base64,omitempty"`
 	Executable *bool   `json:"executable,omitempty"`
 	Template   *bool   `json:"template,omitempty"`
 	Text       *string `json:"text,omitempty"`
+}
+
+// FileKind defines model for FileKind.
+type FileKind string
+
+// FileListing defines model for FileListing.
+type FileListing struct {
+	Entries   []FileEntry `json:"entries"`
+	Path      string      `json:"path"`
+	Truncated bool        `json:"truncated"`
+}
+
+// FileMove defines model for FileMove.
+type FileMove struct {
+	// Managed Allow a change to files that the active release owns. See `FileChange`.
+	Managed *ManagedFlag `json:"managed,omitempty"`
+
+	// Path A path below the instance's live directory, with forward slashes.
+	Path LivePath `json:"path"`
+
+	// Replace Replace a file at the target.
+	Replace *bool `json:"replace,omitempty"`
+
+	// Target A path below the instance's live directory, with forward slashes.
+	Target LivePath `json:"target"`
+}
+
+// FileText defines model for FileText.
+type FileText struct {
+	Content string `json:"content"`
+
+	// Digest A SHA-256 digest in lowercase hexadecimal.
+	Digest ContentDigest `json:"digest"`
+	Entry  FileEntry     `json:"entry"`
+	Path   string        `json:"path"`
+}
+
+// FileWrite defines model for FileWrite.
+type FileWrite struct {
+	// Content At most 1 MiB in UTF-8.
+	Content string `json:"content"`
+
+	// Expected Replace the file only if its content still has this digest. Otherwise the change fails with `file_changed`.
+	Expected *string `json:"expected,omitempty"`
+
+	// Managed Allow a change to files that the active release owns. See `FileChange`.
+	Managed *ManagedFlag `json:"managed,omitempty"`
+
+	// Path A path below the instance's live directory, with forward slashes.
+	Path LivePath `json:"path"`
+
+	// Replace Replace an existing file whatever it holds.
+	Replace *bool `json:"replace,omitempty"`
+}
+
+// FolderCreate defines model for FolderCreate.
+type FolderCreate struct {
+	// Path A path below the instance's live directory, with forward slashes.
+	Path LivePath `json:"path"`
 }
 
 // Grant defines model for Grant.
@@ -2470,6 +2679,12 @@ type LinkedIdentity struct {
 	ProviderID   openapi_types.UUID `json:"providerId"`
 	ProviderName string             `json:"providerName"`
 }
+
+// LivePath A path below the instance's live directory, with forward slashes.
+type LivePath = string
+
+// ManagedFlag Allow a change to files that the active release owns. See `FileChange`.
+type ManagedFlag = bool
 
 // Manifest defines model for Manifest.
 type Manifest struct {
@@ -3289,6 +3504,13 @@ type SessionCreate struct {
 	Password string       `json:"password"`
 }
 
+// SessionEnd defines model for SessionEnd.
+type SessionEnd struct {
+	// Code The reason, in the vocabulary of `ErrorCode`.
+	Code    string `json:"code"`
+	Message string `json:"message"`
+}
+
 // SessionEnded defines model for SessionEnded.
 type SessionEnded struct {
 	// SignOutURL Open this address to sign out at the identity provider as well.
@@ -3820,6 +4042,9 @@ type FilePath = string
 // IdempotencyKey defines model for IdempotencyKey.
 type IdempotencyKey = string
 
+// InstancePath defines model for InstancePath.
+type InstancePath = openapi_types.UUID
+
 // Limit defines model for Limit.
 type Limit = int
 
@@ -4203,6 +4428,55 @@ type CommandInstanceParams struct {
 	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
+// ReadConsoleParams defines parameters for ReadConsole.
+type ReadConsoleParams struct {
+	// Search Return lines that contain this text, regardless of letter case.
+	Search *string `form:"search,omitempty" json:"search,omitempty"`
+
+	// Before Return lines before this position.
+	Before *int64 `form:"before,omitempty" json:"before,omitempty"`
+	Limit  *int   `form:"limit,omitempty" json:"limit,omitempty"`
+}
+
+// StreamConsoleParams defines parameters for StreamConsole.
+type StreamConsoleParams struct {
+	// Tail The number of recent lines to begin with.
+	Tail *int `form:"tail,omitempty" json:"tail,omitempty"`
+
+	// LastEventID The position to continue from. It replaces `tail`.
+	LastEventID *string `json:"Last-Event-ID,omitempty"`
+}
+
+// ListFilesParams defines parameters for ListFiles.
+type ListFilesParams struct {
+	// Path The live directory itself when absent.
+	Path *string `form:"path,omitempty" json:"path,omitempty"`
+}
+
+// DownloadFileParams defines parameters for DownloadFile.
+type DownloadFileParams struct {
+	Path FilePath `form:"path" json:"path"`
+}
+
+// UploadFileParams defines parameters for UploadFile.
+type UploadFileParams struct {
+	Path FilePath `form:"path" json:"path"`
+
+	// Digest The SHA-256 digest that the content must have.
+	Digest *ContentDigest `form:"digest,omitempty" json:"digest,omitempty"`
+
+	// Replace Allow an existing file to be replaced.
+	Replace *bool `form:"replace,omitempty" json:"replace,omitempty"`
+
+	// Managed Allow a change to a file that the active release owns.
+	Managed *bool `form:"managed,omitempty" json:"managed,omitempty"`
+}
+
+// ReadFileParams defines parameters for ReadFile.
+type ReadFileParams struct {
+	Path FilePath `form:"path" json:"path"`
+}
+
 // ListMembersParams defines parameters for ListMembers.
 type ListMembersParams struct {
 	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
@@ -4519,6 +4793,27 @@ type CommandInstancesJSONRequestBody = InstanceBatch
 
 // CommandInstanceJSONRequestBody defines body for CommandInstance for application/json ContentType.
 type CommandInstanceJSONRequestBody = InstanceCommand
+
+// SendConsoleCommandJSONRequestBody defines body for SendConsoleCommand for application/json ContentType.
+type SendConsoleCommandJSONRequestBody = ConsoleCommand
+
+// CompressFilesJSONRequestBody defines body for CompressFiles for application/json ContentType.
+type CompressFilesJSONRequestBody = FileCompress
+
+// DeleteFilesJSONRequestBody defines body for DeleteFiles for application/json ContentType.
+type DeleteFilesJSONRequestBody = FileDelete
+
+// ExtractFileJSONRequestBody defines body for ExtractFile for application/json ContentType.
+type ExtractFileJSONRequestBody = FileExtract
+
+// CreateFolderJSONRequestBody defines body for CreateFolder for application/json ContentType.
+type CreateFolderJSONRequestBody = FolderCreate
+
+// MoveFileJSONRequestBody defines body for MoveFile for application/json ContentType.
+type MoveFileJSONRequestBody = FileMove
+
+// WriteFileJSONRequestBody defines body for WriteFile for application/json ContentType.
+type WriteFileJSONRequestBody = FileWrite
 
 // CreateMemberJSONRequestBody defines body for CreateMember for application/json ContentType.
 type CreateMemberJSONRequestBody = MemberCreate
@@ -5780,6 +6075,164 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/commands (the `CommandInstance` operationId).
 	CommandInstance(ctx context.Context, workspaceID WorkspaceID, instanceID openapi_types.UUID, params *CommandInstanceParams, body CommandInstanceJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SendConsoleCommandWithBody Send one line to the application's console.
+	//
+	// Needs `console.write`. The audit log records that a command was sent and by whom, never its text. A response that never arrived does not show whether the application received the command.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/console/commands (the `SendConsoleCommand` operationId).
+	SendConsoleCommandWithBody(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SendConsoleCommand Send one line to the application's console.
+	//
+	// Needs `console.write`. The audit log records that a command was sent and by whom, never its text. A response that never arrived does not show whether the application received the command.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/console/commands (the `SendConsoleCommand` operationId).
+	SendConsoleCommand(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, body SendConsoleCommandJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReadConsole Read or search recent console output.
+	//
+	// Needs `console.read`. Returns the newest matching lines, oldest first. The agent keeps at most 7 days and 8 MiB for each instance. Output may contain secrets.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/instances/{instanceId}/console/history (the `ReadConsole` operationId).
+	ReadConsole(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *ReadConsoleParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// StreamConsole Stream console output as server-sent events.
+	//
+	// Needs `console.read`. An `output` event has a `ConsoleOutput` as `data` and the position to continue from as `id`. Send that ID as `Last-Event-ID` to continue without gaps or repeats. An `end` event has a `SessionEnd` as `data` and is the last one. The stream ends within seconds of the loss of the permission, the sign-in, the token, or the instance's placement. Output may contain secrets.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/instances/{instanceId}/console/stream (the `StreamConsole` operationId).
+	StreamConsole(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *StreamConsoleParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListFiles List a folder in the instance's live directory.
+	//
+	// Needs `file.read`. `managed` marks what the active release owns. A folder with more than 5,000 entries is cut short.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/instances/{instanceId}/files (the `ListFiles` operationId).
+	ListFiles(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *ListFilesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CompressFilesWithBody Pack files and folders into a new archive.
+	//
+	// `target` ends in `.zip`, `.tar.gz`, or `.tgz`. Links and special files are left out, and so are files that Runtime rendered unless you have `secret.reveal`.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/compress (the `CompressFiles` operationId).
+	CompressFilesWithBody(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CompressFiles Pack files and folders into a new archive.
+	//
+	// `target` ends in `.zip`, `.tar.gz`, or `.tgz`. Links and special files are left out, and so are files that Runtime rendered unless you have `secret.reveal`.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/compress (the `CompressFiles` operationId).
+	CompressFiles(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, body CompressFilesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DownloadFile Download a file.
+	//
+	// Needs `file.read`, and `secret.reveal` for a file that Runtime rendered. A download that fails after it began closes the connection before `Content-Length` bytes have arrived.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/instances/{instanceId}/files/content (the `DownloadFile` operationId).
+	DownloadFile(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *DownloadFileParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UploadFileWithBody Upload a file of at most 16 GiB.
+	//
+	// Needs `file.write`. The file appears only after all of it has arrived. See `FileChange` for the rules that every change follows.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /workspaces/{workspaceId}/instances/{instanceId}/files/content (the `UploadFile` operationId).
+	UploadFileWithBody(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *UploadFileParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteFilesWithBody Delete files and folders with everything in them.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/delete (the `DeleteFiles` operationId).
+	DeleteFilesWithBody(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteFiles Delete files and folders with everything in them.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/delete (the `DeleteFiles` operationId).
+	DeleteFiles(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, body DeleteFilesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ExtractFileWithBody Unpack an archive into a folder.
+	//
+	// Reads `.zip`, `.tar.gz`, and `.tgz`. An archive that holds links, special files, or paths outside the folder is refused as a whole, and nothing is unpacked.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/extract (the `ExtractFile` operationId).
+	ExtractFileWithBody(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ExtractFile Unpack an archive into a folder.
+	//
+	// Reads `.zip`, `.tar.gz`, and `.tgz`. An archive that holds links, special files, or paths outside the folder is refused as a whole, and nothing is unpacked.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/extract (the `ExtractFile` operationId).
+	ExtractFile(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, body ExtractFileJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateFolderWithBody Create a folder in an existing one.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/folders (the `CreateFolder` operationId).
+	CreateFolderWithBody(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateFolder Create a folder in an existing one.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/folders (the `CreateFolder` operationId).
+	CreateFolder(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, body CreateFolderJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// MoveFileWithBody Move or rename a file or folder.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/move (the `MoveFile` operationId).
+	MoveFileWithBody(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// MoveFile Move or rename a file or folder.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/move (the `MoveFile` operationId).
+	MoveFile(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, body MoveFileJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReadFile Read a text file of at most 1 MiB.
+	//
+	// Needs `file.read`, and `secret.reveal` for a file that Runtime rendered. Fails with `file_not_text` unless the content is UTF-8. Keep `digest` to detect other people's edits when you write the file.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/instances/{instanceId}/files/text (the `ReadFile` operationId).
+	ReadFile(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *ReadFileParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// WriteFileWithBody Create or replace a text file of at most 1 MiB.
+	//
+	// Needs `file.write`. See `FileChange` for the rules that every change follows.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /workspaces/{workspaceId}/instances/{instanceId}/files/text (the `WriteFile` operationId).
+	WriteFileWithBody(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// WriteFile Create or replace a text file of at most 1 MiB.
+	//
+	// Needs `file.write`. See `FileChange` for the rules that every change follows.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /workspaces/{workspaceId}/instances/{instanceId}/files/text (the `WriteFile` operationId).
+	WriteFile(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, body WriteFileJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetInstanceUsage Report what an instance uses now and used in the last day.
 	//
@@ -9061,6 +9514,364 @@ func (c *Client) CommandInstanceWithBody(ctx context.Context, workspaceID Worksp
 // Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/commands (the `CommandInstance` operationId).
 func (c *Client) CommandInstance(ctx context.Context, workspaceID WorkspaceID, instanceID openapi_types.UUID, params *CommandInstanceParams, body CommandInstanceJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewCommandInstanceRequest(c.Server, workspaceID, instanceID, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SendConsoleCommandWithBody Send one line to the application's console.
+//
+// Needs `console.write`. The audit log records that a command was sent and by whom, never its text. A response that never arrived does not show whether the application received the command.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/console/commands (the `SendConsoleCommand` operationId).
+func (c *Client) SendConsoleCommandWithBody(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSendConsoleCommandRequestWithBody(c.Server, workspaceID, instanceID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SendConsoleCommand Send one line to the application's console.
+//
+// Needs `console.write`. The audit log records that a command was sent and by whom, never its text. A response that never arrived does not show whether the application received the command.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/console/commands (the `SendConsoleCommand` operationId).
+func (c *Client) SendConsoleCommand(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, body SendConsoleCommandJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSendConsoleCommandRequest(c.Server, workspaceID, instanceID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReadConsole Read or search recent console output.
+//
+// Needs `console.read`. Returns the newest matching lines, oldest first. The agent keeps at most 7 days and 8 MiB for each instance. Output may contain secrets.
+//
+// Corresponds with GET /workspaces/{workspaceId}/instances/{instanceId}/console/history (the `ReadConsole` operationId).
+func (c *Client) ReadConsole(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *ReadConsoleParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReadConsoleRequest(c.Server, workspaceID, instanceID, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// StreamConsole Stream console output as server-sent events.
+//
+// Needs `console.read`. An `output` event has a `ConsoleOutput` as `data` and the position to continue from as `id`. Send that ID as `Last-Event-ID` to continue without gaps or repeats. An `end` event has a `SessionEnd` as `data` and is the last one. The stream ends within seconds of the loss of the permission, the sign-in, the token, or the instance's placement. Output may contain secrets.
+//
+// Corresponds with GET /workspaces/{workspaceId}/instances/{instanceId}/console/stream (the `StreamConsole` operationId).
+func (c *Client) StreamConsole(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *StreamConsoleParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewStreamConsoleRequest(c.Server, workspaceID, instanceID, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListFiles List a folder in the instance's live directory.
+//
+// Needs `file.read`. `managed` marks what the active release owns. A folder with more than 5,000 entries is cut short.
+//
+// Corresponds with GET /workspaces/{workspaceId}/instances/{instanceId}/files (the `ListFiles` operationId).
+func (c *Client) ListFiles(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *ListFilesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListFilesRequest(c.Server, workspaceID, instanceID, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CompressFilesWithBody Pack files and folders into a new archive.
+//
+// `target` ends in `.zip`, `.tar.gz`, or `.tgz`. Links and special files are left out, and so are files that Runtime rendered unless you have `secret.reveal`.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/compress (the `CompressFiles` operationId).
+func (c *Client) CompressFilesWithBody(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCompressFilesRequestWithBody(c.Server, workspaceID, instanceID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CompressFiles Pack files and folders into a new archive.
+//
+// `target` ends in `.zip`, `.tar.gz`, or `.tgz`. Links and special files are left out, and so are files that Runtime rendered unless you have `secret.reveal`.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/compress (the `CompressFiles` operationId).
+func (c *Client) CompressFiles(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, body CompressFilesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCompressFilesRequest(c.Server, workspaceID, instanceID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DownloadFile Download a file.
+//
+// Needs `file.read`, and `secret.reveal` for a file that Runtime rendered. A download that fails after it began closes the connection before `Content-Length` bytes have arrived.
+//
+// Corresponds with GET /workspaces/{workspaceId}/instances/{instanceId}/files/content (the `DownloadFile` operationId).
+func (c *Client) DownloadFile(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *DownloadFileParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDownloadFileRequest(c.Server, workspaceID, instanceID, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UploadFileWithBody Upload a file of at most 16 GiB.
+//
+// Needs `file.write`. The file appears only after all of it has arrived. See `FileChange` for the rules that every change follows.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /workspaces/{workspaceId}/instances/{instanceId}/files/content (the `UploadFile` operationId).
+func (c *Client) UploadFileWithBody(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *UploadFileParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUploadFileRequestWithBody(c.Server, workspaceID, instanceID, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteFilesWithBody Delete files and folders with everything in them.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/delete (the `DeleteFiles` operationId).
+func (c *Client) DeleteFilesWithBody(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteFilesRequestWithBody(c.Server, workspaceID, instanceID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteFiles Delete files and folders with everything in them.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/delete (the `DeleteFiles` operationId).
+func (c *Client) DeleteFiles(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, body DeleteFilesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteFilesRequest(c.Server, workspaceID, instanceID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ExtractFileWithBody Unpack an archive into a folder.
+//
+// Reads `.zip`, `.tar.gz`, and `.tgz`. An archive that holds links, special files, or paths outside the folder is refused as a whole, and nothing is unpacked.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/extract (the `ExtractFile` operationId).
+func (c *Client) ExtractFileWithBody(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewExtractFileRequestWithBody(c.Server, workspaceID, instanceID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ExtractFile Unpack an archive into a folder.
+//
+// Reads `.zip`, `.tar.gz`, and `.tgz`. An archive that holds links, special files, or paths outside the folder is refused as a whole, and nothing is unpacked.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/extract (the `ExtractFile` operationId).
+func (c *Client) ExtractFile(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, body ExtractFileJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewExtractFileRequest(c.Server, workspaceID, instanceID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateFolderWithBody Create a folder in an existing one.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/folders (the `CreateFolder` operationId).
+func (c *Client) CreateFolderWithBody(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateFolderRequestWithBody(c.Server, workspaceID, instanceID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateFolder Create a folder in an existing one.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/folders (the `CreateFolder` operationId).
+func (c *Client) CreateFolder(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, body CreateFolderJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateFolderRequest(c.Server, workspaceID, instanceID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// MoveFileWithBody Move or rename a file or folder.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/move (the `MoveFile` operationId).
+func (c *Client) MoveFileWithBody(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewMoveFileRequestWithBody(c.Server, workspaceID, instanceID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// MoveFile Move or rename a file or folder.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/move (the `MoveFile` operationId).
+func (c *Client) MoveFile(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, body MoveFileJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewMoveFileRequest(c.Server, workspaceID, instanceID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReadFile Read a text file of at most 1 MiB.
+//
+// Needs `file.read`, and `secret.reveal` for a file that Runtime rendered. Fails with `file_not_text` unless the content is UTF-8. Keep `digest` to detect other people's edits when you write the file.
+//
+// Corresponds with GET /workspaces/{workspaceId}/instances/{instanceId}/files/text (the `ReadFile` operationId).
+func (c *Client) ReadFile(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *ReadFileParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReadFileRequest(c.Server, workspaceID, instanceID, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// WriteFileWithBody Create or replace a text file of at most 1 MiB.
+//
+// Needs `file.write`. See `FileChange` for the rules that every change follows.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /workspaces/{workspaceId}/instances/{instanceId}/files/text (the `WriteFile` operationId).
+func (c *Client) WriteFileWithBody(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewWriteFileRequestWithBody(c.Server, workspaceID, instanceID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// WriteFile Create or replace a text file of at most 1 MiB.
+//
+// Needs `file.write`. See `FileChange` for the rules that every change follows.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /workspaces/{workspaceId}/instances/{instanceId}/files/text (the `WriteFile` operationId).
+func (c *Client) WriteFile(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, body WriteFileJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewWriteFileRequest(c.Server, workspaceID, instanceID, body)
 	if err != nil {
 		return nil, err
 	}
@@ -16830,6 +17641,857 @@ func NewCommandInstanceRequestWithBody(server string, workspaceID WorkspaceID, i
 	return req, nil
 }
 
+// NewSendConsoleCommandRequest calls the generic SendConsoleCommand builder with application/json body
+func NewSendConsoleCommandRequest(server string, workspaceID WorkspaceID, instanceID InstancePath, body SendConsoleCommandJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSendConsoleCommandRequestWithBody(server, workspaceID, instanceID, "application/json", bodyReader)
+}
+
+// NewSendConsoleCommandRequestWithBody constructs an http.Request for the SendConsoleCommand method, with any body, and a specified content type
+func NewSendConsoleCommandRequestWithBody(server string, workspaceID WorkspaceID, instanceID InstancePath, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "instanceId", instanceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/instances/" + pathParam1 + "/console/commands"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewReadConsoleRequest constructs an http.Request for the ReadConsole method
+func NewReadConsoleRequest(server string, workspaceID WorkspaceID, instanceID InstancePath, params *ReadConsoleParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "instanceId", instanceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/instances/" + pathParam1 + "/console/history"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Search != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "search", *params.Search, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Before != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "before", *params.Before, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int64"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewStreamConsoleRequest constructs an http.Request for the StreamConsole method
+func NewStreamConsoleRequest(server string, workspaceID WorkspaceID, instanceID InstancePath, params *StreamConsoleParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "instanceId", instanceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/instances/" + pathParam1 + "/console/stream"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Tail != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "tail", *params.Tail, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+
+		if params.LastEventID != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "Last-Event-ID", *params.LastEventID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("Last-Event-ID", headerParam0)
+		}
+
+	}
+
+	return req, nil
+}
+
+// NewListFilesRequest constructs an http.Request for the ListFiles method
+func NewListFilesRequest(server string, workspaceID WorkspaceID, instanceID InstancePath, params *ListFilesParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "instanceId", instanceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/instances/" + pathParam1 + "/files"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Path != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "path", *params.Path, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCompressFilesRequest calls the generic CompressFiles builder with application/json body
+func NewCompressFilesRequest(server string, workspaceID WorkspaceID, instanceID InstancePath, body CompressFilesJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCompressFilesRequestWithBody(server, workspaceID, instanceID, "application/json", bodyReader)
+}
+
+// NewCompressFilesRequestWithBody constructs an http.Request for the CompressFiles method, with any body, and a specified content type
+func NewCompressFilesRequestWithBody(server string, workspaceID WorkspaceID, instanceID InstancePath, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "instanceId", instanceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/instances/" + pathParam1 + "/files/compress"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDownloadFileRequest constructs an http.Request for the DownloadFile method
+func NewDownloadFileRequest(server string, workspaceID WorkspaceID, instanceID InstancePath, params *DownloadFileParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "instanceId", instanceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/instances/" + pathParam1 + "/files/content"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "path", params.Path, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewUploadFileRequestWithBody constructs an http.Request for the UploadFile method, with any body, and a specified content type
+func NewUploadFileRequestWithBody(server string, workspaceID WorkspaceID, instanceID InstancePath, params *UploadFileParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "instanceId", instanceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/instances/" + pathParam1 + "/files/content"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "path", params.Path, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if params.Digest != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "digest", *params.Digest, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Replace != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "replace", *params.Replace, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Managed != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "managed", *params.Managed, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDeleteFilesRequest calls the generic DeleteFiles builder with application/json body
+func NewDeleteFilesRequest(server string, workspaceID WorkspaceID, instanceID InstancePath, body DeleteFilesJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewDeleteFilesRequestWithBody(server, workspaceID, instanceID, "application/json", bodyReader)
+}
+
+// NewDeleteFilesRequestWithBody constructs an http.Request for the DeleteFiles method, with any body, and a specified content type
+func NewDeleteFilesRequestWithBody(server string, workspaceID WorkspaceID, instanceID InstancePath, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "instanceId", instanceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/instances/" + pathParam1 + "/files/delete"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewExtractFileRequest calls the generic ExtractFile builder with application/json body
+func NewExtractFileRequest(server string, workspaceID WorkspaceID, instanceID InstancePath, body ExtractFileJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewExtractFileRequestWithBody(server, workspaceID, instanceID, "application/json", bodyReader)
+}
+
+// NewExtractFileRequestWithBody constructs an http.Request for the ExtractFile method, with any body, and a specified content type
+func NewExtractFileRequestWithBody(server string, workspaceID WorkspaceID, instanceID InstancePath, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "instanceId", instanceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/instances/" + pathParam1 + "/files/extract"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewCreateFolderRequest calls the generic CreateFolder builder with application/json body
+func NewCreateFolderRequest(server string, workspaceID WorkspaceID, instanceID InstancePath, body CreateFolderJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateFolderRequestWithBody(server, workspaceID, instanceID, "application/json", bodyReader)
+}
+
+// NewCreateFolderRequestWithBody constructs an http.Request for the CreateFolder method, with any body, and a specified content type
+func NewCreateFolderRequestWithBody(server string, workspaceID WorkspaceID, instanceID InstancePath, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "instanceId", instanceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/instances/" + pathParam1 + "/files/folders"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewMoveFileRequest calls the generic MoveFile builder with application/json body
+func NewMoveFileRequest(server string, workspaceID WorkspaceID, instanceID InstancePath, body MoveFileJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewMoveFileRequestWithBody(server, workspaceID, instanceID, "application/json", bodyReader)
+}
+
+// NewMoveFileRequestWithBody constructs an http.Request for the MoveFile method, with any body, and a specified content type
+func NewMoveFileRequestWithBody(server string, workspaceID WorkspaceID, instanceID InstancePath, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "instanceId", instanceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/instances/" + pathParam1 + "/files/move"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewReadFileRequest constructs an http.Request for the ReadFile method
+func NewReadFileRequest(server string, workspaceID WorkspaceID, instanceID InstancePath, params *ReadFileParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "instanceId", instanceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/instances/" + pathParam1 + "/files/text"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "path", params.Path, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewWriteFileRequest calls the generic WriteFile builder with application/json body
+func NewWriteFileRequest(server string, workspaceID WorkspaceID, instanceID InstancePath, body WriteFileJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewWriteFileRequestWithBody(server, workspaceID, instanceID, "application/json", bodyReader)
+}
+
+// NewWriteFileRequestWithBody constructs an http.Request for the WriteFile method, with any body, and a specified content type
+func NewWriteFileRequestWithBody(server string, workspaceID WorkspaceID, instanceID InstancePath, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "instanceId", instanceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/instances/" + pathParam1 + "/files/text"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewGetInstanceUsageRequest constructs an http.Request for the GetInstanceUsage method
 func NewGetInstanceUsageRequest(server string, workspaceID WorkspaceID, instanceID openapi_types.UUID) (*http.Request, error) {
 	var err error
@@ -22157,6 +23819,174 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/commands (the `CommandInstance` operationId).
 	CommandInstanceWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID openapi_types.UUID, params *CommandInstanceParams, body CommandInstanceJSONRequestBody, reqEditors ...RequestEditorFn) (*CommandInstanceResponse, error)
+
+	// SendConsoleCommandWithBodyWithResponse Send one line to the application's console.
+	//
+	// Needs `console.write`. The audit log records that a command was sent and by whom, never its text. A response that never arrived does not show whether the application received the command.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/console/commands (the `SendConsoleCommand` operationId).
+	SendConsoleCommandWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SendConsoleCommandResponse, error)
+
+	// SendConsoleCommandWithResponse Send one line to the application's console.
+	//
+	// Needs `console.write`. The audit log records that a command was sent and by whom, never its text. A response that never arrived does not show whether the application received the command.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/console/commands (the `SendConsoleCommand` operationId).
+	SendConsoleCommandWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, body SendConsoleCommandJSONRequestBody, reqEditors ...RequestEditorFn) (*SendConsoleCommandResponse, error)
+
+	// ReadConsoleWithResponse Read or search recent console output.
+	//
+	// Needs `console.read`. Returns the newest matching lines, oldest first. The agent keeps at most 7 days and 8 MiB for each instance. Output may contain secrets.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/instances/{instanceId}/console/history (the `ReadConsole` operationId).
+	ReadConsoleWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *ReadConsoleParams, reqEditors ...RequestEditorFn) (*ReadConsoleResponse, error)
+
+	// StreamConsoleWithResponse Stream console output as server-sent events.
+	//
+	// Needs `console.read`. An `output` event has a `ConsoleOutput` as `data` and the position to continue from as `id`. Send that ID as `Last-Event-ID` to continue without gaps or repeats. An `end` event has a `SessionEnd` as `data` and is the last one. The stream ends within seconds of the loss of the permission, the sign-in, the token, or the instance's placement. Output may contain secrets.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/instances/{instanceId}/console/stream (the `StreamConsole` operationId).
+	StreamConsoleWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *StreamConsoleParams, reqEditors ...RequestEditorFn) (*StreamConsoleResponse, error)
+
+	// ListFilesWithResponse List a folder in the instance's live directory.
+	//
+	// Needs `file.read`. `managed` marks what the active release owns. A folder with more than 5,000 entries is cut short.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/instances/{instanceId}/files (the `ListFiles` operationId).
+	ListFilesWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *ListFilesParams, reqEditors ...RequestEditorFn) (*ListFilesResponse, error)
+
+	// CompressFilesWithBodyWithResponse Pack files and folders into a new archive.
+	//
+	// `target` ends in `.zip`, `.tar.gz`, or `.tgz`. Links and special files are left out, and so are files that Runtime rendered unless you have `secret.reveal`.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/compress (the `CompressFiles` operationId).
+	CompressFilesWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CompressFilesResponse, error)
+
+	// CompressFilesWithResponse Pack files and folders into a new archive.
+	//
+	// `target` ends in `.zip`, `.tar.gz`, or `.tgz`. Links and special files are left out, and so are files that Runtime rendered unless you have `secret.reveal`.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/compress (the `CompressFiles` operationId).
+	CompressFilesWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, body CompressFilesJSONRequestBody, reqEditors ...RequestEditorFn) (*CompressFilesResponse, error)
+
+	// DownloadFileWithResponse Download a file.
+	//
+	// Needs `file.read`, and `secret.reveal` for a file that Runtime rendered. A download that fails after it began closes the connection before `Content-Length` bytes have arrived.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/instances/{instanceId}/files/content (the `DownloadFile` operationId).
+	DownloadFileWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *DownloadFileParams, reqEditors ...RequestEditorFn) (*DownloadFileResponse, error)
+
+	// UploadFileWithBodyWithResponse Upload a file of at most 16 GiB.
+	//
+	// Needs `file.write`. The file appears only after all of it has arrived. See `FileChange` for the rules that every change follows.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /workspaces/{workspaceId}/instances/{instanceId}/files/content (the `UploadFile` operationId).
+	UploadFileWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *UploadFileParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UploadFileResponse, error)
+
+	// DeleteFilesWithBodyWithResponse Delete files and folders with everything in them.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/delete (the `DeleteFiles` operationId).
+	DeleteFilesWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DeleteFilesResponse, error)
+
+	// DeleteFilesWithResponse Delete files and folders with everything in them.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/delete (the `DeleteFiles` operationId).
+	DeleteFilesWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, body DeleteFilesJSONRequestBody, reqEditors ...RequestEditorFn) (*DeleteFilesResponse, error)
+
+	// ExtractFileWithBodyWithResponse Unpack an archive into a folder.
+	//
+	// Reads `.zip`, `.tar.gz`, and `.tgz`. An archive that holds links, special files, or paths outside the folder is refused as a whole, and nothing is unpacked.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/extract (the `ExtractFile` operationId).
+	ExtractFileWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ExtractFileResponse, error)
+
+	// ExtractFileWithResponse Unpack an archive into a folder.
+	//
+	// Reads `.zip`, `.tar.gz`, and `.tgz`. An archive that holds links, special files, or paths outside the folder is refused as a whole, and nothing is unpacked.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/extract (the `ExtractFile` operationId).
+	ExtractFileWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, body ExtractFileJSONRequestBody, reqEditors ...RequestEditorFn) (*ExtractFileResponse, error)
+
+	// CreateFolderWithBodyWithResponse Create a folder in an existing one.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/folders (the `CreateFolder` operationId).
+	CreateFolderWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateFolderResponse, error)
+
+	// CreateFolderWithResponse Create a folder in an existing one.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/folders (the `CreateFolder` operationId).
+	CreateFolderWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, body CreateFolderJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateFolderResponse, error)
+
+	// MoveFileWithBodyWithResponse Move or rename a file or folder.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/move (the `MoveFile` operationId).
+	MoveFileWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*MoveFileResponse, error)
+
+	// MoveFileWithResponse Move or rename a file or folder.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/move (the `MoveFile` operationId).
+	MoveFileWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, body MoveFileJSONRequestBody, reqEditors ...RequestEditorFn) (*MoveFileResponse, error)
+
+	// ReadFileWithResponse Read a text file of at most 1 MiB.
+	//
+	// Needs `file.read`, and `secret.reveal` for a file that Runtime rendered. Fails with `file_not_text` unless the content is UTF-8. Keep `digest` to detect other people's edits when you write the file.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/instances/{instanceId}/files/text (the `ReadFile` operationId).
+	ReadFileWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *ReadFileParams, reqEditors ...RequestEditorFn) (*ReadFileResponse, error)
+
+	// WriteFileWithBodyWithResponse Create or replace a text file of at most 1 MiB.
+	//
+	// Needs `file.write`. See `FileChange` for the rules that every change follows.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /workspaces/{workspaceId}/instances/{instanceId}/files/text (the `WriteFile` operationId).
+	WriteFileWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*WriteFileResponse, error)
+
+	// WriteFileWithResponse Create or replace a text file of at most 1 MiB.
+	//
+	// Needs `file.write`. See `FileChange` for the rules that every change follows.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /workspaces/{workspaceId}/instances/{instanceId}/files/text (the `WriteFile` operationId).
+	WriteFileWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, body WriteFileJSONRequestBody, reqEditors ...RequestEditorFn) (*WriteFileResponse, error)
 
 	// GetInstanceUsageWithResponse Report what an instance uses now and used in the last day.
 	//
@@ -28305,6 +30135,609 @@ func (r CommandInstanceResponse) ContentType() string {
 	return ""
 }
 
+type SendConsoleCommandResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r SendConsoleCommandResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r SendConsoleCommandResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SendConsoleCommandResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SendConsoleCommandResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SendConsoleCommandResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ReadConsoleResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ConsoleOutput
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ReadConsoleResponse) GetJSON200() *ConsoleOutput {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ReadConsoleResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ReadConsoleResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ReadConsoleResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ReadConsoleResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ReadConsoleResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type StreamConsoleResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r StreamConsoleResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r StreamConsoleResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r StreamConsoleResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r StreamConsoleResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r StreamConsoleResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListFilesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *FileListing
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListFilesResponse) GetJSON200() *FileListing {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListFilesResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListFilesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListFilesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListFilesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListFilesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CompressFilesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *FileChange
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r CompressFilesResponse) GetJSON200() *FileChange {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r CompressFilesResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r CompressFilesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CompressFilesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CompressFilesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CompressFilesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DownloadFileResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r DownloadFileResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r DownloadFileResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DownloadFileResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DownloadFileResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DownloadFileResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type UploadFileResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *FileChange
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r UploadFileResponse) GetJSON200() *FileChange {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r UploadFileResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r UploadFileResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UploadFileResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UploadFileResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UploadFileResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeleteFilesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *FileChange
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r DeleteFilesResponse) GetJSON200() *FileChange {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r DeleteFilesResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteFilesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteFilesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteFilesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteFilesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ExtractFileResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *FileChange
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ExtractFileResponse) GetJSON200() *FileChange {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ExtractFileResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ExtractFileResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ExtractFileResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ExtractFileResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ExtractFileResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CreateFolderResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *FileChange
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r CreateFolderResponse) GetJSON200() *FileChange {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r CreateFolderResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateFolderResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateFolderResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateFolderResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateFolderResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type MoveFileResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *FileChange
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r MoveFileResponse) GetJSON200() *FileChange {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r MoveFileResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r MoveFileResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r MoveFileResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r MoveFileResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r MoveFileResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ReadFileResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *FileText
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ReadFileResponse) GetJSON200() *FileText {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ReadFileResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ReadFileResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ReadFileResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ReadFileResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ReadFileResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type WriteFileResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *FileChange
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r WriteFileResponse) GetJSON200() *FileChange {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r WriteFileResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r WriteFileResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r WriteFileResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r WriteFileResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r WriteFileResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetInstanceUsageResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -33720,6 +36153,294 @@ func (c *ClientWithResponses) CommandInstanceWithResponse(ctx context.Context, w
 	return ParseCommandInstanceResponse(rsp)
 }
 
+// SendConsoleCommandWithBodyWithResponse Send one line to the application's console.
+//
+// Needs `console.write`. The audit log records that a command was sent and by whom, never its text. A response that never arrived does not show whether the application received the command.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/console/commands (the `SendConsoleCommand` operationId).
+func (c *ClientWithResponses) SendConsoleCommandWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SendConsoleCommandResponse, error) {
+	rsp, err := c.SendConsoleCommandWithBody(ctx, workspaceID, instanceID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSendConsoleCommandResponse(rsp)
+}
+
+// SendConsoleCommandWithResponse Send one line to the application's console.
+//
+// Needs `console.write`. The audit log records that a command was sent and by whom, never its text. A response that never arrived does not show whether the application received the command.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/console/commands (the `SendConsoleCommand` operationId).
+func (c *ClientWithResponses) SendConsoleCommandWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, body SendConsoleCommandJSONRequestBody, reqEditors ...RequestEditorFn) (*SendConsoleCommandResponse, error) {
+	rsp, err := c.SendConsoleCommand(ctx, workspaceID, instanceID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSendConsoleCommandResponse(rsp)
+}
+
+// ReadConsoleWithResponse Read or search recent console output.
+//
+// Needs `console.read`. Returns the newest matching lines, oldest first. The agent keeps at most 7 days and 8 MiB for each instance. Output may contain secrets.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/instances/{instanceId}/console/history (the `ReadConsole` operationId).
+func (c *ClientWithResponses) ReadConsoleWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *ReadConsoleParams, reqEditors ...RequestEditorFn) (*ReadConsoleResponse, error) {
+	rsp, err := c.ReadConsole(ctx, workspaceID, instanceID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReadConsoleResponse(rsp)
+}
+
+// StreamConsoleWithResponse Stream console output as server-sent events.
+//
+// Needs `console.read`. An `output` event has a `ConsoleOutput` as `data` and the position to continue from as `id`. Send that ID as `Last-Event-ID` to continue without gaps or repeats. An `end` event has a `SessionEnd` as `data` and is the last one. The stream ends within seconds of the loss of the permission, the sign-in, the token, or the instance's placement. Output may contain secrets.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/instances/{instanceId}/console/stream (the `StreamConsole` operationId).
+func (c *ClientWithResponses) StreamConsoleWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *StreamConsoleParams, reqEditors ...RequestEditorFn) (*StreamConsoleResponse, error) {
+	rsp, err := c.StreamConsole(ctx, workspaceID, instanceID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseStreamConsoleResponse(rsp)
+}
+
+// ListFilesWithResponse List a folder in the instance's live directory.
+//
+// Needs `file.read`. `managed` marks what the active release owns. A folder with more than 5,000 entries is cut short.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/instances/{instanceId}/files (the `ListFiles` operationId).
+func (c *ClientWithResponses) ListFilesWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *ListFilesParams, reqEditors ...RequestEditorFn) (*ListFilesResponse, error) {
+	rsp, err := c.ListFiles(ctx, workspaceID, instanceID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListFilesResponse(rsp)
+}
+
+// CompressFilesWithBodyWithResponse Pack files and folders into a new archive.
+//
+// `target` ends in `.zip`, `.tar.gz`, or `.tgz`. Links and special files are left out, and so are files that Runtime rendered unless you have `secret.reveal`.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/compress (the `CompressFiles` operationId).
+func (c *ClientWithResponses) CompressFilesWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CompressFilesResponse, error) {
+	rsp, err := c.CompressFilesWithBody(ctx, workspaceID, instanceID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCompressFilesResponse(rsp)
+}
+
+// CompressFilesWithResponse Pack files and folders into a new archive.
+//
+// `target` ends in `.zip`, `.tar.gz`, or `.tgz`. Links and special files are left out, and so are files that Runtime rendered unless you have `secret.reveal`.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/compress (the `CompressFiles` operationId).
+func (c *ClientWithResponses) CompressFilesWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, body CompressFilesJSONRequestBody, reqEditors ...RequestEditorFn) (*CompressFilesResponse, error) {
+	rsp, err := c.CompressFiles(ctx, workspaceID, instanceID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCompressFilesResponse(rsp)
+}
+
+// DownloadFileWithResponse Download a file.
+//
+// Needs `file.read`, and `secret.reveal` for a file that Runtime rendered. A download that fails after it began closes the connection before `Content-Length` bytes have arrived.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/instances/{instanceId}/files/content (the `DownloadFile` operationId).
+func (c *ClientWithResponses) DownloadFileWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *DownloadFileParams, reqEditors ...RequestEditorFn) (*DownloadFileResponse, error) {
+	rsp, err := c.DownloadFile(ctx, workspaceID, instanceID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDownloadFileResponse(rsp)
+}
+
+// UploadFileWithBodyWithResponse Upload a file of at most 16 GiB.
+//
+// Needs `file.write`. The file appears only after all of it has arrived. See `FileChange` for the rules that every change follows.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /workspaces/{workspaceId}/instances/{instanceId}/files/content (the `UploadFile` operationId).
+func (c *ClientWithResponses) UploadFileWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *UploadFileParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UploadFileResponse, error) {
+	rsp, err := c.UploadFileWithBody(ctx, workspaceID, instanceID, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUploadFileResponse(rsp)
+}
+
+// DeleteFilesWithBodyWithResponse Delete files and folders with everything in them.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/delete (the `DeleteFiles` operationId).
+func (c *ClientWithResponses) DeleteFilesWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DeleteFilesResponse, error) {
+	rsp, err := c.DeleteFilesWithBody(ctx, workspaceID, instanceID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteFilesResponse(rsp)
+}
+
+// DeleteFilesWithResponse Delete files and folders with everything in them.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/delete (the `DeleteFiles` operationId).
+func (c *ClientWithResponses) DeleteFilesWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, body DeleteFilesJSONRequestBody, reqEditors ...RequestEditorFn) (*DeleteFilesResponse, error) {
+	rsp, err := c.DeleteFiles(ctx, workspaceID, instanceID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteFilesResponse(rsp)
+}
+
+// ExtractFileWithBodyWithResponse Unpack an archive into a folder.
+//
+// Reads `.zip`, `.tar.gz`, and `.tgz`. An archive that holds links, special files, or paths outside the folder is refused as a whole, and nothing is unpacked.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/extract (the `ExtractFile` operationId).
+func (c *ClientWithResponses) ExtractFileWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ExtractFileResponse, error) {
+	rsp, err := c.ExtractFileWithBody(ctx, workspaceID, instanceID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseExtractFileResponse(rsp)
+}
+
+// ExtractFileWithResponse Unpack an archive into a folder.
+//
+// Reads `.zip`, `.tar.gz`, and `.tgz`. An archive that holds links, special files, or paths outside the folder is refused as a whole, and nothing is unpacked.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/extract (the `ExtractFile` operationId).
+func (c *ClientWithResponses) ExtractFileWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, body ExtractFileJSONRequestBody, reqEditors ...RequestEditorFn) (*ExtractFileResponse, error) {
+	rsp, err := c.ExtractFile(ctx, workspaceID, instanceID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseExtractFileResponse(rsp)
+}
+
+// CreateFolderWithBodyWithResponse Create a folder in an existing one.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/folders (the `CreateFolder` operationId).
+func (c *ClientWithResponses) CreateFolderWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateFolderResponse, error) {
+	rsp, err := c.CreateFolderWithBody(ctx, workspaceID, instanceID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateFolderResponse(rsp)
+}
+
+// CreateFolderWithResponse Create a folder in an existing one.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/folders (the `CreateFolder` operationId).
+func (c *ClientWithResponses) CreateFolderWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, body CreateFolderJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateFolderResponse, error) {
+	rsp, err := c.CreateFolder(ctx, workspaceID, instanceID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateFolderResponse(rsp)
+}
+
+// MoveFileWithBodyWithResponse Move or rename a file or folder.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/move (the `MoveFile` operationId).
+func (c *ClientWithResponses) MoveFileWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*MoveFileResponse, error) {
+	rsp, err := c.MoveFileWithBody(ctx, workspaceID, instanceID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseMoveFileResponse(rsp)
+}
+
+// MoveFileWithResponse Move or rename a file or folder.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/move (the `MoveFile` operationId).
+func (c *ClientWithResponses) MoveFileWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, body MoveFileJSONRequestBody, reqEditors ...RequestEditorFn) (*MoveFileResponse, error) {
+	rsp, err := c.MoveFile(ctx, workspaceID, instanceID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseMoveFileResponse(rsp)
+}
+
+// ReadFileWithResponse Read a text file of at most 1 MiB.
+//
+// Needs `file.read`, and `secret.reveal` for a file that Runtime rendered. Fails with `file_not_text` unless the content is UTF-8. Keep `digest` to detect other people's edits when you write the file.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/instances/{instanceId}/files/text (the `ReadFile` operationId).
+func (c *ClientWithResponses) ReadFileWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *ReadFileParams, reqEditors ...RequestEditorFn) (*ReadFileResponse, error) {
+	rsp, err := c.ReadFile(ctx, workspaceID, instanceID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReadFileResponse(rsp)
+}
+
+// WriteFileWithBodyWithResponse Create or replace a text file of at most 1 MiB.
+//
+// Needs `file.write`. See `FileChange` for the rules that every change follows.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /workspaces/{workspaceId}/instances/{instanceId}/files/text (the `WriteFile` operationId).
+func (c *ClientWithResponses) WriteFileWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*WriteFileResponse, error) {
+	rsp, err := c.WriteFileWithBody(ctx, workspaceID, instanceID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseWriteFileResponse(rsp)
+}
+
+// WriteFileWithResponse Create or replace a text file of at most 1 MiB.
+//
+// Needs `file.write`. See `FileChange` for the rules that every change follows.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /workspaces/{workspaceId}/instances/{instanceId}/files/text (the `WriteFile` operationId).
+func (c *ClientWithResponses) WriteFileWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, body WriteFileJSONRequestBody, reqEditors ...RequestEditorFn) (*WriteFileResponse, error) {
+	rsp, err := c.WriteFile(ctx, workspaceID, instanceID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseWriteFileResponse(rsp)
+}
+
 // GetInstanceUsageWithResponse Report what an instance uses now and used in the last day.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -38776,6 +41497,417 @@ func ParseCommandInstanceResponse(rsp *http.Response) (*CommandInstanceResponse,
 			return nil, err
 		}
 		response.JSON202 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSendConsoleCommandResponse parses an HTTP response from a SendConsoleCommandWithResponse call
+func ParseSendConsoleCommandResponse(rsp *http.Response) (*SendConsoleCommandResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SendConsoleCommandResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseReadConsoleResponse parses an HTTP response from a ReadConsoleWithResponse call
+func ParseReadConsoleResponse(rsp *http.Response) (*ReadConsoleResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ReadConsoleResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ConsoleOutput
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseStreamConsoleResponse parses an HTTP response from a StreamConsoleWithResponse call
+func ParseStreamConsoleResponse(rsp *http.Response) (*StreamConsoleResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &StreamConsoleResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListFilesResponse parses an HTTP response from a ListFilesWithResponse call
+func ParseListFilesResponse(rsp *http.Response) (*ListFilesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListFilesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest FileListing
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCompressFilesResponse parses an HTTP response from a CompressFilesWithResponse call
+func ParseCompressFilesResponse(rsp *http.Response) (*CompressFilesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CompressFilesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest FileChange
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDownloadFileResponse parses an HTTP response from a DownloadFileWithResponse call
+func ParseDownloadFileResponse(rsp *http.Response) (*DownloadFileResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DownloadFileResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseUploadFileResponse parses an HTTP response from a UploadFileWithResponse call
+func ParseUploadFileResponse(rsp *http.Response) (*UploadFileResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UploadFileResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest FileChange
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteFilesResponse parses an HTTP response from a DeleteFilesWithResponse call
+func ParseDeleteFilesResponse(rsp *http.Response) (*DeleteFilesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteFilesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest FileChange
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseExtractFileResponse parses an HTTP response from a ExtractFileWithResponse call
+func ParseExtractFileResponse(rsp *http.Response) (*ExtractFileResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ExtractFileResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest FileChange
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreateFolderResponse parses an HTTP response from a CreateFolderWithResponse call
+func ParseCreateFolderResponse(rsp *http.Response) (*CreateFolderResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateFolderResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest FileChange
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseMoveFileResponse parses an HTTP response from a MoveFileWithResponse call
+func ParseMoveFileResponse(rsp *http.Response) (*MoveFileResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &MoveFileResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest FileChange
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseReadFileResponse parses an HTTP response from a ReadFileWithResponse call
+func ParseReadFileResponse(rsp *http.Response) (*ReadFileResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ReadFileResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest FileText
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseWriteFileResponse parses an HTTP response from a WriteFileWithResponse call
+func ParseWriteFileResponse(rsp *http.Response) (*WriteFileResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &WriteFileResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest FileChange
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
 		var dest Error

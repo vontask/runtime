@@ -332,6 +332,13 @@ func verifyCopy(target io.Writer, source io.Reader, digest string) error {
 
 // saveAsset leaves nothing under the requested name unless the whole file was verified.
 func saveAsset(path string, source io.Reader, digest string) error {
+	return saveWhole(path, func(target io.Writer) error {
+		return verifyCopy(target, source, digest)
+	})
+}
+
+// saveWhole creates the file only when write succeeds, and never replaces one.
+func saveWhole(path string, write func(io.Writer) error) error {
 	if _, err := os.Lstat(path); !errors.Is(err, fs.ErrNotExist) {
 		return usage(path + " already exists. Name another file with -f.")
 	}
@@ -344,7 +351,7 @@ func saveAsset(path string, source io.Reader, digest string) error {
 
 	defer os.Remove(file.Name())
 
-	if err := errors.Join(verifyCopy(file, source, digest), file.Close()); err != nil {
+	if err := errors.Join(write(file), file.Close()); err != nil {
 		return err
 	}
 

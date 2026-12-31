@@ -91,6 +91,8 @@ func (docker *Docker) Capabilities() []protocol.Capability {
 		protocol.CapabilityResources,
 		protocol.CapabilityPorts,
 		protocol.CapabilityAdoption,
+		protocol.CapabilityConsole,
+		protocol.CapabilityOutput,
 	}
 }
 
@@ -251,7 +253,9 @@ func (docker *Docker) Ensure(ctx context.Context, spec Spec) error {
 		User:         workload.User,
 		Cmd:          workload.Command,
 		ExposedPorts: exposed,
-		Labels:       map[string]string{labelInstance: spec.Instance, labelDigest: digest, labelPorts: string(ports)},
+		// Commands from people and hooks arrive there.
+		OpenStdin: true,
+		Labels:    map[string]string{labelInstance: spec.Instance, labelDigest: digest, labelPorts: string(ports)},
 	}
 
 	if spec.Owner != "" {
@@ -272,6 +276,7 @@ func (docker *Docker) Ensure(ctx context.Context, spec Spec) error {
 		// Start enables restarts, so a container that was only created stays down after a reboot.
 		RestartPolicy: container.RestartPolicy{Name: container.RestartPolicyDisabled},
 		Mounts:        []mount.Mount{{Type: mount.TypeBind, Source: spec.Directory, Target: workload.Mount}},
+		LogConfig:     engineLog,
 	}
 
 	host.Memory = workload.Resources.MemoryBytes

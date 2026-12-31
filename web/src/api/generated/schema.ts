@@ -2348,6 +2348,258 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/workspaces/{workspaceId}/instances/{instanceId}/console/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                instanceId: components["parameters"]["InstancePath"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Stream console output as server-sent events.
+         * @description Needs `console.read`. An `output` event has a `ConsoleOutput` as `data` and the position to continue from as `id`. Send that ID as `Last-Event-ID` to continue without gaps or repeats. An `end` event has a `SessionEnd` as `data` and is the last one. The stream ends within seconds of the loss of the permission, the sign-in, the token, or the instance's placement. Output may contain secrets.
+         */
+        get: operations["streamConsole"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/instances/{instanceId}/console/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                instanceId: components["parameters"]["InstancePath"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Read or search recent console output.
+         * @description Needs `console.read`. Returns the newest matching lines, oldest first. The agent keeps at most 7 days and 8 MiB for each instance. Output may contain secrets.
+         */
+        get: operations["readConsole"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/instances/{instanceId}/console/commands": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                instanceId: components["parameters"]["InstancePath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send one line to the application's console.
+         * @description Needs `console.write`. The audit log records that a command was sent and by whom, never its text. A response that never arrived does not show whether the application received the command.
+         */
+        post: operations["sendConsoleCommand"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/instances/{instanceId}/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                instanceId: components["parameters"]["InstancePath"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List a folder in the instance's live directory.
+         * @description Needs `file.read`. `managed` marks what the active release owns. A folder with more than 5,000 entries is cut short.
+         */
+        get: operations["listFiles"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/instances/{instanceId}/files/text": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                instanceId: components["parameters"]["InstancePath"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Read a text file of at most 1 MiB.
+         * @description Needs `file.read`, and `secret.reveal` for a file that Runtime rendered. Fails with `file_not_text` unless the content is UTF-8. Keep `digest` to detect other people's edits when you write the file.
+         */
+        get: operations["readFile"];
+        /**
+         * Create or replace a text file of at most 1 MiB.
+         * @description Needs `file.write`. See `FileChange` for the rules that every change follows.
+         */
+        put: operations["writeFile"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/instances/{instanceId}/files/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                instanceId: components["parameters"]["InstancePath"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Download a file.
+         * @description Needs `file.read`, and `secret.reveal` for a file that Runtime rendered. A download that fails after it began closes the connection before `Content-Length` bytes have arrived.
+         */
+        get: operations["downloadFile"];
+        /**
+         * Upload a file of at most 16 GiB.
+         * @description Needs `file.write`. The file appears only after all of it has arrived. See `FileChange` for the rules that every change follows.
+         */
+        put: operations["uploadFile"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/instances/{instanceId}/files/folders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                instanceId: components["parameters"]["InstancePath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create a folder in an existing one. */
+        post: operations["createFolder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/instances/{instanceId}/files/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                instanceId: components["parameters"]["InstancePath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Move or rename a file or folder. */
+        post: operations["moveFile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/instances/{instanceId}/files/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                instanceId: components["parameters"]["InstancePath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Delete files and folders with everything in them. */
+        post: operations["deleteFiles"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/instances/{instanceId}/files/compress": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                instanceId: components["parameters"]["InstancePath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pack files and folders into a new archive.
+         * @description `target` ends in `.zip`, `.tar.gz`, or `.tgz`. Links and special files are left out, and so are files that Runtime rendered unless you have `secret.reveal`.
+         */
+        post: operations["compressFiles"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/instances/{instanceId}/files/extract": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                instanceId: components["parameters"]["InstancePath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Unpack an archive into a folder.
+         * @description Reads `.zip`, `.tar.gz`, and `.tgz`. An archive that holds links, special files, or paths outside the folder is refused as a whole, and nothing is unpacked.
+         */
+        post: operations["extractFile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/workspaces/{workspaceId}/agents/{agentId}/usage": {
         parameters: {
             query?: never;
@@ -4900,6 +5152,149 @@ export interface components {
             items: components["schemas"]["InstallationAudit"][];
             nextCursor?: string;
         };
+        /** @description A path below the instance's live directory, with forward slashes. */
+        LivePath: string;
+        /** @description A SHA-256 digest in lowercase hexadecimal. */
+        ContentDigest: string;
+        /**
+         * @description Allow a change to files that the active release owns. See `FileChange`.
+         * @default false
+         */
+        ManagedFlag: boolean;
+        SessionEnd: {
+            /** @description The reason, in the vocabulary of `ErrorCode`. */
+            code: string;
+            message: string;
+        };
+        ConsoleOutput: {
+            lines: components["schemas"]["ConsoleLine"][];
+            /**
+             * Format: int64
+             * @description The position after the last line.
+             */
+            next: number;
+            /** @description Output before these lines had already been deleted. */
+            lost: boolean;
+            /** @description More output precedes these lines. Read it with `before` set to the first line's position. */
+            earlier: boolean;
+        };
+        ConsoleLine: {
+            /**
+             * Format: int64
+             * @description Increases by an arbitrary amount from line to line.
+             */
+            position: number;
+            /** Format: date-time */
+            at: string;
+            /** @enum {string} */
+            stream: "stdout" | "stderr";
+            /** @description Raw output, which may hold secrets, terminal control sequences, and markup. Never insert it into a page as HTML. */
+            text: string;
+            /**
+             * Format: int64
+             * @description Lines that were not kept because the application wrote too quickly. `text` is then empty.
+             */
+            dropped: number;
+        };
+        ConsoleCommand: {
+            /** @description One line without its line break, of at most 4,096 bytes. */
+            command: string;
+        };
+        /** @enum {string} */
+        FileKind: "file" | "folder" | "link" | "other";
+        FileEntry: {
+            name: string;
+            kind: components["schemas"]["FileKind"];
+            /**
+             * Format: int64
+             * @description Bytes. Zero for a folder.
+             */
+            size: number;
+            /** Format: date-time */
+            modifiedAt: string;
+            executable: boolean;
+            /** @description The active release owns the file, or something inside the folder. */
+            managed: boolean;
+            /** @description The content differed from the active release when it was last compared. */
+            drifted: boolean;
+            /** @description Runtime wrote variables into the file, or into one inside the folder, so it may hold secrets. */
+            rendered: boolean;
+        };
+        FileListing: {
+            path: string;
+            entries: components["schemas"]["FileEntry"][];
+            truncated: boolean;
+        };
+        FileText: {
+            path: string;
+            content: string;
+            digest: components["schemas"]["ContentDigest"];
+            entry: components["schemas"]["FileEntry"];
+        };
+        FileWrite: {
+            path: components["schemas"]["LivePath"];
+            /** @description At most 1 MiB in UTF-8. */
+            content: string;
+            /** @description Replace the file only if its content still has this digest. Otherwise the change fails with `file_changed`. */
+            expected?: string;
+            /**
+             * @description Replace an existing file whatever it holds.
+             * @default false
+             */
+            replace?: boolean;
+            managed?: components["schemas"]["ManagedFlag"];
+        };
+        FolderCreate: {
+            path: components["schemas"]["LivePath"];
+        };
+        FileMove: {
+            path: components["schemas"]["LivePath"];
+            target: components["schemas"]["LivePath"];
+            /**
+             * @description Replace a file at the target.
+             * @default false
+             */
+            replace?: boolean;
+            managed?: components["schemas"]["ManagedFlag"];
+        };
+        FileDelete: {
+            paths: components["schemas"]["LivePath"][];
+            managed?: components["schemas"]["ManagedFlag"];
+        };
+        FileCompress: {
+            paths: components["schemas"]["LivePath"][];
+            target: components["schemas"]["LivePath"];
+            /**
+             * @description Replace a file at the target.
+             * @default false
+             */
+            replace?: boolean;
+        };
+        FileExtract: {
+            path: components["schemas"]["LivePath"];
+            /** @description The folder to unpack into. The live directory itself when absent. */
+            target?: string;
+            /**
+             * @description Replace files that already exist.
+             * @default false
+             */
+            replace?: boolean;
+            managed?: components["schemas"]["ManagedFlag"];
+        };
+        /** @description The result of a change to live files. Every change needs `file.write` and is audited with its paths before the agent receives it. A change to a file that the active release owns fails with `path_managed` unless the request sets `managed`. That also needs `config.write`, fails with `approval_required` where a policy demands an approval, and is reported as drift until a deployment replaces it. A change waits up to 5 seconds for a running deployment and then fails with `instance_busy`. */
+        FileChange: {
+            /**
+             * Format: uuid
+             * @description Names the change in the audit log.
+             */
+            sessionId: string;
+            /** @description Files that were written or deleted. */
+            changed: number;
+            /** @description Links, special files, and files with secrets that an archive leaves out. */
+            skipped: number;
+            digest?: components["schemas"]["ContentDigest"];
+            entry?: components["schemas"]["FileEntry"];
+        };
         AuditHash: string;
         /** @description A signed statement that the chain had this hash at this sequence. */
         AuditCheckpoint: {
@@ -5391,6 +5786,7 @@ export interface components {
         DeploymentPath: string;
         PolicyPath: string;
         ProposalPath: string;
+        InstancePath: string;
         AssetPath: string;
         UploadPath: string;
         WebhookPath: string;
@@ -9152,6 +9548,375 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UsageHistory"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    streamConsole: {
+        parameters: {
+            query?: {
+                /** @description The number of recent lines to begin with. */
+                tail?: number;
+            };
+            header?: {
+                /** @description The position to continue from. It replaces `tail`. */
+                "Last-Event-ID"?: string;
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                instanceId: components["parameters"]["InstancePath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Event stream */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": string;
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    readConsole: {
+        parameters: {
+            query?: {
+                /** @description Return lines that contain this text, regardless of letter case. */
+                search?: string;
+                /** @description Return lines before this position. */
+                before?: number;
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                instanceId: components["parameters"]["InstancePath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Output */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConsoleOutput"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    sendConsoleCommand: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                instanceId: components["parameters"]["InstancePath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConsoleCommand"];
+            };
+        };
+        responses: {
+            /** @description The application's input accepted the line */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listFiles: {
+        parameters: {
+            query?: {
+                /** @description The live directory itself when absent. */
+                path?: string;
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                instanceId: components["parameters"]["InstancePath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Entries */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileListing"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    readFile: {
+        parameters: {
+            query: {
+                path: components["parameters"]["FilePath"];
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                instanceId: components["parameters"]["InstancePath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Content */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileText"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    writeFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                instanceId: components["parameters"]["InstancePath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FileWrite"];
+            };
+        };
+        responses: {
+            /** @description The change was made */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileChange"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    downloadFile: {
+        parameters: {
+            query: {
+                path: components["parameters"]["FilePath"];
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                instanceId: components["parameters"]["InstancePath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Raw bytes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    uploadFile: {
+        parameters: {
+            query: {
+                path: components["parameters"]["FilePath"];
+                /** @description The SHA-256 digest that the content must have. */
+                digest?: components["schemas"]["ContentDigest"];
+                /** @description Allow an existing file to be replaced. */
+                replace?: boolean;
+                /** @description Allow a change to a file that the active release owns. */
+                managed?: boolean;
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                instanceId: components["parameters"]["InstancePath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description The change was made */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileChange"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    createFolder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                instanceId: components["parameters"]["InstancePath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FolderCreate"];
+            };
+        };
+        responses: {
+            /** @description The change was made */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileChange"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    moveFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                instanceId: components["parameters"]["InstancePath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FileMove"];
+            };
+        };
+        responses: {
+            /** @description The change was made */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileChange"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    deleteFiles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                instanceId: components["parameters"]["InstancePath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FileDelete"];
+            };
+        };
+        responses: {
+            /** @description The change was made */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileChange"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    compressFiles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                instanceId: components["parameters"]["InstancePath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FileCompress"];
+            };
+        };
+        responses: {
+            /** @description The change was made */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileChange"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    extractFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                instanceId: components["parameters"]["InstancePath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FileExtract"];
+            };
+        };
+        responses: {
+            /** @description The change was made */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileChange"];
                 };
             };
             default: components["responses"]["Error"];

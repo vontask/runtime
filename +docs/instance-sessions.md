@@ -1,0 +1,186 @@
+# Instance Sessions
+
+People read an application's console, send commands to it, and work with its live files through sessions. A session is
+one person's access to one instance, of one kind, for a limited time. It is not an operation: nothing is retried after a
+failure, and losing one never affects a deployment. The channel that carries sessions to an agent is defined in
+`agent-protocol.md`.
+
+## Annotated Contents
+
+- [Access](#access) - **Mandatory:** Permissions, what ends a session, and limits.
+- [Console](#console) - **Mandatory:** Recording, retention, streaming, and commands.
+- [Files](#files) - **Mandatory:** Paths, protected content, changes, and archives.
+- [Managed files](#managed-files) - **Mandatory:** What a change to a file of the active release requires.
+- [Auditing](#auditing) - **Mandatory:** What is recorded, and when.
+- [Browser clients](#browser-clients) - **Mandatory:** Authentication, the event stream, transfers, and errors.
+- [Several servers](#several-servers) - **Mandatory:** The setting that lets servers reach each other.
+
+## Access
+
+| Permission | Allows |
+| --- | --- |
+| `console.read` | Follow, read, and search output |
+| `console.write` | Send commands |
+| `file.read` | List folders, and read or download files |
+| `file.write` | Change files that the active release does not own |
+| `file.write` and `config.write` | Change files that it does own |
+| `secret.reveal`, as well as `file.read` | Read a file that Runtime wrote variables into |
+
+Permissions apply at the application and environment of the instance. None of them implies another, so a custom role can
+delegate the console or the files alone. The built-in `operator` role has all four console and file permissions.
+
+The server repeats authentication, the permission check, and the check of the instance's placement every five seconds
+while a session lasts, and within about half a second of an event in the workspace. A session therefore ends soon after
+a sign-out, the revocation or expiry of a token, the loss of a grant or membership, or the instance's removal or move. A
+console stream lasts at most 12 hours, a transfer, archive, or deletion 6 hours, and any other request one minute.
+
+One person can have 16 sessions through each server. An agent serves 64 at once and 16 for each instance. Beyond any of
+these limits, a request fails with `session_limit`.
+
+## Console
+
+The agent records the output of every application on its machine, whether or not anybody is watching, so the reason for a
+crash can be read afterwards. For each instance it keeps the newest 8 MiB and nothing older than 7 days. Removing the
+instance's files removes its output. None of it is stored by the control plane. Output needs a provider with the
+`output` capability, and commands need `console`. Of the providers, only `docker` has the first today.
+
+- **Positions.** Every line has a position, which grows by an arbitrary amount from one line to the next. A client that
+  reconnects names the position it reached and continues without gaps or repeats, for as long as that output is kept.
+  `lost` says that some of it had already been deleted.
+- **Floods.** The agent records 1 MiB for each second and up to 4 MiB in one burst. It counts the lines beyond that
+  and stores the count in their place as `dropped`. A line longer than 8 KiB is stored in parts.
+- **Rotation.** Docker keeps at most 200 MB of output for a container and deletes the older half when it is full. If an
+  application writes that much faster than the agent can read it, lines disappear before the agent sees them, and
+  nothing counts them.
+- **Secrets.** An application can print anything, including its secrets, and Runtime does not try to hide them. Grant
+  `console.read` only to people who may see what the application knows.
+
+A command is one line of at most 4,096 bytes, written to the application's standard input. If the response is lost, the
+application may or may not have received the command, so nothing repeats it automatically.
+
+## Files
+
+A path is relative to the instance's live directory and uses forward slashes. The agent resolves it one component at a
+time from an open handle of that directory, and never follows a link. An application that replaces a folder with a link
+while a request is running therefore gains nothing. Links, pipes, sockets, and devices appear in listings, but cannot be
+read. A hard link to a file that holds secrets is protected like the file itself.
+
+A listing holds at most 5,000 entries. It marks each entry as `managed` when the active release owns it, `rendered` when
+Runtime wrote variables into it, and `drifted` when it differed from the release at the last comparison. A folder is
+managed or rendered if anything inside it is.
+
+- **Text.** Reading and writing text is limited to 1 MiB of UTF-8. Writing accepts the digest of the version that was
+  read as `expected`, and fails with `file_changed` if somebody else has changed the file since.
+- **Transfers.** An upload may be 16 GiB. The content is written under a temporary name and takes its real one only
+  once all of it has arrived and matches the digest, if one was given. An interrupted transfer has no effect and cannot
+  be resumed. The agent notes each temporary name first, so it can delete what a crash leaves behind. A transfer that
+  makes no progress for a minute is stopped.
+- **Archives.** `.zip`, `.tar.gz`, and `.tgz` archives can be created and unpacked. An archive is limited to 50,000
+  entries, and its unpacked content to 16 GiB and the free space of the disk, whatever sizes its headers claim. It is
+  unpacked into a temporary folder first. If it contains a link, a special file, or a path outside the target folder, it
+  is refused as a whole and none of it is unpacked.
+- **Deployments.** Each change takes the instance as an operation does, but only while the prepared files are put in
+  place. If something else holds the instance for more than five seconds, the change fails with `instance_busy`. A
+  change and a promotion therefore never overlap, and ownership is checked again at that moment.
+
+## Managed files
+
+A change to a file of the active release reaches the application without a draft, a release, or a deployment. It must
+not become a way around the rules that apply to those, so:
+
+- A request fails with `path_managed` unless it sets `managed`, which clients should do only after telling the person
+  what it means.
+- The person needs `config.write` as well as `file.write`.
+- The request fails with `approval_required` if the deployment policy, or a publication policy that covers the path,
+  asks for an approval. Moving, deleting, or unpacking can affect files that the request does not name, so every
+  publication policy counts for them, whatever its path pattern. An approval cannot be given for a live change. The way
+  forward is to publish the change and deploy it.
+- The file is reported as drifted at once. The next deployment backs it up and replaces it, as `deployment-integrity.md`
+  describes.
+
+In a workspace without policies, `managed` and the two permissions are all that is needed.
+
+## Auditing
+
+Records are written before the effect they describe, and the request fails with `audit_unavailable` if that is not
+possible. Each one names the person, the instance, and the session.
+
+| Action | Recorded |
+| --- | --- |
+| `console.opened`, `console.closed` | Around a stream. The second has the reason |
+| `console.history_read` | Before output is returned, with whether it was a search. The search text is not recorded |
+| `console.command_sent` | Before the agent receives the command. The text is never recorded, because it may hold a secret |
+| `file.read`, `file.downloaded` | Before content is returned, with the path, size, and whether it was rendered |
+| `file.change_requested` | Before the agent receives a change, with its paths and the policies that allowed it |
+| `file.written`, `file.uploaded`, `file.folder_created`, `file.moved`, `file.deleted`, `file.compressed`, `file.extracted` | After the change |
+
+A change whose connection was lost leaves the request without a result. The agent journals every change it makes as
+`instance.file_changed` with the same session, so the outcome reaches the log once it reconnects. Listings are recorded
+only when they are refused.
+
+## Browser clients
+
+Everything goes through the public API below `/api/v1/workspaces/{workspaceId}/instances/{instanceId}`. A browser never
+connects to an agent.
+
+**Authentication.** Requests carry the session cookie, or an API token in the `Authorization` header. **No credential
+ever appears in a URL,** where proxies and browser histories would keep it. `EventSource` sends the cookie to the same
+origin, so the dashboard needs no ticket or token exchange. It cannot send an `Authorization` header, so a client with a
+token reads the stream with `fetch`. Requests that change something need the `Origin` header, which browsers add.
+
+**Following output.** `GET /console/stream` answers with server-sent events:
+
+| Event | Data | Meaning |
+| --- | --- | --- |
+| `output` | `ConsoleOutput` | Lines, oldest first. The event's `id` is the position to continue from |
+| `end` | `SessionEnd` | The reason the stream ends, as a `code` and a `message`. Nothing follows |
+
+A comment arrives every 15 seconds while there is no output. A client should reconnect if it receives nothing for about
+45 seconds.
+
+- The stream starts with the last `tail` lines, 200 unless the request says otherwise.
+- `EventSource` reconnects by itself after a connection is lost and sends the last `id` as `Last-Event-ID`, which takes
+  precedence over `tail`. The same happens after an `end` event, so close the source when one arrives and decide from
+  its code. After `session_lost`, `server_stopping`, `agent_unreachable`, or `session_ended` from the 12-hour limit,
+  open it again with an increasing delay. After `forbidden`, `unauthenticated`, or `not_found`, do not.
+- `EventSource` hides the response of a request that is refused before it begins. To show the reason, request
+  `GET /console/history?limit=1`, which needs the same permission.
+- Page back with `GET /console/history?before=<position of the first line>` while `earlier` is true.
+- Treat `text` as hostile. It may contain markup and terminal sequences. Insert it as text, never as HTML, and let a
+  terminal emulator interpret only colours. Links that it suggests are not trustworthy.
+
+**Sending a command.** `POST /console/commands` answers `204` once the application's input has accepted the line. Its
+effect, if any, appears in the stream.
+
+**Files.** The other endpoints are ordinary requests that answer with JSON. For a download, link to
+`GET /files/content?path=…` on the same origin. It is always an attachment, so a file is never displayed on Runtime's
+origin. An upload is a `PUT` to the same address with the file as its body and `application/octet-stream` as its type.
+Add `digest` where the client can calculate one.
+
+**Errors that clients should handle:**
+
+| Code | Status | Meaning |
+| --- | --- | --- |
+| `agent_unreachable` | 503 | The agent has no session channel at the moment. It opens one again by itself |
+| `channel_elsewhere` | 503 | Another server holds the channel and has no address. See [several servers](#several-servers) |
+| `session_lost` | 503 | The connection failed. A change may have been made, so check before repeating it |
+| `instance_busy` | 409 | A deployment or another change holds the instance. Trying again later may succeed |
+| `instance_unplaced`, `not_deployed`, `instance_stopped` | 409 | There is nothing to connect to yet, or the application is not running |
+| `unsupported` | 409 | The instance's provider cannot do this |
+| `path_managed` | 409 | Explain what `managed` means, then ask |
+| `approval_required` | 403 | A policy forbids changing this file directly |
+| `file_exists`, `file_changed` | 409 | Ask before replacing the file |
+| `secret_protected` | 403 | The file may contain secrets, and the person may not reveal them |
+| `session_limit` | 429 | Too many sessions are open |
+
+## Several servers
+
+An agent's channel is held by one server, and a request can arrive at any of them. Give each server
+`RUNTIME_REPLICA_URL`, the HTTP or HTTPS address at which the other servers can reach that particular server, and the
+one that received the request forwards the session. Without it, sessions work only through the server that holds the
+channel, and others answer `channel_elsewhere`. An installation with one server does not need it.
+
+The server that received the request still checks the person's access and writes the audit records. The two servers
+prove themselves with keys derived from the installation's master keys, and each proof is valid once and for 30 seconds.
+The content between them is not encrypted by Runtime, so use an HTTPS address unless the network between them is
+trusted. `/replica/v1/sessions` does not have to be reachable from anywhere else.

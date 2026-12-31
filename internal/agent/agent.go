@@ -120,6 +120,8 @@ type Agent struct {
 	ports     *registry
 	meter     *meter
 	tally     *tally
+	admission admission
+	audience  audience
 
 	// testifying allows one evidence request at a time.
 	testifying sync.Mutex
@@ -307,6 +309,8 @@ func (agent *Agent) Run(ctx context.Context) error {
 	background.Go(func() { agent.maintain(work) })
 	background.Go(func() { agent.gauge(work) })
 	background.Go(func() { agent.weigh(work) })
+	background.Go(func() { agent.attune(work) })
+	background.Go(func() { agent.listen(work) })
 
 	var operations sync.WaitGroup
 

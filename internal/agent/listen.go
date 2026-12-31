@@ -1,0 +1,444 @@
+package agent
+
+import (
+	"context"
+	"errors"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/vontask/runtime/internal/agent/console"
+	"github.com/vontask/runtime/internal/agent/files"
+	"github.com/vontask/runtime/internal/protocol"
+	"github.com/vontask/runtime/internal/protocol/channel"
+)
+
+const (
+	// listening separates searches for applications whose output is not being recorded yet.
+	listening = 2 * time.Second
+
+	// memory limits the stored output of one instance in bytes, and remembrance its age.
+	memory = 8 << 20
+
+	remembrance = 7 * 24 * time.Hour
+
+	// torrent is how many bytes of output are recorded for each second, and swell what may come at once.
+	torrent = 1 << 20
+
+	swell = 4 << 20
+
+	// utterance bounds one command in bytes, and recollection the lines of one search.
+	utterance = 4096
+
+	recollection = 1000
+)
+
+// Teller is implemented by a provider that declares the output capability.
+type Teller interface {
+	// Follow passes on what the application has written after a time, and then what it writes, until it exits or the
+	// context ends. It returns nil once the application has exited and everything was passed on.
+	Follow(ctx context.Context, instance string, after time.Time, tell func(line protocol.Line) error) error
+}
+
+// audience records the output of every application on this machine. Recording does not depend on anybody watching, so
+// that the reason for a crash can still be found afterwards.
+type audience struct {
+	mutex sync.Mutex
+	logs  map[string]*recording
+}
+
+// recording is guarded by the mutex of its audience. The log guards itself.
+type recording struct {
+	log *console.Log
+
+	// active is true while the output is being followed, and heard names the last process that was followed to its end.
+	active bool
+	heard  string
+
+	// watchers counts the sessions that are reading.
+	watchers int
+}
+
+// listen follows applications until ctx ends.
+func (agent *Agent) listen(ctx context.Context) {
+	var followers sync.WaitGroup
+
+	defer func() {
+		followers.Wait()
+		agent.audience.close()
+	}()
+
+	next := time.Duration(0)
+
+	for {
+		for _, item := range agent.snapshot() {
+			agent.attend(ctx, item, &followers)
+		}
+
+		if agent.clock.Elapsed() >= next {
+			agent.silence()
+
+			next = agent.clock.Elapsed() + sweeping
+		}
+
+		if !pause(ctx, agent.clock, listening) {
+			return
+		}
+	}
+}
+
+// attend starts following an application unless that already happens or its last process has been heard completely.
+func (agent *Agent) attend(ctx context.Context, item *instance, followers *sync.WaitGroup) {
+	provider := agent.providers[item.settlement().Provider]
+	teller, able := provider.(Teller)
+
+	if !able || !hasCapability(provider, protocol.CapabilityOutput) {
+		return
+	}
+
+	if _, err := os.Stat(item.directory); err != nil {
+		return
+	}
+
+	current, err := agent.audience.open(agent.recordings(item.id), item.id)
+
+	if err != nil {
+		agent.logger.Error("Opening stored console output failed.", "instance", item.id, "error", err)
+
+		return
+	}
+
+	var known recording
+
+	agent.audience.update(func() { known = *current })
+
+	if known.active {
+		return
+	}
+
+	item.mutex.Lock()
+
+	observed := item.observed
+
+	item.mutex.Unlock()
+
+	// Reports are seconds apart, which somebody who is watching a restart would notice.
+	if known.watchers > 0 {
+		scope, cancel := context.WithTimeout(ctx, observing)
+
+		if fresh, err := provider.Observe(scope, item.id); err == nil {
+			observed = fresh
+		}
+
+		cancel()
+	}
+
+	if !observed.Exists || observed.Process == "" || observed.Process == known.heard {
+		return
+	}
+
+	agent.audience.update(func() { current.active = true })
+
+	followers.Go(func() {
+		err := agent.follow(ctx, teller, item.id, current.log)
+
+		if err != nil && ctx.Err() == nil {
+			agent.logger.Warn("Following console output failed and will be retried.", "instance", item.id, "error", err)
+		}
+
+		agent.audience.update(func() {
+			current.active = false
+
+			if err == nil {
+				current.heard = observed.Process
+			}
+		})
+	})
+}
+
+// limiter allows a steady rate with bursts and counts what exceeds it.
+type limiter struct {
+	allowance float64
+	filled    time.Duration
+	dropped   int64
+
+	// at is when the last dropped line was written.
+	at time.Time
+}
+
+func (limiter *limiter) admit(now time.Duration, size int) bool {
+	cost := float64(size)
+
+	limiter.allowance = min(swell, limiter.allowance+torrent*(now-limiter.filled).Seconds())
+	limiter.filled = now
+
+	if cost > limiter.allowance {
+		limiter.dropped++
+
+		return false
+	}
+
+	limiter.allowance -= cost
+
+	return true
+}
+
+// follow records output no faster than a fixed rate. What exceeds it is counted instead, because an application must
+// not be able to occupy the disk of its machine through its console.
+func (agent *Agent) follow(ctx context.Context, teller Teller, instance string, log *console.Log) error {
+	last := log.Last()
+	limiter := limiter{allowance: swell, filled: agent.clock.Elapsed()}
+
+	var recording sync.Mutex
+
+	settle := func() error {
+		if limiter.dropped == 0 {
+			return nil
+		}
+
+		// The time of the output itself, because recording continues after the newest time that was stored.
+		line := protocol.Line{At: limiter.at, Dropped: limiter.dropped}
+
+		limiter.dropped = 0
+
+		return log.Append(line)
+	}
+
+	scope, cancel := context.WithCancel(ctx)
+
+	var settling sync.WaitGroup
+
+	// An application may fall silent after a flood, and whoever watches should still learn that lines are missing.
+	settling.Go(func() {
+		for pause(scope, agent.clock, listening) {
+			recording.Lock()
+
+			_ = settle()
+
+			recording.Unlock()
+		}
+	})
+
+	err := teller.Follow(ctx, instance, last, func(line protocol.Line) error {
+		recording.Lock()
+
+		defer recording.Unlock()
+
+		// A provider may repeat the last line, because its filter includes the time it is given.
+		if !line.At.After(last) {
+			return nil
+		}
+
+		if !limiter.admit(agent.clock.Elapsed(), len(line.Text)+32) {
+			limiter.at = line.At
+
+			return nil
+		}
+
+		if err := settle(); err != nil {
+			return err
+		}
+
+		return log.Append(line)
+	})
+
+	cancel()
+	settling.Wait()
+
+	return errors.Join(err, settle())
+}
+
+func (audience *audience) update(change func()) {
+	audience.mutex.Lock()
+
+	defer audience.mutex.Unlock()
+
+	change()
+}
+
+func (audience *audience) open(directory string, id string) (*recording, error) {
+	audience.mutex.Lock()
+
+	defer audience.mutex.Unlock()
+
+	if current := audience.logs[id]; current != nil {
+		return current, nil
+	}
+
+	log, err := console.Open(directory, memory)
+
+	if err != nil {
+		return nil, err
+	}
+
+	if audience.logs == nil {
+		audience.logs = make(map[string]*recording)
+	}
+
+	current := &recording{log: log}
+
+	audience.logs[id] = current
+
+	return current, nil
+}
+
+func (audience *audience) close() {
+	audience.mutex.Lock()
+
+	defer audience.mutex.Unlock()
+
+	for id, current := range audience.logs {
+		_ = current.log.Close()
+
+		delete(audience.logs, id)
+	}
+}
+
+// recordings returns where the output of an instance is stored, away from the files that its application can reach.
+func (agent *Agent) recordings(id string) string {
+	return filepath.Join(agent.settings.Directory, "consoles", id)
+}
+
+// silence deletes output that is too old, or whose instance is gone.
+func (agent *Agent) silence() {
+	entries, err := os.ReadDir(agent.recordings(""))
+
+	if errors.Is(err, fs.ErrNotExist) {
+		return
+	}
+
+	if err != nil {
+		agent.logger.Error("Looking for old console output failed.", "error", err)
+
+		return
+	}
+
+	for _, entry := range entries {
+		if !identifier.MatchString(entry.Name()) {
+			continue
+		}
+
+		if err := agent.neglect(entry.Name()); err != nil {
+			agent.logger.Error("Deleting old console output failed and will be retried.",
+				"instance", entry.Name(), "error", err)
+		}
+	}
+}
+
+func (agent *Agent) neglect(id string) error {
+	audience := &agent.audience
+	location := agent.recordings(id)
+
+	current, err := audience.open(location, id)
+
+	if err != nil {
+		return err
+	}
+
+	audience.mutex.Lock()
+
+	defer audience.mutex.Unlock()
+
+	_, err = os.Stat(filepath.Join(agent.settings.Directory, "instances", id))
+
+	if current.active || current.watchers > 0 || !errors.Is(err, fs.ErrNotExist) {
+		return current.log.Expire(agent.clock.Now().Add(-remembrance))
+	}
+
+	delete(audience.logs, id)
+
+	return errors.Join(current.log.Close(), os.RemoveAll(location))
+}
+
+// recite sends stored output, and what follows it when the session asks for that.
+func (agent *Agent) recite(
+	ctx context.Context,
+	stream *channel.Stream,
+	item *instance,
+	request protocol.ConsoleRequest,
+) error {
+	provider := agent.providers[item.settlement().Provider]
+
+	if _, able := provider.(Teller); !able || !hasCapability(provider, protocol.CapabilityOutput) {
+		return &files.Refusal{Code: codeUnsupported, Message: "The instance's provider has no console output."}
+	}
+
+	current, err := agent.audience.open(agent.recordings(item.id), item.id)
+
+	if err != nil {
+		return err
+	}
+
+	agent.audience.update(func() { current.watchers++ })
+
+	defer agent.audience.update(func() { current.watchers-- })
+
+	var output protocol.Output
+
+	if request.After != nil {
+		output, err = current.log.Read(*request.After)
+	} else {
+		output, err = current.log.Search(request.Before, request.Search, min(max(request.Tail, 0), recollection))
+	}
+
+	// A reader that falls behind makes the write wait. What is deleted meanwhile is reported as lost by the next read,
+	// so nothing has to be kept for it in memory.
+	for err == nil {
+		if err := channel.WriteMessage(stream, output); err != nil {
+			return err
+		}
+
+		if !request.Follow {
+			return stream.Finish()
+		}
+
+		if err := current.log.Wait(ctx, output.Next); err != nil {
+			return err
+		}
+
+		output, err = current.log.Read(output.Next)
+	}
+
+	return err
+}
+
+// command passes one line to the application. It is written nowhere on this machine.
+func (agent *Agent) command(ctx context.Context, stream *channel.Stream, item *instance, line string) error {
+	provider := agent.providers[item.settlement().Provider]
+	speaker, able := provider.(Console)
+
+	if !able || !hasCapability(provider, protocol.CapabilityConsole) {
+		return &files.Refusal{Code: codeUnsupported, Message: "The instance's provider accepts no console commands."}
+	}
+
+	if line == "" || len(line) > utterance || strings.ContainsAny(line, "\r\n\x00") {
+		return &files.Refusal{Code: codeInvalid, Message: "A command is one line that is not empty."}
+	}
+
+	limited, cancel := context.WithTimeout(ctx, observing)
+
+	defer cancel()
+
+	observed, err := provider.Observe(limited, item.id)
+
+	if err != nil {
+		return err
+	}
+
+	if !observed.running() {
+		return &files.Refusal{Code: codeStopped, Message: "The application is not running."}
+	}
+
+	if err := speaker.Send(limited, item.id, line); err != nil {
+		return err
+	}
+
+	if err := channel.WriteMessage(stream, struct{}{}); err != nil {
+		return err
+	}
+
+	return stream.Finish()
+}

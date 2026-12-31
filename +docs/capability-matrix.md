@@ -10,6 +10,7 @@ compiled from source code and also records which of their code may be reused. Ho
 - [Classification](#classification) - **Mandatory:** What each status means and when it may be used.
 - [Lifecycle and console](#lifecycle-and-console) - **Reference:** Power, readiness, crashes, console, and statistics.
 - [Files and SFTP](#files-and-sftp) - **Reference:** File management, transfers, and remote access.
+- [Design choices](#design-choices) - **Reference:** Which panel's design Runtime follows for the console and files.
 - [Definitions and installation](#definitions-and-installation) - **Reference:** Eggs, variables, images, and
   installers.
 - [Machines and limits](#machines-and-limits) - **Reference:** Nodes, allocations, limits, networks, and mounts.
@@ -62,10 +63,10 @@ commits and replace the source table in the same change.
 | Crash record with recent output | `LW:server/crash.go` | **Required** | Pelican only. Part of the crash policy addition |
 | Same state after a machine restart | `W:cmd/root.go` | **Implemented** | `internal/agent/offline_test.go::TestMachineRestartDuringOutageStartsApplications` |
 | Start while the control plane is down | None. `W:server/power.go` needs the panel | **Implemented** | Neither panel offers it. Same test |
-| Live console and history | `W:router/websocket/websocket.go` | **Planned** | [17C](../ROADMAP.md#phase-c-operational-management) |
-| Send console commands | `W:router/router_server.go` | **Planned** | [17C](../ROADMAP.md#phase-c-operational-management) |
-| Console output throttling | `W:server/console.go` | **Planned** | Part of the console in [17C](../ROADMAP.md#phase-c-operational-management) |
-| Log excerpt through the API | `P2:routes/api-client.php` | **Planned** | Pterodactyl 2.x only. Searchable history in [17C](../ROADMAP.md#phase-c-operational-management) |
+| Live console and history | `W:router/websocket/websocket.go` | **Implemented** | Docker provider, through the API and CLI. History is searchable and survives restarts and crashes. `internal/control/sessions/sessions_test.go::TestConsoleAcrossServers`. See [design choices](#design-choices) |
+| Send console commands | `W:router/router_server.go` | **Implemented** | A permission of its own. The text is never recorded. `internal/control/sessions/sessions_test.go::TestConsoleAcrossServers` |
+| Console output throttling | `W:server/console.go` | **Implemented** | Lines beyond the limit are counted and shown as missing. `internal/agent/session_test.go::TestSessionFloodIsBoundedAndCounted` |
+| Log excerpt through the API | `P2:routes/api-client.php` | **Implemented** | Pterodactyl 2.x only. `GET /console/history`, with a search. `internal/control/sessions/sessions_test.go::TestConsoleAcrossServers` |
 | Live processor, memory, network, and disk use | `W:environment/docker/stats.go`, `W:server/resources.go` | **Partial** | Measured every 30 seconds, files every five minutes: `internal/agent/usage_test.go`. A live stream is in [17C](../ROADMAP.md#phase-c-operational-management) |
 | Bulk power actions | `P2:app/Console/Commands/Server/BulkPowerActionCommand.php` | **Implemented** | Reports a result for each instance. A whole application restarts within its limits. `internal/control/fleet/restart_test.go`, `test/e2e/rollout_test.go` |
 | Suspend a server | `P2:routes/api-application.php` | **Required** | Stopping is not a hold, because any operator can start the instance again |
@@ -75,10 +76,10 @@ commits and replace the source table in the same change.
 
 | Capability | Evidence | Status | Runtime |
 | --- | --- | --- | --- |
-| Browse, read, and edit files | `W:router/router_server_files.go` | **Planned** | [17C](../ROADMAP.md#phase-c-operational-management). Managed files are edited as configuration today |
-| Create, rename, copy, delete, and change mode | `W:router/router_server_files.go` | **Planned** | [17C](../ROADMAP.md#phase-c-operational-management) |
-| Upload and download through signed links | `W:router/router_download.go`, `W:router/tokens/upload.go` | **Planned** | [17C](../ROADMAP.md#phase-c-operational-management) |
-| Compress and extract | `W:server/filesystem/compress.go` | **Planned** | [17C](../ROADMAP.md#phase-c-operational-management) |
+| Browse, read, and edit files | `W:router/router_server_files.go` | **Implemented** | Docker provider, through the API and CLI. Marks managed, rendered, and drifted files. `internal/control/sessions/sessions_test.go::TestFilesAcrossServers` |
+| Create, rename, copy, delete, and change mode | `W:router/router_server_files.go` | **Partial** | Copying and changing the mode are missing, and belong to [17C](../ROADMAP.md#phase-c-operational-management). `internal/agent/files/files_test.go::TestMoveAndDelete` |
+| Upload and download through signed links | `W:router/router_download.go`, `W:router/tokens/upload.go` | **Implemented** | Authenticated requests instead of links. `internal/control/sessions/sessions_test.go::TestFilesAcrossServers` |
+| Compress and extract | `W:server/filesystem/compress.go` | **Implemented** | ZIP and gzip-compressed TAR. `internal/agent/files/files_test.go::TestHostileArchivesAreRefusedWhole` |
 | Fetch a remote URL into a server | `W:router/downloader/downloader.go` | **Required** | Needs protection against internal addresses |
 | Search files | `LW:router/router_server_files.go` | **Planned** | Pelican only. Part of browsing in [17C](../ROADMAP.md#phase-c-operational-management) |
 | Paths hidden from users | `W:server/filesystem/ignore.go` | **Required** | An egg's file denylist. Ownership covers managed paths, but nothing protects chosen data paths |
@@ -87,6 +88,22 @@ commits and replace the source table in the same change.
 | Read-only SFTP for a machine | `W:config/config.go` | **Excluded** | Permissions decide who writes. A machine-wide switch would be a second rule |
 | Configuration files rewritten at every start | `W:server/config_parser.go`, `W:parser/parser.go` | **Implemented** | Replaced by patches and templates applied at deployment. `internal/deploy/engine_test.go` |
 | Atomic file deployment with rollback | None. `W:server/filesystem/filesystem.go` writes in place | **Implemented** | Neither panel offers it. `internal/agent/agent_test.go::TestFailedReadinessRestoresFilesAndWorkload` |
+
+## Design choices
+
+The two panels share most of this design, because Pelican's daemon began as a copy of Wings. Where they differ, or where
+neither fits, these are the choices for the console and files:
+
+| Question | Panels | Runtime |
+| --- | --- | --- |
+| How a browser reaches the console | Both connect the browser to the machine's daemon with a token that lasts ten minutes | **Neither.** Everything passes through the server, because agents accept no connections. Access is checked while a session lasts, so there is no token to renew or steal |
+| Console history | Pterodactyl 2.x offers a log excerpt through its API. Pelican keeps recent output with a crash record | **Both ideas, combined.** The agent records output continuously, so one searchable history serves the console, the API, and the time before a crash |
+| Output that arrives too quickly | Both drop lines above a limit and say so once, without a count. Only Pterodactyl makes long lines cost more. A slow reader loses the oldest output unannounced in both | **Pterodactyl's limit by amount,** in bytes, with the number of missing lines recorded where they belong. A slow reader loses nothing, because output is sent from the agent's records |
+| Command records | Both keep every command in full in the activity log | **Neither.** The log names the person and the time, because a command can contain a password |
+| Replacing a file | Pterodactyl truncates it in place. Pelican writes a new one only if the size is unknown | **Pelican's replacement, for every write.** An interrupted upload never leaves half a file |
+| Two people editing one file | Neither detects it | A digest of the version that was read, checked when the file is replaced |
+| Unpacking an archive | Both write each entry over the live files as they read it and skip special files. Pelican stops at an entry that leaves the folder, after earlier ones were written | **Pelican's refusal, before anything is written.** The archive is checked and unpacked completely first, and refused as a whole. Links are refused too |
+| Finding files | Only Pelican has a search | **Pelican's search** is the stronger design and remains to be built in [17C](../ROADMAP.md#phase-c-operational-management) |
 
 ## Definitions and installation
 

@@ -56,9 +56,9 @@ var shared = []string{"getAgent", "getAgentUsage", "getCapacity", "listAgents", 
 // was used.
 var (
 	passing = []string{
-		"audits", "audit_chains", "audit_checkpoints", "audit_positions", "audit_queue", "audit_repeats", "audit_seals",
-		"event_horizon", "events", "goose_db_version", "known_browsers", "server_replicas", "sessions", "sign_in_flows",
-		"usage_points", "usage_windows",
+		"agent_channels", "audits", "audit_chains", "audit_checkpoints", "audit_positions", "audit_queue",
+		"audit_repeats", "audit_seals", "event_horizon", "events", "goose_db_version", "known_browsers",
+		"server_replicas", "sessions", "sign_in_flows", "usage_points", "usage_windows",
 	}
 
 	usage = []string{"last_used_at", "last_seen_at"}
@@ -468,7 +468,10 @@ func (estate *estate) send(
 	}
 
 	// Without an event ID the stream would hold only what happens from now on.
-	request.Header.Set("Last-Event-ID", "1-0")
+	if strings.HasSuffix(path, "/events") {
+		request.Header.Set("Last-Event-ID", "1-0")
+	}
+
 	request.Header.Set("Idempotency-Key", uuid.NewString())
 
 	client := http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}

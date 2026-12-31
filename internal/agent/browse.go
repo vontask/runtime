@@ -1,0 +1,436 @@
+package agent
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"os"
+	"path/filepath"
+
+	"github.com/google/uuid"
+
+	"github.com/vontask/runtime/internal/agent/files"
+	"github.com/vontask/runtime/internal/deploy"
+	"github.com/vontask/runtime/internal/protocol"
+	"github.com/vontask/runtime/internal/protocol/channel"
+)
+
+// heaviest is the most that one change may write in bytes, whatever the control plane asks for.
+const heaviest = 16 << 30
+
+var errCrowded = &files.Refusal{Code: codeInvalid, Message: "The request must name between 1 and 100 paths."}
+
+// attempted names an unfinished file, so that it can be deleted after an interruption.
+type attempted struct {
+	Instance string `json:"instance"`
+
+	Path string `json:"path"`
+}
+
+// change is one request in progress. Content is prepared first, without holding the instance. Only commit excludes
+// deployments, which is quick.
+type change struct {
+	tree    *files.Tree
+	request protocol.FileRequest
+	reply   protocol.FileReply
+
+	// touched lists the paths that evidence names.
+	touched []string
+
+	commit func() error
+
+	// clean runs afterwards, whether or not the change succeeded.
+	clean func()
+}
+
+// location returns the directory of the live files. It changes nothing, unlike opening an engine.
+func (agent *Agent) location(item *instance) (string, error) {
+	supplied, err := agent.house(item)
+
+	if err != nil || supplied != "" {
+		return supplied, err
+	}
+
+	return filepath.Join(item.directory, deploy.FilesDirectory), nil
+}
+
+func (agent *Agent) inside(item *instance, session protocol.Session) (*files.Tree, error) {
+	location, err := agent.location(item)
+
+	if err == nil {
+		_, err = os.Stat(location)
+	}
+
+	if errors.Is(err, ErrAbsent) || errors.Is(err, os.ErrNotExist) {
+		return nil, &files.Refusal{Code: codeMissing, Message: "The instance has no files yet."}
+	}
+
+	if err != nil {
+		return nil, err
+	}
+
+	item.mutex.Lock()
+
+	drifted := item.drifted
+
+	item.mutex.Unlock()
+
+	return files.Open(location, files.Options{
+		Claims:  func() (map[string]bool, error) { return deploy.Claims(item.directory) },
+		Drifted: drifted,
+		Reveal:  session.Reveal,
+		Managed: session.Managed,
+		Mark:    func(path string) (func(), error) { return agent.remember(item.id, path) },
+	})
+}
+
+// remember records an unfinished file until the returned function forgets it.
+func (agent *Agent) remember(instance string, path string) (func(), error) {
+	target := filepath.Join(agent.settings.Directory, "sessions", uuid.NewString()+".json")
+
+	if err := writeRecord(target, attempted{Instance: instance, Path: path}); err != nil {
+		return nil, err
+	}
+
+	return func() { _ = os.Remove(target) }, nil
+}
+
+// tidy deletes files that sessions had not finished when the agent stopped.
+func (agent *Agent) tidy() {
+	directory := filepath.Join(agent.settings.Directory, "sessions")
+
+	if err := os.MkdirAll(directory, 0o700); err != nil {
+		agent.logger.Error("Preparing for sessions failed.", "error", err)
+
+		return
+	}
+
+	entries, err := os.ReadDir(directory)
+
+	if err != nil {
+		agent.logger.Error("Looking for unfinished files failed.", "error", err)
+
+		return
+	}
+
+	for _, entry := range entries {
+		var record attempted
+
+		target := filepath.Join(directory, entry.Name())
+
+		// A record that cannot be read was interrupted itself, before its file existed.
+		if readRecord(target, &record) == nil {
+			if err := agent.abandon(record); err != nil {
+				agent.logger.Error("Deleting an unfinished file failed.", "instance", record.Instance, "error", err)
+
+				continue
+			}
+		}
+
+		_ = os.Remove(target)
+	}
+}
+
+func (agent *Agent) abandon(record attempted) error {
+	agent.mutex.Lock()
+
+	item := agent.instances[record.Instance]
+
+	agent.mutex.Unlock()
+
+	if item == nil {
+		return nil
+	}
+
+	location, err := agent.location(item)
+
+	if errors.Is(err, ErrAbsent) {
+		return nil
+	}
+
+	if err != nil {
+		return err
+	}
+
+	return files.Sweep(location, record.Path)
+}
+
+// browse lists a folder or sends a file. It waits for nothing that a deployment holds.
+func (agent *Agent) browse(stream *channel.Stream, item *instance, session protocol.Session) error {
+	tree, err := agent.inside(item, session)
+
+	if err != nil {
+		return err
+	}
+
+	defer tree.Close()
+
+	request := *session.File
+
+	switch request.Action {
+	case protocol.FileList:
+		entries, truncated, err := tree.List(request.Path)
+
+		if err != nil {
+			return err
+		}
+
+		if err := channel.WriteMessage(stream, trimReply(entries, truncated)); err != nil {
+			return err
+		}
+	case protocol.FileRead:
+		if err := sendFile(stream, tree, request); err != nil {
+			return err
+		}
+	default:
+		return &files.Refusal{Code: codeInvalid, Message: "The session cannot do this."}
+	}
+
+	return stream.Finish()
+}
+
+func sendFile(stream *channel.Stream, tree *files.Tree, request protocol.FileRequest) error {
+	content, entry, err := tree.Read(request.Path, request.Limit)
+
+	if err != nil {
+		return err
+	}
+
+	defer content.Close()
+
+	if err := channel.WriteMessage(stream, protocol.FileReply{Entry: &entry}); err != nil {
+		return err
+	}
+
+	count, err := io.Copy(stream, io.LimitReader(content, entry.Size))
+
+	if err != nil {
+		return err
+	}
+
+	if count < entry.Size {
+		return &files.Refusal{Code: files.CodeChanged, Message: "The file became shorter while it was being read."}
+	}
+
+	return nil
+}
+
+// trimReply keeps a folder with very long names within one message.
+func trimReply(entries []protocol.FileEntry, truncated bool) protocol.FileReply {
+	for {
+		reply := protocol.FileReply{Entries: entries, Truncated: truncated}
+		content, err := json.Marshal(reply)
+
+		if err != nil || len(content) <= channel.MessageLimit {
+			return reply
+		}
+
+		entries = entries[:len(entries)/2]
+		truncated = true
+	}
+}
+
+// alter carries out one change.
+func (agent *Agent) alter(
+	ctx context.Context,
+	stream *channel.Stream,
+	item *instance,
+	session protocol.Session,
+) error {
+	tree, err := agent.inside(item, session)
+
+	if err != nil {
+		return err
+	}
+
+	defer tree.Close()
+
+	change := &change{tree: tree, request: *session.File, clean: func() {}}
+
+	if err := change.prepare(ctx, stream); err != nil {
+		return err
+	}
+
+	defer func() { change.clean() }()
+
+	if err := agent.occupy(ctx, item, session, change); err != nil {
+		return err
+	}
+
+	name := change.request.Path
+
+	if change.request.Target != "" {
+		name = change.request.Target
+	}
+
+	if name != "" && change.request.Action != protocol.FileDelete {
+		if entry, err := tree.Entry(name); err == nil {
+			change.reply.Entry = &entry
+		}
+	}
+
+	if err := channel.WriteMessage(stream, change.reply); err != nil {
+		return err
+	}
+
+	return stream.Finish()
+}
+
+// prepare checks the request and does everything that needs no protection from deployments.
+func (change *change) prepare(ctx context.Context, stream *channel.Stream) error {
+	tree := change.tree
+	request := change.request
+	reply := &change.reply
+	limit := int64(heaviest)
+
+	if request.Limit > 0 {
+		limit = min(limit, request.Limit)
+	}
+
+	change.touched = []string{request.Path}
+
+	switch request.Action {
+	case protocol.FileWrite:
+		staged, err := tree.Stage(ctx, request.Path, stream, limit, request.Digest)
+
+		if err != nil {
+			return err
+		}
+
+		reply.Digest = staged.Digest
+		reply.Changed = 1
+
+		change.clean = staged.Discard
+		change.commit = func() error { return staged.Commit(request.Replace, request.Expected) }
+	case protocol.FileFolder:
+		change.commit = func() error { return tree.Create(request.Path) }
+	case protocol.FileMove:
+		reply.Changed = 1
+
+		change.touched = []string{request.Path, request.Target}
+		change.commit = func() error { return tree.Move(request.Path, request.Target, request.Replace) }
+	case protocol.FileDelete:
+		if len(request.Paths) == 0 || len(request.Paths) > files.BatchLimit {
+			return errCrowded
+		}
+
+		change.touched = request.Paths
+		change.commit = func() error {
+			count, erase, err := tree.Delete(request.Paths)
+
+			reply.Changed = count
+
+			// What was taken out of place must go even when the deletion stopped halfway. Anything that cannot be
+			// erased is no longer reachable by its name.
+			change.clean = func() { _ = erase() }
+
+			return err
+		}
+	case protocol.FileCompress:
+		if len(request.Paths) == 0 || len(request.Paths) > files.BatchLimit {
+			return errCrowded
+		}
+
+		staged, skipped, err := tree.Compress(ctx, request.Paths, request.Target, limit)
+
+		if err != nil {
+			return err
+		}
+
+		reply.Skipped = skipped
+		reply.Changed = 1
+
+		change.touched = []string{request.Target}
+		change.clean = staged.Discard
+		change.commit = func() error { return staged.Commit(request.Replace, nil) }
+	case protocol.FileExtract:
+		extraction, err := tree.Extract(ctx, request.Path, request.Target, limit)
+
+		if err != nil {
+			return err
+		}
+
+		change.touched = []string{request.Target}
+		change.clean = extraction.Discard
+		change.commit = func() error {
+			count, err := extraction.Commit(request.Replace)
+
+			reply.Changed = count
+
+			return err
+		}
+	default:
+		return &files.Refusal{Code: codeInvalid, Message: "The session cannot do this."}
+	}
+
+	return nil
+}
+
+// occupy keeps deployments away while a change is put in place, and records the change as evidence.
+func (agent *Agent) occupy(ctx context.Context, item *instance, session protocol.Session, change *change) error {
+	limited, cancel := context.WithTimeout(ctx, lenience)
+
+	defer cancel()
+
+	busy := &files.Refusal{
+		Code: codeBusy, Message: "A deployment or another change is using the instance. Try again soon.",
+	}
+
+	if err := item.acquire(limited); err != nil {
+		if ctx.Err() != nil {
+			return context.Cause(ctx)
+		}
+
+		return busy
+	}
+
+	defer item.free()
+
+	// The instance may have been removed or placed elsewhere while the content arrived.
+	current, err := agent.recognise(session)
+
+	if err != nil {
+		return err
+	}
+
+	item.mutex.Lock()
+
+	sound := item.recovered
+
+	item.mutex.Unlock()
+
+	if !sound || current != item {
+		return busy
+	}
+
+	record := protocol.Record{
+		Action: protocol.ActionFile, InstanceID: item.id, ReleaseID: item.active(), SessionID: session.ID,
+		Paths: change.touched,
+	}
+
+	err = agent.witness(record, "file_change_failed", change.commit)
+
+	if session.Managed {
+		agent.compare(item)
+	}
+
+	return err
+}
+
+// compare reports a change to an owned file as drift at once. The caller must hold busy.
+func (agent *Agent) compare(item *instance) {
+	engine, err := agent.open(item)
+
+	if err == nil {
+		err = errors.Join(agent.refresh(item, engine), engine.Close())
+	}
+
+	if err != nil {
+		agent.logger.Error("Checking for drift failed.", "instance", item.id, "error", err)
+
+		return
+	}
+
+	notify(agent.changed)
+}

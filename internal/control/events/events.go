@@ -137,6 +137,11 @@ func (hub *Hub) wake(workspace uuid.UUID) {
 	}
 }
 
+// Watch signals when the workspace has new events, until the returned function is called.
+func (hub *Hub) Watch(workspace uuid.UUID) (<-chan struct{}, func()) {
+	return hub.join(workspace)
+}
+
 func (hub *Hub) join(workspace uuid.UUID) (<-chan struct{}, func()) {
 	signal := make(chan struct{}, 1)
 

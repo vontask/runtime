@@ -83,6 +83,15 @@ operations, grants, policies, and audit log. External panels stay supported as p
 connection for each session would multiply reconnection and limits. A single multiplexed WebSocket keeps both apart, so
 losing it costs a console and never a deployment. Sessions therefore cannot carry anything that must be durable.
 
+**Browsers read consoles as server-sent events.** A WebSocket would need a ticket in its URL or a protocol header for
+clients with tokens, and its own reconnection. Output flows one way, so an ordinary response with the usual cookie or
+header is enough, and `Last-Event-ID` continues it. The cost is a separate request for each command, which also gives
+each command its own permission check and audit record.
+
+**A live edit of a managed file cannot be approved.** An approval names a digest of reviewed content, and a live file
+has no revision to bind it to. Where a policy asks for approval, the edit is refused and the change goes through a
+draft.
+
 **Placement generations fence machines.** An attempt number protects one operation, not an instance that has moved. A
 generation in every operation, lease, report, and local record lets an old agent refuse by itself. While that agent is
 unreachable only an operator may declare it lost, because no timeout proves that its application has stopped.

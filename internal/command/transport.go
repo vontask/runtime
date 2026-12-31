@@ -25,7 +25,11 @@ const (
 
 // transport attaches the credential, refuses unsafe destinations, and retries requests that can be repeated.
 type transport struct {
-	client     *http.Client
+	client *http.Client
+
+	// patient serves file changes, which answer only when the agent has finished.
+	patient *http.Client
+
 	credential credential
 	insecure   bool
 	interval   time.Duration
@@ -34,17 +38,18 @@ type transport struct {
 
 func newTransport(secret credential, insecure bool, interval time.Duration) *transport {
 	base := http.DefaultTransport.(*http.Transport).Clone()
+	slow := base.Clone()
 
 	base.ResponseHeaderTimeout = headerTimeout
 
+	// A redirect could carry the credential to another host or down to plain HTTP.
+	stay := func(*http.Request, []*http.Request) error {
+		return http.ErrUseLastResponse
+	}
+
 	return &transport{
-		client: &http.Client{
-			Transport: base,
-			// A redirect could carry the credential to another host or down to plain HTTP.
-			CheckRedirect: func(*http.Request, []*http.Request) error {
-				return http.ErrUseLastResponse
-			},
-		},
+		client:     &http.Client{Transport: base, CheckRedirect: stay},
+		patient:    &http.Client{Transport: slow, CheckRedirect: stay},
 		credential: secret,
 		insecure:   insecure,
 		interval:   interval,
@@ -64,9 +69,14 @@ func (wire *transport) Do(request *http.Request) (*http.Response, error) {
 	ctx := request.Context()
 
 	repeatable := retryable(request)
+	sender := wire.client
+
+	if changesFiles(request) {
+		sender = wire.patient
+	}
 
 	for attempt := 1; ; attempt++ {
-		response, err := wire.client.Do(request)
+		response, err := sender.Do(request)
 
 		wire.record(request, response)
 
@@ -154,16 +164,23 @@ func public(request *http.Request) bool {
 }
 
 // retryable excludes DELETE, whose repeat reports not_found after a lost success, and the password change,
-// whose repeat fails because the first attempt already replaced the current password.
+// whose repeat fails because the first attempt already replaced the current password. A repeated file change could
+// undo what somebody else did in between, and an upload's source has already been read.
 func retryable(request *http.Request) bool {
 	switch request.Method {
 	case http.MethodGet, http.MethodHead:
 		return true
 	case http.MethodPut:
-		return !strings.HasSuffix(request.URL.Path, "/me/password")
+		return !strings.HasSuffix(request.URL.Path, "/me/password") && !changesFiles(request)
 	default:
 		return request.Header.Get("Idempotency-Key") != ""
 	}
+}
+
+func changesFiles(request *http.Request) bool {
+	path := request.URL.Path
+
+	return request.Method != http.MethodGet && strings.Contains(path, "/instances/") && strings.Contains(path, "/files/")
 }
 
 func transient(status int) bool {

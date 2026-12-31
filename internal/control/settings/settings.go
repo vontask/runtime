@@ -50,6 +50,9 @@ type Settings struct {
 
 	Assets Assets
 
+	// Replica is the address at which other servers of this installation reach this one, or empty when it is the only one.
+	Replica string
+
 	// Metrics is the TCP address that serves Prometheus metrics to anybody who can reach it, or empty to serve none.
 	Metrics string
 
@@ -105,6 +108,14 @@ func Load(lookup func(string) string) (Settings, error) {
 		if err := settings.Level.UnmarshalText([]byte(level)); err != nil {
 			problems = append(problems, errors.New("RUNTIME_LOG_LEVEL must be debug, info, warn, or error"))
 		}
+	}
+
+	if value := strings.TrimSuffix(lookup("RUNTIME_REPLICA_URL"), "/"); value != "" {
+		if !isAddress(value) {
+			problems = append(problems, errors.New("RUNTIME_REPLICA_URL must be an http or https address"))
+		}
+
+		settings.Replica = value
 	}
 
 	assets, failures := loadAssets(lookup)

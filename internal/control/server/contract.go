@@ -169,6 +169,11 @@ func (contract *contract) check(r *http.Request, item *openapi3.PathItem, operat
 		}
 	}
 
+	// The caller is already authenticated. The validator's own check would read the whole body into memory, however large.
+	authenticated := *operation
+
+	authenticated.Security = &openapi3.SecurityRequirements{}
+
 	err := openapi3filter.ValidateRequest(r.Context(), &openapi3filter.RequestValidationInput{
 		Request:    r,
 		PathParams: values,
@@ -176,10 +181,9 @@ func (contract *contract) check(r *http.Request, item *openapi3.PathItem, operat
 			Spec:      contract.document,
 			PathItem:  item,
 			Method:    r.Method,
-			Operation: operation,
+			Operation: &authenticated,
 		},
 		Options: &openapi3filter.Options{
-			AuthenticationFunc:         openapi3filter.NoopAuthenticationFunc,
 			ExcludeReadOnlyValidations: true,
 			SkipSettingDefaults:        true,
 			ExcludeRequestBody:         isBinary(operation),

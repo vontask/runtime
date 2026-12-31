@@ -1,0 +1,198 @@
+package mcp
+
+import (
+	"context"
+	"encoding/json"
+
+	"github.com/vontask/runtime/internal/client"
+)
+
+const (
+	linesDefault = 100
+	linesCeiling = itemLimit
+)
+
+type consoleInput struct {
+	Instance  string `json:"instance" jsonschema:"instance ID from find"`
+	Workspace string `json:"workspace,omitempty" jsonschema:"workspace slug or ID"`
+	Search    string `json:"search,omitempty" jsonschema:"only lines with this text, regardless of letter case"`
+	Before    int64  `json:"before,omitempty" jsonschema:"only lines before this position, to read further back"`
+	Limit     int    `json:"limit,omitempty" jsonschema:"most lines, default 100, at most 200"`
+}
+
+type folderInput struct {
+	Instance  string `json:"instance" jsonschema:"instance ID from find"`
+	Workspace string `json:"workspace,omitempty" jsonschema:"workspace slug or ID"`
+	Path      string `json:"path,omitempty" jsonschema:"folder below the live directory, which is the default"`
+	Offset    int    `json:"offset,omitempty" jsonschema:"entries to skip"`
+}
+
+type fileInput struct {
+	Instance  string `json:"instance" jsonschema:"instance ID from find"`
+	Path      string `json:"path" jsonschema:"text file below the live directory"`
+	Workspace string `json:"workspace,omitempty" jsonschema:"workspace slug or ID"`
+	Offset    int    `json:"offset,omitempty" jsonschema:"bytes to skip"`
+}
+
+func (link *bridge) sessions() {
+	register(link, "read_console",
+		"Read or search an instance's recent console output, oldest line first. It is audited, and the output may "+
+			"contain secrets that the application printed. Do not repeat them.",
+		reads, nil, bounded(link, link.console))
+
+	register(link, "list_files",
+		"List a folder in an instance's live directory. It marks files that the active release owns as managed.",
+		reads, nil, bounded(link, link.folder))
+
+	register(link, "read_file",
+		"Read a text file of at most 1 MiB in an instance's live directory. It is audited. Files that Runtime wrote "+
+			"variables into are refused, because they may hold secrets.",
+		reads, nil, bounded(link, link.file))
+}
+
+func (link *bridge) console(ctx context.Context, input consoleInput) (report, error) {
+	result := report{Record: map[string]any{}, Notice: notice}
+
+	space, found, err := link.target(ctx, input.Workspace, "instance", input.Instance)
+
+	if err != nil {
+		return result, err
+	}
+
+	limit := linesDefault
+
+	if input.Limit > 0 {
+		limit = min(input.Limit, linesCeiling)
+	}
+
+	params := &client.ReadConsoleParams{Limit: &limit}
+
+	if input.Search != "" {
+		params.Search = &input.Search
+	}
+
+	if input.Before > 0 {
+		params.Before = &input.Before
+	}
+
+	output, err := record(link.api.ReadConsole(ctx, space, found, params))
+
+	if err != nil {
+		return result, err
+	}
+
+	lines, _ := output["lines"].([]any)
+	start, size := len(lines), 0
+
+	// The newest lines matter most, so those that do not fit are left out from the start.
+	for start > 0 {
+		line, _ := lines[start-1].(map[string]any)
+		text, _ := line["text"].(string)
+
+		size += len(text)
+
+		if size > contentLimit && start < len(lines) {
+			output["earlier"] = true
+
+			break
+		}
+
+		start--
+	}
+
+	output["lines"] = lines[start:]
+
+	if output["earlier"] == true {
+		result.Next = "Call again with before set to the position of the first line to read further back."
+	}
+
+	result.Record = output
+
+	return result, nil
+}
+
+func (link *bridge) folder(ctx context.Context, input folderInput) (report, error) {
+	result := report{Record: map[string]any{}, Notice: notice}
+
+	space, found, err := link.target(ctx, input.Workspace, "instance", input.Instance)
+
+	if err != nil {
+		return result, err
+	}
+
+	params := &client.ListFilesParams{}
+
+	if input.Path != "" {
+		params.Path = &input.Path
+	}
+
+	folder, err := fetch[map[string]any](link.api.ListFiles(ctx, space, found, params))
+
+	if err != nil {
+		return result, err
+	}
+
+	entries, _ := folder["entries"].([]any)
+
+	start := min(max(input.Offset, 0), len(entries))
+	end := min(start+itemLimit, len(entries))
+
+	folder["entries"] = entries[start:end]
+	folder["entriesTotal"] = len(entries)
+
+	if end < len(entries) {
+		folder["nextOffset"] = end
+		result.Next = "Call again with offset set to nextOffset for the remaining entries."
+	}
+
+	result.Record = folder
+
+	return result, nil
+}
+
+func (link *bridge) file(ctx context.Context, input fileInput) (report, error) {
+	result := report{Record: map[string]any{}, Notice: notice}
+
+	space, found, err := link.target(ctx, input.Workspace, "instance", input.Instance)
+
+	if err != nil {
+		return result, err
+	}
+
+	content, err := receive(link.api.ReadFile(ctx, space, found, &client.ReadFileParams{Path: input.Path}))
+
+	if err != nil {
+		return result, err
+	}
+
+	var file client.FileText
+
+	if err := json.Unmarshal(content, &file); err != nil {
+		return result, err
+	}
+
+	// The API allows this to people who may reveal secrets. An assistant's context is not a place for them.
+	if file.Entry.Rendered {
+		return result, &refusal{
+			Code:    "secret_protected",
+			Message: "Runtime wrote variables into this file, so it may hold secrets.",
+			Next:    "Use read_configuration to see the file without its values.",
+		}
+	}
+
+	result.Record = map[string]any{
+		"path": file.Path, "digest": file.Digest, "size": file.Entry.Size, "managed": file.Entry.Managed,
+		"drifted": file.Entry.Drifted, "modifiedAt": file.Entry.ModifiedAt,
+	}
+
+	text, next := window([]byte(file.Content), input.Offset)
+
+	result.Record["content"] = text
+
+	if next > 0 {
+		result.Record["nextOffset"] = next
+		result.Next = "Call again with offset set to nextOffset for the rest of the file."
+	}
+
+	return result, nil
+}

@@ -86,8 +86,9 @@ Each role includes the ones above it. The separate `auditor` role reads configur
 nothing. Permission names, rather than role names, are checked in code. `GET /workspaces/{workspaceId}/roles` lists
 every role with its permissions.
 
-`console.read`, `console.write`, `file.read`, `file.write`, `backup.read`, `backup.create`, `backup.restore`, and
-`schedule.manage` are reserved for the capabilities in `native-execution.md`. No endpoint checks them.
+`instance-sessions.md` defines `console.read`, `console.write`, `file.read`, and `file.write`. `backup.read`,
+`backup.create`, `backup.restore`, and `schedule.manage` are reserved for the capabilities in `native-execution.md`. No
+endpoint checks those four.
 
 ### Custom roles
 

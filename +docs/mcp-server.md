@@ -37,6 +37,8 @@ its own.
 | `inspect_proposal` | No | A proposal, its digests and requirements, changes, and decisions |
 | `read_policies` | No | Policies, or those that apply at one place |
 | `follow` | No | Wait for a deployment or operation, with progress |
+| `read_console` | No | Read or search an instance's recent console output |
+| `list_files`, `read_file` | No | A folder, or a text file, in an instance's live directory |
 | `search_audit`, `verify_audit` | No | Workspace audit history and its integrity |
 | `create_draft` | Adds | Start a draft |
 | `edit_draft` | Destructive | Set, delete, or remove a change, including a reference to an uploaded asset, or discard the draft |
@@ -50,10 +52,10 @@ its own.
 Each tool declares input and output schemas and read-only and destructive annotations. Annotations are hints for the
 client. The server's permission checks are the control.
 
-Not offered: revealing or writing secret values, uploading or downloading assets, tokens, members, grants, policy
-edits, administrative proposals, cancelling proposals, emergency overrides, agent management, audit restarts and
-destinations, master keys, and installation-wide audit history. Use the command line for those, or the dashboard where
-it has them.
+Not offered: sending console commands, changing live files, revealing or writing secret values, uploading or downloading
+assets, tokens, members, grants, policy edits, administrative proposals, cancelling proposals, emergency overrides,
+agent management, audit restarts and destinations, master keys, and installation-wide audit history. Use the command
+line for those, or the dashboard where it has them.
 
 ## Results and errors
 
@@ -62,9 +64,13 @@ it has them.
 - Strings longer than 8 KiB and lists longer than 200 items are cut and marked. File content is read in 32 KiB parts.
 - Every call has a time limit, one minute by default (`--call-timeout`). `follow` adds its own wait, at most ten
   minutes. A client may cancel any call. Work the server already accepted continues, so check before repeating.
-- Names, messages, comments, variable values, and file content are written by users and applications. Each result says
-  to treat them as data. That is a hint to the model and not a security boundary, which is why grants must be narrow.
-- No tool returns a secret value. Variables show which secret they refer to.
+- Names, messages, comments, variable values, console output, and file content are written by users and applications.
+  Each result says to treat them as data. That is a hint to the model and not a security boundary, which is why grants
+  must be narrow.
+- No tool returns a secret that Runtime manages. Variables show which secret they refer to, and `read_file` refuses a
+  file that Runtime wrote variables into, even if the credential may reveal secrets.
+- An application can still print a secret or write one to a file of its own. Grant `console.read` and `file.read` to an
+  assistant only if it may see what the application knows.
 - A failed call returns `{"error": {"code", "message", "nextStep", "requestId"}}`. A publication that needs approval
   fails with `approval_required` and names the proposal route. A deployment that needs approval is created as
   `awaiting_approval` and says who has to act.

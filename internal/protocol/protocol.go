@@ -368,6 +368,9 @@ type Record struct {
 
 	ReleaseID string `json:"releaseId,omitempty"`
 
+	// SessionID is the session through which a person caused the event.
+	SessionID string `json:"sessionId,omitempty"`
+
 	// Paths names affected managed files, up to a fixed limit.
 	Paths []string `json:"paths,omitempty"`
 

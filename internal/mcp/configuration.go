@@ -113,7 +113,21 @@ func (link *bridge) read(ctx context.Context, input readInput) (report, error) {
 		return result, nil
 	}
 
-	start := min(offset, len(content))
+	text, next := window(content, offset)
+
+	result.Record["content"] = text
+
+	if next > 0 {
+		result.Record["nextOffset"] = next
+		result.Next = "Call again with offset set to nextOffset for the rest of the file."
+	}
+
+	return result, nil
+}
+
+// window returns the part of a text that starts at offset, and the offset of the next part or zero after the last.
+func window(content []byte, offset int) (string, int) {
+	start := min(max(offset, 0), len(content))
 	end := min(start+contentLimit, len(content))
 
 	for start < end && !utf8.RuneStart(content[start]) {
@@ -124,12 +138,9 @@ func (link *bridge) read(ctx context.Context, input readInput) (report, error) {
 		end--
 	}
 
-	result.Record["content"] = string(content[start:end])
-
-	if end < len(content) {
-		result.Record["nextOffset"] = end
-		result.Next = "Call again with offset set to nextOffset for the rest of the file."
+	if end == len(content) {
+		return string(content[start:end]), 0
 	}
 
-	return result, nil
+	return string(content[start:end]), end
 }

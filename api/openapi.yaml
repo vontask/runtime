@@ -26,6 +26,7 @@ tags:
   - name: secrets
   - name: releases
   - name: fleet
+  - name: sessions
   - name: governance
   - name: history
 
@@ -2100,6 +2101,244 @@ paths:
         '200': {description: Usage, content: {application/json: {schema: {$ref: '#/components/schemas/UsageHistory'}}}}
         default: {$ref: '#/components/responses/Error'}
 
+  /workspaces/{workspaceId}/instances/{instanceId}/console/stream:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/InstancePath'
+    get:
+      operationId: streamConsole
+      x-audit: console.opened
+      x-rate-limit: expensive
+      tags: [sessions]
+      summary: Stream console output as server-sent events.
+      description: >-
+        Needs `console.read`. An `output` event has a `ConsoleOutput` as `data` and the position to continue from as
+        `id`. Send that ID as `Last-Event-ID` to continue without gaps or repeats. An `end` event has a `SessionEnd` as
+        `data` and is the last one. The stream ends within seconds of the loss of the permission, the sign-in, the token,
+        or the instance's placement. Output may contain secrets.
+      parameters:
+        - {name: Last-Event-ID, in: header, description: The position to continue from. It replaces `tail`., schema: {type: string, maxLength: 20, pattern: '^[0-9]*$'}}
+        - {name: tail, in: query, description: The number of recent lines to begin with., schema: {type: integer, minimum: 0, maximum: 1000, default: 200}}
+      responses:
+        '200': {description: Event stream, content: {text/event-stream: {schema: {type: string}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/instances/{instanceId}/console/history:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/InstancePath'
+    get:
+      operationId: readConsole
+      x-audit: console.history_read
+      x-rate-limit: expensive
+      tags: [sessions]
+      summary: Read or search recent console output.
+      description: >-
+        Needs `console.read`. Returns the newest matching lines, oldest first. The agent keeps at most 7 days and 8 MiB
+        for each instance. Output may contain secrets.
+      parameters:
+        - {name: search, in: query, description: 'Return lines that contain this text, regardless of letter case.', schema: {type: string, maxLength: 200}}
+        - {name: before, in: query, description: Return lines before this position., schema: {type: integer, format: int64, minimum: 0}}
+        - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 1000, default: 200}}
+      responses:
+        '200': {description: Output, content: {application/json: {schema: {$ref: '#/components/schemas/ConsoleOutput'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/instances/{instanceId}/console/commands:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/InstancePath'
+    post:
+      operationId: sendConsoleCommand
+      x-audit: console.command_sent
+      x-rate-limit: expensive
+      tags: [sessions]
+      summary: Send one line to the application's console.
+      description: >-
+        Needs `console.write`. The audit log records that a command was sent and by whom, never its text. A response
+        that never arrived does not show whether the application received the command.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/ConsoleCommand'}}}
+      responses:
+        '204': {description: The application's input accepted the line}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/instances/{instanceId}/files:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/InstancePath'
+    get:
+      operationId: listFiles
+      x-audit: file.listed
+      tags: [sessions]
+      summary: List a folder in the instance's live directory.
+      description: >-
+        Needs `file.read`. `managed` marks what the active release owns. A folder with more than 5,000 entries is cut
+        short.
+      parameters:
+        - {name: path, in: query, description: The live directory itself when absent., schema: {type: string, maxLength: 1024}}
+      responses:
+        '200': {description: Entries, content: {application/json: {schema: {$ref: '#/components/schemas/FileListing'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/instances/{instanceId}/files/text:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/InstancePath'
+    get:
+      operationId: readFile
+      x-audit: file.read
+      tags: [sessions]
+      summary: Read a text file of at most 1 MiB.
+      description: >-
+        Needs `file.read`, and `secret.reveal` for a file that Runtime rendered. Fails with `file_not_text` unless the
+        content is UTF-8. Keep `digest` to detect other people's edits when you write the file.
+      parameters:
+        - $ref: '#/components/parameters/FilePath'
+      responses:
+        '200': {description: Content, content: {application/json: {schema: {$ref: '#/components/schemas/FileText'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    put:
+      operationId: writeFile
+      x-audit: file.written
+      tags: [sessions]
+      summary: Create or replace a text file of at most 1 MiB.
+      description: Needs `file.write`. See `FileChange` for the rules that every change follows.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/FileWrite'}}}
+      responses:
+        '200': {description: The change was made, content: {application/json: {schema: {$ref: '#/components/schemas/FileChange'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/instances/{instanceId}/files/content:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/InstancePath'
+    get:
+      operationId: downloadFile
+      x-audit: file.downloaded
+      x-rate-limit: expensive
+      tags: [sessions]
+      summary: Download a file.
+      description: >-
+        Needs `file.read`, and `secret.reveal` for a file that Runtime rendered. A download that fails after it began
+        closes the connection before `Content-Length` bytes have arrived.
+      parameters:
+        - $ref: '#/components/parameters/FilePath'
+      responses:
+        '200': {description: Raw bytes, content: {application/octet-stream: {schema: {type: string, format: binary}}}}
+        default: {$ref: '#/components/responses/Error'}
+    put:
+      operationId: uploadFile
+      x-audit: file.uploaded
+      x-rate-limit: expensive
+      tags: [sessions]
+      summary: Upload a file of at most 16 GiB.
+      description: >-
+        Needs `file.write`. The file appears only after all of it has arrived. See `FileChange` for the rules that every
+        change follows.
+      parameters:
+        - $ref: '#/components/parameters/FilePath'
+        - {name: digest, in: query, description: The SHA-256 digest that the content must have., schema: {$ref: '#/components/schemas/ContentDigest'}}
+        - {name: replace, in: query, description: Allow an existing file to be replaced., schema: {type: boolean, default: false}}
+        - {name: managed, in: query, description: Allow a change to a file that the active release owns., schema: {type: boolean, default: false}}
+      requestBody:
+        required: true
+        content: {application/octet-stream: {schema: {type: string, format: binary}}}
+      responses:
+        '200': {description: The change was made, content: {application/json: {schema: {$ref: '#/components/schemas/FileChange'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/instances/{instanceId}/files/folders:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/InstancePath'
+    post:
+      operationId: createFolder
+      x-audit: file.folder_created
+      tags: [sessions]
+      summary: Create a folder in an existing one.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/FolderCreate'}}}
+      responses:
+        '200': {description: The change was made, content: {application/json: {schema: {$ref: '#/components/schemas/FileChange'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/instances/{instanceId}/files/move:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/InstancePath'
+    post:
+      operationId: moveFile
+      x-audit: file.moved
+      tags: [sessions]
+      summary: Move or rename a file or folder.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/FileMove'}}}
+      responses:
+        '200': {description: The change was made, content: {application/json: {schema: {$ref: '#/components/schemas/FileChange'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/instances/{instanceId}/files/delete:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/InstancePath'
+    post:
+      operationId: deleteFiles
+      x-audit: file.deleted
+      tags: [sessions]
+      summary: Delete files and folders with everything in them.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/FileDelete'}}}
+      responses:
+        '200': {description: The change was made, content: {application/json: {schema: {$ref: '#/components/schemas/FileChange'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/instances/{instanceId}/files/compress:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/InstancePath'
+    post:
+      operationId: compressFiles
+      x-audit: file.compressed
+      x-rate-limit: expensive
+      tags: [sessions]
+      summary: Pack files and folders into a new archive.
+      description: >-
+        `target` ends in `.zip`, `.tar.gz`, or `.tgz`. Links and special files are left out, and so are files that
+        Runtime rendered unless you have `secret.reveal`.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/FileCompress'}}}
+      responses:
+        '200': {description: The change was made, content: {application/json: {schema: {$ref: '#/components/schemas/FileChange'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/instances/{instanceId}/files/extract:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/InstancePath'
+    post:
+      operationId: extractFile
+      x-audit: file.extracted
+      x-rate-limit: expensive
+      tags: [sessions]
+      summary: Unpack an archive into a folder.
+      description: >-
+        Reads `.zip`, `.tar.gz`, and `.tgz`. An archive that holds links, special files, or paths outside the folder is
+        refused as a whole, and nothing is unpacked.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/FileExtract'}}}
+      responses:
+        '200': {description: The change was made, content: {application/json: {schema: {$ref: '#/components/schemas/FileChange'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
   /workspaces/{workspaceId}/agents/{agentId}/usage:
     parameters:
       - $ref: '#/components/parameters/WorkspaceId'
@@ -2715,6 +2954,7 @@ components:
     DeploymentPath: {name: deploymentId, in: path, required: true, schema: {type: string, format: uuid}}
     PolicyPath: {name: policyId, in: path, required: true, schema: {type: string, format: uuid}}
     ProposalPath: {name: proposalId, in: path, required: true, schema: {type: string, format: uuid}}
+    InstancePath: {name: instanceId, in: path, required: true, schema: {type: string, format: uuid}}
     AssetPath: {name: assetId, in: path, required: true, schema: {type: string, format: uuid}}
     UploadPath: {name: uploadId, in: path, required: true, schema: {type: string, format: uuid}}
     WebhookPath: {name: webhookId, in: path, required: true, schema: {type: string, format: uuid}}
@@ -4729,6 +4969,126 @@ components:
       properties:
         items: {type: array, items: {$ref: '#/components/schemas/InstallationAudit'}}
         nextCursor: {type: string}
+    LivePath: {type: string, minLength: 1, maxLength: 1024, description: 'A path below the instance''s live directory, with forward slashes.'}
+    ContentDigest: {type: string, pattern: '^[0-9a-f]{64}$', description: A SHA-256 digest in lowercase hexadecimal.}
+    ManagedFlag: {type: boolean, default: false, description: Allow a change to files that the active release owns. See `FileChange`.}
+    SessionEnd:
+      type: object
+      required: [code, message]
+      properties:
+        code: {type: string, description: 'The reason, in the vocabulary of `ErrorCode`.'}
+        message: {type: string}
+    ConsoleOutput:
+      type: object
+      required: [lines, next, lost, earlier]
+      properties:
+        lines: {type: array, items: {$ref: '#/components/schemas/ConsoleLine'}}
+        next: {type: integer, format: int64, description: The position after the last line.}
+        lost: {type: boolean, description: Output before these lines had already been deleted.}
+        earlier: {type: boolean, description: 'More output precedes these lines. Read it with `before` set to the first line''s position.'}
+    ConsoleLine:
+      type: object
+      required: [position, at, stream, text, dropped]
+      properties:
+        position: {type: integer, format: int64, description: Increases by an arbitrary amount from line to line.}
+        at: {type: string, format: date-time}
+        stream: {type: string, enum: [stdout, stderr], x-enum-varnames: [ConsoleStdout, ConsoleStderr]}
+        text: {type: string, description: 'Raw output, which may hold secrets, terminal control sequences, and markup. Never insert it into a page as HTML.'}
+        dropped: {type: integer, format: int64, description: 'Lines that were not kept because the application wrote too quickly. `text` is then empty.'}
+    ConsoleCommand:
+      type: object
+      required: [command]
+      properties:
+        command: {type: string, minLength: 1, maxLength: 4096, description: 'One line without its line break, of at most 4,096 bytes.'}
+    FileKind:
+      type: string
+      enum: [file, folder, link, other]
+      x-enum-varnames: [EntryFile, EntryFolder, EntryLink, EntryOther]
+    FileEntry:
+      type: object
+      required: [name, kind, size, modifiedAt, executable, managed, drifted, rendered]
+      properties:
+        name: {type: string}
+        kind: {$ref: '#/components/schemas/FileKind'}
+        size: {type: integer, format: int64, description: Bytes. Zero for a folder.}
+        modifiedAt: {type: string, format: date-time}
+        executable: {type: boolean}
+        managed: {type: boolean, description: 'The active release owns the file, or something inside the folder.'}
+        drifted: {type: boolean, description: The content differed from the active release when it was last compared.}
+        rendered: {type: boolean, description: 'Runtime wrote variables into the file, or into one inside the folder, so it may hold secrets.'}
+    FileListing:
+      type: object
+      required: [path, entries, truncated]
+      properties:
+        path: {type: string}
+        entries: {type: array, items: {$ref: '#/components/schemas/FileEntry'}}
+        truncated: {type: boolean}
+    FileText:
+      type: object
+      required: [path, content, digest, entry]
+      properties:
+        path: {type: string}
+        content: {type: string}
+        digest: {$ref: '#/components/schemas/ContentDigest'}
+        entry: {$ref: '#/components/schemas/FileEntry'}
+    FileWrite:
+      type: object
+      required: [path, content]
+      properties:
+        path: {$ref: '#/components/schemas/LivePath'}
+        content: {type: string, maxLength: 1048576, description: At most 1 MiB in UTF-8.}
+        expected: {type: string, pattern: '^[0-9a-f]{64}$', description: 'Replace the file only if its content still has this digest. Otherwise the change fails with `file_changed`.'}
+        replace: {type: boolean, default: false, description: Replace an existing file whatever it holds.}
+        managed: {$ref: '#/components/schemas/ManagedFlag'}
+    FolderCreate:
+      type: object
+      required: [path]
+      properties:
+        path: {$ref: '#/components/schemas/LivePath'}
+    FileMove:
+      type: object
+      required: [path, target]
+      properties:
+        path: {$ref: '#/components/schemas/LivePath'}
+        target: {$ref: '#/components/schemas/LivePath'}
+        replace: {type: boolean, default: false, description: Replace a file at the target.}
+        managed: {$ref: '#/components/schemas/ManagedFlag'}
+    FileDelete:
+      type: object
+      required: [paths]
+      properties:
+        paths: {type: array, minItems: 1, maxItems: 100, items: {$ref: '#/components/schemas/LivePath'}}
+        managed: {$ref: '#/components/schemas/ManagedFlag'}
+    FileCompress:
+      type: object
+      required: [paths, target]
+      properties:
+        paths: {type: array, minItems: 1, maxItems: 100, items: {$ref: '#/components/schemas/LivePath'}}
+        target: {$ref: '#/components/schemas/LivePath'}
+        replace: {type: boolean, default: false, description: Replace a file at the target.}
+    FileExtract:
+      type: object
+      required: [path]
+      properties:
+        path: {$ref: '#/components/schemas/LivePath'}
+        target: {type: string, maxLength: 1024, description: The folder to unpack into. The live directory itself when absent.}
+        replace: {type: boolean, default: false, description: Replace files that already exist.}
+        managed: {$ref: '#/components/schemas/ManagedFlag'}
+    FileChange:
+      type: object
+      description: >-
+        The result of a change to live files. Every change needs `file.write` and is audited with its paths before the
+        agent receives it. A change to a file that the active release owns fails with `path_managed` unless the request
+        sets `managed`. That also needs `config.write`, fails with `approval_required` where a policy demands an
+        approval, and is reported as drift until a deployment replaces it. A change waits up to 5 seconds for a running
+        deployment and then fails with `instance_busy`.
+      required: [sessionId, changed, skipped]
+      properties:
+        sessionId: {type: string, format: uuid, description: Names the change in the audit log.}
+        changed: {type: integer, description: Files that were written or deleted.}
+        skipped: {type: integer, description: 'Links, special files, and files with secrets that an archive leaves out.'}
+        digest: {$ref: '#/components/schemas/ContentDigest'}
+        entry: {$ref: '#/components/schemas/FileEntry'}
     AuditHash: {type: string, pattern: '^[0-9a-f]{64}$'}
     AuditCheckpoint:
       type: object

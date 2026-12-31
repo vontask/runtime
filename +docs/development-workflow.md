@@ -100,6 +100,14 @@ working meanwhile, use the container images.
 - A test creates its own containers, databases, ports, and directories, and removes them even when it fails. It never
   depends on a running development environment.
 
+- File access is only fully tested on Linux, where a test can replace files with links and pipes while they are opened.
+  On other systems, compile the tests and run them in a container that has a writable `/tmp`:
+
+  ```sh
+  CGO_ENABLED=0 GOOS=linux go test -c -o .data/files.test ./internal/agent/files
+  docker run --rm -v "$PWD/.data/files.test:/files.test:ro" busybox:1.37.0 /files.test
+  ```
+
 - Tests of S3-compatible storage start a [Versity Gateway](https://github.com/versity/versitygw) container. Setting
   `RUNTIME_TEST_LARGE_ASSETS=1` for `internal/control/assets` also deploys an asset of 2.5 GiB, which needs about 15 GiB
   below `.data/` for a few minutes.

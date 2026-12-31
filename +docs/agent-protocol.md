@@ -15,7 +15,7 @@ requests to the control plane, so managed machines need no inbound access. The w
 - [Reports](#reports) - **Mandatory:** How observed state is replaced.
 - [Providers](#providers) - **Mandatory:** Capabilities instead of assumed uniformity.
 - [Container isolation](#container-isolation) - **Mandatory:** What containers may do, and what is not isolated.
-- [Session channel](#session-channel) - **Mandatory:** Concurrent console, metrics, and file sessions.
+- [Session channel](#session-channel) - **Mandatory:** Concurrent console and file sessions.
 
 ## Requests
 
@@ -149,7 +149,7 @@ may also report the most instances it can hold.
 | `pterodactyl`, `pelican` | Yes | Runs one server of an existing panel for each instance, as `panel-providers.md` describes |
 | `files` | No | Maintains files for an application that something else runs |
 
-The contract is the `Provider` interface in `internal/agent/provider.go`. Every method may be repeated. Four
+The contract is the `Provider` interface in `internal/agent/provider.go`. Every method may be repeated. Five
 capabilities add an interface of their own:
 
 | Capability | Interface | Meaning |
@@ -157,7 +157,8 @@ capabilities add an interface of their own:
 | `directory` | `Supplier` | The provider decides where the live files are, so the instance is created before its files are staged |
 | `hold` | `Holder` | Others can start the instance, so the provider prevents that while files are replaced |
 | `adoption` | `Adopter` | The provider lists what other agents left behind, and an operator can take it over |
-| `console` | `Console` | The provider sends a line to the application, which console hooks need |
+| `console` | `Console` | The provider sends a line to the application, which console hooks and sessions need |
+| `output` | `Teller` | The provider follows what the application writes, which the agent records for sessions |
 
 **Refusal.** A provider checks a release before the agent downloads, creates, or stops anything. A setting it cannot
 apply fails the deployment with `invalid_release`, and is never ignored.
@@ -210,38 +211,46 @@ This contains faults and ordinary compromise. **It is not enough for tenants who
 
 - Containers share the machine's kernel, and root in a container is root to the kernel unless Docker remaps users.
 - A published port is open on every address of the machine, to other instances as well.
-- Disk space, disk throughput, network throughput, and log size have no limit.
+- Disk space, disk throughput, and network throughput have no limit. Docker keeps at most 200 MB of each container's
+  output.
 - Outbound traffic is unrestricted, including to the machine itself and to services on its private networks.
 - An agent controls Docker, so whoever controls the agent controls the machine.
 
 ## Session channel
 
-Consoles, live metrics, and file sessions need data in both directions without inbound access. The agent opens one
-WebSocket to `/agent/v1/sessions` with its credential and keeps it open. It is separate from every other request.
+Consoles and file sessions need data in both directions without inbound access. The agent opens one WebSocket to
+`/agent/v1/sessions` with its credential and keeps it open. It is separate from every other request.
+`instance-sessions.md` defines what people can do through it. The channel is implemented in `internal/protocol/channel`,
+and the messages are in `internal/protocol/session.go`.
 
 **Multiplexing.** The channel carries many sessions as numbered streams. The server opens streams and the agent accepts
 or refuses each one. Frames hold at most 32 KiB, and each stream has its own credit in both directions, so a stalled
-file transfer cannot hold up a console. Senders take turns between streams.
+file transfer cannot hold up a console. A stream buffers at most the credit it has given, 256 KiB. Senders take turns
+between streams.
+
+**Heartbeats.** Each side pings every 10 seconds and closes the channel when no answer arrives within 15. The agent then
+opens another one after a delay that grows while attempts fail. An agent has one channel: a new one replaces the old.
 
 **Authorisation.** A session is for one person, instance, and kind of access, and reading and writing are different
 kinds. The server checks the caller's permission when a session opens, repeats the check while it lasts, and closes it
-when access ends. It sends the agent the session's ID, instance, placement generation, access, and expiry. The agent
-refuses anything outside that, and everything for an instance it is fenced from. Reading a rendered file needs
-permission to reveal the secrets in it.
+when access ends. It sends the agent the session's ID, instance, placement generation, access, and expiry, and whether
+rendered or managed files are allowed. The agent refuses anything outside that, and everything for an instance it is
+fenced from. It checks the expiry and the placement again every second by itself.
 
-**Attribution.** The server audits who opened and closed a session, and every command and written path with the
-session's ID. It does so before the agent receives them, and refuses them when it cannot. Output is never audited. The
-agent journals file changes under the same ID.
+**Attribution.** The server audits commands and changes with the session's ID before the agent receives them, and
+refuses them when it cannot. Commands and output are never audited themselves. The agent journals file changes under the
+same ID.
 
-**Limits.** Sessions are limited for each person, instance, and agent, and refused beyond that with `session_limit`. A
-reader that falls behind loses console output or metric samples and is told how much. File data is never dropped. It
-waits for credit, and a stream that makes no progress is closed.
+**Limits.** Sessions are limited for each person, instance, and agent, and refused beyond that with `session_limit`. The
+agent records console output on disk and sends it from there, so a slow reader delays nobody and needs no memory. File
+data waits for credit, and a stream that makes no progress for 30 seconds is closed.
 
 **Independence.** Losing the channel ends its sessions and nothing else. It does not count as lost contact, and never
-touches leases, operations, evidence, or applications. Sessions hold no lock on the instance. A write to a managed path
-is the exception: it takes the instance as an operation does, for that write only, and is refused with `instance_busy`
-instead of waiting. A session cannot be resumed. A console asks for retained output from its last position when it is
-opened again.
+touches leases, operations, evidence, or applications. Sessions hold no lock on the instance. The step that puts a file
+change in place is the exception: it takes the instance as an operation does, for that step only, and is refused with
+`instance_busy` after waiting 5 seconds. A session cannot be resumed. A console asks for retained output from its last
+position when it is opened again.
 
-**Several servers.** The server that holds an agent's channel records so in the database. Another server that receives a
-session for that agent forwards it there. If the record is stale, opening fails and the client retries.
+**Several servers.** The server that holds an agent's channel records so in the database and confirms it every 5
+seconds. Another server that receives a session for that agent forwards it there. A record that has not been confirmed
+for 30 seconds is ignored. If the holder has gone, opening fails and the client retries.

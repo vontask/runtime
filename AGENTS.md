@@ -52,6 +52,7 @@ you are changing.
 - [`+docs/deployment-integrity.md`](+docs/deployment-integrity.md): staging, promotion, ownership, and recovery.
 - [`+docs/deployment-rollouts.md`](+docs/deployment-rollouts.md): placement, scaling, rollouts, the gate, and evidence intake.
 - [`+docs/agent-protocol.md`](+docs/agent-protocol.md): agent requests, leases, reports, and providers.
+- [`+docs/instance-sessions.md`](+docs/instance-sessions.md): consoles and live files, and the protocol for browsers.
 - [`+docs/native-execution.md`](+docs/native-execution.md): future native operations, and the contracts they must change.
 - [`+docs/capability-matrix.md`](+docs/capability-matrix.md): panel capabilities, their status here, and reusable code.
 - [`+docs/panel-providers.md`](+docs/panel-providers.md): Pterodactyl and Pelican contracts, races, and file access.

@@ -1,0 +1,394 @@
+package command
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+	"path"
+
+	"github.com/google/uuid"
+	"github.com/spf13/cobra"
+
+	"github.com/vontask/runtime/internal/client"
+)
+
+var fileEntries = view[client.FileEntry]{
+	titles: []string{"NAME", "KIND", "SIZE", "MODIFIED", "MANAGED", "DRIFTED", "RENDERED"},
+	row: func(item client.FileEntry) []string {
+		return []string{
+			item.Name, string(item.Kind), number(item.Size), moment(item.ModifiedAt), fmt.Sprint(item.Managed),
+			fmt.Sprint(item.Drifted), fmt.Sprint(item.Rendered),
+		}
+	},
+	name: func(item client.FileEntry) string { return item.Name },
+}
+
+var fileChanges = view[client.FileChange]{
+	titles: []string{"SESSION ID", "CHANGED", "SKIPPED", "DIGEST"},
+	row: func(item client.FileChange) []string {
+		return []string{item.SessionID.String(), number(item.Changed), number(item.Skipped), optional(item.Digest)}
+	},
+	name: func(item client.FileChange) string { return item.SessionID.String() },
+}
+
+// located resolves the instance that a file command names first.
+type located func(ctx context.Context, reference string) (*client.Client, uuid.UUID, uuid.UUID, error)
+
+func (cli *console) files() *cobra.Command {
+	var app, env string
+
+	find := func(ctx context.Context, reference string) (*client.Client, uuid.UUID, uuid.UUID, error) {
+		api, space, err := cli.scoped(ctx)
+
+		if err != nil {
+			return nil, uuid.Nil, uuid.Nil, err
+		}
+
+		found, err := cli.instance(ctx, space, reference, app, env)
+
+		return api, space, found, err
+	}
+
+	parent := group("file", "Work with the files in an instance's live directory.",
+		cli.fileList(find), cli.fileRead(find), cli.fileWrite(find), cli.fileDownload(find), cli.fileUpload(find),
+		cli.fileFolder(find), cli.fileMove(find), cli.fileDelete(find), cli.fileCompress(find), cli.fileExtract(find),
+	)
+
+	parent.Long = "Work with the files in an instance's live directory.\n\n" +
+		"Files that the active release owns are marked as managed. Changing one takes --managed and the config.write\n" +
+		"permission, counts as drift, and lasts until the next deployment replaces it."
+
+	parent.PersistentFlags().StringVar(&app, "app", "", "look the instance's name up in this application")
+	parent.PersistentFlags().StringVar(&env, "env", "", "look the instance's name up in this environment")
+
+	return parent
+}
+
+func (cli *console) fileList(find located) *cobra.Command {
+	var folder string
+
+	cmd := leaf("list <instance>", "List a folder.", 1, func(ctx context.Context, arguments []string) error {
+		api, space, found, err := find(ctx, arguments[0])
+
+		if err != nil {
+			return err
+		}
+
+		result, err := fetch[client.FileListing](api.ListFiles(ctx, space, found, &client.ListFilesParams{Path: &folder}))
+
+		if err != nil {
+			return err
+		}
+
+		if done, err := cli.structured(result.raw); done {
+			return err
+		}
+
+		if result.value.Truncated {
+			cli.note("The folder has more entries than can be listed.")
+		}
+
+		entries := make([]record[client.FileEntry], len(result.value.Entries))
+
+		for index, entry := range result.value.Entries {
+			entries[index].value = entry
+		}
+
+		return present(cli, fileEntries, listing[client.FileEntry]{items: entries})
+	})
+
+	cmd.Flags().StringVar(&folder, "path", "", "folder to list (default the live directory)")
+
+	return cmd
+}
+
+func (cli *console) fileRead(find located) *cobra.Command {
+	return leaf("read <instance> <path>", "Print a text file of at most 1 MiB.", 2,
+		func(ctx context.Context, arguments []string) error {
+			api, space, found, err := find(ctx, arguments[0])
+
+			if err != nil {
+				return err
+			}
+
+			params := &client.ReadFileParams{Path: arguments[1]}
+
+			result, err := fetch[client.FileText](api.ReadFile(ctx, space, found, params))
+
+			if err != nil {
+				return err
+			}
+
+			if done, err := cli.structured(result.raw); done {
+				return err
+			}
+
+			if cli.flags.format == formatName {
+				_, err := fmt.Fprintln(cli.streams.Output, result.value.Digest)
+
+				return err
+			}
+
+			_, err = io.WriteString(cli.streams.Output, result.value.Content)
+
+			return err
+		})
+}
+
+func (cli *console) fileWrite(find located) *cobra.Command {
+	var input, expected string
+	var replace, managed bool
+
+	var cmd *cobra.Command
+
+	cmd = shown(cli, "write <instance> <path>", "Create or replace a text file of at most 1 MiB.", 2, fileChanges,
+		func(ctx context.Context, arguments []string) (*http.Response, error) {
+			content, err := cli.source(input)
+
+			if err != nil {
+				return nil, err
+			}
+
+			api, space, found, err := find(ctx, arguments[0])
+
+			if err != nil {
+				return nil, err
+			}
+
+			return api.WriteFile(ctx, space, found, client.FileWrite{
+				Path: arguments[1], Content: string(content), Expected: changed(cmd, "expected", &expected),
+				Replace: &replace, Managed: &managed,
+			})
+		})
+
+	cmd.Flags().StringVarP(&input, "file", "f", "", "file with the content, - for standard input")
+	cmd.Flags().StringVar(&expected, "expected", "", "replace the file only if it still has this digest")
+	cmd.Flags().BoolVar(&replace, "replace", false, "replace a file whatever it holds")
+
+	allowManaged(cmd, &managed)
+
+	return cmd
+}
+
+func (cli *console) fileDownload(find located) *cobra.Command {
+	var target string
+
+	cmd := leaf("download <instance> <path>", "Download a file.", 2,
+		func(ctx context.Context, arguments []string) error {
+			api, space, found, err := find(ctx, arguments[0])
+
+			if err != nil {
+				return err
+			}
+
+			response, err := api.DownloadFile(ctx, space, found, &client.DownloadFileParams{Path: arguments[1]})
+
+			if err != nil {
+				return err
+			}
+
+			if response.StatusCode != http.StatusOK {
+				return discard(response, nil)
+			}
+
+			defer response.Body.Close()
+
+			if target == "-" {
+				return copyWhole(cli.streams.Output, response.Body)
+			}
+
+			return saveWhole(first(target, path.Base(arguments[1])), func(file io.Writer) error {
+				return copyWhole(file, response.Body)
+			})
+		})
+
+	cmd.Annotations = map[string]string{annotationStream: "true"}
+
+	cmd.Flags().StringVarP(&target, "file", "f", "", "file to create, - for standard output (default the file's name)")
+
+	return cmd
+}
+
+func (cli *console) fileUpload(find located) *cobra.Command {
+	var replace, managed bool
+
+	cmd := shown(cli, "upload <instance> <file> <path>", "Upload a local file.", 3, fileChanges,
+		func(ctx context.Context, arguments []string) (*http.Response, error) {
+			api, space, found, err := find(ctx, arguments[0])
+
+			if err != nil {
+				return nil, err
+			}
+
+			file, err := os.Open(arguments[1])
+
+			if err != nil {
+				return nil, usage(err.Error())
+			}
+
+			defer file.Close()
+
+			hash := sha256.New()
+			size, err := io.Copy(hash, file)
+
+			if err != nil {
+				return nil, usage("Could not read the input: " + err.Error())
+			}
+
+			if _, err := file.Seek(0, io.SeekStart); err != nil {
+				return nil, usage("Could not read the input: " + err.Error())
+			}
+
+			digest := hex.EncodeToString(hash.Sum(nil))
+
+			params := &client.UploadFileParams{
+				Path: arguments[2], Digest: &digest, Replace: &replace, Managed: &managed,
+			}
+
+			return api.UploadFileWithBody(
+				ctx, space, found, params, "application/octet-stream", file, contentLength(size),
+			)
+		})
+
+	cmd.Annotations = map[string]string{annotationStream: "true"}
+
+	cmd.Example = "  runtime file upload lobby-1 world.zip backups/world.zip"
+
+	cmd.Flags().BoolVar(&replace, "replace", false, "replace a file at the path")
+
+	allowManaged(cmd, &managed)
+
+	return cmd
+}
+
+func (cli *console) fileFolder(find located) *cobra.Command {
+	return shown(cli, "mkdir <instance> <path>", "Create a folder in an existing one.", 2, fileChanges,
+		func(ctx context.Context, arguments []string) (*http.Response, error) {
+			api, space, found, err := find(ctx, arguments[0])
+
+			if err != nil {
+				return nil, err
+			}
+
+			return api.CreateFolder(ctx, space, found, client.FolderCreate{Path: arguments[1]})
+		})
+}
+
+func (cli *console) fileMove(find located) *cobra.Command {
+	var replace, managed bool
+
+	cmd := shown(cli, "move <instance> <path> <target>", "Move or rename a file or folder.", 3, fileChanges,
+		func(ctx context.Context, arguments []string) (*http.Response, error) {
+			api, space, found, err := find(ctx, arguments[0])
+
+			if err != nil {
+				return nil, err
+			}
+
+			return api.MoveFile(ctx, space, found, client.FileMove{
+				Path: arguments[1], Target: arguments[2], Replace: &replace, Managed: &managed,
+			})
+		})
+
+	cmd.Flags().BoolVar(&replace, "replace", false, "replace a file at the target")
+
+	allowManaged(cmd, &managed)
+
+	return cmd
+}
+
+func (cli *console) fileDelete(find located) *cobra.Command {
+	var managed bool
+
+	cmd := shown(cli, "delete <instance> <path>...", "Delete files and folders with everything in them.", 2, fileChanges,
+		func(ctx context.Context, arguments []string) (*http.Response, error) {
+			api, space, found, err := find(ctx, arguments[0])
+
+			if err != nil {
+				return nil, err
+			}
+
+			return api.DeleteFiles(ctx, space, found, client.FileDelete{Paths: arguments[1:], Managed: &managed})
+		})
+
+	cmd.Args = acceptMore(2)
+
+	cmd.Annotations = map[string]string{annotationWatch: "true"}
+
+	allowManaged(cmd, &managed)
+
+	return cmd
+}
+
+func (cli *console) fileCompress(find located) *cobra.Command {
+	var replace bool
+
+	cmd := shown(cli, "compress <instance> <archive> <path>...", "Pack files and folders into a new archive.", 3,
+		fileChanges, func(ctx context.Context, arguments []string) (*http.Response, error) {
+			api, space, found, err := find(ctx, arguments[0])
+
+			if err != nil {
+				return nil, err
+			}
+
+			return api.CompressFiles(ctx, space, found, client.FileCompress{
+				Target: arguments[1], Paths: arguments[2:], Replace: &replace,
+			})
+		})
+
+	cmd.Args = acceptMore(3)
+
+	cmd.Annotations = map[string]string{annotationWatch: "true"}
+
+	cmd.Example = "  runtime file compress lobby-1 backups/world.tar.gz world"
+
+	cmd.Flags().BoolVar(&replace, "replace", false, "replace a file at the target")
+
+	return cmd
+}
+
+func (cli *console) fileExtract(find located) *cobra.Command {
+	var target string
+	var replace, managed bool
+
+	cmd := shown(cli, "extract <instance> <archive>", "Unpack a .zip, .tar.gz, or .tgz archive.", 2, fileChanges,
+		func(ctx context.Context, arguments []string) (*http.Response, error) {
+			api, space, found, err := find(ctx, arguments[0])
+
+			if err != nil {
+				return nil, err
+			}
+
+			return api.ExtractFile(ctx, space, found, client.FileExtract{
+				Path: arguments[1], Target: &target, Replace: &replace, Managed: &managed,
+			})
+		})
+
+	cmd.Annotations = map[string]string{annotationWatch: "true"}
+
+	cmd.Flags().StringVar(&target, "target", "", "folder to unpack into (default the live directory)")
+	cmd.Flags().BoolVar(&replace, "replace", false, "replace files that already exist")
+
+	allowManaged(cmd, &managed)
+
+	return cmd
+}
+
+func allowManaged(cmd *cobra.Command, managed *bool) {
+	cmd.Flags().BoolVar(managed, "managed", false, "allow a change to files that the active release owns")
+}
+
+// acceptMore rejects too few arguments in the same way as accept.
+func acceptMore(count int) cobra.PositionalArgs {
+	return func(cmd *cobra.Command, arguments []string) error {
+		if len(arguments) < count {
+			return usage("usage: " + cmd.UseLine())
+		}
+
+		return nil
+	}
+}

@@ -27,6 +27,10 @@ Replicas added to a target run its already authorised active release and need no
 good release after a failure needs none either. An operator's rollback is a deployment and passes the gate, and so does
 the automatic rollback of a whole rollout. A rolling restart changes no release and does not.
 
+A person with permission can also change a live file directly, which creates neither a revision nor a deployment. The
+gate refuses that with `approval_required` if a deployment policy or a matching publication policy asks for approval.
+`instance-sessions.md` defines the rest.
+
 If policy or approval state cannot be read, the gate refuses with `policy_unavailable`. A lost connection never
 satisfies a requirement. Behaviour while agents are disconnected is defined in `disconnected-operation.md`.
 
