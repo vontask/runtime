@@ -204,7 +204,7 @@ func (cli *console) secrets() *cobra.Command {
 
 	add.Flags().StringVar(&path, "value-file", "", "file holding the value, taken exactly")
 
-	uses := listed(cli, "usage <secret>", "List the applications that use a secret, and which version.", 1, usages,
+	uses := listed(cli, "usage <secret>", "List the applications that use a secret and the version each uses.", 1, usages,
 		func(ctx context.Context, arguments []string) (pager, error) {
 			api, space, found, err := named(ctx, arguments[0])
 

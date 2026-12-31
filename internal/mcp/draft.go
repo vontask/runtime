@@ -18,7 +18,7 @@ type previewInput struct {
 	Cursor    string `json:"cursor,omitempty" jsonschema:"cursor of the affected applications"`
 	Limit     int    `json:"limit,omitempty" jsonschema:"affected applications per page, default 25"`
 
-	Application string `json:"application,omitempty" jsonschema:"with environment, add this application's diff"`
+	Application string `json:"application,omitempty" jsonschema:"when given with environment, add this application's diff"`
 	Environment string `json:"environment,omitempty" jsonschema:"environment of that diff"`
 }
 
@@ -59,8 +59,8 @@ type publishInput struct {
 
 func (link *bridge) drafting() {
 	register(link, "preview_draft",
-		"Show a draft's changes, the applications it affects, violations, conflicts, whether it can be published or "+
-			"needs approval, and optionally one application's diff.",
+		"Show a draft's changes and the applications it affects, along with any violations, conflicts, and whether "+
+			"it can be published or needs approval. Optionally include one application's diff.",
 		reads, nil, bounded(link, link.preview))
 
 	register(link, "create_draft", "Start a draft of configuration changes. Nothing changes until it is published.",

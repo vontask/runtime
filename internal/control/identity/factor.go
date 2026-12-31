@@ -407,7 +407,7 @@ func (handler *Handler) prepare(
 	} else {
 		if handler.passkeys == nil {
 			return setup, fault.Conflict(
-				"passkeys_unavailable", "Passkeys need Runtime to have a host name and use HTTPS.",
+				"passkeys_unavailable", "Passkeys are available only when Runtime has a host name and uses HTTPS.",
 			)
 		}
 

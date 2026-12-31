@@ -416,7 +416,8 @@ func recent(ctx context.Context, source database.Source) (access.Principal, erro
 
 	if !fresh {
 		return principal, fault.New(
-			http.StatusForbidden, "fresh_sign_in_required", "Sign in again to do this. It protects your account.",
+			http.StatusForbidden, "fresh_sign_in_required",
+			"To protect your account, this action needs a recent sign-in. Sign in again to continue.",
 		)
 	}
 

@@ -287,7 +287,7 @@ func admitApproval(ctx context.Context, reader database.Source, matter matter, p
 
 	return fault.New(
 		403, "approval_not_counted",
-		"Your approval would not count, because you are an author of this change or not one of its reviewers.",
+		"Your approval would not count, because you are an author of this change or are not one of its reviewers.",
 	)
 }
 

@@ -126,7 +126,7 @@ func (cli *console) roles() *cobra.Command {
 
 	update := &cobra.Command{}
 
-	update = shown(cli, "update <role>", "Change a custom role and everyone who holds it.", 1, roles,
+	update = shown(cli, "update <role>", "Change a custom role for everyone who holds it.", 1, roles,
 		func(ctx context.Context, arguments []string) (*http.Response, error) {
 			if version == 0 {
 				return nil, usage("--version is required. See runtime role list.")

@@ -80,7 +80,7 @@ func (gate Gate) AdmitPublication(
 	carried, _ := ctx.Value(passKey{}).(*pass)
 
 	if carried == nil || carried.proposal != publication.Proposal {
-		return nil, fault.Forbidden("A submitted draft is published through its proposal.")
+		return nil, fault.Forbidden("Publish this draft by publishing its proposal.")
 	}
 
 	matter := matter{

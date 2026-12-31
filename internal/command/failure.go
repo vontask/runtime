@@ -98,7 +98,9 @@ func (cli *console) classify(err error) *failure {
 	case errors.Is(err, context.Canceled):
 		return &failure{Code: "interrupted", Message: "Interrupted.", exit: exitInterrupted}
 	case errors.Is(err, context.DeadlineExceeded):
-		return &failure{Code: "timeout", Message: "Timed out. Work the server accepted continues.", exit: exitTimeout}
+		return &failure{
+			Code: "timeout", Message: "The command timed out, but work the server accepted continues.", exit: exitTimeout,
+		}
 	case errors.As(err, &fault):
 		return fault
 	case errors.As(err, &address), errors.As(err, &network):

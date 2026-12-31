@@ -4288,7 +4288,7 @@ type WebhookDeliveryPage struct {
 // WebhookDeliveryState defines model for WebhookDeliveryState.
 type WebhookDeliveryState string
 
-// WebhookEventType An event type such as `deployment.held`, or every type of one kind as in `deployment.*`.
+// WebhookEventType An event type such as `deployment.held`, or all types of one kind, as in `deployment.*`.
 //
 // Example: deployment.held
 type WebhookEventType = string

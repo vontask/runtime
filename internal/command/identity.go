@@ -429,5 +429,5 @@ func (cli *console) password() *cobra.Command {
 		return discard(api.ChangePassword(ctx, change))
 	}
 
-	return leaf("password", "Change your password. Reads the current one, then the new one.", 0, run)
+	return leaf("password", "Change your password. The current password is read first, then the new one.", 0, run)
 }

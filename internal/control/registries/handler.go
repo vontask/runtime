@@ -317,6 +317,6 @@ func checkHost(host string) (string, error) {
 	}
 
 	return "", fault.Invalid(
-		"Give the host that image references begin with, such as registry.example.com:5000, or docker.io.",
+		"Give the host at the start of image references, such as registry.example.com:5000, or docker.io.",
 	)
 }

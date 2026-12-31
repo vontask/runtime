@@ -104,7 +104,9 @@ func (choice *demand) bind(cmd *cobra.Command) {
 	flags.BoolVar(&choice.mandatory, "mandatory", false, "keep the requirement for every more specific place")
 	flags.BoolVar(&choice.authors, "separate-authors", true, "ignore approvals from authors and the submitter")
 	flags.BoolVar(&choice.publisher, "separate-publisher", false, "stop approvers from publishing the change")
-	flags.StringSliceVar(&choice.reviewers, "reviewer", nil, "count only this member, repeatable, empty for anyone")
+	flags.StringSliceVar(
+		&choice.reviewers, "reviewer", nil, "count only approvals from this member, repeatable, empty for anyone",
+	)
 }
 
 // amend replaces the settings whose flags were given.

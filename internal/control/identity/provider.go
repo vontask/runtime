@@ -239,7 +239,7 @@ func (handler *Handler) CreateIdentityProvider(w http.ResponseWriter, r *http.Re
 
 		if existing >= providerLimit {
 			return fault.Conflict(
-				"identity_provider_limit", fmt.Sprintf("There can be up to %d identity providers.", providerLimit),
+				"identity_provider_limit", fmt.Sprintf("An installation can have up to %d identity providers.", providerLimit),
 			)
 		}
 

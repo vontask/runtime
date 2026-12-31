@@ -409,7 +409,7 @@ func (handler *Handler) changePolicy(
 	}
 
 	if found.Version != body.Version {
-		return generated.Policy{}, fault.Conflict("policy_changed", "Somebody changed this policy. Read it again.")
+		return generated.Policy{}, fault.Conflict("policy_changed", "Someone changed this policy. Read it again.")
 	}
 
 	changed := restorePolicy(found)

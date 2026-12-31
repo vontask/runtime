@@ -80,7 +80,7 @@ func lost(cause error) error {
 }
 
 func expired() error {
-	return fault.Conflict(codeEnded, "The session lasted as long as it may. Open it again to continue.")
+	return fault.Conflict(codeEnded, "The session reached its time limit. Open it again to continue.")
 }
 
 func cleanMessage(message string) string {

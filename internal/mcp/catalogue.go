@@ -25,7 +25,7 @@ var (
 type findInput struct {
 	Kind      string `json:"kind" jsonschema:"what to list"`
 	Workspace string `json:"workspace,omitempty" jsonschema:"workspace slug or ID"`
-	Query     string `json:"query,omitempty" jsonschema:"keep items whose name, slug, path, title or reason has this"`
+	Query     string `json:"query,omitempty" jsonschema:"keep items whose name, slug, path, title, or reason has this"`
 	State     string `json:"state,omitempty" jsonschema:"only this state, for drafts, deployments, operations, proposals"`
 	Limit     int    `json:"limit,omitempty" jsonschema:"page size, default 25, at most 100"`
 	Cursor    string `json:"cursor,omitempty" jsonschema:"nextCursor of the previous page"`
@@ -36,7 +36,7 @@ type findInput struct {
 
 type inspectInput struct {
 	Kind      string `json:"kind" jsonschema:"what the ID names"`
-	Reference string `json:"id" jsonschema:"ID; workspaces also take a slug, scopes and applications a path"`
+	Reference string `json:"id" jsonschema:"ID; workspaces also accept a slug, and scopes and applications accept a path"`
 	Workspace string `json:"workspace,omitempty" jsonschema:"workspace slug or ID"`
 }
 
@@ -47,8 +47,8 @@ func (link *bridge) catalogue() {
 		reads, choices[findInput](map[string][]string{"kind": findable}), bounded(link, link.find))
 
 	register(link, "inspect",
-		"Show one resource. An application includes its targets, a draft its changes, and a deployment waiting "+
-			"for approval what it still needs.",
+		"Show one resource. For an application the result includes its targets, for a draft its changes, and for "+
+			"a deployment waiting for approval what it still needs.",
 		reads, choices[inspectInput](map[string][]string{"kind": inspectable}), bounded(link, link.inspect))
 }
 

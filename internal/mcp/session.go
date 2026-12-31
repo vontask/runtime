@@ -23,7 +23,7 @@ type consoleInput struct {
 type folderInput struct {
 	Instance  string `json:"instance" jsonschema:"instance ID from find"`
 	Workspace string `json:"workspace,omitempty" jsonschema:"workspace slug or ID"`
-	Path      string `json:"path,omitempty" jsonschema:"folder below the live directory, which is the default"`
+	Path      string `json:"path,omitempty" jsonschema:"folder to list (default the live directory)"`
 	Offset    int    `json:"offset,omitempty" jsonschema:"entries to skip"`
 }
 
@@ -36,8 +36,8 @@ type fileInput struct {
 
 func (link *bridge) sessions() {
 	register(link, "read_console",
-		"Read or search an instance's recent console output, oldest line first. It is audited, and the output may "+
-			"contain secrets that the application printed. Do not repeat them.",
+		"Read or search an instance's recent console output, oldest first. It is audited, and the output may "+
+			"contain secrets that the application printed; do not repeat them.",
 		reads, nil, bounded(link, link.console))
 
 	register(link, "list_files",
@@ -45,8 +45,8 @@ func (link *bridge) sessions() {
 		reads, nil, bounded(link, link.folder))
 
 	register(link, "read_file",
-		"Read a text file of at most 1 MiB in an instance's live directory. It is audited. Files that Runtime wrote "+
-			"variables into are refused, because they may hold secrets.",
+		"Read a text file of at most 1 MiB in an instance's live directory. The call is audited. Files into which "+
+			"Runtime substituted variables are refused, because they may contain secrets.",
 		reads, nil, bounded(link, link.file))
 }
 
@@ -175,7 +175,7 @@ func (link *bridge) file(ctx context.Context, input fileInput) (report, error) {
 	if file.Entry.Rendered {
 		return result, &refusal{
 			Code:    "secret_protected",
-			Message: "Runtime wrote variables into this file, so it may hold secrets.",
+			Message: "Runtime substituted variables into this file, so it may contain secrets.",
 			Next:    "Use read_configuration to see the file without its values.",
 		}
 	}

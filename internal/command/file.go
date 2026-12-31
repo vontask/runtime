@@ -94,7 +94,7 @@ func (cli *console) fileList(find located, volume *string) *cobra.Command {
 		}
 
 		if result.value.Truncated {
-			cli.note("The folder has more entries than can be listed.")
+			cli.note("The folder has more entries than can be listed at once.")
 		}
 
 		entries := make([]record[client.FileEntry], len(result.value.Entries))

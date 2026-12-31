@@ -17,7 +17,7 @@ type readInput struct {
 	Path      string `json:"path,omitempty" jsonschema:"one file, to read its content and origin"`
 	Draft     string `json:"draft,omitempty" jsonschema:"draft ID, to see the result of its changes"`
 	Revision  int64  `json:"revision,omitempty" jsonschema:"revision number, default latest"`
-	Offset    int    `json:"offset,omitempty" jsonschema:"files and variables to skip, or bytes of one file"`
+	Offset    int    `json:"offset,omitempty" jsonschema:"number of files and variables to skip, or bytes of one file"`
 	Limit     int    `json:"limit,omitempty" jsonschema:"files and variables per call, default 25"`
 }
 

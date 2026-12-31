@@ -229,7 +229,7 @@ func (cli *console) authenticator() *cobra.Command {
 		}
 
 		if len(codes.value.Codes) == 0 {
-			cli.note("Added. Your recovery codes stay the same.")
+			cli.note("The authenticator app was added. Your recovery codes stay the same.")
 
 			return nil
 		}
@@ -267,7 +267,7 @@ func (cli *console) users() *cobra.Command {
 
 	list.Flags().StringVar(&email, "email", "", "only the account with this address")
 
-	reset := shown(cli, "reset <user>", "Issue a one-time code with which somebody sets a new password.", 1, resets,
+	reset := shown(cli, "reset <user>", "Issue a one-time code that somebody can use to set a new password.", 1, resets,
 		func(ctx context.Context, arguments []string) (*http.Response, error) {
 			api, err := cli.connect()
 

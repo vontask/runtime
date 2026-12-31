@@ -111,7 +111,7 @@ func (handler *Handler) Publish(ctx context.Context, request Request) (generated
 	}
 
 	return generated.Revision{}, fault.Conflict(
-		"publication_busy", "Other changes to the same applications kept arriving first. Try again.",
+		"publication_busy", "Other changes to the same applications kept being published first. Try again.",
 	)
 }
 

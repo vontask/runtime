@@ -439,7 +439,7 @@ func (link *bridge) batch(ctx context.Context, input controlInput, space, first 
 	result.Record, err = record(link.api.CommandInstances(ctx, space, params, body))
 
 	if err == nil {
-		result.Next = "Call follow with each operation ID. An item with an error was refused."
+		result.Next = "Call follow with each operation ID. Items with an error were refused."
 	}
 
 	return result, err

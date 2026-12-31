@@ -24,7 +24,7 @@ func replicaCount(reference string) (int, error) {
 	count, err := strconv.Atoi(reference)
 
 	if err != nil || count < 0 {
-		return 0, usage("Replicas must be a whole number of zero or more.")
+		return 0, usage("Replicas must be zero or a positive whole number.")
 	}
 
 	return count, nil
@@ -315,7 +315,7 @@ func (cli *console) deployments() *cobra.Command {
 		return api.CancelDeployment(ctx, space, found)
 	})
 
-	cancel := shown(cli, "cancel <deployment-id>", "Stop a deployment from starting work.", 1, deployments, stop)
+	cancel := shown(cli, "cancel <deployment-id>", "Stop a deployment from starting further work.", 1, deployments, stop)
 
 	watch := leaf("watch <deployment-id>", "Wait for a deployment to finish.", 1,
 		func(ctx context.Context, arguments []string) error {

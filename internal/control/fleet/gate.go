@@ -483,7 +483,7 @@ func checkCandidate(candidate Candidate, owner *target, state string) error {
 	if !candidate.Settings.equals(owner.settings()) {
 		return fault.Conflict(
 			"deployment_outdated",
-			"The target's rollout settings changed after this deployment was requested. Create another.",
+			"The target's rollout settings changed after this deployment was requested. Create another deployment.",
 		)
 	}
 

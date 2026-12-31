@@ -62,7 +62,7 @@ func classify(ctx context.Context, err error) *refusal {
 	case errors.Is(err, context.DeadlineExceeded) || errors.Is(ctx.Err(), context.DeadlineExceeded):
 		return &refusal{
 			Code:    "timeout",
-			Message: "The call timed out. Work the server accepted continues.",
+			Message: "The call timed out, but work the server accepted continues.",
 			Next:    "Check the current state with find or follow before repeating a change.",
 		}
 	case errors.Is(err, context.Canceled):

@@ -145,7 +145,7 @@ func (cli *console) takeover() *cobra.Command {
 	cmd.Flags().StringVar(&app, "app", "", "look the instance's name up in this application")
 	cmd.Flags().StringVar(&env, "env", "", "look the instance's name up in this environment")
 	cmd.Flags().StringVar(&name, "source-volume", "", "the volume's former name (default the same name)")
-	cmd.Flags().BoolVar(&replace, "replace", false, "retain what the instance's own volume holds in exchange")
+	cmd.Flags().BoolVar(&replace, "replace", false, "if the instance's own volume holds data, retain it under the removed instance")
 	cmd.Flags().StringVar(&key, "idempotency-key", "", "repeat safely across invocations")
 	cmd.Flags().BoolVar(&wait, "wait", false, "wait, and exit 7 if the operation fails")
 

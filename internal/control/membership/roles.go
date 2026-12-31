@@ -231,7 +231,7 @@ func (handler *Handler) ChangeRole(
 	}
 
 	if *role.Version != body.Version {
-		return none, fault.Conflict("role_changed", "Somebody else changed this role. Read it again.")
+		return none, fault.Conflict("role_changed", "Someone else changed this role. Read it again.")
 	}
 
 	previous := role.Permissions

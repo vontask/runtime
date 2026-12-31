@@ -374,7 +374,7 @@ func explain(broken ledger.Break, last ledger.Segment, unreadable bool) map[stri
 
 func differ(found *ledger.Problem) error {
 	return fault.Conflict(
-		"audit_break_changed", "The audit log is broken in a different way than the one you reviewed. Verify it again.",
+		"audit_break_changed", "The audit log is broken in a different way from the one you reviewed. Verify it again.",
 	).Detailed(map[string]any{"code": found.Code, "sequence": found.Sequence})
 }
 

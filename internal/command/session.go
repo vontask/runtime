@@ -274,7 +274,7 @@ func (cli *console) consoleHistory(app, env *string) *cobra.Command {
 			}
 
 			if lines := output.value.Lines; output.value.Earlier && len(lines) > 0 {
-				cli.note("Earlier output exists. Read it with --before %d.", lines[0].Position)
+				cli.note("Earlier output exists; read it with --before %d.", lines[0].Position)
 			}
 
 			return cli.printLines(output.value)

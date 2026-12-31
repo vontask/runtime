@@ -4289,7 +4289,7 @@ type WebhookDeliveryPage struct {
 // WebhookDeliveryState defines model for WebhookDeliveryState.
 type WebhookDeliveryState string
 
-// WebhookEventType An event type such as `deployment.held`, or every type of one kind as in `deployment.*`.
+// WebhookEventType An event type such as `deployment.held`, or all types of one kind, as in `deployment.*`.
 //
 // Example: deployment.held
 type WebhookEventType = string
@@ -5509,7 +5509,7 @@ type ClientInterface interface {
 
 	// CompleteAccountResetWithBody Set a new password with a one-time reset code.
 	//
-	// Ends every session of the account. Removes its second factors when the code was issued for that.
+	// Ends every session of the account. It removes the account's second factors when the code was issued for that purpose.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -5518,7 +5518,7 @@ type ClientInterface interface {
 
 	// CompleteAccountReset Set a new password with a one-time reset code.
 	//
-	// Ends every session of the account. Removes its second factors when the code was issued for that.
+	// Ends every session of the account. It removes the account's second factors when the code was issued for that purpose.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -5596,7 +5596,7 @@ type ClientInterface interface {
 
 	// ExportInstallationAudits Export sealed audit records in sequence order.
 	//
-	// Streams newline-delimited JSON. The export is audited before the first byte. The `header` line says whether the file is `complete`, which only an unfiltered export is. A complete file proves that no record between its first and last sequence is missing or altered. Any other file proves only that Runtime exported it and that it has not changed since. A file without a `trailer` line was cut short. Continue it by passing the last sequence received as `after`. Requires an installation administrator.
+	// Streams newline-delimited JSON. The export is audited before the first byte. The `header` line says whether the file is `complete`, which only an unfiltered export can be. A complete file proves that no record between its first and last sequence is missing or altered. Any other file proves only that Runtime exported it and that it has not changed since. A file without a `trailer` line was cut short. Continue it by passing the last sequence received as `after`. Requires an installation administrator.
 	//
 	// Corresponds with POST /audit/export (the `ExportInstallationAudits` operationId).
 	ExportInstallationAudits(ctx context.Context, params *ExportInstallationAuditsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -5818,7 +5818,7 @@ type ClientInterface interface {
 
 	// ConfirmSecondFactorWithBody Finish adding a second factor.
 	//
-	// The first one also returns recovery codes, which are shown only here. Ends the other sessions of the account.
+	// Adding the first factor also returns recovery codes, which are shown only here. It ends the account's other sessions.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -5827,7 +5827,7 @@ type ClientInterface interface {
 
 	// ConfirmSecondFactor Finish adding a second factor.
 	//
-	// The first one also returns recovery codes, which are shown only here. Ends the other sessions of the account.
+	// Adding the first factor also returns recovery codes, which are shown only here. It ends the account's other sessions.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -6182,7 +6182,7 @@ type ClientInterface interface {
 
 	// ExportAudits Export sealed audit records in sequence order.
 	//
-	// Streams newline-delimited JSON. The export is audited before the first byte. The `header` line says whether the file is `complete`, which only an unfiltered export by someone who can read the whole workspace is. A complete file proves that no record between its first and last sequence is missing or altered. Any other file proves only that Runtime exported it and that it has not changed since. A file without a `trailer` line was cut short. Continue it by passing the last sequence received as `after`.
+	// Streams newline-delimited JSON. The export is audited before the first byte. The `header` line says whether the file is `complete`, which only an unfiltered export by someone who can read the whole workspace can be. A complete file proves that no record between its first and last sequence is missing or altered. Any other file proves only that Runtime exported it and that it has not changed since. A file without a `trailer` line was cut short. Continue it by passing the last sequence received as `after`.
 	//
 	// Corresponds with POST /workspaces/{workspaceId}/audit/export (the `ExportAudits` operationId).
 	ExportAudits(ctx context.Context, workspaceID WorkspaceID, params *ExportAuditsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -6446,7 +6446,7 @@ type ClientInterface interface {
 
 	// ApplyTemplateWithBody Pin a template version in a draft, and set variables it needs.
 	//
-	// Writes ordinary changes: the workload entry at the scope keeps everything else it says, and each variable becomes a variable entry. Applications resolve with the version as soon as the draft is published, so its preview and difference show the effect of a first use and of an upgrade.
+	// Writes ordinary changes: the workload entry at the scope keeps all of its other properties, and each variable becomes a variable entry. Applications resolve with the version as soon as the draft is published, so its preview and difference show the effect of a first use and of an upgrade.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -6455,7 +6455,7 @@ type ClientInterface interface {
 
 	// ApplyTemplate Pin a template version in a draft, and set variables it needs.
 	//
-	// Writes ordinary changes: the workload entry at the scope keeps everything else it says, and each variable becomes a variable entry. Applications resolve with the version as soon as the draft is published, so its preview and difference show the effect of a first use and of an upgrade.
+	// Writes ordinary changes: the workload entry at the scope keeps all of its other properties, and each variable becomes a variable entry. Applications resolve with the version as soon as the draft is published, so its preview and difference show the effect of a first use and of an upgrade.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -6586,7 +6586,7 @@ type ClientInterface interface {
 
 	// CreateGroupMappingWithBody Give a role to everyone in an identity provider's group.
 	//
-	// Applied when somebody signs in through the provider. Leaving the group removes the role at the next sign-in. The rules of `POST /grants` apply.
+	// The grant is applied when somebody signs in through the provider, and leaving the group removes the role at the next sign-in. The rules of `POST /grants` apply.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -6595,7 +6595,7 @@ type ClientInterface interface {
 
 	// CreateGroupMapping Give a role to everyone in an identity provider's group.
 	//
-	// Applied when somebody signs in through the provider. Leaving the group removes the role at the next sign-in. The rules of `POST /grants` apply.
+	// The grant is applied when somebody signs in through the provider, and leaving the group removes the role at the next sign-in. The rules of `POST /grants` apply.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -6637,7 +6637,7 @@ type ClientInterface interface {
 
 	// CommandInstanceWithBody Start, stop, restart, or reinstall an instance.
 	//
-	// `reinstall` runs the installation procedure of the active release again and replaces the files that it produced before. Volumes and files that nothing manages stay. The instance keeps its previous files when the procedure fails, and returns to the state it was wanted in.
+	// `reinstall` runs the installation procedure of the active release again and replaces the files that it produced before. Volumes and files that nothing manages stay. The instance keeps its previous files when the procedure fails, and returns to its previous desired state.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -6646,7 +6646,7 @@ type ClientInterface interface {
 
 	// CommandInstance Start, stop, restart, or reinstall an instance.
 	//
-	// `reinstall` runs the installation procedure of the active release again and replaces the files that it produced before. Volumes and files that nothing manages stay. The instance keeps its previous files when the procedure fails, and returns to the state it was wanted in.
+	// `reinstall` runs the installation procedure of the active release again and replaces the files that it produced before. Volumes and files that nothing manages stay. The instance keeps its previous files when the procedure fails, and returns to its previous desired state.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -6825,7 +6825,7 @@ type ClientInterface interface {
 
 	// TakeVolumeWithBody Give an instance a volume that a removed instance left.
 	//
-	// Needs `instance.control` and `file.write` for both instances. The instance must be stopped and on the agent that keeps the volume. What it held in its own volume takes the other place and is retained, so nothing is deleted. Fails with `volume_occupied` when there is such data and `replace` is not set.
+	// Needs `instance.control` and `file.write` for both instances. The instance must be stopped and on the agent that keeps the volume. What the instance held in its own volume moves to the other place and is retained, so nothing is deleted. Fails with `volume_occupied` when there is such data and `replace` is not set.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -6834,7 +6834,7 @@ type ClientInterface interface {
 
 	// TakeVolume Give an instance a volume that a removed instance left.
 	//
-	// Needs `instance.control` and `file.write` for both instances. The instance must be stopped and on the agent that keeps the volume. What it held in its own volume takes the other place and is retained, so nothing is deleted. Fails with `volume_occupied` when there is such data and `replace` is not set.
+	// Needs `instance.control` and `file.write` for both instances. The instance must be stopped and on the agent that keeps the volume. What the instance held in its own volume moves to the other place and is retained, so nothing is deleted. Fails with `volume_occupied` when there is such data and `replace` is not set.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -6886,7 +6886,7 @@ type ClientInterface interface {
 
 	// CreatePolicyWithBody Require approvals for one kind of change.
 	//
-	// Fails with `mandatory_policy` when it asks for less than a mandatory policy that covers the same place, and with `approval_required` when an administration policy covers it. Submit the change as a proposal then.
+	// Fails with `mandatory_policy` when it asks for less than a mandatory policy that covers the same place, and with `approval_required` when an administration policy covers it. Submit the change as a proposal instead.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -6895,7 +6895,7 @@ type ClientInterface interface {
 
 	// CreatePolicy Require approvals for one kind of change.
 	//
-	// Fails with `mandatory_policy` when it asks for less than a mandatory policy that covers the same place, and with `approval_required` when an administration policy covers it. Submit the change as a proposal then.
+	// Fails with `mandatory_policy` when it asks for less than a mandatory policy that covers the same place, and with `approval_required` when an administration policy covers it. Submit the change as a proposal instead.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -7604,7 +7604,7 @@ type ClientInterface interface {
 
 // CompleteAccountResetWithBody Set a new password with a one-time reset code.
 //
-// Ends every session of the account. Removes its second factors when the code was issued for that.
+// Ends every session of the account. It removes the account's second factors when the code was issued for that purpose.
 //
 // Takes any type of body and a specified content type.
 //
@@ -7623,7 +7623,7 @@ func (c *Client) CompleteAccountResetWithBody(ctx context.Context, contentType s
 
 // CompleteAccountReset Set a new password with a one-time reset code.
 //
-// Ends every session of the account. Removes its second factors when the code was issued for that.
+// Ends every session of the account. It removes the account's second factors when the code was issued for that purpose.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -7801,7 +7801,7 @@ func (c *Client) UpdateInstallationDestination(ctx context.Context, destinationI
 
 // ExportInstallationAudits Export sealed audit records in sequence order.
 //
-// Streams newline-delimited JSON. The export is audited before the first byte. The `header` line says whether the file is `complete`, which only an unfiltered export is. A complete file proves that no record between its first and last sequence is missing or altered. Any other file proves only that Runtime exported it and that it has not changed since. A file without a `trailer` line was cut short. Continue it by passing the last sequence received as `after`. Requires an installation administrator.
+// Streams newline-delimited JSON. The export is audited before the first byte. The `header` line says whether the file is `complete`, which only an unfiltered export can be. A complete file proves that no record between its first and last sequence is missing or altered. Any other file proves only that Runtime exported it and that it has not changed since. A file without a `trailer` line was cut short. Continue it by passing the last sequence received as `after`. Requires an installation administrator.
 //
 // Corresponds with POST /audit/export (the `ExportInstallationAudits` operationId).
 func (c *Client) ExportInstallationAudits(ctx context.Context, params *ExportInstallationAuditsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -8303,7 +8303,7 @@ func (c *Client) DeleteSecondFactor(ctx context.Context, factorID openapi_types.
 
 // ConfirmSecondFactorWithBody Finish adding a second factor.
 //
-// The first one also returns recovery codes, which are shown only here. Ends the other sessions of the account.
+// Adding the first factor also returns recovery codes, which are shown only here. It ends the account's other sessions.
 //
 // Takes any type of body and a specified content type.
 //
@@ -8322,7 +8322,7 @@ func (c *Client) ConfirmSecondFactorWithBody(ctx context.Context, factorID opena
 
 // ConfirmSecondFactor Finish adding a second factor.
 //
-// The first one also returns recovery codes, which are shown only here. Ends the other sessions of the account.
+// Adding the first factor also returns recovery codes, which are shown only here. It ends the account's other sessions.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -9187,7 +9187,7 @@ func (c *Client) UpdateDestination(ctx context.Context, workspaceID WorkspaceID,
 
 // ExportAudits Export sealed audit records in sequence order.
 //
-// Streams newline-delimited JSON. The export is audited before the first byte. The `header` line says whether the file is `complete`, which only an unfiltered export by someone who can read the whole workspace is. A complete file proves that no record between its first and last sequence is missing or altered. Any other file proves only that Runtime exported it and that it has not changed since. A file without a `trailer` line was cut short. Continue it by passing the last sequence received as `after`.
+// Streams newline-delimited JSON. The export is audited before the first byte. The `header` line says whether the file is `complete`, which only an unfiltered export by someone who can read the whole workspace can be. A complete file proves that no record between its first and last sequence is missing or altered. Any other file proves only that Runtime exported it and that it has not changed since. A file without a `trailer` line was cut short. Continue it by passing the last sequence received as `after`.
 //
 // Corresponds with POST /workspaces/{workspaceId}/audit/export (the `ExportAudits` operationId).
 func (c *Client) ExportAudits(ctx context.Context, workspaceID WorkspaceID, params *ExportAuditsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -9811,7 +9811,7 @@ func (c *Client) GetDraftReadiness(ctx context.Context, workspaceID WorkspaceID,
 
 // ApplyTemplateWithBody Pin a template version in a draft, and set variables it needs.
 //
-// Writes ordinary changes: the workload entry at the scope keeps everything else it says, and each variable becomes a variable entry. Applications resolve with the version as soon as the draft is published, so its preview and difference show the effect of a first use and of an upgrade.
+// Writes ordinary changes: the workload entry at the scope keeps all of its other properties, and each variable becomes a variable entry. Applications resolve with the version as soon as the draft is published, so its preview and difference show the effect of a first use and of an upgrade.
 //
 // Takes any type of body and a specified content type.
 //
@@ -9830,7 +9830,7 @@ func (c *Client) ApplyTemplateWithBody(ctx context.Context, workspaceID Workspac
 
 // ApplyTemplate Pin a template version in a draft, and set variables it needs.
 //
-// Writes ordinary changes: the workload entry at the scope keeps everything else it says, and each variable becomes a variable entry. Applications resolve with the version as soon as the draft is published, so its preview and difference show the effect of a first use and of an upgrade.
+// Writes ordinary changes: the workload entry at the scope keeps all of its other properties, and each variable becomes a variable entry. Applications resolve with the version as soon as the draft is published, so its preview and difference show the effect of a first use and of an upgrade.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -10151,7 +10151,7 @@ func (c *Client) ListGroupMappings(ctx context.Context, workspaceID WorkspaceID,
 
 // CreateGroupMappingWithBody Give a role to everyone in an identity provider's group.
 //
-// Applied when somebody signs in through the provider. Leaving the group removes the role at the next sign-in. The rules of `POST /grants` apply.
+// The grant is applied when somebody signs in through the provider, and leaving the group removes the role at the next sign-in. The rules of `POST /grants` apply.
 //
 // Takes any type of body and a specified content type.
 //
@@ -10170,7 +10170,7 @@ func (c *Client) CreateGroupMappingWithBody(ctx context.Context, workspaceID Wor
 
 // CreateGroupMapping Give a role to everyone in an identity provider's group.
 //
-// Applied when somebody signs in through the provider. Leaving the group removes the role at the next sign-in. The rules of `POST /grants` apply.
+// The grant is applied when somebody signs in through the provider, and leaving the group removes the role at the next sign-in. The rules of `POST /grants` apply.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -10272,7 +10272,7 @@ func (c *Client) GetInstance(ctx context.Context, workspaceID WorkspaceID, insta
 
 // CommandInstanceWithBody Start, stop, restart, or reinstall an instance.
 //
-// `reinstall` runs the installation procedure of the active release again and replaces the files that it produced before. Volumes and files that nothing manages stay. The instance keeps its previous files when the procedure fails, and returns to the state it was wanted in.
+// `reinstall` runs the installation procedure of the active release again and replaces the files that it produced before. Volumes and files that nothing manages stay. The instance keeps its previous files when the procedure fails, and returns to its previous desired state.
 //
 // Takes any type of body and a specified content type.
 //
@@ -10291,7 +10291,7 @@ func (c *Client) CommandInstanceWithBody(ctx context.Context, workspaceID Worksp
 
 // CommandInstance Start, stop, restart, or reinstall an instance.
 //
-// `reinstall` runs the installation procedure of the active release again and replaces the files that it produced before. Volumes and files that nothing manages stay. The instance keeps its previous files when the procedure fails, and returns to the state it was wanted in.
+// `reinstall` runs the installation procedure of the active release again and replaces the files that it produced before. Volumes and files that nothing manages stay. The instance keeps its previous files when the procedure fails, and returns to its previous desired state.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -10700,7 +10700,7 @@ func (c *Client) GetInstanceUsage(ctx context.Context, workspaceID WorkspaceID, 
 
 // TakeVolumeWithBody Give an instance a volume that a removed instance left.
 //
-// Needs `instance.control` and `file.write` for both instances. The instance must be stopped and on the agent that keeps the volume. What it held in its own volume takes the other place and is retained, so nothing is deleted. Fails with `volume_occupied` when there is such data and `replace` is not set.
+// Needs `instance.control` and `file.write` for both instances. The instance must be stopped and on the agent that keeps the volume. What the instance held in its own volume moves to the other place and is retained, so nothing is deleted. Fails with `volume_occupied` when there is such data and `replace` is not set.
 //
 // Takes any type of body and a specified content type.
 //
@@ -10719,7 +10719,7 @@ func (c *Client) TakeVolumeWithBody(ctx context.Context, workspaceID WorkspaceID
 
 // TakeVolume Give an instance a volume that a removed instance left.
 //
-// Needs `instance.control` and `file.write` for both instances. The instance must be stopped and on the agent that keeps the volume. What it held in its own volume takes the other place and is retained, so nothing is deleted. Fails with `volume_occupied` when there is such data and `replace` is not set.
+// Needs `instance.control` and `file.write` for both instances. The instance must be stopped and on the agent that keeps the volume. What the instance held in its own volume moves to the other place and is retained, so nothing is deleted. Fails with `volume_occupied` when there is such data and `replace` is not set.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -10851,7 +10851,7 @@ func (c *Client) ListPolicies(ctx context.Context, workspaceID WorkspaceID, para
 
 // CreatePolicyWithBody Require approvals for one kind of change.
 //
-// Fails with `mandatory_policy` when it asks for less than a mandatory policy that covers the same place, and with `approval_required` when an administration policy covers it. Submit the change as a proposal then.
+// Fails with `mandatory_policy` when it asks for less than a mandatory policy that covers the same place, and with `approval_required` when an administration policy covers it. Submit the change as a proposal instead.
 //
 // Takes any type of body and a specified content type.
 //
@@ -10870,7 +10870,7 @@ func (c *Client) CreatePolicyWithBody(ctx context.Context, workspaceID Workspace
 
 // CreatePolicy Require approvals for one kind of change.
 //
-// Fails with `mandatory_policy` when it asks for less than a mandatory policy that covers the same place, and with `approval_required` when an administration policy covers it. Submit the change as a proposal then.
+// Fails with `mandatory_policy` when it asks for less than a mandatory policy that covers the same place, and with `approval_required` when an administration policy covers it. Submit the change as a proposal instead.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -24926,7 +24926,7 @@ type ClientWithResponsesInterface interface {
 
 	// CompleteAccountResetWithBodyWithResponse Set a new password with a one-time reset code.
 	//
-	// Ends every session of the account. Removes its second factors when the code was issued for that.
+	// Ends every session of the account. It removes the account's second factors when the code was issued for that purpose.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -24935,7 +24935,7 @@ type ClientWithResponsesInterface interface {
 
 	// CompleteAccountResetWithResponse Set a new password with a one-time reset code.
 	//
-	// Ends every session of the account. Removes its second factors when the code was issued for that.
+	// Ends every session of the account. It removes the account's second factors when the code was issued for that purpose.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -25023,7 +25023,7 @@ type ClientWithResponsesInterface interface {
 
 	// ExportInstallationAuditsWithResponse Export sealed audit records in sequence order.
 	//
-	// Streams newline-delimited JSON. The export is audited before the first byte. The `header` line says whether the file is `complete`, which only an unfiltered export is. A complete file proves that no record between its first and last sequence is missing or altered. Any other file proves only that Runtime exported it and that it has not changed since. A file without a `trailer` line was cut short. Continue it by passing the last sequence received as `after`. Requires an installation administrator.
+	// Streams newline-delimited JSON. The export is audited before the first byte. The `header` line says whether the file is `complete`, which only an unfiltered export can be. A complete file proves that no record between its first and last sequence is missing or altered. Any other file proves only that Runtime exported it and that it has not changed since. A file without a `trailer` line was cut short. Continue it by passing the last sequence received as `after`. Requires an installation administrator.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -25269,7 +25269,7 @@ type ClientWithResponsesInterface interface {
 
 	// ConfirmSecondFactorWithBodyWithResponse Finish adding a second factor.
 	//
-	// The first one also returns recovery codes, which are shown only here. Ends the other sessions of the account.
+	// Adding the first factor also returns recovery codes, which are shown only here. It ends the account's other sessions.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -25278,7 +25278,7 @@ type ClientWithResponsesInterface interface {
 
 	// ConfirmSecondFactorWithResponse Finish adding a second factor.
 	//
-	// The first one also returns recovery codes, which are shown only here. Ends the other sessions of the account.
+	// Adding the first factor also returns recovery codes, which are shown only here. It ends the account's other sessions.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -25689,7 +25689,7 @@ type ClientWithResponsesInterface interface {
 
 	// ExportAuditsWithResponse Export sealed audit records in sequence order.
 	//
-	// Streams newline-delimited JSON. The export is audited before the first byte. The `header` line says whether the file is `complete`, which only an unfiltered export by someone who can read the whole workspace is. A complete file proves that no record between its first and last sequence is missing or altered. Any other file proves only that Runtime exported it and that it has not changed since. A file without a `trailer` line was cut short. Continue it by passing the last sequence received as `after`.
+	// Streams newline-delimited JSON. The export is audited before the first byte. The `header` line says whether the file is `complete`, which only an unfiltered export by someone who can read the whole workspace can be. A complete file proves that no record between its first and last sequence is missing or altered. Any other file proves only that Runtime exported it and that it has not changed since. A file without a `trailer` line was cut short. Continue it by passing the last sequence received as `after`.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -25989,7 +25989,7 @@ type ClientWithResponsesInterface interface {
 
 	// ApplyTemplateWithBodyWithResponse Pin a template version in a draft, and set variables it needs.
 	//
-	// Writes ordinary changes: the workload entry at the scope keeps everything else it says, and each variable becomes a variable entry. Applications resolve with the version as soon as the draft is published, so its preview and difference show the effect of a first use and of an upgrade.
+	// Writes ordinary changes: the workload entry at the scope keeps all of its other properties, and each variable becomes a variable entry. Applications resolve with the version as soon as the draft is published, so its preview and difference show the effect of a first use and of an upgrade.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -25998,7 +25998,7 @@ type ClientWithResponsesInterface interface {
 
 	// ApplyTemplateWithResponse Pin a template version in a draft, and set variables it needs.
 	//
-	// Writes ordinary changes: the workload entry at the scope keeps everything else it says, and each variable becomes a variable entry. Applications resolve with the version as soon as the draft is published, so its preview and difference show the effect of a first use and of an upgrade.
+	// Writes ordinary changes: the workload entry at the scope keeps all of its other properties, and each variable becomes a variable entry. Applications resolve with the version as soon as the draft is published, so its preview and difference show the effect of a first use and of an upgrade.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -26149,7 +26149,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateGroupMappingWithBodyWithResponse Give a role to everyone in an identity provider's group.
 	//
-	// Applied when somebody signs in through the provider. Leaving the group removes the role at the next sign-in. The rules of `POST /grants` apply.
+	// The grant is applied when somebody signs in through the provider, and leaving the group removes the role at the next sign-in. The rules of `POST /grants` apply.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -26158,7 +26158,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateGroupMappingWithResponse Give a role to everyone in an identity provider's group.
 	//
-	// Applied when somebody signs in through the provider. Leaving the group removes the role at the next sign-in. The rules of `POST /grants` apply.
+	// The grant is applied when somebody signs in through the provider, and leaving the group removes the role at the next sign-in. The rules of `POST /grants` apply.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -26206,7 +26206,7 @@ type ClientWithResponsesInterface interface {
 
 	// CommandInstanceWithBodyWithResponse Start, stop, restart, or reinstall an instance.
 	//
-	// `reinstall` runs the installation procedure of the active release again and replaces the files that it produced before. Volumes and files that nothing manages stay. The instance keeps its previous files when the procedure fails, and returns to the state it was wanted in.
+	// `reinstall` runs the installation procedure of the active release again and replaces the files that it produced before. Volumes and files that nothing manages stay. The instance keeps its previous files when the procedure fails, and returns to its previous desired state.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -26215,7 +26215,7 @@ type ClientWithResponsesInterface interface {
 
 	// CommandInstanceWithResponse Start, stop, restart, or reinstall an instance.
 	//
-	// `reinstall` runs the installation procedure of the active release again and replaces the files that it produced before. Volumes and files that nothing manages stay. The instance keeps its previous files when the procedure fails, and returns to the state it was wanted in.
+	// `reinstall` runs the installation procedure of the active release again and replaces the files that it produced before. Volumes and files that nothing manages stay. The instance keeps its previous files when the procedure fails, and returns to its previous desired state.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -26408,7 +26408,7 @@ type ClientWithResponsesInterface interface {
 
 	// TakeVolumeWithBodyWithResponse Give an instance a volume that a removed instance left.
 	//
-	// Needs `instance.control` and `file.write` for both instances. The instance must be stopped and on the agent that keeps the volume. What it held in its own volume takes the other place and is retained, so nothing is deleted. Fails with `volume_occupied` when there is such data and `replace` is not set.
+	// Needs `instance.control` and `file.write` for both instances. The instance must be stopped and on the agent that keeps the volume. What the instance held in its own volume moves to the other place and is retained, so nothing is deleted. Fails with `volume_occupied` when there is such data and `replace` is not set.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -26417,7 +26417,7 @@ type ClientWithResponsesInterface interface {
 
 	// TakeVolumeWithResponse Give an instance a volume that a removed instance left.
 	//
-	// Needs `instance.control` and `file.write` for both instances. The instance must be stopped and on the agent that keeps the volume. What it held in its own volume takes the other place and is retained, so nothing is deleted. Fails with `volume_occupied` when there is such data and `replace` is not set.
+	// Needs `instance.control` and `file.write` for both instances. The instance must be stopped and on the agent that keeps the volume. What the instance held in its own volume moves to the other place and is retained, so nothing is deleted. Fails with `volume_occupied` when there is such data and `replace` is not set.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -26479,7 +26479,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreatePolicyWithBodyWithResponse Require approvals for one kind of change.
 	//
-	// Fails with `mandatory_policy` when it asks for less than a mandatory policy that covers the same place, and with `approval_required` when an administration policy covers it. Submit the change as a proposal then.
+	// Fails with `mandatory_policy` when it asks for less than a mandatory policy that covers the same place, and with `approval_required` when an administration policy covers it. Submit the change as a proposal instead.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -26488,7 +26488,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreatePolicyWithResponse Require approvals for one kind of change.
 	//
-	// Fails with `mandatory_policy` when it asks for less than a mandatory policy that covers the same place, and with `approval_required` when an administration policy covers it. Submit the change as a proposal then.
+	// Fails with `mandatory_policy` when it asks for less than a mandatory policy that covers the same place, and with `approval_required` when an administration policy covers it. Submit the change as a proposal instead.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -37394,7 +37394,7 @@ func (r RotateWebhookSecretResponse) ContentType() string {
 
 // CompleteAccountResetWithBodyWithResponse Set a new password with a one-time reset code.
 //
-// Ends every session of the account. Removes its second factors when the code was issued for that.
+// Ends every session of the account. It removes the account's second factors when the code was issued for that purpose.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -37409,7 +37409,7 @@ func (c *ClientWithResponses) CompleteAccountResetWithBodyWithResponse(ctx conte
 
 // CompleteAccountResetWithResponse Set a new password with a one-time reset code.
 //
-// Ends every session of the account. Removes its second factors when the code was issued for that.
+// Ends every session of the account. It removes the account's second factors when the code was issued for that purpose.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -37557,7 +37557,7 @@ func (c *ClientWithResponses) UpdateInstallationDestinationWithResponse(ctx cont
 
 // ExportInstallationAuditsWithResponse Export sealed audit records in sequence order.
 //
-// Streams newline-delimited JSON. The export is audited before the first byte. The `header` line says whether the file is `complete`, which only an unfiltered export is. A complete file proves that no record between its first and last sequence is missing or altered. Any other file proves only that Runtime exported it and that it has not changed since. A file without a `trailer` line was cut short. Continue it by passing the last sequence received as `after`. Requires an installation administrator.
+// Streams newline-delimited JSON. The export is audited before the first byte. The `header` line says whether the file is `complete`, which only an unfiltered export can be. A complete file proves that no record between its first and last sequence is missing or altered. Any other file proves only that Runtime exported it and that it has not changed since. A file without a `trailer` line was cut short. Continue it by passing the last sequence received as `after`. Requires an installation administrator.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -37971,7 +37971,7 @@ func (c *ClientWithResponses) DeleteSecondFactorWithResponse(ctx context.Context
 
 // ConfirmSecondFactorWithBodyWithResponse Finish adding a second factor.
 //
-// The first one also returns recovery codes, which are shown only here. Ends the other sessions of the account.
+// Adding the first factor also returns recovery codes, which are shown only here. It ends the account's other sessions.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -37986,7 +37986,7 @@ func (c *ClientWithResponses) ConfirmSecondFactorWithBodyWithResponse(ctx contex
 
 // ConfirmSecondFactorWithResponse Finish adding a second factor.
 //
-// The first one also returns recovery codes, which are shown only here. Ends the other sessions of the account.
+// Adding the first factor also returns recovery codes, which are shown only here. It ends the account's other sessions.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -38703,7 +38703,7 @@ func (c *ClientWithResponses) UpdateDestinationWithResponse(ctx context.Context,
 
 // ExportAuditsWithResponse Export sealed audit records in sequence order.
 //
-// Streams newline-delimited JSON. The export is audited before the first byte. The `header` line says whether the file is `complete`, which only an unfiltered export by someone who can read the whole workspace is. A complete file proves that no record between its first and last sequence is missing or altered. Any other file proves only that Runtime exported it and that it has not changed since. A file without a `trailer` line was cut short. Continue it by passing the last sequence received as `after`.
+// Streams newline-delimited JSON. The export is audited before the first byte. The `header` line says whether the file is `complete`, which only an unfiltered export by someone who can read the whole workspace can be. A complete file proves that no record between its first and last sequence is missing or altered. Any other file proves only that Runtime exported it and that it has not changed since. A file without a `trailer` line was cut short. Continue it by passing the last sequence received as `after`.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -39219,7 +39219,7 @@ func (c *ClientWithResponses) GetDraftReadinessWithResponse(ctx context.Context,
 
 // ApplyTemplateWithBodyWithResponse Pin a template version in a draft, and set variables it needs.
 //
-// Writes ordinary changes: the workload entry at the scope keeps everything else it says, and each variable becomes a variable entry. Applications resolve with the version as soon as the draft is published, so its preview and difference show the effect of a first use and of an upgrade.
+// Writes ordinary changes: the workload entry at the scope keeps all of its other properties, and each variable becomes a variable entry. Applications resolve with the version as soon as the draft is published, so its preview and difference show the effect of a first use and of an upgrade.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -39234,7 +39234,7 @@ func (c *ClientWithResponses) ApplyTemplateWithBodyWithResponse(ctx context.Cont
 
 // ApplyTemplateWithResponse Pin a template version in a draft, and set variables it needs.
 //
-// Writes ordinary changes: the workload entry at the scope keeps everything else it says, and each variable becomes a variable entry. Applications resolve with the version as soon as the draft is published, so its preview and difference show the effect of a first use and of an upgrade.
+// Writes ordinary changes: the workload entry at the scope keeps all of its other properties, and each variable becomes a variable entry. Applications resolve with the version as soon as the draft is published, so its preview and difference show the effect of a first use and of an upgrade.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -39499,7 +39499,7 @@ func (c *ClientWithResponses) ListGroupMappingsWithResponse(ctx context.Context,
 
 // CreateGroupMappingWithBodyWithResponse Give a role to everyone in an identity provider's group.
 //
-// Applied when somebody signs in through the provider. Leaving the group removes the role at the next sign-in. The rules of `POST /grants` apply.
+// The grant is applied when somebody signs in through the provider, and leaving the group removes the role at the next sign-in. The rules of `POST /grants` apply.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -39514,7 +39514,7 @@ func (c *ClientWithResponses) CreateGroupMappingWithBodyWithResponse(ctx context
 
 // CreateGroupMappingWithResponse Give a role to everyone in an identity provider's group.
 //
-// Applied when somebody signs in through the provider. Leaving the group removes the role at the next sign-in. The rules of `POST /grants` apply.
+// The grant is applied when somebody signs in through the provider, and leaving the group removes the role at the next sign-in. The rules of `POST /grants` apply.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -39598,7 +39598,7 @@ func (c *ClientWithResponses) GetInstanceWithResponse(ctx context.Context, works
 
 // CommandInstanceWithBodyWithResponse Start, stop, restart, or reinstall an instance.
 //
-// `reinstall` runs the installation procedure of the active release again and replaces the files that it produced before. Volumes and files that nothing manages stay. The instance keeps its previous files when the procedure fails, and returns to the state it was wanted in.
+// `reinstall` runs the installation procedure of the active release again and replaces the files that it produced before. Volumes and files that nothing manages stay. The instance keeps its previous files when the procedure fails, and returns to its previous desired state.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -39613,7 +39613,7 @@ func (c *ClientWithResponses) CommandInstanceWithBodyWithResponse(ctx context.Co
 
 // CommandInstanceWithResponse Start, stop, restart, or reinstall an instance.
 //
-// `reinstall` runs the installation procedure of the active release again and replaces the files that it produced before. Volumes and files that nothing manages stay. The instance keeps its previous files when the procedure fails, and returns to the state it was wanted in.
+// `reinstall` runs the installation procedure of the active release again and replaces the files that it produced before. Volumes and files that nothing manages stay. The instance keeps its previous files when the procedure fails, and returns to its previous desired state.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -39944,7 +39944,7 @@ func (c *ClientWithResponses) GetInstanceUsageWithResponse(ctx context.Context, 
 
 // TakeVolumeWithBodyWithResponse Give an instance a volume that a removed instance left.
 //
-// Needs `instance.control` and `file.write` for both instances. The instance must be stopped and on the agent that keeps the volume. What it held in its own volume takes the other place and is retained, so nothing is deleted. Fails with `volume_occupied` when there is such data and `replace` is not set.
+// Needs `instance.control` and `file.write` for both instances. The instance must be stopped and on the agent that keeps the volume. What the instance held in its own volume moves to the other place and is retained, so nothing is deleted. Fails with `volume_occupied` when there is such data and `replace` is not set.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -39959,7 +39959,7 @@ func (c *ClientWithResponses) TakeVolumeWithBodyWithResponse(ctx context.Context
 
 // TakeVolumeWithResponse Give an instance a volume that a removed instance left.
 //
-// Needs `instance.control` and `file.write` for both instances. The instance must be stopped and on the agent that keeps the volume. What it held in its own volume takes the other place and is retained, so nothing is deleted. Fails with `volume_occupied` when there is such data and `replace` is not set.
+// Needs `instance.control` and `file.write` for both instances. The instance must be stopped and on the agent that keeps the volume. What the instance held in its own volume moves to the other place and is retained, so nothing is deleted. Fails with `volume_occupied` when there is such data and `replace` is not set.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -40069,7 +40069,7 @@ func (c *ClientWithResponses) ListPoliciesWithResponse(ctx context.Context, work
 
 // CreatePolicyWithBodyWithResponse Require approvals for one kind of change.
 //
-// Fails with `mandatory_policy` when it asks for less than a mandatory policy that covers the same place, and with `approval_required` when an administration policy covers it. Submit the change as a proposal then.
+// Fails with `mandatory_policy` when it asks for less than a mandatory policy that covers the same place, and with `approval_required` when an administration policy covers it. Submit the change as a proposal instead.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -40084,7 +40084,7 @@ func (c *ClientWithResponses) CreatePolicyWithBodyWithResponse(ctx context.Conte
 
 // CreatePolicyWithResponse Require approvals for one kind of change.
 //
-// Fails with `mandatory_policy` when it asks for less than a mandatory policy that covers the same place, and with `approval_required` when an administration policy covers it. Submit the change as a proposal then.
+// Fails with `mandatory_policy` when it asks for less than a mandatory policy that covers the same place, and with `approval_required` when an administration policy covers it. Submit the change as a proposal instead.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //

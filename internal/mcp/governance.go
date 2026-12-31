@@ -182,7 +182,7 @@ func (link *bridge) submit(ctx context.Context, input submitInput) (report, erro
 	}
 
 	result.Record, err = record(link.api.CreateProposal(ctx, space, body))
-	result.Next = "Reviewers inspect and approve the proposal. Then call publish_proposal."
+	result.Next = "Reviewers inspect and approve the proposal; call publish_proposal once they have."
 
 	return result, err
 }
@@ -191,7 +191,9 @@ func (link *bridge) decide(ctx context.Context, input decideInput) (report, erro
 	result := report{Record: map[string]any{}, Notice: notice}
 
 	if input.Decision == "approve" && (input.Content == "" || input.Impact == "") {
-		return result, invalid("Approving needs the content and impact digests you reviewed. Use inspect first.")
+		return result, invalid(
+			"Approving requires the content and impact digests you reviewed; use inspect to read them first.",
+		)
 	}
 
 	if input.Decision != "approve" && input.Comment == "" {

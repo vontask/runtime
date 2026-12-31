@@ -68,7 +68,7 @@ func (cli *console) contexts() *cobra.Command {
 		return store.save()
 	})
 
-	add.Flags().BoolVar(&anonymous, "no-token", false, "do not read a token")
+	add.Flags().BoolVar(&anonymous, "no-token", false, "do not read or store a token")
 
 	add.Example = "  runtime context add production --server https://runtime.example.com -w studio < token.txt"
 

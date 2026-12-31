@@ -308,7 +308,7 @@ func inherit(ctx context.Context, tx pgx.Tx, token *generated.Token, networks *[
 		}
 
 		if token.ExpiresAt.After(*expiry) {
-			return fault.Forbidden("A token cannot create one that expires later than itself.")
+			return fault.Forbidden("A token cannot create another that expires later than itself.")
 		}
 	}
 
@@ -326,7 +326,7 @@ func inherit(ctx context.Context, tx pgx.Tx, token *generated.Token, networks *[
 		})
 
 		if !covered {
-			return fault.Forbidden("A token cannot create one that works from more networks than itself.")
+			return fault.Forbidden("A token cannot create another that works from more networks than itself.")
 		}
 	}
 

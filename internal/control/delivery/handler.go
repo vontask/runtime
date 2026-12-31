@@ -391,7 +391,9 @@ func (handler *Handler) hold(
 	found, err := find(ctx, tx, owner, id)
 
 	if err == nil && found.Kind == kindStream {
-		err = fault.Conflict("destination_fixed", "Only the operator can change the stream, in the server's settings.")
+		err = fault.Conflict(
+			"destination_fixed", "The stream is configured in the server's settings and can only be changed by the operator.",
+		)
 	}
 
 	return found, err

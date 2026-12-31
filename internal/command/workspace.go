@@ -223,7 +223,7 @@ func (cli *console) scopeListing(kind client.ScopeKind) *cobra.Command {
 			if limit > 0 && len(result.items) > limit {
 				result.items = result.items[:limit]
 
-				cli.note("More results exist. Raise --limit to see them.")
+				cli.note("More results exist; raise --limit to see them.")
 			}
 
 			shape := scopes

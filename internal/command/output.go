@@ -178,7 +178,7 @@ func present[T any](cli *console, shape view[T], result listing[T]) error {
 	}
 
 	if result.cursor != "" {
-		cli.note("More results exist. Raise --limit to see them.")
+		cli.note("More results exist; raise --limit to see them.")
 	}
 
 	return cli.table(cli.streams.Output, shape.titles, rows)

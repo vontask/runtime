@@ -168,7 +168,7 @@ export interface paths {
         put?: never;
         /**
          * Set a new password with a one-time reset code.
-         * @description Ends every session of the account. Removes its second factors when the code was issued for that.
+         * @description Ends every session of the account. It removes the account's second factors when the code was issued for that purpose.
          */
         post: operations["completeAccountReset"];
         delete?: never;
@@ -261,7 +261,7 @@ export interface paths {
         put?: never;
         /**
          * Finish adding a second factor.
-         * @description The first one also returns recovery codes, which are shown only here. Ends the other sessions of the account.
+         * @description Adding the first factor also returns recovery codes, which are shown only here. It ends the account's other sessions.
          */
         post: operations["confirmSecondFactor"];
         delete?: never;
@@ -637,7 +637,7 @@ export interface paths {
         put?: never;
         /**
          * Give a role to everyone in an identity provider's group.
-         * @description Applied when somebody signs in through the provider. Leaving the group removes the role at the next sign-in. The rules of `POST /grants` apply.
+         * @description The grant is applied when somebody signs in through the provider, and leaving the group removes the role at the next sign-in. The rules of `POST /grants` apply.
          */
         post: operations["createGroupMapping"];
         delete?: never;
@@ -940,7 +940,7 @@ export interface paths {
         get?: never;
         /**
          * Pin a template version in a draft, and set variables it needs.
-         * @description Writes ordinary changes: the workload entry at the scope keeps everything else it says, and each variable becomes a variable entry. Applications resolve with the version as soon as the draft is published, so its preview and difference show the effect of a first use and of an upgrade.
+         * @description Writes ordinary changes: the workload entry at the scope keeps all of its other properties, and each variable becomes a variable entry. Applications resolve with the version as soon as the draft is published, so its preview and difference show the effect of a first use and of an upgrade.
          */
         put: operations["applyTemplate"];
         post?: never;
@@ -2002,7 +2002,7 @@ export interface paths {
         put?: never;
         /**
          * Require approvals for one kind of change.
-         * @description Fails with `mandatory_policy` when it asks for less than a mandatory policy that covers the same place, and with `approval_required` when an administration policy covers it. Submit the change as a proposal then.
+         * @description Fails with `mandatory_policy` when it asks for less than a mandatory policy that covers the same place, and with `approval_required` when an administration policy covers it. Submit the change as a proposal instead.
          */
         post: operations["createPolicy"];
         delete?: never;
@@ -2351,7 +2351,7 @@ export interface paths {
         put?: never;
         /**
          * Start, stop, restart, or reinstall an instance.
-         * @description `reinstall` runs the installation procedure of the active release again and replaces the files that it produced before. Volumes and files that nothing manages stay. The instance keeps its previous files when the procedure fails, and returns to the state it was wanted in.
+         * @description `reinstall` runs the installation procedure of the active release again and replaces the files that it produced before. Volumes and files that nothing manages stay. The instance keeps its previous files when the procedure fails, and returns to its previous desired state.
          */
         post: operations["commandInstance"];
         delete?: never;
@@ -2398,7 +2398,7 @@ export interface paths {
         put?: never;
         /**
          * Give an instance a volume that a removed instance left.
-         * @description Needs `instance.control` and `file.write` for both instances. The instance must be stopped and on the agent that keeps the volume. What it held in its own volume takes the other place and is retained, so nothing is deleted. Fails with `volume_occupied` when there is such data and `replace` is not set.
+         * @description Needs `instance.control` and `file.write` for both instances. The instance must be stopped and on the agent that keeps the volume. What the instance held in its own volume moves to the other place and is retained, so nothing is deleted. Fails with `volume_occupied` when there is such data and `replace` is not set.
          */
         post: operations["takeVolume"];
         delete?: never;
@@ -2995,7 +2995,7 @@ export interface paths {
         put?: never;
         /**
          * Export sealed audit records in sequence order.
-         * @description Streams newline-delimited JSON. The export is audited before the first byte. The `header` line says whether the file is `complete`, which only an unfiltered export by someone who can read the whole workspace is. A complete file proves that no record between its first and last sequence is missing or altered. Any other file proves only that Runtime exported it and that it has not changed since. A file without a `trailer` line was cut short. Continue it by passing the last sequence received as `after`.
+         * @description Streams newline-delimited JSON. The export is audited before the first byte. The `header` line says whether the file is `complete`, which only an unfiltered export by someone who can read the whole workspace can be. A complete file proves that no record between its first and last sequence is missing or altered. Any other file proves only that Runtime exported it and that it has not changed since. A file without a `trailer` line was cut short. Continue it by passing the last sequence received as `after`.
          */
         post: operations["exportAudits"];
         delete?: never;
@@ -3421,7 +3421,7 @@ export interface paths {
         put?: never;
         /**
          * Export sealed audit records in sequence order.
-         * @description Streams newline-delimited JSON. The export is audited before the first byte. The `header` line says whether the file is `complete`, which only an unfiltered export is. A complete file proves that no record between its first and last sequence is missing or altered. Any other file proves only that Runtime exported it and that it has not changed since. A file without a `trailer` line was cut short. Continue it by passing the last sequence received as `after`. Requires an installation administrator.
+         * @description Streams newline-delimited JSON. The export is audited before the first byte. The `header` line says whether the file is `complete`, which only an unfiltered export can be. A complete file proves that no record between its first and last sequence is missing or altered. Any other file proves only that Runtime exported it and that it has not changed since. A file without a `trailer` line was cut short. Continue it by passing the last sequence received as `after`. Requires an installation administrator.
          */
         post: operations["exportInstallationAudits"];
         delete?: never;
@@ -6139,7 +6139,7 @@ export interface components {
             credential?: string;
         };
         /**
-         * @description An event type such as `deployment.held`, or every type of one kind as in `deployment.*`.
+         * @description An event type such as `deployment.held`, or all types of one kind, as in `deployment.*`.
          * @example deployment.held
          */
         WebhookEventType: string;

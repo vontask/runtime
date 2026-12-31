@@ -1103,7 +1103,7 @@ func requireSubmitter(ctx context.Context, tx pgx.Tx, found record) error {
 	}
 
 	if !author {
-		return fault.Forbidden("Only whoever submitted the proposal or wrote its draft can do this.")
+		return fault.Forbidden("Only the person who submitted the proposal or wrote its draft can do this.")
 	}
 
 	return nil

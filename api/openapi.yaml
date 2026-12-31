@@ -185,7 +185,8 @@ paths:
       tags: [identity]
       summary: Set a new password with a one-time reset code.
       description: >-
-        Ends every session of the account. Removes its second factors when the code was issued for that.
+        Ends every session of the account. It removes the account's second factors when the code was issued for that
+        purpose.
       security: []
       requestBody:
         required: true
@@ -251,7 +252,8 @@ paths:
       tags: [identity]
       summary: Finish adding a second factor.
       description: >-
-        The first one also returns recovery codes, which are shown only here. Ends the other sessions of the account.
+        Adding the first factor also returns recovery codes, which are shown only here. It ends the account's other
+        sessions.
       requestBody:
         required: true
         content: {application/json: {schema: {$ref: '#/components/schemas/SecondFactorConfirm'}}}
@@ -617,8 +619,8 @@ paths:
       tags: [access]
       summary: Give a role to everyone in an identity provider's group.
       description: >-
-        Applied when somebody signs in through the provider. Leaving the group removes the role at the next sign-in. The
-        rules of `POST /grants` apply.
+        The grant is applied when somebody signs in through the provider, and leaving the group removes the role at
+        the next sign-in. The rules of `POST /grants` apply.
       requestBody:
         required: true
         content: {application/json: {schema: {$ref: '#/components/schemas/GroupMappingCreate'}}}
@@ -906,9 +908,9 @@ paths:
       tags: [templates]
       summary: Pin a template version in a draft, and set variables it needs.
       description: >-
-        Writes ordinary changes: the workload entry at the scope keeps everything else it says, and each variable
-        becomes a variable entry. Applications resolve with the version as soon as the draft is published, so its
-        preview and difference show the effect of a first use and of an upgrade.
+        Writes ordinary changes: the workload entry at the scope keeps all of its other properties, and each
+        variable becomes a variable entry. Applications resolve with the version as soon as the draft is published,
+        so its preview and difference show the effect of a first use and of an upgrade.
       requestBody:
         required: true
         content: {application/json: {schema: {$ref: '#/components/schemas/TemplateApply'}}}
@@ -1822,7 +1824,8 @@ paths:
       summary: Require approvals for one kind of change.
       description: >-
         Fails with `mandatory_policy` when it asks for less than a mandatory policy that covers the same place, and
-        with `approval_required` when an administration policy covers it. Submit the change as a proposal then.
+        with `approval_required` when an administration policy covers it. Submit the change as a
+        proposal instead.
       requestBody:
         required: true
         content: {application/json: {schema: {$ref: '#/components/schemas/PolicyCreate'}}}
@@ -2120,7 +2123,7 @@ paths:
       description: >-
         `reinstall` runs the installation procedure of the active release again and replaces the files that it produced
         before. Volumes and files that nothing manages stay. The instance keeps its previous files when the procedure
-        fails, and returns to the state it was wanted in.
+        fails, and returns to its previous desired state.
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
@@ -2157,8 +2160,8 @@ paths:
       summary: Give an instance a volume that a removed instance left.
       description: >-
         Needs `instance.control` and `file.write` for both instances. The instance must be stopped and on the agent that
-        keeps the volume. What it held in its own volume takes the other place and is retained, so nothing is deleted.
-        Fails with `volume_occupied` when there is such data and `replace` is not set.
+        keeps the volume. What the instance held in its own volume moves to the other place and is retained, so nothing
+        is deleted. Fails with `volume_occupied` when there is such data and `replace` is not set.
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
@@ -2675,9 +2678,9 @@ paths:
       summary: Export sealed audit records in sequence order.
       description: >-
         Streams newline-delimited JSON. The export is audited before the first byte. The `header` line says whether the
-        file is `complete`, which only an unfiltered export by someone who can read the whole workspace is. A complete file
-        proves that no record between its first and last sequence is missing or altered. Any other file proves only that
-        Runtime exported it and that it has not changed since. A file without a `trailer` line was cut short. Continue
+        file is `complete`, which only an unfiltered export by someone who can read the whole workspace can be. A
+        complete file proves that no record between its first and last sequence is missing or altered. Any other file
+        proves only that Runtime exported it and that it has not changed since. A file without a `trailer` line was cut short. Continue
         it by passing the last sequence received as `after`.
       parameters:
         - name: after
@@ -3100,7 +3103,7 @@ paths:
       summary: Export sealed audit records in sequence order.
       description: >-
         Streams newline-delimited JSON. The export is audited before the first byte. The `header` line says whether the
-        file is `complete`, which only an unfiltered export is. A complete file
+        file is `complete`, which only an unfiltered export can be. A complete file
         proves that no record between its first and last sequence is missing or altered. Any other file proves only that
         Runtime exported it and that it has not changed since. A file without a `trailer` line was cut short. Continue
         it by passing the last sequence received as `after`. Requires an installation administrator.
@@ -5809,7 +5812,7 @@ components:
       maxLength: 100
       pattern: '^[a-z_]+\.([a-z_]+|\*)$'
       example: deployment.held
-      description: An event type such as `deployment.held`, or every type of one kind as in `deployment.*`.
+      description: An event type such as `deployment.held`, or all types of one kind, as in `deployment.*`.
     WebhookState:
       type: string
       description: '`suspended` when Runtime disabled it because it failed for three days.'

@@ -68,7 +68,7 @@ func (link *bridge) workspace(ctx context.Context, reference string) (uuid.UUID,
 
 	if reference == "" {
 		if len(items) != 1 {
-			return uuid.Nil, invalid("Name the workspace. Use find with kind workspace to list them.")
+			return uuid.Nil, invalid("Name the workspace; use find with kind workspace to list them.")
 		}
 
 		return items[0].ID, nil
