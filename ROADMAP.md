@@ -188,7 +188,8 @@ with the CLI, without either using an undocumented endpoint.
 - [x] A broken audit chain restarted under review, with the break kept visible
 - [x] Audit sealing that continues after a database restore or master key change
 - [x] Durable agent evidence journal with deduplication, gap detection, and bounded exhaustion
-- [ ] Signed policy bundles retained by agents, with freshness limits
+- [ ] **Partial:** Signed policy bundles retained by agents, with freshness limits. The server builds, renews, signs,
+  and serves them. Agents do not read them yet
 - [ ] Expired leases and withdrawn approvals prevent new work after a disconnection
 - [ ] Optional escalation, quarantine, or shutdown after prolonged noncompliance
 - [x] Audit delivery to HTTPS endpoints, and to a file or standard output for log collectors
