@@ -103,6 +103,10 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
             return data.usage;
         }
 
+        if (part === "metrics") {
+            return data.metrics;
+        }
+
         if (part === "crashes") {
             return data.crashes;
         }

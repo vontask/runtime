@@ -454,6 +454,15 @@ func (estate *estate) roll(t *testing.T, environment uuid.UUID) {
 	execute(t, estate.control, `INSERT INTO instance_crashes (instance_id, id, at, exit_code, memory_exhausted, restarted,
 		output) VALUES ($1, 'hidden-crash', now(), 1, false, true, 'hidden output')`, instance)
 
+	execute(t, estate.control, `WITH declared AS (
+			INSERT INTO release_metrics (release_id, name, unit, kind, interval_seconds)
+			SELECT desired_release_id, 'hidden_metric', 'hidden-unit', 'gauge', 30 FROM instances WHERE id = $1
+		)
+		INSERT INTO instance_metrics (instance_id, name, agent_id, unit, kind, value, measured_at, checked_at)
+		SELECT id, 'hidden_metric', agent_id, 'hidden-unit', 'gauge', 1, now(), now() FROM instances WHERE id = $1`, instance)
+
+	estate.values["metricName"] = "hidden_metric"
+
 	// It stays removed, so that deleting its data is what the endpoint would do for a caller it accepts.
 	execute(t, estate.control, `WITH gone AS (
 			INSERT INTO instances (id, workspace_id, application_id, environment_id, name, ordinal, provider, agent_id,
@@ -1028,8 +1037,9 @@ func TestEveryEndpointIsIsolated(t *testing.T) {
 				continue
 			}
 
-			// A registry's host is a name that every workspace may use for itself.
-			foreign := strings.Count(endpoint.path, "{") > 1 && !strings.HasSuffix(endpoint.path, "/{host}")
+			// A registry's host and a metric are names that every workspace may use for itself.
+			foreign := strings.Count(endpoint.path, "{") > 1 && !strings.HasSuffix(endpoint.path, "/{host}") &&
+				!strings.Contains(endpoint.path, "{metricName}")
 
 			estate.call(t, stranger, &endpoint, other.ID, func(code string, _ controltest.Response) bool {
 				return !foreign || code == "not_found"

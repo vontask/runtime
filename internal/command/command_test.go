@@ -166,6 +166,8 @@ func TestEveryOperationMatchesContract(test *testing.T) {
 		{"data", "list", "--agent", id}, {"data", "delete", id},
 		{"data", "take", id, "world", id, "--replace", "--source-volume", "old"}, {"file", "read", id, "a.txt", "--volume", "world"}, {"instance", "crashes", id},
 		{"webhook", "retry", id, id}, {"agent", "usage", id}, {"instance", "usage", id},
+		{"instance", "metrics", id}, {"metric", "list", "--scope", id, "--env", id},
+		{"metric", "instances", "players_online", "--scope", id, "--env", id, "--state", "stale"},
 		{"audit", "retention", "set", "90"}, {"audit", "retention", "set", "forever", "--installation"},
 	}
 

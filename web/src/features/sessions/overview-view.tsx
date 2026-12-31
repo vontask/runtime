@@ -16,6 +16,7 @@ import {Callout, Failure, Pending} from "@/ui/notice";
 import {Section} from "@/ui/page";
 
 import {CrashList} from "./crash-list";
+import {MetricSection} from "./metric-section";
 import {useTerms, type SessionTerms} from "./session-access";
 
 type Instance = Schema<"Instance">;
@@ -28,6 +29,7 @@ export function OverviewView({instance}: {readonly instance: Instance}): ReactEl
     return (
         <>
             <UseSection instance={instance} terms={terms} />
+            <MetricSection instance={instance} />
             <PortSection instance={instance} terms={terms} />
             <Section title="Volumes" note="Directories that no release changes and that outlive this instance.">
                 {pending && error === null && <Pending rows={1} label="Loading volumes" />}

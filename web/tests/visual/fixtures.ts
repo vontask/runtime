@@ -1554,6 +1554,63 @@ export const usage: Schema<"UsageHistory"> = {
     points: [],
 };
 
+const measuredInstance = {
+    instanceId: uuid("instance/north/production/1"),
+    instanceName: "north-production-1",
+    applicationId: apps.north.id,
+    environmentId: production.id,
+    intervalSeconds: 30,
+} as const;
+
+export const metrics: Schema<"InstanceMetricList"> = {
+    items: [
+        {
+            ...measuredInstance,
+            name: "chunks_loaded",
+            unit: "",
+            kind: "gauge",
+            state: "stale",
+            value: 18_442,
+            measuredAt: ago(6),
+            problem: "timeout",
+            points: [{measuredAt: ago(11), value: 17_910}, {measuredAt: ago(6), value: 18_442}],
+        },
+        {
+            ...measuredInstance,
+            name: "logins_total",
+            unit: "logins",
+            kind: "counter",
+            state: "fresh",
+            value: 9120,
+            ratePerSecond: 0.4,
+            measuredAt: ago(0.3),
+            points: [
+                {measuredAt: ago(5), value: 9000, ratePerSecond: 0.2},
+                {measuredAt: ago(0.3), value: 9120, ratePerSecond: 0.4},
+            ],
+        },
+        {
+            ...measuredInstance,
+            name: "players_online",
+            unit: "players",
+            kind: "gauge",
+            state: "fresh",
+            value: 0,
+            measuredAt: ago(0.3),
+            points: [{measuredAt: ago(5), value: 212}, {measuredAt: ago(0.3), value: 0}],
+        },
+        {
+            ...measuredInstance,
+            name: "queue_length",
+            unit: "",
+            kind: "gauge",
+            state: "missing",
+            problem: "absent",
+            points: [],
+        },
+    ],
+};
+
 export const crashes: Schema<"CrashList"> = {
     items: [
         {

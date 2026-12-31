@@ -14,7 +14,7 @@ import (
 var (
 	findable = []string{
 		"workspace", "scope", "application", "environment", "instance", "agent", "secret", "draft", "revision",
-		"release", "deployment", "operation", "proposal", "asset",
+		"release", "deployment", "operation", "proposal", "asset", "metric",
 	}
 	inspectable = []string{
 		"workspace", "scope", "application", "instance", "agent", "draft", "revision", "release", "deployment",
@@ -30,7 +30,7 @@ type findInput struct {
 	Limit     int    `json:"limit,omitempty" jsonschema:"page size, default 25, at most 100"`
 	Cursor    string `json:"cursor,omitempty" jsonschema:"nextCursor of the previous page"`
 
-	Application string `json:"application,omitempty" jsonschema:"application path or ID to filter by"`
+	Application string `json:"application,omitempty" jsonschema:"application path or ID to filter by, or a group for metrics"`
 	Environment string `json:"environment,omitempty" jsonschema:"environment slug or ID to filter by"`
 }
 
@@ -43,12 +43,13 @@ type inspectInput struct {
 func (link *bridge) catalogue() {
 	register(link, "find",
 		"List workspaces, scopes, applications, environments, instances, agents, secret names, drafts, revisions, "+
-			"releases, deployments, operations, or proposals. Results are paged.",
+			"releases, deployments, operations, or proposals. For metrics, summarise what applications publish about "+
+			"themselves over the instances you may read. Results are paged.",
 		reads, choices[findInput](map[string][]string{"kind": findable}), bounded(link, link.find))
 
 	register(link, "inspect",
-		"Show one resource. For an application the result includes its targets, for a draft its changes, and for "+
-			"a deployment waiting for approval what it still needs.",
+		"Show one resource. For an application the result includes its targets, for an instance the application's "+
+			"own metrics, for a draft its changes, and for a deployment waiting for approval what it still needs.",
 		reads, choices[inspectInput](map[string][]string{"kind": inspectable}), bounded(link, link.inspect))
 }
 
@@ -156,6 +157,10 @@ func (link *bridge) source(ctx context.Context, input findInput) (pager, func(ma
 			return api.ListReleases(ctx, space, &client.ListReleasesParams{
 				Limit: limit, Cursor: cursor, ApplicationID: scope, EnvironmentID: stage,
 			})
+		case "metric":
+			return api.ListMetrics(ctx, space, &client.ListMetricsParams{
+				Limit: limit, Cursor: cursor, ScopeID: scope, EnvironmentID: stage,
+			})
 		case "deployment":
 			params := &client.ListDeploymentsParams{
 				Limit: limit, Cursor: cursor, ApplicationID: scope, EnvironmentID: stage,
@@ -255,6 +260,12 @@ func (link *bridge) inspect(ctx context.Context, input inspectInput) (report, er
 	switch input.Kind {
 	case "instance":
 		result.Record, err = record(api.GetInstance(ctx, space, found))
+
+		if err == nil {
+			result.Related, err = record(api.GetInstanceMetrics(ctx, space, found))
+
+			withoutHistory(result.Related)
+		}
 	case "agent":
 		result.Record, err = record(api.GetAgent(ctx, space, found))
 	case "release":
@@ -277,4 +288,15 @@ func (link *bridge) inspect(ctx context.Context, input inspectInput) (report, er
 	}
 
 	return result, err
+}
+
+// withoutHistory keeps the latest metrics. Their history would fill the result.
+func withoutHistory(related map[string]any) {
+	items, _ := related["items"].([]any)
+
+	for _, item := range items {
+		if metric, ok := item.(map[string]any); ok {
+			delete(metric, "points")
+		}
+	}
 }

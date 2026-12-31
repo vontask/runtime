@@ -260,7 +260,7 @@ release that never becomes ready stops within its configured limits.
 - [ ] Email notices for events a person chooses
 - [x] Prometheus metrics for the control plane and agents
 - [x] CPU, memory, disk, and network use per instance and machine, explicitly unknown where a provider cannot measure it
-- [ ] Custom application metrics with unit, source, time, and freshness
+- [x] Custom application metrics with unit, source, time, and freshness, summarised over applications, groups, and workspaces
 - [x] API compatibility policy, and a check that names breaking changes since the last published contract
 - [x] Go SDK with structured errors, page iteration, idempotency keys, and repetition of safe requests
 - [ ] **Partial:** TypeScript SDK. Types can be generated from the contract of a server, but there is no package

@@ -859,6 +859,8 @@ func (task *errand) promote(engine *deploy.Engine, incoming deploy.Pointer, forc
 		task.item.audited = task.agent.clock.Elapsed()
 	})
 
+	task.agent.learn(task.item, engine, incoming.Release)
+
 	task.journey.record("promote", fmt.Sprintf("Wrote %d files and removed %d.", promotion.Written, promotion.Removed))
 	task.warn(promotion)
 

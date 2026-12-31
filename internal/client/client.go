@@ -904,6 +904,45 @@ func (e MasterKeyState) Valid() bool {
 	}
 }
 
+// Defines values for MetricKind.
+const (
+	Counter MetricKind = "counter"
+	Gauge   MetricKind = "gauge"
+)
+
+// Valid indicates whether the value is a known member of the MetricKind enum.
+func (e MetricKind) Valid() bool {
+	switch e {
+	case Counter:
+		return true
+	case Gauge:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MetricState.
+const (
+	MetricStateFresh   MetricState = "fresh"
+	MetricStateMissing MetricState = "missing"
+	MetricStateStale   MetricState = "stale"
+)
+
+// Valid indicates whether the value is a known member of the MetricState enum.
+func (e MetricState) Valid() bool {
+	switch e {
+	case MetricStateFresh:
+		return true
+	case MetricStateMissing:
+		return true
+	case MetricStateStale:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for OperationAttemptState.
 const (
 	OperationAttemptStateCancelled OperationAttemptState = "cancelled"
@@ -3932,6 +3971,49 @@ type InstanceLabels struct {
 	Labels map[string]string `json:"labels"`
 }
 
+// InstanceMetric defines model for InstanceMetric.
+type InstanceMetric struct {
+	ApplicationID   openapi_types.UUID `json:"applicationId"`
+	EnvironmentID   openapi_types.UUID `json:"environmentId"`
+	InstanceID      openapi_types.UUID `json:"instanceId"`
+	InstanceName    string             `json:"instanceName"`
+	IntervalSeconds int                `json:"intervalSeconds"`
+
+	// Kind A gauge rises and falls. A counter only rises until the application starts again.
+	Kind       MetricKind `json:"kind"`
+	MeasuredAt *time.Time `json:"measuredAt,omitempty"`
+	Name       string     `json:"name"`
+
+	// Points The last value of every five minutes for six hours, oldest first. Only for a single instance.
+	Points *[]MetricPoint `json:"points,omitempty"`
+
+	// Problem Why the last attempt failed: `unsupported`, `not_running`, `unreachable`, `timeout`, `status`, `too_large`, `malformed`, `absent`, `ambiguous`, or `out_of_range`.
+	Problem *string `json:"problem,omitempty"`
+
+	// RatePerSecond The increase of a counter. Absent until one process has been read twice.
+	RatePerSecond *float64 `json:"ratePerSecond,omitempty"`
+
+	// State Whether the value describes the present. A `stale` value was true at `measuredAt`. A `missing` one was never read, which never appears as zero.
+	State MetricState `json:"state"`
+
+	// Unit Empty when the workload names none.
+	Unit string `json:"unit"`
+
+	// Value The last value that was read. Absent when there is none.
+	Value *float64 `json:"value,omitempty"`
+}
+
+// InstanceMetricList defines model for InstanceMetricList.
+type InstanceMetricList struct {
+	Items []InstanceMetric `json:"items"`
+}
+
+// InstanceMetricPage defines model for InstanceMetricPage.
+type InstanceMetricPage struct {
+	Items      []InstanceMetric `json:"items"`
+	NextCursor *string          `json:"nextCursor,omitempty"`
+}
+
 // InstanceObserved defines model for InstanceObserved.
 type InstanceObserved struct {
 	Drifted    []string            `json:"drifted"`
@@ -4122,6 +4204,46 @@ type MemberCreate struct {
 type MemberPage struct {
 	Items      []Member `json:"items"`
 	NextCursor *string  `json:"nextCursor,omitempty"`
+}
+
+// MetricKind A gauge rises and falls. A counter only rises until the application starts again.
+type MetricKind string
+
+// MetricPage defines model for MetricPage.
+type MetricPage struct {
+	// Incomplete Whether the chosen scope has instances with metrics that the caller may not read. Their values are left out.
+	Incomplete bool            `json:"incomplete"`
+	Items      []MetricSummary `json:"items"`
+	NextCursor *string         `json:"nextCursor,omitempty"`
+}
+
+// MetricPoint defines model for MetricPoint.
+type MetricPoint struct {
+	MeasuredAt    time.Time `json:"measuredAt"`
+	RatePerSecond *float64  `json:"ratePerSecond,omitempty"`
+	Value         float64   `json:"value"`
+}
+
+// MetricState Whether the value describes the present. A `stale` value was true at `measuredAt`. A `missing` one was never read, which never appears as zero.
+type MetricState string
+
+// MetricSummary One metric over several instances. Metrics with the same name and another unit or kind are summarised apart. The four statistics use the values of gauges and the increase per second of counters, only from fresh instances. They are absent when `covered` is zero.
+type MetricSummary struct {
+	Average *float64 `json:"average,omitempty"`
+
+	// Covered How many instances the statistics include. Fewer than `fresh` only when a counter has no rate yet.
+	Covered int `json:"covered"`
+	Fresh   int `json:"fresh"`
+
+	// Kind A gauge rises and falls. A counter only rises until the application starts again.
+	Kind    MetricKind `json:"kind"`
+	Maximum *float64   `json:"maximum,omitempty"`
+	Minimum *float64   `json:"minimum,omitempty"`
+	Missing int        `json:"missing"`
+	Name    string     `json:"name"`
+	Stale   int        `json:"stale"`
+	Sum     *float64   `json:"sum,omitempty"`
+	Unit    string     `json:"unit"`
 }
 
 // NewPassword defines model for NewPassword.
@@ -5835,8 +5957,11 @@ type Workload struct {
 	Install *Procedure `json:"install,omitempty"`
 
 	// Limits What the machine enforces while the application runs. Placement uses `resources` instead. An agent that cannot enforce a limit refuses the release.
-	Limits    *Limits            `json:"limits,omitempty"`
-	Live      *bool              `json:"live,omitempty"`
+	Limits *Limits `json:"limits,omitempty"`
+	Live   *bool   `json:"live,omitempty"`
+
+	// Metrics Numbers that the application publishes about itself in the Prometheus text format.
+	Metrics   *WorkloadMetrics   `json:"metrics,omitempty"`
 	Mount     *string            `json:"mount,omitempty"`
 	Ports     *[]Port            `json:"ports,omitempty"`
 	Readiness *Readiness         `json:"readiness,omitempty"`
@@ -5858,6 +5983,39 @@ type Workload struct {
 
 // WorkloadDocument A partial workload combined with inherited layers by JSON Merge Patch. A null property removes the inherited value. The property `template`, an object with an `id` and a `version`, pins the template version that lies beneath every layer.
 type WorkloadDocument = json.RawMessage
+
+// WorkloadMetric defines model for WorkloadMetric.
+type WorkloadMetric struct {
+	// Kind `gauge` or `counter`. Defaults to `gauge`.
+	Kind *string `json:"kind,omitempty"`
+
+	// Labels Only series with all of these values.
+	Labels *map[string]string `json:"labels,omitempty"`
+
+	// Series The name that the application uses. Defaults to the metric's own name.
+	Series *string `json:"series,omitempty"`
+
+	// Sum Add every selected series. Without it, several are the problem `ambiguous`.
+	Sum *bool `json:"sum,omitempty"`
+
+	// Unit Shown beside the value and never converted.
+	Unit *string `json:"unit,omitempty"`
+}
+
+// WorkloadMetrics Numbers that the application publishes about itself in the Prometheus text format.
+type WorkloadMetrics struct {
+	// IntervalSeconds How often the agent reads them, from 10 to 3600. Defaults to 30.
+	IntervalSeconds *int `json:"intervalSeconds,omitempty"`
+
+	// Path Defaults to `/metrics`.
+	Path *string `json:"path,omitempty"`
+
+	// Port The name of a TCP port of the workload.
+	Port string `json:"port"`
+
+	// Values At most 20 metrics by the name they are shown under. Everything else the application publishes is ignored.
+	Values map[string]WorkloadMetric `json:"values"`
+}
 
 // WorkloadSetting Values that Runtime changes in a live file of the application before each start.
 type WorkloadSetting struct {
@@ -5977,6 +6135,9 @@ type InstancePath = openapi_types.UUID
 
 // Limit defines model for Limit.
 type Limit = int
+
+// MetricScopeFilter defines model for MetricScopeFilter.
+type MetricScopeFilter = openapi_types.UUID
 
 // PolicyPath defines model for PolicyPath.
 type PolicyPath = openapi_types.UUID
@@ -6559,6 +6720,29 @@ type TakeVolumeParams struct {
 // ListMembersParams defines parameters for ListMembers.
 type ListMembersParams struct {
 	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// ListMetricsParams defines parameters for ListMetrics.
+type ListMetricsParams struct {
+	// ScopeID Only instances of this application or group, including the members that a group includes. Absent means the whole workspace.
+	ScopeID       *MetricScopeFilter `form:"scopeId,omitempty" json:"scopeId,omitempty"`
+	EnvironmentID *EnvironmentFilter `form:"environmentId,omitempty" json:"environmentId,omitempty"`
+	Limit         *Limit             `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// ListMetricInstancesParams defines parameters for ListMetricInstances.
+type ListMetricInstancesParams struct {
+	// ScopeID Only instances of this application or group, including the members that a group includes. Absent means the whole workspace.
+	ScopeID       *MetricScopeFilter `form:"scopeId,omitempty" json:"scopeId,omitempty"`
+	EnvironmentID *EnvironmentFilter `form:"environmentId,omitempty" json:"environmentId,omitempty"`
+	State         *MetricState       `form:"state,omitempty" json:"state,omitempty"`
+	Limit         *Limit             `form:"limit,omitempty" json:"limit,omitempty"`
 
 	// Cursor The `nextCursor` of the previous page.
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
@@ -8815,6 +8999,11 @@ type ClientInterface interface {
 	// Corresponds with PUT /workspaces/{workspaceId}/instances/{instanceId}/labels (the `SetInstanceLabels` operationId).
 	SetInstanceLabels(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, body SetInstanceLabelsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetInstanceMetrics Report the application's own metrics of one instance, with their recent history.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/instances/{instanceId}/metrics (the `GetInstanceMetrics` operationId).
+	GetInstanceMetrics(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetInstanceUsage Report what an instance uses now and used in the last day.
 	//
 	// Corresponds with GET /workspaces/{workspaceId}/instances/{instanceId}/usage (the `GetInstanceUsage` operationId).
@@ -8865,6 +9054,16 @@ type ClientInterface interface {
 	//
 	// Corresponds with DELETE /workspaces/{workspaceId}/members/{userId} (the `DeleteMember` operationId).
 	DeleteMember(ctx context.Context, workspaceID WorkspaceID, userID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListMetrics Summarise the applications' own metrics over the instances the caller may read.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/metrics (the `ListMetrics` operationId).
+	ListMetrics(ctx context.Context, workspaceID WorkspaceID, params *ListMetricsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListMetricInstances List what each instance reports for one metric.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/metrics/{metricName}/instances (the `ListMetricInstances` operationId).
+	ListMetricInstances(ctx context.Context, workspaceID WorkspaceID, metricName string, params *ListMetricInstancesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListOperations List operations, newest first.
 	//
@@ -13514,6 +13713,21 @@ func (c *Client) SetInstanceLabels(ctx context.Context, workspaceID WorkspaceID,
 	return c.Client.Do(req)
 }
 
+// GetInstanceMetrics Report the application's own metrics of one instance, with their recent history.
+//
+// Corresponds with GET /workspaces/{workspaceId}/instances/{instanceId}/metrics (the `GetInstanceMetrics` operationId).
+func (c *Client) GetInstanceMetrics(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetInstanceMetricsRequest(c.Server, workspaceID, instanceID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetInstanceUsage Report what an instance uses now and used in the last day.
 //
 // Corresponds with GET /workspaces/{workspaceId}/instances/{instanceId}/usage (the `GetInstanceUsage` operationId).
@@ -13625,6 +13839,36 @@ func (c *Client) CreateMember(ctx context.Context, workspaceID WorkspaceID, body
 // Corresponds with DELETE /workspaces/{workspaceId}/members/{userId} (the `DeleteMember` operationId).
 func (c *Client) DeleteMember(ctx context.Context, workspaceID WorkspaceID, userID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewDeleteMemberRequest(c.Server, workspaceID, userID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListMetrics Summarise the applications' own metrics over the instances the caller may read.
+//
+// Corresponds with GET /workspaces/{workspaceId}/metrics (the `ListMetrics` operationId).
+func (c *Client) ListMetrics(ctx context.Context, workspaceID WorkspaceID, params *ListMetricsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListMetricsRequest(c.Server, workspaceID, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListMetricInstances List what each instance reports for one metric.
+//
+// Corresponds with GET /workspaces/{workspaceId}/metrics/{metricName}/instances (the `ListMetricInstances` operationId).
+func (c *Client) ListMetricInstances(ctx context.Context, workspaceID WorkspaceID, metricName string, params *ListMetricInstancesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListMetricInstancesRequest(c.Server, workspaceID, metricName, params)
 	if err != nil {
 		return nil, err
 	}
@@ -24765,6 +25009,47 @@ func NewSetInstanceLabelsRequestWithBody(server string, workspaceID WorkspaceID,
 	return req, nil
 }
 
+// NewGetInstanceMetricsRequest constructs an http.Request for the GetInstanceMetrics method
+func NewGetInstanceMetricsRequest(server string, workspaceID WorkspaceID, instanceID InstancePath) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "instanceId", instanceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/instances/" + pathParam1 + "/metrics"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetInstanceUsageRequest constructs an http.Request for the GetInstanceUsage method
 func NewGetInstanceUsageRequest(server string, workspaceID WorkspaceID, instanceID openapi_types.UUID) (*http.Request, error) {
 	var err error
@@ -25036,6 +25321,219 @@ func NewDeleteMemberRequest(server string, workspaceID WorkspaceID, userID opena
 	}
 
 	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListMetricsRequest constructs an http.Request for the ListMetrics method
+func NewListMetricsRequest(server string, workspaceID WorkspaceID, params *ListMetricsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/metrics"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.ScopeID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "scopeId", *params.ScopeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.EnvironmentID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "environmentId", *params.EnvironmentID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListMetricInstancesRequest constructs an http.Request for the ListMetricInstances method
+func NewListMetricInstancesRequest(server string, workspaceID WorkspaceID, metricName string, params *ListMetricInstancesParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "metricName", metricName, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/metrics/" + pathParam1 + "/instances"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.ScopeID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "scopeId", *params.ScopeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.EnvironmentID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "environmentId", *params.EnvironmentID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.State != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "state", *params.State, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -32872,6 +33370,13 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PUT /workspaces/{workspaceId}/instances/{instanceId}/labels (the `SetInstanceLabels` operationId).
 	SetInstanceLabelsWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, body SetInstanceLabelsJSONRequestBody, reqEditors ...RequestEditorFn) (*SetInstanceLabelsResponse, error)
 
+	// GetInstanceMetricsWithResponse Report the application's own metrics of one instance, with their recent history.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/instances/{instanceId}/metrics (the `GetInstanceMetrics` operationId).
+	GetInstanceMetricsWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, reqEditors ...RequestEditorFn) (*GetInstanceMetricsResponse, error)
+
 	// GetInstanceUsageWithResponse Report what an instance uses now and used in the last day.
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -32928,6 +33433,20 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with DELETE /workspaces/{workspaceId}/members/{userId} (the `DeleteMember` operationId).
 	DeleteMemberWithResponse(ctx context.Context, workspaceID WorkspaceID, userID openapi_types.UUID, reqEditors ...RequestEditorFn) (*DeleteMemberResponse, error)
+
+	// ListMetricsWithResponse Summarise the applications' own metrics over the instances the caller may read.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/metrics (the `ListMetrics` operationId).
+	ListMetricsWithResponse(ctx context.Context, workspaceID WorkspaceID, params *ListMetricsParams, reqEditors ...RequestEditorFn) (*ListMetricsResponse, error)
+
+	// ListMetricInstancesWithResponse List what each instance reports for one metric.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/metrics/{metricName}/instances (the `ListMetricInstances` operationId).
+	ListMetricInstancesWithResponse(ctx context.Context, workspaceID WorkspaceID, metricName string, params *ListMetricInstancesParams, reqEditors ...RequestEditorFn) (*ListMetricInstancesResponse, error)
 
 	// ListOperationsWithResponse List operations, newest first.
 	//
@@ -41396,6 +41915,54 @@ func (r SetInstanceLabelsResponse) ContentType() string {
 	return ""
 }
 
+type GetInstanceMetricsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *InstanceMetricList
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetInstanceMetricsResponse) GetJSON200() *InstanceMetricList {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetInstanceMetricsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetInstanceMetricsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetInstanceMetricsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetInstanceMetricsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetInstanceMetricsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetInstanceUsageResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -41623,6 +42190,102 @@ func (r DeleteMemberResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r DeleteMemberResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListMetricsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *MetricPage
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListMetricsResponse) GetJSON200() *MetricPage {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListMetricsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListMetricsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListMetricsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListMetricsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListMetricsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListMetricInstancesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *InstanceMetricPage
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListMetricInstancesResponse) GetJSON200() *InstanceMetricPage {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListMetricInstancesResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListMetricInstancesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListMetricInstancesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListMetricInstancesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListMetricInstancesResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -49430,6 +50093,19 @@ func (c *ClientWithResponses) SetInstanceLabelsWithResponse(ctx context.Context,
 	return ParseSetInstanceLabelsResponse(rsp)
 }
 
+// GetInstanceMetricsWithResponse Report the application's own metrics of one instance, with their recent history.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/instances/{instanceId}/metrics (the `GetInstanceMetrics` operationId).
+func (c *ClientWithResponses) GetInstanceMetricsWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, reqEditors ...RequestEditorFn) (*GetInstanceMetricsResponse, error) {
+	rsp, err := c.GetInstanceMetrics(ctx, workspaceID, instanceID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetInstanceMetricsResponse(rsp)
+}
+
 // GetInstanceUsageWithResponse Report what an instance uses now and used in the last day.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -49527,6 +50203,32 @@ func (c *ClientWithResponses) DeleteMemberWithResponse(ctx context.Context, work
 		return nil, err
 	}
 	return ParseDeleteMemberResponse(rsp)
+}
+
+// ListMetricsWithResponse Summarise the applications' own metrics over the instances the caller may read.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/metrics (the `ListMetrics` operationId).
+func (c *ClientWithResponses) ListMetricsWithResponse(ctx context.Context, workspaceID WorkspaceID, params *ListMetricsParams, reqEditors ...RequestEditorFn) (*ListMetricsResponse, error) {
+	rsp, err := c.ListMetrics(ctx, workspaceID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListMetricsResponse(rsp)
+}
+
+// ListMetricInstancesWithResponse List what each instance reports for one metric.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/metrics/{metricName}/instances (the `ListMetricInstances` operationId).
+func (c *ClientWithResponses) ListMetricInstancesWithResponse(ctx context.Context, workspaceID WorkspaceID, metricName string, params *ListMetricInstancesParams, reqEditors ...RequestEditorFn) (*ListMetricInstancesResponse, error) {
+	rsp, err := c.ListMetricInstances(ctx, workspaceID, metricName, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListMetricInstancesResponse(rsp)
 }
 
 // ListOperationsWithResponse List operations, newest first.
@@ -56549,6 +57251,39 @@ func ParseSetInstanceLabelsResponse(rsp *http.Response) (*SetInstanceLabelsRespo
 	return response, nil
 }
 
+// ParseGetInstanceMetricsResponse parses an HTTP response from a GetInstanceMetricsWithResponse call
+func ParseGetInstanceMetricsResponse(rsp *http.Response) (*GetInstanceMetricsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetInstanceMetricsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest InstanceMetricList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetInstanceUsageResponse parses an HTTP response from a GetInstanceUsageWithResponse call
 func ParseGetInstanceUsageResponse(rsp *http.Response) (*GetInstanceUsageResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -56697,6 +57432,72 @@ func ParseDeleteMemberResponse(rsp *http.Response) (*DeleteMemberResponse, error
 	switch {
 	case rsp.StatusCode == 204:
 		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListMetricsResponse parses an HTTP response from a ListMetricsWithResponse call
+func ParseListMetricsResponse(rsp *http.Response) (*ListMetricsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListMetricsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest MetricPage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListMetricInstancesResponse parses an HTTP response from a ListMetricInstancesWithResponse call
+func ParseListMetricInstancesResponse(rsp *http.Response) (*ListMetricInstancesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListMetricInstancesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest InstanceMetricPage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
 		var dest Error

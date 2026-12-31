@@ -3437,6 +3437,65 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/workspaces/{workspaceId}/instances/{instanceId}/metrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                instanceId: components["parameters"]["InstancePath"];
+            };
+            cookie?: never;
+        };
+        /** Report the application's own metrics of one instance, with their recent history. */
+        get: operations["getInstanceMetrics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/metrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /** Summarise the applications' own metrics over the instances the caller may read. */
+        get: operations["listMetrics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/metrics/{metricName}/instances": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                metricName: string;
+            };
+            cookie?: never;
+        };
+        /** List what each instance reports for one metric. */
+        get: operations["listMetricInstances"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/workspaces/{workspaceId}/instances/{instanceId}/console/stream": {
         parameters: {
             query?: never;
@@ -6057,6 +6116,7 @@ export interface components {
             limits?: components["schemas"]["Limits"];
             volumes?: components["schemas"]["Volume"][];
             settings?: components["schemas"]["WorkloadSetting"][];
+            metrics?: components["schemas"]["WorkloadMetrics"];
             crash?: components["schemas"]["CrashPolicy"];
             install?: components["schemas"]["Procedure"];
             upgrade?: components["schemas"]["Procedure"];
@@ -7383,6 +7443,114 @@ export interface components {
             /** @description The last measurement of every five minutes for one day, oldest first. */
             points: components["schemas"]["Usage"][];
         };
+        /**
+         * @description A gauge rises and falls. A counter only rises until the application starts again.
+         * @enum {string}
+         */
+        MetricKind: "gauge" | "counter";
+        /**
+         * @description Whether the value describes the present. A `stale` value was true at `measuredAt`. A `missing` one was never read, which never appears as zero.
+         * @enum {string}
+         */
+        MetricState: "fresh" | "stale" | "missing";
+        /** @description Numbers that the application publishes about itself in the Prometheus text format. */
+        WorkloadMetrics: {
+            /** @description The name of a TCP port of the workload. */
+            port: string;
+            /** @description Defaults to `/metrics`. */
+            path?: string;
+            /** @description How often the agent reads them, from 10 to 3600. Defaults to 30. */
+            intervalSeconds?: number;
+            /** @description At most 20 metrics by the name they are shown under. Everything else the application publishes is ignored. */
+            values: {
+                [key: string]: components["schemas"]["WorkloadMetric"];
+            };
+        };
+        WorkloadMetric: {
+            /** @description The name that the application uses. Defaults to the metric's own name. */
+            series?: string;
+            /** @description Only series with all of these values. */
+            labels?: {
+                [key: string]: string;
+            };
+            /** @description Shown beside the value and never converted. */
+            unit?: string;
+            /** @description `gauge` or `counter`. Defaults to `gauge`. */
+            kind?: string;
+            /** @description Add every selected series. Without it, several are the problem `ambiguous`. */
+            sum?: boolean;
+        };
+        MetricPoint: {
+            /** Format: date-time */
+            measuredAt: string;
+            /** Format: double */
+            value: number;
+            /** Format: double */
+            ratePerSecond?: number;
+        };
+        InstanceMetric: {
+            /** Format: uuid */
+            instanceId: string;
+            instanceName: string;
+            /** Format: uuid */
+            applicationId: string;
+            /** Format: uuid */
+            environmentId: string;
+            name: string;
+            /** @description Empty when the workload names none. */
+            unit: string;
+            kind: components["schemas"]["MetricKind"];
+            intervalSeconds: number;
+            state: components["schemas"]["MetricState"];
+            /**
+             * Format: double
+             * @description The last value that was read. Absent when there is none.
+             */
+            value?: number;
+            /**
+             * Format: double
+             * @description The increase of a counter. Absent until one process has been read twice.
+             */
+            ratePerSecond?: number;
+            /** Format: date-time */
+            measuredAt?: string;
+            /** @description Why the last attempt failed: `unsupported`, `not_running`, `unreachable`, `timeout`, `status`, `too_large`, `malformed`, `absent`, `ambiguous`, or `out_of_range`. */
+            problem?: string;
+            /** @description The last value of every five minutes for six hours, oldest first. Only for a single instance. */
+            points?: components["schemas"]["MetricPoint"][];
+        };
+        InstanceMetricList: {
+            items: components["schemas"]["InstanceMetric"][];
+        };
+        InstanceMetricPage: {
+            items: components["schemas"]["InstanceMetric"][];
+            nextCursor?: string;
+        };
+        /** @description One metric over several instances. Metrics with the same name and another unit or kind are summarised apart. The four statistics use the values of gauges and the increase per second of counters, only from fresh instances. They are absent when `covered` is zero. */
+        MetricSummary: {
+            name: string;
+            unit: string;
+            kind: components["schemas"]["MetricKind"];
+            fresh: number;
+            stale: number;
+            missing: number;
+            /** @description How many instances the statistics include. Fewer than `fresh` only when a counter has no rate yet. */
+            covered: number;
+            /** Format: double */
+            sum?: number;
+            /** Format: double */
+            average?: number;
+            /** Format: double */
+            minimum?: number;
+            /** Format: double */
+            maximum?: number;
+        };
+        MetricPage: {
+            items: components["schemas"]["MetricSummary"][];
+            nextCursor?: string;
+            /** @description Whether the chosen scope has instances with metrics that the caller may not read. Their values are left out. */
+            incomplete: boolean;
+        };
         /** @enum {string} */
         AuditOutcome: "succeeded" | "failed" | "denied";
         /** @description Names are the ones recorded at the time. Records outlive the resources they describe. */
@@ -8228,6 +8396,8 @@ export interface components {
         AuditFromFilter: string;
         /** @description The first time to exclude. */
         AuditToFilter: string;
+        /** @description Only instances of this application or group, including the members that a group includes. Absent means the whole workspace. */
+        MetricScopeFilter: string;
         BulkPath: string;
         /** @description Repeating a key returns the original result. Reusing one with a different request fails with `idempotency_mismatch`. */
         IdempotencyKey: string;
@@ -13635,6 +13805,92 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UsageHistory"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getInstanceMetrics: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                instanceId: components["parameters"]["InstancePath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Metrics */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstanceMetricList"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listMetrics: {
+        parameters: {
+            query?: {
+                /** @description Only instances of this application or group, including the members that a group includes. Absent means the whole workspace. */
+                scopeId?: components["parameters"]["MetricScopeFilter"];
+                environmentId?: components["parameters"]["EnvironmentFilter"];
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Metrics */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MetricPage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listMetricInstances: {
+        parameters: {
+            query?: {
+                /** @description Only instances of this application or group, including the members that a group includes. Absent means the whole workspace. */
+                scopeId?: components["parameters"]["MetricScopeFilter"];
+                environmentId?: components["parameters"]["EnvironmentFilter"];
+                state?: components["schemas"]["MetricState"];
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                metricName: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Instances */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstanceMetricPage"];
                 };
             };
             default: components["responses"]["Error"];

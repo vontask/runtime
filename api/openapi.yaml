@@ -3101,6 +3101,52 @@ paths:
         '200': {description: Usage, content: {application/json: {schema: {$ref: '#/components/schemas/UsageHistory'}}}}
         default: {$ref: '#/components/responses/Error'}
 
+  /workspaces/{workspaceId}/instances/{instanceId}/metrics:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/InstancePath'
+    get:
+      operationId: getInstanceMetrics
+      tags: [fleet]
+      summary: Report the application's own metrics of one instance, with their recent history.
+      responses:
+        '200': {description: Metrics, content: {application/json: {schema: {$ref: '#/components/schemas/InstanceMetricList'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/metrics:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: listMetrics
+      tags: [fleet]
+      summary: Summarise the applications' own metrics over the instances the caller may read.
+      parameters:
+        - $ref: '#/components/parameters/MetricScopeFilter'
+        - $ref: '#/components/parameters/EnvironmentFilter'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200': {description: Metrics, content: {application/json: {schema: {$ref: '#/components/schemas/MetricPage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/metrics/{metricName}/instances:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - {name: metricName, in: path, required: true, schema: {type: string, minLength: 1, maxLength: 100, example: players_online}}
+    get:
+      operationId: listMetricInstances
+      tags: [fleet]
+      summary: List what each instance reports for one metric.
+      parameters:
+        - $ref: '#/components/parameters/MetricScopeFilter'
+        - $ref: '#/components/parameters/EnvironmentFilter'
+        - {name: state, in: query, schema: {$ref: '#/components/schemas/MetricState'}}
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200': {description: Instances, content: {application/json: {schema: {$ref: '#/components/schemas/InstanceMetricPage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
   /workspaces/{workspaceId}/instances/{instanceId}/console/stream:
     parameters:
       - $ref: '#/components/parameters/WorkspaceId'
@@ -4076,6 +4122,13 @@ components:
     AuditRequestFilter: {name: requestId, in: query, schema: {type: string, maxLength: 100}}
     AuditFromFilter: {name: from, in: query, description: The earliest time to include., schema: {type: string, format: date-time}}
     AuditToFilter: {name: to, in: query, description: The first time to exclude., schema: {type: string, format: date-time}}
+    MetricScopeFilter:
+      name: scopeId
+      in: query
+      description: >-
+        Only instances of this application or group, including the members that a group includes. Absent means the whole
+        workspace.
+      schema: {type: string, format: uuid}
     BulkPath: {name: bulkId, in: path, required: true, schema: {type: string, format: uuid}}
     IdempotencyKey:
       name: Idempotency-Key
@@ -5742,6 +5795,7 @@ components:
         limits: {$ref: '#/components/schemas/Limits'}
         volumes: {type: array, maxItems: 16, items: {$ref: '#/components/schemas/Volume'}}
         settings: {type: array, maxItems: 50, items: {$ref: '#/components/schemas/WorkloadSetting'}}
+        metrics: {$ref: '#/components/schemas/WorkloadMetrics'}
         crash: {$ref: '#/components/schemas/CrashPolicy'}
         install: {$ref: '#/components/schemas/Procedure'}
         upgrade: {$ref: '#/components/schemas/Procedure'}
@@ -7084,6 +7138,107 @@ components:
       properties:
         current: {$ref: '#/components/schemas/Usage'}
         points: {type: array, description: 'The last measurement of every five minutes for one day, oldest first.', items: {$ref: '#/components/schemas/Usage'}}
+
+    MetricKind:
+      type: string
+      enum: [gauge, counter]
+      description: A gauge rises and falls. A counter only rises until the application starts again.
+    MetricState:
+      type: string
+      enum: [fresh, stale, missing]
+      description: >-
+        Whether the value describes the present. A `stale` value was true at `measuredAt`. A `missing` one was never
+        read, which never appears as zero.
+    WorkloadMetrics:
+      type: object
+      required: [port, values]
+      description: Numbers that the application publishes about itself in the Prometheus text format.
+      properties:
+        port: {type: string, description: The name of a TCP port of the workload.}
+        path: {type: string, description: Defaults to `/metrics`.}
+        intervalSeconds: {type: integer, description: 'How often the agent reads them, from 10 to 3600. Defaults to 30.'}
+        values:
+          type: object
+          description: At most 20 metrics by the name they are shown under. Everything else the application publishes is ignored.
+          additionalProperties: {$ref: '#/components/schemas/WorkloadMetric'}
+    WorkloadMetric:
+      type: object
+      properties:
+        series: {type: string, description: The name that the application uses. Defaults to the metric's own name.}
+        labels: {type: object, description: Only series with all of these values., additionalProperties: {type: string}}
+        unit: {type: string, description: Shown beside the value and never converted.}
+        kind: {type: string, description: '`gauge` or `counter`. Defaults to `gauge`.'}
+        sum: {type: boolean, description: 'Add every selected series. Without it, several are the problem `ambiguous`.'}
+    MetricPoint:
+      type: object
+      required: [measuredAt, value]
+      properties:
+        measuredAt: {type: string, format: date-time}
+        value: {type: number, format: double}
+        ratePerSecond: {type: number, format: double}
+    InstanceMetric:
+      type: object
+      required: [instanceId, instanceName, applicationId, environmentId, name, unit, kind, intervalSeconds, state]
+      properties:
+        instanceId: {type: string, format: uuid}
+        instanceName: {type: string}
+        applicationId: {type: string, format: uuid}
+        environmentId: {type: string, format: uuid}
+        name: {type: string}
+        unit: {type: string, description: Empty when the workload names none.}
+        kind: {$ref: '#/components/schemas/MetricKind'}
+        intervalSeconds: {type: integer}
+        state: {$ref: '#/components/schemas/MetricState'}
+        value: {type: number, format: double, description: The last value that was read. Absent when there is none.}
+        ratePerSecond: {type: number, format: double, description: 'The increase of a counter. Absent until one process has been read twice.'}
+        measuredAt: {type: string, format: date-time}
+        problem:
+          type: string
+          description: >-
+            Why the last attempt failed: `unsupported`, `not_running`, `unreachable`, `timeout`, `status`, `too_large`,
+            `malformed`, `absent`, `ambiguous`, or `out_of_range`.
+        points:
+          type: array
+          description: 'The last value of every five minutes for six hours, oldest first. Only for a single instance.'
+          items: {$ref: '#/components/schemas/MetricPoint'}
+    InstanceMetricList:
+      type: object
+      required: [items]
+      x-bounded: A workload declares at most 20 metrics.
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/InstanceMetric'}}
+    InstanceMetricPage:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/InstanceMetric'}}
+        nextCursor: {type: string}
+    MetricSummary:
+      type: object
+      required: [name, unit, kind, fresh, stale, missing, covered]
+      description: >-
+        One metric over several instances. Metrics with the same name and another unit or kind are summarised apart. The
+        four statistics use the values of gauges and the increase per second of counters, only from fresh instances. They
+        are absent when `covered` is zero.
+      properties:
+        name: {type: string}
+        unit: {type: string}
+        kind: {$ref: '#/components/schemas/MetricKind'}
+        fresh: {type: integer}
+        stale: {type: integer}
+        missing: {type: integer}
+        covered: {type: integer, description: 'How many instances the statistics include. Fewer than `fresh` only when a counter has no rate yet.'}
+        sum: {type: number, format: double}
+        average: {type: number, format: double}
+        minimum: {type: number, format: double}
+        maximum: {type: number, format: double}
+    MetricPage:
+      type: object
+      required: [items, incomplete]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/MetricSummary'}}
+        nextCursor: {type: string}
+        incomplete: {type: boolean, description: 'Whether the chosen scope has instances with metrics that the caller may not read. Their values are left out.'}
 
     AuditOutcome: {type: string, enum: [succeeded, failed, denied]}
     Audit:

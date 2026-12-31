@@ -2,6 +2,7 @@
 
 Runtime reports on itself in two ways. Prometheus metrics describe a server or an agent to the people who operate the
 installation. Measured use describes machines and instances to the members of a workspace, through the public API.
+Applications can add numbers of their own, such as players online, which reach the same people the same way.
 
 ## Annotated Contents
 
@@ -11,6 +12,8 @@ installation. Measured use describes machines and instances to the members of a 
 - [Agent metrics](#agent-metrics) - **Reference:** Names, and the state of the machine.
 - [Measured use](#measured-use) - **Mandatory:** Values, freshness, unknown values, and retention.
 - [Measuring providers](#measuring-providers) - **Mandatory:** What a provider supplies, and what it may leave out.
+- [Application metrics](#application-metrics) - **Mandatory:** Declaring, reading, and storing an application's numbers.
+- [Aggregation](#aggregation) - **Mandatory:** What a summary over several instances counts.
 
 ## Serving metrics
 
@@ -106,3 +109,60 @@ instance that it cannot read at all.
 
 The `docker` provider measures processor, memory, and network. The `files` provider runs no process, so only the size of
 the files is known. For any provider without `Metered`, processor, memory, and network are unknown.
+
+## Application metrics
+
+A workload declares which numbers the application publishes about itself and where the agent reads them:
+
+```json
+{"metrics": {"port": "web", "path": "/metrics", "intervalSeconds": 30, "values": {
+  "players_online": {"series": "game_players", "labels": {"world": "spawn"}, "unit": "players"},
+  "logins": {"series": "game_logins_total", "kind": "counter", "sum": true}
+}}}
+```
+
+The application answers at a TCP port of the workload in the Prometheus text format. `path` and `intervalSeconds`
+default to `/metrics` and 30, and the interval lies between 10 seconds and an hour. A workload declares at most 20
+metrics, and everything else in the answer is ignored. `kind` is `gauge` unless it says `counter`. A metric reads
+the one series that has all of its `labels`. If several match, `sum` adds them, and without it the metric has the problem
+`ambiguous`. The declaration cannot contain variables. Like the rest of the workload it is inherited, so an environment
+can change one metric or remove it with `null`. Changing it needs a new release, but does not recreate the container.
+
+- **Requests.** The agent connects only to the port that its provider publishes for the instance, as the readiness check
+  does. It follows no redirect, uses no proxy, sends no credential, and accepts only status 200. A request ends after
+  5 seconds or 1 MiB, and at most 1,000 series of one name are read. No more than 16 requests run at once.
+- **Providers.** `docker`, `pterodactyl`, and `pelican` implement `agent.Reachable`. With any other provider, every metric
+  has the problem `unsupported`.
+- **Reports.** A report carries the latest readings with their age, up to 5,000 of them. If the application gives its
+  samples a time, the age counts from there. A counter also has its increase per second, which needs two readings of
+  the same process.
+- **Problems.** A failed reading has no value and says why with a fixed code: `unsupported`, `not_running`, `unreachable`,
+  `timeout`, `status`, `too_large`, `malformed`, `absent`, `ambiguous`, or `out_of_range`. The answer itself is neither
+  logged nor sent on.
+- **States.** The server compares readings with what the instance's desired release declares. A metric is `fresh` while
+  its agent reports and the value is younger than two intervals and 30 seconds. Afterwards, or as soon as the
+  application has stopped, it is `stale` and keeps its value and time. Without any value it is `missing`. Neither is
+  ever shown as zero.
+- **Retention.** The latest value is kept as long as the release declares the metric, and the last value of every five
+  minutes for six hours.
+
+`GET /instances/{instanceId}/metrics` returns the metrics of one instance with that history. A name, unit, or label value
+is visible to everybody who may read the instance or its configuration, so it must not contain a secret.
+
+Prometheus metrics of the server and the agent never include these numbers, because their names and instances would
+break the rule for [labels](#labels). A collector that needs them can read the application directly.
+
+## Aggregation
+
+`GET /metrics` summarises every metric over a workspace, or over the application or group in `scopeId`, and optionally
+one environment. A group covers its included members too, and counts each instance once. Metrics with the same name but
+another unit or kind are summarised apart, because their values cannot be added.
+
+- `fresh`, `stale`, and `missing` count the instances whose release declares the metric. A stopped instance is counted
+  as stale or missing.
+- `sum`, `average`, `minimum`, and `maximum` use only fresh instances: the value of a gauge, and the increase per second
+  of a counter. They are absent, not zero, when there is nothing to include.
+- `covered` is how many instances those four include. It is smaller than `fresh` while a counter has no rate yet.
+- Only instances that the caller may read take part. For a chosen scope, `incomplete` says that others exist.
+
+`GET /metrics/{metricName}/instances` lists what each instance reports, and can select one state.
