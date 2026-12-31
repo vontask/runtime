@@ -111,6 +111,12 @@ the same action immediately. `authoritative` always restores. The default is `ob
 at the workspace root enables direct synchronisation everywhere. `loop-synchronisation.md` defines detection, safeguards,
 and the way from a detected change to a draft.
 
+Loop acts as `Runtime Loop`, a system principal without a role. In place of a permission it presents a mandate for one
+application and environment, which the transaction that publishes compares with current policy: every changed path must
+be `direct` for each instance it came from, and for every environment it reaches. Anything else is refused, and so is
+any change while Loop is suspended. The people who edited the files are recorded as authors, so separation of duties
+counts them. A change without a known author is recorded as `unknown`.
+
 Deployment never treats unapproved drift as approved. It follows the backup rules in `deployment-integrity.md`.
 
 ## Proposals

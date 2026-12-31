@@ -454,3 +454,33 @@ func TestLiveApplicationNeverComesFirst(t *testing.T) {
 		t.Fatalf("unexpected state %+v", found)
 	}
 }
+
+func TestSuspensionStopsLiveApplication(t *testing.T) {
+	stage := newStage(t, 1, false)
+	suspend := func(value string) {
+		t.Helper()
+		_, err := stage.world.pool.Exec(t.Context(), `
+			INSERT INTO loop_targets (workspace_id, application_id, environment_id) VALUES ($1, $2, $3)
+			ON CONFLICT DO NOTHING`, stage.id, stage.application, stage.env)
+		if err == nil {
+			_, err = stage.world.pool.Exec(t.Context(), `UPDATE loop_targets t SET `+value+` WHERE application_id = $1`,
+				stage.application)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	suspend(`suspended_at = now(), suspension_code = 'loss', suspension_missing = 5, suspension_managed = 6,
+		suspension_message = 'Files are missing.', suspension_instance_id = (
+			SELECT id FROM instances WHERE application_id = t.application_id LIMIT 1)`)
+	stage.publish(t, stage.file("live/config.yml", "level: 2\n"))
+	stage.tick(t)
+	stage.state(t, generated.LiveApplicationStateBlocked, "loop_suspended")
+	if count := len(stage.deployments(t)); count != 1 {
+		t.Fatalf("%d deployments while Loop is suspended, want the first one only", count)
+	}
+	suspend(`suspended_at = NULL, suspension_code = NULL, suspension_missing = NULL, suspension_managed = NULL,
+		suspension_message = NULL, suspension_instance_id = NULL`)
+	stage.tick(t)
+	stage.state(t, generated.LiveApplicationStateApplying, "")
+}

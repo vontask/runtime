@@ -99,6 +99,9 @@ type Options struct {
 	// Transfers moves large files. Without it, agents take part in none.
 	Transfers Transfers
 
+	// Observations stores what agents found in live files. Without it, agents report none.
+	Observations Observations
+
 	// Policies supplies policy bundles. Without it, agents have none.
 	Policies Policies
 
@@ -137,6 +140,8 @@ type Handler struct {
 
 	transfers Transfers
 
+	observations Observations
+
 	policies Policies
 
 	settle func(ctx context.Context, tx pgx.Tx, workspace uuid.UUID) error
@@ -170,6 +175,7 @@ func NewHandler(pool *pgxpool.Pool, options Options) *Handler {
 		gate:          options.Gate,
 		sessions:      options.Sessions,
 		transfers:     options.Transfers,
+		observations:  options.Observations,
 		policies:      options.Policies,
 		refuse:        options.Refuse,
 		closing:       options.Closing,

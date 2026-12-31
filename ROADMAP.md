@@ -283,17 +283,21 @@ placed using only public interfaces.
 ## 13. Loop and discovery
 
 - [ ] **Partial:** Direct, proposal, observe, authoritative, and disabled policies with separate drift actions. The
-  policies, their combination, and their management through the API and CLI work. The dashboard lists them but cannot
-  create or edit them, and nothing acts on them yet
+  policies, their combination, their management through the API and CLI, and what the control plane does with a reported
+  change work. The dashboard lists them but cannot create or edit them, and agents do not act on them yet
 - [ ] **Partial:** Baselines and change detection on the agent. The deployment engine finds changed files, compares them
   with their baseline, and restores them with a backup. The agent does not call it yet
 - [x] Inbound application of published configuration without a restart
-- [ ] Live edits returned as scoped patches with provenance
+- [ ] **Partial:** Live edits returned as scoped patches with provenance. The control plane accepts observations and
+  publishes or proposes them as patches that keep inheritance. Agents do not send observations yet
 - [ ] **Partial:** Protected substitutions restored before publication. References are restored from recorded positions,
-  and secrets are withheld. Nothing is sent or published yet
-- [ ] Ownership when several instances edit one resource
-- [ ] Conflict, churn, oscillation, and destructive-change protection
-- [ ] Observable decisions and deferred changes
+  and secrets are withheld. The control plane examines what it receives once more. Agents send nothing yet
+- [ ] **Partial:** Ownership when several instances edit one resource. Equal edits count once and different ones are a
+  conflict, but agents report none yet
+- [ ] **Partial:** Conflict, churn, oscillation, and destructive-change protection. All of it works in the control plane
+  and suspends live application as well. Agents do not report changes or losses yet
+- [ ] **Partial:** Observable decisions and deferred changes. The API, CLI, MCP server, events, and metrics show them and
+  people can decide. The dashboard does not yet
 - [ ] Discovery of unmanaged files with metadata, limits, and sensitive-file detection
 - [ ] Reviewed adoption of discovered files
 - [ ] Automatic adoption of new files where policy asks for it
@@ -507,7 +511,7 @@ The API document and the ledger of audit actions are shared. The first workstrea
   - Apply the same session checks to SFTP `Filelist`, `Lstat`, `RealPath`, `Fileread`, `Filewrite`, `Filecmd`, and
     `PosixRename`. Keep `Readlink` refused and recheck open handles after policy changes
 - [x] Live file changes subject to ownership, permissions, and governance
-- [ ] Live file changes subject to Loop
+- [ ] **Partial:** Live file changes subject to Loop. The control plane handles them, but agents do not report them yet
 - [x] Console and file screens in the dashboard
 - [ ] Backups with schedules, retention, verification, and restoration, moved by the transfer subsystem
 - [ ] Backups protected from retention and removal

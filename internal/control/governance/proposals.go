@@ -23,7 +23,8 @@ import (
 
 const describeProposal = `
 	SELECT p.id, p.kind, p.state, p.reason, p.tickets, p.draft_id, d.title, d.revision, p.change, p.submitter_kind,
-		p.submitter_id, p.submitter_name, p.created_at, p.closed_at, p.submitter_person
+		nullif(p.submitter_id, '00000000-0000-0000-0000-000000000000'), p.submitter_name, p.created_at, p.closed_at,
+		p.submitter_person, d.provenance IS NOT NULL
 	FROM proposals p LEFT JOIN drafts d ON d.id = p.draft_id
 	WHERE p.workspace_id = $1`
 
@@ -34,7 +35,11 @@ const examinedLimit = 20
 type record struct {
 	generated.Proposal
 
+	// person is zero for a proposal of Loop's own.
 	person uuid.UUID
+
+	// loop is true when the draft holds live changes.
+	loop bool
 }
 
 // examination is what an open proposal would do now, and which policies decide it.
@@ -713,10 +718,16 @@ func (handler *Handler) carryProposal(
 	ctx = context.WithValue(ctx, passKey{}, &pass{proposal: id, override: chosen})
 
 	if found.DraftID != nil {
+		origin := configuration.OriginUser
+
+		if found.loop {
+			origin = configuration.OriginLoop
+		}
+
 		_, err := handler.drafts.Publish(ctx, configuration.Request{
 			Workspace: workspace,
 			Draft:     *found.DraftID,
-			Origin:    configuration.OriginUser,
+			Origin:    origin,
 			Proposal:  id,
 		})
 
@@ -1055,6 +1066,7 @@ func scanProposal(row pgx.CollectableRow) (record, error) {
 		&found.CreatedAt,
 		&found.ClosedAt,
 		&found.person,
+		&found.loop,
 	)
 
 	return found, err
@@ -1128,7 +1140,7 @@ func requireSubmitter(ctx context.Context, tx pgx.Tx, found record) error {
 
 	principal := access.Current(ctx)
 
-	if principal.Person() == found.person {
+	if found.person != uuid.Nil && principal.Person() == found.person {
 		return nil
 	}
 

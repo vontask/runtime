@@ -39,6 +39,7 @@ its own.
 | `follow` | No | Wait for a deployment or operation, with progress |
 | `read_console` | No | Read or search an instance's recent console output |
 | `list_files`, `read_file` | No | A folder, or a text file, in an instance's live directory |
+| `read_live_changes` | No | Live changes that Loop recorded, or one of them with its difference |
 | `search_audit`, `verify_audit` | No | Workspace audit history and its integrity |
 | `create_draft` | Adds | Start a draft |
 | `revert_revision` | Adds | Start a draft that returns to a revision or undoes one, with what was left out |
@@ -46,6 +47,7 @@ its own.
 | `publish_draft` | Destructive | Publish a draft, where no policy requires a proposal |
 | `submit_proposal` | Adds | Submit a draft for review |
 | `decide` | Destructive | Approve, reject, or comment on a proposal, or approve or reject a waiting deployment |
+| `decide_live_changes` | Destructive | Publish, propose, restore, keep, or retry live changes |
 | `publish_proposal` | Destructive | Publish an approved proposal |
 | `deploy`, `rollback` | Destructive | Roll out a release, or return to an earlier one |
 | `control` | Destructive | Start or cancel a deployment, start, stop, or restart one or several instances, or restart an application within its limits |
@@ -54,7 +56,7 @@ Each tool declares input and output schemas and read-only and destructive annota
 client. The server's permission checks are the control.
 
 Not offered: sending console commands, changing live files, revealing or writing secret values, uploading or downloading
-assets, tokens, members, grants, policy edits, administrative proposals, cancelling proposals, emergency overrides,
+assets, ending a suspension of Loop, tokens, members, grants, policy edits, administrative proposals, cancelling proposals, emergency overrides,
 agent management, audit restarts and destinations, master keys, storage profiles, and installation-wide audit history.
 Use the command line for those, or the dashboard where it has them.
 

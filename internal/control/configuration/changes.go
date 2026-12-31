@@ -459,7 +459,13 @@ func admitChange(ctx context.Context, tx pgx.Tx, workspace uuid.UUID, change rec
 		Environment: change.environment,
 	}
 
-	if err := access.Require(ctx, tx, request); err != nil {
+	if mandate, ok := entrusted(ctx); ok {
+		places := []Place{change.changedPlace()}
+
+		if err := mandate.AdmitPlaces(ctx, tx, workspace, access.ConfigWrite, places); err != nil {
+			return err
+		}
+	} else if err := access.Require(ctx, tx, request); err != nil {
 		return err
 	}
 

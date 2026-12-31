@@ -762,6 +762,38 @@ conflict.
 
 **Evidence:** `tests/test_hot_bidirectional.py::test_conflicting_entry_modes_freeze_environment`
 
+### RC-LOOP-13
+
+**Disposition:** introduce. An edit of one key that is stored as a copy of the whole file stops every later change of the
+inherited file.
+
+**Required:** An edit in a format with semantic patches becomes operations for the changed keys only. A whole file is
+written only if the destination already has one, policy asks for files, or the format has no patches. Anything else is
+held.
+
+**Covered by:** `TestEditKeepsInheritance`, `TestSourceAndLiveChangeDifferentKeys`, `TestUnsupportedDocumentsAreHeld`,
+and `TestWholeFiles` in `internal/control/loop`
+
+### RC-LOOP-14
+
+**Disposition:** introduce. An override that repeats the inherited value hides later changes of it.
+
+**Required:** An operation is removed when a live edit returns its key to the inherited value, and the entry when no
+operation is left. Operations that the edit does not concern stay.
+
+**Covered by:** `TestRestoredValueInheritsAgain`, `TestDeletedNullAndRestoredKeysDiffer`, and `TestEnvironmentPatchDecides`
+in `internal/control/loop`, `TestAmendPatch` in `internal/patch`
+
+### RC-LOOP-15
+
+**Disposition:** introduce. Editing a file again before the next deployment looks like a conflict with the source that the
+first edit led to.
+
+**Required:** A later edit is compared with the published one before it. A change of the source by anybody else is still
+a conflict.
+
+**Covered by:** `TestLaterEditContinuesAnEarlierOne` in `internal/control/loop`
+
 ## Publication And Conflicts
 
 ### RC-PUB-01

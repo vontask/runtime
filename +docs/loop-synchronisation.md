@@ -153,6 +153,13 @@ a semantic patch, restored source content, or a reason for withholding.
 The origin is `session` with the person who edited the file through Runtime, or `unknown`. An agent never guesses an
 author.
 
+The server examines received content again with `internal/sensitive` and the detection rules in force, because an agent
+may be older than both. A credential that it finds is replaced by a reference before anything is stored. If it cannot be
+separated from the rest, the change is stored as `withheld` without its content. A value that the release already
+contains as plain text is left alone.
+
+The content of a change is removed 30 days after its decision, and the record of a replaced one after 180 days.
+
 The response acknowledges exactly the paths and digests that were stored. The agent keeps anything else and sends it
 again. Repeating an observation changes only its latest time and count. The server ignores observations with an older
 placement, and compares one made against an earlier release with that release.
@@ -179,7 +186,9 @@ recorded once with its reason, audited, and published as an event.
 
 People decide with `POST /workspaces/{workspaceId}/loop/decisions`, for any number of changes at once: `publish`,
 `propose`, `restore`, `keep`, or `retry`. `publish` and `propose` use the caller's own permissions and pass the gate as
-the caller. Every decision takes a reason.
+the caller. Every decision takes a reason. The content of a change needs `file.read`, and a [protected
+path](change-governance.md) hides it as in a file session. Whoever may not read such a file cannot publish or propose it
+either. What a policy lets Loop publish by itself is unaffected.
 
 ## Turning a change into configuration
 
@@ -189,7 +198,13 @@ about other applications. In a format with semantic patches, a change amends the
 
 The change is merged three ways, between the source of the release it was observed against, the current source, and the
 live content. Different keys combine. If both sides changed the same place, the change is a `conflict` and no side wins.
+If Loop has already published an earlier edit of the same file on the same instance, and no newer release has replaced it
+there, that edit takes the place of the release in the comparison. Somebody can therefore keep editing a file, or take
+back a part of an edit, before the next deployment.
 A change that the source already contains is `published` with the revision that contains it, and no revision is created.
+
+For a file that is gone, the entry at the destination is removed, which brings an inherited file back. If the destination
+has no entry, an exclusion hides the inherited file for this application only.
 
 A change to mandatory configuration of an ancestor is `held` with `mandatory_configuration`. A result that fails
 validation is `held` with the violations. Independent changes continue.
@@ -292,6 +307,8 @@ The signed policy bundle also carries rulings: for one instance and path with an
 open proposal gives `keep`, unless policy restores during review. A rejected proposal gives the follow-up of the policy.
 A suspension gives `keep` for everything. A ruling never applies to content with another digest.
 
+A ruling or suspension enters the bundle in the transaction that records it, so the agent never sees one that was undone.
+
 `disconnected-operation.md` defines how the agent verifies the bundle and how age limits it.
 
 ## Applying published configuration
@@ -329,6 +346,7 @@ The target shows the outcome in `live`:
 | `blocked` | `restart_required` | The revision changes the workload, a variable it uses, or a binary, which `path` then names, or the application defines an `upgrade` procedure |
 | `blocked` | `path_manual` | A changed file, named in `path`, is not covered by `live` |
 | `blocked` | `agent_unsupported` | An agent is too old and would restart the application |
+| `blocked` | `loop_suspended` | Loop is suspended after a [loss](#safeguards), so only an ordinary deployment applies changes |
 | `blocked` | `release_invalid` | The configuration does not resolve |
 | `blocked` | Code of the gate | A policy refuses the deployment |
 

@@ -461,6 +461,8 @@ func (estate *estate) roll(t *testing.T, environment uuid.UUID) {
 	estate.hide("instanceIds", instance)
 	estate.hide("agentId", read[generated.AgentPage](t, root, prefix+"/agents").Items[0].ID)
 
+	estate.observe(t, value, built.ID, instance)
+
 	execute(t, estate.control, `INSERT INTO instance_crashes (instance_id, id, at, exit_code, memory_exhausted, restarted,
 		output) VALUES ($1, 'hidden-crash', now(), 1, false, true, 'hidden output')`, instance)
 
@@ -503,6 +505,36 @@ func (estate *estate) roll(t *testing.T, environment uuid.UUID) {
 	pending := create[generated.EnrolmentCreated](t, root, prefix+"/enrolments", object{"name": "hidden-next"})
 
 	estate.hide("enrolmentId", pending.Enrolment.ID)
+}
+
+// observe reports that somebody edited a live file of the instance.
+func (estate *estate) observe(t *testing.T, token string, released uuid.UUID, instance uuid.UUID) {
+	t.Helper()
+
+	var placement int64
+
+	statement := "SELECT placement FROM instances WHERE id = $1"
+
+	if err := estate.control.Pool.QueryRow(t.Context(), statement, instance).Scan(&placement); err != nil {
+		t.Fatal(err)
+	}
+
+	content := []byte("hidden live text")
+
+	estate.report(t, token, protocol.PathObservations, protocol.ObservationBatch{
+		PolicyVersion: 1, Observations: []protocol.Observation{{
+			InstanceID: instance.String(), ReleaseID: released.String(), Placement: placement, Managed: 1, At: time.Now(),
+			Changes: []protocol.Change{{
+				Path: "hidden.txt", Digest: release.HashContent(content), Form: protocol.FormContent, Content: content,
+				Size: int64(len(content)), Count: 1, First: time.Now(), Latest: time.Now(),
+			}},
+		}},
+	})
+
+	changes := read[generated.LoopChangePage](t, estate.root, estate.prefix+"/loop/changes").Items
+
+	estate.hide("loopChangeId", changes[0].ID)
+	estate.hide("changeIds", changes[0].ID)
 }
 
 // gather includes the instance in a group within another, with a grant, somebody who waits for approval, and a command.
@@ -909,8 +941,8 @@ func (estate *estate) call(
 		code := failure(response)
 		sent := request.path
 
-		// A bulk command answers with the identifiers that the caller named in the body.
-		if endpoint.id == "commandInstances" {
+		// A bulk command or decision answers with the identifiers that the caller named in the body.
+		if slices.Contains([]string{"commandInstances", "decideLoopChanges", "releaseLoop"}, endpoint.id) {
 			sent += fmt.Sprint(request.body)
 		}
 

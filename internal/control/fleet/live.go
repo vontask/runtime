@@ -455,6 +455,19 @@ func (review *review) decide(ctx context.Context) (verdict, error) {
 		}
 	}
 
+	suspended, err := review.suspended(ctx)
+
+	if err != nil {
+		return verdict{}, err
+	}
+
+	if suspended {
+		return found.turn(
+			"blocked", "loop_suspended",
+			"Loop is suspended for this application and environment, so only an ordinary deployment applies changes.",
+		), nil
+	}
+
 	held, ready, err := review.inspect(ctx, found)
 
 	if err != nil || !ready {
@@ -571,6 +584,24 @@ func (review *review) superseded(
 	_, former, err := release.EncodeManifest(seen.Result.Manifest)
 
 	return former == digest, err
+}
+
+// suspended reports whether Loop stopped after files were lost. Another revision could hide what happened, or overwrite
+// what is left.
+func (review *review) suspended(ctx context.Context) (bool, error) {
+	const find = `
+		SELECT EXISTS (SELECT 1 FROM loop_targets
+			WHERE application_id = $1 AND environment_id = $2 AND suspended_at IS NOT NULL)`
+
+	var stopped bool
+
+	owner := review.target
+
+	if err := review.tx.QueryRow(ctx, find, owner.application, owner.environment).Scan(&stopped); err != nil {
+		return false, fmt.Errorf("read suspension: %w", err)
+	}
+
+	return stopped, nil
 }
 
 // difference is what differs between two releases of an application.

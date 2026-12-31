@@ -3913,6 +3913,133 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/workspaces/{workspaceId}/loop/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List live changes to managed files, latest first.
+         * @description Each change is one path of one instance with one content. The list covers every place where the caller has `config.read`.
+         */
+        get: operations["listLoopChanges"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/loop/changes/{loopChangeId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                loopChangeId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Read a live change with its content.
+         * @description The content needs `file.read` as well as `config.read`. Without it, the response has no detail.
+         */
+        get: operations["getLoopChange"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/loop/decisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Decide what happens to several live changes.
+         * @description Decides each change on its own, so some can be refused while others are accepted. Every action needs `config.write` where the change belongs. `publish` also needs `config.publish`, and passes the same policies as any other draft of the caller.
+         */
+        post: operations["decideLoopChanges"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/loop/targets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /** Summarise Loop for each application and environment. */
+        get: operations["listLoopTargets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/loop/releases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * End the suspension of several applications.
+         * @description Needs `config.publish` for each application and environment. With `once`, the damage stays on record and suspends the application again when an agent next reports it. Otherwise the present files become the healthy state.
+         */
+        post: operations["releaseLoop"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/loop/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /** List what Loop and people decided, latest first. */
+        get: operations["listLoopEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/workspaces/{workspaceId}/audit": {
         parameters: {
             query?: never;
@@ -6893,6 +7020,261 @@ export interface components {
         };
         ProposalPage: {
             items: components["schemas"]["Proposal"][];
+            nextCursor?: string;
+        };
+        /** @enum {string} */
+        LoopState: "observed" | "pending" | "held" | "conflict" | "proposed" | "published" | "restored" | "rejected" | "kept" | "withheld" | "suppressed" | "superseded";
+        /**
+         * @description How the change carries its content. An `asset` is a binary that is known by its digest until it is uploaded. `withheld` content never left the machine.
+         * @enum {string}
+         */
+        LoopForm: "patch" | "content" | "asset" | "missing" | "withheld";
+        /** @description One path of one instance with one content. */
+        LoopChange: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            applicationId: string;
+            /** Format: uuid */
+            environmentId: string;
+            /** Format: uuid */
+            instanceId: string;
+            instanceName: string;
+            /**
+             * Format: uuid
+             * @description The release that the live file was compared with.
+             */
+            releaseId: string;
+            path: string;
+            form: components["schemas"]["LoopForm"];
+            /** @description The SHA-256 of the live content. A missing file has none. */
+            digest?: string;
+            /** Format: int64 */
+            size?: number;
+            state: components["schemas"]["LoopState"];
+            /**
+             * @description A stable code that explains the state.
+             * @example mandatory_configuration
+             */
+            reason?: string;
+            message?: string;
+            /** @description What stayed on the machine. */
+            withheld?: components["schemas"]["LoopWithheldPart"][];
+            /** @description Credentials that stayed on the machine. The content has a reference in place of each. */
+            findings?: components["schemas"]["LoopFinding"][];
+            action?: components["schemas"]["LoopDrift"];
+            /**
+             * Format: date-time
+             * @description When a tolerated change reaches its limit.
+             */
+            dueAt?: string;
+            /** @description How often the file changed since it last agreed with its release. */
+            count: number;
+            /** Format: date-time */
+            firstAt: string;
+            /** Format: date-time */
+            latestAt: string;
+            origin: components["schemas"]["LoopOrigin"];
+            policy: components["schemas"]["LoopPolicyReference"];
+            /** @description Other instances of the application that made the same change. */
+            instances?: string[];
+            /** Format: uuid */
+            draftId?: string;
+            /** Format: uuid */
+            proposalId?: string;
+            /** Format: int64 */
+            revision?: number;
+            decidedBy?: components["schemas"]["Actor"];
+            /** Format: date-time */
+            decidedAt?: string;
+            /** Format: date-time */
+            updatedAt: string;
+            detail?: components["schemas"]["LoopDetail"];
+        };
+        /** @description A recognised credential. It never describes the value itself. */
+        LoopFinding: {
+            /**
+             * @description The strongest evidence.
+             * @example name
+             */
+            kind: string;
+            /** @enum {string} */
+            confidence: "certain" | "likely" | "possible";
+            /** @description The fields from the root of the document. Empty in text without structure. */
+            key: string[];
+            /** @description The variable that stands in the content in place of the value. */
+            reference?: string;
+            line?: number;
+        };
+        LoopWithheldPart: {
+            /** @example secret_changed */
+            reason: string;
+            /** @description The fields from the root of the document. Empty for the whole file. */
+            key: string[];
+        };
+        LoopOrigin: {
+            /**
+             * @description `session` is an edit through Runtime. The author of any other edit is unknown.
+             * @enum {string}
+             */
+            kind: "session" | "unknown";
+            actor?: components["schemas"]["Actor"];
+            /** Format: uuid */
+            sessionId?: string;
+        };
+        LoopPolicyReference: {
+            /** Format: uuid */
+            policyId?: string;
+            version?: number;
+            mode: components["schemas"]["LoopMode"];
+            drift: components["schemas"]["LoopDrift"];
+        };
+        /** @description Source text with its references. It never holds a substituted value. */
+        LoopDetail: {
+            /** @example yaml */
+            format?: string;
+            /** @description The semantic patch from the released source to the live content. */
+            patch?: Record<string, never>;
+            /** @description The source that the release was made from. */
+            before?: string;
+            /** @description What the source would become. */
+            after?: string;
+            destination: components["schemas"]["LoopPlace"];
+            violations: components["schemas"]["Violation"][];
+            /** @description Places that both sides changed. An empty path is the whole file. */
+            conflicts: {
+                path: string;
+            }[];
+        };
+        LoopPlace: {
+            /** Format: uuid */
+            scopeId: string;
+            /** Format: uuid */
+            environmentId?: string;
+        };
+        LoopChangePage: {
+            items: components["schemas"]["LoopChange"][];
+            nextCursor?: string;
+        };
+        LoopDecision: {
+            changeIds: string[];
+            /**
+             * @description `publish` and `propose` turn the change into configuration. `restore` replaces the live content with the released one, `keep` leaves it in place, and `retry` asks Loop to look at the change again.
+             * @enum {string}
+             */
+            action: "publish" | "propose" | "restore" | "keep" | "retry";
+            reason: string;
+        };
+        LoopDecisionResult: {
+            items: components["schemas"]["LoopVerdict"][];
+        };
+        LoopVerdict: {
+            /** Format: uuid */
+            changeId: string;
+            accepted: boolean;
+            /** @description Why the decision was refused. */
+            code?: string;
+            message?: string;
+            state?: components["schemas"]["LoopState"];
+            /** Format: uuid */
+            draftId?: string;
+            /** Format: uuid */
+            proposalId?: string;
+            /** Format: int64 */
+            revision?: number;
+        };
+        /** @description Loop in one application and environment. */
+        LoopTarget: {
+            /** Format: uuid */
+            applicationId: string;
+            /** Format: uuid */
+            environmentId: string;
+            mode: components["schemas"]["LoopMode"];
+            drift: components["schemas"]["LoopDrift"];
+            apply: components["schemas"]["LoopApply"];
+            /** @description Undecided and withheld changes by state. */
+            counts: {
+                [key: string]: number;
+            };
+            instances: number;
+            /** Format: date-time */
+            latestAt?: string;
+            suspension?: components["schemas"]["LoopSuspension"];
+            agents: components["schemas"]["LoopFreshness"];
+            diagnostics: components["schemas"]["LoopDiagnostic"][];
+        };
+        LoopSuspension: {
+            /** Format: date-time */
+            since: string;
+            /** @enum {string} */
+            code: "loss" | "unmarked";
+            missing: number;
+            managed: number;
+            /** Format: uuid */
+            instanceId: string;
+            message: string;
+        };
+        /** @description Placed instances by the policy their agent last used. `stale` ones reported with an earlier policy than the latest, or longer ago than policy allows. `missing` ones have not reported. */
+        LoopFreshness: {
+            current: number;
+            stale: number;
+            missing: number;
+        };
+        LoopDiagnostic: {
+            /** @example state_invalid */
+            code: string;
+            /** Format: uuid */
+            instanceId: string;
+            path?: string;
+            message: string;
+        };
+        LoopTargetPage: {
+            items: components["schemas"]["LoopTarget"][];
+            nextCursor?: string;
+        };
+        LoopRelease: {
+            targets: components["schemas"]["LoopTargetReference"][];
+            once: boolean;
+            reason: string;
+        };
+        LoopTargetReference: {
+            /** Format: uuid */
+            applicationId: string;
+            /** Format: uuid */
+            environmentId: string;
+        };
+        LoopReleaseResult: {
+            items: components["schemas"]["LoopReleaseVerdict"][];
+        };
+        LoopReleaseVerdict: {
+            /** Format: uuid */
+            applicationId: string;
+            /** Format: uuid */
+            environmentId: string;
+            accepted: boolean;
+            code?: string;
+            message?: string;
+        };
+        /** @description One transition of a change. An event without a change concerns the whole application and environment. */
+        LoopEvent: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            changeId?: string;
+            /** Format: uuid */
+            applicationId: string;
+            /** Format: uuid */
+            environmentId: string;
+            /** @description The state of the change. Without one, `suspended`, `released`, `alarmed`, or `recovered`. */
+            state: string;
+            reason?: string;
+            message?: string;
+            actor: components["schemas"]["Actor"];
+            /** Format: date-time */
+            at: string;
+        };
+        LoopEventPage: {
+            items: components["schemas"]["LoopEvent"][];
             nextCursor?: string;
         };
         /** @enum {string} */
@@ -14846,6 +15228,186 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Capacity"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listLoopChanges: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Keep changes in any of these states. */
+                state?: components["schemas"]["LoopState"][];
+                /** @description Covers everything beneath the scope. */
+                scopeId?: string;
+                /** @description Also covers the members that the group includes. */
+                groupId?: string;
+                environmentId?: string;
+                instanceId?: string;
+                /** @description Keep paths that contain this text. */
+                path?: string;
+                /** @description Keep only changes that nobody and nothing has decided yet. */
+                open?: boolean;
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Changes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoopChangePage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getLoopChange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                loopChangeId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Change */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoopChange"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    decideLoopChanges: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoopDecision"];
+            };
+        };
+        responses: {
+            /** @description One result for each change */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoopDecisionResult"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listLoopTargets: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Covers everything beneath the scope. */
+                scopeId?: string;
+                /** @description Also covers the members that the group includes. */
+                groupId?: string;
+                environmentId?: string;
+                suspended?: boolean;
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Targets */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoopTargetPage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    releaseLoop: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoopRelease"];
+            };
+        };
+        responses: {
+            /** @description One result for each target */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoopReleaseResult"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listLoopEvents: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                changeId?: string;
+                applicationId?: string;
+                environmentId?: string;
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Events */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoopEventPage"];
                 };
             };
             default: components["responses"]["Error"];
