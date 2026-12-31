@@ -148,6 +148,9 @@ type FileRequest struct {
 
 	// Limit refuses larger content.
 	Limit int64 `json:"limit,omitempty"`
+
+	// Entries refuses archives with more files and folders.
+	Entries int `json:"entries,omitempty"`
 }
 
 // FileEntry describes one file or folder.

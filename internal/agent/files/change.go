@@ -471,7 +471,10 @@ func (tree *Tree) withdraw(name string) (*Staged, error) {
 
 // Sweep deletes an unfinished file that an interruption left behind.
 func Sweep(location string, name string) error {
-	if !strings.HasPrefix(path.Base(name), reserved+"session-") || !fs.ValidPath(name) {
+	base := path.Base(name)
+	unfinished := strings.HasPrefix(base, reserved+"session-") || strings.HasPrefix(base, reserved+"transfer-")
+
+	if !unfinished || !fs.ValidPath(name) {
 		return errors.New("the path is not an unfinished file")
 	}
 

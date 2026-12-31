@@ -396,3 +396,93 @@ func TestSweepDeletesOnlyUnfinishedFiles(t *testing.T) {
 	}
 	leftovers(t, location)
 }
+
+func TestArchivesFollowTheOperatorsLimit(t *testing.T) {
+	for _, name := range []string{"backup.zip", "backup.tgz"} {
+		wide, location := open(t, Options{})
+		narrow, err := Open(location, Options{Entries: 3})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer narrow.Close()
+		for _, file := range []string{"data/1", "data/2", "data/3"} {
+			put(t, location, file, "x")
+		}
+		_, _, err = narrow.Compress(t.Context(), []string{"data"}, name, roomy)
+		want(t, CodeArchive, err)
+		staged, _, err := wide.Compress(t.Context(), []string{"data"}, name, roomy)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := staged.Commit(false, nil); err != nil {
+			t.Fatal(err)
+		}
+		staged.Discard()
+		_, err = narrow.Extract(t.Context(), name, "out", roomy)
+		want(t, CodeArchive, err)
+		_, err = wide.Extract(t.Context(), name, "out", 2)
+		want(t, CodeSize, err)
+		leftovers(t, location)
+	}
+}
+
+func TestPartialContentWaitsForItsTransfer(t *testing.T) {
+	tree, location := open(t, Options{Claims: owning(map[string]bool{"owned.txt": false})})
+	put(t, location, "a/old", "old")
+	if _, err := tree.Partial("a/new", "id", 6, true); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("err = %v", err)
+	}
+	_, err := tree.Partial("owned.txt", "id", 6, false)
+	want(t, CodeManaged, err)
+	partial, err := tree.Partial("a/new", "id", 6, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := partial.WriteAt([]byte("def"), 3); err != nil {
+		t.Fatal(err)
+	}
+	if err := partial.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if entries, _, err := tree.List("a"); err != nil || len(entries) != 1 {
+		t.Fatalf("listed %v, %v", entries, err)
+	}
+	// Content of another size cannot belong to the same parts.
+	if _, err := tree.Partial("a/new", "id", 7, true); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("err = %v", err)
+	}
+	partial, err = tree.Partial("a/new", "id", 6, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := partial.WriteAt([]byte("abc"), 0); err != nil {
+		t.Fatal(err)
+	}
+	if err := partial.Commit(false, nil); err != nil {
+		t.Fatal(err)
+	}
+	if err := partial.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if get(t, location, "a/new") != "abcdef" {
+		t.Error("the content changed")
+	}
+	left, err := tree.Partial("a/old", "gone", 6, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := errors.Join(left.Close(), Sweep(location, "a/"+PartialName("gone"))); err != nil {
+		t.Fatal(err)
+	}
+	leftovers(t, location)
+	original, err := tree.Original("a/old")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer original.Close()
+	if err := original.Check(); err != nil {
+		t.Fatal(err)
+	}
+	put(t, location, "a/old", "longer")
+	want(t, CodeChanged, original.Check())
+}

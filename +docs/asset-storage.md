@@ -47,7 +47,7 @@ uploads and downloads fail with `asset_storage_missing`, and everything else wor
 | `RUNTIME_ASSET_S3_PATH_STYLE` | `true` puts the bucket in the path, which most self-hosted servers need |
 | `RUNTIME_ASSET_S3_PREFIX` | Separates installations that share a bucket |
 | `RUNTIME_ASSET_S3_ACCESS_KEY_ID`, `RUNTIME_ASSET_S3_SECRET_KEY_FILE` | A static key. The second names a file |
-| `RUNTIME_ASSET_LIMIT_BYTES` | The largest asset, 20 GiB by default and 500 GiB at most |
+| `RUNTIME_ASSET_LIMIT_BYTES` | The largest asset, 20 GiB by default |
 
 The key needs the [permissions of the `assets` purpose](file-transfers.md#permissions-of-a-key). Installation
 administrators can see where assets are stored, but no endpoint returns a credential.
@@ -63,10 +63,16 @@ database. A database restored without it refers to content that is gone.
 
 ## Uploads
 
+An upload is a [transfer](file-transfers.md) from a client to storage, and its ID is also a transfer ID. That guide
+defines its parts, claims, limits, expiry, and cleanup. The endpoints for uploads remain the way to begin and complete
+one.
+
 1. The client declares the scope, name, digest, and size. An unfinished upload by the same author with the same
    description is returned instead of a new one, which is how a client that lost its state continues.
-2. It sends parts of exactly the size the server chose, in order, each at the offset where the server stopped receiving.
-   Any other offset fails with `upload_offset`, which contains the right one.
+2. It sends parts of exactly the size the server chose, each with its offset and its digest. Several can be in flight at
+   once, because the server lets a part wait until those before it have arrived. A client that sends a part without a
+   digest must send them one at a time, and any other offset than the next one fails with `upload_offset`, which
+   contains the right one.
 3. It completes the upload. The server compares the digest of what it received with the declared one, and only then
    publishes the object and the version in one transaction. Completing again returns the same version.
 
@@ -80,13 +86,14 @@ Content that the workspace already had is noticed only after every byte has arri
 anyone who can upload whether the workspace holds a file with a given digest. Content equal to an asset's newest version
 adds no version.
 
-One request at a time works on an upload, and others fail with `upload_busy`. The claim of a request that a crashed
-server left behind lapses after 3 minutes, or after 16 for a completion, because some stores copy every part to finish
-an object. A completion carries on when its caller disconnects, and repeating the request then returns the version.
+One request at a time writes to an upload. Its claim lapses after 30 seconds unless the server renews it, so a crashed
+server does not hold up an upload for longer, and a second completion fails with `upload_busy` in the meantime. A
+completion carries on when its caller disconnects, because some stores copy every part to finish an object. Repeating
+the request then returns the version.
 
-An upload expires 24 hours after its last part. Expired and cancelled uploads are deleted, including parts that storage
-has received but the database never recorded. A workspace can have 100 unfinished uploads, and each server holds at most
-16 parts of up to 64 MiB in memory.
+An upload expires after 24 hours without progress unless the operator chooses otherwise. Expired and cancelled uploads
+are deleted, including parts that storage has received but the database never recorded. They count towards the
+unfinished transfers that a workspace can have, and a server never holds a whole part in memory.
 
 ## References
 

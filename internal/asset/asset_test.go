@@ -3,6 +3,8 @@ package asset_test
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"io"
 	"io/fs"
@@ -12,6 +14,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/google/uuid"
 
 	"github.com/vontask/runtime/internal/asset"
 	"github.com/vontask/runtime/internal/asset/assettest"
@@ -66,7 +71,25 @@ func exercise(t *testing.T, store asset.Store) string {
 	check(t, err)
 	one, err := store.Write(ctx, first, content[:partSize])
 	check(t, err)
-	two, err := store.Write(ctx, asset.Part{Key: key, Session: session, Number: 2, Offset: partSize}, content[partSize:])
+
+	second := asset.Part{Key: key, Session: session, Number: 2, Offset: partSize}
+	rest := content[partSize:]
+	stream := func(digest string) (string, error) {
+		// Hiding the other methods makes sure that the store does not read the part twice.
+		return store.Stream(ctx, second, int64(len(rest)), digest, struct{ io.Reader }{bytes.NewReader(rest)})
+	}
+
+	// A local store leaves this check to its caller.
+	if _, remote := store.(*asset.Remote); remote {
+		if _, err := stream(strings.Repeat("ab", 32)); err == nil {
+			t.Fatal("a part with another digest was accepted")
+		}
+	}
+
+	_, err = stream("")
+	check(t, err)
+	sum := sha256.Sum256(rest)
+	two, err := stream(hex.EncodeToString(sum[:]))
 	check(t, err)
 
 	if _, err := store.Open(ctx, key, 0); !errors.Is(err, asset.ErrMissing) {
@@ -97,6 +120,8 @@ func TestLocalStore(t *testing.T) {
 
 	check(t, store.Discard(context.Background(), key))
 	check(t, store.Discard(context.Background(), key))
+
+	forget(t, store, func(key string) asset.Part { return asset.Part{Key: key, Number: 1} })
 
 	check(t, filepath.WalkDir(directory, func(path string, entry fs.DirEntry, err error) error {
 		if err == nil && !entry.IsDir() {
@@ -222,5 +247,48 @@ func testRemote(t *testing.T, access asset.Access) {
 
 	if _, err := store.Write(ctx, part, []byte("part")); err == nil {
 		t.Fatal("the discarded upload still accepts parts")
+	}
+
+	forget(t, store, func(key string) asset.Part {
+		session, err := store.Begin(ctx, key)
+		check(t, err)
+
+		return asset.Part{Key: key, Session: session, Number: 1}
+	})
+}
+
+// forget checks that a sweep ends only old uploads that nobody owns.
+func forget(t *testing.T, store asset.Store, begin func(key string) asset.Part) {
+	t.Helper()
+
+	ctx := context.Background()
+	folder := uuid.NewString() + "/ab/" + strings.Repeat("ab", 32) + "/"
+	name := uuid.NewString()
+	kept, lost := begin(folder+name), begin(folder+uuid.NewString())
+
+	for _, part := range []asset.Part{kept, lost} {
+		_, err := store.Write(ctx, part, []byte("part"))
+		check(t, err)
+	}
+
+	owned := func(_ context.Context, found string) (bool, error) { return found == name, nil }
+
+	if count, err := store.Sweep(ctx, "", time.Now().Add(-time.Hour), owned); err != nil || count != 0 {
+		t.Fatalf("a sweep ended %d recent uploads: %v", count, err)
+	}
+
+	if count, err := store.Sweep(ctx, "", time.Now().Add(time.Hour), owned); err != nil || count != 1 {
+		t.Fatalf("a sweep ended %d uploads: %v", count, err)
+	}
+
+	tag, err := store.Write(ctx, kept, []byte("part"))
+	check(t, err)
+	check(t, store.Finish(ctx, asset.Whole{Key: kept.Key, Session: kept.Session, Tags: []string{tag}, Size: 4}))
+	check(t, store.Discard(ctx, kept.Key))
+
+	if lost.Session != "" {
+		if _, err := store.Write(ctx, lost, []byte("part")); err == nil {
+			t.Fatal("the upload that was ended still accepts parts")
+		}
 	}
 }

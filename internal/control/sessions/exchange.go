@@ -17,6 +17,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/vontask/runtime/internal/control/fault"
+	"github.com/vontask/runtime/internal/control/replica"
 	"github.com/vontask/runtime/internal/protocol"
 	"github.com/vontask/runtime/internal/protocol/channel"
 )
@@ -45,7 +46,7 @@ type Exchange struct {
 
 	address string
 
-	masters func() ([][]byte, error)
+	signer *replica.Signer
 
 	client *http.Client
 
@@ -57,9 +58,6 @@ type Exchange struct {
 	mutex sync.Mutex
 
 	lines map[uuid.UUID]*line
-
-	// spent holds the signatures accepted recently, so that none works twice.
-	spent map[string]time.Time
 
 	// ended refuses new work, and working counts what is still to finish.
 	ended bool
@@ -87,8 +85,9 @@ func NewExchange(
 	transport := &http.Transport{TLSClientConfig: &tls.Config{RootCAs: roots, MinVersion: tls.VersionTLS12}}
 
 	return &Exchange{
-		pool: pool, address: address, masters: masters, client: &http.Client{Transport: transport}, logger: logger,
-		budget: channel.NewBudget(storageLimit), lines: map[uuid.UUID]*line{}, spent: map[string]time.Time{},
+		pool: pool, address: address, signer: replica.NewSigner(replicaPurpose, masters),
+		client: &http.Client{Transport: transport}, logger: logger, budget: channel.NewBudget(storageLimit),
+		lines: map[uuid.UUID]*line{},
 	}
 }
 

@@ -25,6 +25,7 @@ tags:
   - name: templates
   - name: assets
   - name: storage
+  - name: transfers
   - name: secrets
   - name: releases
   - name: fleet
@@ -1315,6 +1316,7 @@ paths:
       summary: Start uploading an asset version, or resume an identical unfinished upload.
       description: >-
         Creates the asset when its scope has none with this name. The response says how many bytes were already received.
+        The ID is also the ID of a transfer, whose endpoints accept several parts at once.
       requestBody:
         required: true
         content: {application/json: {schema: {$ref: '#/components/schemas/UploadCreate'}}}
@@ -1356,6 +1358,7 @@ paths:
         fails with `upload_offset`, whose `received` detail says where to continue. Only refusals are audited.
       parameters:
         - {name: offset, in: query, required: true, schema: {type: integer, format: int64, minimum: 0}}
+        - {name: Content-Digest, in: header, description: 'SHA-256 of the part, as `sha-256=:<base64>:`. The part is refused if it differs.', schema: {type: string, maxLength: 200}}
       requestBody:
         required: true
         content: {application/octet-stream: {schema: {type: string, format: binary}}}
@@ -1376,6 +1379,130 @@ paths:
         Repeating it returns the same version. Content equal to the asset's newest version returns that version.
       responses:
         '201': {description: Version, content: {application/json: {schema: {$ref: '#/components/schemas/AssetVersion'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/transfers:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: listTransfers
+      tags: [transfers]
+      summary: List transfers of large files, newest first.
+      description: >-
+        Contains the caller's own transfers and those for which they hold every permission that the transfer needs.
+        Finished transfers are kept for 30 days.
+      parameters:
+        - {name: finished, in: query, description: Include finished transfers., schema: {type: boolean, default: false}}
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200': {description: Transfers, content: {application/json: {schema: {$ref: '#/components/schemas/TransferPage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/transfers/{transferId}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/TransferPath'
+    get:
+      operationId: getTransfer
+      tags: [transfers]
+      summary: Read a transfer's state and progress.
+      responses:
+        '200': {description: Transfer, content: {application/json: {schema: {$ref: '#/components/schemas/Transfer'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    delete:
+      operationId: cancelTransfer
+      x-audit: transfer.cancelled
+      tags: [transfers]
+      summary: Cancel a transfer and delete what it has received.
+      description: >-
+        Fails with `transfer_placing` once the content is being put in place, and with `transfer_ended` afterwards.
+      responses:
+        '204': {description: Cancelled}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/transfers/{transferId}/parts:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/TransferPath'
+    get:
+      operationId: listTransferParts
+      tags: [transfers]
+      summary: Read which bytes have been received.
+      description: Whoever continues an interrupted transfer sends the parts outside these runs.
+      responses:
+        '200': {description: Received parts, content: {application/json: {schema: {$ref: '#/components/schemas/TransferParts'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/transfers/{transferId}/content:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/TransferPath'
+    put:
+      operationId: writeTransfer
+      x-audit: transfer.written
+      tags: [transfers]
+      summary: Send one part.
+      description: >-
+        Only the author can send content. Every part but the last must have exactly `partSize` bytes and start at a
+        multiple of it. Several parts can be sent at once over separate connections. The server leaves a part unread
+        until those before it have arrived. A part that differs from its digest fails with `part_mismatch`. Sending a
+        received part again succeeds and changes nothing. Only refusals are audited.
+      parameters:
+        - {name: offset, in: query, required: true, schema: {type: integer, format: int64, minimum: 0}}
+        - {name: Content-Digest, in: header, required: true, description: 'SHA-256 of the part, as `sha-256=:<base64>:`.', schema: {type: string, maxLength: 200}}
+      requestBody:
+        required: true
+        content: {application/octet-stream: {schema: {type: string, format: binary}}}
+      responses:
+        '200': {description: Transfer, content: {application/json: {schema: {$ref: '#/components/schemas/Transfer'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/transfers/{transferId}/complete:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/TransferPath'
+    post:
+      operationId: completeTransfer
+      x-audit: transfer.completed
+      tags: [transfers]
+      summary: Verify the whole file, and publish or place it.
+      description: >-
+        Only the author can complete a transfer. The digest is required unless it was declared at the beginning. An
+        upload to storage has ended when this returns. An agent finishes a file for an instance afterwards, so read the
+        transfer until it has ended. Repeating the request returns the first result.
+      requestBody:
+        required: false
+        content: {application/json: {schema: {$ref: '#/components/schemas/TransferComplete'}}}
+      responses:
+        '200': {description: Transfer, content: {application/json: {schema: {$ref: '#/components/schemas/Transfer'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/transfers/{transferId}/pause:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/TransferPath'
+    post:
+      operationId: pauseTransfer
+      x-audit: transfer.paused
+      tags: [transfers]
+      summary: Pause a transfer and keep what it has received.
+      description: A transfer expires 7 days after its last progress, even while it is paused.
+      responses:
+        '200': {description: Transfer, content: {application/json: {schema: {$ref: '#/components/schemas/Transfer'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/transfers/{transferId}/resume:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/TransferPath'
+    post:
+      operationId: resumeTransfer
+      x-audit: transfer.resumed
+      tags: [transfers]
+      summary: Continue a paused transfer.
+      responses:
+        '200': {description: Transfer, content: {application/json: {schema: {$ref: '#/components/schemas/Transfer'}}}}
         default: {$ref: '#/components/responses/Error'}
 
   /workspaces/{workspaceId}/retention:
@@ -3286,6 +3413,7 @@ components:
       schema: {type: string, minLength: 1, maxLength: 255, example: registry.example.com}
     TemplatePath: {name: templateId, in: path, required: true, schema: {type: string, format: uuid}}
     AssetPath: {name: assetId, in: path, required: true, schema: {type: string, format: uuid}}
+    TransferPath: {name: transferId, in: path, required: true, schema: {type: string, format: uuid}}
     UploadPath: {name: uploadId, in: path, required: true, schema: {type: string, format: uuid}}
     WebhookPath: {name: webhookId, in: path, required: true, schema: {type: string, format: uuid}}
     WebhookDeliveryPath: {name: deliveryId, in: path, required: true, schema: {type: string, format: uuid}}
@@ -4295,6 +4423,68 @@ components:
       properties:
         items: {type: array, items: {$ref: '#/components/schemas/Upload'}}
         nextCursor: {type: string}
+    TransferState:
+      type: string
+      enum: [waiting, running, paused, verifying, placing, succeeded, failed, cancelled, expired]
+    TransferReason:
+      type: string
+      description: Why nothing is moving.
+      enum: [participant_away, no_slot, insufficient_space, retrying]
+    TransferEnd:
+      type: object
+      required: [kind]
+      properties:
+        kind: {type: string, enum: [client, instance, storage]}
+        scopeId: {type: string, format: uuid}
+        environmentId: {type: string, format: uuid}
+        instanceId: {type: string, format: uuid}
+        volume: {type: string}
+        path: {type: string, description: 'The path of a file, or the name of an asset.'}
+    Transfer:
+      type: object
+      required: [id, purpose, state, route, source, target, received, rate, author, createdAt, expiresAt]
+      properties:
+        id: {type: string, format: uuid}
+        purpose: {type: string, description: 'What the transfer serves, such as `asset` or `copy`.'}
+        state: {$ref: '#/components/schemas/TransferState'}
+        reason: {$ref: '#/components/schemas/TransferReason'}
+        code: {type: string, description: Why the transfer ended without success.}
+        route: {type: string, enum: [relay, storage, direct]}
+        source: {$ref: '#/components/schemas/TransferEnd'}
+        target: {$ref: '#/components/schemas/TransferEnd'}
+        size: {type: integer, format: int64, description: Absent until the source has reported it.}
+        partSize: {type: integer, format: int64}
+        received: {type: integer, format: int64}
+        rate: {type: integer, format: int64, description: Recent bytes for each second. Zero unless the transfer is running.}
+        digest: {type: string, description: SHA-256 of the whole file.}
+        author: {$ref: '#/components/schemas/Actor'}
+        createdAt: {type: string, format: date-time}
+        startedAt: {type: string, format: date-time}
+        expiresAt: {type: string, format: date-time, description: Progress extends this.}
+        finishedAt: {type: string, format: date-time}
+    TransferPage:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Transfer'}}
+        nextCursor: {type: string}
+    TransferSpan:
+      type: object
+      required: [offset, size]
+      properties:
+        offset: {type: integer, format: int64}
+        size: {type: integer, format: int64}
+    TransferParts:
+      type: object
+      required: [received]
+      properties:
+        size: {type: integer, format: int64}
+        partSize: {type: integer, format: int64}
+        received: {type: array, description: Runs of received bytes in order., items: {$ref: '#/components/schemas/TransferSpan'}}
+    TransferComplete:
+      type: object
+      properties:
+        digest: {type: string, pattern: '^[0-9a-f]{64}$', description: SHA-256 of the whole file.}
     ContentRetention:
       type: object
       description: >-

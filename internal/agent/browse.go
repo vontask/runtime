@@ -17,7 +17,7 @@ import (
 	"github.com/vontask/runtime/internal/release"
 )
 
-// heaviest is the most that one change may write in bytes, whatever the control plane asks for.
+// heaviest is the most that writing one file may take, whatever the control plane asks for.
 const heaviest = 16 << 30
 
 var errCrowded = &files.Refusal{Code: codeInvalid, Message: "The request must name between 1 and 100 paths."}
@@ -38,11 +38,17 @@ type change struct {
 	request protocol.FileRequest
 	reply   protocol.FileReply
 
+	// heaviest limits an archive and what comes out of one.
+	heaviest int64
+
 	// place identifies the volume the tree was opened in, which another one can replace.
 	place os.FileInfo
 
 	// touched lists the paths that evidence names.
 	touched []string
+
+	// permit runs once nothing but the commit is left, before evidence of it is written.
+	permit func() error
 
 	commit func() error
 
@@ -95,8 +101,7 @@ func (agent *Agent) inside(item *instance, session protocol.Session) (*files.Tre
 	if volume != "" {
 		return files.Open(location, files.Options{
 			Claims: func() (map[string]bool, error) { return nil, nil },
-			Reveal: session.Reveal,
-			Mark:   mark,
+			Reveal: session.Reveal, Entries: agent.entries(session.File), Mark: mark,
 		})
 	}
 
@@ -111,8 +116,18 @@ func (agent *Agent) inside(item *instance, session protocol.Session) (*files.Tre
 		Drifted: drifted,
 		Reveal:  session.Reveal,
 		Managed: session.Managed,
+		Entries: agent.entries(session.File),
 		Mark:    mark,
 	})
+}
+
+// entries returns the lower of the two limits that the control plane and this machine's operator have set.
+func (agent *Agent) entries(request *protocol.FileRequest) int {
+	if request.Entries > 0 {
+		return min(request.Entries, agent.settings.Archive.Entries)
+	}
+
+	return agent.settings.Archive.Entries
 }
 
 // remember records an unfinished file until the returned function forgets it.
@@ -276,7 +291,9 @@ func (agent *Agent) alter(
 
 	defer tree.Close()
 
-	change := &change{tree: tree, request: *session.File, clean: func() {}}
+	change := &change{
+		tree: tree, request: *session.File, heaviest: agent.settings.Archive.Bytes, clean: func() {},
+	}
 
 	if session.File.Volume != "" {
 		change.place, err = tree.Root()
@@ -321,6 +338,10 @@ func (change *change) prepare(ctx context.Context, stream *channel.Stream) error
 	request := change.request
 	reply := &change.reply
 	limit := int64(heaviest)
+
+	if request.Action == protocol.FileCompress || request.Action == protocol.FileExtract {
+		limit = change.heaviest
+	}
 
 	if request.Limit > 0 {
 		limit = min(limit, request.Limit)
@@ -440,6 +461,12 @@ func (agent *Agent) occupy(ctx context.Context, item *instance, session protocol
 
 	if !sound || current != item || !agent.unmoved(item, change) {
 		return busy
+	}
+
+	if change.permit != nil {
+		if err := change.permit(); err != nil {
+			return err
+		}
 	}
 
 	record := protocol.Record{

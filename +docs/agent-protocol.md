@@ -150,6 +150,9 @@ records and marks the provider unavailable. The server treats those instances as
 never evidence of removal. Reports carry an increasing sequence, and an older sequence is ignored. The server uses its
 own receive time for freshness, so agent clock errors cannot make stale state look current.
 
+Besides those of its providers, a report names the `capabilities` of the agent itself, such as `transfers`. The server
+gives an agent only work that it has said it can do, so an older agent keeps working without them.
+
 A report also carries the latest measurement of the machine and of each instance, with its age instead of its time for
 the same reason. A provider that can measure its instances implements `Metered`. Anything it cannot measure is left out,
 never sent as zero. `telemetry-metrics.md` defines the values.

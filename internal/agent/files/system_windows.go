@@ -35,3 +35,8 @@ func freeSpace(directory string) (int64, error) {
 
 	return int64(available), nil
 }
+
+// identity has nothing to add, because Windows tells it only for an open file. Its size and time still count.
+func identity(fs.FileInfo) string {
+	return ""
+}

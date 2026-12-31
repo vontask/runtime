@@ -57,8 +57,11 @@ internal/patch       semantic patches, no I/O
 internal/resolve     inheritance, provenance, and substitution, no I/O
 internal/deploy      crash-safe release promotion on a filesystem
 internal/agent       agent process and its providers
+  transfer           transfers on an agent, with their journal and the ends that each purpose supplies
 internal/telemetry   Prometheus registry and listener shared by server and agent
 internal/control     control-plane domains and their PostgreSQL stores. storage alone holds storage credentials
+  transfers          transfer records, claims, parts, and the relay
+  replica            signed requests from one control-plane server to another
 internal/client      generated public API client
 web/                 dashboard
 ```

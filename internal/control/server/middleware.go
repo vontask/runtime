@@ -11,10 +11,11 @@ import (
 
 	"github.com/google/uuid"
 
-	"github.com/vontask/runtime/internal/control/assets"
 	"github.com/vontask/runtime/internal/control/httpapi"
 	"github.com/vontask/runtime/internal/control/metrics"
 	"github.com/vontask/runtime/internal/control/sessions"
+	"github.com/vontask/runtime/internal/control/transfers"
+	"github.com/vontask/runtime/internal/protocol"
 )
 
 const (
@@ -50,13 +51,19 @@ func (recorder *recorder) Unwrap() http.ResponseWriter {
 	return recorder.ResponseWriter
 }
 
-// chooseLimit allows larger bodies only for asset parts and uploads to an instance, whose handlers read the body after
+// chooseLimit allows larger bodies only for parts of transfers and uploads to an instance, whose handlers read the body after
 // they have authorised the caller.
 func chooseLimit(r *http.Request) int64 {
 	path := strings.TrimPrefix(r.URL.Path, basePath+"/workspaces/")
 
-	if r.Method == http.MethodPut && strings.Contains(path, "/uploads/") && strings.HasSuffix(path, "/content") {
-		return assets.PartLimit + 1
+	part := strings.HasSuffix(path, "/content") &&
+		(strings.Contains(path, "/uploads/") || strings.Contains(path, "/transfers/"))
+
+	relayed := strings.HasPrefix(r.URL.Path, protocol.PathTransfers+"/") ||
+		strings.HasPrefix(r.URL.Path, transfers.PathReplica+"/")
+
+	if r.Method == http.MethodPut && (part || relayed) {
+		return transfers.PartLimit
 	}
 
 	if r.Method == http.MethodPut && strings.Contains(path, "/instances/") && strings.HasSuffix(path, "/files/content") {

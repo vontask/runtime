@@ -192,7 +192,8 @@ func (handler *Handler) CompressFiles(
 
 	handler.change(w, r, workspace, instance, change{
 		FileRequest: protocol.FileRequest{
-			Action: protocol.FileCompress, Volume: optional(params.Volume, ""), Paths: body.Paths, Target: body.Target, Replace: optional(body.Replace, false),
+			Action: protocol.FileCompress, Volume: optional(params.Volume, ""), Paths: body.Paths, Target: body.Target,
+			Replace: optional(body.Replace, false), Limit: handler.Archives.Bytes, Entries: handler.Archives.Entries,
 		},
 		action: "file.compressed", lifetime: transferLifetime,
 	})
@@ -217,7 +218,7 @@ func (handler *Handler) ExtractFile(
 	handler.change(w, r, workspace, instance, change{
 		FileRequest: protocol.FileRequest{
 			Action: protocol.FileExtract, Volume: optional(params.Volume, ""), Path: body.Path, Target: optional(body.Target, ""),
-			Replace: optional(body.Replace, false),
+			Replace: optional(body.Replace, false), Limit: handler.Archives.Bytes, Entries: handler.Archives.Entries,
 		},
 		action: "file.extracted", managed: optional(body.Managed, false), whole: true, lifetime: transferLifetime,
 	})

@@ -479,11 +479,9 @@ func TestCollectionRacingPublication(t *testing.T) {
 	collectors.Wait()
 	f.collect(t)
 
-	// An upload whose content was already stored leaves its own copy until it expires.
-	f.execute(t, "UPDATE asset_uploads SET expires_at = now()")
-
-	for f.count(t, "SELECT count(*) FROM asset_uploads") > 0 {
-		check(t, f.handler.CleanUploads(t.Context()))
+	// An upload whose content was already stored leaves its own copy until the next cleaning.
+	for f.count(t, "SELECT count(*) FROM transfers WHERE object_key IS NOT NULL OR finished_at IS NULL") > 0 {
+		check(t, f.core.Clean(t.Context()))
 	}
 
 	lost := f.count(t, `

@@ -15,15 +15,12 @@ import (
 )
 
 const (
-	cleanInterval = 5 * time.Minute
-
 	collectInterval = time.Hour
+
+	storeLimit = 2 * time.Minute
 
 	// batchSize bounds the rows that one transaction locks.
 	batchSize = 200
-
-	// cleanSize is small enough for a batch to finish before its claims lapse.
-	cleanSize = 20
 
 	// needed is true for a release, r, that runs, is on its way, or could be returned to. The last ten deployments of a
 	// target keep their releases whatever the rule says. A restart changes no release, so it does not count towards them.
@@ -68,29 +65,19 @@ const (
 				WHERE n.entry_id = x.entry_id AND n.revision > x.revision AND n.revision <= $2::bigint)))`
 )
 
-// Run deletes abandoned uploads and unreachable content until the context ends. Several servers may run it at once.
+// Run deletes unreachable content until the context ends. Several servers may run it at once.
 func (handler *Handler) Run(ctx context.Context) {
 	if !handler.shelf.Assigned() {
 		return
 	}
 
-	ticker := time.NewTicker(cleanInterval)
+	ticker := time.NewTicker(collectInterval)
 
 	defer ticker.Stop()
 
-	var collected time.Time
-
 	for {
-		if err := handler.CleanUploads(ctx); err != nil && ctx.Err() == nil {
-			handler.logger.WarnContext(ctx, "Abandoned uploads could not be deleted.", "error", err)
-		}
-
-		if time.Since(collected) >= collectInterval {
-			collected = time.Now()
-
-			if err := handler.CollectAssets(ctx); err != nil && ctx.Err() == nil {
-				handler.logger.WarnContext(ctx, "Unused assets could not be collected.", "error", err)
-			}
+		if err := handler.CollectAssets(ctx); err != nil && ctx.Err() == nil {
+			handler.logger.WarnContext(ctx, "Unused assets could not be collected.", "error", err)
 		}
 
 		select {
@@ -99,57 +86,6 @@ func (handler *Handler) Run(ctx context.Context) {
 		case <-ticker.C:
 		}
 	}
-}
-
-// remnant is an expired upload. Its bytes are kept when they became an object.
-type remnant struct {
-	object
-
-	kept bool
-}
-
-// CleanUploads deletes expired uploads and the bytes of those that never became an object.
-func (handler *Handler) CleanUploads(ctx context.Context) error {
-	const take = `
-		UPDATE asset_uploads u SET claim = $1, claimed_until = now() + $3::interval
-		WHERE u.id IN (
-			SELECT u.id FROM asset_uploads u WHERE u.expires_at <= now() AND ` + claimFree + `
-			ORDER BY u.expires_at LIMIT $2 FOR UPDATE SKIP LOCKED
-		)
-		RETURNING u.id, u.size, u.profile, u.key, EXISTS (SELECT 1 FROM asset_objects o WHERE o.id = u.id)`
-
-	const remove = "DELETE FROM asset_uploads WHERE id = $1 AND claim = $2"
-
-	scan := func(row pgx.CollectableRow) (found remnant, err error) {
-		err = row.Scan(&found.id, &found.size, &found.profile, &found.key, &found.kept)
-
-		return found, err
-	}
-
-	claim := uuid.New()
-	expired, err := collect(ctx, handler.pool, scan, take, claim, cleanSize, storeLimit+claimMargin)
-
-	if err != nil {
-		return err
-	}
-
-	var failures []error
-
-	for _, found := range expired {
-		if !found.kept {
-			if err := handler.discardObject(ctx, found.object); err != nil {
-				failures = append(failures, err)
-
-				continue
-			}
-		}
-
-		if _, err := handler.pool.Exec(ctx, remove, found.id, claim); err != nil {
-			failures = append(failures, fmt.Errorf("remove upload: %w", err))
-		}
-	}
-
-	return errors.Join(failures...)
 }
 
 func (handler *Handler) discardObject(ctx context.Context, found object) error {

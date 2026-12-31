@@ -23,8 +23,8 @@ const (
 	// urgent bounds a renewal, so that one lost request leaves time for others before the lease expires.
 	urgent = 7 * time.Second
 
-	// transfer bounds one object download.
-	transfer = 30 * time.Minute
+	// retrieval bounds one object download.
+	retrieval = 30 * time.Minute
 
 	// ceiling bounds a decoded response.
 	ceiling = 64 << 20
@@ -55,6 +55,9 @@ type Client struct {
 	credential string
 	http       *http.Client
 
+	// bulk carries parts of large files, whose waiting requests must not hold up any others.
+	bulk *http.Client
+
 	// heard is told whether each finished request reached the control plane.
 	heard func(reached bool)
 }
@@ -74,6 +77,7 @@ func NewClient(address, credential string, transport http.RoundTripper) (*Client
 		address:    strings.TrimRight(address, "/"),
 		credential: credential,
 		http:       &http.Client{Transport: transport, CheckRedirect: refuse},
+		bulk:       &http.Client{Transport: bulkTransport(transport), CheckRedirect: refuse},
 	}, nil
 }
 
@@ -144,7 +148,7 @@ func (client *Client) Testify(ctx context.Context, batch protocol.Batch) (protoc
 
 // Download opens the content with the given digest. The caller verifies and closes it.
 func (client *Client) Download(ctx context.Context, digest string) (io.ReadCloser, error) {
-	scope, cancel := context.WithTimeout(ctx, transfer)
+	scope, cancel := context.WithTimeout(ctx, retrieval)
 
 	//nolint:bodyclose // The caller closes it through download.
 	response, err := client.send(scope, http.MethodGet, protocol.PathBlobs+"/"+url.PathEscape(digest), nil)
@@ -231,11 +235,19 @@ func (client *Client) perform(ctx context.Context, request *http.Request) (*http
 		request.Header.Set("Authorization", "Bearer "+client.credential)
 	}
 
-	response, err := client.http.Do(request)
+	carrier := client.http
+	large := strings.HasPrefix(request.URL.Path, protocol.PathTransfers+"/") && request.Method != http.MethodPost
 
-	// A request this agent gave up on says nothing about the control plane.
-	if client.heard != nil && !errors.Is(ctx.Err(), context.Canceled) {
-		client.heard(err == nil && response.StatusCode < http.StatusInternalServerError)
+	if large {
+		carrier = client.bulk
+	}
+
+	response, err := carrier.Do(request)
+	reached := err == nil && response.StatusCode < http.StatusInternalServerError
+
+	// A request this agent gave up on says nothing about the control plane, and neither does a part that got stuck.
+	if client.heard != nil && !errors.Is(ctx.Err(), context.Canceled) && (reached || !large) {
+		client.heard(reached)
 	}
 
 	if err != nil {
@@ -259,6 +271,22 @@ func (client *Client) perform(ctx context.Context, request *http.Request) (*http
 	_ = json.NewDecoder(io.LimitReader(response.Body, 1<<16)).Decode(&envelope)
 
 	return nil, &Failure{Status: response.StatusCode, Code: envelope.Error.Code, Message: envelope.Error.Message}
+}
+
+// bulkTransport returns connections that each carry one part at a time. Parts that share a connection would share its
+// flow control as well, and lose the advantage of being sent side by side.
+func bulkTransport(custom http.RoundTripper) http.RoundTripper {
+	if custom != nil {
+		return custom
+	}
+
+	transport := http.DefaultTransport.(*http.Transport).Clone()
+	transport.Protocols = new(http.Protocols)
+	transport.MaxIdleConnsPerHost = 32
+
+	transport.Protocols.SetHTTP1(true)
+
+	return transport
 }
 
 func operationPath(id, action string) string {

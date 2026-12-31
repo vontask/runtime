@@ -24,6 +24,7 @@ import (
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
 	"github.com/vontask/runtime/internal/control/settings"
 	"github.com/vontask/runtime/internal/control/storage"
+	"github.com/vontask/runtime/internal/control/transfers"
 )
 
 const (
@@ -34,7 +35,7 @@ const (
 
 	limit = 64 << 20
 
-	partSize = 8 << 20
+	partSize = 16 << 20
 )
 
 type object = map[string]any
@@ -63,6 +64,7 @@ type fixture struct {
 	directory string
 	// handler shares the server's database and storage, so that a test decides when collection runs.
 	handler     *assets.Handler
+	core        *transfers.Handler
 	workspace   generated.Workspace
 	prefix      string
 	base        uuid.UUID
@@ -80,12 +82,21 @@ func newFixture(t *testing.T) *fixture {
 	store, err := asset.NewLocal(directory)
 	check(t, err)
 
-	f := &fixture{
-		control: control, root: control.Setup(t), directory: directory,
-		handler: assets.NewHandler(control.Pool, shelf{store}, limit, governance.Gate{}, slog.New(slog.DiscardHandler)),
-	}
+	f := &fixture{control: control, root: control.Setup(t), directory: directory}
+	f.handler, f.core = share(control, shelf{store}, limit)
 
 	return f.tenant(t, "main")
+}
+
+// share returns handlers that use the server's database and storage.
+func share(control *controltest.Control, shelf assets.Shelf, limit int64) (*assets.Handler, *transfers.Handler) {
+	logger := slog.New(slog.DiscardHandler)
+	core := transfers.NewHandler(control.Pool, transfers.Options{
+		Limits: transfers.Defaults(), Logger: logger,
+		Masters: func() ([][]byte, error) { return [][]byte{make([]byte, 32)}, nil },
+	})
+
+	return assets.NewHandler(control.Pool, shelf, limit, governance.Gate{}, core, logger), core
 }
 
 func (f *fixture) tenant(t *testing.T, slug string) *fixture {

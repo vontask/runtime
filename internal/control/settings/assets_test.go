@@ -5,8 +5,10 @@ import (
 	"maps"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/vontask/runtime/internal/control/settings"
+	"github.com/vontask/runtime/internal/control/transfers"
 )
 
 func loadWith(t *testing.T, change map[string]string) (settings.Settings, error) {
@@ -78,5 +80,37 @@ func TestAssetStorageMistakesAreReportedTogether(t *testing.T) {
 
 	if strings.Contains(err.Error(), "hunter2") {
 		t.Error("the error repeats a credential")
+	}
+}
+
+func TestTransferLimits(t *testing.T) {
+	loaded, err := loadWith(t, nil)
+
+	if err != nil || loaded.Transfers != transfers.Defaults() || loaded.Archives.Entries != 50_000 || loaded.Archives.Bytes != 16<<30 {
+		t.Fatalf("unexpected defaults: %+v, %+v, %v", loaded.Transfers, loaded.Archives, err)
+	}
+
+	loaded, err = loadWith(t, map[string]string{
+		"RUNTIME_TRANSFER_LIMIT_BYTES": "1099511627776", "RUNTIME_TRANSFER_RATE_BYTES": "1048576",
+		"RUNTIME_TRANSFER_PARTS": "8", "RUNTIME_TRANSFER_SLOTS": "64", "RUNTIME_TRANSFER_WORKSPACE": "5",
+		"RUNTIME_TRANSFER_EXPIRY": "48h", "RUNTIME_ARCHIVE_ENTRIES": "7", "RUNTIME_ARCHIVE_BYTES": "9",
+	})
+
+	want := transfers.Limits{Size: 1 << 40, Rate: 1 << 20, Parts: 8, Slots: 64, Workspace: 5, Expiry: 48 * time.Hour}
+
+	if err != nil || loaded.Transfers != want || loaded.Archives.Entries != 7 || loaded.Archives.Bytes != 9 {
+		t.Fatalf("loaded %+v, %+v, %v", loaded.Transfers, loaded.Archives, err)
+	}
+
+	mistakes := map[string]string{
+		"RUNTIME_TRANSFER_RATE_BYTES": "-1", "RUNTIME_TRANSFER_PARTS": "0", "RUNTIME_TRANSFER_SLOTS": "many",
+		"RUNTIME_TRANSFER_EXPIRY": "9m", "RUNTIME_ARCHIVE_ENTRIES": "0",
+	}
+	_, err = loadWith(t, mistakes)
+
+	for name := range mistakes {
+		if err == nil || !strings.Contains(err.Error(), name) {
+			t.Errorf("the error does not mention %s: %v", name, err)
+		}
 	}
 }

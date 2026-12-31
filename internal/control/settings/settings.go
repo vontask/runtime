@@ -11,6 +11,9 @@ import (
 	"net/url"
 	"os"
 	"strings"
+
+	"github.com/vontask/runtime/internal/control/sessions"
+	"github.com/vontask/runtime/internal/control/transfers"
 )
 
 const masterLength = 32
@@ -51,6 +54,11 @@ type Settings struct {
 	Assets Assets
 
 	Storage Storage
+	// Transfers bounds what passes through each server and what a workspace can have on its way.
+	Transfers transfers.Limits
+
+	// Archives limits what agents pack and unpack.
+	Archives sessions.Archives
 
 	// Replica is the address at which other servers of this installation reach this one, or empty when it is the only one.
 	Replica string
@@ -125,6 +133,10 @@ func Load(lookup func(string) string) (Settings, error) {
 	problems = append(problems, failures...)
 
 	storage, failures := loadStorage(lookup("RUNTIME_STORAGE_FILE"), assets)
+
+	problems = append(problems, failures...)
+
+	settings.Transfers, settings.Archives, failures = loadTransfers(lookup)
 
 	problems = append(problems, failures...)
 

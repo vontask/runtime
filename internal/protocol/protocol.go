@@ -150,6 +150,9 @@ type Report struct {
 
 	Providers []Provider `json:"providers"`
 
+	// Capabilities lists what the agent itself can do, whichever provider holds an instance.
+	Capabilities []Capability `json:"capabilities,omitempty"`
+
 	Instances []Instance `json:"instances"`
 
 	// Usage is empty while nothing has been measured. It never affects what else the report says.

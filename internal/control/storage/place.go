@@ -9,6 +9,7 @@ import (
 	"path"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/google/uuid"
 
@@ -279,4 +280,32 @@ func (fence fence) Discard(ctx context.Context, key string) error {
 	}
 
 	return fence.place.backend.Discard(ctx, key)
+}
+
+func (fence fence) Stream(
+	ctx context.Context,
+	part asset.Part,
+	size int64,
+	digest string,
+	source io.Reader,
+) (string, error) {
+	if err := fence.permit(part.Key, true); err != nil {
+		return "", err
+	}
+
+	return fence.place.backend.Stream(ctx, part, size, digest, source)
+}
+
+// Sweep stays below the purpose's own segment, because its credentials may not list anything else.
+func (fence fence) Sweep(
+	ctx context.Context,
+	prefix string,
+	before time.Time,
+	owned func(ctx context.Context, name string) (bool, error),
+) (int, error) {
+	if fence.place.purpose == asset.PurposeImports {
+		return 0, errReadonly
+	}
+
+	return fence.place.backend.Sweep(ctx, path.Join(fence.place.segment(), prefix), before, owned)
 }

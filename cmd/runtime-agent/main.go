@@ -176,6 +176,8 @@ func parse(arguments []string, lookup func(string) string) (agent.Settings, choi
 	var commands, destinations string
 	var chosen choice
 	var concurrency int64
+	var transfers int64
+	var entries int64
 
 	hostname, _ := os.Hostname()
 
@@ -207,6 +209,12 @@ func parse(arguments []string, lookup func(string) string) (agent.Settings, choi
 	number(&settings.Capacity.CPUMillis, "cpu", "RUNTIME_CAPACITY_CPU_MILLIS", 0, "CPU to offer, or 0 to detect")
 	number(&settings.Cache, "cache", "RUNTIME_CACHE_BYTES", 4<<30, "Space for downloaded objects")
 
+	number(&transfers, "transfer-active", "RUNTIME_TRANSFER_ACTIVE", 4, "Large files to move at once")
+	number(&settings.Pace, "transfer-rate", "RUNTIME_TRANSFER_RATE_BYTES", 0, "Bytes per second for them, or 0")
+
+	number(&entries, "archive-entries", "RUNTIME_ARCHIVE_ENTRIES", 50_000, "Files and folders in one archive")
+	number(&settings.Archive.Bytes, "archive-bytes", "RUNTIME_ARCHIVE_BYTES", 16<<30, "Unpacked size of one archive")
+
 	number(&settings.Evidence, "evidence", "RUNTIME_EVIDENCE_BYTES", 16<<20, "Space reserved for the audit journal")
 
 	if err := flags.Parse(arguments); err != nil {
@@ -222,11 +230,14 @@ func parse(arguments []string, lookup func(string) string) (agent.Settings, choi
 	}
 
 	if min(settings.Capacity.MemoryBytes, settings.Capacity.CPUMillis) < 0 ||
-		min(settings.Cache, settings.Evidence, concurrency) < 1 {
+		min(settings.Cache, settings.Evidence, concurrency) < 1 ||
+		min(transfers, entries, settings.Archive.Bytes, settings.Pace+1) < 1 {
 		failures = append(failures, errors.New("limits must be positive"))
 	}
 
 	settings.Concurrency = int(concurrency)
+	settings.Transfers = int(transfers)
+	settings.Archive.Entries = int(entries)
 
 	var err error
 

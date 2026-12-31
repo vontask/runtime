@@ -1261,6 +1261,111 @@ func (e TemplateVariableType) Valid() bool {
 	}
 }
 
+// Defines values for TransferRoute.
+const (
+	TransferRouteDirect  TransferRoute = "direct"
+	TransferRouteRelay   TransferRoute = "relay"
+	TransferRouteStorage TransferRoute = "storage"
+)
+
+// Valid indicates whether the value is a known member of the TransferRoute enum.
+func (e TransferRoute) Valid() bool {
+	switch e {
+	case TransferRouteDirect:
+		return true
+	case TransferRouteRelay:
+		return true
+	case TransferRouteStorage:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TransferEndKind.
+const (
+	TransferEndKindClient   TransferEndKind = "client"
+	TransferEndKindInstance TransferEndKind = "instance"
+	TransferEndKindStorage  TransferEndKind = "storage"
+)
+
+// Valid indicates whether the value is a known member of the TransferEndKind enum.
+func (e TransferEndKind) Valid() bool {
+	switch e {
+	case TransferEndKindClient:
+		return true
+	case TransferEndKindInstance:
+		return true
+	case TransferEndKindStorage:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TransferReason.
+const (
+	InsufficientSpace TransferReason = "insufficient_space"
+	NoSlot            TransferReason = "no_slot"
+	ParticipantAway   TransferReason = "participant_away"
+	Retrying          TransferReason = "retrying"
+)
+
+// Valid indicates whether the value is a known member of the TransferReason enum.
+func (e TransferReason) Valid() bool {
+	switch e {
+	case InsufficientSpace:
+		return true
+	case NoSlot:
+		return true
+	case ParticipantAway:
+		return true
+	case Retrying:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TransferState.
+const (
+	TransferStateCancelled TransferState = "cancelled"
+	TransferStateExpired   TransferState = "expired"
+	TransferStateFailed    TransferState = "failed"
+	TransferStatePaused    TransferState = "paused"
+	TransferStatePlacing   TransferState = "placing"
+	TransferStateRunning   TransferState = "running"
+	TransferStateSucceeded TransferState = "succeeded"
+	TransferStateVerifying TransferState = "verifying"
+	TransferStateWaiting   TransferState = "waiting"
+)
+
+// Valid indicates whether the value is a known member of the TransferState enum.
+func (e TransferState) Valid() bool {
+	switch e {
+	case TransferStateCancelled:
+		return true
+	case TransferStateExpired:
+		return true
+	case TransferStateFailed:
+		return true
+	case TransferStatePaused:
+		return true
+	case TransferStatePlacing:
+		return true
+	case TransferStateRunning:
+		return true
+	case TransferStateSucceeded:
+		return true
+	case TransferStateVerifying:
+		return true
+	case TransferStateWaiting:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for UsageMetric.
 const (
 	UsageCPU     UsageMetric = "cpu"
@@ -4240,6 +4345,94 @@ type TokenPage struct {
 	NextCursor *string `json:"nextCursor,omitempty"`
 }
 
+// Transfer defines model for Transfer.
+type Transfer struct {
+	// Author Who performed an action. The name is the one recorded at the time.
+	Author Actor `json:"author"`
+
+	// Code Why the transfer ended without success.
+	Code      *string   `json:"code,omitempty"`
+	CreatedAt time.Time `json:"createdAt"`
+
+	// Digest SHA-256 of the whole file.
+	Digest *string `json:"digest,omitempty"`
+
+	// ExpiresAt Progress extends this.
+	ExpiresAt  time.Time          `json:"expiresAt"`
+	FinishedAt *time.Time         `json:"finishedAt,omitempty"`
+	ID         openapi_types.UUID `json:"id"`
+	PartSize   *int64             `json:"partSize,omitempty"`
+
+	// Purpose What the transfer serves, such as `asset` or `copy`.
+	Purpose string `json:"purpose"`
+
+	// Rate Recent bytes for each second. Zero unless the transfer is running.
+	Rate int64 `json:"rate"`
+
+	// Reason Why nothing is moving.
+	Reason   *TransferReason `json:"reason,omitempty"`
+	Received int64           `json:"received"`
+	Route    TransferRoute   `json:"route"`
+
+	// Size Absent until the source has reported it.
+	Size      *int64        `json:"size,omitempty"`
+	Source    TransferEnd   `json:"source"`
+	StartedAt *time.Time    `json:"startedAt,omitempty"`
+	State     TransferState `json:"state"`
+	Target    TransferEnd   `json:"target"`
+}
+
+// TransferRoute defines model for Transfer.Route.
+type TransferRoute string
+
+// TransferComplete defines model for TransferComplete.
+type TransferComplete struct {
+	// Digest SHA-256 of the whole file.
+	Digest *string `json:"digest,omitempty"`
+}
+
+// TransferEnd defines model for TransferEnd.
+type TransferEnd struct {
+	EnvironmentID *openapi_types.UUID `json:"environmentId,omitempty"`
+	InstanceID    *openapi_types.UUID `json:"instanceId,omitempty"`
+	Kind          TransferEndKind     `json:"kind"`
+
+	// Path The path of a file, or the name of an asset.
+	Path    *string             `json:"path,omitempty"`
+	ScopeID *openapi_types.UUID `json:"scopeId,omitempty"`
+	Volume  *string             `json:"volume,omitempty"`
+}
+
+// TransferEndKind defines model for TransferEnd.Kind.
+type TransferEndKind string
+
+// TransferPage defines model for TransferPage.
+type TransferPage struct {
+	Items      []Transfer `json:"items"`
+	NextCursor *string    `json:"nextCursor,omitempty"`
+}
+
+// TransferParts defines model for TransferParts.
+type TransferParts struct {
+	PartSize *int64 `json:"partSize,omitempty"`
+
+	// Received Runs of received bytes in order.
+	Received []TransferSpan `json:"received"`
+	Size     *int64         `json:"size,omitempty"`
+}
+
+// TransferReason Why nothing is moving.
+type TransferReason string
+
+// TransferSpan defines model for TransferSpan.
+type TransferSpan struct {
+	Offset int64 `json:"offset"`
+	Size   int64 `json:"size"`
+}
+
+// TransferState defines model for TransferState.
+type TransferState string
+
 // Upload defines model for Upload.
 type Upload struct {
 	CreatedAt time.Time `json:"createdAt"`
@@ -4698,6 +4891,9 @@ type SecretID = openapi_types.UUID
 
 // TemplatePath defines model for TemplatePath.
 type TemplatePath = openapi_types.UUID
+
+// TransferPath defines model for TransferPath.
+type TransferPath = openapi_types.UUID
 
 // UploadPath defines model for UploadPath.
 type UploadPath = openapi_types.UUID
@@ -5378,6 +5574,24 @@ type ListTokensParams struct {
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
+// ListTransfersParams defines parameters for ListTransfers.
+type ListTransfersParams struct {
+	// Finished Include finished transfers.
+	Finished *bool  `form:"finished,omitempty" json:"finished,omitempty"`
+	Limit    *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// WriteTransferParams defines parameters for WriteTransfer.
+type WriteTransferParams struct {
+	Offset int64 `form:"offset" json:"offset"`
+
+	// ContentDigest SHA-256 of the part, as `sha-256=:<base64>:`.
+	ContentDigest string `json:"Content-Digest"`
+}
+
 // ListUploadsParams defines parameters for ListUploads.
 type ListUploadsParams struct {
 	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
@@ -5389,6 +5603,9 @@ type ListUploadsParams struct {
 // WriteUploadParams defines parameters for WriteUpload.
 type WriteUploadParams struct {
 	Offset int64 `form:"offset" json:"offset"`
+
+	// ContentDigest SHA-256 of the part, as `sha-256=:<base64>:`. The part is refused if it differs.
+	ContentDigest *string `json:"Content-Digest,omitempty"`
 }
 
 // ListWebhookDeliveriesParams defines parameters for ListWebhookDeliveries.
@@ -5612,6 +5829,9 @@ type CreateTemplateVersionJSONRequestBody = TemplateVersionCreate
 
 // CreateTokenJSONRequestBody defines body for CreateToken for application/json ContentType.
 type CreateTokenJSONRequestBody = TokenCreate
+
+// CompleteTransferJSONRequestBody defines body for CompleteTransfer for application/json ContentType.
+type CompleteTransferJSONRequestBody = TransferComplete
 
 // CreateUploadJSONRequestBody defines body for CreateUpload for application/json ContentType.
 type CreateUploadJSONRequestBody = UploadCreate
@@ -6236,6 +6456,30 @@ type ServerInterface interface {
 	// RevokeToken Revoke an API token.
 	// (DELETE /workspaces/{workspaceId}/tokens/{tokenId})
 	RevokeToken(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, tokenID openapi_types.UUID)
+	// ListTransfers List transfers of large files, newest first.
+	// (GET /workspaces/{workspaceId}/transfers)
+	ListTransfers(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, params ListTransfersParams)
+	// CancelTransfer Cancel a transfer and delete what it has received.
+	// (DELETE /workspaces/{workspaceId}/transfers/{transferId})
+	CancelTransfer(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, transferID TransferPath)
+	// GetTransfer Read a transfer's state and progress.
+	// (GET /workspaces/{workspaceId}/transfers/{transferId})
+	GetTransfer(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, transferID TransferPath)
+	// CompleteTransfer Verify the whole file, and publish or place it.
+	// (POST /workspaces/{workspaceId}/transfers/{transferId}/complete)
+	CompleteTransfer(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, transferID TransferPath)
+	// WriteTransfer Send one part.
+	// (PUT /workspaces/{workspaceId}/transfers/{transferId}/content)
+	WriteTransfer(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, transferID TransferPath, params WriteTransferParams)
+	// ListTransferParts Read which bytes have been received.
+	// (GET /workspaces/{workspaceId}/transfers/{transferId}/parts)
+	ListTransferParts(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, transferID TransferPath)
+	// PauseTransfer Pause a transfer and keep what it has received.
+	// (POST /workspaces/{workspaceId}/transfers/{transferId}/pause)
+	PauseTransfer(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, transferID TransferPath)
+	// ResumeTransfer Continue a paused transfer.
+	// (POST /workspaces/{workspaceId}/transfers/{transferId}/resume)
+	ResumeTransfer(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, transferID TransferPath)
 	// ListUploads List the caller's unfinished uploads.
 	// (GET /workspaces/{workspaceId}/uploads)
 	ListUploads(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, params ListUploadsParams)
@@ -15048,6 +15292,360 @@ func (siw *ServerInterfaceWrapper) RevokeToken(w http.ResponseWriter, r *http.Re
 	handler.ServeHTTP(w, r)
 }
 
+// ListTransfers operation middleware
+func (siw *ServerInterfaceWrapper) ListTransfers(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListTransfersParams
+
+	// ------------- Optional query parameter "finished" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "finished", r.URL.Query(), &params.Finished, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "finished"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "finished", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListTransfers(w, r, workspaceID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CancelTransfer operation middleware
+func (siw *ServerInterfaceWrapper) CancelTransfer(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "transferId" -------------
+	var transferID TransferPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "transferId", r.PathValue("transferId"), &transferID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "transferId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CancelTransfer(w, r, workspaceID, transferID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetTransfer operation middleware
+func (siw *ServerInterfaceWrapper) GetTransfer(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "transferId" -------------
+	var transferID TransferPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "transferId", r.PathValue("transferId"), &transferID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "transferId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetTransfer(w, r, workspaceID, transferID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CompleteTransfer operation middleware
+func (siw *ServerInterfaceWrapper) CompleteTransfer(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "transferId" -------------
+	var transferID TransferPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "transferId", r.PathValue("transferId"), &transferID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "transferId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CompleteTransfer(w, r, workspaceID, transferID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// WriteTransfer operation middleware
+func (siw *ServerInterfaceWrapper) WriteTransfer(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "transferId" -------------
+	var transferID TransferPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "transferId", r.PathValue("transferId"), &transferID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "transferId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params WriteTransferParams
+
+	// ------------- Required query parameter "offset" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "offset", r.URL.Query(), &params.Offset, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "offset"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "offset", Err: err})
+		}
+		return
+	}
+
+	headers := r.Header
+
+	// ------------- Required header parameter "Content-Digest" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Content-Digest")]; found {
+		var ContentDigest string
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Content-Digest", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Content-Digest", valueList[0], &ContentDigest, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: true, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Content-Digest", Err: err})
+			return
+		}
+
+		params.ContentDigest = ContentDigest
+
+	} else {
+		err := fmt.Errorf("Header parameter Content-Digest is required, but not found")
+		siw.ErrorHandlerFunc(w, r, &RequiredHeaderError{ParamName: "Content-Digest", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.WriteTransfer(w, r, workspaceID, transferID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListTransferParts operation middleware
+func (siw *ServerInterfaceWrapper) ListTransferParts(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "transferId" -------------
+	var transferID TransferPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "transferId", r.PathValue("transferId"), &transferID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "transferId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListTransferParts(w, r, workspaceID, transferID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PauseTransfer operation middleware
+func (siw *ServerInterfaceWrapper) PauseTransfer(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "transferId" -------------
+	var transferID TransferPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "transferId", r.PathValue("transferId"), &transferID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "transferId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PauseTransfer(w, r, workspaceID, transferID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ResumeTransfer operation middleware
+func (siw *ServerInterfaceWrapper) ResumeTransfer(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "transferId" -------------
+	var transferID TransferPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "transferId", r.PathValue("transferId"), &transferID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "transferId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ResumeTransfer(w, r, workspaceID, transferID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListUploads operation middleware
 func (siw *ServerInterfaceWrapper) ListUploads(w http.ResponseWriter, r *http.Request) {
 
@@ -15272,6 +15870,27 @@ func (siw *ServerInterfaceWrapper) WriteUpload(w http.ResponseWriter, r *http.Re
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "offset", Err: err})
 		}
 		return
+	}
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Content-Digest" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Content-Digest")]; found {
+		var ContentDigest string
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Content-Digest", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Content-Digest", valueList[0], &ContentDigest, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Content-Digest", Err: err})
+			return
+		}
+
+		params.ContentDigest = &ContentDigest
+
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -15813,6 +16432,14 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/uploads/{uploadId}", wrapper.GetUpload)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/workspaces/{workspaceId}/uploads/{uploadId}/content", wrapper.WriteUpload)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/uploads/{uploadId}/complete", wrapper.CompleteUpload)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/transfers", wrapper.ListTransfers)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/workspaces/{workspaceId}/transfers/{transferId}", wrapper.CancelTransfer)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/transfers/{transferId}", wrapper.GetTransfer)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/transfers/{transferId}/parts", wrapper.ListTransferParts)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/workspaces/{workspaceId}/transfers/{transferId}/content", wrapper.WriteTransfer)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/transfers/{transferId}/complete", wrapper.CompleteTransfer)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/transfers/{transferId}/pause", wrapper.PauseTransfer)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/transfers/{transferId}/resume", wrapper.ResumeTransfer)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/retention", wrapper.GetContentRetention)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/workspaces/{workspaceId}/retention", wrapper.SetContentRetention)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/retention/preview", wrapper.PreviewContentRetention)

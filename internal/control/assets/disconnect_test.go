@@ -2,7 +2,6 @@ package assets_test
 
 import (
 	"context"
-	"log/slog"
 	"net/http/httptest"
 	"testing"
 
@@ -10,8 +9,6 @@ import (
 
 	"github.com/vontask/runtime/internal/asset"
 	"github.com/vontask/runtime/internal/control/access"
-	"github.com/vontask/runtime/internal/control/assets"
-	"github.com/vontask/runtime/internal/control/governance"
 )
 
 // slowStore finishes an object only after its caller has gone.
@@ -39,7 +36,7 @@ func TestCompletionOutlivesItsCaller(t *testing.T) {
 
 	var author uuid.UUID
 
-	check(t, f.control.Pool.QueryRow(t.Context(), "SELECT author_id FROM asset_uploads WHERE id = $1", upload.ID).Scan(&author))
+	check(t, f.control.Pool.QueryRow(t.Context(), "SELECT author_id FROM transfers WHERE id = $1", upload.ID).Scan(&author))
 
 	local, err := asset.NewLocal(f.directory)
 	check(t, err)
@@ -49,7 +46,7 @@ func TestCompletionOutlivesItsCaller(t *testing.T) {
 	defer leave()
 
 	store := &slowStore{Store: local, leave: leave}
-	handler := assets.NewHandler(f.control.Pool, shelf{store}, limit, governance.Gate{}, slog.New(slog.DiscardHandler))
+	handler, _ := share(f.control, shelf{store}, limit)
 
 	handler.CompleteUpload(httptest.NewRecorder(), httptest.NewRequestWithContext(ctx, post, "/", nil), f.workspace.ID, upload.ID)
 

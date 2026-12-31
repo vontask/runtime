@@ -2,36 +2,21 @@ package sessions
 
 import (
 	"context"
-	"crypto/hmac"
-	"crypto/rand"
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"io"
 	"net/http"
-	"strconv"
-	"strings"
 	"sync"
-	"time"
 
 	"github.com/google/uuid"
 
-	"github.com/vontask/runtime/internal/control/fault"
 	"github.com/vontask/runtime/internal/control/httpapi"
+	"github.com/vontask/runtime/internal/control/replica"
 	"github.com/vontask/runtime/internal/protocol"
 	"github.com/vontask/runtime/internal/protocol/channel"
 )
 
-const (
-	// replicaHeader carries the time, a nonce, the agent, its connection, and one signature for each master key.
-	replicaHeader = "Runtime-Replica"
-
-	replicaPurpose = "vontask runtime replica sessions v1"
-
-	// replicaValidity allows for clocks that differ.
-	replicaValidity = 30 * time.Second
-)
+const replicaPurpose = "vontask runtime replica sessions v1"
 
 // forward opens the session through the server that holds the agent's channel. Each session has a connection of its
 // own, so a stalled one cannot hold up another.
@@ -42,7 +27,7 @@ func (exchange *Exchange) forward(
 	connection uuid.UUID,
 	session protocol.Session,
 ) (*channel.Stream, error) {
-	proof, err := exchange.sign(agent, connection)
+	proof, err := exchange.signer.Sign(agent, connection)
 
 	if err != nil {
 		return nil, err
@@ -52,7 +37,7 @@ func (exchange *Exchange) forward(
 
 	defer cancel()
 
-	socket, err := channel.Dial(limited, address+PathReplica, exchange.client, http.Header{replicaHeader: {proof}})
+	socket, err := channel.Dial(limited, address+PathReplica, exchange.client, http.Header{replica.Header: {proof}})
 
 	if err != nil {
 		return nil, unreachable(fmt.Errorf("reach the server that holds the agent's channel: %w", err))
@@ -87,7 +72,7 @@ func (exchange *Exchange) forward(
 
 // ServeReplica passes sessions from another server on to an agent. The other server has authorised and audited them.
 func (exchange *Exchange) ServeReplica(w http.ResponseWriter, r *http.Request) {
-	agent, connection, err := exchange.authenticate(r.Header.Get(replicaHeader))
+	agent, connection, err := exchange.signer.Verify(r.Header.Get(replica.Header))
 
 	if err != nil {
 		httpapi.Fail(w, r, err)
@@ -184,114 +169,4 @@ func endBoth(err error, streams ...*channel.Stream) {
 	for _, stream := range streams {
 		stream.End(reason.Code, reason.Message)
 	}
-}
-
-func (exchange *Exchange) sign(agent uuid.UUID, connection uuid.UUID) (string, error) {
-	keys, err := exchange.derive()
-
-	if err != nil {
-		return "", err
-	}
-
-	stamp := strconv.FormatInt(time.Now().Unix(), 10)
-	content := strings.Join([]string{stamp, rand.Text(), agent.String(), connection.String()}, " ")
-	proof := content
-
-	// While a key is being replaced, the servers may not hold the same ones yet.
-	for _, key := range keys {
-		proof += " " + hex.EncodeToString(seal(key, content))
-	}
-
-	return proof, nil
-}
-
-func (exchange *Exchange) authenticate(proof string) (uuid.UUID, uuid.UUID, error) {
-	const signed = 4
-
-	refused := fault.New(http.StatusUnauthorized, "unauthenticated", "The server's signature is not valid.")
-	parts := strings.Split(proof, " ")
-
-	if len(parts) <= signed || len(parts) > signed+16 {
-		return uuid.Nil, uuid.Nil, refused
-	}
-
-	seconds, err := strconv.ParseInt(parts[0], 10, 64)
-
-	if err != nil || time.Since(time.Unix(seconds, 0)).Abs() > replicaValidity {
-		return uuid.Nil, uuid.Nil, refused
-	}
-
-	keys, err := exchange.derive()
-
-	if err != nil {
-		return uuid.Nil, uuid.Nil, err
-	}
-
-	content := strings.Join(parts[:signed], " ")
-	valid := false
-
-	for _, key := range keys {
-		for _, signature := range parts[signed:] {
-			decoded, err := hex.DecodeString(signature)
-
-			valid = valid || (err == nil && hmac.Equal(decoded, seal(key, content)))
-		}
-	}
-
-	agent, first := uuid.Parse(parts[2])
-	connection, second := uuid.Parse(parts[3])
-
-	if !valid || first != nil || second != nil || !exchange.spend(content) {
-		return uuid.Nil, uuid.Nil, refused
-	}
-
-	return agent, connection, nil
-}
-
-// spend returns false for a signature that was used before. Only valid ones are remembered, and only while they last.
-func (exchange *Exchange) spend(content string) bool {
-	exchange.mutex.Lock()
-
-	defer exchange.mutex.Unlock()
-
-	now := time.Now()
-
-	for known, until := range exchange.spent {
-		if now.After(until) {
-			delete(exchange.spent, known)
-		}
-	}
-
-	if _, used := exchange.spent[content]; used {
-		return false
-	}
-
-	exchange.spent[content] = now.Add(2 * replicaValidity)
-
-	return true
-}
-
-// derive returns a key for this purpose from each master key.
-func (exchange *Exchange) derive() ([][]byte, error) {
-	masters, err := exchange.masters()
-
-	if err != nil {
-		return nil, fmt.Errorf("read master keys: %w", err)
-	}
-
-	keys := make([][]byte, len(masters))
-
-	for index, master := range masters {
-		keys[index] = seal(master, replicaPurpose)
-	}
-
-	return keys, nil
-}
-
-func seal(key []byte, content string) []byte {
-	hash := hmac.New(sha256.New, key)
-
-	hash.Write([]byte(content))
-
-	return hash.Sum(nil)
 }

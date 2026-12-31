@@ -22,9 +22,7 @@ import (
 	"github.com/vontask/runtime/internal/agent"
 	"github.com/vontask/runtime/internal/asset"
 	"github.com/vontask/runtime/internal/asset/assettest"
-	"github.com/vontask/runtime/internal/control/assets"
 	"github.com/vontask/runtime/internal/control/controltest"
-	"github.com/vontask/runtime/internal/control/governance"
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
 	"github.com/vontask/runtime/internal/control/settings"
 	"github.com/vontask/runtime/internal/protocol"
@@ -243,10 +241,9 @@ func deployDirectly(t *testing.T, size int64, patience time.Duration) {
 	control := controltest.Start(t, func(configured *settings.Settings) {
 		configured.Assets = settings.Assets{Remote: &access, Limit: 10 << 30}
 	})
-	f := (&fixture{
-		control: control, root: control.Setup(t),
-		handler: assets.NewHandler(control.Pool, shelf{asset.NewRemote(access)}, 10<<30, governance.Gate{}, slog.New(slog.DiscardHandler)),
-	}).tenant(t, "main")
+	f := &fixture{control: control, root: control.Setup(t)}
+	f.handler, f.core = share(control, shelf{asset.NewRemote(access)}, 10<<30)
+	f = f.tenant(t, "main")
 
 	started := time.Now()
 	version, sum := f.send(t, f.left, "template.zip", size)

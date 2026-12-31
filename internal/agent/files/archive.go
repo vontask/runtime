@@ -4,6 +4,7 @@ import (
 	"archive/tar"
 	"archive/zip"
 	"bufio"
+	"cmp"
 	"compress/gzip"
 	"context"
 	"errors"
@@ -17,12 +18,18 @@ import (
 )
 
 const (
-	// memberLimit bounds the files and folders of one archive.
+	// memberLimit bounds the files and folders of one archive unless the options say otherwise.
 	memberLimit = 50_000
 
-	// directoryLimit bounds what a ZIP file's own index may make this process read, which has to stay in memory.
-	directoryLimit = 32 << 20
+	// indexLimit bounds what the index of a ZIP file with that many entries may make this process read, which has to
+	// stay in memory. More entries raise it in proportion.
+	indexLimit = 32 << 20
 )
+
+// entries returns how many files and folders one archive may hold.
+func (tree *Tree) entries() int {
+	return cmp.Or(tree.options.Entries, memberLimit)
+}
 
 // packer writes one archive format.
 type packer interface {
@@ -213,8 +220,8 @@ func (collection *collection) include(parent *os.Root, name string, label string
 		return nil
 	}
 
-	if collection.members++; collection.members > memberLimit {
-		return refuse(CodeArchive, "An archive can hold at most %d files and folders.", memberLimit)
+	if collection.members++; collection.members > collection.tree.entries() {
+		return refuse(CodeArchive, "An archive can hold at most %d files and folders.", collection.tree.entries())
 	}
 
 	if info.IsDir() {
@@ -258,14 +265,15 @@ func (collection *collection) include(parent *os.Root, name string, label string
 }
 
 func (collection *collection) walk(directory *os.Root, label string, location string) error {
-	names, truncated, err := readNames(directory, memberLimit)
+	limit := collection.tree.entries()
+	names, truncated, err := readNames(directory, limit)
 
 	if err != nil {
 		return err
 	}
 
 	if truncated {
-		return refuse(CodeArchive, "An archive can hold at most %d files and folders.", memberLimit)
+		return refuse(CodeArchive, "An archive can hold at most %d files and folders.", limit)
 	}
 
 	slices.Sort(names)
@@ -433,7 +441,8 @@ func (reader *frugal) ReadAt(target []byte, offset int64) (int, error) {
 }
 
 func (extraction *Extraction) unpackZip(ctx context.Context, file *os.File, size int64, budget *budget) error {
-	bounded := &frugal{source: file, remaining: directoryLimit}
+	allowance := max(int64(extraction.staged.tree.entries())*indexLimit/memberLimit, indexLimit)
+	bounded := &frugal{source: file, remaining: allowance}
 	reader, err := zip.NewReader(bounded, size)
 
 	var refusal *Refusal
@@ -545,8 +554,8 @@ func (extraction *Extraction) store(
 		return refuse(CodeArchive, "The archive holds a link or a special file at %q.", name)
 	}
 
-	if len(extraction.members) == memberLimit {
-		return refuse(CodeArchive, "The archive holds more than %d files and folders.", memberLimit)
+	if limit := extraction.staged.tree.entries(); len(extraction.members) == limit {
+		return refuse(CodeArchive, "The archive holds more than %d files and folders.", limit)
 	}
 
 	extraction.members = append(extraction.members, member{name: name, folder: mode.IsDir(), mode: mode.Perm()})

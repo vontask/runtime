@@ -10,11 +10,7 @@ import (
 	"github.com/vontask/runtime/internal/asset"
 )
 
-const (
-	assetLimit = 20 << 30
-
-	assetCeiling = 500 << 30
-)
+const assetLimit = 20 << 30
 
 // Assets selects where asset content is stored. At most one of Directory and Remote is set.
 type Assets struct {
@@ -36,10 +32,8 @@ func loadAssets(lookup func(string) string) (Assets, []error) {
 	if value := lookup("RUNTIME_ASSET_LIMIT_BYTES"); value != "" {
 		limit, err := strconv.ParseInt(value, 10, 64)
 
-		if err != nil || limit < 1 || limit > assetCeiling {
-			problems = append(problems, fmt.Errorf(
-				"RUNTIME_ASSET_LIMIT_BYTES must be a number from 1 to %d", int64(assetCeiling),
-			))
+		if err != nil || limit < 1 {
+			problems = append(problems, errors.New("RUNTIME_ASSET_LIMIT_BYTES must be a positive number"))
 		}
 
 		assets.Limit = limit

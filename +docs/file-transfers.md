@@ -54,8 +54,9 @@ undone. Cancelling it at that moment fails with `transfer_placing`.
 
 **Claims.** Each agent that takes part claims its end and renews the claim, as it does with the lease of an operation. A
 claim has an attempt number, and requests from an earlier attempt are refused with `transfer_lost`. A server that
-handles a client's part or a completion holds a claim that lapses. No part of a transfer depends on the memory of one
-process.
+handles a client's part or a completion holds a claim that lapses. An agent that has just started says so with its first
+request for a claim, which ends the claims it held before, so it does not wait for them to lapse. No part of a transfer
+depends on the memory of one process.
 
 **Restarts.** The receiving end decides which parts exist. An agent keeps a journal of them beside its other records,
 and reports a summary with each renewal. For a destination in storage, the database holds the number, size, and digest
@@ -78,11 +79,15 @@ without storing it again.
 **Pipelining.** Four parts are in flight at once unless the operator chooses otherwise, so a new part starts without
 waiting for the answer to the previous one. Bulk data uses connections of its own. A single HTTP/2 connection shares one
 flow-control window among its requests, which would bring back the dependence on round-trip time that parts avoid.
+Between agents, parts travel independently of each other. On the way into storage a server reads them one after the
+other, because it calculates the digest of the whole file in order, so there pipelining saves the wait between parts but
+does not add up the throughput of several connections.
 
 **Backpressure.** A sender reads from its source only as fast as the receiver takes the data. Nobody holds a whole file
 in memory, and a server holds at most one buffer of 256 KiB for each part it passes on. When its slots are taken, a
-server answers `429` with `Retry-After`. A connection that carries nothing for a minute is closed. No limit applies to
-the duration of a part, because a slow line is not an error.
+server answers `429` with `Retry-After`. A part that has waited a minute for its turn without any progress before it
+gets the same answer. A connection that carries nothing for a minute is closed. No limit applies to the duration of a
+part, because a slow line is not an error.
 
 **Retries.** A failed part is sent again up to five times, with increasing random delays. After that the transfer waits
 and tries again until it expires. An error that repetition cannot solve, such as `forbidden` or `source_changed`, ends
@@ -98,8 +103,11 @@ whole file.
 **Resuming a calculation.** The receiver hashes the file in order, even when parts arrive out of order. Agents read what
 they wrote back from the disk. A server cannot read a part back from storage cheaply, so it leaves the body of a part
 unread until the parts before it have been hashed. After each part the receiver saves the state of the calculation with
-its offset, and only after the hashed bytes have been flushed. A restart continues from there. The saved state names its
-format. A receiver that does not recognise the format hashes the received parts again from the beginning.
+its offset, and only after the hashed bytes have been flushed. A restart continues from there.
+
+The saved state names its format. Without a state that it recognises, a receiver cannot continue. An agent requests the
+parts of the file again, and a server starts the upload to storage again from the first part. The digest is therefore
+never completed from anything but bytes that the receiver has read itself.
 
 **Trust.** A digest is as good as whoever calculated it:
 
@@ -522,7 +530,7 @@ archives with each request. An agent applies the lower one if it has its own.
 | `RUNTIME_TRANSFER_PARTS` | Server | 4 parts in flight for each transfer |
 | `RUNTIME_TRANSFER_SLOTS` | Server | 32 parts passing through each server |
 | `RUNTIME_TRANSFER_RATE_BYTES` | Server and agent | None. Bytes for each second, both directions together |
-| `RUNTIME_TRANSFER_EXPIRY` | Server | 24 hours without progress |
+| `RUNTIME_TRANSFER_EXPIRY` | Server | `24h` without progress, from `10m` to `720h` |
 | `RUNTIME_TRANSFER_WORKSPACE` | Server | 100 unfinished transfers in a workspace |
 | `RUNTIME_ARCHIVE_ENTRIES` | Server and agent | 50,000 |
 | `RUNTIME_ARCHIVE_BYTES` | Server and agent | 16 GiB unpacked |
@@ -551,6 +559,10 @@ object and multipart upload from before it is created until the store has confir
   no record of, which can remain after a database is restored from a backup.
 - Unknown finished objects are counted and reported by `runtime storage check`, and never deleted automatically. A
   restored database may simply have forgotten them.
+
+An agent that disappears while it puts a file in place leaves the outcome unknown. Such a transfer is not expired like
+others. It ends as `failed` with `outcome_unknown` 7 days after its expiry, unless the agent has reported the result
+before.
 
 Finished records are kept for 30 days. What they led to remains in the audit log.
 
@@ -582,10 +594,11 @@ already signed works until it expires. A transfer whose author has lost the perm
 The exception is a move that has stopped its instance, because abandoning it would prolong the interruption.
 
 The audit log records `transfer.started` before the first byte leaves its source, with both ends, the size, and the
-route, and `transfer.completed`, `transfer.failed`, or `transfer.cancelled` afterwards, with the digest. The action that
-the transfer serves has its own record, such as `file.uploaded` or `asset.published`. Parts, addresses, and renewals are
-not recorded, but refusals are. Agents journal their side, so that a direct transfer is evidenced by both even if
-contact is lost.
+route, and `transfer.completed`, `transfer.failed`, or `transfer.cancelled` afterwards, with the digest. An expired
+transfer is recorded as failed. `transfer.paused` and `transfer.resumed` name whoever did so. The action that the
+transfer serves has its own record, such as `file.uploaded` or `asset.published`. Parts, addresses, and renewals are not
+recorded, but refusals are. Agents journal their side, so that a direct transfer is evidenced by both even if contact is
+lost.
 
 SFTP is a separate interface for people and their tools. It signs in Runtime identities, follows the permissions and
 rules of `instance-sessions.md`, and records each file. Runtime itself never uses it to move anything.
@@ -648,16 +661,28 @@ Agents add these requests to those in `agent-protocol.md`:
 | `POST /agent/v1/transfers/{id}/addresses` | Receive addresses in storage |
 | `POST /agent/v1/transfers/{id}/results` | Report the result of this end |
 
+Every request about a claimed transfer names its attempt, in the body or, for a part, as `?attempt=N`. When the wait for
+a part ends without one, the answer is `204`, and for wanted offsets an empty list. The agent then asks again.
+
 The capabilities `transfers`, `transfers.trees`, and `transfers.direct` say what an agent can do. An agent without the
 first keeps using file sessions, with their limits.
+
+A code without a status appears only as the reason why a transfer failed.
 
 | Code | Status | Meaning |
 | --- | --- | --- |
 | `part_mismatch` | 422 | The part differs from its digest. Send it again |
+| `part_size` | 422 | Only the last part may be shorter than the transfer's part size, and none may be longer |
+| `part_unwanted` | 409 | No receiver waits for this part at present. Ask which parts are wanted |
 | `digest_mismatch` | 422 | The whole file differs from its digest. Nothing was placed |
 | `asset_unverified` | 409 | The server has not finished verifying an asset that the draft refers to |
 | `source_changed` | 409 | The file changed while it was read. `snapshot` avoids this |
 | `transfer_lost` | 409 | Another attempt holds this end |
+| `transfer_busy` | 409 | Another request is completing the transfer or writing the same part |
+| `transfer_incomplete` | 409 | Parts are missing. `details` names the offset to continue from |
+| `transfer_unsupported` | 409 | An agent cannot take part in this transfer, or its ends do not allow the request |
+| `instance_moved` | - | The instance was placed anew since the transfer began. Nothing was placed |
+| `outcome_unknown` | - | It cannot be established whether the result was put in place |
 | `transfer_paused`, `transfer_ended`, `transfer_placing` | 409 | The state does not allow the request |
 | `transfer_limit` | 429 | Too many transfers, or no free slot. `Retry-After` says when to try again |
 | `transfer_too_large` | 413 | A limit of the operator, which `details` names |

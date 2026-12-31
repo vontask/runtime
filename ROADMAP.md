@@ -404,14 +404,17 @@ and credentials. No feature that uses it may need object storage, which only tak
 - [x] Throughput that round-trip time does not limit, with memory bounds, measured at realistic latencies. **Measured:**
   130 MB/s up and 146 MB/s down for 2.5 GiB through two servers at a simulated 50 ms, with 55 MiB more memory. Not yet
   over a real long-distance network with packet loss
-- [ ] Transfers in verified parts that resume after a client, server, or agent restarts, with or without object storage
-- [ ] SHA-256 verification from end to end for every transfer, whatever its size and route
-- [ ] Bounded concurrency and backpressure, so that transfers do not delay deployments, consoles, or each other
-- [ ] A relay between agents through the control plane, for which no agent has to accept connections
+- [x] Transfers in verified parts that resume after a client, server, or agent restarts, with or without object storage
+- [ ] **Partial:** SHA-256 verification from end to end for every transfer, whatever its size and route. Works on the
+  relay and for uploads. The storage and direct routes do not exist yet
+- [ ] **Implemented:** Bounded concurrency and backpressure, so that transfers do not delay deployments, consoles, or
+  each other. Slots, turns, and memory are tested, deployments and consoles beside a saturated server are not
+- [x] A relay between agents through the control plane, for which no agent has to accept connections
 - [ ] Transfers of whole directory trees, and of only what changed since an earlier copy
-- [ ] One record for each transfer, with progress, cancellation, and recovery, the same in the API, CLI, and dashboard
-- [ ] Cleanup of abandoned transfers, unfinished multipart uploads, and temporary objects
-- [ ] Limits for transfers and archives set by the operator, instead of fixed ceilings
+- [ ] **Partial:** One record for each transfer, with progress, cancellation, and recovery, the same in the API, CLI,
+  and dashboard. The dashboard does not show transfers yet
+- [x] Cleanup of abandoned transfers, unfinished multipart uploads, and temporary objects
+- [x] Limits for transfers and archives set by the operator, instead of fixed ceilings
 
 **Faster routes.** Not needed before instances move:
 
@@ -431,7 +434,8 @@ and credentials. No feature that uses it may need object storage, which only tak
 
 **Users of the subsystem:**
 
-- [ ] Assets moved onto the shared core, with local storage and agent caches verified across several machines
+- [ ] **Partial:** Assets moved onto the shared core, with local storage and agent caches verified across several
+  machines. Uploads use the core. The caches have not been verified across machines
 - [ ] File manager uploads and downloads that resume, are always verified, and use object storage where it exists
 - [ ] Transfers of files between instances
 

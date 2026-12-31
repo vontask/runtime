@@ -82,6 +82,9 @@ type Options struct {
 	// Sessions keeps agents' session channels. Without it, agents have none.
 	Sessions Sessions
 
+	// Transfers moves large files. Without it, agents take part in none.
+	Transfers Transfers
+
 	// Refuse records an attempt that was denied, outside the transaction that failed.
 	Refuse func(ctx context.Context, record audit.Record)
 
@@ -109,6 +112,8 @@ type Handler struct {
 
 	sessions Sessions
 
+	transfers Transfers
+
 	refuse func(ctx context.Context, record audit.Record)
 
 	grace grace
@@ -135,6 +140,7 @@ func NewHandler(pool *pgxpool.Pool, options Options) *Handler {
 		clock:      clock,
 		gate:       options.Gate,
 		sessions:   options.Sessions,
+		transfers:  options.Transfers,
 		refuse:     options.Refuse,
 		closing:    options.Closing,
 		signals:    newSwitchboard(pool),

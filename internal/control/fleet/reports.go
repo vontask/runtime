@@ -76,7 +76,7 @@ func (handler *Handler) acceptReport(
 
 	const update = `
 		UPDATE agents SET report_sequence = $2, reported_at = $3, build = $4, platform = $5, labels = $6,
-			memory_bytes = $7, cpu_millis = $8, protocol = $9
+			memory_bytes = $7, cpu_millis = $8, protocol = $9, capabilities = $10
 		WHERE id = $1`
 
 	const forget = "DELETE FROM instance_observations WHERE agent_id = $1 AND instance_id = ANY ($2)"
@@ -116,10 +116,16 @@ func (handler *Handler) acceptReport(
 			report.Labels = map[string]string{}
 		}
 
+		abilities := make([]string, 0, len(report.Capabilities))
+
+		for _, capability := range report.Capabilities[:min(len(report.Capabilities), 64)] {
+			abilities = append(abilities, cleanText(string(capability), 100))
+		}
+
 		err = runStatement(
 			ctx, tx, "store report", update, caller.id, report.Sequence, now, cleanText(report.Build, 100),
 			cleanText(report.Platform, 100), report.Labels, report.Capacity.MemoryBytes, report.Capacity.CPUMillis,
-			caller.version,
+			caller.version, abilities,
 		)
 
 		if err != nil {

@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"os"
 	"strings"
+	"time"
 )
 
 // Purpose is one use of storage. Each has its own credentials and keys.
@@ -27,6 +28,9 @@ const (
 
 // ErrMissing reports an object that the store does not hold.
 var ErrMissing = errors.New("asset content is missing")
+
+// ErrSession reports that the store has forgotten an unfinished upload, with every part it received.
+var ErrSession = errors.New("asset upload is unknown to the store")
 
 // Part is one consecutive piece of an upload. Numbers start at one, and every part but the last has the same size.
 type Part struct {
@@ -59,6 +63,10 @@ type Store interface {
 	// Write makes one part durable. Writing the same part again replaces it.
 	Write(ctx context.Context, part Part, content []byte) (string, error)
 
+	// Stream makes one part of a known size durable while it reads it, and never reads it twice. The digest is that of
+	// the part, or empty. The source checks it, and a store that can does as well.
+	Stream(ctx context.Context, part Part, size int64, digest string, source io.Reader) (string, error)
+
 	// Finish makes the object visible in one step. Repeating it after a lost response succeeds.
 	Finish(ctx context.Context, whole Whole) error
 
@@ -74,6 +82,15 @@ type Store interface {
 
 	// Discard removes an object and every trace of an unfinished upload to its key. Removing nothing succeeds.
 	Discard(ctx context.Context, key string) error
+
+	// Sweep ends unfinished uploads that began before a time and that nobody owns. The callback receives the last
+	// element of a key. Only keys that Runtime created below the prefix are considered.
+	Sweep(
+		ctx context.Context,
+		prefix string,
+		before time.Time,
+		owned func(ctx context.Context, name string) (bool, error),
+	) (int, error)
 }
 
 // Backend is a store that can also be examined as a whole. Only the storage profiles use it.

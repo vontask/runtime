@@ -13,6 +13,19 @@ type Sessions interface {
 	Hold(w http.ResponseWriter, r *http.Request, agent uuid.UUID) error
 }
 
+// Transfers serves the ends of transfers that agents hold.
+type Transfers interface {
+	ServeAgent(w http.ResponseWriter, r *http.Request, agent uuid.UUID, workspace uuid.UUID) error
+}
+
+func (handler *Handler) serveTransfers(w http.ResponseWriter, r *http.Request, caller agentIdentity) error {
+	if handler.transfers == nil {
+		return fault.Missing("endpoint")
+	}
+
+	return handler.transfers.ServeAgent(w, r, caller.id, caller.workspace)
+}
+
 func (handler *Handler) serveSessions(w http.ResponseWriter, r *http.Request, caller agentIdentity) error {
 	if handler.sessions == nil {
 		return fault.Missing("endpoint")

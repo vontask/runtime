@@ -1413,7 +1413,7 @@ export interface paths {
         put?: never;
         /**
          * Start uploading an asset version, or resume an identical unfinished upload.
-         * @description Creates the asset when its scope has none with this name. The response says how many bytes were already received.
+         * @description Creates the asset when its scope has none with this name. The response says how many bytes were already received. The ID is also the ID of a transfer, whose endpoints accept several parts at once.
          */
         post: operations["createUpload"];
         delete?: never;
@@ -1483,6 +1483,164 @@ export interface paths {
          * @description Repeating it returns the same version. Content equal to the asset's newest version returns that version.
          */
         post: operations["completeUpload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/transfers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List transfers of large files, newest first.
+         * @description Contains the caller's own transfers and those for which they hold every permission that the transfer needs. Finished transfers are kept for 30 days.
+         */
+        get: operations["listTransfers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/transfers/{transferId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                transferId: components["parameters"]["TransferPath"];
+            };
+            cookie?: never;
+        };
+        /** Read a transfer's state and progress. */
+        get: operations["getTransfer"];
+        put?: never;
+        post?: never;
+        /**
+         * Cancel a transfer and delete what it has received.
+         * @description Fails with `transfer_placing` once the content is being put in place, and with `transfer_ended` afterwards.
+         */
+        delete: operations["cancelTransfer"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/transfers/{transferId}/parts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                transferId: components["parameters"]["TransferPath"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Read which bytes have been received.
+         * @description Whoever continues an interrupted transfer sends the parts outside these runs.
+         */
+        get: operations["listTransferParts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/transfers/{transferId}/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                transferId: components["parameters"]["TransferPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Send one part.
+         * @description Only the author can send content. Every part but the last must have exactly `partSize` bytes and start at a multiple of it. Several parts can be sent at once over separate connections. The server leaves a part unread until those before it have arrived. A part that differs from its digest fails with `part_mismatch`. Sending a received part again succeeds and changes nothing. Only refusals are audited.
+         */
+        put: operations["writeTransfer"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/transfers/{transferId}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                transferId: components["parameters"]["TransferPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Verify the whole file, and publish or place it.
+         * @description Only the author can complete a transfer. The digest is required unless it was declared at the beginning. An upload to storage has ended when this returns. An agent finishes a file for an instance afterwards, so read the transfer until it has ended. Repeating the request returns the first result.
+         */
+        post: operations["completeTransfer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/transfers/{transferId}/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                transferId: components["parameters"]["TransferPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pause a transfer and keep what it has received.
+         * @description A transfer expires 7 days after its last progress, even while it is paused.
+         */
+        post: operations["pauseTransfer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/transfers/{transferId}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                transferId: components["parameters"]["TransferPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Continue a paused transfer. */
+        post: operations["resumeTransfer"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4506,6 +4664,90 @@ export interface components {
             items: components["schemas"]["Upload"][];
             nextCursor?: string;
         };
+        /** @enum {string} */
+        TransferState: "waiting" | "running" | "paused" | "verifying" | "placing" | "succeeded" | "failed" | "cancelled" | "expired";
+        /**
+         * @description Why nothing is moving.
+         * @enum {string}
+         */
+        TransferReason: "participant_away" | "no_slot" | "insufficient_space" | "retrying";
+        TransferEnd: {
+            /** @enum {string} */
+            kind: "client" | "instance" | "storage";
+            /** Format: uuid */
+            scopeId?: string;
+            /** Format: uuid */
+            environmentId?: string;
+            /** Format: uuid */
+            instanceId?: string;
+            volume?: string;
+            /** @description The path of a file, or the name of an asset. */
+            path?: string;
+        };
+        Transfer: {
+            /** Format: uuid */
+            id: string;
+            /** @description What the transfer serves, such as `asset` or `copy`. */
+            purpose: string;
+            state: components["schemas"]["TransferState"];
+            reason?: components["schemas"]["TransferReason"];
+            /** @description Why the transfer ended without success. */
+            code?: string;
+            /** @enum {string} */
+            route: "relay" | "storage" | "direct";
+            source: components["schemas"]["TransferEnd"];
+            target: components["schemas"]["TransferEnd"];
+            /**
+             * Format: int64
+             * @description Absent until the source has reported it.
+             */
+            size?: number;
+            /** Format: int64 */
+            partSize?: number;
+            /** Format: int64 */
+            received: number;
+            /**
+             * Format: int64
+             * @description Recent bytes for each second. Zero unless the transfer is running.
+             */
+            rate: number;
+            /** @description SHA-256 of the whole file. */
+            digest?: string;
+            author: components["schemas"]["Actor"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            startedAt?: string;
+            /**
+             * Format: date-time
+             * @description Progress extends this.
+             */
+            expiresAt: string;
+            /** Format: date-time */
+            finishedAt?: string;
+        };
+        TransferPage: {
+            items: components["schemas"]["Transfer"][];
+            nextCursor?: string;
+        };
+        TransferSpan: {
+            /** Format: int64 */
+            offset: number;
+            /** Format: int64 */
+            size: number;
+        };
+        TransferParts: {
+            /** Format: int64 */
+            size?: number;
+            /** Format: int64 */
+            partSize?: number;
+            /** @description Runs of received bytes in order. */
+            received: components["schemas"]["TransferSpan"][];
+        };
+        TransferComplete: {
+            /** @description SHA-256 of the whole file. */
+            digest?: string;
+        };
         /** @description A release or revision is kept when either of its limits covers it. When both are absent, all are kept. Only releases that use assets expire. An expired release keeps its history but cannot be deployed. */
         ContentRetention: {
             /** @description The newest releases of each application and environment to keep. */
@@ -6589,6 +6831,7 @@ export interface components {
         RegistryHost: string;
         TemplatePath: string;
         AssetPath: string;
+        TransferPath: string;
         UploadPath: string;
         WebhookPath: string;
         WebhookDeliveryPath: string;
@@ -8999,7 +9242,10 @@ export interface operations {
             query: {
                 offset: number;
             };
-            header?: never;
+            header?: {
+                /** @description SHA-256 of the part, as `sha-256=:<base64>:`. The part is refused if it differs. */
+                "Content-Digest"?: string;
+            };
             path: {
                 workspaceId: components["parameters"]["WorkspaceId"];
                 uploadId: components["parameters"]["UploadPath"];
@@ -9043,6 +9289,214 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AssetVersion"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listTransfers: {
+        parameters: {
+            query?: {
+                /** @description Include finished transfers. */
+                finished?: boolean;
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Transfers */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransferPage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getTransfer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                transferId: components["parameters"]["TransferPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Transfer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Transfer"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    cancelTransfer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                transferId: components["parameters"]["TransferPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cancelled */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listTransferParts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                transferId: components["parameters"]["TransferPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Received parts */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransferParts"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    writeTransfer: {
+        parameters: {
+            query: {
+                offset: number;
+            };
+            header: {
+                /** @description SHA-256 of the part, as `sha-256=:<base64>:`. */
+                "Content-Digest": string;
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                transferId: components["parameters"]["TransferPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description Transfer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Transfer"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    completeTransfer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                transferId: components["parameters"]["TransferPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["TransferComplete"];
+            };
+        };
+        responses: {
+            /** @description Transfer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Transfer"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    pauseTransfer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                transferId: components["parameters"]["TransferPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Transfer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Transfer"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    resumeTransfer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                transferId: components["parameters"]["TransferPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Transfer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Transfer"];
                 };
             };
             default: components["responses"]["Error"];

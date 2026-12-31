@@ -84,6 +84,9 @@ type Options struct {
 
 	Managed bool
 
+	// Entries limits the files and folders of one archive. Zero means 50,000.
+	Entries int
+
 	// Mark records an unfinished file before it exists, so that a later start can delete it. It returns what forgets it.
 	Mark func(path string) (func(), error)
 }

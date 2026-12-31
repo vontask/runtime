@@ -1262,6 +1262,111 @@ func (e TemplateVariableType) Valid() bool {
 	}
 }
 
+// Defines values for TransferRoute.
+const (
+	TransferRouteDirect  TransferRoute = "direct"
+	TransferRouteRelay   TransferRoute = "relay"
+	TransferRouteStorage TransferRoute = "storage"
+)
+
+// Valid indicates whether the value is a known member of the TransferRoute enum.
+func (e TransferRoute) Valid() bool {
+	switch e {
+	case TransferRouteDirect:
+		return true
+	case TransferRouteRelay:
+		return true
+	case TransferRouteStorage:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TransferEndKind.
+const (
+	TransferEndKindClient   TransferEndKind = "client"
+	TransferEndKindInstance TransferEndKind = "instance"
+	TransferEndKindStorage  TransferEndKind = "storage"
+)
+
+// Valid indicates whether the value is a known member of the TransferEndKind enum.
+func (e TransferEndKind) Valid() bool {
+	switch e {
+	case TransferEndKindClient:
+		return true
+	case TransferEndKindInstance:
+		return true
+	case TransferEndKindStorage:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TransferReason.
+const (
+	InsufficientSpace TransferReason = "insufficient_space"
+	NoSlot            TransferReason = "no_slot"
+	ParticipantAway   TransferReason = "participant_away"
+	Retrying          TransferReason = "retrying"
+)
+
+// Valid indicates whether the value is a known member of the TransferReason enum.
+func (e TransferReason) Valid() bool {
+	switch e {
+	case InsufficientSpace:
+		return true
+	case NoSlot:
+		return true
+	case ParticipantAway:
+		return true
+	case Retrying:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TransferState.
+const (
+	TransferStateCancelled TransferState = "cancelled"
+	TransferStateExpired   TransferState = "expired"
+	TransferStateFailed    TransferState = "failed"
+	TransferStatePaused    TransferState = "paused"
+	TransferStatePlacing   TransferState = "placing"
+	TransferStateRunning   TransferState = "running"
+	TransferStateSucceeded TransferState = "succeeded"
+	TransferStateVerifying TransferState = "verifying"
+	TransferStateWaiting   TransferState = "waiting"
+)
+
+// Valid indicates whether the value is a known member of the TransferState enum.
+func (e TransferState) Valid() bool {
+	switch e {
+	case TransferStateCancelled:
+		return true
+	case TransferStateExpired:
+		return true
+	case TransferStateFailed:
+		return true
+	case TransferStatePaused:
+		return true
+	case TransferStatePlacing:
+		return true
+	case TransferStateRunning:
+		return true
+	case TransferStateSucceeded:
+		return true
+	case TransferStateVerifying:
+		return true
+	case TransferStateWaiting:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for UsageMetric.
 const (
 	UsageCPU     UsageMetric = "cpu"
@@ -4241,6 +4346,94 @@ type TokenPage struct {
 	NextCursor *string `json:"nextCursor,omitempty"`
 }
 
+// Transfer defines model for Transfer.
+type Transfer struct {
+	// Author Who performed an action. The name is the one recorded at the time.
+	Author Actor `json:"author"`
+
+	// Code Why the transfer ended without success.
+	Code      *string   `json:"code,omitempty"`
+	CreatedAt time.Time `json:"createdAt"`
+
+	// Digest SHA-256 of the whole file.
+	Digest *string `json:"digest,omitempty"`
+
+	// ExpiresAt Progress extends this.
+	ExpiresAt  time.Time          `json:"expiresAt"`
+	FinishedAt *time.Time         `json:"finishedAt,omitempty"`
+	ID         openapi_types.UUID `json:"id"`
+	PartSize   *int64             `json:"partSize,omitempty"`
+
+	// Purpose What the transfer serves, such as `asset` or `copy`.
+	Purpose string `json:"purpose"`
+
+	// Rate Recent bytes for each second. Zero unless the transfer is running.
+	Rate int64 `json:"rate"`
+
+	// Reason Why nothing is moving.
+	Reason   *TransferReason `json:"reason,omitempty"`
+	Received int64           `json:"received"`
+	Route    TransferRoute   `json:"route"`
+
+	// Size Absent until the source has reported it.
+	Size      *int64        `json:"size,omitempty"`
+	Source    TransferEnd   `json:"source"`
+	StartedAt *time.Time    `json:"startedAt,omitempty"`
+	State     TransferState `json:"state"`
+	Target    TransferEnd   `json:"target"`
+}
+
+// TransferRoute defines model for Transfer.Route.
+type TransferRoute string
+
+// TransferComplete defines model for TransferComplete.
+type TransferComplete struct {
+	// Digest SHA-256 of the whole file.
+	Digest *string `json:"digest,omitempty"`
+}
+
+// TransferEnd defines model for TransferEnd.
+type TransferEnd struct {
+	EnvironmentID *openapi_types.UUID `json:"environmentId,omitempty"`
+	InstanceID    *openapi_types.UUID `json:"instanceId,omitempty"`
+	Kind          TransferEndKind     `json:"kind"`
+
+	// Path The path of a file, or the name of an asset.
+	Path    *string             `json:"path,omitempty"`
+	ScopeID *openapi_types.UUID `json:"scopeId,omitempty"`
+	Volume  *string             `json:"volume,omitempty"`
+}
+
+// TransferEndKind defines model for TransferEnd.Kind.
+type TransferEndKind string
+
+// TransferPage defines model for TransferPage.
+type TransferPage struct {
+	Items      []Transfer `json:"items"`
+	NextCursor *string    `json:"nextCursor,omitempty"`
+}
+
+// TransferParts defines model for TransferParts.
+type TransferParts struct {
+	PartSize *int64 `json:"partSize,omitempty"`
+
+	// Received Runs of received bytes in order.
+	Received []TransferSpan `json:"received"`
+	Size     *int64         `json:"size,omitempty"`
+}
+
+// TransferReason Why nothing is moving.
+type TransferReason string
+
+// TransferSpan defines model for TransferSpan.
+type TransferSpan struct {
+	Offset int64 `json:"offset"`
+	Size   int64 `json:"size"`
+}
+
+// TransferState defines model for TransferState.
+type TransferState string
+
 // Upload defines model for Upload.
 type Upload struct {
 	CreatedAt time.Time `json:"createdAt"`
@@ -4699,6 +4892,9 @@ type SecretID = openapi_types.UUID
 
 // TemplatePath defines model for TemplatePath.
 type TemplatePath = openapi_types.UUID
+
+// TransferPath defines model for TransferPath.
+type TransferPath = openapi_types.UUID
 
 // UploadPath defines model for UploadPath.
 type UploadPath = openapi_types.UUID
@@ -5379,6 +5575,24 @@ type ListTokensParams struct {
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
+// ListTransfersParams defines parameters for ListTransfers.
+type ListTransfersParams struct {
+	// Finished Include finished transfers.
+	Finished *bool  `form:"finished,omitempty" json:"finished,omitempty"`
+	Limit    *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// WriteTransferParams defines parameters for WriteTransfer.
+type WriteTransferParams struct {
+	Offset int64 `form:"offset" json:"offset"`
+
+	// ContentDigest SHA-256 of the part, as `sha-256=:<base64>:`.
+	ContentDigest string `json:"Content-Digest"`
+}
+
 // ListUploadsParams defines parameters for ListUploads.
 type ListUploadsParams struct {
 	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
@@ -5390,6 +5604,9 @@ type ListUploadsParams struct {
 // WriteUploadParams defines parameters for WriteUpload.
 type WriteUploadParams struct {
 	Offset int64 `form:"offset" json:"offset"`
+
+	// ContentDigest SHA-256 of the part, as `sha-256=:<base64>:`. The part is refused if it differs.
+	ContentDigest *string `json:"Content-Digest,omitempty"`
 }
 
 // ListWebhookDeliveriesParams defines parameters for ListWebhookDeliveries.
@@ -5613,6 +5830,9 @@ type CreateTemplateVersionJSONRequestBody = TemplateVersionCreate
 
 // CreateTokenJSONRequestBody defines body for CreateToken for application/json ContentType.
 type CreateTokenJSONRequestBody = TokenCreate
+
+// CompleteTransferJSONRequestBody defines body for CompleteTransfer for application/json ContentType.
+type CompleteTransferJSONRequestBody = TransferComplete
 
 // CreateUploadJSONRequestBody defines body for CreateUpload for application/json ContentType.
 type CreateUploadJSONRequestBody = UploadCreate
@@ -7688,6 +7908,71 @@ type ClientInterface interface {
 	// Corresponds with DELETE /workspaces/{workspaceId}/tokens/{tokenId} (the `RevokeToken` operationId).
 	RevokeToken(ctx context.Context, workspaceID WorkspaceID, tokenID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListTransfers List transfers of large files, newest first.
+	//
+	// Contains the caller's own transfers and those for which they hold every permission that the transfer needs. Finished transfers are kept for 30 days.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/transfers (the `ListTransfers` operationId).
+	ListTransfers(ctx context.Context, workspaceID WorkspaceID, params *ListTransfersParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CancelTransfer Cancel a transfer and delete what it has received.
+	//
+	// Fails with `transfer_placing` once the content is being put in place, and with `transfer_ended` afterwards.
+	//
+	// Corresponds with DELETE /workspaces/{workspaceId}/transfers/{transferId} (the `CancelTransfer` operationId).
+	CancelTransfer(ctx context.Context, workspaceID WorkspaceID, transferID TransferPath, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetTransfer Read a transfer's state and progress.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/transfers/{transferId} (the `GetTransfer` operationId).
+	GetTransfer(ctx context.Context, workspaceID WorkspaceID, transferID TransferPath, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CompleteTransferWithBody Verify the whole file, and publish or place it.
+	//
+	// Only the author can complete a transfer. The digest is required unless it was declared at the beginning. An upload to storage has ended when this returns. An agent finishes a file for an instance afterwards, so read the transfer until it has ended. Repeating the request returns the first result.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/transfers/{transferId}/complete (the `CompleteTransfer` operationId).
+	CompleteTransferWithBody(ctx context.Context, workspaceID WorkspaceID, transferID TransferPath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CompleteTransfer Verify the whole file, and publish or place it.
+	//
+	// Only the author can complete a transfer. The digest is required unless it was declared at the beginning. An upload to storage has ended when this returns. An agent finishes a file for an instance afterwards, so read the transfer until it has ended. Repeating the request returns the first result.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/transfers/{transferId}/complete (the `CompleteTransfer` operationId).
+	CompleteTransfer(ctx context.Context, workspaceID WorkspaceID, transferID TransferPath, body CompleteTransferJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// WriteTransferWithBody Send one part.
+	//
+	// Only the author can send content. Every part but the last must have exactly `partSize` bytes and start at a multiple of it. Several parts can be sent at once over separate connections. The server leaves a part unread until those before it have arrived. A part that differs from its digest fails with `part_mismatch`. Sending a received part again succeeds and changes nothing. Only refusals are audited.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /workspaces/{workspaceId}/transfers/{transferId}/content (the `WriteTransfer` operationId).
+	WriteTransferWithBody(ctx context.Context, workspaceID WorkspaceID, transferID TransferPath, params *WriteTransferParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListTransferParts Read which bytes have been received.
+	//
+	// Whoever continues an interrupted transfer sends the parts outside these runs.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/transfers/{transferId}/parts (the `ListTransferParts` operationId).
+	ListTransferParts(ctx context.Context, workspaceID WorkspaceID, transferID TransferPath, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PauseTransfer Pause a transfer and keep what it has received.
+	//
+	// A transfer expires 7 days after its last progress, even while it is paused.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/transfers/{transferId}/pause (the `PauseTransfer` operationId).
+	PauseTransfer(ctx context.Context, workspaceID WorkspaceID, transferID TransferPath, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ResumeTransfer Continue a paused transfer.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/transfers/{transferId}/resume (the `ResumeTransfer` operationId).
+	ResumeTransfer(ctx context.Context, workspaceID WorkspaceID, transferID TransferPath, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListUploads List the caller's unfinished uploads.
 	//
 	// Corresponds with GET /workspaces/{workspaceId}/uploads (the `ListUploads` operationId).
@@ -7695,7 +7980,7 @@ type ClientInterface interface {
 
 	// CreateUploadWithBody Start uploading an asset version, or resume an identical unfinished upload.
 	//
-	// Creates the asset when its scope has none with this name. The response says how many bytes were already received.
+	// Creates the asset when its scope has none with this name. The response says how many bytes were already received. The ID is also the ID of a transfer, whose endpoints accept several parts at once.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -7704,7 +7989,7 @@ type ClientInterface interface {
 
 	// CreateUpload Start uploading an asset version, or resume an identical unfinished upload.
 	//
-	// Creates the asset when its scope has none with this name. The response says how many bytes were already received.
+	// Creates the asset when its scope has none with this name. The response says how many bytes were already received. The ID is also the ID of a transfer, whose endpoints accept several parts at once.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -12555,6 +12840,161 @@ func (c *Client) RevokeToken(ctx context.Context, workspaceID WorkspaceID, token
 	return c.Client.Do(req)
 }
 
+// ListTransfers List transfers of large files, newest first.
+//
+// Contains the caller's own transfers and those for which they hold every permission that the transfer needs. Finished transfers are kept for 30 days.
+//
+// Corresponds with GET /workspaces/{workspaceId}/transfers (the `ListTransfers` operationId).
+func (c *Client) ListTransfers(ctx context.Context, workspaceID WorkspaceID, params *ListTransfersParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListTransfersRequest(c.Server, workspaceID, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CancelTransfer Cancel a transfer and delete what it has received.
+//
+// Fails with `transfer_placing` once the content is being put in place, and with `transfer_ended` afterwards.
+//
+// Corresponds with DELETE /workspaces/{workspaceId}/transfers/{transferId} (the `CancelTransfer` operationId).
+func (c *Client) CancelTransfer(ctx context.Context, workspaceID WorkspaceID, transferID TransferPath, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCancelTransferRequest(c.Server, workspaceID, transferID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetTransfer Read a transfer's state and progress.
+//
+// Corresponds with GET /workspaces/{workspaceId}/transfers/{transferId} (the `GetTransfer` operationId).
+func (c *Client) GetTransfer(ctx context.Context, workspaceID WorkspaceID, transferID TransferPath, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetTransferRequest(c.Server, workspaceID, transferID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CompleteTransferWithBody Verify the whole file, and publish or place it.
+//
+// Only the author can complete a transfer. The digest is required unless it was declared at the beginning. An upload to storage has ended when this returns. An agent finishes a file for an instance afterwards, so read the transfer until it has ended. Repeating the request returns the first result.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/transfers/{transferId}/complete (the `CompleteTransfer` operationId).
+func (c *Client) CompleteTransferWithBody(ctx context.Context, workspaceID WorkspaceID, transferID TransferPath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCompleteTransferRequestWithBody(c.Server, workspaceID, transferID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CompleteTransfer Verify the whole file, and publish or place it.
+//
+// Only the author can complete a transfer. The digest is required unless it was declared at the beginning. An upload to storage has ended when this returns. An agent finishes a file for an instance afterwards, so read the transfer until it has ended. Repeating the request returns the first result.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/transfers/{transferId}/complete (the `CompleteTransfer` operationId).
+func (c *Client) CompleteTransfer(ctx context.Context, workspaceID WorkspaceID, transferID TransferPath, body CompleteTransferJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCompleteTransferRequest(c.Server, workspaceID, transferID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// WriteTransferWithBody Send one part.
+//
+// Only the author can send content. Every part but the last must have exactly `partSize` bytes and start at a multiple of it. Several parts can be sent at once over separate connections. The server leaves a part unread until those before it have arrived. A part that differs from its digest fails with `part_mismatch`. Sending a received part again succeeds and changes nothing. Only refusals are audited.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /workspaces/{workspaceId}/transfers/{transferId}/content (the `WriteTransfer` operationId).
+func (c *Client) WriteTransferWithBody(ctx context.Context, workspaceID WorkspaceID, transferID TransferPath, params *WriteTransferParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewWriteTransferRequestWithBody(c.Server, workspaceID, transferID, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListTransferParts Read which bytes have been received.
+//
+// Whoever continues an interrupted transfer sends the parts outside these runs.
+//
+// Corresponds with GET /workspaces/{workspaceId}/transfers/{transferId}/parts (the `ListTransferParts` operationId).
+func (c *Client) ListTransferParts(ctx context.Context, workspaceID WorkspaceID, transferID TransferPath, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListTransferPartsRequest(c.Server, workspaceID, transferID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PauseTransfer Pause a transfer and keep what it has received.
+//
+// A transfer expires 7 days after its last progress, even while it is paused.
+//
+// Corresponds with POST /workspaces/{workspaceId}/transfers/{transferId}/pause (the `PauseTransfer` operationId).
+func (c *Client) PauseTransfer(ctx context.Context, workspaceID WorkspaceID, transferID TransferPath, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPauseTransferRequest(c.Server, workspaceID, transferID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ResumeTransfer Continue a paused transfer.
+//
+// Corresponds with POST /workspaces/{workspaceId}/transfers/{transferId}/resume (the `ResumeTransfer` operationId).
+func (c *Client) ResumeTransfer(ctx context.Context, workspaceID WorkspaceID, transferID TransferPath, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewResumeTransferRequest(c.Server, workspaceID, transferID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ListUploads List the caller's unfinished uploads.
 //
 // Corresponds with GET /workspaces/{workspaceId}/uploads (the `ListUploads` operationId).
@@ -12572,7 +13012,7 @@ func (c *Client) ListUploads(ctx context.Context, workspaceID WorkspaceID, param
 
 // CreateUploadWithBody Start uploading an asset version, or resume an identical unfinished upload.
 //
-// Creates the asset when its scope has none with this name. The response says how many bytes were already received.
+// Creates the asset when its scope has none with this name. The response says how many bytes were already received. The ID is also the ID of a transfer, whose endpoints accept several parts at once.
 //
 // Takes any type of body and a specified content type.
 //
@@ -12591,7 +13031,7 @@ func (c *Client) CreateUploadWithBody(ctx context.Context, workspaceID Workspace
 
 // CreateUpload Start uploading an asset version, or resume an identical unfinished upload.
 //
-// Creates the asset when its scope has none with this name. The response says how many bytes were already received.
+// Creates the asset when its scope has none with this name. The response says how many bytes were already received. The ID is also the ID of a transfer, whose endpoints accept several parts at once.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -24558,6 +24998,429 @@ func NewRevokeTokenRequest(server string, workspaceID WorkspaceID, tokenID opena
 	return req, nil
 }
 
+// NewListTransfersRequest constructs an http.Request for the ListTransfers method
+func NewListTransfersRequest(server string, workspaceID WorkspaceID, params *ListTransfersParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/transfers"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Finished != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "finished", *params.Finished, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCancelTransferRequest constructs an http.Request for the CancelTransfer method
+func NewCancelTransferRequest(server string, workspaceID WorkspaceID, transferID TransferPath) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "transferId", transferID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/transfers/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetTransferRequest constructs an http.Request for the GetTransfer method
+func NewGetTransferRequest(server string, workspaceID WorkspaceID, transferID TransferPath) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "transferId", transferID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/transfers/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCompleteTransferRequest calls the generic CompleteTransfer builder with application/json body
+func NewCompleteTransferRequest(server string, workspaceID WorkspaceID, transferID TransferPath, body CompleteTransferJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCompleteTransferRequestWithBody(server, workspaceID, transferID, "application/json", bodyReader)
+}
+
+// NewCompleteTransferRequestWithBody constructs an http.Request for the CompleteTransfer method, with any body, and a specified content type
+func NewCompleteTransferRequestWithBody(server string, workspaceID WorkspaceID, transferID TransferPath, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "transferId", transferID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/transfers/" + pathParam1 + "/complete"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewWriteTransferRequestWithBody constructs an http.Request for the WriteTransfer method, with any body, and a specified content type
+func NewWriteTransferRequestWithBody(server string, workspaceID WorkspaceID, transferID TransferPath, params *WriteTransferParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "transferId", transferID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/transfers/" + pathParam1 + "/content"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "offset", params.Offset, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int64"}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	if params != nil {
+
+		var headerParam0 string
+
+		headerParam0, err = runtime.StyleParamWithOptions("simple", false, "Content-Digest", params.ContentDigest, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+		if err != nil {
+			return nil, err
+		}
+
+		req.Header.Set("Content-Digest", headerParam0)
+
+	}
+
+	return req, nil
+}
+
+// NewListTransferPartsRequest constructs an http.Request for the ListTransferParts method
+func NewListTransferPartsRequest(server string, workspaceID WorkspaceID, transferID TransferPath) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "transferId", transferID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/transfers/" + pathParam1 + "/parts"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewPauseTransferRequest constructs an http.Request for the PauseTransfer method
+func NewPauseTransferRequest(server string, workspaceID WorkspaceID, transferID TransferPath) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "transferId", transferID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/transfers/" + pathParam1 + "/pause"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewResumeTransferRequest constructs an http.Request for the ResumeTransfer method
+func NewResumeTransferRequest(server string, workspaceID WorkspaceID, transferID TransferPath) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "transferId", transferID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/transfers/" + pathParam1 + "/resume"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewListUploadsRequest constructs an http.Request for the ListUploads method
 func NewListUploadsRequest(server string, workspaceID WorkspaceID, params *ListUploadsParams) (*http.Request, error) {
 	var err error
@@ -24863,6 +25726,21 @@ func NewWriteUploadRequestWithBody(server string, workspaceID WorkspaceID, uploa
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	if params != nil {
+
+		if params.ContentDigest != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "Content-Digest", *params.ContentDigest, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("Content-Digest", headerParam0)
+		}
+
+	}
 
 	return req, nil
 }
@@ -27572,6 +28450,83 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with DELETE /workspaces/{workspaceId}/tokens/{tokenId} (the `RevokeToken` operationId).
 	RevokeTokenWithResponse(ctx context.Context, workspaceID WorkspaceID, tokenID openapi_types.UUID, reqEditors ...RequestEditorFn) (*RevokeTokenResponse, error)
 
+	// ListTransfersWithResponse List transfers of large files, newest first.
+	//
+	// Contains the caller's own transfers and those for which they hold every permission that the transfer needs. Finished transfers are kept for 30 days.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/transfers (the `ListTransfers` operationId).
+	ListTransfersWithResponse(ctx context.Context, workspaceID WorkspaceID, params *ListTransfersParams, reqEditors ...RequestEditorFn) (*ListTransfersResponse, error)
+
+	// CancelTransferWithResponse Cancel a transfer and delete what it has received.
+	//
+	// Fails with `transfer_placing` once the content is being put in place, and with `transfer_ended` afterwards.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /workspaces/{workspaceId}/transfers/{transferId} (the `CancelTransfer` operationId).
+	CancelTransferWithResponse(ctx context.Context, workspaceID WorkspaceID, transferID TransferPath, reqEditors ...RequestEditorFn) (*CancelTransferResponse, error)
+
+	// GetTransferWithResponse Read a transfer's state and progress.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/transfers/{transferId} (the `GetTransfer` operationId).
+	GetTransferWithResponse(ctx context.Context, workspaceID WorkspaceID, transferID TransferPath, reqEditors ...RequestEditorFn) (*GetTransferResponse, error)
+
+	// CompleteTransferWithBodyWithResponse Verify the whole file, and publish or place it.
+	//
+	// Only the author can complete a transfer. The digest is required unless it was declared at the beginning. An upload to storage has ended when this returns. An agent finishes a file for an instance afterwards, so read the transfer until it has ended. Repeating the request returns the first result.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/transfers/{transferId}/complete (the `CompleteTransfer` operationId).
+	CompleteTransferWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, transferID TransferPath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CompleteTransferResponse, error)
+
+	// CompleteTransferWithResponse Verify the whole file, and publish or place it.
+	//
+	// Only the author can complete a transfer. The digest is required unless it was declared at the beginning. An upload to storage has ended when this returns. An agent finishes a file for an instance afterwards, so read the transfer until it has ended. Repeating the request returns the first result.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/transfers/{transferId}/complete (the `CompleteTransfer` operationId).
+	CompleteTransferWithResponse(ctx context.Context, workspaceID WorkspaceID, transferID TransferPath, body CompleteTransferJSONRequestBody, reqEditors ...RequestEditorFn) (*CompleteTransferResponse, error)
+
+	// WriteTransferWithBodyWithResponse Send one part.
+	//
+	// Only the author can send content. Every part but the last must have exactly `partSize` bytes and start at a multiple of it. Several parts can be sent at once over separate connections. The server leaves a part unread until those before it have arrived. A part that differs from its digest fails with `part_mismatch`. Sending a received part again succeeds and changes nothing. Only refusals are audited.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /workspaces/{workspaceId}/transfers/{transferId}/content (the `WriteTransfer` operationId).
+	WriteTransferWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, transferID TransferPath, params *WriteTransferParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*WriteTransferResponse, error)
+
+	// ListTransferPartsWithResponse Read which bytes have been received.
+	//
+	// Whoever continues an interrupted transfer sends the parts outside these runs.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/transfers/{transferId}/parts (the `ListTransferParts` operationId).
+	ListTransferPartsWithResponse(ctx context.Context, workspaceID WorkspaceID, transferID TransferPath, reqEditors ...RequestEditorFn) (*ListTransferPartsResponse, error)
+
+	// PauseTransferWithResponse Pause a transfer and keep what it has received.
+	//
+	// A transfer expires 7 days after its last progress, even while it is paused.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/transfers/{transferId}/pause (the `PauseTransfer` operationId).
+	PauseTransferWithResponse(ctx context.Context, workspaceID WorkspaceID, transferID TransferPath, reqEditors ...RequestEditorFn) (*PauseTransferResponse, error)
+
+	// ResumeTransferWithResponse Continue a paused transfer.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/transfers/{transferId}/resume (the `ResumeTransfer` operationId).
+	ResumeTransferWithResponse(ctx context.Context, workspaceID WorkspaceID, transferID TransferPath, reqEditors ...RequestEditorFn) (*ResumeTransferResponse, error)
+
 	// ListUploadsWithResponse List the caller's unfinished uploads.
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -27581,7 +28536,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateUploadWithBodyWithResponse Start uploading an asset version, or resume an identical unfinished upload.
 	//
-	// Creates the asset when its scope has none with this name. The response says how many bytes were already received.
+	// Creates the asset when its scope has none with this name. The response says how many bytes were already received. The ID is also the ID of a transfer, whose endpoints accept several parts at once.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -27590,7 +28545,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateUploadWithResponse Start uploading an asset version, or resume an identical unfinished upload.
 	//
-	// Creates the asset when its scope has none with this name. The response says how many bytes were already received.
+	// Creates the asset when its scope has none with this name. The response says how many bytes were already received. The ID is also the ID of a transfer, whose endpoints accept several parts at once.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -37312,6 +38267,383 @@ func (r RevokeTokenResponse) ContentType() string {
 	return ""
 }
 
+type ListTransfersResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *TransferPage
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListTransfersResponse) GetJSON200() *TransferPage {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListTransfersResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListTransfersResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListTransfersResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListTransfersResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListTransfersResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CancelTransferResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r CancelTransferResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r CancelTransferResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CancelTransferResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CancelTransferResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CancelTransferResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetTransferResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Transfer
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetTransferResponse) GetJSON200() *Transfer {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetTransferResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetTransferResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetTransferResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetTransferResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetTransferResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CompleteTransferResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Transfer
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r CompleteTransferResponse) GetJSON200() *Transfer {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r CompleteTransferResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r CompleteTransferResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CompleteTransferResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CompleteTransferResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CompleteTransferResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type WriteTransferResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Transfer
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r WriteTransferResponse) GetJSON200() *Transfer {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r WriteTransferResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r WriteTransferResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r WriteTransferResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r WriteTransferResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r WriteTransferResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListTransferPartsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *TransferParts
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListTransferPartsResponse) GetJSON200() *TransferParts {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListTransferPartsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListTransferPartsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListTransferPartsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListTransferPartsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListTransferPartsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PauseTransferResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Transfer
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PauseTransferResponse) GetJSON200() *Transfer {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r PauseTransferResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r PauseTransferResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PauseTransferResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PauseTransferResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PauseTransferResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ResumeTransferResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Transfer
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ResumeTransferResponse) GetJSON200() *Transfer {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ResumeTransferResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ResumeTransferResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ResumeTransferResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ResumeTransferResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ResumeTransferResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListUploadsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -41857,6 +43189,137 @@ func (c *ClientWithResponses) RevokeTokenWithResponse(ctx context.Context, works
 	return ParseRevokeTokenResponse(rsp)
 }
 
+// ListTransfersWithResponse List transfers of large files, newest first.
+//
+// Contains the caller's own transfers and those for which they hold every permission that the transfer needs. Finished transfers are kept for 30 days.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/transfers (the `ListTransfers` operationId).
+func (c *ClientWithResponses) ListTransfersWithResponse(ctx context.Context, workspaceID WorkspaceID, params *ListTransfersParams, reqEditors ...RequestEditorFn) (*ListTransfersResponse, error) {
+	rsp, err := c.ListTransfers(ctx, workspaceID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListTransfersResponse(rsp)
+}
+
+// CancelTransferWithResponse Cancel a transfer and delete what it has received.
+//
+// Fails with `transfer_placing` once the content is being put in place, and with `transfer_ended` afterwards.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /workspaces/{workspaceId}/transfers/{transferId} (the `CancelTransfer` operationId).
+func (c *ClientWithResponses) CancelTransferWithResponse(ctx context.Context, workspaceID WorkspaceID, transferID TransferPath, reqEditors ...RequestEditorFn) (*CancelTransferResponse, error) {
+	rsp, err := c.CancelTransfer(ctx, workspaceID, transferID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCancelTransferResponse(rsp)
+}
+
+// GetTransferWithResponse Read a transfer's state and progress.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/transfers/{transferId} (the `GetTransfer` operationId).
+func (c *ClientWithResponses) GetTransferWithResponse(ctx context.Context, workspaceID WorkspaceID, transferID TransferPath, reqEditors ...RequestEditorFn) (*GetTransferResponse, error) {
+	rsp, err := c.GetTransfer(ctx, workspaceID, transferID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetTransferResponse(rsp)
+}
+
+// CompleteTransferWithBodyWithResponse Verify the whole file, and publish or place it.
+//
+// Only the author can complete a transfer. The digest is required unless it was declared at the beginning. An upload to storage has ended when this returns. An agent finishes a file for an instance afterwards, so read the transfer until it has ended. Repeating the request returns the first result.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/transfers/{transferId}/complete (the `CompleteTransfer` operationId).
+func (c *ClientWithResponses) CompleteTransferWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, transferID TransferPath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CompleteTransferResponse, error) {
+	rsp, err := c.CompleteTransferWithBody(ctx, workspaceID, transferID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCompleteTransferResponse(rsp)
+}
+
+// CompleteTransferWithResponse Verify the whole file, and publish or place it.
+//
+// Only the author can complete a transfer. The digest is required unless it was declared at the beginning. An upload to storage has ended when this returns. An agent finishes a file for an instance afterwards, so read the transfer until it has ended. Repeating the request returns the first result.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/transfers/{transferId}/complete (the `CompleteTransfer` operationId).
+func (c *ClientWithResponses) CompleteTransferWithResponse(ctx context.Context, workspaceID WorkspaceID, transferID TransferPath, body CompleteTransferJSONRequestBody, reqEditors ...RequestEditorFn) (*CompleteTransferResponse, error) {
+	rsp, err := c.CompleteTransfer(ctx, workspaceID, transferID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCompleteTransferResponse(rsp)
+}
+
+// WriteTransferWithBodyWithResponse Send one part.
+//
+// Only the author can send content. Every part but the last must have exactly `partSize` bytes and start at a multiple of it. Several parts can be sent at once over separate connections. The server leaves a part unread until those before it have arrived. A part that differs from its digest fails with `part_mismatch`. Sending a received part again succeeds and changes nothing. Only refusals are audited.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /workspaces/{workspaceId}/transfers/{transferId}/content (the `WriteTransfer` operationId).
+func (c *ClientWithResponses) WriteTransferWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, transferID TransferPath, params *WriteTransferParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*WriteTransferResponse, error) {
+	rsp, err := c.WriteTransferWithBody(ctx, workspaceID, transferID, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseWriteTransferResponse(rsp)
+}
+
+// ListTransferPartsWithResponse Read which bytes have been received.
+//
+// Whoever continues an interrupted transfer sends the parts outside these runs.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/transfers/{transferId}/parts (the `ListTransferParts` operationId).
+func (c *ClientWithResponses) ListTransferPartsWithResponse(ctx context.Context, workspaceID WorkspaceID, transferID TransferPath, reqEditors ...RequestEditorFn) (*ListTransferPartsResponse, error) {
+	rsp, err := c.ListTransferParts(ctx, workspaceID, transferID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListTransferPartsResponse(rsp)
+}
+
+// PauseTransferWithResponse Pause a transfer and keep what it has received.
+//
+// A transfer expires 7 days after its last progress, even while it is paused.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/transfers/{transferId}/pause (the `PauseTransfer` operationId).
+func (c *ClientWithResponses) PauseTransferWithResponse(ctx context.Context, workspaceID WorkspaceID, transferID TransferPath, reqEditors ...RequestEditorFn) (*PauseTransferResponse, error) {
+	rsp, err := c.PauseTransfer(ctx, workspaceID, transferID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePauseTransferResponse(rsp)
+}
+
+// ResumeTransferWithResponse Continue a paused transfer.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/transfers/{transferId}/resume (the `ResumeTransfer` operationId).
+func (c *ClientWithResponses) ResumeTransferWithResponse(ctx context.Context, workspaceID WorkspaceID, transferID TransferPath, reqEditors ...RequestEditorFn) (*ResumeTransferResponse, error) {
+	rsp, err := c.ResumeTransfer(ctx, workspaceID, transferID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseResumeTransferResponse(rsp)
+}
+
 // ListUploadsWithResponse List the caller's unfinished uploads.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -41872,7 +43335,7 @@ func (c *ClientWithResponses) ListUploadsWithResponse(ctx context.Context, works
 
 // CreateUploadWithBodyWithResponse Start uploading an asset version, or resume an identical unfinished upload.
 //
-// Creates the asset when its scope has none with this name. The response says how many bytes were already received.
+// Creates the asset when its scope has none with this name. The response says how many bytes were already received. The ID is also the ID of a transfer, whose endpoints accept several parts at once.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -41887,7 +43350,7 @@ func (c *ClientWithResponses) CreateUploadWithBodyWithResponse(ctx context.Conte
 
 // CreateUploadWithResponse Start uploading an asset version, or resume an identical unfinished upload.
 //
-// Creates the asset when its scope has none with this name. The response says how many bytes were already received.
+// Creates the asset when its scope has none with this name. The response says how many bytes were already received. The ID is also the ID of a transfer, whose endpoints accept several parts at once.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -48790,6 +50253,266 @@ func ParseRevokeTokenResponse(rsp *http.Response) (*RevokeTokenResponse, error) 
 	switch {
 	case rsp.StatusCode == 204:
 		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListTransfersResponse parses an HTTP response from a ListTransfersWithResponse call
+func ParseListTransfersResponse(rsp *http.Response) (*ListTransfersResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListTransfersResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest TransferPage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCancelTransferResponse parses an HTTP response from a CancelTransferWithResponse call
+func ParseCancelTransferResponse(rsp *http.Response) (*CancelTransferResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CancelTransferResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetTransferResponse parses an HTTP response from a GetTransferWithResponse call
+func ParseGetTransferResponse(rsp *http.Response) (*GetTransferResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetTransferResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Transfer
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCompleteTransferResponse parses an HTTP response from a CompleteTransferWithResponse call
+func ParseCompleteTransferResponse(rsp *http.Response) (*CompleteTransferResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CompleteTransferResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Transfer
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseWriteTransferResponse parses an HTTP response from a WriteTransferWithResponse call
+func ParseWriteTransferResponse(rsp *http.Response) (*WriteTransferResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &WriteTransferResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Transfer
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListTransferPartsResponse parses an HTTP response from a ListTransferPartsWithResponse call
+func ParseListTransferPartsResponse(rsp *http.Response) (*ListTransferPartsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListTransferPartsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest TransferParts
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePauseTransferResponse parses an HTTP response from a PauseTransferWithResponse call
+func ParsePauseTransferResponse(rsp *http.Response) (*PauseTransferResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PauseTransferResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Transfer
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseResumeTransferResponse parses an HTTP response from a ResumeTransferWithResponse call
+func ParseResumeTransferResponse(rsp *http.Response) (*ResumeTransferResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ResumeTransferResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Transfer
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
 		var dest Error

@@ -76,6 +76,15 @@ type Settings struct {
 	// keeps every image.
 	Idle time.Duration
 
+	// Transfers limits how many large files are sent or received at once.
+	Transfers int
+
+	// Pace limits the bytes of large files for each second. Zero means no limit.
+	Pace int64
+
+	// Archive limits what is packed or unpacked here. The control plane may set lower limits.
+	Archive Archive
+
 	// Ports limits the host ports given to workload ports that name none.
 	Ports Range
 
@@ -107,6 +116,14 @@ type Settings struct {
 
 	// booted replaces the time when the machine started.
 	booted func() time.Time
+}
+
+// Archive limits one archive.
+type Archive struct {
+	Entries int
+
+	// Bytes counts the content before it is compressed or after it is unpacked.
+	Bytes int64
 }
 
 // Agent owns one data directory. Create it with New and call Run once.
@@ -160,6 +177,9 @@ func New(settings Settings) (*Agent, error) {
 
 	settings.Directory = directory
 	settings.Concurrency = max(1, cmp.Or(settings.Concurrency, 4))
+	settings.Transfers = max(1, cmp.Or(settings.Transfers, 4))
+	settings.Archive.Entries = cmp.Or(settings.Archive.Entries, 50_000)
+	settings.Archive.Bytes = cmp.Or(settings.Archive.Bytes, 16<<30)
 	settings.Cache = cmp.Or(settings.Cache, 4<<30)
 	settings.Evidence = cmp.Or(settings.Evidence, 16<<20)
 	settings.Grace = cmp.Or(settings.Grace, time.Minute)
@@ -234,7 +254,7 @@ func New(settings Settings) (*Agent, error) {
 // Run works until ctx ends. It then finishes operations that have begun changing an instance, within the grace period,
 // and abandons the rest. It never stops an application because of its own shutdown or an unreachable control plane.
 func (agent *Agent) Run(ctx context.Context) error {
-	for _, name := range []string{"", "instances", "ledger", "outbox", "retired", "volumes"} {
+	for _, name := range []string{"", "instances", "ledger", "outbox", "retired", "transfers", "volumes"} {
 		if err := os.MkdirAll(filepath.Join(agent.settings.Directory, name), 0o700); err != nil {
 			return fmt.Errorf("create data directory: %w", err)
 		}
@@ -330,6 +350,9 @@ func (agent *Agent) Run(ctx context.Context) error {
 	background.Go(func() { agent.attune(work) })
 	background.Go(func() { agent.listen(work) })
 	background.Go(func() { agent.patrol(work) })
+
+	// An unfinished transfer continues after the next start, so shutdown does not wait for one.
+	background.Go(func() { agent.exchange(ctx) })
 
 	for name, provider := range agent.providers {
 		if overseer, able := provider.(Overseer); able {

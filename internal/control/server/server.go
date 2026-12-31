@@ -38,6 +38,7 @@ import (
 	"github.com/vontask/runtime/internal/control/settings"
 	"github.com/vontask/runtime/internal/control/storage"
 	"github.com/vontask/runtime/internal/control/templates"
+	"github.com/vontask/runtime/internal/control/transfers"
 	"github.com/vontask/runtime/internal/control/webhooks"
 	"github.com/vontask/runtime/internal/control/workspace"
 	"github.com/vontask/runtime/internal/release"
@@ -135,8 +136,15 @@ func New(
 		return nil, err
 	}
 
+	carrier := transfers.NewHandler(pool, transfers.Options{
+		Limits: settings.Transfers, Address: settings.Replica, Masters: settings.Masters, Roots: settings.Roots,
+		Closing: closing, Logger: logger,
+	})
+
 	// Each domain gets only the shelf of its own purpose.
-	content := assets.NewHandler(pool, depot.Shelf(asset.PurposeAssets), settings.Assets.Limit, gate, logger)
+	content := assets.NewHandler(
+		pool, depot.Shelf(asset.PurposeAssets), settings.Assets.Limit, gate, carrier, logger,
+	)
 
 	exchange := sessions.NewExchange(pool, settings.Replica, settings.Masters, settings.Roots, logger)
 
@@ -161,6 +169,7 @@ func New(
 		Closing:    closing,
 		Gate:       gate,
 		Sessions:   exchange,
+		Transfers:  carrier,
 	})
 
 	members := membership.NewHandler(pool, gate)
@@ -188,8 +197,9 @@ func New(
 		templatesHandler:  templates.NewHandler(pool),
 		storageHandler:    storage.NewHandler(depot),
 		sessionsHandler: sessions.NewHandler(pool, exchange, sessions.Options{
-			Gate: gate, Hub: hub, Verify: verify, Closing: closing, Logger: logger,
+			Gate: gate, Hub: hub, Verify: verify, Closing: closing, Logger: logger, Archives: settings.Archives,
 		}),
+		transfersHandler: carrier,
 	}
 
 	rules, err := newContract(ctx, pool, identities, journal)
@@ -215,6 +225,7 @@ func New(
 	router.HandleFunc("/api/", missing)
 	router.Handle("/agent/", agents.Gateway())
 	router.HandleFunc("GET "+sessions.PathReplica, exchange.ServeReplica)
+	router.HandleFunc("PUT "+transfers.PathReplica+"/{id}/parts/{offset}", carrier.ServeReplica)
 
 	if settings.Dashboard != "" {
 		files, err := dashboard(settings.Dashboard)
@@ -252,7 +263,7 @@ func New(
 		exchange: exchange,
 		loops: []func(context.Context){
 			hub.Run, journal.Run, ring.Run, sealer.Run, pump.Run, courier.Run, agents.RunLoops, content.Run, prune,
-			exchange.Run, depot.Run,
+			exchange.Run, depot.Run, carrier.Run,
 		},
 		closing: closing,
 	}, nil

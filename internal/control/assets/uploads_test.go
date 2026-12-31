@@ -74,11 +74,11 @@ func TestUploadResumesAndBecomesAVersion(t *testing.T) {
 		t.Fatalf("repeated = %+v", repeated)
 	}
 
-	check(t, f.handler.CleanUploads(t.Context()))
+	check(t, f.core.Clean(t.Context()))
 
-	f.execute(t, "UPDATE asset_uploads SET expires_at = now()")
+	f.execute(t, "UPDATE transfers SET expires_at = now()")
 
-	check(t, f.handler.CleanUploads(t.Context()))
+	check(t, f.core.Clean(t.Context()))
 
 	if objects, staged := f.stored(t); objects != 1 || staged != 0 {
 		t.Fatalf("objects = %d, staged = %d", objects, staged)
@@ -107,7 +107,7 @@ func TestUploadRefusesWrongContentAndLimits(t *testing.T) {
 	controltest.Refuse(t, f.root, "digest_mismatch", post, path+"/complete", nil)
 	controltest.Refuse(t, f.root, "not_found", get, path, nil)
 
-	check(t, f.handler.CleanUploads(t.Context()))
+	check(t, f.core.Clean(t.Context()))
 
 	if objects, staged := f.stored(t); objects != 0 || staged != 0 {
 		t.Fatalf("objects = %d, staged = %d", objects, staged)
@@ -128,11 +128,11 @@ func TestUploadRefusesWrongContentAndLimits(t *testing.T) {
 	}
 
 	f.execute(t, `
-		INSERT INTO asset_uploads (id, workspace_id, scope_id, name, digest, size, part_size, author_kind, author_id,
-			author_name, expires_at, profile, key)
-		SELECT gen_random_uuid(), $1, $2, 'x', $3, 1, 1, 'user', gen_random_uuid(), 'x', now() + interval '1 hour',
-			'assets', gen_random_uuid()::text
-		FROM generate_series(1, 100)`, f.workspace.ID, f.left, digest(content))
+		INSERT INTO transfers (id, workspace_id, purpose, class, reason, size, part_size, digest, author_kind, author_id,
+			author_name, expires_at)
+		SELECT gen_random_uuid(), $1, 'asset', 2, 'participant_away', 1, 1, $2, 'user', gen_random_uuid(), 'x',
+			now() + interval '1 hour'
+		FROM generate_series(1, 100)`, f.workspace.ID, digest(content))
 
 	body["name"] = "a.jar"
 
@@ -159,9 +159,9 @@ func TestCancelledUploadLeavesNothing(t *testing.T) {
 		t.Fatalf("a cancelled upload accepted a part: %d", status)
 	}
 
-	check(t, f.handler.CleanUploads(t.Context()))
+	check(t, f.core.Clean(t.Context()))
 
-	if _, staged := f.stored(t); staged != 0 || f.count(t, "SELECT count(*) FROM asset_uploads") != 0 {
+	if _, staged := f.stored(t); staged != 0 || f.count(t, "SELECT count(*) FROM transfers WHERE object_key IS NOT NULL") != 0 {
 		t.Fatal("the cancelled upload was not removed")
 	}
 

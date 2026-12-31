@@ -83,10 +83,12 @@ managed or rendered if anything inside it is.
   no progress for a minute is stopped. `file-transfers.md` defines uploads and downloads that resume, are always
   verified, and follow limits set by the operator. They keep the rules of this guide for paths, permissions, managed
   files, and placement.
-- **Archives.** `.zip`, `.tar.gz`, and `.tgz` archives can be created and unpacked. An archive is limited to 50,000
-  entries, and its unpacked content to 16 GiB and the free space of the disk, whatever sizes its headers claim. It is
-  unpacked into a temporary folder first. If it contains a link, a special file, or a path outside the target folder, it
-  is refused as a whole and none of it is unpacked.
+- **Archives.** `.zip`, `.tar.gz`, and `.tgz` archives can be created and unpacked. The operator limits the entries of
+  an archive and the size of its unpacked content, with the [settings](file-transfers.md#limits)
+  `RUNTIME_ARCHIVE_ENTRIES` and `RUNTIME_ARCHIVE_BYTES`. The defaults are 50,000 entries and 16 GiB. The free space of
+  the disk is a further limit, whatever sizes the headers of the archive claim. It is unpacked into a temporary folder
+  first. If it contains a link, a special file, or a path outside the target folder, it is refused as a whole and none
+  of it is unpacked.
 - **Deployments.** Each change takes the instance as an operation does, but only while the prepared files are put in
   place. If something else holds the instance for more than five seconds, the change fails with `instance_busy`. A
   change and a promotion therefore never overlap, and ownership is checked again at that moment.

@@ -237,8 +237,12 @@ func (estate *estate) populate(t *testing.T, environment uuid.UUID) {
 	request["digest"] = strings.Repeat("a", 64)
 	pending := create[generated.Upload](t, root, prefix+"/uploads", request)
 
+	request["name"] = "hidden-third.jar"
+	moving := create[generated.Upload](t, root, prefix+"/uploads", request)
+
 	estate.hide("assetId", stored.AssetID)
 	estate.hide("uploadId", pending.ID)
+	estate.hide("transferId", moving.ID)
 
 	outline := object{"workload": object{"image": "example/hidden:1"}}
 	designed := create[generated.Template](t, root, prefix+"/templates", object{
@@ -515,6 +519,10 @@ func (estate *estate) send(
 	}
 
 	request.Header.Set("Idempotency-Key", uuid.NewString())
+
+	sum := sha256.Sum256(content)
+
+	request.Header.Set(protocol.HeaderDigest, protocol.FormatDigest(hex.EncodeToString(sum[:])))
 
 	client := http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 	response, err := client.Do(request)

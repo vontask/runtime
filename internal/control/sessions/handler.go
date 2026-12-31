@@ -60,7 +60,17 @@ type Options struct {
 	// Closing ends sessions when the server shuts down.
 	Closing <-chan struct{}
 
+	// Archives is sent with every request to pack or unpack. Zero leaves a limit to the agent.
+	Archives Archives
+
 	Logger *slog.Logger
+}
+
+// Archives limits the files and folders of one archive, and their size when it is unpacked.
+type Archives struct {
+	Entries int
+
+	Bytes int64
 }
 
 // Handler serves consoles and files.

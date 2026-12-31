@@ -25,6 +25,7 @@ import (
 	"github.com/vontask/runtime/internal/control/httpapi"
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
 	"github.com/vontask/runtime/internal/control/storage"
+	"github.com/vontask/runtime/internal/control/transfers"
 )
 
 const (
@@ -36,7 +37,10 @@ const (
 	// stallLimit ends a download whose receiver stopped reading.
 	stallLimit = time.Minute
 
-	chunkSize = 1 << 20
+	chunkSize = 256 << 10
+
+	// segmentSize is what one place in the queue is good for, so that a long download lets others in between.
+	segmentSize = 16 << 20
 )
 
 // Shelf is the storage of assets. New objects go to the assigned profile, and existing ones stay where they are.
@@ -52,7 +56,8 @@ type Shelf interface {
 var Holding = storage.Holding{
 	Live: "SELECT key, size FROM asset_objects WHERE profile = $1 AND discarded_at IS NULL",
 	Known: `SELECT key FROM asset_objects WHERE profile = $1
-		UNION ALL SELECT key FROM asset_uploads WHERE profile = $1`,
+		UNION ALL SELECT object_key FROM transfers
+		WHERE profile = $1 AND purpose = '` + purpose + `' AND object_key IS NOT NULL`,
 }
 
 // Handler serves assets, uploads, and the retention rule, and deletes what nothing reaches any more.
@@ -65,22 +70,25 @@ type Handler struct {
 
 	gate access.Gate
 
-	logger *slog.Logger
+	core *transfers.Handler
 
-	slots chan struct{}
+	logger *slog.Logger
 }
 
-// NewHandler takes the shelf of assets. Limit bounds one asset in bytes.
+// NewHandler takes the shelf of assets. Limit bounds one asset in bytes. Core moves the content of uploads.
 func NewHandler(
 	pool *pgxpool.Pool,
 	shelf Shelf,
 	limit int64,
 	gate access.Gate,
+	core *transfers.Handler,
 	logger *slog.Logger,
 ) *Handler {
-	return &Handler{
-		pool: pool, shelf: shelf, limit: limit, gate: gate, logger: logger, slots: make(chan struct{}, slotCount),
-	}
+	handler := &Handler{pool: pool, shelf: shelf, limit: limit, gate: gate, core: core, logger: logger}
+
+	core.Adopt(purpose, handler)
+
+	return handler
 }
 
 func (handler *Handler) ListAssets(
@@ -268,7 +276,7 @@ func (handler *Handler) ReadAsset(
 
 	header.Set("Content-Disposition", asset.Disposition(name))
 
-	if err := handler.Deliver(w, r, workspace, digest); err != nil {
+	if err := handler.deliver(w, r, workspace, digest, 2); err != nil {
 		httpapi.Fail(w, r, err)
 	}
 }
@@ -370,8 +378,19 @@ func (handler *Handler) Address(
 	return address, nil
 }
 
-// Deliver sends content the caller may read, from the offset of an optional Range header. It authorises nothing.
+// Deliver sends the content of a deployment's asset, from the offset of an optional Range header, before anything that
+// can wait. It authorises nothing.
 func (handler *Handler) Deliver(w http.ResponseWriter, r *http.Request, workspace uuid.UUID, digest string) error {
+	return handler.deliver(w, r, workspace, digest, 0)
+}
+
+func (handler *Handler) deliver(
+	w http.ResponseWriter,
+	r *http.Request,
+	workspace uuid.UUID,
+	digest string,
+	class int,
+) error {
 	ctx := r.Context()
 	stored, err := handler.findObject(ctx, workspace, digest)
 
@@ -384,6 +403,19 @@ func (handler *Handler) Deliver(w http.ResponseWriter, r *http.Request, workspac
 	if err != nil {
 		return err
 	}
+
+	control := http.NewResponseController(w)
+
+	// The server watches the connection while it answers, and a deadline would look like a receiver that has left.
+	_ = control.SetReadDeadline(time.Time{})
+
+	release, err := handler.core.Occupy(ctx, class, workspace, stored.id)
+
+	if err != nil {
+		return err
+	}
+
+	defer func() { release() }()
 
 	offset := parseRange(r.Header.Get("Range"), stored.size)
 	body, err := place.Open(ctx, stored.key, offset)
@@ -410,13 +442,29 @@ func (handler *Handler) Deliver(w http.ResponseWriter, r *http.Request, workspac
 
 	w.WriteHeader(status)
 
-	control := http.NewResponseController(w)
 	buffer := make([]byte, chunkSize)
+	sent := 0
 
 	for {
+		if sent >= segmentSize {
+			release()
+
+			sent = 0
+
+			if release, err = handler.occupy(ctx, class, workspace, stored.id); err != nil {
+				return nil
+			}
+		}
+
 		count, err := body.Read(buffer)
 
+		sent += count
+
 		if count > 0 {
+			if handler.core.Throttle(ctx, count) != nil {
+				return nil
+			}
+
 			// The server's own deadline suits small responses, and a fixed one cannot suit every size.
 			_ = control.SetWriteDeadline(time.Now().Add(stallLimit))
 
@@ -435,6 +483,26 @@ func (handler *Handler) Deliver(w http.ResponseWriter, r *http.Request, workspac
 
 			// Ending the connection is the only way left to say that the response is incomplete.
 			panic(http.ErrAbortHandler)
+		}
+	}
+}
+
+// occupy waits for as long as it takes, because the response has already begun.
+func (handler *Handler) occupy(
+	ctx context.Context,
+	class int,
+	workspace uuid.UUID,
+	work uuid.UUID,
+) (func(), error) {
+	for {
+		release, err := handler.core.Occupy(ctx, class, workspace, work)
+
+		if err == nil {
+			return release, nil
+		}
+
+		if ctx.Err() != nil {
+			return func() {}, ctx.Err()
 		}
 	}
 }

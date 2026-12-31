@@ -20,6 +20,7 @@ import (
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
 	"github.com/vontask/runtime/internal/control/server"
 	"github.com/vontask/runtime/internal/control/settings"
+	"github.com/vontask/runtime/internal/control/transfers"
 )
 
 const (
@@ -129,7 +130,8 @@ func serve(t testing.TB, pool *pgxpool.Pool, seeds *Seeds, options ...func(*sett
 		Masters: func() ([][]byte, error) {
 			return [][]byte{make([]byte, 32)}, nil
 		},
-		Assets: settings.Assets{Directory: t.TempDir(), Limit: 1 << 30},
+		Assets:    settings.Assets{Directory: t.TempDir(), Limit: 1 << 30},
+		Transfers: transfers.Defaults(),
 	}
 
 	for _, option := range options {

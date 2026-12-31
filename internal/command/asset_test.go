@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -190,5 +191,63 @@ func TestAssetDownloadVerifiesAndKeepsTheCredential(test *testing.T) {
 
 	if result.code == 0 || strings.Contains(result.errors, "signature") {
 		test.Fatalf("exit %d: %s", result.code, result.errors)
+	}
+}
+
+func TestTransfersAreControlled(test *testing.T) {
+	size := 100
+	state := "running"
+	transfer := func() map[string]any {
+		return map[string]any{
+			"id": firstID, "purpose": "copy", "state": state, "route": "relay", "size": size, "received": 40, "rate": 7,
+			"source": map[string]any{"kind": "instance", "instanceId": firstID, "path": "world.dat"},
+			"target": map[string]any{"kind": "instance", "instanceId": firstID, "volume": "data", "path": "copy.dat"},
+			"author": map[string]any{"kind": "user", "name": "Ada"}, "createdAt": "2026-12-31T00:00:00Z",
+			"expiresAt": "2026-12-31T00:00:00Z",
+		}
+	}
+
+	var calls []string
+
+	stub := newFake(test, func(received call) reply {
+		calls = append(calls, received.method+" "+received.path[strings.Index(received.path, "/transfers"):])
+
+		switch {
+		case strings.HasSuffix(received.path, "/transfers"):
+			if !strings.Contains(received.query, "finished=true") {
+				test.Errorf("query = %s", received.query)
+			}
+
+			return reply{body: map[string]any{"items": []any{transfer()}}}
+		case received.method == http.MethodDelete:
+			return reply{status: 204}
+		case strings.HasSuffix(received.path, "/pause"):
+			state = "paused"
+		case strings.HasSuffix(received.path, "/resume"):
+			state = "running"
+		}
+
+		return reply{body: transfer()}
+	})
+	run := stub.session(test)
+
+	if result := run.exec("transfer", "list", "--finished"); result.code != 0 || !strings.Contains(result.output, firstID+":data:copy.dat") {
+		test.Fatalf("exit %d: %s%s", result.code, result.output, result.errors)
+	}
+
+	for _, action := range []string{"get", "pause", "resume", "cancel"} {
+		result := run.exec("transfer", action, firstID)
+		want := map[string]string{"get": "running", "pause": "paused", "resume": "running"}[action]
+
+		if result.code != 0 || !strings.Contains(result.output, want) {
+			test.Fatalf("%s exited %d: %s%s", action, result.code, result.output, result.errors)
+		}
+	}
+
+	path := "/transfers/" + firstID
+	expected := []string{"GET /transfers", "GET " + path, "POST " + path + "/pause", "POST " + path + "/resume", "DELETE " + path}
+
+	if !slices.Equal(calls, expected) {
+		test.Fatalf("calls = %v", calls)
 	}
 }

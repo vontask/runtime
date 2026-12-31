@@ -356,7 +356,7 @@ func TestChangedSecretIsUsedWithoutRestart(t *testing.T) {
 }
 
 func TestMigrationKeepsExistingObjects(t *testing.T) {
-	const before = 131
+	const before, after = 131, 140
 
 	pool := databasetest.Open(t)
 	connection := stdlib.OpenDBFromPool(pool)
@@ -387,7 +387,7 @@ func TestMigrationKeepsExistingObjects(t *testing.T) {
 			author_name, expires_at)
 		VALUES ($1, $2, $3, 'x', $4, 1, 1, 'user', $1, 'x', now())`, id, space, root, digest)
 
-	_, err = provider.Up(t.Context())
+	_, err = provider.UpTo(t.Context(), after)
 	check(t, err)
 	pool.Reset()
 
