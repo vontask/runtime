@@ -14,11 +14,12 @@ import (
 var (
 	findable = []string{
 		"workspace", "scope", "application", "environment", "instance", "agent", "secret", "draft", "revision",
-		"release", "deployment", "operation", "proposal", "asset",
+		"release", "deployment", "operation", "proposal", "asset", "backup", "backupPolicy", "workflow",
+		"workflowRun", "datastore", "instanceMigration",
 	}
 	inspectable = []string{
 		"workspace", "scope", "application", "instance", "agent", "draft", "revision", "release", "deployment",
-		"operation",
+		"operation", "backup", "backupPolicy", "workflow", "workflowRun", "datastore", "instanceMigration",
 	}
 )
 
@@ -32,6 +33,8 @@ type findInput struct {
 
 	Application string `json:"application,omitempty" jsonschema:"application path or ID to filter by"`
 	Environment string `json:"environment,omitempty" jsonschema:"environment slug or ID to filter by"`
+	Instance    string `json:"instance,omitempty" jsonschema:"instance ID to filter by"`
+	Workflow    string `json:"workflow,omitempty" jsonschema:"workflow ID to filter runs by"`
 }
 
 type inspectInput struct {
@@ -43,7 +46,8 @@ type inspectInput struct {
 func (link *bridge) catalogue() {
 	register(link, "find",
 		"List workspaces, scopes, applications, environments, instances, agents, secret names, drafts, revisions, "+
-			"releases, deployments, operations, or proposals. Results are paged.",
+			"releases, deployments, operations, proposals, backups, backup policies, workflows, workflow runs, "+
+			"datastores, or instance migrations. Results are paged.",
 		reads, choices[findInput](map[string][]string{"kind": findable}), bounded(link, link.find))
 
 	register(link, "inspect",
@@ -96,7 +100,7 @@ func (link *bridge) source(ctx context.Context, input findInput) (pager, func(ma
 		return nil, nil, err
 	}
 
-	var scope, stage *uuid.UUID
+	var scope, stage, target *uuid.UUID
 
 	if input.Application != "" {
 		found, err := link.scope(ctx, space, input.Application)
@@ -116,6 +120,16 @@ func (link *bridge) source(ctx context.Context, input findInput) (pager, func(ma
 		}
 
 		stage = &found
+	}
+
+	if input.Instance != "" {
+		found, err := identifier("instance", input.Instance)
+
+		if err != nil {
+			return nil, nil, err
+		}
+
+		target = &found
 	}
 
 	var keep func(map[string]any) bool
@@ -180,6 +194,87 @@ func (link *bridge) source(ctx context.Context, input findInput) (pager, func(ma
 			}
 
 			return api.ListOperations(ctx, space, params)
+		case "backup":
+			params := &client.ListBackupsParams{Limit: limit, Cursor: cursor}
+
+			if scope != nil {
+				filter := client.ScopeFilter(*scope)
+				params.ScopeID = &filter
+			}
+
+			if target != nil {
+				filter := client.InstanceFilter(*target)
+				params.InstanceID = &filter
+			}
+
+			if input.State != "" {
+				state := client.ListBackupsParamsState(input.State)
+				params.State = &state
+			}
+
+			return api.ListBackups(ctx, space, params)
+		case "backupPolicy":
+			params := &client.ListBackupPoliciesParams{}
+
+			if target != nil {
+				filter := client.InstanceFilter(*target)
+				params.InstanceID = &filter
+			}
+
+			return api.ListBackupPolicies(ctx, space, params)
+		case "workflow":
+			params := &client.ListWorkflowsParams{Limit: limit, Cursor: cursor}
+
+			if scope != nil {
+				params.ScopeID = scope
+			}
+
+			return api.ListWorkflows(ctx, space, params)
+		case "workflowRun":
+			params := &client.ListWorkflowRunsParams{Limit: limit, Cursor: cursor}
+
+			if input.Workflow != "" {
+				found, err := identifier("workflow", input.Workflow)
+
+				if err != nil {
+					return nil, err
+				}
+
+				params.WorkflowID = &found
+			}
+
+			if target != nil {
+				params.InstanceID = target
+			}
+
+			if input.State != "" {
+				state := client.WorkflowRunState(input.State)
+				params.State = &state
+			}
+
+			return api.ListWorkflowRuns(ctx, space, params)
+		case "datastore":
+			params := &client.ListDatastoresParams{Limit: limit, Cursor: cursor}
+
+			if scope != nil {
+				filter := client.ScopeFilter(*scope)
+				params.ScopeID = &filter
+			}
+
+			return api.ListDatastores(ctx, space, params)
+		case "instanceMigration":
+			params := &client.ListInstanceMigrationsParams{Limit: limit, Cursor: cursor}
+
+			if target != nil {
+				params.InstanceID = target
+			}
+
+			if input.State != "" {
+				state := client.InstanceMigrationState(input.State)
+				params.State = &state
+			}
+
+			return api.ListInstanceMigrations(ctx, space, params)
 		default:
 			params := &client.ListProposalsParams{Limit: limit, Cursor: cursor}
 
@@ -267,6 +362,26 @@ func (link *bridge) inspect(ctx context.Context, input inspectInput) (report, er
 		if err == nil {
 			result.Related, err = record(api.ListChanges(ctx, space, found, &client.ListChangesParams{}))
 		}
+	case "backup":
+		result.Record, err = record(api.GetBackup(ctx, space, found))
+	case "backupPolicy":
+		result.Record, err = record(api.GetBackupPolicy(ctx, space, found))
+	case "workflow":
+		result.Record, err = record(api.GetWorkflow(ctx, space, found))
+
+		if err == nil {
+			result.Related, err = record(api.ListWorkflowSchedules(ctx, space, found))
+		}
+	case "workflowRun":
+		result.Record, err = record(api.GetWorkflowRun(ctx, space, found))
+	case "datastore":
+		result.Record, err = record(api.GetDatastore(ctx, space, found))
+
+		if err == nil {
+			result.Related, err = record(api.ListDatastoreOutputs(ctx, space, found))
+		}
+	case "instanceMigration":
+		result.Record, err = record(api.GetInstanceMigration(ctx, space, found))
 	default:
 		result.Record, err = record(api.GetDeployment(ctx, space, found))
 

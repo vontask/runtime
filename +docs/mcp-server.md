@@ -30,13 +30,13 @@ its own.
 
 | Tool | Changes | Purpose |
 | --- | --- | --- |
-| `find` | No | List workspaces, scopes, applications, environments, instances, agents, secret names, drafts, revisions, releases, deployments, operations, proposals, and assets |
-| `inspect` | No | One resource, with an application's targets, a draft's changes, or what a waiting deployment needs |
+| `find` | No | List workspaces, scopes, applications, environments, instances, agents, secret names, drafts, revisions, releases, deployments, operations, proposals, assets, backups, backup policies, workflows, workflow runs, datastores, and instance migrations |
+| `inspect` | No | One resource, with an application's targets, a draft's changes, a workflow's schedules, a datastore's outputs, or what a waiting deployment needs |
 | `read_configuration` | No | Effective files, variables, and workload with their origins, or one file's content |
 | `preview_draft` | No | Changes, affected applications, violations, conflicts, readiness, and one application's diff |
 | `inspect_proposal` | No | A proposal, its digests and requirements, changes, and decisions |
 | `read_policies` | No | Policies, or those that apply at one place |
-| `follow` | No | Wait for a deployment or operation, with progress |
+| `follow` | No | Wait for a deployment, operation, backup, restore, or workflow run, with progress |
 | `read_console` | No | Read or search an instance's recent console output |
 | `list_files`, `read_file` | No | A folder, or a text file, in an instance's live directory |
 | `search_audit`, `verify_audit` | No | Workspace audit history and its integrity |
@@ -48,6 +48,8 @@ its own.
 | `publish_proposal` | Destructive | Publish an approved proposal |
 | `deploy`, `rollback` | Destructive | Roll out a release, or return to an earlier one |
 | `control` | Destructive | Start or cancel a deployment, start, stop, or restart one or several instances, or restart an application within its limits |
+| `manage_backup` | Destructive | Create, restore, delete, protect or unprotect a backup, or accept a completed restore |
+| `manage_workflow` | Destructive | Start a workflow run, or cancel or retry a run |
 
 Each tool declares input and output schemas and read-only and destructive annotations. Annotations are hints for the
 client. The server's permission checks are the control.

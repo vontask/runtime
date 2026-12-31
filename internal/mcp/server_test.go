@@ -38,8 +38,8 @@ var (
 		"read_console", "read_file", "read_policies", "search_audit", "verify_audit",
 	}
 	changing = []string{
-		"control", "create_draft", "decide", "deploy", "edit_draft", "publish_draft", "publish_proposal", "rollback",
-		"submit_proposal",
+		"control", "create_draft", "decide", "deploy", "edit_draft", "manage_backup", "manage_workflow",
+		"publish_draft", "publish_proposal", "rollback", "submit_proposal",
 	}
 )
 
