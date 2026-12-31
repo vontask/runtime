@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -20,8 +21,24 @@ type assetServers struct {
 	storage *httptest.Server
 	client  *Client
 	direct  bool
-	serve   http.HandlerFunc
 	leaked  []string
+
+	mutex sync.Mutex
+	serve http.HandlerFunc
+}
+
+// answer changes what the servers do while earlier requests may still be ending.
+func (servers *assetServers) answer(serve http.HandlerFunc) {
+	servers.mutex.Lock()
+	defer servers.mutex.Unlock()
+	servers.serve = serve
+}
+
+func (servers *assetServers) respond(w http.ResponseWriter, r *http.Request) {
+	servers.mutex.Lock()
+	serve := servers.serve
+	servers.mutex.Unlock()
+	serve(w, r)
 }
 
 func newAssetServers(t *testing.T, content []byte) *assetServers {
@@ -34,7 +51,7 @@ func newAssetServers(t *testing.T, content []byte) *assetServers {
 		if r.Header.Get("Authorization") != "" || r.Header.Get(protocol.HeaderVersion) != "" {
 			servers.leaked = append(servers.leaked, r.URL.Path)
 		}
-		servers.serve(w, r)
+		servers.respond(w, r)
 	}))
 	servers.control = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Authorization") != "Bearer secret" {
@@ -43,7 +60,7 @@ func newAssetServers(t *testing.T, content []byte) *assetServers {
 			return
 		}
 		if strings.HasSuffix(r.URL.Path, "/content") {
-			servers.serve(w, r)
+			servers.respond(w, r)
 
 			return
 		}
@@ -93,13 +110,13 @@ func TestAssetIsReadFromAnOffset(t *testing.T) {
 
 func TestAssetErrorsDoNotContainTheAddress(t *testing.T) {
 	servers := newAssetServers(t, nil)
-	servers.serve = func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusForbidden) }
+	servers.answer(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusForbidden) })
 	_, refused := servers.client.Retrieve(context.Background(), "abc", 0)
-	servers.serve = func(http.ResponseWriter, *http.Request) { panic(http.ErrAbortHandler) }
+	servers.answer(func(http.ResponseWriter, *http.Request) { panic(http.ErrAbortHandler) })
 	_, broken := servers.client.Retrieve(context.Background(), "abc", 0)
-	servers.serve = func(w http.ResponseWriter, r *http.Request) {
+	servers.answer(func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "http://elsewhere.invalid", http.StatusFound)
-	}
+	})
 	_, redirected := servers.client.Retrieve(context.Background(), "abc", 0)
 	for _, err := range []error{refused, broken, redirected} {
 		if err == nil || strings.Contains(err.Error(), "signature") || !isTransient(err) {

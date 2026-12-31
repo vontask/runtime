@@ -5528,7 +5528,7 @@ export interface components {
             /** Format: date-time */
             at: string;
             exitCode: number;
-            /** @description Whether the application was killed at its memory limit. */
+            /** @description Whether Docker reported that the application was killed at its memory limit. It sometimes does not, so the cause of exit code 137 can be memory even if this is false. */
             memoryExhausted: boolean;
             /** @description Whether the application was started again. */
             restarted: boolean;

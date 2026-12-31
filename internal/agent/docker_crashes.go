@@ -25,6 +25,9 @@ const (
 
 	// reminiscence is how many events the engine keeps until it stops.
 	reminiscence = 256
+
+	// killed is the exit code after SIGKILL. The kernel sends that at the memory limit, which Docker can fail to report.
+	killed = 137
 )
 
 // Watch follows the engine's events. They come in order, so a container's start and its use of too much memory are known

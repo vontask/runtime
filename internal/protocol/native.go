@@ -107,7 +107,8 @@ type Crash struct {
 
 	ExitCode int `json:"exitCode"`
 
-	// MemoryExhausted is true when the kernel killed the application at its memory limit.
+	// MemoryExhausted is true when the engine reported that the kernel killed the application at its memory limit.
+	// Docker sometimes loses that report, so false together with exit code 137 leaves the cause open.
 	MemoryExhausted bool `json:"memoryExhausted,omitempty"`
 
 	// Restarted is false when the crash policy left the application stopped.

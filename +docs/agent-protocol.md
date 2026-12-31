@@ -287,6 +287,10 @@ machine. If the agent cannot tell which values those are, it sends no output. Th
 an instance until it is removed. Reading them needs `instance.read`, and reading the output `console.read` as well. The
 audit log records that a crash happened, never the output.
 
+Whether memory was exhausted is what Docker reports, and Docker can lose that information. In a measurement on a machine
+whose control groups systemd manages, it was missing after 5 of 40 such exits and never arrived later. An application
+that was killed with exit code 137 is therefore described as possibly having used too much memory.
+
 ## Container isolation
 
 Every container starts with these restrictions, which a workload cannot lift:

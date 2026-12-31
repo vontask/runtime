@@ -269,6 +269,8 @@ func describeState(observation *Observation, id string, state *container.State) 
 	case state.OOMKilled:
 		observation.State = protocol.StateFailed
 		observation.Message = "the container ran out of memory"
+	case state.ExitCode == killed:
+		observation.Message = "the container was killed, possibly for using too much memory"
 	case state.ExitCode != 0:
 		observation.Message = fmt.Sprintf("exited with code %d", state.ExitCode)
 	}

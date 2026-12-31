@@ -1943,7 +1943,7 @@ type Crash struct {
 	ExitCode int       `json:"exitCode"`
 	ID       string    `json:"id"`
 
-	// MemoryExhausted Whether the application was killed at its memory limit.
+	// MemoryExhausted Whether Docker reported that the application was killed at its memory limit. It sometimes does not, so the cause of exit code 137 can be memory even if this is false.
 	MemoryExhausted bool `json:"memoryExhausted"`
 
 	// Output The end of its output, up to 16 KiB. Values of the release's secrets are replaced.

@@ -191,6 +191,8 @@ func (task *errand) conduct(
 		return ending, errors.New(clean(err.Error(), masks))
 	case ending.Exhausted:
 		return ending, errors.New("the procedure reached its memory limit")
+	case ending.Code == killed:
+		return ending, errors.New("the procedure was killed, possibly for using too much memory")
 	case ending.Code != 0:
 		return ending, fmt.Errorf("the procedure exited with code %d", ending.Code)
 	default:

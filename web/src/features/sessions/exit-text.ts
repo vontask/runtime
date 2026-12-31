@@ -11,7 +11,7 @@ const REASONS: ReadonlyMap<number, string> = new Map([
     [134, "Aborted itself (SIGABRT)"],
     [135, "Accessed memory incorrectly (SIGBUS)"],
     [136, "Failed on an arithmetic error (SIGFPE)"],
-    [137, "Killed (SIGKILL)"],
+    [137, "Killed (SIGKILL), possibly for using too much memory"],
     [139, "Accessed memory it does not own (SIGSEGV)"],
     [143, "Asked to stop from outside Runtime (SIGTERM)"],
 ]);
