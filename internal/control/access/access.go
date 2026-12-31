@@ -245,6 +245,20 @@ func denied(err error) bool {
 	return errors.As(err, &failure)
 }
 
+// OverviewClause returns an SQL condition for scopes where the principal may read the access of others: it holds
+// access.manage or the auditor role there, for the row's environment. The parameters are those of Clause.
+func OverviewClause(scope string, environment string, first int) string {
+	subject := "$" + strconv.Itoa(first)
+	roles := "$" + strconv.Itoa(first+1)
+
+	return `EXISTS (
+		SELECT 1 FROM grants held JOIN scopes covered ON covered.workspace_id = held.workspace_id
+		WHERE covered.id = ` + scope + ` AND held.scope_id = ANY (covered.lineage)
+			AND held.subject_id = ` + subject + `
+			AND (held.authority && ` + roles + `::text[] OR held.role = 'auditor')
+			AND (held.environment_id IS NULL OR held.environment_id = ` + environment + `))`
+}
+
 // Clause returns an SQL condition that keeps rows the principal may act on. Scope and environment are trusted SQL
 // expressions naming the row's columns. Use "NULL::uuid" as the environment for rows that affect all environments. The
 // condition uses parameters first, the principal's ID, and first+1, the result of Roles.

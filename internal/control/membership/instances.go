@@ -153,30 +153,44 @@ func (handler *Handler) AddInstanceGrant(
 	workspace uuid.UUID,
 	body generated.InstanceGrantCreate,
 ) (generated.InstanceGrant, error) {
+	grant, _, err := handler.addInstanceGrant(ctx, tx, workspace, body, false)
+
+	return grant, err
+}
+
+func (handler *Handler) addInstanceGrant(
+	ctx context.Context,
+	tx pgx.Tx,
+	workspace uuid.UUID,
+	body generated.InstanceGrantCreate,
+	preview bool,
+) (generated.InstanceGrant, bool, error) {
 	const insert = `
 		INSERT INTO instance_grants (id, workspace_id, instance_id, user_id, token_id, role, role_id)
 		VALUES ($1, $2, $3, $4, $5, $6, $7)`
 
 	var none generated.InstanceGrant
 
+	held := false
+
 	if err := access.LockGroups(ctx, tx, workspace); err != nil {
-		return none, err
+		return none, held, err
 	}
 
 	place, err := findPlace(ctx, tx, workspace, body.InstanceID)
 
 	if err != nil {
-		return none, err
+		return none, held, err
 	}
 
 	chosen, err := offer(ctx, tx, place, body.Role, body.RoleID)
 
 	if err != nil {
-		return none, conceal(err, "instance")
+		return none, held, conceal(err, "instance")
 	}
 
 	if !slices.ContainsFunc(chosen.permissions, access.Shared) {
-		return none, fault.Unprocessable(
+		return none, held, fault.Unprocessable(
 			"role_ineffective", "This role allows nothing that concerns an instance, so it would have no effect on one.",
 		)
 	}
@@ -184,7 +198,7 @@ func (handler *Handler) AddInstanceGrant(
 	subject := generated.GrantCreate{SubjectID: body.SubjectID, SubjectKind: body.SubjectKind}
 
 	if _, err := find(ctx, tx, workspace, subject); err != nil {
-		return none, err
+		return none, held, err
 	}
 
 	details := chosen.describe(map[string]any{"subjectId": body.SubjectID, "instanceId": body.InstanceID})
@@ -198,17 +212,21 @@ func (handler *Handler) AddInstanceGrant(
 	})
 
 	if err != nil {
-		return none, err
+		if !preview || !isApprovalRequired(err) {
+			return none, held, err
+		}
+
+		held = true
 	}
 
 	if err := keepMember(ctx, tx, workspace, body.SubjectID); err != nil {
-		return none, err
+		return none, held, err
 	}
 
 	id, err := uuid.NewV7()
 
 	if err != nil {
-		return none, fmt.Errorf("create grant ID: %w", err)
+		return none, held, fmt.Errorf("create grant ID: %w", err)
 	}
 
 	var user, token *uuid.UUID
@@ -222,24 +240,24 @@ func (handler *Handler) AddInstanceGrant(
 	_, err = tx.Exec(ctx, insert, id, workspace, body.InstanceID, user, token, body.Role, body.RoleID)
 
 	if database.Constraint(err) == "instance_grants_unique" {
-		return none, fault.Conflict("grant_exists", "This grant already exists.")
+		return none, held, fault.Conflict("grant_exists", "This grant already exists.")
 	}
 
 	if err != nil {
-		return none, fmt.Errorf("create grant: %w", err)
+		return none, held, fmt.Errorf("create grant: %w", err)
 	}
 
 	if err := recordGrant(ctx, tx, place, "instance_grant.created", id, details); err != nil {
-		return none, err
+		return none, held, err
 	}
 
 	grants, err := readInstanceGrants(ctx, tx, workspace, "g.id = $2", 1, id)
 
 	if err != nil || len(grants) == 0 {
-		return none, errors.Join(err, errors.New("read the new grant"))
+		return none, held, errors.Join(err, errors.New("read the new grant"))
 	}
 
-	return grants[0], nil
+	return grants[0], held, nil
 }
 
 // findPlace returns where an instance is, as a request to manage access there.
@@ -317,10 +335,24 @@ func (handler *Handler) RemoveInstanceGrant(
 	workspace uuid.UUID,
 	id uuid.UUID,
 ) error {
+	_, err := handler.removeInstanceGrant(ctx, tx, workspace, id, false)
+
+	return err
+}
+
+func (handler *Handler) removeInstanceGrant(
+	ctx context.Context,
+	tx pgx.Tx,
+	workspace uuid.UUID,
+	id uuid.UUID,
+	preview bool,
+) (bool, error) {
 	const read = "SELECT instance_id, subject_id, role FROM instance_grants WHERE workspace_id = $1 AND id = $2"
 
+	held := false
+
 	if err := access.LockGroups(ctx, tx, workspace); err != nil {
-		return err
+		return held, err
 	}
 
 	var instance, subject uuid.UUID
@@ -329,11 +361,11 @@ func (handler *Handler) RemoveInstanceGrant(
 	err := tx.QueryRow(ctx, read, workspace, id).Scan(&instance, &subject, &role)
 
 	if errors.Is(err, pgx.ErrNoRows) {
-		return fault.Missing("grant")
+		return held, fault.Missing("grant")
 	}
 
 	if err != nil {
-		return fmt.Errorf("read grant: %w", err)
+		return held, fmt.Errorf("read grant: %w", err)
 	}
 
 	place, err := findPlace(ctx, tx, workspace, instance)
@@ -343,7 +375,7 @@ func (handler *Handler) RemoveInstanceGrant(
 	}
 
 	if err != nil {
-		return conceal(err, "grant")
+		return held, conceal(err, "grant")
 	}
 
 	details := map[string]any{"subjectId": subject, "role": role, "instanceId": instance}
@@ -357,12 +389,16 @@ func (handler *Handler) RemoveInstanceGrant(
 	})
 
 	if err != nil {
-		return err
+		if !preview || !isApprovalRequired(err) {
+			return held, err
+		}
+
+		held = true
 	}
 
 	if _, err := tx.Exec(ctx, "DELETE FROM instance_grants WHERE id = $1", id); err != nil {
-		return fmt.Errorf("remove grant: %w", err)
+		return held, fmt.Errorf("remove grant: %w", err)
 	}
 
-	return recordGrant(ctx, tx, place, "instance_grant.deleted", id, details)
+	return held, recordGrant(ctx, tx, place, "instance_grant.deleted", id, details)
 }

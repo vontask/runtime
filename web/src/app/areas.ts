@@ -16,11 +16,14 @@ interface Area {
         | "/$workspace/backups"
         | "/$workspace/transfers"
         | "/$workspace/activity"
+        | "/$workspace/access"
         | "/$workspace/settings";
     readonly icon: IconName;
     readonly label: string;
     /** The area is hidden from someone who holds this permission nowhere. */
     readonly needs?: Permission;
+    /** The area is shown to someone who holds any one of these permissions somewhere. */
+    readonly needsAny?: readonly Permission[];
     /** First path segments of pages that belong to the area but have an address of their own. */
     readonly pages?: readonly string[];
 }
@@ -50,5 +53,6 @@ export const AREAS: readonly Area[] = [
     {to: "/$workspace/backups", icon: "archive", label: "Backups", needs: "backup.read"},
     {to: "/$workspace/transfers", icon: "transfer", label: "Transfers"},
     {to: "/$workspace/activity", icon: "activity", label: "Activity", needs: "audit.read"},
+    {to: "/$workspace/access", icon: "member", label: "Access", needsAny: ["access.manage", "audit.read"]},
     {to: "/$workspace/settings", icon: "settings", label: "Settings"},
 ];

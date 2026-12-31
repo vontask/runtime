@@ -4959,6 +4959,140 @@ paths:
         '200': {description: Batch, content: {application/json: {schema: {$ref: '#/components/schemas/BackupBatch'}}}}
         default: {$ref: '#/components/responses/Error'}
 
+  /workspaces/{workspaceId}/access/overview:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: getAccessOverview
+      x-audit: access.read
+      tags: [access]
+      summary: Read who can reach what, with effective permissions and reasons.
+      description: >-
+        Returns one page of findings, from a subject to the scopes and instances they reach and from a target to the
+        people and tokens that reach it. Needs `access.manage` or the `auditor` role at the targets shown. Findings
+        outside the scopes where the reader holds one of those roles are left out.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - {name: subjectId, in: query, description: Return only findings about this person or token., schema: {type: string, format: uuid}}
+        - {name: role, in: query, description: Return only findings with a reason of this built-in role or custom role name or ID., schema: {type: string, maxLength: 100}}
+        - {name: permission, in: query, description: Return only findings whose effective permissions include this one., schema: {$ref: '#/components/schemas/Permission'}}
+        - {name: scopeId, in: query, description: Return only targets in this scope or beneath it., schema: {type: string, format: uuid}}
+        - {name: groupId, in: query, description: Return only targets that the group contains., schema: {type: string, format: uuid}}
+        - {name: instanceId, in: query, description: Return only findings about this instance., schema: {type: string, format: uuid}}
+        - {name: environmentId, in: query, description: Return only access that applies in this environment., schema: {type: string, format: uuid}}
+        - {name: origin, in: query, description: Return only findings with a direct or mapped grant., schema: {$ref: '#/components/schemas/AccessOrigin'}}
+      responses:
+        '200': {description: Findings and summary, content: {application/json: {schema: {$ref: '#/components/schemas/AccessOverviewPage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/access/self:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: getSelfAccess
+      x-audit: access.self_read
+      tags: [access]
+      summary: Read your own access and its reasons.
+      description: >-
+        Available to any signed-in person or token. Shows only the caller's own findings, and leaves out the names of
+        groups that the caller cannot read.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - {name: role, in: query, schema: {type: string, maxLength: 100}}
+        - {name: permission, in: query, schema: {$ref: '#/components/schemas/Permission'}}
+        - {name: scopeId, in: query, schema: {type: string, format: uuid}}
+        - {name: groupId, in: query, schema: {type: string, format: uuid}}
+        - {name: instanceId, in: query, schema: {type: string, format: uuid}}
+        - {name: environmentId, in: query, schema: {type: string, format: uuid}}
+        - {name: origin, in: query, schema: {$ref: '#/components/schemas/AccessOrigin'}}
+      responses:
+        '200': {description: Your findings, content: {application/json: {schema: {$ref: '#/components/schemas/AccessOverviewPage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/access/summary:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: getAccessSummary
+      x-audit: access.summary_read
+      tags: [access]
+      summary: Summarise access that is missing, unused, growing, or waiting.
+      description: >-
+        Lists people without access, unused roles, grants that include future members, and requests waiting for
+        approval, within the scopes where the reader manages access or is an auditor.
+      responses:
+        '200': {description: Summary, content: {application/json: {schema: {$ref: '#/components/schemas/AccessSummary'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/access/export:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: exportAccess
+      x-audit: access.exported
+      tags: [access]
+      summary: Export access findings as CSV or JSON.
+      description: >-
+        Accepts the same filters as the overview, respects the same permissions, and records an audit entry before
+        returning anything.
+      parameters:
+        - {name: format, in: query, schema: {type: string, enum: [csv, json], default: json}}
+        - {name: subjectId, in: query, schema: {type: string, format: uuid}}
+        - {name: role, in: query, schema: {type: string, maxLength: 100}}
+        - {name: permission, in: query, schema: {$ref: '#/components/schemas/Permission'}}
+        - {name: scopeId, in: query, schema: {type: string, format: uuid}}
+        - {name: groupId, in: query, schema: {type: string, format: uuid}}
+        - {name: instanceId, in: query, schema: {type: string, format: uuid}}
+        - {name: environmentId, in: query, schema: {type: string, format: uuid}}
+        - {name: origin, in: query, schema: {$ref: '#/components/schemas/AccessOrigin'}}
+      responses:
+        '200':
+          description: Exported findings
+          content:
+            text/csv: {schema: {type: string}}
+            application/json: {schema: {$ref: '#/components/schemas/AccessExport'}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/access/bulk/preview:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    post:
+      operationId: previewAccessBulk
+      x-audit: access.bulk_previewed
+      tags: [access]
+      summary: Preview adding, changing, and removing many grants.
+      description: >-
+        Validates every change as the single-grant endpoints do, including delegation limits and governance. Nothing is
+        saved. Reports whether a policy would require approval, and what each person gains and loses.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/AccessBulkRequest'}}}
+      responses:
+        '200': {description: Preview, content: {application/json: {schema: {$ref: '#/components/schemas/AccessBulkPreview'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/access/bulk/apply:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    post:
+      operationId: applyAccessBulk
+      x-audit: access.bulk_applied
+      tags: [access]
+      summary: Apply adding, changing, and removing many grants atomically.
+      description: >-
+        Everything succeeds or nothing changes. The digest from the preview must match the request. A change that a
+        policy requires an approval for fails with `approval_required`, as a single grant change does.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/AccessBulkApply'}}}
+      responses:
+        '200': {description: Result, content: {application/json: {schema: {$ref: '#/components/schemas/AccessBulkResult'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
 components:
   securitySchemes:
     bearer: {type: http, scheme: bearer}
@@ -9397,3 +9531,184 @@ components:
       properties:
         items: {type: array, items: {$ref: '#/components/schemas/EffectiveBackupPolicy'}}
         exempt: {type: boolean}
+    AccessOrigin:
+      type: string
+      description: Whether a grant was made directly or came from an identity provider's group mapping.
+      enum: [direct, mapped]
+    AccessTargetKind:
+      type: string
+      enum: [scope, instance]
+    AccessTarget:
+      type: object
+      required: [kind, id, name]
+      properties:
+        kind: {$ref: '#/components/schemas/AccessTargetKind'}
+        id: {type: string, format: uuid}
+        name: {type: string}
+        path: {type: string, description: The path of a scope target.}
+        scopeKind: {$ref: '#/components/schemas/ScopeKind'}
+        applicationId: {type: string, format: uuid, description: The application of an instance target.}
+        environmentId: {type: string, format: uuid, description: The environment of an instance target.}
+    AccessCause:
+      type: string
+      enum: [home, included, rule]
+    AccessMembership:
+      type: object
+      description: Why an instance belongs beneath the scope of a grant.
+      required: [scope, cause, path]
+      properties:
+        scope: {$ref: '#/components/schemas/ScopeReference'}
+        cause: {$ref: '#/components/schemas/AccessCause'}
+        path: {type: array, description: "Groups and applications from the grant's scope to the holder, including both.", items: {$ref: '#/components/schemas/ScopeReference'}}
+    AccessEffectState:
+      type: string
+      enum: [effective, waiting, rejected, no_effect]
+    AccessReason:
+      type: object
+      description: One grant that reaches the target, or would after approval.
+      required: [grantId, role, origin, state, effect, permissions, home]
+      properties:
+        grantId: {type: string, format: uuid}
+        role: {$ref: '#/components/schemas/Role'}
+        roleId: {type: string, format: uuid}
+        roleName: {type: string, description: The name of a custom role.}
+        origin: {$ref: '#/components/schemas/AccessOrigin'}
+        mappingId: {type: string, format: uuid}
+        state: {type: string, enum: [approved, waiting, rejected]}
+        effect: {$ref: '#/components/schemas/AccessEffectState'}
+        permissions: {type: array, description: 'What the grant contributes, or would contribute after approval.', items: {$ref: '#/components/schemas/Permission'}}
+        scope: {$ref: '#/components/schemas/ScopeReference'}
+        environmentId: {type: string, format: uuid}
+        instanceId: {type: string, format: uuid, description: Set when the grant is on one instance.}
+        included: {$ref: '#/components/schemas/IncludedAccess'}
+        home: {type: boolean, description: 'Whether the instance lives beneath the grant scope and receives the whole role.'}
+        membership: {type: array, items: {$ref: '#/components/schemas/AccessMembership'}}
+    AccessFinding:
+      type: object
+      required: [subject, target, permissions, reasons]
+      properties:
+        subject: {$ref: '#/components/schemas/Subject'}
+        target: {$ref: '#/components/schemas/AccessTarget'}
+        permissions: {type: array, items: {$ref: '#/components/schemas/Permission'}}
+        reasons: {type: array, items: {$ref: '#/components/schemas/AccessReason'}}
+    AccessRoleUse:
+      type: object
+      required: [role, name]
+      properties:
+        role: {$ref: '#/components/schemas/Role'}
+        roleId: {type: string, format: uuid}
+        name: {type: string}
+    AccessSummary:
+      type: object
+      required: [peopleWithoutAccess, unusedRoles, futureMemberGrants, waitingRequests, incomplete]
+      properties:
+        peopleWithoutAccess: {type: integer, description: Members with no direct or mapped grant.}
+        unusedRoles: {type: array, items: {$ref: '#/components/schemas/AccessRoleUse'}}
+        futureMemberGrants: {type: integer, description: Grants on groups that include future members.}
+        waitingRequests: {type: integer, description: Requests for included members waiting for approval.}
+        incomplete: {type: boolean, description: Whether the reader cannot see all of the workspace.}
+    AccessOverviewPage:
+      type: object
+      required: [items, incomplete]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/AccessFinding'}}
+        nextCursor: {type: string}
+        incomplete: {type: boolean}
+        summary: {$ref: '#/components/schemas/AccessSummary'}
+    AccessExport:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/AccessFinding'}}
+    AccessBulkSubject:
+      type: object
+      required: [kind, id]
+      properties:
+        kind: {$ref: '#/components/schemas/SubjectKind'}
+        id: {type: string, format: uuid}
+    AccessBulkTarget:
+      type: object
+      description: One scope or one instance. Send exactly one of scopeId and instanceId.
+      minProperties: 1
+      maxProperties: 2
+      properties:
+        scopeId: {type: string, format: uuid}
+        instanceId: {type: string, format: uuid}
+    AccessBulkAdd:
+      type: object
+      required: [subjects, targets, role]
+      properties:
+        subjects: {type: array, minItems: 1, maxItems: 100, items: {$ref: '#/components/schemas/AccessBulkSubject'}}
+        targets: {type: array, minItems: 1, maxItems: 100, items: {$ref: '#/components/schemas/AccessBulkTarget'}}
+        role: {$ref: '#/components/schemas/Role'}
+        roleId: {type: string, format: uuid}
+        environmentId: {type: string, format: uuid}
+        included: {$ref: '#/components/schemas/IncludedAccess'}
+        members: {$ref: '#/components/schemas/MemberChoice'}
+    AccessBulkUpdate:
+      type: object
+      required: [grantId, included]
+      properties:
+        grantId: {type: string, format: uuid}
+        included: {$ref: '#/components/schemas/IncludedAccess'}
+    AccessBulkRemove:
+      type: object
+      required: [grantId]
+      properties:
+        grantId: {type: string, format: uuid}
+    AccessBulkChange:
+      type: object
+      minProperties: 1
+      properties:
+        add: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/AccessBulkAdd'}}
+        update: {type: array, maxItems: 200, items: {$ref: '#/components/schemas/AccessBulkUpdate'}}
+        remove: {type: array, maxItems: 200, items: {$ref: '#/components/schemas/AccessBulkRemove'}}
+    AccessBulkRequest:
+      type: object
+      required: [changes]
+      properties:
+        changes: {$ref: '#/components/schemas/AccessBulkChange'}
+    AccessBulkApply:
+      type: object
+      required: [changes, digest]
+      properties:
+        changes: {$ref: '#/components/schemas/AccessBulkChange'}
+        digest: {type: string, maxLength: 128}
+    AccessBulkEffect:
+      type: object
+      required: [target, permissions]
+      properties:
+        target: {$ref: '#/components/schemas/AccessTarget'}
+        permissions: {type: array, description: The permissions that would be gained or lost., items: {$ref: '#/components/schemas/Permission'}}
+    AccessBulkPerson:
+      type: object
+      required: [subject, gains, loses]
+      properties:
+        subject: {$ref: '#/components/schemas/Subject'}
+        gains: {type: array, items: {$ref: '#/components/schemas/AccessBulkEffect'}}
+        loses: {type: array, items: {$ref: '#/components/schemas/AccessBulkEffect'}}
+    AccessBulkCounts:
+      type: object
+      required: [add, update, remove]
+      properties:
+        add: {type: integer}
+        update: {type: integer}
+        remove: {type: integer}
+    AccessBulkPreview:
+      type: object
+      required: [digest, approvalsRequired, changes, people]
+      properties:
+        digest: {type: string}
+        approvalsRequired: {type: boolean}
+        changes: {$ref: '#/components/schemas/AccessBulkCounts'}
+        people: {type: array, items: {$ref: '#/components/schemas/AccessBulkPerson'}}
+    AccessBulkResult:
+      type: object
+      required: [digest, changes, createdGrantIds, updatedGrantIds, removedGrantIds, people]
+      properties:
+        digest: {type: string}
+        changes: {$ref: '#/components/schemas/AccessBulkCounts'}
+        createdGrantIds: {type: array, items: {type: string, format: uuid}}
+        updatedGrantIds: {type: array, items: {type: string, format: uuid}}
+        removedGrantIds: {type: array, items: {type: string, format: uuid}}
+        people: {type: array, items: {$ref: '#/components/schemas/AccessBulkPerson'}}

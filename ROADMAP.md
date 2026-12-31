@@ -82,9 +82,9 @@ tasks, and CI runs every suite on `main`.
 - [x] Rate limits for authentication and expensive requests
 - [x] Dashboard screens for identity providers, account resets, group mappings, audit delivery, and master key state
 - [x] Grants on single instances, and on what [groups](#groups) include
-- [ ] An overview of all people, tokens, roles, and grants in a workspace, with effective permissions
-- [ ] Inspection from both directions, what somebody can reach and who can reach something, with the reasons
-- [ ] Adding, changing, and removing grants for many people and targets at once, with a preview
+- [x] An overview of all people, tokens, roles, and grants in a workspace, with effective permissions
+- [x] Inspection from both directions, what somebody can reach and who can reach something, with the reasons
+- [x] Adding, changing, and removing grants for many people and targets at once, with a preview
 
 **Complete when** tests exercise every public endpoint as another workspace's member, an out-of-scope member, and a
 revoked principal, and none of them can read or change protected data.

@@ -50,7 +50,9 @@ var personal = []string{
 
 // shared lists the operations that return what belongs to the whole workspace. An agent serves every application, and
 // someone who manages access to one application needs to find the member, token, or role to grant.
-var shared = []string{"getAgent", "getAgentUsage", "getCapacity", "listAgents", "listMembers", "listRoles", "listTokens"}
+var shared = []string{
+	"getAccessSummary", "getAgent", "getAgentUsage", "getCapacity", "listAgents", "listMembers", "listRoles", "listTokens",
+}
 
 // passing holds tables that change with any request or on a timer. usage holds columns that record only when something
 // was used.
@@ -726,6 +728,14 @@ func (estate *estate) gather(t *testing.T) {
 	choice := object{"items": []object{{"requestId": waiting[0].ID}}}
 	estate.bodies["approveInstanceAccess"] = []any{choice}
 	estate.bodies["rejectInstanceAccess"] = []any{choice}
+
+	bulkChanges := object{"add": []object{{
+		"subjects": []object{{"kind": "user", "id": estate.values["subjectId"]}},
+		"targets":  []object{{"scopeId": estate.near}},
+		"role":     "viewer",
+	}}}
+	estate.bodies["previewAccessBulk"] = []any{object{"changes": bulkChanges}}
+	estate.bodies["applyAccessBulk"] = []any{object{"changes": bulkChanges, "digest": "stale"}}
 }
 
 func (estate *estate) report(t *testing.T, token string, path string, body any) {

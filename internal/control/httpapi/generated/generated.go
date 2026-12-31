@@ -16,6 +16,90 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for AccessCause.
+const (
+	Home     AccessCause = "home"
+	Included AccessCause = "included"
+	Rule     AccessCause = "rule"
+)
+
+// Valid indicates whether the value is a known member of the AccessCause enum.
+func (e AccessCause) Valid() bool {
+	switch e {
+	case Home:
+		return true
+	case Included:
+		return true
+	case Rule:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AccessEffectState.
+const (
+	AccessEffectStateEffective AccessEffectState = "effective"
+	AccessEffectStateNoEffect  AccessEffectState = "no_effect"
+	AccessEffectStateRejected  AccessEffectState = "rejected"
+	AccessEffectStateWaiting   AccessEffectState = "waiting"
+)
+
+// Valid indicates whether the value is a known member of the AccessEffectState enum.
+func (e AccessEffectState) Valid() bool {
+	switch e {
+	case AccessEffectStateEffective:
+		return true
+	case AccessEffectStateNoEffect:
+		return true
+	case AccessEffectStateRejected:
+		return true
+	case AccessEffectStateWaiting:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AccessOrigin.
+const (
+	AccessOriginDirect AccessOrigin = "direct"
+	AccessOriginMapped AccessOrigin = "mapped"
+)
+
+// Valid indicates whether the value is a known member of the AccessOrigin enum.
+func (e AccessOrigin) Valid() bool {
+	switch e {
+	case AccessOriginDirect:
+		return true
+	case AccessOriginMapped:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AccessReasonState.
+const (
+	AccessReasonStateApproved AccessReasonState = "approved"
+	AccessReasonStateRejected AccessReasonState = "rejected"
+	AccessReasonStateWaiting  AccessReasonState = "waiting"
+)
+
+// Valid indicates whether the value is a known member of the AccessReasonState enum.
+func (e AccessReasonState) Valid() bool {
+	switch e {
+	case AccessReasonStateApproved:
+		return true
+	case AccessReasonStateRejected:
+		return true
+	case AccessReasonStateWaiting:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AccessRequestState.
 const (
 	RequestRejected AccessRequestState = "rejected"
@@ -28,6 +112,24 @@ func (e AccessRequestState) Valid() bool {
 	case RequestRejected:
 		return true
 	case RequestWaiting:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AccessTargetKind.
+const (
+	AccessTargetKindInstance AccessTargetKind = "instance"
+	AccessTargetKindScope    AccessTargetKind = "scope"
+)
+
+// Valid indicates whether the value is a known member of the AccessTargetKind enum.
+func (e AccessTargetKind) Valid() bool {
+	switch e {
+	case AccessTargetKindInstance:
+		return true
+	case AccessTargetKindScope:
 		return true
 	default:
 		return false
@@ -2425,6 +2527,24 @@ func (e BackupStateFilter) Valid() bool {
 	}
 }
 
+// Defines values for ExportAccessParamsFormat.
+const (
+	Csv  ExportAccessParamsFormat = "csv"
+	JSON ExportAccessParamsFormat = "json"
+)
+
+// Valid indicates whether the value is a known member of the ExportAccessParamsFormat enum.
+func (e ExportAccessParamsFormat) Valid() bool {
+	switch e {
+	case Csv:
+		return true
+	case JSON:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ListBackupsParamsState.
 const (
 	ListBackupsParamsStateAvailable ListBackupsParamsState = "available"
@@ -2455,8 +2575,224 @@ func (e ListBackupsParamsState) Valid() bool {
 	}
 }
 
+// AccessBulkAdd defines model for AccessBulkAdd.
+type AccessBulkAdd struct {
+	EnvironmentID *openapi_types.UUID `json:"environmentId,omitempty"`
+
+	// Included What a grant on a group does with members that do not live there. They receive only the permissions that concern an instance. With `none` they are not covered. With `approval` those present are covered and later ones wait. With `automatic` all of them are covered at once.
+	Included *IncludedAccess `json:"included,omitempty"`
+	Members  *MemberChoice   `json:"members,omitempty"`
+
+	// Role Each role from `viewer` to `admin` includes the ones before it. `auditor` stands apart. It reads configuration and the audit log and changes nothing. `custom` stands for the workspace role that `roleId` names.
+	Role     Role                `json:"role"`
+	RoleID   *openapi_types.UUID `json:"roleId,omitempty"`
+	Subjects []AccessBulkSubject `json:"subjects"`
+	Targets  []AccessBulkTarget  `json:"targets"`
+}
+
+// AccessBulkApply defines model for AccessBulkApply.
+type AccessBulkApply struct {
+	Changes AccessBulkChange `json:"changes"`
+	Digest  string           `json:"digest"`
+}
+
+// AccessBulkChange defines model for AccessBulkChange.
+type AccessBulkChange struct {
+	Add    *[]AccessBulkAdd    `json:"add,omitempty"`
+	Remove *[]AccessBulkRemove `json:"remove,omitempty"`
+	Update *[]AccessBulkUpdate `json:"update,omitempty"`
+}
+
+// AccessBulkCounts defines model for AccessBulkCounts.
+type AccessBulkCounts struct {
+	Add    int `json:"add"`
+	Remove int `json:"remove"`
+	Update int `json:"update"`
+}
+
+// AccessBulkEffect defines model for AccessBulkEffect.
+type AccessBulkEffect struct {
+	// Permissions The permissions that would be gained or lost.
+	Permissions []Permission `json:"permissions"`
+	Target      AccessTarget `json:"target"`
+}
+
+// AccessBulkPerson defines model for AccessBulkPerson.
+type AccessBulkPerson struct {
+	Gains   []AccessBulkEffect `json:"gains"`
+	Loses   []AccessBulkEffect `json:"loses"`
+	Subject Subject            `json:"subject"`
+}
+
+// AccessBulkPreview defines model for AccessBulkPreview.
+type AccessBulkPreview struct {
+	ApprovalsRequired bool               `json:"approvalsRequired"`
+	Changes           AccessBulkCounts   `json:"changes"`
+	Digest            string             `json:"digest"`
+	People            []AccessBulkPerson `json:"people"`
+}
+
+// AccessBulkRemove defines model for AccessBulkRemove.
+type AccessBulkRemove struct {
+	GrantID openapi_types.UUID `json:"grantId"`
+}
+
+// AccessBulkRequest defines model for AccessBulkRequest.
+type AccessBulkRequest struct {
+	Changes AccessBulkChange `json:"changes"`
+}
+
+// AccessBulkResult defines model for AccessBulkResult.
+type AccessBulkResult struct {
+	Changes         AccessBulkCounts     `json:"changes"`
+	CreatedGrantIds []openapi_types.UUID `json:"createdGrantIds"`
+	Digest          string               `json:"digest"`
+	People          []AccessBulkPerson   `json:"people"`
+	RemovedGrantIds []openapi_types.UUID `json:"removedGrantIds"`
+	UpdatedGrantIds []openapi_types.UUID `json:"updatedGrantIds"`
+}
+
+// AccessBulkSubject defines model for AccessBulkSubject.
+type AccessBulkSubject struct {
+	ID   openapi_types.UUID `json:"id"`
+	Kind SubjectKind        `json:"kind"`
+}
+
+// AccessBulkTarget One scope or one instance. Send exactly one of scopeId and instanceId.
+type AccessBulkTarget struct {
+	InstanceID *openapi_types.UUID `json:"instanceId,omitempty"`
+	ScopeID    *openapi_types.UUID `json:"scopeId,omitempty"`
+}
+
+// AccessBulkUpdate defines model for AccessBulkUpdate.
+type AccessBulkUpdate struct {
+	GrantID openapi_types.UUID `json:"grantId"`
+
+	// Included What a grant on a group does with members that do not live there. They receive only the permissions that concern an instance. With `none` they are not covered. With `approval` those present are covered and later ones wait. With `automatic` all of them are covered at once.
+	Included IncludedAccess `json:"included"`
+}
+
+// AccessCause defines model for AccessCause.
+type AccessCause string
+
+// AccessEffectState defines model for AccessEffectState.
+type AccessEffectState string
+
+// AccessExport defines model for AccessExport.
+type AccessExport struct {
+	Items []AccessFinding `json:"items"`
+}
+
+// AccessFinding defines model for AccessFinding.
+type AccessFinding struct {
+	Permissions []Permission   `json:"permissions"`
+	Reasons     []AccessReason `json:"reasons"`
+	Subject     Subject        `json:"subject"`
+	Target      AccessTarget   `json:"target"`
+}
+
+// AccessMembership Why an instance belongs beneath the scope of a grant.
+type AccessMembership struct {
+	Cause AccessCause `json:"cause"`
+
+	// Path Groups and applications from the grant's scope to the holder, including both.
+	Path  []ScopeReference `json:"path"`
+	Scope ScopeReference   `json:"scope"`
+}
+
+// AccessOrigin Whether a grant was made directly or came from an identity provider's group mapping.
+type AccessOrigin string
+
+// AccessOverviewPage defines model for AccessOverviewPage.
+type AccessOverviewPage struct {
+	Incomplete bool            `json:"incomplete"`
+	Items      []AccessFinding `json:"items"`
+	NextCursor *string         `json:"nextCursor,omitempty"`
+	Summary    *AccessSummary  `json:"summary,omitempty"`
+}
+
+// AccessReason One grant that reaches the target, or would after approval.
+type AccessReason struct {
+	Effect        AccessEffectState   `json:"effect"`
+	EnvironmentID *openapi_types.UUID `json:"environmentId,omitempty"`
+	GrantID       openapi_types.UUID  `json:"grantId"`
+
+	// Home Whether the instance lives beneath the grant scope and receives the whole role.
+	Home bool `json:"home"`
+
+	// Included What a grant on a group does with members that do not live there. They receive only the permissions that concern an instance. With `none` they are not covered. With `approval` those present are covered and later ones wait. With `automatic` all of them are covered at once.
+	Included *IncludedAccess `json:"included,omitempty"`
+
+	// InstanceID Set when the grant is on one instance.
+	InstanceID *openapi_types.UUID `json:"instanceId,omitempty"`
+	MappingID  *openapi_types.UUID `json:"mappingId,omitempty"`
+	Membership *[]AccessMembership `json:"membership,omitempty"`
+
+	// Origin Whether a grant was made directly or came from an identity provider's group mapping.
+	Origin AccessOrigin `json:"origin"`
+
+	// Permissions What the grant contributes, or would contribute after approval.
+	Permissions []Permission `json:"permissions"`
+
+	// Role Each role from `viewer` to `admin` includes the ones before it. `auditor` stands apart. It reads configuration and the audit log and changes nothing. `custom` stands for the workspace role that `roleId` names.
+	Role   Role                `json:"role"`
+	RoleID *openapi_types.UUID `json:"roleId,omitempty"`
+
+	// RoleName The name of a custom role.
+	RoleName *string           `json:"roleName,omitempty"`
+	Scope    *ScopeReference   `json:"scope,omitempty"`
+	State    AccessReasonState `json:"state"`
+}
+
+// AccessReasonState defines model for AccessReason.State.
+type AccessReasonState string
+
 // AccessRequestState defines model for AccessRequestState.
 type AccessRequestState string
+
+// AccessRoleUse defines model for AccessRoleUse.
+type AccessRoleUse struct {
+	Name string `json:"name"`
+
+	// Role Each role from `viewer` to `admin` includes the ones before it. `auditor` stands apart. It reads configuration and the audit log and changes nothing. `custom` stands for the workspace role that `roleId` names.
+	Role   Role                `json:"role"`
+	RoleID *openapi_types.UUID `json:"roleId,omitempty"`
+}
+
+// AccessSummary defines model for AccessSummary.
+type AccessSummary struct {
+	// FutureMemberGrants Grants on groups that include future members.
+	FutureMemberGrants int `json:"futureMemberGrants"`
+
+	// Incomplete Whether the reader cannot see all of the workspace.
+	Incomplete bool `json:"incomplete"`
+
+	// PeopleWithoutAccess Members with no direct or mapped grant.
+	PeopleWithoutAccess int             `json:"peopleWithoutAccess"`
+	UnusedRoles         []AccessRoleUse `json:"unusedRoles"`
+
+	// WaitingRequests Requests for included members waiting for approval.
+	WaitingRequests int `json:"waitingRequests"`
+}
+
+// AccessTarget defines model for AccessTarget.
+type AccessTarget struct {
+	// ApplicationID The application of an instance target.
+	ApplicationID *openapi_types.UUID `json:"applicationId,omitempty"`
+
+	// EnvironmentID The environment of an instance target.
+	EnvironmentID *openapi_types.UUID `json:"environmentId,omitempty"`
+	ID            openapi_types.UUID  `json:"id"`
+	Kind          AccessTargetKind    `json:"kind"`
+	Name          string              `json:"name"`
+
+	// Path The path of a scope target.
+	Path      *string    `json:"path,omitempty"`
+	ScopeKind *ScopeKind `json:"scopeKind,omitempty"`
+}
+
+// AccessTargetKind defines model for AccessTargetKind.
+type AccessTargetKind string
 
 // AccountRecovery defines model for AccountRecovery.
 type AccountRecovery struct {
@@ -7713,6 +8049,75 @@ type ListWorkspacesParams struct {
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
+// ApplyAccessBulkParams defines parameters for ApplyAccessBulk.
+type ApplyAccessBulkParams struct {
+	// IdempotencyKey Repeating a key returns the original result. Reusing one with a different request fails with `idempotency_mismatch`.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
+// ExportAccessParams defines parameters for ExportAccess.
+type ExportAccessParams struct {
+	Format        *ExportAccessParamsFormat `form:"format,omitempty" json:"format,omitempty"`
+	SubjectID     *openapi_types.UUID       `form:"subjectId,omitempty" json:"subjectId,omitempty"`
+	Role          *string                   `form:"role,omitempty" json:"role,omitempty"`
+	Permission    *Permission               `form:"permission,omitempty" json:"permission,omitempty"`
+	ScopeID       *openapi_types.UUID       `form:"scopeId,omitempty" json:"scopeId,omitempty"`
+	GroupID       *openapi_types.UUID       `form:"groupId,omitempty" json:"groupId,omitempty"`
+	InstanceID    *openapi_types.UUID       `form:"instanceId,omitempty" json:"instanceId,omitempty"`
+	EnvironmentID *openapi_types.UUID       `form:"environmentId,omitempty" json:"environmentId,omitempty"`
+	Origin        *AccessOrigin             `form:"origin,omitempty" json:"origin,omitempty"`
+}
+
+// ExportAccessParamsFormat defines parameters for ExportAccess.
+type ExportAccessParamsFormat string
+
+// GetAccessOverviewParams defines parameters for GetAccessOverview.
+type GetAccessOverviewParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// SubjectID Return only findings about this person or token.
+	SubjectID *openapi_types.UUID `form:"subjectId,omitempty" json:"subjectId,omitempty"`
+
+	// Role Return only findings with a reason of this built-in role or custom role name or ID.
+	Role *string `form:"role,omitempty" json:"role,omitempty"`
+
+	// Permission Return only findings whose effective permissions include this one.
+	Permission *Permission `form:"permission,omitempty" json:"permission,omitempty"`
+
+	// ScopeID Return only targets in this scope or beneath it.
+	ScopeID *openapi_types.UUID `form:"scopeId,omitempty" json:"scopeId,omitempty"`
+
+	// GroupID Return only targets that the group contains.
+	GroupID *openapi_types.UUID `form:"groupId,omitempty" json:"groupId,omitempty"`
+
+	// InstanceID Return only findings about this instance.
+	InstanceID *openapi_types.UUID `form:"instanceId,omitempty" json:"instanceId,omitempty"`
+
+	// EnvironmentID Return only access that applies in this environment.
+	EnvironmentID *openapi_types.UUID `form:"environmentId,omitempty" json:"environmentId,omitempty"`
+
+	// Origin Return only findings with a direct or mapped grant.
+	Origin *AccessOrigin `form:"origin,omitempty" json:"origin,omitempty"`
+}
+
+// GetSelfAccessParams defines parameters for GetSelfAccess.
+type GetSelfAccessParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor        *Cursor             `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Role          *string             `form:"role,omitempty" json:"role,omitempty"`
+	Permission    *Permission         `form:"permission,omitempty" json:"permission,omitempty"`
+	ScopeID       *openapi_types.UUID `form:"scopeId,omitempty" json:"scopeId,omitempty"`
+	GroupID       *openapi_types.UUID `form:"groupId,omitempty" json:"groupId,omitempty"`
+	InstanceID    *openapi_types.UUID `form:"instanceId,omitempty" json:"instanceId,omitempty"`
+	EnvironmentID *openapi_types.UUID `form:"environmentId,omitempty" json:"environmentId,omitempty"`
+	Origin        *AccessOrigin       `form:"origin,omitempty" json:"origin,omitempty"`
+}
+
 // ListAgentsParams defines parameters for ListAgents.
 type ListAgentsParams struct {
 	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
@@ -8683,6 +9088,12 @@ type CreateWorkspaceJSONRequestBody = WorkspaceCreate
 // UpdateWorkspaceJSONRequestBody defines body for UpdateWorkspace for application/json ContentType.
 type UpdateWorkspaceJSONRequestBody = WorkspaceUpdate
 
+// ApplyAccessBulkJSONRequestBody defines body for ApplyAccessBulk for application/json ContentType.
+type ApplyAccessBulkJSONRequestBody = AccessBulkApply
+
+// PreviewAccessBulkJSONRequestBody defines body for PreviewAccessBulk for application/json ContentType.
+type PreviewAccessBulkJSONRequestBody = AccessBulkRequest
+
 // UpdateAgentJSONRequestBody defines body for UpdateAgent for application/json ContentType.
 type UpdateAgentJSONRequestBody = AgentUpdate
 
@@ -9111,6 +9522,24 @@ type ServerInterface interface {
 	// UpdateWorkspace Rename a workspace.
 	// (PATCH /workspaces/{workspaceId})
 	UpdateWorkspace(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID)
+	// ApplyAccessBulk Apply adding, changing, and removing many grants atomically.
+	// (POST /workspaces/{workspaceId}/access/bulk/apply)
+	ApplyAccessBulk(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, params ApplyAccessBulkParams)
+	// PreviewAccessBulk Preview adding, changing, and removing many grants.
+	// (POST /workspaces/{workspaceId}/access/bulk/preview)
+	PreviewAccessBulk(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID)
+	// ExportAccess Export access findings as CSV or JSON.
+	// (GET /workspaces/{workspaceId}/access/export)
+	ExportAccess(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, params ExportAccessParams)
+	// GetAccessOverview Read who can reach what, with effective permissions and reasons.
+	// (GET /workspaces/{workspaceId}/access/overview)
+	GetAccessOverview(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, params GetAccessOverviewParams)
+	// GetSelfAccess Read your own access and its reasons.
+	// (GET /workspaces/{workspaceId}/access/self)
+	GetSelfAccess(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, params GetSelfAccessParams)
+	// GetAccessSummary Summarise access that is missing, unused, growing, or waiting.
+	// (GET /workspaces/{workspaceId}/access/summary)
+	GetAccessSummary(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID)
 	// ListAgents List agents.
 	// (GET /workspaces/{workspaceId}/agents)
 	ListAgents(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, params ListAgentsParams)
@@ -11233,6 +11662,559 @@ func (siw *ServerInterfaceWrapper) UpdateWorkspace(w http.ResponseWriter, r *htt
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.UpdateWorkspace(w, r, workspaceID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ApplyAccessBulk operation middleware
+func (siw *ServerInterfaceWrapper) ApplyAccessBulk(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ApplyAccessBulkParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ApplyAccessBulk(w, r, workspaceID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PreviewAccessBulk operation middleware
+func (siw *ServerInterfaceWrapper) PreviewAccessBulk(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PreviewAccessBulk(w, r, workspaceID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ExportAccess operation middleware
+func (siw *ServerInterfaceWrapper) ExportAccess(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ExportAccessParams
+
+	// ------------- Optional query parameter "format" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "format", r.URL.Query(), &params.Format, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "format"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "format", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "subjectId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "subjectId", r.URL.Query(), &params.SubjectID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "subjectId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "subjectId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "role" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "role", r.URL.Query(), &params.Role, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "role"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "role", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "permission" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "permission", r.URL.Query(), &params.Permission, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "permission"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "permission", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "scopeId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "scopeId", r.URL.Query(), &params.ScopeID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "scopeId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "scopeId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "groupId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "groupId", r.URL.Query(), &params.GroupID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "groupId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "groupId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "instanceId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "instanceId", r.URL.Query(), &params.InstanceID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "instanceId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "instanceId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "environmentId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "environmentId", r.URL.Query(), &params.EnvironmentID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "environmentId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "environmentId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "origin" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "origin", r.URL.Query(), &params.Origin, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "origin"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "origin", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ExportAccess(w, r, workspaceID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAccessOverview operation middleware
+func (siw *ServerInterfaceWrapper) GetAccessOverview(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetAccessOverviewParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "subjectId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "subjectId", r.URL.Query(), &params.SubjectID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "subjectId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "subjectId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "role" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "role", r.URL.Query(), &params.Role, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "role"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "role", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "permission" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "permission", r.URL.Query(), &params.Permission, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "permission"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "permission", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "scopeId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "scopeId", r.URL.Query(), &params.ScopeID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "scopeId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "scopeId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "groupId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "groupId", r.URL.Query(), &params.GroupID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "groupId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "groupId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "instanceId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "instanceId", r.URL.Query(), &params.InstanceID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "instanceId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "instanceId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "environmentId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "environmentId", r.URL.Query(), &params.EnvironmentID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "environmentId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "environmentId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "origin" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "origin", r.URL.Query(), &params.Origin, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "origin"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "origin", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAccessOverview(w, r, workspaceID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetSelfAccess operation middleware
+func (siw *ServerInterfaceWrapper) GetSelfAccess(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetSelfAccessParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "role" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "role", r.URL.Query(), &params.Role, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "role"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "role", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "permission" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "permission", r.URL.Query(), &params.Permission, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "permission"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "permission", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "scopeId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "scopeId", r.URL.Query(), &params.ScopeID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "scopeId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "scopeId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "groupId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "groupId", r.URL.Query(), &params.GroupID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "groupId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "groupId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "instanceId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "instanceId", r.URL.Query(), &params.InstanceID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "instanceId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "instanceId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "environmentId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "environmentId", r.URL.Query(), &params.EnvironmentID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "environmentId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "environmentId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "origin" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "origin", r.URL.Query(), &params.Origin, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "origin"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "origin", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetSelfAccess(w, r, workspaceID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAccessSummary operation middleware
+func (siw *ServerInterfaceWrapper) GetAccessSummary(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAccessSummary(w, r, workspaceID)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -25034,6 +26016,12 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/backup-batches", wrapper.CreateBackupBatch)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/backup-batches/{batchId}", wrapper.GetBackupBatch)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/backup-batches/{batchId}/retry", wrapper.RetryBackupBatch)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/access/overview", wrapper.GetAccessOverview)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/access/self", wrapper.GetSelfAccess)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/access/summary", wrapper.GetAccessSummary)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/access/export", wrapper.ExportAccess)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/access/bulk/preview", wrapper.PreviewAccessBulk)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/access/bulk/apply", wrapper.ApplyAccessBulk)
 
 	return m
 }

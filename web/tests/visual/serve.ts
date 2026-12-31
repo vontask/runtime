@@ -1,5 +1,6 @@
 import type {Page, Route} from "@playwright/test";
 
+import {accessOverview, accessSelf, accessSummary} from "./access-fixtures";
 import * as data from "./fixtures";
 import {uuid} from "./fixtures";
 import {bulkOperations, bulkPreview, contents} from "./group-fixtures";
@@ -90,6 +91,18 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
         }
     },
     "bulk-operations": (_, [, id]) => id === "preview" ? bulkPreview : page(bulkOperations),
+    access: (_, [, part]) => {
+        switch (part) {
+            case "overview":
+                return accessOverview;
+            case "self":
+                return accessSelf;
+            case "summary":
+                return accessSummary;
+            default:
+                return refuse(404, "not_found", "Not found.");
+        }
+    },
     "instance-access-requests": () => page([]),
     "instance-grants": () => page([]),
     environments: () => page(data.environments),

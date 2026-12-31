@@ -413,6 +413,53 @@ export function grantsQuery(workspaceId: string) {
     });
 }
 
+export interface AccessFilter {
+    readonly subjectId?: string | undefined;
+    readonly role?: string | undefined;
+    readonly permission?: Schema<"Permission"> | undefined;
+    readonly scopeId?: string | undefined;
+    readonly groupId?: string | undefined;
+    readonly instanceId?: string | undefined;
+    readonly environmentId?: string | undefined;
+    readonly origin?: Schema<"AccessOrigin"> | undefined;
+}
+
+export function accessOverviewQuery(workspaceId: string, filter: AccessFilter) {
+    return infiniteQueryOptions({
+        queryKey: [workspaceId, "grant", "access-overview", filter],
+        queryFn: ({signal, pageParam}) => unwrap(api.GET("/workspaces/{workspaceId}/access/overview", {
+            signal,
+            params: {path: {workspaceId}, query: {limit: HISTORY_SIZE, cursor: pageParam, ...filter}},
+        })),
+        ...paging,
+        placeholderData: keepPreviousData,
+    });
+}
+
+export function selfAccessQuery(workspaceId: string, filter: AccessFilter) {
+    const {subjectId: _subjectId, ...rest} = filter;
+
+    return infiniteQueryOptions({
+        queryKey: [workspaceId, "grant", "access-self", rest],
+        queryFn: ({signal, pageParam}) => unwrap(api.GET("/workspaces/{workspaceId}/access/self", {
+            signal,
+            params: {path: {workspaceId}, query: {limit: HISTORY_SIZE, cursor: pageParam, ...rest}},
+        })),
+        ...paging,
+        placeholderData: keepPreviousData,
+    });
+}
+
+export function accessSummaryQuery(workspaceId: string) {
+    return queryOptions({
+        queryKey: [workspaceId, "grant", "access-summary"],
+        queryFn: ({signal}) => unwrap(api.GET("/workspaces/{workspaceId}/access/summary", {
+            signal,
+            params: {path: {workspaceId}},
+        })),
+    });
+}
+
 export function groupQuery(workspaceId: string, scopeId: string) {
     return queryOptions({
         queryKey: [workspaceId, "group", "contents", scopeId],

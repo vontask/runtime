@@ -5470,6 +5470,138 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/workspaces/{workspaceId}/access/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Read who can reach what, with effective permissions and reasons.
+         * @description Returns one page of findings, from a subject to the scopes and instances they reach and from a target to the people and tokens that reach it. Needs `access.manage` or the `auditor` role at the targets shown. Findings outside the scopes where the reader holds one of those roles are left out.
+         */
+        get: operations["getAccessOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/access/self": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Read your own access and its reasons.
+         * @description Available to any signed-in person or token. Shows only the caller's own findings, and leaves out the names of groups that the caller cannot read.
+         */
+        get: operations["getSelfAccess"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/access/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Summarise access that is missing, unused, growing, or waiting.
+         * @description Lists people without access, unused roles, grants that include future members, and requests waiting for approval, within the scopes where the reader manages access or is an auditor.
+         */
+        get: operations["getAccessSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/access/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Export access findings as CSV or JSON.
+         * @description Accepts the same filters as the overview, respects the same permissions, and records an audit entry before returning anything.
+         */
+        get: operations["exportAccess"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/access/bulk/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview adding, changing, and removing many grants.
+         * @description Validates every change as the single-grant endpoints do, including delegation limits and governance. Nothing is saved. Reports whether a policy would require approval, and what each person gains and loses.
+         */
+        post: operations["previewAccessBulk"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/access/bulk/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Apply adding, changing, and removing many grants atomically.
+         * @description Everything succeeds or nothing changes. The digest from the preview must match the request. A change that a policy requires an approval for fails with `approval_required`, as a single grant change does.
+         */
+        post: operations["applyAccessBulk"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -10020,6 +10152,178 @@ export interface components {
         EffectiveBackupPolicies: {
             items: components["schemas"]["EffectiveBackupPolicy"][];
             exempt: boolean;
+        };
+        /**
+         * @description Whether a grant was made directly or came from an identity provider's group mapping.
+         * @enum {string}
+         */
+        AccessOrigin: "direct" | "mapped";
+        /** @enum {string} */
+        AccessTargetKind: "scope" | "instance";
+        AccessTarget: {
+            kind: components["schemas"]["AccessTargetKind"];
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @description The path of a scope target. */
+            path?: string;
+            scopeKind?: components["schemas"]["ScopeKind"];
+            /**
+             * Format: uuid
+             * @description The application of an instance target.
+             */
+            applicationId?: string;
+            /**
+             * Format: uuid
+             * @description The environment of an instance target.
+             */
+            environmentId?: string;
+        };
+        /** @enum {string} */
+        AccessCause: "home" | "included" | "rule";
+        /** @description Why an instance belongs beneath the scope of a grant. */
+        AccessMembership: {
+            scope: components["schemas"]["ScopeReference"];
+            cause: components["schemas"]["AccessCause"];
+            /** @description Groups and applications from the grant's scope to the holder, including both. */
+            path: components["schemas"]["ScopeReference"][];
+        };
+        /** @enum {string} */
+        AccessEffectState: "effective" | "waiting" | "rejected" | "no_effect";
+        /** @description One grant that reaches the target, or would after approval. */
+        AccessReason: {
+            /** Format: uuid */
+            grantId: string;
+            role: components["schemas"]["Role"];
+            /** Format: uuid */
+            roleId?: string;
+            /** @description The name of a custom role. */
+            roleName?: string;
+            origin: components["schemas"]["AccessOrigin"];
+            /** Format: uuid */
+            mappingId?: string;
+            /** @enum {string} */
+            state: "approved" | "waiting" | "rejected";
+            effect: components["schemas"]["AccessEffectState"];
+            /** @description What the grant contributes, or would contribute after approval. */
+            permissions: components["schemas"]["Permission"][];
+            scope?: components["schemas"]["ScopeReference"];
+            /** Format: uuid */
+            environmentId?: string;
+            /**
+             * Format: uuid
+             * @description Set when the grant is on one instance.
+             */
+            instanceId?: string;
+            included?: components["schemas"]["IncludedAccess"];
+            /** @description Whether the instance lives beneath the grant scope and receives the whole role. */
+            home: boolean;
+            membership?: components["schemas"]["AccessMembership"][];
+        };
+        AccessFinding: {
+            subject: components["schemas"]["Subject"];
+            target: components["schemas"]["AccessTarget"];
+            permissions: components["schemas"]["Permission"][];
+            reasons: components["schemas"]["AccessReason"][];
+        };
+        AccessRoleUse: {
+            role: components["schemas"]["Role"];
+            /** Format: uuid */
+            roleId?: string;
+            name: string;
+        };
+        AccessSummary: {
+            /** @description Members with no direct or mapped grant. */
+            peopleWithoutAccess: number;
+            unusedRoles: components["schemas"]["AccessRoleUse"][];
+            /** @description Grants on groups that include future members. */
+            futureMemberGrants: number;
+            /** @description Requests for included members waiting for approval. */
+            waitingRequests: number;
+            /** @description Whether the reader cannot see all of the workspace. */
+            incomplete: boolean;
+        };
+        AccessOverviewPage: {
+            items: components["schemas"]["AccessFinding"][];
+            nextCursor?: string;
+            incomplete: boolean;
+            summary?: components["schemas"]["AccessSummary"];
+        };
+        AccessExport: {
+            items: components["schemas"]["AccessFinding"][];
+        };
+        AccessBulkSubject: {
+            kind: components["schemas"]["SubjectKind"];
+            /** Format: uuid */
+            id: string;
+        };
+        /** @description One scope or one instance. Send exactly one of scopeId and instanceId. */
+        AccessBulkTarget: {
+            /** Format: uuid */
+            scopeId?: string;
+            /** Format: uuid */
+            instanceId?: string;
+        };
+        AccessBulkAdd: {
+            subjects: components["schemas"]["AccessBulkSubject"][];
+            targets: components["schemas"]["AccessBulkTarget"][];
+            role: components["schemas"]["Role"];
+            /** Format: uuid */
+            roleId?: string;
+            /** Format: uuid */
+            environmentId?: string;
+            included?: components["schemas"]["IncludedAccess"];
+            members?: components["schemas"]["MemberChoice"];
+        };
+        AccessBulkUpdate: {
+            /** Format: uuid */
+            grantId: string;
+            included: components["schemas"]["IncludedAccess"];
+        };
+        AccessBulkRemove: {
+            /** Format: uuid */
+            grantId: string;
+        };
+        AccessBulkChange: {
+            add?: components["schemas"]["AccessBulkAdd"][];
+            update?: components["schemas"]["AccessBulkUpdate"][];
+            remove?: components["schemas"]["AccessBulkRemove"][];
+        };
+        AccessBulkRequest: {
+            changes: components["schemas"]["AccessBulkChange"];
+        };
+        AccessBulkApply: {
+            changes: components["schemas"]["AccessBulkChange"];
+            digest: string;
+        };
+        AccessBulkEffect: {
+            target: components["schemas"]["AccessTarget"];
+            /** @description The permissions that would be gained or lost. */
+            permissions: components["schemas"]["Permission"][];
+        };
+        AccessBulkPerson: {
+            subject: components["schemas"]["Subject"];
+            gains: components["schemas"]["AccessBulkEffect"][];
+            loses: components["schemas"]["AccessBulkEffect"][];
+        };
+        AccessBulkCounts: {
+            add: number;
+            update: number;
+            remove: number;
+        };
+        AccessBulkPreview: {
+            digest: string;
+            approvalsRequired: boolean;
+            changes: components["schemas"]["AccessBulkCounts"];
+            people: components["schemas"]["AccessBulkPerson"][];
+        };
+        AccessBulkResult: {
+            digest: string;
+            changes: components["schemas"]["AccessBulkCounts"];
+            createdGrantIds: string[];
+            updatedGrantIds: string[];
+            removedGrantIds: string[];
+            people: components["schemas"]["AccessBulkPerson"][];
         };
     };
     responses: {
@@ -18857,6 +19161,197 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BackupBatch"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getAccessOverview: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Return only findings about this person or token. */
+                subjectId?: string;
+                /** @description Return only findings with a reason of this built-in role or custom role name or ID. */
+                role?: string;
+                /** @description Return only findings whose effective permissions include this one. */
+                permission?: components["schemas"]["Permission"];
+                /** @description Return only targets in this scope or beneath it. */
+                scopeId?: string;
+                /** @description Return only targets that the group contains. */
+                groupId?: string;
+                /** @description Return only findings about this instance. */
+                instanceId?: string;
+                /** @description Return only access that applies in this environment. */
+                environmentId?: string;
+                /** @description Return only findings with a direct or mapped grant. */
+                origin?: components["schemas"]["AccessOrigin"];
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Findings and summary */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccessOverviewPage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getSelfAccess: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                role?: string;
+                permission?: components["schemas"]["Permission"];
+                scopeId?: string;
+                groupId?: string;
+                instanceId?: string;
+                environmentId?: string;
+                origin?: components["schemas"]["AccessOrigin"];
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Your findings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccessOverviewPage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getAccessSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Summary */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccessSummary"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    exportAccess: {
+        parameters: {
+            query?: {
+                format?: "csv" | "json";
+                subjectId?: string;
+                role?: string;
+                permission?: components["schemas"]["Permission"];
+                scopeId?: string;
+                groupId?: string;
+                instanceId?: string;
+                environmentId?: string;
+                origin?: components["schemas"]["AccessOrigin"];
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Exported findings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                    "application/json": components["schemas"]["AccessExport"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    previewAccessBulk: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccessBulkRequest"];
+            };
+        };
+        responses: {
+            /** @description Preview */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccessBulkPreview"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    applyAccessBulk: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Repeating a key returns the original result. Reusing one with a different request fails with `idempotency_mismatch`. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccessBulkApply"];
+            };
+        };
+        responses: {
+            /** @description Result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccessBulkResult"];
                 };
             };
             default: components["responses"]["Error"];

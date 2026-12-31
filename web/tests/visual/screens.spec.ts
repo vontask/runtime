@@ -1,6 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import {expect, test, type Page} from "@playwright/test";
 
+import {accessBulkPreview} from "./access-fixtures";
 import * as data from "./fixtures";
 import {assetVersions, changes, preview, principal, uuid} from "./fixtures";
 import {
@@ -1693,6 +1694,43 @@ const SCREENS: readonly Screen[] = [
             await page.getByRole("button", {name: "main-db", exact: true}).click();
             await page.getByRole("button", {name: "Run operation"}).click();
             await expect(page.getByRole("dialog", {name: "Run driver operation"})).toBeVisible();
+        },
+    },
+    {name: "access", path: `${base}/access`},
+    {name: "access-self", path: `${base}/access/self`},
+    {
+        name: "access-bulk-preview",
+        path: `${base}/access`,
+        overrides: {"POST access/bulk/preview": accessBulkPreview},
+        act: async page => {
+            await page.getByRole("button", {name: "Bulk change"}).click();
+
+            const dialog = page.getByRole("dialog", {name: "Change access in bulk"});
+
+            await expect(dialog).toBeVisible();
+            await dialog.getByRole("checkbox", {name: /Aroha Ngata/}).check();
+            await dialog.getByRole("checkbox", {name: "/games group", exact: true}).check();
+            await dialog.getByRole("button", {name: "Preview", exact: true}).click();
+            await expect(dialog.getByText("Ready to apply")).toBeVisible();
+            await expect(dialog.getByText(/Gains/).first()).toBeVisible();
+        },
+    },
+    {
+        name: "access-bulk-waiting",
+        path: `${base}/access`,
+        overrides: {
+            "POST access/bulk/preview": {...accessBulkPreview, approvalsRequired: true},
+        },
+        act: async page => {
+            await page.getByRole("button", {name: "Bulk change"}).click();
+
+            const dialog = page.getByRole("dialog", {name: "Change access in bulk"});
+
+            await dialog.getByRole("checkbox", {name: /Aroha Ngata/}).check();
+            await dialog.getByRole("checkbox", {name: "/games group", exact: true}).check();
+            await dialog.getByRole("button", {name: "Preview", exact: true}).click();
+            await expect(dialog.getByText("A policy requires approval; apply cannot continue")).toBeVisible();
+            await expect(dialog.getByRole("button", {name: "Apply changes"})).toBeDisabled();
         },
     },
 ];

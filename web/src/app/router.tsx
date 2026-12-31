@@ -5,6 +5,7 @@ import type {ReactElement} from "react";
 
 import {ApiError} from "@/api/client";
 import {principalQuery} from "@/api/queries";
+import {AccessPage} from "@/features/access/access-page";
 import {AssetsPage} from "@/features/assets/assets-page";
 import {BackupsPage} from "@/features/backups/backups-page";
 import {DatastoresPage} from "@/features/datastores/datastores-page";
@@ -220,6 +221,8 @@ const pages = [
     createRoute({getParentRoute, path: "/templates/$templateId/apply", component: ApplyPage}),
     createRoute({getParentRoute, path: "/activity", component: ActivityPage}),
     createRoute({getParentRoute, path: "/activity/$view", component: ActivityPage}),
+    createRoute({getParentRoute, path: "/access", component: AccessPage}),
+    createRoute({getParentRoute, path: "/access/$view", component: AccessPage}),
     createRoute({getParentRoute, path: "/settings", component: SettingsPage}),
     createRoute({getParentRoute, path: "/settings/$section", component: SettingsPage}),
 ] as const;
