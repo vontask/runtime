@@ -1,6 +1,7 @@
 # Docs Workflow
 
-Follow the [Editorial Standard](editorial-standard.md) for all human-readable text, including internal prose.
+Follow the [Editorial Standard](editorial-standard.md) for all prose. Complete its
+[editorial review](editorial-standard.md#editorial-review) for new or substantially revised documentation.
 
 This guide defines the mandatory documentation workflow for participating repositories.
 
