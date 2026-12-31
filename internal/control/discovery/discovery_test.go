@@ -905,20 +905,26 @@ func TestPoliciesImportWithoutAPerson(t *testing.T) {
 func TestContentIsBounded(t *testing.T) {
 	f := newFixture(t)
 	placed := f.place(t, f.left, f.live)
-	inventory := f.inventory(placed)
 
-	for index := range 130 {
-		inventory.Candidates = append(
-			inventory.Candidates, text(strconv.Itoa(index)+".txt", strings.Repeat("a b\n", rules.ContentLimit/4)),
-		)
+	// An agent splits nothing, but searches that end early can report other files each time.
+	for part := range 4 {
+		inventory := f.inventory(placed)
+		inventory.Complete, inventory.Limit = false, rules.LimitTime
+
+		for index := range 40 {
+			name := strconv.Itoa(part) + "/" + strconv.Itoa(index) + ".txt"
+			inventory.Candidates = append(
+				inventory.Candidates, text(name, strings.Repeat("a b\n", rules.ContentLimit/4)),
+			)
+		}
+
+		f.send(t, inventory)
 	}
-
-	f.send(t, inventory)
 
 	kept := f.count(t, "SELECT count(*) FROM discovery_files WHERE ciphertext IS NOT NULL")
 	listed := f.count(t, "SELECT count(*) FROM discovery_files WHERE state = 'candidate'")
 
-	if kept != 128 || listed != 130 {
+	if kept != 128 || listed != 160 {
 		t.Errorf("%d of %d files have content", kept, listed)
 	}
 
@@ -926,7 +932,7 @@ func TestContentIsBounded(t *testing.T) {
 		t, f.root, 200, get, f.prefix+"/discovery/inventories", nil,
 	).Items[0]
 
-	if !found.Complete || found.Limit == nil || *found.Limit != "content" {
+	if found.Complete || found.Limit == nil || *found.Limit != "content" {
 		t.Errorf("%+v", found)
 	}
 }
