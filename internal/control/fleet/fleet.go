@@ -99,6 +99,10 @@ type Options struct {
 	// Policies supplies policy bundles. Without it, agents have none.
 	Policies Policies
 
+	// Obligations reads what policies may have to do to an instance. Without it, any provider that can run an instance
+	// may hold it.
+	Obligations Obligations
+
 	// Settle decides about an instance that a change of its labels brought within reach of a grant on a group.
 	// Without it, such an instance waits for approval.
 	Settle func(ctx context.Context, tx pgx.Tx, workspace uuid.UUID) error
@@ -134,6 +138,8 @@ type Handler struct {
 
 	policies Policies
 
+	obligations Obligations
+
 	settle func(ctx context.Context, tx pgx.Tx, workspace uuid.UUID) error
 
 	refuse func(ctx context.Context, record audit.Record)
@@ -153,21 +159,22 @@ func NewHandler(pool *pgxpool.Pool, options Options) *Handler {
 	}
 
 	return &Handler{
-		pool:       pool,
-		loader:     options.Loader,
-		reader:     options.Reader,
-		assets:     options.Assets,
-		vault:      options.Vault,
-		registries: options.Registries,
-		clock:      clock,
-		settle:     options.Settle,
-		gate:       options.Gate,
-		sessions:   options.Sessions,
-		transfers:  options.Transfers,
-		policies:   options.Policies,
-		refuse:     options.Refuse,
-		closing:    options.Closing,
-		signals:    newSwitchboard(pool),
+		pool:        pool,
+		loader:      options.Loader,
+		reader:      options.Reader,
+		assets:      options.Assets,
+		vault:       options.Vault,
+		registries:  options.Registries,
+		clock:       clock,
+		settle:      options.Settle,
+		gate:        options.Gate,
+		sessions:    options.Sessions,
+		transfers:   options.Transfers,
+		policies:    options.Policies,
+		obligations: options.Obligations,
+		refuse:      options.Refuse,
+		closing:     options.Closing,
+		signals:     newSwitchboard(pool),
 	}
 }
 

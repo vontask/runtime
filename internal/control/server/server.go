@@ -191,6 +191,8 @@ func New(
 		Sessions:   exchange,
 		Transfers:  carrier,
 		Policies:   mandates,
+
+		Obligations: governance.ResolveObligations,
 	})
 
 	scopes := workspace.NewHandler(pool, gate)

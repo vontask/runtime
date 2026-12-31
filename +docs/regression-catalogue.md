@@ -1185,7 +1185,8 @@ deployment was cancelled.
 down.
 
 **Required:** Work that has begun completes or rolls back offline, and its outcome is delivered as evidence even if
-another attempt was issued.
+another attempt was issued. If the operation ended otherwise in the meantime, the contradiction is audited and shown on
+the instance.
 
 **Contract:** [Held operations](disconnected-operation.md#held-operations)
 

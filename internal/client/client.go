@@ -173,6 +173,45 @@ func (e AssetVerification) Valid() bool {
 	}
 }
 
+// Defines values for AttemptEvidencePhase.
+const (
+	EvidenceAnnounced AttemptEvidencePhase = "announced"
+	EvidenceEnded     AttemptEvidencePhase = "ended"
+)
+
+// Valid indicates whether the value is a known member of the AttemptEvidencePhase enum.
+func (e AttemptEvidencePhase) Valid() bool {
+	switch e {
+	case EvidenceAnnounced:
+		return true
+	case EvidenceEnded:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for AttemptEvidenceStatus.
+const (
+	EvidenceCancelled AttemptEvidenceStatus = "cancelled"
+	EvidenceFailed    AttemptEvidenceStatus = "failed"
+	EvidenceSucceeded AttemptEvidenceStatus = "succeeded"
+)
+
+// Valid indicates whether the value is a known member of the AttemptEvidenceStatus enum.
+func (e AttemptEvidenceStatus) Valid() bool {
+	switch e {
+	case EvidenceCancelled:
+		return true
+	case EvidenceFailed:
+		return true
+	case EvidenceSucceeded:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AuditOutcome.
 const (
 	AuditOutcomeDenied    AuditOutcome = "denied"
@@ -301,17 +340,18 @@ func (e CapacityCause) Valid() bool {
 
 // Defines values for CapacityReasonCode.
 const (
-	CapacityReasonCodeCapabilityMissing   CapacityReasonCode = "capability_missing"
-	CapacityReasonCodeCordoned            CapacityReasonCode = "cordoned"
-	CapacityReasonCodeIncompatible        CapacityReasonCode = "incompatible"
-	CapacityReasonCodeInstanceLimit       CapacityReasonCode = "instance_limit"
-	CapacityReasonCodeInsufficientCPU     CapacityReasonCode = "insufficient_cpu"
-	CapacityReasonCodeInsufficientMemory  CapacityReasonCode = "insufficient_memory"
-	CapacityReasonCodeLabelMismatch       CapacityReasonCode = "label_mismatch"
-	CapacityReasonCodePortConflict        CapacityReasonCode = "port_conflict"
-	CapacityReasonCodeProviderMissing     CapacityReasonCode = "provider_missing"
-	CapacityReasonCodeProviderUnavailable CapacityReasonCode = "provider_unavailable"
-	CapacityReasonCodeStale               CapacityReasonCode = "stale"
+	CapacityReasonCodeCapabilityMissing        CapacityReasonCode = "capability_missing"
+	CapacityReasonCodeCordoned                 CapacityReasonCode = "cordoned"
+	CapacityReasonCodeIncompatible             CapacityReasonCode = "incompatible"
+	CapacityReasonCodeInstanceLimit            CapacityReasonCode = "instance_limit"
+	CapacityReasonCodeInsufficientCPU          CapacityReasonCode = "insufficient_cpu"
+	CapacityReasonCodeInsufficientMemory       CapacityReasonCode = "insufficient_memory"
+	CapacityReasonCodeLabelMismatch            CapacityReasonCode = "label_mismatch"
+	CapacityReasonCodeNoncomplianceUnsupported CapacityReasonCode = "noncompliance_unsupported"
+	CapacityReasonCodePortConflict             CapacityReasonCode = "port_conflict"
+	CapacityReasonCodeProviderMissing          CapacityReasonCode = "provider_missing"
+	CapacityReasonCodeProviderUnavailable      CapacityReasonCode = "provider_unavailable"
+	CapacityReasonCodeStale                    CapacityReasonCode = "stale"
 )
 
 // Valid indicates whether the value is a known member of the CapacityReasonCode enum.
@@ -330,6 +370,8 @@ func (e CapacityReasonCode) Valid() bool {
 	case CapacityReasonCodeInsufficientMemory:
 		return true
 	case CapacityReasonCodeLabelMismatch:
+		return true
+	case CapacityReasonCodeNoncomplianceUnsupported:
 		return true
 	case CapacityReasonCodePortConflict:
 		return true
@@ -2298,6 +2340,25 @@ type AssetVersionPage struct {
 	NextCursor *string        `json:"nextCursor,omitempty"`
 }
 
+// AttemptEvidence What the agent recorded about an attempt whose lease expired. It shows what happened, and changes neither the attempt nor the operation. Absent until the agent has delivered it.
+type AttemptEvidence struct {
+	// Code `lease_expired` or `lease_lost` with `cancelled` means that the agent gave up before it changed the instance.
+	Code *string `json:"code,omitempty"`
+
+	// Phase `announced` when the agent began and no outcome has arrived, which means that it is still working or was interrupted. `ended` once it reported how the attempt ended.
+	Phase      AttemptEvidencePhase `json:"phase"`
+	ReceivedAt time.Time            `json:"receivedAt"`
+
+	// Status Present with `ended`.
+	Status *AttemptEvidenceStatus `json:"status,omitempty"`
+}
+
+// AttemptEvidencePhase `announced` when the agent began and no outcome has arrived, which means that it is still working or was interrupted. `ended` once it reported how the attempt ended.
+type AttemptEvidencePhase string
+
+// AttemptEvidenceStatus Present with `ended`.
+type AttemptEvidenceStatus string
+
 // Audit Names are the ones recorded at the time. Records outlive the resources they describe.
 type Audit struct {
 	// Action Example: grant.created
@@ -4141,17 +4202,23 @@ type Instance struct {
 	ApplicationID openapi_types.UUID  `json:"applicationId"`
 	CreatedAt     time.Time           `json:"createdAt"`
 	Desired       InstanceDesired     `json:"desired"`
-	EnvironmentID openapi_types.UUID  `json:"environmentId"`
-	ID            openapi_types.UUID  `json:"id"`
-	Labels        Labels              `json:"labels"`
-	Name          string              `json:"name"`
-	Observed      InstanceObserved    `json:"observed"`
+
+	// Deviation Why an instance runs a release that Runtime does not want on it. Its agent finished an operation after the lease had expired, and the operation has ended otherwise in the meantime, for example because its approval no longer counted. Runtime leaves the instance as it is. Deploying a release to the application settles it.
+	Deviation     *InstanceDeviation `json:"deviation,omitempty"`
+	EnvironmentID openapi_types.UUID `json:"environmentId"`
+	ID            openapi_types.UUID `json:"id"`
+	Labels        Labels             `json:"labels"`
+	Name          string             `json:"name"`
+	Observed      InstanceObserved   `json:"observed"`
 
 	// OperationID The queued or leased operation, if any.
 	OperationID *openapi_types.UUID `json:"operationId,omitempty"`
 
 	// Permissions What the caller may do with this instance, including through a group. Only reading a single instance returns it.
 	Permissions *[]Permission `json:"permissions,omitempty"`
+
+	// Unenforced The action for prolonged noncompliance that the instance's `loop` policy asks for and its provider cannot carry out. Saving such a policy and placing such an instance are refused, so this appears only after something else changed, such as the home of the application or the capabilities of the agent.
+	Unenforced *UnenforcedAction `json:"unenforced,omitempty"`
 }
 
 // InstanceAccessChoice Takes either items or a filter.
@@ -4230,6 +4297,18 @@ type InstanceDesired struct {
 	ReleaseID *openapi_types.UUID `json:"releaseId,omitempty"`
 	Removed   bool                `json:"removed"`
 	Running   bool                `json:"running"`
+}
+
+// InstanceDeviation Why an instance runs a release that Runtime does not want on it. Its agent finished an operation after the lease had expired, and the operation has ended otherwise in the meantime, for example because its approval no longer counted. Runtime leaves the instance as it is. Deploying a release to the application settles it.
+type InstanceDeviation struct {
+	// Code Why the operation ended, such as `approval_required`.
+	Code         *string             `json:"code,omitempty"`
+	DeploymentID *openapi_types.UUID `json:"deploymentId,omitempty"`
+	OperationID  openapi_types.UUID  `json:"operationId"`
+
+	// ReleaseID The release that the instance runs.
+	ReleaseID openapi_types.UUID `json:"releaseId"`
+	State     OperationState     `json:"state"`
 }
 
 // InstanceGrant A grant on one instance.
@@ -4622,9 +4701,12 @@ type Operation struct {
 
 // OperationAttempt defines model for OperationAttempt.
 type OperationAttempt struct {
-	AgentID    openapi_types.UUID    `json:"agentId"`
-	Attempt    int                   `json:"attempt"`
-	Code       *string               `json:"code,omitempty"`
+	AgentID openapi_types.UUID `json:"agentId"`
+	Attempt int                `json:"attempt"`
+	Code    *string            `json:"code,omitempty"`
+
+	// Evidence What the agent recorded about an attempt whose lease expired. It shows what happened, and changes neither the attempt nor the operation. Absent until the agent has delivered it.
+	Evidence   *AttemptEvidence      `json:"evidence,omitempty"`
 	FinishedAt *time.Time            `json:"finishedAt,omitempty"`
 	Message    *string               `json:"message,omitempty"`
 	StartedAt  time.Time             `json:"startedAt"`
@@ -5999,6 +6081,15 @@ type TransferSpan struct {
 
 // TransferState defines model for TransferState.
 type TransferState string
+
+// UnenforcedAction The action for prolonged noncompliance that the instance's `loop` policy asks for and its provider cannot carry out. Saving such a policy and placing such an instance are refused, so this appears only after something else changed, such as the home of the application or the capabilities of the agent.
+type UnenforcedAction struct {
+	Action LoopResponse `json:"action"`
+
+	// Missing The capabilities that the provider lacks.
+	Missing  []string `json:"missing"`
+	Provider string   `json:"provider"`
+}
 
 // Upload defines model for Upload.
 type Upload struct {

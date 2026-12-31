@@ -127,7 +127,7 @@ func (handler *Handler) takeOpening(ctx context.Context, caller agentIdentity, f
 		}
 
 		if found.deployment != nil {
-			allowed, err := handler.recheckDeployment(ctx, tx, caller.workspace, *found.deployment)
+			allowed, err := handler.recheckDeployment(ctx, tx, caller, found)
 
 			if err != nil || !allowed {
 				return err
@@ -281,14 +281,14 @@ func (handler *Handler) findExpired(ctx context.Context) ([]opening, error) {
 func (handler *Handler) recheckDeployment(
 	ctx context.Context,
 	tx pgx.Tx,
-	workspace uuid.UUID,
-	id uuid.UUID,
+	caller agentIdentity,
+	found opening,
 ) (bool, error) {
 	if handler.gate == nil {
 		return true, nil
 	}
 
-	candidate, owner, state, err := loadCandidate(ctx, tx, workspace, id)
+	candidate, owner, state, err := loadCandidate(ctx, tx, caller.workspace, *found.deployment)
 
 	if err != nil {
 		return false, err
@@ -313,5 +313,12 @@ func (handler *Handler) recheckDeployment(
 		return false, err
 	}
 
-	return false, suspendRollout(system, tx, owner, candidate, ruling, now)
+	if state != awaiting {
+		ruling.Message = "The deployment had started and is held again. " + ruling.explain()
+	}
+
+	// The agent is part of the reason, because it may have been away for as long as the approval was missing.
+	details := map[string]any{"agentId": caller.id, "operationId": found.operation}
+
+	return false, suspendRollout(system, tx, owner, candidate, ruling, details, now)
 }

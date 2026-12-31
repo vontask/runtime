@@ -109,7 +109,18 @@ func TestExpiryDuringPreparationNeverChangesTheInstance(t *testing.T) {
 		if _, reported := r.plane.results["o2"]; reported {
 			t.Error("an expired operation reported a result")
 		}
+		for _, record := range r.plane.auditor.records {
+			if record.Action == "operation.deploy" && record.OperationID == "o2" {
+				explained := record.Phase == protocol.PhaseEnded && record.Outcome == protocol.StatusCancelled
+				if !explained || record.Code != "lease_expired" {
+					t.Errorf("the abandoned attempt was explained as %+v", record)
+				}
+			}
+		}
 	})
+	if !slices.Contains(r.trail(), "operation.deploy:ended") {
+		t.Errorf("trail = %v", r.trail())
+	}
 	r.sound()
 }
 

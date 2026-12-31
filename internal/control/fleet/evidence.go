@@ -236,6 +236,14 @@ func (intake *intake) load(ctx context.Context, records []protocol.Record) error
 		FROM operations o JOIN instances i ON i.id = o.instance_id
 		WHERE o.workspace_id = $1 AND o.agent_id = $2 AND o.id = ANY ($3)`
 
+	// An operation that ends at the same time then sees the evidence, or is seen to have ended. Operations are locked
+	// in the same order everywhere.
+	const overdue = `
+		SELECT o.id FROM operations o
+		WHERE o.workspace_id = $1 AND o.agent_id = $2 AND o.id = ANY ($3) AND EXISTS (
+			SELECT 1 FROM operation_attempts a WHERE a.operation_id = o.id AND a.state = 'expired')
+		ORDER BY o.id FOR NO KEY UPDATE OF o`
+
 	const releases = `
 		SELECT DISTINCT release_id FROM operations WHERE workspace_id = $1 AND agent_id = $2 AND release_id = ANY ($3)`
 
@@ -282,6 +290,15 @@ func (intake *intake) load(ctx context.Context, records []protocol.Record) error
 	}
 
 	intake.operations, err = intake.locate(ctx, operations, named["operation"])
+
+	if err != nil {
+		return err
+	}
+
+	_, err = collectRows(
+		ctx, intake.tx, pgx.RowTo[uuid.UUID], "lock overdue operations", overdue,
+		intake.caller.workspace, intake.caller.id, named["operation"],
+	)
 
 	if err != nil {
 		return err
@@ -544,7 +561,11 @@ func (intake *intake) write(ctx context.Context, record protocol.Record, about r
 		entry.Reporter = intake.caller.id
 	}
 
-	return audit.Write(ctx, intake.tx, entry)
+	if err := audit.Write(ctx, intake.tx, entry); err != nil {
+		return err
+	}
+
+	return intake.attest(ctx, record, about.operation)
 }
 
 // trace keeps paths of files that Runtime itself gave the instance. Any other path is only counted.

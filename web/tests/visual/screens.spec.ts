@@ -1,6 +1,8 @@
 import AxeBuilder from "@axe-core/playwright";
 import {expect, test, type Page} from "@playwright/test";
 
+import type {Schema} from "../../src/api/client";
+
 import * as data from "./fixtures";
 import {assetVersions, changes, preview, principal, uuid} from "./fixtures";
 import {
@@ -115,6 +117,50 @@ const STOPPED = {
     ...data.instances.find(item => SESSION.endsWith(item.id))!,
     desired: {...data.instances[0]!.desired, running: false},
     observed: {...data.instances[0]!.observed, state: "stopped", ready: false},
+};
+
+/** An instance that its agent changed after the approval of the deployment had been withdrawn. */
+const DEVIATING: Schema<"Instance"> = {
+    ...data.instances.find(item => SESSION.endsWith(item.id))!,
+    observed: {
+        ...data.instances.find(item => SESSION.endsWith(item.id))!.observed,
+        releaseId: uuid("release/earlier"),
+    },
+    deviation: {
+        releaseId: uuid("release/earlier"),
+        operationId: reinstalled.id,
+        deploymentId: uuid("deployment/held"),
+        state: "cancelled",
+        code: "approval_required",
+    },
+    unenforced: {action: "quarantine", provider: "docker", missing: ["ports"]},
+};
+
+const SEVERED: Schema<"Operation"> = {
+    ...reinstalled,
+    kind: "deploy",
+    state: "cancelled",
+    code: "approval_required",
+    message: "The deployment waits for approval again.",
+    attempt: 2,
+    attempts: [
+        {
+            attempt: 1,
+            agentId: uuid("syd-02"),
+            state: "expired",
+            startedAt: "2026-11-30T03:40:00Z",
+            finishedAt: "2026-11-30T03:41:00Z",
+            evidence: {phase: "ended", status: "succeeded", receivedAt: "2026-11-30T03:52:00Z"},
+        },
+        {
+            attempt: 2,
+            agentId: uuid("syd-02"),
+            state: "expired",
+            startedAt: "2026-11-30T03:42:00Z",
+            finishedAt: "2026-11-30T03:43:00Z",
+            evidence: {phase: "ended", status: "cancelled", code: "lease_expired", receivedAt: "2026-11-30T03:52:00Z"},
+        },
+    ],
 };
 
 /** Opens the notes, changes them, and saves. */
@@ -449,6 +495,26 @@ const SCREENS: readonly Screen[] = [
         act: async page => {
             await expect(page.getByRole("meter", {name: "Memory in use"})).toBeVisible();
             await expect(page.getByText("player-backups")).toBeVisible();
+        },
+    },
+    {
+        name: "instance-deviation",
+        path: PEER,
+        overrides: {[SESSION]: DEVIATING},
+        act: async page => {
+            await expect(page.getByText("Changed without contact")).toBeVisible();
+            await expect(page.getByText("cannot do that, because it does not")).toBeVisible();
+        },
+    },
+    {
+        name: "operation-evidence",
+        path: `${base}/operations/${reinstalled.id}`,
+        overrides: {[`operations/${reinstalled.id}`]: SEVERED},
+        act: async page => {
+            const evidence = page.getByText("The agent finished the work after losing contact.");
+
+            await expect(evidence).toBeVisible();
+            await evidence.scrollIntoViewIfNeeded();
         },
     },
     {

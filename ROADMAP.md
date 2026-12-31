@@ -190,8 +190,11 @@ with the CLI, without either using an undocumented endpoint.
 - [x] Durable agent evidence journal with deduplication, gap detection, and bounded exhaustion
 - [ ] **Partial:** Signed policy bundles retained by agents, with freshness limits. The server builds, renews, signs,
   and serves them. Agents do not read them yet
-- [ ] Expired leases and withdrawn approvals prevent new work after a disconnection
-- [ ] Optional escalation, quarantine, or shutdown after prolonged noncompliance
+- [x] Expired leases and withdrawn approvals prevent new work after a disconnection, and work that an agent finished
+  meanwhile is shown with its evidence instead of being taken for a success
+- [ ] **Partial:** Optional escalation, quarantine, or shutdown after prolonged noncompliance. Policies are refused, and
+  instances not placed, where a provider cannot enforce the action. Agents do not measure the grace period or carry the
+  action out yet
 - [x] Audit delivery to HTTPS endpoints, and to a file or standard output for log collectors
 - [x] Audit delivery to S3-compatible buckets, to Splunk HTTP Event Collectors, and as ECS documents. Verified against an
       S3-compatible test server and a simulated collector, not against Amazon S3 or Splunk

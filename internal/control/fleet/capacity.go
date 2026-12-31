@@ -26,9 +26,11 @@ type shortage struct {
 
 	labels map[string]string
 
-	count int
+	instances []uuid.UUID
 
 	since time.Time
+
+	owed Obligation
 }
 
 func (handler *Handler) GetCapacity(w http.ResponseWriter, r *http.Request, workspaceID generated.WorkspaceID) {
@@ -90,7 +92,10 @@ func (handler *Handler) GetCapacity(w http.ResponseWriter, r *http.Request, work
 			return
 		}
 
-		capacity.Unsatisfied = append(capacity.Unsatisfied, explainShortage(item, measureManifest(manifest), machines))
+		wanted := measureManifest(manifest)
+		wanted.owed = item.owed
+
+		capacity.Unsatisfied = append(capacity.Unsatisfied, explainShortage(item, wanted, machines))
 	}
 
 	httpapi.Respond(w, r, http.StatusOK, capacity)
@@ -98,8 +103,8 @@ func (handler *Handler) GetCapacity(w http.ResponseWriter, r *http.Request, work
 
 func (handler *Handler) findShortages(ctx context.Context, workspace uuid.UUID) ([]shortage, error) {
 	statement := `
-		SELECT t.application_id, t.environment_id, i.desired_release_id, t.provider, t.labels, count(*),
-			min(i.created_at)
+		SELECT t.application_id, t.environment_id, i.desired_release_id, t.provider, t.labels,
+			array_agg(i.id ORDER BY i.id), min(i.created_at)
 		FROM instances i
 		JOIN targets t ON t.application_id = i.application_id AND t.environment_id = i.environment_id
 		WHERE i.workspace_id = $1 AND i.agent_id IS NULL AND i.removed_at IS NULL AND NOT i.desired_removed
@@ -109,7 +114,8 @@ func (handler *Handler) findShortages(ctx context.Context, workspace uuid.UUID) 
 
 	scan := func(row pgx.CollectableRow) (item shortage, err error) {
 		err = row.Scan(
-			&item.application, &item.environment, &item.release, &item.provider, &item.labels, &item.count, &item.since,
+			&item.application, &item.environment, &item.release, &item.provider, &item.labels, &item.instances,
+			&item.since,
 		)
 
 		return item, err
@@ -118,14 +124,73 @@ func (handler *Handler) findShortages(ctx context.Context, workspace uuid.UUID) 
 	principal := access.Current(ctx).ID
 	roles := access.Roles(access.InstanceRead)
 
-	return collectRows(ctx, handler.pool, scan, "find unplaced instances", statement, workspace, principal, roles)
+	found, err := collectRows(
+		ctx, handler.pool, scan, "find unplaced instances", statement, workspace, principal, roles,
+	)
+
+	if err != nil {
+		return nil, err
+	}
+
+	return handler.splitShortages(ctx, workspace, found)
+}
+
+// splitShortages separates instances of one application that policies treat differently.
+func (handler *Handler) splitShortages(
+	ctx context.Context,
+	workspace uuid.UUID,
+	found []shortage,
+) ([]shortage, error) {
+	var positions []Position
+
+	for _, item := range found {
+		for _, instance := range item.instances {
+			positions = append(positions, Position{
+				Instance: instance, Application: item.application, Environment: item.environment,
+			})
+		}
+	}
+
+	owed, err := handler.findObligations(ctx, handler.pool, workspace, positions)
+
+	if err != nil || len(owed) == 0 {
+		return found, err
+	}
+
+	var separate []shortage
+
+	for _, item := range found {
+		start := len(separate)
+
+		for _, instance := range item.instances {
+			action := owed[instance].Action
+
+			index := slices.IndexFunc(separate[start:], func(part shortage) bool {
+				return part.owed.Action == action
+			})
+
+			if index < 0 {
+				part := item
+				part.instances = nil
+				part.owed = owed[instance]
+
+				index = len(separate) - start
+				separate = append(separate, part)
+			}
+
+			part := &separate[start+index]
+			part.instances = append(part.instances, instance)
+		}
+	}
+
+	return separate, nil
 }
 
 func explainShortage(item shortage, wanted demand, machines []*machine) generated.CapacityDemand {
 	described := generated.CapacityDemand{
 		ApplicationID: item.application,
 		EnvironmentID: item.environment,
-		Instances:     item.count,
+		Instances:     len(item.instances),
 		ReleaseID:     item.release,
 		Provider:      item.provider,
 		Labels:        item.labels,
@@ -139,6 +204,12 @@ func explainShortage(item shortage, wanted demand, machines []*machine) generate
 
 	for _, capability := range wanted.needs(item.provider != "files") {
 		described.Capabilities = append(described.Capabilities, string(capability))
+	}
+
+	for _, capability := range item.owed.Needs {
+		if !slices.Contains(described.Capabilities, string(capability)) {
+			described.Capabilities = append(described.Capabilities, string(capability))
+		}
 	}
 
 	for _, host := range machines {
@@ -168,7 +239,8 @@ func (item shortage) diagnose(wanted demand, machines []*machine) generated.Capa
 
 		offered, exists := host.find(item.provider)
 
-		if host.differs(item.labels) != nil || (host.reported != nil && (!exists || offered.lacks(wanted) != "")) {
+		if host.differs(item.labels) != nil || host.enforces(item.provider, wanted.owed) != nil ||
+			(host.reported != nil && (!exists || offered.lacks(wanted) != "")) {
 			continue
 		}
 
