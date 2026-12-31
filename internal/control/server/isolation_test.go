@@ -106,8 +106,8 @@ func endpoints(t *testing.T) []endpoint {
 		switch {
 		case endpoint.id == "deleteSession":
 			return 3
-		case endpoint.id == "deleteBackupPolicyExemption":
-			// Deleting a policy cascades its exemptions, so remove the exemption first.
+		case endpoint.id == "deleteBackupPolicyExemption", endpoint.id == "deleteBackupPolicySchedule":
+			// Deleting a policy cascades its exemptions and schedule, so remove children first.
 			return 1
 		case endpoint.method == remove:
 			return 2
@@ -236,6 +236,7 @@ func (estate *estate) backups(t *testing.T, environment uuid.UUID) {
 	t.Helper()
 
 	policy, exemption, backup, restore, batch := uuid.New(), uuid.New(), uuid.New(), uuid.New(), uuid.New()
+	schedule := uuid.New()
 	instance := estate.values["instanceId"].(uuid.UUID)
 	author := uuid.New()
 	digest := strings.Repeat("c", 64)
@@ -244,6 +245,10 @@ func (estate *estate) backups(t *testing.T, environment uuid.UUID) {
 		retention_days, retention_count, exclude, protect, author_kind, author_id, author_name)
 		VALUES ($1, $2, $3, 'hidden-policy', false, 30, 10, '{}', false, 'system', $4, 'Runtime')`,
 		policy, estate.workspace.ID, estate.near, author)
+	execute(t, estate.control, `INSERT INTO backup_schedules (id, workspace_id, policy_id, cron, time_zone,
+		enabled, missed_run, overlap, next_run_at, author_kind, author_id, author_name)
+		VALUES ($1, $2, $3, '0 3 * * *', 'UTC', true, 'skip', 'skip', now() + interval '1 day',
+			'system', $4, 'Runtime')`, schedule, estate.workspace.ID, policy, author)
 	execute(t, estate.control, `INSERT INTO backup_policy_exemptions (id, workspace_id, policy_id, instance_id, reason,
 		author_kind, author_id, author_name)
 		VALUES ($1, $2, $3, $4, 'hidden reason', 'system', $5, 'Runtime')`,
@@ -289,6 +294,9 @@ func (estate *estate) backups(t *testing.T, environment uuid.UUID) {
 	}}
 	estate.bodies["createBackup"] = []any{object{"instanceId": instance}}
 	estate.bodies["createBackupBatch"] = []any{object{"action": "backup", "instanceIds": []uuid.UUID{instance}}}
+	estate.bodies["putBackupPolicySchedule"] = []any{object{
+		"cron": "0 3 * * *", "timeZone": "UTC", "enabled": true, "missedRun": "skip", "overlap": "skip",
+	}}
 }
 
 // datastores adds a datastore with an output and a binding in the first application.
