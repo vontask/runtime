@@ -50,6 +50,7 @@ you are changing.
 - [`+docs/configuration-resolution.md`](+docs/configuration-resolution.md): inheritance, semantic patches, and variables.
 - [`+docs/application-templates.md`](+docs/application-templates.md): versioned templates, typed variables, and Egg import.
 - [`+docs/asset-storage.md`](+docs/asset-storage.md): plugins, archives, and other large files, from upload to deletion.
+- [`+docs/file-transfers.md`](+docs/file-transfers.md): moving large files, their verification, and storage profiles.
 - [`+docs/deployment-integrity.md`](+docs/deployment-integrity.md): staging, promotion, ownership, and recovery.
 - [`+docs/deployment-rollouts.md`](+docs/deployment-rollouts.md): placement, scaling, rollouts, the gate, and evidence intake.
 - [`+docs/agent-protocol.md`](+docs/agent-protocol.md): agent requests, leases, reports, and providers.

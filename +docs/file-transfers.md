@@ -1,0 +1,613 @@
+# File Transfers
+
+One subsystem moves every large file: assets, uploads and downloads of live files, copies between instances, the data of
+an instance that changes machines, backups, and data imported from a panel or from DVC. This guide defines the record of
+a transfer, how its bytes travel and are verified, and where files are stored. The
+[roadmap](../ROADMAP.md#large-file-transfers) records which parts exist.
+
+HTTPS is the only protocol between Runtime's own components. Agents use the connections and credentials that
+`agent-protocol.md` defines, and none of them has to accept a connection. Every feature works on several machines
+without object storage, which only takes load off the control plane.
+
+## Annotated Contents
+
+- [The record](#the-record) - **Mandatory:** States, claims, and what a restart leaves behind.
+- [Parts](#parts) - **Mandatory:** Sizes, order, pipelining, and backpressure.
+- [Integrity](#integrity) - **Mandatory:** What each digest proves, and how hashing resumes.
+- [Routes](#routes) - **Mandatory:** The relay, storage, and direct connections between agents.
+- [Files of an instance](#files-of-an-instance) - **Mandatory:** Staging, placement, and files that change while read.
+- [Directory trees](#directory-trees) - **Mandatory:** Repeated passes, the final pass, and its verification.
+- [Browser transfers](#browser-transfers) - **Mandatory:** Uploads through the server or straight to storage.
+- [Storage profiles](#storage-profiles) - **Mandatory:** Configuration, separation by purpose, and existing settings.
+- [Store compatibility](#store-compatibility) - **Reference:** What S3-compatible services were found to support.
+- [Backups](#backups) - **Mandatory:** What backups require of transfers, and backups imported from a panel.
+- [DVC imports](#dvc-imports) - **Mandatory:** Finding, verifying, and storing tracked files.
+- [Limits](#limits) - **Mandatory:** Settings, priorities, and fairness.
+- [Cleanup](#cleanup) - **Mandatory:** What is deleted, when, and on what evidence.
+- [Access and auditing](#access-and-auditing) - **Mandatory:** Permissions, revocation, and records.
+- [Losing contact](#losing-contact) - **Mandatory:** What each participant may do alone.
+- [Interfaces](#interfaces) - **Mandatory:** The public API, the agent's requests, and errors.
+
+## The record
+
+A transfer moves one file or one directory tree from a source to a destination. Its record in PostgreSQL holds the
+purpose, both ends, the route, the size, the part size, the expected and the calculated SHA-256 digest, the author, the
+progress, the expiry, and the reason for its last failure. An end is a client, an agent with an instance and a path, or
+an object in a storage profile.
+
+A transfer is not an operation. It takes no lease on an instance, and several can run beside a deployment. An operation
+that needs data, such as a restore, waits for its transfer to finish first, or reports the transfer's progress as its
+own.
+
+| State | Meaning |
+| --- | --- |
+| `waiting` | Nothing is moving. `reason` says why: `participant_away`, `no_slot`, `insufficient_space`, or `retrying` |
+| `running` | Parts are moving |
+| `paused` | A person paused it. Received parts are kept |
+| `verifying` | Every byte has arrived, and the whole digest or tree is being checked |
+| `placing` | The destination is putting the result in place |
+| `succeeded`, `failed`, `cancelled`, `expired` | Final. `failed` has a code, and nothing was placed |
+
+A transfer can go back from `running` to `waiting` as often as necessary, and from `verifying` to `running` when a part
+has to be sent again. It leaves `placing` only as `succeeded` or `failed`, because a placement either finishes or is
+undone. Cancelling it at that moment fails with `transfer_placing`.
+
+**Claims.** Each agent that takes part claims its end and renews the claim, as it does with the lease of an operation. A
+claim has an attempt number, and requests from an earlier attempt are refused with `transfer_lost`. A server that
+handles a client's part or a completion holds a claim that lapses. No part of a transfer depends on the memory of one
+process.
+
+**Restarts.** The receiving end decides which parts exist. An agent keeps a journal of them beside its other records,
+and reports a summary with each renewal. For a destination in storage, the database holds the number, size, and digest
+of every part. After a client, a server, or an agent restarts, it asks the receiver what is missing and sends only that.
+Completing or placing twice returns the first result.
+
+**Downloads for a deployment** have no record of their own. An agent fetches the assets of a release as part of the
+operation, which reports their progress. They use the same parts, verification, and limits.
+
+## Parts
+
+The server chooses one part size for the whole transfer: 16 MiB, or as many MiB more as it takes to stay within 9,000
+parts. Every part except the last has exactly that size. Some stores require equal parts, and all of them allow at most
+10,000. The largest file is therefore limited by the operator's settings and the store, never by the protocol.
+
+A part is identified by its offset. Its request carries the digest of the part as `Content-Digest: sha-256=:…:`, and the
+receiver refuses the part with `part_mismatch` if the content differs. Sending a part that has been received succeeds
+without storing it again.
+
+**Pipelining.** Four parts are in flight at once unless the operator chooses otherwise, so a new part starts without
+waiting for the answer to the previous one. Bulk data uses connections of its own. A single HTTP/2 connection shares one
+flow-control window among its requests, which would bring back the dependence on round-trip time that parts avoid.
+
+**Backpressure.** A sender reads from its source only as fast as the receiver takes the data. Nobody holds a whole file
+in memory, and a server holds at most one buffer of 256 KiB for each part it passes on. When its slots are taken, a
+server answers `429` with `Retry-After`. A connection that carries nothing for a minute is closed. No limit applies to
+the duration of a part, because a slow line is not an error.
+
+**Retries.** A failed part is sent again up to five times, with increasing random delays. After that the transfer waits
+and tries again until it expires. An error that repetition cannot solve, such as `forbidden` or `source_changed`, ends
+it.
+
+## Integrity
+
+Every file has a SHA-256 digest that the destination calculates from the bytes it received. A result is placed or
+published only when that digest equals the one declared by the source. The digests of parts serve another purpose: they
+find damage early and tell the receiver which part to request again. They cannot be combined into the digest of the
+whole file.
+
+**Resuming a calculation.** The receiver hashes the file in order, even when parts arrive out of order. Agents read what
+they wrote back from the disk. A server cannot read a part back from storage cheaply, so it leaves the body of a part
+unread until the parts before it have been hashed. After each part the receiver saves the state of the calculation with
+its offset, and only after the hashed bytes have been flushed. A restart continues from there. The saved state names its
+format. A receiver that does not recognise the format hashes the received parts again from the beginning.
+
+**Trust.** A digest is as good as whoever calculated it:
+
+| Calculated by | Proves |
+| --- | --- |
+| The server, from bytes that passed through it | The whole content. The object is `confirmed` |
+| An agent, for a file it reads or an archive it writes | The content that left the machine. The destination checks it again |
+| The store, for each part of a direct upload | That each part is what the client declared, but not the digest of the whole |
+
+An object uploaded directly to storage is `declared` until something trusted has read all of it. The rules under
+[browser transfers](#browser-transfers) keep a false declaration from having any effect.
+
+## Routes
+
+The server chooses the first route that is possible, and the transfer moves to the next one if it stops working. Parts
+already received stay valid, because all routes use the same offsets.
+
+1. **Direct,** when one agent can reach the other.
+2. **Storage,** when the `transfers` purpose has an S3-compatible profile.
+3. **Relay** through the control plane, which is always possible.
+
+An operator can exclude either of the first two with `RUNTIME_TRANSFER_ROUTES`. The result is the same on every route,
+and the record names the one in use.
+
+### Relay
+
+The receiver requests a part from the server, and the server asks the sender for it. The sender's request is answered by
+reading its body and writing the same bytes to the waiting receiver. The server checks the part's digest on the way and
+breaks off the receiver's response if it is wrong. Neither the part nor the file is written to the server's disk.
+
+A client that sends a file to an instance is the sender in the same exchange, and an agent the receiver. The agent
+learns which parts are wanted from a request that the server holds open for that purpose. Transfer data never passes
+through the session channel, whose streams have a credit of 256 KiB and end with the connection.
+
+With several servers, both requests can arrive at different ones. The waiting receiver is recorded with its server, and
+the other server forwards the body there, with the address and proof that `instance-sessions.md` defines. If a server
+has no `RUNTIME_REPLICA_URL`, it answers `relay_elsewhere` and the sender tries again, which reaches the right server
+sooner or later behind most load balancers but is not dependable.
+
+### Storage
+
+The sender receives an address that writes one part, and the receiver one that reads the finished object. An address
+works for 15 minutes and is a credential, under the rules in `asset-storage.md`. Agents ask for new ones as needed. The
+two agents do not have to be online at the same time. The object is deleted as soon as the receiver has finished.
+
+A profile on a local filesystem is not a route between agents, because the relay does the same without using the disk.
+
+### Direct connections
+
+An agent accepts connections only if its administrator sets `RUNTIME_TRANSFER_LISTEN` and, if it differs,
+`RUNTIME_TRANSFER_ADDRESS` for others to use. An agent without them can still take part, because it is enough if either
+of the two listens. Whichever can reach the other connects, and reads or writes parts depending on which end it is.
+
+**Identity.** Each agent creates a key and a self-signed certificate for transfers in its protected data directory and
+reports the certificate's SHA-256 fingerprint through its authenticated connection. Both agents present a certificate,
+and each accepts only the fingerprint that the control plane has named for this transfer. Nothing is sent before that
+check. No credential crosses the connection, and neither agent can use what it learns anywhere else.
+
+**Authority.** The claim that the server gives to each end names the transfer, both agents, the instances with their
+placement generations, the direction, the paths, the peer's fingerprint and address, and an expiry of 30 seconds on a
+monotonic clock. Renewing the claim extends it. Each agent serves exactly what its own claim allows, whatever the peer
+requests. When a transfer is cancelled, an agent is revoked, or a permission is lost, the server refuses the next
+renewal. Both agents close the connection when their claim expires, so access ends within 30 seconds even if one of them
+cannot be reached.
+
+**Choice.** Before the first use of an address, the agent tries to connect to it for up to 5 seconds. A failure puts the
+transfer on another route without failing it, and the address is tried again after 10 minutes. An address is used only
+between agents of the same workspace. The agent refuses loopback and link-local addresses.
+
+## Files of an instance
+
+**Staging.** A file for an instance is received under a temporary name in the folder it is meant for, so that placing it
+is a rename on one filesystem. The agent journals the name before it creates the file. It keeps the file through a
+restart until the transfer ends, and hides it from listings. Free space is reserved for the whole file beforehand, with
+the headroom that file sessions use, or the transfer waits with `insufficient_space`.
+
+**Placement.** The last step is the one that `instance-sessions.md` defines for every file change. It takes the
+instance's lock for that step only, checks ownership, policies, `expected`, and the placement generation again, and
+renames the file. If the instance stays busy, the transfer waits and keeps what it received.
+
+**Reading.** An application can change a file while it is being read. The agent notes the file's identity, size, and
+times of change when the transfer begins and compares them after every part. If they differ, the transfer fails with
+`source_changed`. For a file that is always changing, such as a log, the caller can set `snapshot`. The agent then
+copies the file to its own directory first and sends the copy.
+
+**Between instances.** A copy needs permission to read at the source and to write at the destination. It never contains
+a rendered file, because its variables belong to the source. Within one machine the agent copies the file itself.
+
+**Archives.** Packing and unpacking on the machine follow `instance-sessions.md`, with the limits set by the operator. A
+folder can be downloaded as an archive that is written while it is sent. The agent ends the compressed stream at regular
+points and starts a new section, which `gzip` readers accept as one file. It keeps on disk only the sections that have
+not been acknowledged and journals where each one began, so a restart continues at the last section.
+
+## Directory trees
+
+A tree is moved in passes, first while the application runs and then once more after it has stopped. Each pass has two
+steps.
+
+1. **Survey.** The source lists every entry with its path, kind, size, mode, owner, identity, and times of change. The
+   list is itself sent as a verified file. The destination compares it with what it already holds and answers with the
+   files it needs.
+2. **Content.** The source sends the needed files one after the other as a single stream, divided into parts like any
+   file. Many small files therefore cost no more requests than a large one. After each file follows its digest,
+   calculated from the bytes that were sent. The destination accepts a file once it has calculated the same digest and
+   flushed the file, and notes both in its journal.
+
+If a file changes while it is read, the source marks it in the stream. The destination discards it, and the next pass
+sends it again. The passes stop when the remaining data is expected to take less than a minute, when a pass no longer
+reduces it, or after five passes. A tree is received in a directory beside its destination, on the same filesystem.
+
+### Final pass
+
+The last pass begins only after the application has stopped and the source agent has made a durable note not to start it
+again. It lists everything anew. A file is considered unchanged only if its size, identity, and both times of change
+equal those of an earlier pass, and it had last changed more than two seconds before it was read then. The delay covers
+filesystems whose clock is too coarse to show a second change. On a filesystem that lacks an identity or a reliable time
+of change, every file is hashed. `full` requests that everywhere, at the cost of a longer interruption.
+
+The final list then contains a digest for every file. The destination:
+
+1. deletes whatever is not in the list;
+2. applies modes, owners, and times, and creates links and empty folders;
+3. lists its own tree with the digests that it calculated while receiving;
+4. compares the digest of its own list with that of the source's list.
+
+Only equal lists complete the transfer. Otherwise it returns to the differing files. The digest of the list, the number
+of entries, and the total size go into the record and the audit log. The lists themselves stay on the agents, because a
+tree can have millions of entries.
+
+### Contents
+
+- Links are recreated without being followed, including those that point outside the tree. The report names them.
+- Hard links become separate files. Sockets, pipes, and devices are left out. The report counts both.
+- Long runs of zeros are written as holes, so that sparse files do not grow.
+- Rendered files are named in the list as `rendered`, without content or digest. The destination renders them from the
+  release.
+- An entry that the destination's filesystem cannot represent stops the transfer in its first pass, for example two
+  names that differ only by case.
+
+`native-execution.md` defines how an instance changes machines around these passes.
+
+## Browser transfers
+
+The CLI and the dashboard use the same requests. A client declares the size at the beginning. It can declare the digest
+then or when it completes the upload, but must do so before anything is published or placed. After a restart, the client
+selects the file again and calculates its digest, and the server says which parts are missing.
+
+**Through the server.** This always works. The server verifies each part and calculates the whole digest as described
+above. The object is `confirmed` when it is published.
+
+**Straight to storage.** This is used for assets whose profile allows it, and for files on their way to an instance if
+the `transfers` purpose has such a profile.
+
+1. The client asks for the addresses of the next parts and names the digest of each. The server checks the permission,
+   records the digests, and signs one address for each part, valid for 15 minutes.
+2. `x-amz-checksum-sha256` is a signed header of that address. The store therefore refuses any content other than the
+   one declared. It is never moved into the query, where a store might ignore it.
+3. To complete, the server asks the store which parts it holds and compares their number, sizes, and digests or entity
+   tags with its record. It finishes the object itself. The client reports nothing that the server relies on.
+
+The bucket must allow `PUT` from the origin of the dashboard with the header `x-amz-checksum-sha256`. The server does
+not change the rules of a bucket. `runtime storage check` prints the rule that is needed. If the browser cannot reach
+the store, the client continues with the same upload through the server. Addresses, unlike the server's own endpoints,
+do not check who uses them, so they are never logged or shown.
+
+**Declared objects.** After a direct upload, nobody trusted has calculated the digest of the whole file. Reading it back
+would give up the bandwidth that the route saves. These rules apply instead:
+
+- The server calculates the digest of the list of parts, which the store has verified. An asset version keeps both
+  digests, and is shown as `declared`.
+- A release refers to such a version by both. Its manifest has format 3, and an agent that does not know that format
+  refuses the release before it changes anything. The agent verifies the list, then each part, and at the end the whole
+  digest. If any of them differs, the deployment fails while the previous release is still running.
+- No other version ever shares a declared object, even if the digests are equal. A false declaration could otherwise
+  damage somebody else's upload.
+- When an agent reports that a whole digest was wrong, the server reads the object once itself. If that confirms the
+  report, the version becomes unavailable with `digest_mismatch`, and the audit log names its author. An agent's word
+  alone changes nothing.
+- When the server has read the whole object for any reason and found it correct, the object becomes `confirmed`.
+
+For a file on its way to an instance, none of this is necessary. The agent calculates the whole digest before it places
+the file.
+
+**Downloads.** A client reads `GET /transfers/{transferId}/content`, which accepts `Range` and has a strong `ETag`, so a
+browser can resume an interrupted download by itself. The CLI fetches parts and verifies the whole file. A browser that
+saves a file cannot do that, so the dashboard shows the digest for comparison. Files in storage are read directly from
+the store.
+
+## Storage profiles
+
+A profile is a named place: a directory of the server or a bucket of any service with the S3 API. A purpose is a use:
+`assets`, `transfers`, `backups`, or `imports`. The operator assigns one profile to each of the first three. Different
+purposes can use the same profile and never have to. `RUNTIME_STORAGE_FILE` names a file with both:
+
+```yaml
+profiles:
+  versioned:
+    kind: s3
+    endpoint: https://objects.example.net
+    public_endpoint: https://downloads.example.net
+    region: auto
+    bucket: example-runtime
+    prefix: production
+    path_style: false
+    direct_uploads: true
+    credentials:
+      assets: {access_key_id: example, secret_key_file: /run/secrets/assets}
+  local:
+    kind: local
+    directory: /var/lib/runtime/storage
+  previous-panel:
+    kind: s3
+    region: eu-west-1
+    bucket: example-panel-backups
+    credentials:
+      imports: {access_key_id: example, secret_key_file: /run/secrets/panel-read}
+purposes:
+  assets: versioned
+  transfers: local
+  backups: local
+```
+
+A purpose without a profile fails with `storage_missing` where it needs one, or `asset_storage_missing` for assets, and
+everything else keeps working. `transfers` is never required. Imports name a profile when they begin.
+
+**Separation.** These rules hold even if purposes share a profile:
+
+- Credentials belong to a purpose within a profile. A purpose for which the profile has none cannot use it. The code of
+  one purpose cannot obtain the credentials of another.
+- Every object is stored below `<prefix>/<purpose>/<workspace>/`. A cleanup or retention rule can delete only keys below
+  its own purpose that the database has recorded for it.
+- `assets` keeps what is reachable, `backups` what its own retention keeps, and `transfers` nothing after a transfer
+  ends. `imports` can only read.
+
+**Location.** The database records the profile and the key of each object, and the location of each profile. Assigning
+another profile to a purpose affects only new objects. If a profile's endpoint, bucket, or prefix changes, the server
+refuses to use it with `storage_moved` until `runtime storage accept <profile>` has found every recorded object at the
+new location with the right size. A name can otherwise point to an empty bucket without anybody noticing. All servers
+need the same file. A server whose profiles differ from the recorded locations reports itself as not ready.
+
+On first use, the server stores a small object with the installation's ID below each writable prefix. It refuses a
+prefix that belongs to another installation, whose objects it would otherwise treat as abandoned.
+
+**Credentials** stay in files. They are never stored in the database, returned by an endpoint, or sent to an agent, so
+the master key protects nothing new. A changed secret file is read again within 10 seconds.
+
+**Checks.** At start and on request, the server tests what a profile must be able to do: write, read, and delete an
+object, finish and abort a multipart upload, and refuse a part with a wrong digest. The last two decide whether direct
+uploads are offered. Behaviour is established by these tests and never derived from the name of a vendor. If a service
+needs an exception, it is a setting of the profile that describes the behaviour. A profile that has credentials only for
+`imports` is tested by listing and reading.
+
+**Existing settings.** `RUNTIME_ASSET_DIRECTORY` or the `RUNTIME_ASSET_S3_*` settings define a profile named `assets`
+for the `assets` purpose alone. Its existing keys stay as they are, without the segment for the purpose. The settings
+can be combined with a file that assigns the other purposes. If the file assigns `assets` as well, the server does not
+start. An operator who moves the definition into the file keeps the name `assets` and the location, and nothing has to
+be copied.
+
+### Permissions of a key
+
+| Purpose | On objects below the prefix | On the bucket |
+| --- | --- | --- |
+| `assets`, `transfers`, `backups` | `s3:PutObject`, `s3:GetObject`, `s3:DeleteObject`, `s3:AbortMultipartUpload`, `s3:ListMultipartUploadParts` | `s3:ListBucket` for the prefix, `s3:ListBucketMultipartUploads` |
+| `imports` | `s3:GetObject` | `s3:ListBucket` for the prefix |
+
+Creating, sending, and finishing a multipart upload are covered by `s3:PutObject`. Without `s3:ListBucket`, Amazon S3
+answers `403` for a missing object, which cannot be told apart from a wrong permission. Objects encrypted with a KMS key
+also need `kms:Decrypt`, and writing them `kms:GenerateDataKey`. In Cloudflare R2, the equivalents are tokens with
+"Object Read & Write" or "Object Read only" for chosen buckets. Such a token covers the whole bucket, so purposes that
+must be separated from each other by the store itself need separate buckets there.
+
+## Store compatibility
+
+A dash means that the source consulted does not say. The self-test decides in every case.
+
+| | Amazon S3 | Cloudflare R2 | Versity Gateway 1.12 | Garage 2.6 | SeaweedFS 4.60 |
+| --- | --- | --- | --- | --- | --- |
+| Parts of unequal size | Yes | No, except the last | - | - | - |
+| Most parts, and largest | 10,000 of 5 GiB | 10,000 of about 5 GiB | - | - | - |
+| Largest object | 48.8 TiB | About 5 TiB | - | - | - |
+| SHA-256 of a part checked | Yes | Listed as supported | Yes | Yes | Yes |
+| SHA-256 of a whole multipart object | No | No | No | No | - |
+| Presigned requests | Up to 7 days | Up to 7 days | Yes | Yes | Yes |
+| CORS rules for a bucket | Yes | Yes | Yes | Yes | Yes |
+| Rule that aborts multipart uploads | Yes | Yes, 7 days by default | No | Yes | Yes |
+| `If-None-Match` when finishing | Yes | Yes | Yes | - | Yes, for "all operations" |
+| Region | The bucket's | `auto` or `us-east-1` | Configured | Configured | - |
+| Keys limited to a prefix | Yes | Only temporary credentials | - | - | - |
+| Licence | Service | Service | Apache-2.0 | AGPL-3.0 | Apache-2.0 |
+
+These differences shape the contract:
+
+- None of the stores with an entry above offers a SHA-256 digest of a whole multipart object. What a store returns for
+  one is a digest of the digests of its parts, and is never compared with the digest of a file.
+- R2 loses the earlier content of a part if replacing it fails. The server therefore signs no new address for a part
+  that the store already holds.
+- A store can abort an old upload. When it reports one as unknown, the transfer begins again with a new one and sends
+  every part.
+- A rule that aborts uploads is recommended as a second line of defence. Runtime's own cleanup does not depend on one.
+- Object keys are never reused, so the server does not depend on conditional requests. It uses them where the self-test
+  finds them.
+- MinIO's repository is archived and no longer maintained. Its last releases are
+  expected to work, but the automatic tests do not cover them.
+
+## Backups
+
+A backup is a `.tar.gz` archive of an instance's data, and a list like that of a [tree](#final-pass) with a digest for
+each file. Both are objects of the `backups` purpose. The archive is written while it is sent, in sections as described
+[above](#files-of-an-instance), so a machine needs no space for a complete copy, and an interrupted backup continues.
+Its size is unknown at the start, so the part size follows from the size of the data and some reserve. If that is not
+enough, the backup starts again with larger parts.
+
+Rendered files are left out and named in the list. A restore renders them from a release. A file that changed while it
+was read is marked in the list, and the backup is shown as taken from a running application.
+
+A restore first downloads the archive, verifies its digest, and unpacks it beside the data within the limits for
+archives. Only a complete and verified tree replaces the data, while the instance is stopped. The replaced data is kept
+until somebody accepts the restore. If the machine lacks the space to store the archive as well, it is unpacked while it
+arrives, still without replacing anything before it has been verified.
+
+### Backups of a panel
+
+A backup made by Pterodactyl or Pelican can be imported without copying it. The import creates a record whose `owner` is
+`external`, and which refers to the original archive. `panel-providers.md` describes where panels store them.
+
+- **Import.** The agent of the panel provider reads the list from the panel's client API: UUID, name, size, checksum,
+  time, lock, and ignored files. The API does not tell where an archive is. The server looks for the key in the chosen
+  import profile. If it is not there, the agent looks in the directory of Wings on its machine. A backup found in
+  neither place is imported as `missing`. Repeating the import updates the records and creates none twice.
+- **Reading.** An archive in storage is read with the read-only credentials, by the server or through an address given
+  to an agent. One stored by Wings is read by the agent on that machine and sent like any other file. An archive in a
+  storage class that has to be requested first is shown as `archived`, and somebody must request it from the store.
+- **Verification.** Panels record SHA-1 with the prefix `sha1:`, or `sha256:` for old records. The first complete read
+  verifies the recorded checksum and size and stores the SHA-256 digest as well. A restore checks both before it
+  replaces anything. A backup without a known checksum can be restored only with an explicit confirmation.
+- **Restoring.** The archive is unpacked like Runtime's own. Pelican stores the server's settings in an entry named
+  `.pelicanconfig`, which is neither unpacked nor shown, since it may contain secrets. Panels leave out empty folders.
+- **Deletion.** Retention ignores external backups, and deleting a record deletes only the record. A handover to Runtime
+  is a separate request that names the backups. It needs `backup.delete` and a profile that has credentials for
+  `backups`, is audited, and leaves the archive where it is. A locked backup stays protected afterwards.
+- **The panel** can still delete its archives, for example when a server exceeds its limit of backups. The next check
+  shows such a backup as `missing`. Only a copy into the `backups` profile protects against that.
+
+## DVC imports
+
+An import reads the pointers of a repository at one commit and fetches the files from the storage that DVC uses, through
+a profile with credentials for `imports`. The CLI sends the pointers, and the server reads the storage. The content
+never passes through the client.
+
+| Pointer | Object below the remote's address |
+| --- | --- |
+| Output with `hash: md5`, written by DVC 3 | `files/md5/<first two characters>/<remaining characters>` |
+| Output without `hash`, written by DVC 2 | `<first two characters>/<remaining characters>` |
+| Digest that ends in `.dir` | The same path with `.dir`. A JSON array of objects with `md5` and `relpath` |
+
+- The server calculates MD5 and SHA-256 in one read and compares MD5 and size with the pointer. Only then does it
+  publish an asset version, whose object is `confirmed`.
+- DVC 2 converted line endings before hashing a file that it took for text, but stored the original. If the digest of
+  such an object differs, the server compares it again after converting CRLF to LF, and notes that in the report.
+- The list of a directory is verified against its own digest first. Each member becomes an asset of its own. A path that
+  is absolute or leaves the directory fails the import.
+- Remotes with cloud versioning keep files under their own names and are reported as unsupported.
+- A missing or different object blocks the entry that needs it and appears in the report. It is never skipped silently.
+- Repeating an import from the same commit reads only what is not yet stored, and publishes nothing twice.
+
+`migration-considerations.md` defines what becomes of the pointers themselves.
+
+## Limits
+
+Every limit is a setting, and an empty one means no limit where the table gives none. A server sends its limits for
+archives with each request. An agent applies the lower one if it has its own.
+
+| Setting | Where | Default |
+| --- | --- | --- |
+| `RUNTIME_TRANSFER_LIMIT_BYTES` | Server | None. The largest file or tree |
+| `RUNTIME_ASSET_LIMIT_BYTES` | Server | 20 GiB. The largest asset |
+| `RUNTIME_TRANSFER_ROUTES` | Server | `direct,storage`. The relay is always allowed |
+| `RUNTIME_TRANSFER_PARTS` | Server | 4 parts in flight for each transfer |
+| `RUNTIME_TRANSFER_SLOTS` | Server | 32 parts passing through each server |
+| `RUNTIME_TRANSFER_RATE_BYTES` | Server and agent | None. Bytes for each second, both directions together |
+| `RUNTIME_TRANSFER_EXPIRY` | Server | 24 hours without progress |
+| `RUNTIME_TRANSFER_WORKSPACE` | Server | 100 unfinished transfers in a workspace |
+| `RUNTIME_ARCHIVE_ENTRIES` | Server and agent | 50,000 |
+| `RUNTIME_ARCHIVE_BYTES` | Server and agent | 16 GiB unpacked |
+| `RUNTIME_TRANSFER_ACTIVE` | Agent | 4 transfers at once |
+
+Free disk space limits every transfer in addition, whatever the settings say. The index of a ZIP archive is read within
+a fixed amount of memory that grows with the limit of entries.
+
+Waiting transfers are served in this order: assets of a deployment, the final pass of a move, transfers that a person
+waits for, then backups, earlier passes, and imports. One slot of each server and agent is reserved for the first two.
+Within a class, workspaces and then transfers take turns, so one large transfer does not hold up a small one.
+Deployments, claims, reports, and sessions use other connections and never wait for a slot.
+
+## Cleanup
+
+Cleanup relies on records, never on what a listing seems to show. The database keeps a reference to every temporary
+object and multipart upload from before it is created until the store has confirmed its deletion.
+
+- A transfer expires after the configured time without progress. Pausing it does not extend that time beyond 7 days. A
+  move or backup expires only together with the operation it belongs to.
+- When a transfer ends without success, the server aborts the multipart upload and deletes temporary objects. Agents
+  delete staged files, sections, and journals at once if they are connected, and otherwise after the next contact.
+- An agent asks after a restart which of its staged files are still wanted. It deletes unknown ones after 7 days, even
+  without contact.
+- Every day the server lists the multipart uploads below its own prefixes. It aborts those older than 7 days that it has
+  no record of, which can remain after a database is restored from a backup.
+- Unknown finished objects are counted and reported by `runtime storage check`, and never deleted automatically. A
+  restored database may simply have forgotten them.
+
+Finished records are kept for 30 days. What they led to remains in the audit log.
+
+## Access and auditing
+
+A transfer grants nothing. Its author needs the permission for what it does:
+
+| Transfer | Permission |
+| --- | --- |
+| Upload of an asset | `config.write` at the asset's scope |
+| Upload to an instance | `file.write`, and the rules for managed files |
+| Download from an instance | `file.read`, and `secret.reveal` for a rendered file |
+| Copy between instances | `file.read` at the source, `file.write` at the destination |
+| Moving an instance | `instance.control` and `file.write` |
+| Creating or downloading a backup | `backup.create`, or `backup.read` |
+| Restoring | `backup.restore` |
+| Deleting a backup, or taking over an external one | `backup.delete` |
+| Import from DVC | `config.write` at every scope that receives an asset |
+| Import of a panel's backups | `backup.create`, for the instances that receive them |
+| Profiles, checks, and `storage accept` | Installation administrator |
+
+The author, and anyone who holds the same permission, can see a transfer. Only they can pause or cancel it, and only the
+author can send its content. Someone else receives `not_found`. File names count as content and are shown to nobody
+else.
+
+The permission is checked when the transfer begins, for each part that passes through a server, for each batch of
+addresses, with every renewal by an agent, and again before the result is placed or published. An address that was
+already signed works until it expires. A transfer whose author has lost the permission is cancelled with `forbidden`.
+The exception is a move that has stopped its instance, because abandoning it would prolong the interruption.
+
+The audit log records `transfer.started` before the first byte leaves its source, with both ends, the size, and the
+route, and `transfer.completed`, `transfer.failed`, or `transfer.cancelled` afterwards, with the digest. The action that
+the transfer serves has its own record, such as `file.uploaded` or `asset.published`. Parts, addresses, and renewals are
+not recorded, but refusals are. Agents journal their side, so that a direct transfer is evidenced by both even if
+contact is lost.
+
+SFTP is a separate interface for people and their tools. It signs in Runtime identities, follows the permissions and
+rules of `instance-sessions.md`, and records each file. Runtime itself never uses it to move anything.
+
+## Losing contact
+
+- An agent without a valid claim sends and accepts nothing, begins no transfer, and closes direct connections. It keeps
+  received parts and saved calculations, and continues after it reconnects.
+- A placement that has begun is finished or undone, like a promotion. One that has not begun waits for a new claim,
+  since the permission may have ended.
+- A file placed shortly before contact was lost is reported through the journal. The repeated completion then returns
+  that result.
+- An instance stopped for the final pass of a move stays stopped, on both machines, until the control plane has decided
+  which one may run it.
+- If storage cannot be reached, transfers wait. The relay replaces it for parts that have not been stored yet, but an
+  asset kept only in that store cannot be downloaded until it returns.
+
+## Interfaces
+
+Everything is below `/api/v1/workspaces/{workspaceId}`. The CLI and the dashboard show the same states, reasons, and
+progress.
+
+| Request | Purpose |
+| --- | --- |
+| `POST /uploads` | Begin an asset version. The other endpoints for uploads keep working, and the ID is also a transfer ID |
+| `POST /instances/{instanceId}/files/transfers` | Begin an upload to an instance, or a download from it |
+| `POST /instances/{instanceId}/files/copies` | Copy a file or folder to another instance |
+| `GET /transfers`, `GET /transfers/{transferId}` | List and read, with `received`, `size`, `rate`, `route`, and `reason` |
+| `GET /transfers/{transferId}/parts` | Which offsets have been received |
+| `PUT /transfers/{transferId}/content?offset=N` | Send one part |
+| `POST /transfers/{transferId}/addresses` | Receive addresses for the next parts in storage |
+| `POST /transfers/{transferId}/complete` | Verify and publish or place |
+| `GET /transfers/{transferId}/content` | Read the content of a download |
+| `POST /transfers/{transferId}/pause`, `POST /transfers/{transferId}/resume` | Pause and continue |
+| `DELETE /transfers/{transferId}` | Cancel |
+
+Changes of state are events of the workspace. Progress is not stored as events, because it changes constantly. It is
+part of the record, which is updated at most every two seconds.
+
+Agents add these requests to those in `agent-protocol.md`:
+
+| Request | Purpose |
+| --- | --- |
+| `POST /agent/v1/transfers/claims` | Wait for one end of a transfer, separately from operations |
+| `POST /agent/v1/transfers/{id}/renewals` | Extend the claim, report progress, and learn of a cancellation or another route |
+| `POST /agent/v1/transfers/{id}/wanted` | Wait for the offsets that the receiver wants relayed |
+| `GET /agent/v1/transfers/{id}/parts/{offset}` | Receive a relayed part |
+| `PUT /agent/v1/transfers/{id}/parts/{offset}` | Send a relayed part |
+| `POST /agent/v1/transfers/{id}/addresses` | Receive addresses in storage |
+| `POST /agent/v1/transfers/{id}/results` | Report the result of this end |
+
+The capabilities `transfers`, `transfers.trees`, and `transfers.direct` say what an agent can do. An agent without the
+first keeps using file sessions, with their limits.
+
+| Code | Status | Meaning |
+| --- | --- | --- |
+| `part_mismatch` | 422 | The part differs from its digest. Send it again |
+| `digest_mismatch` | 422 | The whole file differs from its digest. Nothing was placed |
+| `source_changed` | 409 | The file changed while it was read. `snapshot` avoids this |
+| `transfer_lost` | 409 | Another attempt holds this end |
+| `transfer_paused`, `transfer_ended`, `transfer_placing` | 409 | The state does not allow the request |
+| `transfer_limit` | 429 | Too many transfers, or no free slot. `Retry-After` says when to try again |
+| `transfer_too_large` | 413 | A limit of the operator, which `details` names |
+| `relay_elsewhere` | 503 | Another server holds the receiver and has no address |
+| `insufficient_space` | 507 | The destination's disk is too full |
+| `storage_missing`, `storage_moved`, `storage_unavailable` | 503 | The purpose has no usable profile |
+| `backup_archived`, `backup_missing` | 409 | An external archive cannot be read at present |

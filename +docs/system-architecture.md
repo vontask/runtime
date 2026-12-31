@@ -33,7 +33,8 @@ work through the database and none depends on process memory for correctness.
 - **Workspaces.** Every workspace-owned row carries its workspace ID. A lookup that crosses a workspace returns the
   same `not_found` error as a missing row.
 - **Agents.** An agent exchanges a single-use enrolment token for its own credential and belongs to one workspace. It
-  can read only content referenced by operations and instances assigned to it.
+  can read only content referenced by operations, transfers, and instances assigned to it. Two agents may connect to
+  each other only for a transfer that the control plane assigned to both, as `file-transfers.md` defines.
 - **Applications.** An application process receives the secrets its configuration references. Anyone who may deploy code
   to that application can therefore obtain them. Runtime does not claim otherwise.
 - **Providers.** Provider access stays on the agent. The control plane holds no container engine or panel credentials.

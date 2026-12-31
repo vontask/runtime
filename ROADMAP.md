@@ -392,6 +392,7 @@ channel and milestones 7 and 8. The transfer core needs only milestones 6 and 9.
 One subsystem moves every large file: assets, file manager transfers, backups, data of relocated instances, and data
 from a panel. It extends the asset transfers of milestone 9 and works over HTTPS with the agents' existing connections
 and credentials. No feature that uses it may need object storage, which only takes load off the control plane.
+[File Transfers](+docs/file-transfers.md) defines the contract.
 
 **Transfer core.** Built before instances move between machines in phase B:
 
@@ -399,12 +400,15 @@ and credentials. No feature that uses it may need object storage, which only tak
 - [ ] Transfers in verified parts that resume after a client, server, or agent restarts, with or without object storage
 - [ ] SHA-256 verification from end to end for every transfer, whatever its size and route
 - [ ] Bounded concurrency and backpressure, so that transfers do not delay deployments, consoles, or each other
-- [ ] Direct transfers between agents where one can reach the other, and a relay through the control plane otherwise.
-  No agent has to accept connections
+- [ ] A relay between agents through the control plane, for which no agent has to accept connections
 - [ ] Transfers of whole directory trees, and of only what changed since an earlier copy
 - [ ] One record for each transfer, with progress, cancellation, and recovery, the same in the API, CLI, and dashboard
 - [ ] Cleanup of abandoned transfers, unfinished multipart uploads, and temporary objects
 - [ ] Limits for transfers and archives set by the operator, instead of fixed ceilings
+
+**Faster routes.** Not needed before instances move:
+
+- [ ] Direct transfers between agents where one can reach the other, with the relay as the fallback
 
 **Storage profiles:**
 
@@ -415,12 +419,27 @@ and credentials. No feature that uses it may need object storage, which only tak
 - [ ] Multipart transfers directly between agents or browsers and S3-compatible storage
 - [ ] Tests against at least two self-hosted S3-compatible services, with a documented list of compatibility limits
 - [ ] Tests against Cloudflare R2 and Amazon S3, in buckets of their own
+- [ ] Tests of Cloudflare R2 and Amazon S3 with a read-only key, as imported backups use it
 
 **Users of the subsystem:**
 
 - [ ] Assets moved onto the shared core, with local storage and agent caches verified across several machines
 - [ ] File manager uploads and downloads that resume, are always verified, and use object storage where it exists
 - [ ] Transfers of files between instances
+
+**Order of the work.** Each workstream owns its migration, so those listed as parallel can be built at the same time.
+The API document and the ledger of audit actions are shared. The first workstream adds the common parts of both.
+
+| Workstream | Migration | Needs | Parallel with |
+| --- | --- | --- | --- |
+| 1. Record, claims, parts, resumable digests, relay, limits, and cleanup. Assets move onto them | `00140` | - | 2 |
+| 2. Storage profiles, purposes, self-test, existing settings, and tests with Garage | `00141` | - | 1 |
+| 3. File manager: resumable uploads and downloads, copies between instances, CLI, and dashboard | `00142` | 1 | 4, 5 |
+| 4. Directory trees and moves between machines, completing phase B's entry | `00143` | 1 | 3, 5 |
+| 5. Direct uploads, declared assets, manifest format 3, and storage as a route. Tests with R2 and Amazon S3 | `00144` | 1, 2 | 3, 4 |
+| 6. Direct connections between agents | `00145` | 4 | 7, 8 |
+| 7. Backups, retention, and restoration, then import of panel backups | `00146` | 2, 4 | 6, 8 |
+| 8. DVC import | `00147` | 1, 2 | 6, 7 |
 
 #### Console, files, and automation
 

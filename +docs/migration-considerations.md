@@ -134,9 +134,10 @@ templates.
 
 ## Assets
 
-A DVC pointer records an MD5 digest, a size, and a path relative to itself. The model identifies content by SHA-256.
-For each pointer at the pinned commit, fetch the object, verify it against the pointer, hash it again, and store it
-under the new digest. A missing object is a blocking report, never an empty or skipped file.
+A DVC pointer records an MD5 digest, a size, and a path relative to itself. The model identifies content by SHA-256. For
+each pointer at the pinned commit, fetch the object, verify it against the pointer, hash it again, and store it under
+the new digest. A missing object is a blocking report, never an empty or skipped file. `file-transfers.md` defines where
+[DVC stores each object](file-transfers.md#dvc-imports), how the server reads it, and how an import is repeated.
 
 Upload the object as an asset at the scope that holds the pointer, and add an `asset` entry at the pointer's destination.
 Environment variants, selection, and inheritance work as they do for files.

@@ -144,6 +144,9 @@ Both periods in this table are agent settings, and either may be `never`.
 Volumes are not on this list. They are kept until somebody asks for their deletion, as `agent-protocol.md` describes.
 That request also deletes the files of the removed instance before their period ends.
 
+The files that an instance leaves on its former machine are kept until the move is accepted, and the first period counts
+from then. `file-transfers.md` defines when unfinished transfers are deleted.
+
 The second period limits how long a replaced secret stays on the machine. The trees of the active and the last known
 good release are always kept, and so are files an unconfirmed release took over. Nothing is erased while a promotion is
 unfinished.

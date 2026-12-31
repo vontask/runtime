@@ -19,6 +19,7 @@ in [`capability-matrix.md`](capability-matrix.md#sources). The provider contract
 - [Races with Wings](#races-with-wings) - **Mandatory:** Crash detection, restarts, and configuration rewriting.
 - [Files on the volume](#files-on-the-volume) - **Mandatory:** Direct access, ownership, and paths the panel manages.
 - [Removal](#removal) - **Mandatory:** Keeping data that the panel would delete.
+- [Panel backups](#panel-backups) - **Reference:** Where panels keep archives and what they record about them.
 - [Workload differences](#workload-differences) - **Mandatory:** Definitions a panel cannot represent.
 - [Records and observation](#records-and-observation) - **Mandatory:** What the agent stores, and how it detects
   changes.
@@ -316,6 +317,38 @@ If the files cannot be moved, the removal fails and leaves the server suspended.
 removes the record even when Wings fails. Wings deletes the volume in the background, after the panel has answered.
 
 The panel drops the server's databases and forgets its backups.
+
+## Panel backups
+
+`file-transfers.md` defines how backups are [imported](file-transfers.md#backups-of-a-panel) and who may delete them.
+This section describes what the panels leave behind.
+
+| | Pterodactyl 1.x and 2.x | Pelican |
+| --- | --- | --- |
+| Key in S3 | `<server UUID>/<backup UUID>.tar.gz` | The same |
+| File on the machine | `<backup UUID>.tar.gz` below `/var/lib/pterodactyl/backups` | `<server UUID>/<backup UUID>.tar.gz` below `/var/lib/pelican/backups`, older ones directly in it |
+| Place recorded | `disk`, either `wings` or `s3` | A backup host, of which a panel can have several |
+| Deleted records | Kept with a deletion time | Removed |
+| Deleting a server | Leaves the archives | Wings deletes its local archives unless configured otherwise |
+
+- **Key.** The panels configure a `prefix` for S3 but do not apply it to backups. The directory on the machine is the
+  setting `backup_directory` of Wings.
+- **Archive.** A gzip-compressed TAR of files and links. Empty folders are missing, sockets are skipped, and hard links
+  are separate files. Pelican adds `.pelicanconfig` as the first entry, which holds settings of the server.
+- **Checksum.** `sha1:` and the digest of the whole archive. Pterodactyl gave records older than its change of algorithm
+  the prefix `sha256:`.
+- **Record.** UUID, name, size, checksum, times of creation and completion, success, lock, and ignored files. The client
+  API returns all of these to a key with `backup.read`, but not the place. A backup without a time of completion is
+  unfinished or failed, and is not imported.
+- **Lock.** A locked backup is neither rotated nor deleted unless it failed. When a server reaches its limit, the panel
+  deletes the oldest one that is not locked, so lock those that must survive until they have been copied.
+- **Ignored files.** Patterns with the syntax of `.gitignore`, from the request or from `.pteroignore` in the server's
+  directory. What they matched is not in the archive.
+- **Restoring in the panel.** Wings does not compare the archive with the recorded checksum.
+
+Evidence: `P2:app/Actions/Backups/`, `P1:app/Http/Controllers/Api/Remote/Backups/BackupRemoteUploadController.php`,
+`P2:config/backups.php`, `W:server/backup/`, `LW:server/backup/`, `W:config/config.go`, and the client route for backups
+in `P2:routes/api-client.php`.
 
 ## Workload differences
 

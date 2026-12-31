@@ -177,7 +177,7 @@ neither fits, these are the choices for the console, files, and hosting:
 | Count limit that removes the oldest | `P2:app/Actions/Backups/InitiateBackup.php` | **Planned** | Retention in [17C](../ROADMAP.md#phase-c-operational-management) |
 | Lock a backup against removal | `P2:routes/api-client.php` | **Required** | Retention without an exception would delete it |
 | Ignore patterns | `W:server/backup.go` | **Planned** | Template data paths in [17B](../ROADMAP.md#phase-b-native-execution-parity) |
-| S3 storage | `W:server/backup/backup_s3.go`, `P2:config/backups.php` | **Planned** | External storage in [17C](../ROADMAP.md#phase-c-operational-management) |
+| S3 storage | `W:server/backup/backup_s3.go`, `P2:config/backups.php` | **Planned** | External storage in [17C](../ROADMAP.md#phase-c-operational-management), under [storage profiles](file-transfers.md#storage-profiles) |
 | Several backup hosts | `LP:app/Models/BackupHost.php` | **Planned** | Pelican only. External storage in [17C](../ROADMAP.md#phase-c-operational-management) |
 | Create databases and rotate passwords | `P2:app/Actions/Databases/CreateDatabase.php` | **Planned** | [17C](../ROADMAP.md#phase-c-operational-management) |
 | Database hosts of several kinds | `LP:app/Enums/DatabaseDriver.php` | **Planned** | Integrations in [17C](../ROADMAP.md#phase-c-operational-management) |

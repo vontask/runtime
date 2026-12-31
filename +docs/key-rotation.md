@@ -63,7 +63,8 @@ continues in a new segment with the cause `key`. Runtime refuses this while any 
 
 Everything that a master key protects must be registered with the key ring as a holding, which counts items by key and
 renews them. A value that is not registered is lost when its key is removed. Encrypted values store the ID of their key
-beside them, and bind their table, workspace, owner, and version as associated data.
+beside them, and bind their table, workspace, owner, and version as associated data. The credentials of storage profiles
+stay in files on the server and are therefore not a holding.
 
 ## Rotating a secret
 

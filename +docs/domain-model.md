@@ -90,8 +90,8 @@ nothing. Permission names, rather than role names, are checked in code. `GET /wo
 every role with its permissions.
 
 `instance-sessions.md` defines `console.read`, `console.write`, `file.read`, and `file.write`. `backup.read`,
-`backup.create`, `backup.restore`, and `schedule.manage` are reserved for the capabilities in `native-execution.md`. No
-endpoint checks those four.
+`backup.create`, `backup.restore`, `backup.delete`, and `schedule.manage` are reserved for the capabilities in
+`native-execution.md`. No endpoint checks those five. `file-transfers.md` lists the permission that each transfer needs.
 
 ### Custom roles
 

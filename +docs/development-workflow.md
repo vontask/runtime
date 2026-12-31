@@ -111,6 +111,18 @@ working meanwhile, use the container images.
 - Tests of S3-compatible storage start a [Versity Gateway](https://github.com/versity/versitygw) container. Setting
   `RUNTIME_TEST_LARGE_ASSETS=1` for `internal/control/assets` also deploys an asset of 2.5 GiB, which needs about 15 GiB
   below `.data/` for a few minutes.
+- Storage profiles are tested against Versity Gateway and [Garage](https://garagehq.deuxfleurs.fr/), two maintained and
+  independent implementations. Both run in containers that a test creates and removes.
+- Tests against Cloudflare R2 and Amazon S3 run only when their credentials are given, and only in buckets that hold
+  nothing else. Each run writes below a prefix of its own and deletes it afterwards. An operator prepares the bucket's
+  CORS rule and a rule that aborts multipart uploads after a day, so no key needs permission to administer a bucket.
+
+  | Service | For writing | For the read-only tests of imported backups |
+  | --- | --- | --- |
+  | Cloudflare R2 | A token with "Object Read & Write" for the test bucket | One with "Object Read only" for the same bucket |
+  | Amazon S3 | The first row of the [permissions of a key](file-transfers.md#permissions-of-a-key) | The second row |
+
+  The read-only tests also prove that writing and deleting are refused.
 
 ## Generated code
 

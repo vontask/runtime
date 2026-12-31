@@ -25,7 +25,10 @@ what an agent may do from what it already holds, and how both sides agree again 
 | Returning traffic that an interrupted operation took away, as `deployment-rollouts.md` describes | Yes |
 | Erasing files whose configured retention has ended | Yes |
 | Restoring already published content over drift, when retained policy requires it | Yes |
+| Finishing the placement of a transferred file that has begun | Yes |
 | Beginning a promotion, start, stop, restart, or removal after its lease expired | No |
+| Beginning or continuing a transfer without a valid claim, also directly between agents | No |
+| Starting an instance that was stopped for its final copy to another machine | No |
 | Publishing a change, opening or approving a proposal, or starting a deployment | No |
 | Using a policy that is less strict than the last verified one | No |
 

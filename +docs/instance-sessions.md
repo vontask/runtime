@@ -76,10 +76,12 @@ managed or rendered if anything inside it is.
   capability.
 - **Text.** Reading and writing text is limited to 1 MiB of UTF-8. Writing accepts the digest of the version that was
   read as `expected`, and fails with `file_changed` if somebody else has changed the file since.
-- **Transfers.** An upload may be 16 GiB. The content is written under a temporary name and takes its real one only
-  once all of it has arrived and matches the digest, if one was given. An interrupted transfer has no effect and cannot
-  be resumed. The agent notes each temporary name first, so it can delete what a crash leaves behind. A transfer that
-  makes no progress for a minute is stopped.
+- **Transfers.** An upload may be 16 GiB. The content is written under a temporary name and takes its real one only once
+  all of it has arrived and matches the digest, if one was given. An interrupted transfer has no effect and cannot be
+  resumed. The agent notes each temporary name first, so it can delete what a crash leaves behind. A transfer that makes
+  no progress for a minute is stopped. `file-transfers.md` defines uploads and downloads that resume, are always
+  verified, and follow limits set by the operator. They keep the rules of this guide for paths, permissions, managed
+  files, and placement.
 - **Archives.** `.zip`, `.tar.gz`, and `.tgz` archives can be created and unpacked. An archive is limited to 50,000
   entries, and its unpacked content to 16 GiB and the free space of the disk, whatever sizes its headers claim. It is
   unpacked into a temporary folder first. If it contains a link, a special file, or a path outside the target folder, it

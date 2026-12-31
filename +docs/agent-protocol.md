@@ -35,6 +35,9 @@ requests to the control plane, so managed machines need no inbound access. The w
 | `GET /agent/v1/assets/{digest}` | Ask where to download an asset of such a release |
 | `GET /agent/v1/assets/{digest}/content` | Download it here when storage has no address of its own. Accepts `Range: bytes=N-` |
 
+`file-transfers.md` lists the requests for [transfers](file-transfers.md#interfaces), which an agent claims separately
+from operations, and defines when two agents connect to each other.
+
 All requests except enrolment carry `Authorization: Bearer <credential>` and `Runtime-Protocol: <integer>`. Errors use
 the public API's structured error body.
 
@@ -360,7 +363,8 @@ data waits for credit, and a stream that makes no progress for 30 seconds is clo
 touches leases, operations, evidence, or applications. Sessions hold no lock on the instance. The step that puts a file
 change in place is the exception: it takes the instance as an operation does, for that step only, and is refused with
 `instance_busy` after waiting 5 seconds. A session cannot be resumed. A console asks for retained output from its last
-position when it is opened again.
+position when it is opened again. Whatever has to survive a lost connection, such as a large file, uses a transfer with
+requests of its own instead of the channel.
 
 **Several servers.** The server that holds an agent's channel records so in the database and confirms it every 5
 seconds. Another server that receives a session for that agent forwards it there. A record that has not been confirmed

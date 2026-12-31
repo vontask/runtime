@@ -38,12 +38,68 @@ operation state.
 keeps publication transactional. Larger content belongs in asset storage. An entry refers to an asset by ID and exact
 version, so uploading a new version changes no application until someone publishes it.
 
-**Uploads through the control plane, downloads direct.** Many agents fetch each asset, but someone uploads it once.
-Receiving uploads lets the server verify the digest as the bytes arrive and keeps addresses that can write away from
-clients. The cost is the server's bandwidth for each upload.
+**Uploads through the control plane by default, and straight to storage where it can be verified.** Receiving an upload
+lets the server calculate its digest as the bytes arrive. The cost is the server's bandwidth, so clients can also send
+parts straight to a store that has proved it refuses a part with a wrong digest. The addresses that such a client holds
+accept only content whose digest was fixed beforehand. This replaces an earlier decision that clients never hold an
+address that can write.
+
+**A directly uploaded asset is identified by its list of parts as well.** None of the services examined offers a SHA-256
+digest of a whole multipart object, and reading the object back would give up the bandwidth saved. The digest of the
+verified list of parts identifies the content before any reference exists, as RC-AST-01 requires. The first complete
+reader checks the declared digest of the whole. The cost is another manifest format, and that a false declaration is
+noticed only when an agent prepares the release, before the application stops.
 
 **An asset's digest reveals nothing.** Accepting an upload without its bytes when the workspace already holds them would
 save transfers, but anyone who can upload could then test which files the workspace has.
+
+**One subsystem for every large file, over HTTPS.** Separate implementations for assets, files, backups, and moves would
+each need resumption, verification, limits, and cleanup. SFTP between Runtime's components would add a second protocol
+with its own credentials, and would not verify content by itself. It remains an interface for people and their tools.
+
+**Transfers do not use the session channel.** A stream has a credit of 256 KiB, so its speed falls as the round-trip
+time grows, and it ends with the connection. A larger credit would let one file occupy the memory and connection that
+consoles share. Transfers use requests of their own, which survive restarts because the receiver knows its parts.
+
+**A relay instead of temporary copies on the server.** Storing a file on the server before passing it on would need disk
+space for the largest file and write every byte twice. The relay connects both requests and holds one small buffer. The
+cost is that sender and receiver must be connected at the same time, unless a storage profile stands between them.
+
+**Agents recognise each other by certificates that the control plane names.** A signed token would be a credential that
+can be stolen and used until it expires, and would need a signing key on every agent. A private certificate authority
+would add its own renewal and revocation. Naming the peer's fingerprint in a claim uses the connection that is trusted
+already, and ends when the claim is not renewed. Direct connections stay optional, because agents must work without
+accepting any.
+
+**Storage profiles are files on the server, not records in the database.** Credentials in the database would depend on
+the master key and be lost with it, and an endpoint that changes them could point the server at any address. The cost is
+that all servers need the same file. Storage that a customer provides for one workspace needs another solution and
+belongs to milestone 16.
+
+**Credentials belong to a purpose, not to a profile.** One key for a shared bucket would let a fault in the cleanup of
+temporary files delete backups. The cost is a few more lines for an operator who does not mind using one key.
+
+**Behaviour of a store is tested, not derived from its vendor.** A list of vendors would be wrong after their next
+release and would exclude services that nobody has tested. The self-test asks each profile what it can do.
+
+**Versity Gateway and Garage for tests.** They are maintained and share no code. MinIO was the obvious second choice,
+but its repository is archived. SeaweedFS would also be suitable, and can be added if a user reports a difference.
+
+**A tree is compared by size, identity, and times, and hashed where that is not enough.** Hashing everything after the
+application has stopped would lengthen every interruption by the time it takes to read all data. Every file is still
+verified by its digest when it is copied. The remaining risk is a filesystem that reports a change wrongly, for which
+`full` hashes everything again.
+
+**The source of a move stays stopped when contact is lost.** Letting it start again by itself would shorten an outage,
+but the control plane may already have given the instance to the other machine.
+
+**The source of a move is kept until somebody accepts the result.** Volumes outlive their instance for the same reason:
+no period tells whether an application's data is complete. The cost is disk space on the former machine, so an
+unaccepted move stays visible.
+
+**Imported backups belong to the panel until somebody hands them over.** Copying them first would double the storage and
+delay a migration. Applying Runtime's retention at once could delete the only backups of a system that is still in use.
+The cost is that the panel can still delete them.
 
 **No positional list patches.** An index silently changes meaning when a shared list gains an item.
 

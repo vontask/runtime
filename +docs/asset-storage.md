@@ -1,7 +1,8 @@
 # Asset Storage
 
 An asset is a named file with immutable versions whose bytes are kept outside the database, such as a plugin, a JAR, or
-a world archive. Configuration places a version at a path, and a release pins its digest.
+a world archive. Configuration places a version at a path, and a release pins its digest. `file-transfers.md` defines
+how assets take part in the transfers that all large files share, and how storage profiles extend the settings below.
 
 ## Annotated Contents
 
@@ -49,6 +50,9 @@ works.
 The key needs to read, write, and delete objects, and to list and abort multipart uploads, below the prefix only. No
 endpoint returns any storage setting. Changing the store does not move existing objects.
 
+These settings also define the profile named `assets` once an installation uses
+[storage profiles](file-transfers.md#storage-profiles). Existing objects keep their keys.
+
 The local store writes each part to a staging file and flushes it. Finishing truncates bytes that a crash left after the
 last recorded part, flushes the file, and renames it into place. Back up the directory or bucket together with the
 database. A database restored without it refers to content that is gone.
@@ -62,8 +66,10 @@ database. A database restored without it refers to content that is gone.
 3. It completes the upload. The server compares the digest of what it received with the declared one, and only then
    publishes the object and the version in one transaction. Completing again returns the same version.
 
-The bytes pass through the control plane, unlike downloads. The server calculates the digest itself as they arrive, so
-storage never has to be read back, and a client never holds a storage address that can write.
+These bytes pass through the control plane, unlike downloads. The server calculates the digest itself as they arrive, so
+storage never has to be read back, and a client never holds a storage address that can write. Uploads
+[straight to storage](file-transfers.md#browser-transfers) are the exception. A client then holds addresses that each
+accept one part with a digest fixed in advance, and stricter rules apply to the version.
 
 Content that the workspace already had is noticed only after every byte has arrived. Skipping the transfer would tell
 anyone who can upload whether the workspace holds a file with a given digest. Content equal to an asset's newest version
