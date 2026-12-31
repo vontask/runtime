@@ -78,6 +78,11 @@ An agent out of contact cannot learn of a fence. The server may therefore issue 
 has acknowledged that the instance is stopped, or when an operator declares that machine lost and accepts the risk.
 Every open operation of the instance ends first.
 
+A stop operation for a relocation carries `quiesce`. Before stopping the process the agent writes a durable `held` mark
+beside the instance. A restarted agent keeps a held instance stopped, rejects file changes with `instance_moving`, and
+never resumes it without a later operation or placement generation; `start` and `deploy` clear the mark. This makes the
+stop confirmation for the final copy survive an agent or machine restart.
+
 ## Operations
 
 - `deploy` ensures the instance exists with the release's workload definition, promotes the release, starts it if it

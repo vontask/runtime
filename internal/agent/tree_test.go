@@ -168,6 +168,107 @@ func TestTreeTransferResumesVerifiesAndPlacesData(t *testing.T) {
 	}
 }
 
+func TestTreeRelocationInitialPassStagesAndFinalPassReusesUnchangedFiles(t *testing.T) {
+	directory := t.TempDir()
+	ends := &treeEnds{agent: &Agent{settings: Settings{Directory: directory}}}
+	sourceID, targetID, jobID := uuid.NewString(), uuid.NewString(), uuid.NewString()
+	sourceDir := filepath.Join(directory, "instances", sourceID, "files")
+
+	write := func(relative string, content []byte) {
+		name := filepath.Join(sourceDir, filepath.FromSlash(relative))
+		if err := os.MkdirAll(filepath.Dir(name), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(name, content, 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	large := bytes.Repeat([]byte("keep-"), 8192)
+	write("large.bin", large)
+	write("world/level.dat", []byte("initial-level"))
+	write("removed.txt", []byte("remove-me"))
+
+	ctx := context.Background()
+	transfer := func(id, pass string, side protocol.TransferSide, instance string, commit bool) protocol.Transfer {
+		return protocol.Transfer{
+			ID: id, Purpose: purposeRelocate, Side: side, File: protocol.TransferFile{
+				InstanceID: instance, TreeID: jobID, TreePass: pass, TreeCommit: commit,
+			},
+		}
+	}
+	spool := func(id, pass string) []byte {
+		current := transfer(id, pass, protocol.TransferSource, sourceID, pass == treePassFinal)
+		source, err := ends.Source(ctx, current)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer source.Close()
+		content, err := os.ReadFile(filepath.Join(directory, "transfers", id+".tree"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return content
+	}
+	receive := func(id, pass string, commit bool, content []byte) {
+		current := transfer(id, pass, protocol.TransferTarget, targetID, commit)
+		target, err := ends.Begin(ctx, current, 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := target.WriteAt(content, 0); err != nil {
+			t.Fatal(err)
+		}
+		if err := target.Sync(); err != nil {
+			t.Fatal(err)
+		}
+		if err := target.Close(); err != nil {
+			t.Fatal(err)
+		}
+		if err := target.Place(ctx, func(context.Context) error { return nil }); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	initialID, finalID := uuid.NewString(), uuid.NewString()
+	initial := spool(initialID, treePassInitial)
+	receive(initialID, treePassInitial, false, initial)
+	if _, err := os.Stat(filepath.Join(directory, "instances", targetID)); !os.IsNotExist(err) {
+		t.Fatalf("the initial pass placed live files: %v", err)
+	}
+	staging := filepath.Join(directory, "transfers", jobID+".job", "staging", "files")
+	if content, err := os.ReadFile(filepath.Join(staging, "large.bin")); err != nil || !bytes.Equal(content, large) {
+		t.Fatalf("staged large file: %v", err)
+	}
+
+	write("world/level.dat", []byte("final-level"))
+	write("new.txt", []byte("new-file"))
+	if err := os.Remove(filepath.Join(sourceDir, "removed.txt")); err != nil {
+		t.Fatal(err)
+	}
+	final := spool(finalID, treePassFinal)
+	if len(final) >= len(initial)-len(large)/2 {
+		t.Fatalf("final spool %d bytes is not smaller than initial %d bytes by the reused file", len(final), len(initial))
+	}
+	receive(finalID, treePassFinal, true, final)
+	live := filepath.Join(directory, "instances", targetID, "files")
+	if content, err := os.ReadFile(filepath.Join(live, "world", "level.dat")); err != nil || string(content) != "final-level" {
+		t.Fatalf("final level: %q %v", content, err)
+	}
+	if content, err := os.ReadFile(filepath.Join(live, "new.txt")); err != nil || string(content) != "new-file" {
+		t.Fatalf("new file: %q %v", content, err)
+	}
+	if content, err := os.ReadFile(filepath.Join(live, "large.bin")); err != nil || !bytes.Equal(content, large) {
+		t.Fatalf("reused large file: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(live, "removed.txt")); !os.IsNotExist(err) {
+		t.Fatalf("removed file remains: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(directory, "transfers", jobID+".job")); !os.IsNotExist(err) {
+		t.Fatalf("job directory remains after commit: %v", err)
+	}
+}
+
 func fileHex(t *testing.T, name string) string {
 	t.Helper()
 	digest, err := hashFile(context.Background(), name)

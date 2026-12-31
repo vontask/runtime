@@ -1379,6 +1379,7 @@ const (
 	InstanceMigrationStateCopying   InstanceMigrationState = "copying"
 	InstanceMigrationStateFailed    InstanceMigrationState = "failed"
 	InstanceMigrationStateReserving InstanceMigrationState = "reserving"
+	InstanceMigrationStateSettling  InstanceMigrationState = "settling"
 	InstanceMigrationStateStarted   InstanceMigrationState = "started"
 	InstanceMigrationStateStarting  InstanceMigrationState = "starting"
 	InstanceMigrationStateStopping  InstanceMigrationState = "stopping"
@@ -1397,6 +1398,8 @@ func (e InstanceMigrationState) Valid() bool {
 	case InstanceMigrationStateFailed:
 		return true
 	case InstanceMigrationStateReserving:
+		return true
+	case InstanceMigrationStateSettling:
 		return true
 	case InstanceMigrationStateStarted:
 		return true
@@ -5758,29 +5761,46 @@ type InstanceMigration struct {
 	AcceptedAt *time.Time `json:"acceptedAt,omitempty"`
 
 	// Author Who performed an action. The name is the one recorded at the time.
-	Author            Actor                  `json:"author"`
-	Cancelling        bool                   `json:"cancelling"`
-	Code              *string                `json:"code,omitempty"`
-	CreatedAt         time.Time              `json:"createdAt"`
-	DeployOperationID *openapi_types.UUID    `json:"deployOperationId,omitempty"`
-	FinishedAt        *time.Time             `json:"finishedAt,omitempty"`
-	ID                openapi_types.UUID     `json:"id"`
-	InstanceID        openapi_types.UUID     `json:"instanceId"`
-	Kind              InstanceMigrationKind  `json:"kind"`
-	Message           *string                `json:"message,omitempty"`
-	ReleaseID         *openapi_types.UUID    `json:"releaseId,omitempty"`
-	SourceAgentID     openapi_types.UUID     `json:"sourceAgentId"`
-	SourcePlacement   int64                  `json:"sourcePlacement"`
-	SourceRunning     bool                   `json:"sourceRunning"`
-	State             InstanceMigrationState `json:"state"`
-	StopOperationID   *openapi_types.UUID    `json:"stopOperationId,omitempty"`
-	SwitchedAt        *time.Time             `json:"switchedAt,omitempty"`
-	TargetAgentID     openapi_types.UUID     `json:"targetAgentId"`
-	TargetInstanceID  openapi_types.UUID     `json:"targetInstanceId"`
-	TargetRunning     bool                   `json:"targetRunning"`
-	TransferID        *openapi_types.UUID    `json:"transferId,omitempty"`
-	UpdatedAt         time.Time              `json:"updatedAt"`
-	WorkspaceID       openapi_types.UUID     `json:"workspaceId"`
+	Author Actor `json:"author"`
+
+	// Bytes The total size of the verified tree's files.
+	Bytes             *int64              `json:"bytes,omitempty"`
+	Cancelling        bool                `json:"cancelling"`
+	Code              *string             `json:"code,omitempty"`
+	CreatedAt         time.Time           `json:"createdAt"`
+	DeployOperationID *openapi_types.UUID `json:"deployOperationId,omitempty"`
+
+	// Entries How many entries the verified tree manifest contains.
+	Entries *int64 `json:"entries,omitempty"`
+
+	// FinalTransferID The incremental final pass of a relocation.
+	FinalTransferID *openapi_types.UUID   `json:"finalTransferId,omitempty"`
+	FinishedAt      *time.Time            `json:"finishedAt,omitempty"`
+	ID              openapi_types.UUID    `json:"id"`
+	InstanceID      openapi_types.UUID    `json:"instanceId"`
+	Kind            InstanceMigrationKind `json:"kind"`
+
+	// ListDigest The verified manifest list digest of the copied tree.
+	ListDigest *string             `json:"listDigest,omitempty"`
+	Message    *string             `json:"message,omitempty"`
+	ReleaseID  *openapi_types.UUID `json:"releaseId,omitempty"`
+
+	// SettleDeadline When an unfinished final pass returns the source.
+	SettleDeadline   *time.Time             `json:"settleDeadline,omitempty"`
+	SourceAgentID    openapi_types.UUID     `json:"sourceAgentId"`
+	SourcePlacement  int64                  `json:"sourcePlacement"`
+	SourceRunning    bool                   `json:"sourceRunning"`
+	State            InstanceMigrationState `json:"state"`
+	StopOperationID  *openapi_types.UUID    `json:"stopOperationId,omitempty"`
+	SwitchedAt       *time.Time             `json:"switchedAt,omitempty"`
+	TargetAgentID    openapi_types.UUID     `json:"targetAgentId"`
+	TargetInstanceID openapi_types.UUID     `json:"targetInstanceId"`
+	TargetRunning    bool                   `json:"targetRunning"`
+
+	// TransferID The first tree transfer, or the only one for a clone.
+	TransferID  *openapi_types.UUID `json:"transferId,omitempty"`
+	UpdatedAt   time.Time           `json:"updatedAt"`
+	WorkspaceID openapi_types.UUID  `json:"workspaceId"`
 }
 
 // InstanceMigrationCreate defines model for InstanceMigrationCreate.
@@ -9039,10 +9059,10 @@ type BeginFileTransferParams struct {
 
 // GetInstanceUsageParams defines parameters for GetInstanceUsage.
 type GetInstanceUsageParams struct {
-	// From Oldest measurement time included
+	// From Oldest measurement time included, clamped to the 24-hour retention window.
 	From *time.Time `form:"from,omitempty" json:"from,omitempty"`
 
-	// To Newest measurement time included
+	// To Newest measurement time included, clamped to now.
 	To        *time.Time        `form:"to,omitempty" json:"to,omitempty"`
 	Bucket    *UsageBucket      `form:"bucket,omitempty" json:"bucket,omitempty"`
 	Aggregate *UsageAggregation `form:"aggregate,omitempty" json:"aggregate,omitempty"`

@@ -23,12 +23,15 @@ import (
 const (
 	migrationColumns = `
 		m.id, m.workspace_id, m.kind, m.state, m.instance_id, m.target_instance_id, m.source_agent_id,
-		m.source_placement, m.target_agent_id, m.release_id, m.transfer_id, m.stop_operation_id,
-		m.deploy_operation_id, m.source_running, m.target_running, m.cancelling, m.code, m.message,
-		m.author_kind, m.author_id, m.author_name, m.created_at, m.updated_at, m.switched_at, m.accepted_at,
-		m.finished_at, m.source_scope_id, m.source_environment_id`
+		m.source_placement, m.target_agent_id, m.release_id, m.transfer_id, m.final_transfer_id,
+		m.stop_operation_id, m.deploy_operation_id, m.source_running, m.target_running, m.cancelling, m.code,
+		m.message, m.author_kind, m.author_id, m.author_name, m.created_at, m.updated_at, m.switched_at,
+		m.accepted_at, m.finished_at, m.source_scope_id, m.source_environment_id, m.settle_deadline,
+		m.list_digest, m.entries, m.bytes`
 
-	openMigration = `('reserving', 'stopping', 'copying', 'switching', 'starting', 'started')`
+	openMigration = `('reserving', 'stopping', 'copying', 'switching', 'settling', 'starting', 'started')`
+
+	settlingDefault = 30 * time.Minute
 
 	terminalMigration = `('accepted', 'failed', 'cancelled')`
 
@@ -56,9 +59,10 @@ func scanMigration(row pgx.CollectableRow) (migration, error) {
 	err := row.Scan(
 		&found.ID, &found.WorkspaceID, &found.Kind, &found.State, &found.InstanceID, &found.TargetInstanceID,
 		&found.SourceAgentID, &found.SourcePlacement, &found.TargetAgentID, &found.ReleaseID, &found.TransferID,
-		&found.StopOperationID, &found.DeployOperationID, &found.SourceRunning, &found.TargetRunning,
-		&found.Cancelling, &found.Code, &found.Message, &author.Kind, &author.ID, &author.Name, &found.CreatedAt,
-		&found.UpdatedAt, &found.SwitchedAt, &found.AcceptedAt, &found.FinishedAt, &found.scope, &found.environment,
+		&found.FinalTransferID, &found.StopOperationID, &found.DeployOperationID, &found.SourceRunning,
+		&found.TargetRunning, &found.Cancelling, &found.Code, &found.Message, &author.Kind, &author.ID, &author.Name,
+		&found.CreatedAt, &found.UpdatedAt, &found.SwitchedAt, &found.AcceptedAt, &found.FinishedAt, &found.scope,
+		&found.environment, &found.SettleDeadline, &found.ListDigest, &found.Entries, &found.Bytes,
 	)
 
 	return found, err
@@ -509,9 +513,15 @@ func (handler *Handler) CancelInstanceMigration(
 			return err
 		}
 
-		if found.TransferID != nil && handler.transfers != nil {
-			if err := handler.transfers.CancelTree(ctx, workspaceID, *found.TransferID, "migration_cancelled"); err != nil {
-				return err
+		if handler.transfers != nil {
+			for _, transfer := range []*uuid.UUID{found.TransferID, found.FinalTransferID} {
+				if transfer == nil {
+					continue
+				}
+
+				if err := handler.transfers.CancelTree(ctx, workspaceID, *transfer, "migration_cancelled"); err != nil {
+					return err
+				}
 			}
 		}
 
@@ -528,7 +538,7 @@ func (handler *Handler) CancelInstanceMigration(
 		}
 
 		if found.Kind == generated.Relocate {
-			if found.SourceRunning {
+			if found.StopOperationID != nil && found.SourceRunning {
 				if _, err := tx.Exec(ctx,
 					"UPDATE instances SET desired_running = true WHERE id = $1 AND agent_id = $2 AND placement = $3",
 					found.InstanceID, found.SourceAgentID, found.SourcePlacement,
@@ -536,8 +546,13 @@ func (handler *Handler) CancelInstanceMigration(
 					return fmt.Errorf("restore source: %w", err)
 				}
 
-				if err := handler.queueStartAt(ctx, tx, found, found.InstanceID, found.SourceAgentID,
-					found.SourcePlacement, found.scope, found.environment, now); err != nil {
+				if err := handler.queueCommandAt(ctx, tx, found, found.InstanceID, found.SourceAgentID,
+					protocol.KindStart, true, now); err != nil {
+					return err
+				}
+			} else if found.StopOperationID != nil {
+				if err := handler.queueCommandAt(ctx, tx, found, found.InstanceID, found.SourceAgentID,
+					protocol.KindStop, false, now); err != nil {
 					return err
 				}
 			}
@@ -685,15 +700,14 @@ func (handler *Handler) AcceptInstanceMigration(
 	httpapi.Respond(w, r, http.StatusOK, result.InstanceMigration)
 }
 
-func (handler *Handler) queueStartAt(
+func (handler *Handler) queueCommandAt(
 	ctx context.Context,
 	tx pgx.Tx,
 	found migration,
 	instance uuid.UUID,
 	agent uuid.UUID,
-	placement int64,
-	scope uuid.UUID,
-	environment uuid.UUID,
+	kind protocol.Kind,
+	running bool,
 	now time.Time,
 ) error {
 	id, err := uuid.NewV7()
@@ -704,8 +718,8 @@ func (handler *Handler) queueStartAt(
 
 	author := found.Author
 
-	if err := runStatement(ctx, tx, "queue start", insertOperation, id, found.WorkspaceID, instance, agent, nil, nil,
-		string(protocol.KindStart), true, string(author.Kind), author.ID, author.Name, now); err != nil {
+	if err := runStatement(ctx, tx, "queue migration command", insertOperation, id, found.WorkspaceID, instance,
+		agent, nil, nil, string(kind), running, string(author.Kind), author.ID, author.Name, now); err != nil {
 		return err
 	}
 
@@ -774,6 +788,8 @@ func (handler *Handler) advanceMigration(ctx context.Context, workspace, id uuid
 		return handler.stoppingMigration(ctx, workspace, id)
 	case generated.InstanceMigrationStateCopying:
 		return handler.copyingMigration(ctx, workspace, id)
+	case generated.InstanceMigrationStateSettling:
+		return handler.settlingMigration(ctx, workspace, id)
 	case generated.InstanceMigrationStateStarting:
 		return handler.startingMigration(ctx, workspace, id)
 	default:
@@ -794,48 +810,21 @@ func (handler *Handler) beginMigration(ctx context.Context, workspace, id uuid.U
 		}
 
 		if found.Kind == generated.Clone {
-			return handler.beginTree(ctx, tx, found)
+			return handler.beginTree(ctx, tx, found, "copy", true, 3)
 		}
 
-		now, err := handler.clock(ctx, tx)
-
-		if err != nil {
-			return err
-		}
-
-		operation, err := uuid.NewV7()
-
-		if err != nil {
-			return err
-		}
-
-		if _, err := tx.Exec(ctx, "UPDATE instances SET desired_running = false WHERE id = $1", found.InstanceID); err != nil {
-			return fmt.Errorf("stop source desire: %w", err)
-		}
-
-		author := found.Author
-
-		if err := runStatement(ctx, tx, "queue stop", insertOperation, operation, workspace, found.InstanceID,
-			found.SourceAgentID, nil, nil, string(protocol.KindStop), false, string(author.Kind), author.ID,
-			author.Name, now); err != nil {
-			return err
-		}
-
-		if err := notifyWaiter(ctx, tx, found.SourceAgentID); err != nil {
-			return err
-		}
-
-		if _, err := tx.Exec(ctx, `
-			UPDATE instance_migrations SET state = 'stopping', stop_operation_id = $3, updated_at = $4
-			WHERE workspace_id = $1 AND id = $2`, workspace, id, operation, now); err != nil {
-			return fmt.Errorf("advance migration: %w", err)
-		}
-
-		return nil
+		return handler.beginTree(ctx, tx, found, "initial", false, 3)
 	})
 }
 
-func (handler *Handler) beginTree(ctx context.Context, tx pgx.Tx, found migration) error {
+func (handler *Handler) beginTree(
+	ctx context.Context,
+	tx pgx.Tx,
+	found migration,
+	pass string,
+	commit bool,
+	class int,
+) error {
 	if handler.transfers == nil {
 		return handler.failMigration(ctx, tx, found, "transfers_missing", "Transfers are not available.", false)
 	}
@@ -847,18 +836,18 @@ func (handler *Handler) beginTree(ctx context.Context, tx pgx.Tx, found migratio
 	}
 
 	purpose := "relocate"
-	class := 1
 	targetPlacement := found.SourcePlacement + 1
 
 	if found.Kind == generated.Clone {
-		purpose, class, targetPlacement = "clone", 3, 1
+		purpose, targetPlacement = "clone", 1
 	}
 
 	transfer, err := handler.transfers.BeginTree(ctx, TreeTransferRequest{
 		Workspace: found.WorkspaceID, Purpose: purpose, Class: class, SourceAgent: found.SourceAgentID,
 		TargetAgent: found.TargetAgentID, SourceInstance: found.InstanceID, TargetInstance: found.TargetInstanceID,
 		SourcePlacement: found.SourcePlacement, TargetPlacement: targetPlacement, Scope: found.scope,
-		Environment: found.environment, Author: migrationAuthor(found),
+		Environment: found.environment, Author: migrationAuthor(found), TreeID: found.ID.String(), TreePass: pass,
+		TreeCommit: commit,
 	})
 
 	if err != nil {
@@ -869,6 +858,22 @@ func (handler *Handler) beginTree(ctx context.Context, tx pgx.Tx, found migratio
 		}
 
 		return err
+	}
+
+	if pass == "final" {
+		timeout := handler.settling
+		if timeout <= 0 {
+			timeout = settlingDefault
+		}
+
+		if _, err := tx.Exec(ctx, `
+			UPDATE instance_migrations SET state = 'settling', final_transfer_id = $3, settle_deadline = $4,
+				updated_at = $5 WHERE workspace_id = $1 AND id = $2`,
+			found.WorkspaceID, found.ID, transfer, now.Add(timeout), now); err != nil {
+			return fmt.Errorf("start final transfer: %w", err)
+		}
+
+		return nil
 	}
 
 	if _, err := tx.Exec(ctx, `
@@ -901,7 +906,7 @@ func (handler *Handler) stoppingMigration(ctx context.Context, workspace, id uui
 				return err
 			}
 
-			return handler.beginTree(ctx, tx, locked)
+			return handler.beginTree(ctx, tx, locked, "final", true, 1)
 		})
 	}
 
@@ -956,7 +961,11 @@ func (handler *Handler) copyingMigration(ctx context.Context, workspace, id uuid
 				return err
 			}
 
-			return handler.beginTree(ctx, tx, locked)
+			if locked.Kind == generated.Clone {
+				return handler.beginTree(ctx, tx, locked, "copy", true, 3)
+			}
+
+			return handler.beginTree(ctx, tx, locked, "initial", false, 3)
 		})
 	}
 
@@ -976,7 +985,7 @@ func (handler *Handler) copyingMigration(ctx context.Context, workspace, id uuid
 			return handler.startClone(ctx, workspace, id)
 		}
 
-		return handler.switchMigration(ctx, workspace, id)
+		return handler.stopForMigration(ctx, workspace, id)
 	case "failed", "cancelled", "expired":
 		return database.Transact(ctx, handler.pool, func(tx pgx.Tx) error {
 			locked, err := readMigration(ctx, tx, workspace, id, true)
@@ -994,6 +1003,57 @@ func (handler *Handler) copyingMigration(ctx context.Context, workspace, id uuid
 	}
 
 	return nil
+}
+
+// stopForMigration queues the source stop after the initial pass and keeps new work off the instance until switch.
+func (handler *Handler) stopForMigration(ctx context.Context, workspace, id uuid.UUID) error {
+	return database.Transact(ctx, handler.pool, func(tx pgx.Tx) error {
+		locked, err := readMigration(ctx, tx, workspace, id, true)
+
+		if err != nil || locked.State != generated.InstanceMigrationStateCopying {
+			return err
+		}
+
+		now, err := handler.clock(ctx, tx)
+
+		if err != nil {
+			return err
+		}
+
+		operation, err := uuid.NewV7()
+
+		if err != nil {
+			return err
+		}
+
+		if _, err := tx.Exec(ctx, "UPDATE instances SET desired_running = false WHERE id = $1", locked.InstanceID); err != nil {
+			return fmt.Errorf("stop source desire: %w", err)
+		}
+
+		author := locked.Author
+
+		if err := runStatement(ctx, tx, "queue stop", insertOperation, operation, workspace, locked.InstanceID,
+			locked.SourceAgentID, nil, nil, string(protocol.KindStop), false, string(author.Kind), author.ID,
+			author.Name, now); err != nil {
+			return err
+		}
+
+		if _, err := tx.Exec(ctx, "UPDATE operations SET quiesce = true WHERE id = $1", operation); err != nil {
+			return fmt.Errorf("mark relocation stop: %w", err)
+		}
+
+		if err := notifyWaiter(ctx, tx, locked.SourceAgentID); err != nil {
+			return err
+		}
+
+		if _, err := tx.Exec(ctx, `
+			UPDATE instance_migrations SET state = 'stopping', stop_operation_id = $3, updated_at = $4
+			WHERE workspace_id = $1 AND id = $2`, workspace, id, operation, now); err != nil {
+			return fmt.Errorf("advance migration: %w", err)
+		}
+
+		return nil
+	})
 }
 
 func (handler *Handler) startClone(ctx context.Context, workspace, id uuid.UUID) error {
@@ -1044,11 +1104,84 @@ func (handler *Handler) startClone(ctx context.Context, workspace, id uuid.UUID)
 	})
 }
 
+func (handler *Handler) settlingMigration(ctx context.Context, workspace, id uuid.UUID) error {
+	found, err := readMigration(ctx, handler.pool, workspace, id, false)
+
+	if err != nil || found.FinalTransferID == nil {
+		if err == nil && found.State == generated.InstanceMigrationStateSettling && found.FinalTransferID == nil {
+			return database.Transact(ctx, handler.pool, func(tx pgx.Tx) error {
+				locked, err := readMigration(ctx, tx, workspace, id, true)
+
+				if err != nil || locked.FinalTransferID != nil ||
+					locked.State != generated.InstanceMigrationStateSettling {
+					return err
+				}
+
+				return handler.beginTree(ctx, tx, locked, "final", true, 1)
+			})
+		}
+
+		return err
+	}
+
+	if handler.transfers == nil {
+		return nil
+	}
+
+	state, code, err := handler.transfers.TreeOutcome(ctx, workspace, *found.FinalTransferID)
+
+	if err != nil {
+		return err
+	}
+
+	if state == "succeeded" {
+		return handler.switchMigration(ctx, workspace, id)
+	}
+
+	if state == "failed" || state == "cancelled" || state == "expired" {
+		return database.Transact(ctx, handler.pool, func(tx pgx.Tx) error {
+			locked, err := readMigration(ctx, tx, workspace, id, true)
+
+			if err != nil || locked.State != generated.InstanceMigrationStateSettling {
+				return err
+			}
+
+			if code == "" {
+				code = "transfer_failed"
+			}
+
+			return handler.failMigration(ctx, tx, locked, code, "The final copy failed.", true)
+		})
+	}
+
+	now, err := handler.clock(ctx, handler.pool)
+
+	if err != nil {
+		return err
+	}
+
+	if found.SettleDeadline != nil && now.Before(*found.SettleDeadline) {
+		return nil
+	}
+
+	return database.Transact(ctx, handler.pool, func(tx pgx.Tx) error {
+		locked, err := readMigration(ctx, tx, workspace, id, true)
+
+		if err != nil || locked.State != generated.InstanceMigrationStateSettling {
+			return err
+		}
+
+		return handler.failMigration(ctx, tx, locked, "settling_timeout",
+			"The final copy did not finish in time, so the source was restored.", true)
+	})
+}
+
 func (handler *Handler) switchMigration(ctx context.Context, workspace, id uuid.UUID) error {
 	return database.Transact(ctx, handler.pool, func(tx pgx.Tx) error {
 		locked, err := readMigration(ctx, tx, workspace, id, true)
 
-		if err != nil || locked.State != generated.InstanceMigrationStateCopying {
+		if err != nil || (locked.State != generated.InstanceMigrationStateSettling &&
+			locked.State != generated.InstanceMigrationStateCopying) {
 			return err
 		}
 
@@ -1120,20 +1253,48 @@ func (handler *Handler) switchMigration(ctx context.Context, workspace, id uuid.
 			return fmt.Errorf("record moved data: %w", err)
 		}
 
+		var listDigest *string
+		var entries, bytes *int64
+		summaryTransfer := locked.TransferID
+		if locked.FinalTransferID != nil {
+			summaryTransfer = locked.FinalTransferID
+		}
+
+		if summaryTransfer != nil {
+			if err := tx.QueryRow(ctx, `
+				SELECT tree_list_digest, tree_entries, tree_bytes FROM transfers WHERE id = $1`,
+				*summaryTransfer).Scan(&listDigest, &entries, &bytes); err != nil {
+				return fmt.Errorf("read verified tree summary: %w", err)
+			}
+		}
+
 		if _, err := tx.Exec(ctx, `
 			UPDATE instance_migrations SET state = 'starting', switched_at = $3, deploy_operation_id = $4,
-				updated_at = $3 WHERE workspace_id = $1 AND id = $2`,
-			workspace, id, now, operation); err != nil {
+				updated_at = $3, list_digest = $5, entries = $6, bytes = $7 WHERE workspace_id = $1 AND id = $2`,
+			workspace, id, now, operation, listDigest, entries, bytes); err != nil {
 			return fmt.Errorf("switch migration: %w", err)
+		}
+
+		details := map[string]any{
+			"migrationId": id, "fromAgentId": locked.SourceAgentID, "toAgentId": locked.TargetAgentID,
+			"fromPlacement": placement, "placement": next, "operationId": operation,
+		}
+
+		if listDigest != nil {
+			details["listDigest"] = *listDigest
+		}
+
+		if entries != nil {
+			details["entries"] = *entries
+		}
+
+		if bytes != nil {
+			details["bytes"] = *bytes
 		}
 
 		return audit.Write(ctx, tx, audit.Record{
 			Workspace: workspace, Action: "instance.switched", Kind: "instance", Resource: locked.InstanceID,
-			Scope: locked.scope, Environment: &locked.environment,
-			Details: map[string]any{
-				"migrationId": id, "fromAgentId": locked.SourceAgentID, "toAgentId": locked.TargetAgentID,
-				"fromPlacement": placement, "placement": next, "operationId": operation,
-			},
+			Scope: locked.scope, Environment: &locked.environment, Details: details,
 		})
 	})
 }
@@ -1276,11 +1437,19 @@ func (handler *Handler) failMigration(
 		return err
 	}
 
-	if found.TransferID != nil && handler.transfers != nil && found.SwitchedAt == nil {
-		_ = handler.transfers.CancelTree(ctx, found.WorkspaceID, *found.TransferID, code)
+	if handler.transfers != nil && found.SwitchedAt == nil {
+		for _, transfer := range []*uuid.UUID{found.TransferID, found.FinalTransferID} {
+			if transfer == nil {
+				continue
+			}
+
+			if err := handler.transfers.CancelTree(ctx, found.WorkspaceID, *transfer, code); err != nil {
+				return err
+			}
+		}
 	}
 
-	if recoverSource && found.Kind == generated.Relocate && found.SwitchedAt == nil {
+	if recoverSource && found.Kind == generated.Relocate && found.SwitchedAt == nil && found.StopOperationID != nil {
 		if found.SourceRunning {
 			if _, err := tx.Exec(ctx, `
 				UPDATE instances SET desired_running = true
@@ -1289,10 +1458,13 @@ func (handler *Handler) failMigration(
 				return fmt.Errorf("restore source: %w", err)
 			}
 
-			if err := handler.queueStartAt(ctx, tx, found, found.InstanceID, found.SourceAgentID,
-				found.SourcePlacement, found.scope, found.environment, now); err != nil {
+			if err := handler.queueCommandAt(ctx, tx, found, found.InstanceID, found.SourceAgentID,
+				protocol.KindStart, true, now); err != nil {
 				return err
 			}
+		} else if err := handler.queueCommandAt(ctx, tx, found, found.InstanceID, found.SourceAgentID,
+			protocol.KindStop, false, now); err != nil {
+			return err
 		}
 	}
 

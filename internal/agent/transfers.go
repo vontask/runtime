@@ -50,6 +50,23 @@ func (agent *Agent) exchange(ctx context.Context) {
 	runner.Register(purposeBackup, &backupEnds{fileEnds{agent: agent}})
 	runner.Register(purposeRestore, &restoreEnds{agent: agent})
 
+	go func() {
+		ticker := time.NewTicker(time.Hour)
+
+		defer ticker.Stop()
+
+		cleanTreeJobs(filepath.Join(agent.settings.Directory, "transfers"), time.Now().Add(-7*24*time.Hour))
+
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+				cleanTreeJobs(filepath.Join(agent.settings.Directory, "transfers"), time.Now().Add(-7*24*time.Hour))
+			}
+		}
+	}()
+
 	runner.Run(ctx)
 }
 

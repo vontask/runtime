@@ -445,7 +445,7 @@ func (pass *pass) retire(ctx context.Context) error {
 			continue
 		}
 
-		if err := pass.enqueue(item, protocol.KindRemove, nil, nil); err != nil {
+		if err := pass.enqueue(ctx, item, protocol.KindRemove, nil, nil); err != nil {
 			return err
 		}
 	}
@@ -467,7 +467,23 @@ func (item *replica) retry() time.Time {
 }
 
 // enqueue adds an operation behind any that is still open for the instance.
-func (pass *pass) enqueue(item *replica, kind protocol.Kind, release *uuid.UUID, cause *rollout) error {
+func (pass *pass) enqueue(
+	ctx context.Context,
+	item *replica,
+	kind protocol.Kind,
+	release *uuid.UUID,
+	cause *rollout,
+) error {
+	moving, err := movingMigration(ctx, pass.tx, item.id)
+
+	if err != nil {
+		return err
+	}
+
+	if moving {
+		return nil
+	}
+
 	id, err := uuid.NewV7()
 
 	if err != nil {
@@ -687,7 +703,7 @@ func (pass *pass) start(ctx context.Context, item *replica, release uuid.UUID, c
 
 	pass.queue(reserve, item.id, release, needed.memory, needed.cpu, listPorts(needed))
 
-	return nil, pass.enqueue(item, protocol.KindDeploy, &release, cause)
+	return nil, pass.enqueue(ctx, item, protocol.KindDeploy, &release, cause)
 }
 
 // converge deploys the active release to instances that no rollout covers. A restart brings no release, so it does not

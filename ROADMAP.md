@@ -392,10 +392,11 @@ Depends on phase A and milestones 5, 9, 10, and 11.
 - [ ] Placement constraints, affinity, and dynamic scaling
 - [x] Instance cloning, and migration between machines with one writer at all times, using the
   [transfer core](#large-file-transfers). Real two-agent integration tests run the control plane, agent operation
-  executor, tree transfer, and HTTP relay: a relocation stops the source, switches once, starts the destination, never
-  starts the source again, and restores the source after a failed stop; a clone copies without stopping the source.
-  Relocation copies once while stopped rather than in incremental passes, and tree transfers use the relay rather
-  than storage or direct routes.
+  executor, tree transfer, and HTTP relay: a relocation copies while the source runs, confirms a quiescing stop,
+  carries files changed, added, and removed after the initial pass in an incremental final pass without resending
+  unchanged content, switches once, starts the destination, never starts the source again, and restores the source
+  after a failed stop, cancellation during settling, or a final-pass timeout; a clone copies without stopping the
+  source. Tree transfers use the relay rather than storage or direct routes.
 - [x] Data at the source of a move kept by default, listed with its size, machine, and instance, and deleted on
   request. Real two-agent tests exercise fence retention, measurement, reporting, listing, and detached erasure,
   including an erasure queued while the former agent is stopped and completed after its restart.
@@ -432,7 +433,11 @@ and credentials. No feature that uses it may need object storage, which only tak
 - [ ] **Implemented:** Bounded concurrency and backpressure, so that transfers do not delay deployments, consoles, or
   each other. Slots, turns, and memory are tested, deployments and consoles beside a saturated server are not
 - [x] A relay between agents through the control plane, for which no agent has to accept connections
-- [ ] Transfers of whole directory trees, and of only what changed since an earlier copy
+- [x] Transfers of whole directory trees, and of only what changed since an earlier copy. **Verified:** an
+  incremental final pass lists the full manifest, reuses unchanged file content verified by the destination, carries
+  changed, new, and removed entries, verifies the complete tree, and is exercised by tree, agent, and two-agent
+  integration tests. The final pass still hashes the whole source tree rather than using a cheaper filesystem
+  identity or time check
 - [x] One record for each transfer, with progress, cancellation, and recovery, the same in the API, CLI, and dashboard
 - [x] Cleanup of abandoned transfers, unfinished multipart uploads, and temporary objects
 - [x] Limits for transfers and archives set by the operator, instead of fixed ceilings

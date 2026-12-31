@@ -30,15 +30,17 @@ the steps, the data left at the source, and the permissions.
 A relocation moves one existing instance to a different agent of the same workspace. A clone creates a new instance
 of the same application and environment, with a copy of the source's files and volumes, on a chosen agent. Each is a
 row in `instance_migrations`, identified by a UUID, and records the source instance, the target instance, both
-agents, the source placement, the release to run at the destination, the author, the transfer, the stop and deploy
-operations, and the final code and times.
+agents, the source placement, the release to run at the destination, the author, the first and final transfers, the
+stop and deploy operations, the settling deadline, the verified list digest, entry count and total bytes, and the
+final code and times.
 
 | State | Meaning |
 | --- | --- |
 | `reserving` | The request exists. No work has begun |
-| `stopping` | A relocation has queued a stop operation on the source agent. A clone creates its transfer here |
-| `copying` | The source agent packs and sends the data through the transfer subsystem |
-| `switching` | Reserved for the single placement transaction; the implementation moves from `copying` directly to `starting` |
+| `copying` | A clone, or the initial pass of a relocation, packs and sends the data while the source runs or stays as it was |
+| `stopping` | The initial copy is complete. A relocation has queued a quiescing stop operation on the source agent |
+| `settling` | The source is stopped under a durable hold. The final incremental pass copies what changed and verifies both manifests |
+| `switching` | Reserved for the single placement transaction; the implementation moves from `settling` directly to `starting` |
 | `starting` | The destination owns the deployment and starts the instance |
 | `started` | A relocation's destination has started and waits for a person to accept it |
 | `accepted` | Complete. A clone reaches this when its destination has started; a relocation when a person accepts it |
@@ -56,26 +58,37 @@ the same row, operation results, and transfer state as the first attempt, so res
 A relocation never lets two machines run the same instance.
 
 1. The request requires the source instance to be placed, reachable, not removed, and free of other open operations.
-2. In `stopping`, the server sets the instance's desired state to stopped and queues an ordinary `stop` operation
-   on the source agent. Only after that operation succeeds does `copying` begin. While the source is stopped, no new
-   operation for it is created by this workflow.
-3. After the verified copy is complete, one transaction in `switching` checks that the instance is still on the
-   source agent at the same placement, checks the destination's capacity, changes the assignment to the destination
-   and raises the placement generation. It creates the deployment operation at the new generation and records one
-   `moved_data` row for the old placement. No other transaction can observe the instance owned by both.
-4. The old agent learns of the new generation in its next report verdict. The fence carries `retain` for a
+2. In `copying`, the source agent surveys and packs the live files and every volume while the source keeps running
+   and writable. The destination receives and verifies the stream into its own staging directory for this job. It
+   does not place the staging directory into the destination instance paths yet. Changes after or during this pass
+   are not authority for the destination.
+3. When the initial pass is verified, the server enters `stopping`, sets the instance's desired state to stopped and
+   queues an ordinary `stop` operation with `quiesce` on the source agent. The agent records a durable `held` mark
+   before stopping, so a restart cannot start the application and file sessions cannot write it. From this moment
+   until the switch, commands, deployments, removals, and file changes for the instance fail with `instance_moving`
+   or `instance_busy`. Only after the stop operation succeeds does `settling` begin.
+4. In `settling`, the server creates the final transfer with a deadline, 30 minutes by default and configurable with
+   `RUNTIME_SETTLE_TIMEOUT`. The source lists everything anew, reuses content already verified by the destination,
+   and carries only changed, new, or missing files. The destination applies changes inside the same staging tree,
+   deletes entries absent from the final list only within that tree, restores modes and times, verifies every file
+   and the complete manifest, and only then may commit. The final transfer has priority over earlier passes, and no
+   new operation is created for the source.
+5. After the verified final pass is complete, one transaction checks that the instance is still on the source agent
+   at the same placement, checks the destination's capacity, changes the assignment to the destination and raises the
+   placement generation. It creates the deployment operation at the new generation, copies the verified list digest,
+   entry count, and byte count into the record and audit log, and records one `moved_data` row for the old placement.
+   No other transaction can observe the instance owned by both.
+6. The old agent learns of the new generation in its next report verdict. The fence carries `retain` for a
    relocation: the agent stops the application, records that it is fenced, and sets the old files and volumes aside
    under `moved/<instance>/<old placement>/`. It can never start or change that instance again without an operation
    of at least the new generation.
-5. The destination receives the `deploy` operation with the new generation, renders the release over the copied
-   site and data files, starts the application if it should run, and reports the result.
+7. The destination receives the `deploy` operation with the new generation, renders the release over the committed
+   files and volumes, starts the application if it should run, and reports the result.
 
-Every file change and operation for the instance fails during the stop and switch with `instance_moving` or
-`instance_busy` because the open operation holds the instance. The source is stopped before the copy, so the copy is
-the final pass and no second pass is needed for that stop.
-
-Cancelling before the switch returns the source. The server cancels the transfer, ends queued work, restores
-`desired_running`, and queues a `start` operation at the unchanged source placement. The source is usable again.
+Cancelling before the switch returns the source. The server cancels the active transfer, ends queued work, and if the
+stop had been queued, restores `desired_running` and queues a `start` operation at the unchanged source placement. A
+start clears the durable hold. Cancelling during the initial pass before any stop leaves the running source alone and
+creates no extra start. Cancelling after the switch is refused with `migration_switched`. The source is usable again.
 
 ## Transfer passes and the bounded first implementation
 
@@ -84,32 +97,54 @@ relay through the control plane is available and is the route the tree transfer 
 and direct routes for tree transfers are not wired yet. A local storage profile is never needed for a move across
 machines.
 
-This first implementation is bounded and documented as such:
+Each relocation uses two passes of the same tree job, named by the migration ID. A clone uses one complete pass.
 
-- **One stopped pass.** A relocation stops the source, then copies the whole tree as a single verified stream. It does
-  not yet copy while running, then stop for a final incremental pass as `file-transfers.md` describes. The
-  interruption therefore lasts for the whole copy. The format and states leave room for earlier passes later.
-- **A verified stream, not a survey protocol.** The source agent walks the live files directory and every volume,
-  writes a manifest with each entry's path, kind, size, mode, modification time and SHA-256 digest for files and its
-  link target for symbolic links, then appends the file content. The manifest carries a list digest and the whole
-  stream is a single transfer with parts, offsets, retries, relay, verification, and placement from the transfer core.
-  This is a clearly bounded first implementation of directory trees rather than a survey and content exchange of
-  individual files. Files are hashed during the survey and again as they are packed; a change between the two fails
-  with `source_changed`. Packing is deterministic for unchanged input.
-- **Resume.** The packed stream is written beside the transfer records under a temporary name and renamed only when
-  complete. The transfer core resumes parts after a client, server, or agent restart. A restarted source agent reuses
-  the finished spool; a restarted destination resumes its received file at the missing parts and unpacks only after
-  verification. A partially unpacked staging directory is deleted and rebuilt from the verified stream.
-- **Verification.** The destination verifies each part, the whole stream digest, the manifest list digest, and every
-  file's digest while unpacking. Only then does it place the files and volumes under the transaction's placement
-  permission. Modes and modification times are restored, symbolic links are recreated without being followed, and
-  hard links become separate files. Sockets, pipes and devices are left out. The report names special files as not
-  moved.
-- **No incremental file reuse yet.** Unchanged-file optimisation, per-file history across passes, and a separate
-  final survey are future work. Every move copies all bytes once while stopped.
-- **Placement.** Files are staged under the destination agent's transfer directory, unpacked into a staging
-  directory, then renamed into the instance's `files` directory and each volume directory. A destination that already
-  holds files for the instance fails with `destination_exists` instead of overwriting them.
+- **Initial pass while running.** The source agent walks the live files directory and every volume, writes a manifest
+  with each entry's path, kind, size, mode, modification time and SHA-256 digest for files and its link target for
+  symbolic links, then appends every file's content. The whole stream is one transfer with parts, offsets, retries,
+  relay, verification, and placement from the transfer core. Files are hashed during the survey and again as they
+  are packed; a file that changes between the two fails with `source_changed`, and the operator can retry. Packing is
+  deterministic for unchanged input. The destination unpacks into a staging directory for the job and keeps it after
+  the first pass; it never commits that staging to live instance paths.
+- **Stop confirmation.** The source application is stopped only after the first verified pass. The quiescing stop
+  leaves a durable held mark on the source agent before the process stops. Recovery, crash policies, and a restarted
+  agent keep it stopped; file changes and new operations are refused while it is held.
+- **Final incremental pass.** The source agent surveys everything again and writes a complete manifest. A file whose
+  path, kind, size, and digest equal a file from the previous manifest is marked `reuse`: its content is not sent.
+  Changed, new, and missing files carry their full content. The destination deletes entries that the final manifest no
+  longer contains only inside the job's staging directory, replaces changed files by writing a temporary file and
+  renaming it, restores modes, times, and links, then reads every reused file back and hashes it. It verifies the
+  complete tree against the final manifest before committing. A reused file that is missing, damaged, or changed
+  fails with `tree_invalid` rather than completing a partial copy. The final pass is a verified stream carrying a full
+  manifest, not a separate per-file request protocol; the manifest list digest, entry count, and total bytes go into
+  the transfer, the migration record, and the audit log.
+- **Bounded settling.** The final pass has a deadline measured from the moment the stop is confirmed, 30 minutes by
+  default. A final pass that does not finish by then, or that fails or is cancelled, returns the source: the server
+  cancels the final transfer, marks the migration failed with `settling_timeout` or the transfer's code, clears the
+  source stop desire, and queues a start at the unchanged source placement. The destination never receives the
+  placement generation, and any staged data at the destination is not live.
+- **One writer and placement.** Staging stays under the destination agent's transfer directory. Only a successful
+  final pass (or a successful clone pass) commits by renaming the staged `files` directory and each staged volume into
+  the destination instance paths, under the transfer's placement permission and before the destination starts. A
+  destination that already holds files or a volume for the instance fails with `destination_exists` instead of
+  overwriting them. The split between initial staging and final commit prevents the destination from writing live
+  instance paths while the source still runs.
+- **Resume and source_changed.** The packed stream for each pass is written under a temporary name and renamed only
+  when complete. The transfer core resumes parts after a client, server, or agent restart. A restarted source agent
+  reuses the finished spool and its manifest for the job; a restarted destination resumes its received stream and
+  applies a full pass by rebuilding staging from the verified stream. An incremental final pass applies idempotently
+  inside staging and verifies the whole tree. A change during survey or packing fails that transfer with
+  `source_changed`; before the stop such a failure leaves the running source alone, and after the stop it restores the
+  source through the normal failure path.
+- **Verification limits.** Modes and modification times are restored, symbolic links are recreated without being
+  followed, and hard links become separate files. Sockets, pipes and devices are left out. The report names special
+  files as not moved. Windows filesystems do not preserve Unix permission bits; the content, kind, links, and list
+  membership still verify there. Modification times are restored with filesystem precision on the destination.
+- **Cleanup.** A committed final pass removes the destination job directory and a failed or cancelled final pass
+  discards its staging. A successful initial pass keeps the destination staging for the final pass; if the migration
+  is cancelled or fails before the final pass is ever claimed there, that hidden job directory remains and the agent
+  removes abandoned job directories after seven days. It never holds live instance paths. The source keeps its small
+  manifest for the job until the job finishes, and abandoned job directories are removed on the same seven-day rule.
 
 ## Data at the source
 
@@ -144,10 +179,11 @@ machine cannot collide with or overwrite them.
 
 ## Cloning
 
-A clone copies the source's files and volumes to a new instance on a chosen agent. It never stops or fences the
-source, and the source keeps running and writable. The copy is a point-in-time consistency attempt: if a file changes
-while it is surveyed and packed, packing fails with `source_changed` and the clone fails without touching the source;
-the operator can retry, ideally while the application is quiet. There is no application quiesce or snapshot yet.
+A clone copies the source's files and volumes to a new instance on a chosen agent in one complete verified pass. It
+never stops or fences the source, and the source keeps running and writable. The copy is a point-in-time consistency
+attempt: if a file changes while it is surveyed and packed, packing fails with `source_changed` and the clone fails
+without touching the source; the operator can retry, ideally while the application is quiet. There is no application
+quiesce or snapshot yet.
 
 - The new instance has its own UUID, the next ordinal in the application and environment, a name supplied by the
   caller or the source's name followed by `-clone`, the source's release unless another is named, the source's
@@ -168,11 +204,12 @@ the operator can retry, ideally while the application is quiet. There is no appl
 | When it fails | What the record and instances show | What the source can do |
 | --- | --- | --- |
 | Request refused (permission, busy, unplaced, capacity, same agent, agent cannot transfer) | No record, or a `failed` clone attempt before any data moved | Nothing changed |
-| Source cannot be stopped or stop operation fails | `failed` with the operation's code; a start operation is queued if the source should run | Source remains or becomes usable at its unchanged placement |
-| Transfer fails or is cancelled | `failed`; transfer ends and its partial files are deleted; source is restarted when it should run | Source is usable at its unchanged placement |
-| Server restarts during any step | The open row is advanced again from operation and transfer state | Source stays stopped while copying if it was already stopped; the copy resumes and eventually succeeds or returns it |
+| Initial pass fails or is cancelled while the source runs | `failed` or `cancelled` with the transfer's code; the running source is left alone and no extra start is queued | Source remains running and writable at its unchanged placement |
+| Source cannot be stopped or stop operation fails | `failed` with the operation's code; a start operation is queued if the source should run | Source becomes usable at its unchanged placement; the durable hold is cleared by the start |
+| Final pass fails, is cancelled, or exceeds the settling deadline | `failed` with the transfer's code or `settling_timeout`; the final transfer is cancelled and staged destination data is not live; source is restarted when it should run | Source is usable at its unchanged placement; no split ownership |
+| Server restarts during any step | The open row is advanced again from operation, transfer, and held state | The source stays stopped while settling if it was already stopped; the final pass resumes from its transfer state and eventually succeeds or returns it |
 | Destination capacity is insufficient at switch | `failed` before any switch; source is restarted | Source is usable; no split ownership |
-| Switch transaction fails | Rolled back completely; same as a failed copy | Source is usable |
+| Switch transaction fails | Rolled back completely; same as a failed final pass | Source is usable |
 | Destination deployment fails after switch | `failed`; the instance belongs to the destination and stays stopped there; data at the source is retained | Destination data was copied; move it back with another relocation, or remove and recreate from a backup. The source's retained data is not live |
 | Destination finishes starting | `started` for a relocation until accepted; `accepted` for a clone | Source retains its old data until deleted or the retention rule deletes it |
 | Cancel after the switch | Refused with `migration_switched` | Move back with another relocation if needed |
@@ -234,16 +271,26 @@ agent IDs, never file contents or secrets. The transfer's own audit records foll
 
 This is a working, tested first implementation with deliberate bounds. Real two-agent integration tests in
 `internal/control/relocation` run the control plane, the agent operation executor, the tree transfer executor, and
-the HTTP relay together. They verify a relocation with one writer and one start at the destination, source restore
-after a failed stop, clone without stopping the source, fence retention with measured listing, detached erasure
-including one queued while the former agent was offline and resumed after restart, and retention-triggered deletion
-by the real former agent. The removed-instance erasure and other agent operations also remain covered by their
-existing tests.
+the HTTP relay together. They verify a relocation that copies while the source runs and carries files changed, added,
+and removed after the initial pass through the final incremental pass without restarting the source, with unchanged
+content not sent again; one start at the destination; source restore after a failed stop; cancel during settling that
+restores the source and leaves destination live paths empty; a final-pass timeout that restores the source; a
+destination deployment failure after the switch that leaves the source stopped forever; clone without stopping the
+source; fence retention with measured listing; detached erasure including one queued while the former agent was
+offline and resumed after restart; and retention-triggered deletion by the real former agent. The removed-instance
+erasure and other agent operations also remain covered by their existing tests.
 
-- No copy-while-running pass, incremental reuse, or separate final survey; one verified stream carries the whole tree
-  while the source is stopped.
+- The final pass still surveys and hashes the whole source tree to build its full manifest; it saves network bytes by
+  not carrying unchanged content, but it is not yet a separate per-file survey exchange or a metadata-only fast path
+  where filesystem identity and times prove a file unchanged. The source agent therefore reads every file during the
+  final survey and reads changed files again for packing.
+- A successful initial pass keeps hidden destination staging for the final pass. If the migration is cancelled or
+  fails before a final pass is claimed on the destination, that job directory is not actively deleted there and is
+  removed by the agent's seven-day abandoned-job cleanup. It is never placed into live instance paths.
 - Tree transfer runs over the relay; the storage and direct routes for tree transfers are not wired in this change.
   Local storage is not required, and agents need no inbound access.
+- Windows filesystems do not preserve Unix permission bits; verification there checks kinds, links, sizes, digests,
+  and manifest membership rather than Unix modes.
 - The destination does not yet check every provider capability beyond the existing deployment checks; it checks agent
   transfer capability, capacity reservation, and provider through the ordinary deployment.
 - Capacity is checked at switch against reported memory and CPU, but reserved ports are not reallocated for a new
@@ -274,6 +321,9 @@ On the command line these are `runtime data relocate`, `runtime data clone`, `ru
 instance page and the retained-data page.
 
 Agents receive no new request paths. A relocation or clone transfer is an ordinary transfer with purpose `relocate`
-or `clone`; the only protocol additions are the retention flag on a fence, the `moved` list in a report, and the
-`erase` placement payload of a detached erasure operation. Older agents do not advertise the transfer capability or
-omit these fields, so the server refuses them for migrations with `agent_cannot_transfer` rather than guessing.
+or `clone`; tree pass transfers carry their job ID, pass name (`initial`, `final`, or `copy`), and commit flag in the
+internal transfer details, and a relocation stop carries `quiesce`. The public record adds `settling`,
+`finalTransferId`, `settleDeadline`, `listDigest`, `entries`, and `bytes`. The other protocol additions are the
+retention flag on a fence, the `moved` list in a report, and the `erase` placement payload of a detached erasure
+operation. Older agents do not advertise the transfer capability or omit these fields, so the server refuses them
+for migrations with `agent_cannot_transfer` rather than guessing.

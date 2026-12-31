@@ -112,6 +112,13 @@ type Details struct {
 
 	// Volumes selects the persistent volumes included in a backup archive.
 	Volumes []string `json:"volumes,omitempty"`
+
+	// TreeID, TreePass, and TreeCommit describe one pass of a tree move or clone.
+	TreeID string `json:"treeId,omitempty"`
+
+	TreePass string `json:"treePass,omitempty"`
+
+	TreeCommit bool `json:"treeCommit,omitempty"`
 }
 
 // End is one of the two sides of a transfer. Agent, Instance, and Placement are set only for an agent. An end without a

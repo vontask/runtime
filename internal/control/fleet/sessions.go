@@ -46,6 +46,12 @@ type TreeTransferRequest struct {
 
 	TargetPlacement int64
 
+	TreeID string
+
+	TreePass string
+
+	TreeCommit bool
+
 	Scope uuid.UUID
 
 	Environment uuid.UUID

@@ -303,6 +303,7 @@ func (handler *Handler) assign(transfer *Transfer, end *End) *protocol.Transfer 
 			Snapshot: details.Snapshot, Archive: details.Archive, Entries: handler.archives.Entries,
 			Bytes: handler.archives.Bytes, ManifestOf: details.ManifestOf, Exclude: details.Exclude,
 			Volumes: details.Volumes,
+			TreeID: details.TreeID, TreePass: details.TreePass, TreeCommit: details.TreeCommit,
 		},
 	}
 }
@@ -892,6 +893,14 @@ func (handler *Handler) settleResult(
 
 		if result.Digest != value(transfer.Digest) {
 			return fault.Conflict("digest_mismatch", "The content in place is not what the transfer declared.")
+		}
+
+		if result.ListDigest != "" || result.Entries > 0 || result.Bytes > 0 {
+			if _, err := tx.Exec(ctx, `
+				UPDATE transfers SET tree_list_digest = nullif($2, ''), tree_entries = $3, tree_bytes = $4
+				WHERE id = $1`, transfer.ID, result.ListDigest, result.Entries, result.Bytes); err != nil {
+				return fmt.Errorf("record tree summary: %w", err)
+			}
 		}
 
 		return finish(ctx, tx, transfer, stateSucceeded, "")

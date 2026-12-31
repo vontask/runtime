@@ -44,6 +44,9 @@ type settlement struct {
 	// Retain asks that the data of the generation named by Fenced is kept as moved data after the application stops.
 	Retain bool `json:"retain,omitempty"`
 
+	// Held keeps the application stopped and its files unwritable until a later operation or placement starts it.
+	Held bool `json:"held,omitempty"`
+
 	// Ports holds the host port allocated for each named port, including those of earlier releases.
 	Ports map[string]int `json:"ports,omitempty"`
 
@@ -243,6 +246,37 @@ func (item *instance) rest() error {
 	settled.Running = false
 	settled.Crashes = nil
 	settled.Halted = ""
+
+	return item.persist(settled)
+}
+
+// hold records that the application must stay stopped and its files unwritable until a later operation starts it.
+// The caller must hold busy.
+func (item *instance) hold() error {
+	if _, err := os.Stat(item.directory); errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+
+	settled := item.settlement()
+	settled.Running = false
+	settled.Held = true
+
+	return item.persist(settled)
+}
+
+// clearHold removes a durable hold without starting the application. The caller must hold busy.
+func (item *instance) clearHold() error {
+	if _, err := os.Stat(item.directory); errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+
+	settled := item.settlement()
+
+	if !settled.Held {
+		return nil
+	}
+
+	settled.Held = false
 
 	return item.persist(settled)
 }
@@ -637,6 +671,18 @@ func (agent *Agent) repair(ctx context.Context, item *instance) error {
 
 		if settled.Retain {
 			return agent.retainMoved(ctx, item, settled)
+		}
+
+		item.update(func() { item.recovered = true })
+
+		return nil
+	}
+
+	if settled.Held {
+		if controlled {
+			if err := quiesce(ctx, provider, item.id); err != nil {
+				return err
+			}
 		}
 
 		item.update(func() { item.recovered = true })

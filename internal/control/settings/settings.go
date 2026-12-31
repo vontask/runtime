@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/vontask/runtime/internal/control/sessions"
 	"github.com/vontask/runtime/internal/control/transfers"
@@ -63,6 +64,9 @@ type Settings struct {
 
 	// Archives limits what agents pack and unpack.
 	Archives sessions.Archives
+
+	// Settling bounds the incremental final pass of a relocation, 30 minutes by default.
+	Settling time.Duration
 
 	// Replica is the address at which other servers of this installation reach this one, or empty when it is the only one.
 	Replica string
@@ -147,6 +151,18 @@ func Load(lookup func(string) string) (Settings, error) {
 	settings.Drivers, failures = loadDrivers(lookup)
 
 	problems = append(problems, failures...)
+
+	settings.Settling = 30 * time.Minute
+
+	if text := lookup("RUNTIME_SETTLE_TIMEOUT"); text != "" {
+		settling, err := time.ParseDuration(text)
+
+		if err != nil || settling <= 0 || settling > 24*time.Hour {
+			problems = append(problems, errors.New("RUNTIME_SETTLE_TIMEOUT must be a positive time up to 24h, such as 30m"))
+		}
+
+		settings.Settling = settling
+	}
 
 	settings.Assets = assets
 	settings.Storage = storage

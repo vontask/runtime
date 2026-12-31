@@ -132,6 +132,15 @@ type TransferFile struct {
 
 	// Volumes selects the persistent volumes that a backup includes. Empty includes every volume of the instance.
 	Volumes []string `json:"volumes,omitempty"`
+
+	// TreeID names the whole multi-pass tree job that several transfers share. An empty value uses the transfer ID.
+	TreeID string `json:"treeId,omitempty"`
+
+	// TreePass is initial or final for a relocation, or copy for a clone or a complete one-pass tree.
+	TreePass string `json:"treePass,omitempty"`
+
+	// TreeCommit says whether the destination may place the verified result into the live instance paths.
+	TreeCommit bool `json:"treeCommit,omitempty"`
 }
 
 // TransferSpan is a run of received bytes.
@@ -211,6 +220,13 @@ type TransferResult struct {
 	Code string `json:"code,omitempty"`
 
 	Digest string `json:"digest,omitempty"`
+
+	// ListDigest, Entries, and Bytes describe the verified tree manifest of a tree transfer.
+	ListDigest string `json:"listDigest,omitempty"`
+
+	Entries int64 `json:"entries,omitempty"`
+
+	Bytes int64 `json:"bytes,omitempty"`
 }
 
 // FormatDigest returns the value of HeaderDigest for a SHA-256 digest in hexadecimal.

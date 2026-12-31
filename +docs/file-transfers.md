@@ -225,39 +225,45 @@ not been acknowledged and journals where each one began, so a restart continues 
 
 ## Directory trees
 
-A tree is moved in passes, first while the application runs and then once more after it has stopped. Each pass has two
-steps.
+A tree is moved in passes, first while the application runs and then once more after it has stopped. In the present
+implementation each pass is one verified stream carried by the transfer core; a future per-file survey exchange can
+replace the manifest inside the same job without changing the record or the final verification.
 
-1. **Survey.** The source lists every entry with its path, kind, size, mode, owner, identity, and times of change. The
-   list is itself sent as a verified file. The destination compares it with what it already holds and answers with the
-   files it needs.
-2. **Content.** The source sends the needed files one after the other as a single stream, divided into parts like any
-   file. Many small files therefore cost no more requests than a large one. After each file follows its digest,
-   calculated from the bytes that were sent. The destination accepts a file once it has calculated the same digest and
-   flushed the file, and notes both in its journal.
+1. **Manifest and content in one stream.** The source walks the tree and writes a manifest with every entry's path,
+   kind, size, mode, modification time, and SHA-256 digest for files, and link target for symbolic links. The manifest
+   carries a list digest and the whole stream is one transfer with parts, offsets, retries, relay, and verification.
+   The content follows in path order and the destination accepts each file only after calculating the same digest and
+   flushing it.
+2. **Reuse between passes.** In a later pass the source compares each file's path, kind, size, and digest with the
+   previous verified manifest and marks equal entries `reuse`, leaving their content out of the stream while still
+   listing them in the full final manifest. Changed, new, and missing files carry their content. The list digest does
+   not include the transport reuse flag.
+3. **Safe application.** A full pass is unpacked into an empty staging tree. An incremental pass applies to the
+   verified staging tree from the earlier pass: entries absent from the new manifest are deleted only inside that
+   staging root, changed files are written to a temporary file and renamed, reused files are read back and hashed,
+   and metadata is restored. The destination then lists its own tree, hashes every file, and compares the result with
+   the manifest before committing it to live instance paths.
 
-If a file changes while it is read, the source marks it in the stream. The destination discards it, and the next pass
-sends it again. The passes stop when the remaining data is expected to take less than a minute, when a pass no longer
-reduces it, or after five passes. A tree is received in a directory beside its destination, on the same filesystem.
+If a file changes while it is hashed or read, the transfer fails with `source_changed`; before the stop the running
+source is left alone, and after the stop the migration restores the source. A tree is received in a directory beside
+its destination, on the same filesystem, and hidden staging never becomes live until the final verified commit.
 
 ### Final pass
 
-The last pass begins only after the application has stopped and the source agent has made a durable note not to start it
-again. It lists everything anew. A file is considered unchanged only if its size, identity, and both times of change
-equal those of an earlier pass, and it had last changed more than two seconds before it was read then. The delay covers
-filesystems whose clock is too coarse to show a second change. On a filesystem that lacks an identity or a reliable time
-of change, every file is hashed. `full` requests that everywhere, at the cost of a longer interruption.
+The final pass begins only after the application has stopped and the source agent has made a durable note not to start
+it again. It lists everything anew and hashes every file; the present implementation does not yet use filesystem
+identity and times to skip hashing unchanged files, and does not have a `full` switch. The final manifest has a digest
+for every file. The destination:
 
-The final list then contains a digest for every file. The destination:
+1. deletes whatever is not in the final list, only within the staging tree;
+2. applies modes and times, and creates links and folders;
+3. reads and hashes its own tree;
+4. compares its own list and digests with the source's manifest.
 
-1. deletes whatever is not in the list;
-2. applies modes, owners, and times, and creates links and empty folders;
-3. lists its own tree with the digests that it calculated while receiving;
-4. compares the digest of its own list with that of the source's list.
-
-Only equal lists complete the transfer. Otherwise it returns to the differing files. The digest of the list, the number
-of entries, and the total size go into the record and the audit log. The lists themselves stay on the agents, because a
-tree can have millions of entries.
+Only equal lists complete the transfer. A missing or damaged reused file fails with `tree_invalid` instead of
+completing a partial result. The digest of the list, the number of entries, and the total size go into the transfer,
+migration record, and audit log. The lists themselves stay on the agents, because a tree can have millions of entries.
+Hidden staging job directories abandoned without a final pass are removed by the agent after seven days.
 
 ### Contents
 
@@ -639,6 +645,7 @@ archives with each request. An agent applies the lower one if it has its own.
 | `RUNTIME_ARCHIVE_ENTRIES` | Server and agent | 50,000 |
 | `RUNTIME_ARCHIVE_BYTES` | Server and agent | 16 GiB unpacked |
 | `RUNTIME_TRANSFER_ACTIVE` | Agent | 4 transfers at once |
+| `RUNTIME_SETTLE_TIMEOUT` | Server | `30m`. The deadline for a relocation's final incremental pass |
 
 Free disk space limits every transfer in addition, whatever the settings say. The index of a ZIP archive is read within
 a fixed amount of memory that grows with the limit of entries.

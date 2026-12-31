@@ -98,9 +98,10 @@ begins one. A person, or later the evacuation of a machine, requests it.
   can declare the machine lost, but then no complete copy exists, and the data has to come from a backup.
 - **Sessions.** Files can be changed while the application runs, and the next pass takes the changes along. From
   `stopping` until the end of `switching`, every change fails with `instance_moving`, and so do other operations.
-- **Limit on the interruption.** If `settling` takes longer than the limit, 30 minutes by default, or fails, the server
-  issues the next generation to the source, which starts the application again. The copied files remain, so another
-  attempt has less to do.
+- **Limit on the interruption.** If `settling` takes longer than the limit, 30 minutes by default and set by
+  `RUNTIME_SETTLE_TIMEOUT`, or fails, the server cancels the final transfer and returns the source by clearing the stop
+  desire and clearing its durable hold with a start at the unchanged placement. The destination never receives a new
+  generation, so no split ownership occurs.
 - **Way back.** Before `switching`, cancelling returns the instance to its source without loss. The same applies later
   if the destination confirms that the application never started there, for example because its image could not be
   fetched. Afterwards the application may have written data at the destination. Returning is then a move in the opposite

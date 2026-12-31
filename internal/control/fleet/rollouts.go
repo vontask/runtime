@@ -221,7 +221,7 @@ func (pass *pass) advance(ctx context.Context) error {
 // begin queues one step. A restart needs nothing from the agent that the instance does not already hold.
 func (pass *pass) begin(ctx context.Context, item *replica) (*reason, error) {
 	if pass.rollout.kind == generated.DeploymentKindRestart {
-		return nil, pass.enqueue(item, protocol.KindRestart, nil, pass.rollout)
+		return nil, pass.enqueue(ctx, item, protocol.KindRestart, nil, pass.rollout)
 	}
 
 	return pass.start(ctx, item, pass.rollout.release, pass.rollout)

@@ -43,6 +43,10 @@ func sample(t *testing.T) (string, string) {
 	if err := os.Chtimes(filepath.Join(files, "server.properties"), when, when); err != nil {
 		t.Fatal(err)
 	}
+	// Directory timestamps can update lazily after creating entries; fix them for a deterministic repeated spool.
+	if err := os.Chtimes(filepath.Join(files, "world"), when, when); err != nil {
+		t.Fatal(err)
+	}
 	if runtime.GOOS != "windows" {
 		if err := os.Symlink("server.properties", filepath.Join(files, "link")); err != nil {
 			t.Fatal(err)
@@ -109,6 +113,85 @@ func TestSpoolAndUnpackPreserveContentModesTimesAndLinks(t *testing.T) {
 	volume, err := os.ReadFile(filepath.Join(out, "volumes", "data", "database.db"))
 	if err != nil || string(volume) != "rows\n" {
 		t.Fatalf("volume content: %q, %v", volume, err)
+	}
+}
+
+func TestIncrementalPassCarriesOnlyChangedFilesAndRemovesDeletedOnes(t *testing.T) {
+	ctx := context.Background()
+	base := t.TempDir()
+	files := filepath.Join(base, "live")
+	volumes := filepath.Join(base, "volumes", "data")
+	large := bytes.Repeat([]byte("unchanged-"), 4096)
+	write(t, filepath.Join(files, "unchanged.bin"), large, 0o640)
+	write(t, filepath.Join(files, "world", "level.dat"), []byte("original"), 0o640)
+	write(t, filepath.Join(files, "old.txt"), []byte("remove me"), 0o600)
+	write(t, filepath.Join(volumes, "db.bin"), []byte("rows"), 0o600)
+	roots := []tree.Root{
+		{Prefix: "files", Directory: files},
+		{Prefix: "volumes/data", Directory: volumes},
+	}
+	initial := filepath.Join(base, "initial")
+	first, err := tree.Spool(ctx, roots, initial)
+	if err != nil {
+		t.Fatal(err)
+	}
+	staging := filepath.Join(base, "staging")
+	if _, err := tree.Unpack(ctx, initial, staging); err != nil {
+		t.Fatal(err)
+	}
+	// Changes after the first pass: one changed file, one new file, one removed file, and changed volume content.
+	write(t, filepath.Join(files, "world", "level.dat"), bytes.Repeat([]byte("changed-"), 10), 0o640)
+	write(t, filepath.Join(files, "new.txt"), []byte("new"), 0o600)
+	if err := os.Remove(filepath.Join(files, "old.txt")); err != nil {
+		t.Fatal(err)
+	}
+	write(t, filepath.Join(volumes, "db.bin"), []byte("changed rows"), 0o600)
+	final := filepath.Join(base, "final")
+	second, err := tree.SpoolPass(ctx, roots, first.Entries, final)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if second.ListDigest == first.ListDigest {
+		t.Fatal("the final list digest did not change")
+	}
+	reused := 0
+	for _, entry := range second.Entries {
+		if entry.Path == "files/unchanged.bin" {
+			if !entry.Reuse {
+				t.Fatal("the unchanged large file was not reused")
+			}
+			reused++
+		}
+	}
+	if reused != 1 || second.ContentBytes >= first.ContentBytes {
+		t.Fatalf("reused=%d initial bytes=%d final bytes=%d", reused, first.ContentBytes, second.ContentBytes)
+	}
+	if _, err := tree.UnpackPass(ctx, final, staging, true); err != nil {
+		t.Fatal(err)
+	}
+	got, err := os.ReadFile(filepath.Join(staging, "files", "world", "level.dat"))
+	if err != nil || string(got) != string(bytes.Repeat([]byte("changed-"), 10)) {
+		t.Fatalf("changed file: %v", err)
+	}
+	if got, err := os.ReadFile(filepath.Join(staging, "files", "new.txt")); err != nil || string(got) != "new" {
+		t.Fatalf("new file: %q %v", got, err)
+	}
+	if _, err := os.Stat(filepath.Join(staging, "files", "old.txt")); !os.IsNotExist(err) {
+		t.Fatalf("removed file remains: %v", err)
+	}
+	if got, err := os.ReadFile(filepath.Join(staging, "volumes", "data", "db.bin")); err != nil || string(got) != "changed rows" {
+		t.Fatalf("volume file: %q %v", got, err)
+	}
+	// A missing or damaged reused file fails verification instead of completing with a partial tree.
+	damagedStaging := filepath.Join(base, "damaged")
+	if _, err := tree.Unpack(ctx, initial, damagedStaging); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(filepath.Join(damagedStaging, "files", "unchanged.bin")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := tree.UnpackPass(ctx, final, damagedStaging, true); !errors.Is(err, tree.ErrChanged) {
+		t.Fatalf("missing reused file ended with %v", err)
 	}
 }
 

@@ -23,6 +23,7 @@ var statuses = map[string]int{
 	codeEnded:         http.StatusConflict,
 
 	"instance_busy":    http.StatusConflict,
+	"instance_moving":  http.StatusConflict,
 	"instance_stopped": http.StatusConflict,
 	"not_deployed":     http.StatusConflict,
 	"unsupported":      http.StatusConflict,

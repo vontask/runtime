@@ -90,12 +90,16 @@ var movedData = view[client.MovedData]{
 }
 
 var migrations = view[client.InstanceMigration]{
-	titles: []string{"ID", "KIND", "STATE", "INSTANCE ID", "TARGET INSTANCE", "SOURCE AGENT", "TARGET AGENT", "CODE"},
+	titles: []string{
+		"ID", "KIND", "STATE", "INSTANCE ID", "TARGET INSTANCE", "SOURCE AGENT", "TARGET AGENT", "CODE",
+		"FINAL TRANSFER", "SETTLE DEADLINE", "LIST DIGEST", "ENTRIES", "BYTES",
+	},
 	row: func(item client.InstanceMigration) []string {
 		return []string{
 			item.ID.String(), string(item.Kind), string(item.State), item.InstanceID.String(),
 			item.TargetInstanceID.String(), item.SourceAgentID.String(), item.TargetAgentID.String(),
-			optional(item.Code),
+			optional(item.Code), optional(item.FinalTransferID), elapsed(item.SettleDeadline),
+			optional(item.ListDigest), optional(item.Entries), optional(item.Bytes),
 		}
 	},
 	name: func(item client.InstanceMigration) string { return item.ID.String() },

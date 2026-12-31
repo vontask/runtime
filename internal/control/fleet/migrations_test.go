@@ -113,7 +113,7 @@ func TestRelocationMovesOneWriterAndKeepsSourceData(t *testing.T) {
 	source := main.instances(t)[0].ID
 
 	created := main.migrate(t, 201, object{"kind": "relocate", "instanceId": source, "targetAgentId": two.id})
-	if created.State != generated.InstanceMigrationStateStopping || created.StopOperationID == nil {
+	if created.State != generated.InstanceMigrationStateCopying || created.StopOperationID != nil || created.TransferID == nil {
 		t.Fatalf("relocation began as %+v", created)
 	}
 	if active == uuid.Nil {
@@ -124,63 +124,72 @@ func TestRelocationMovesOneWriterAndKeepsSourceData(t *testing.T) {
 	main.refuse(t, "migration_active", http.MethodPost, "/instance-migrations",
 		object{"kind": "relocate", "instanceId": source, "targetAgentId": one.id})
 
-	// The source stops first.
-	stop := one.must(t)
-	if stop.Kind != protocol.KindStop {
-		t.Fatalf("expected a stop, got %s", stop.Kind)
+	// The source keeps running while the initial copy is prepared.
+	if op := one.claim(t); op != nil {
+		t.Fatalf("source was given work during the initial copy: %+v", op)
 	}
-	if two.claim(t) != nil {
-		t.Fatal("the destination ran anything before the copy")
-	}
-	one.succeed(t, stop)
-	world.advance(t)
-
-	found := main.migration(t, created.ID)
-	if found.State != generated.InstanceMigrationStateCopying || found.TransferID == nil {
-		t.Fatalf("after stopping: %+v", found)
+	if op := two.claim(t); op != nil {
+		t.Fatalf("destination was given work before the copy: %+v", op)
 	}
 	transferID, request := world.transfers.last()
 	if request.Purpose != "relocate" || request.SourceAgent != one.id || request.TargetAgent != two.id ||
 		request.SourceInstance != source || request.TargetInstance != source ||
-		request.SourcePlacement != 1 || request.TargetPlacement != 2 {
-		t.Fatalf("unexpected transfer request %+v", request)
-	}
-	if transferID != *found.TransferID {
-		t.Fatalf("transfer %s is not the recorded %s", transferID, *found.TransferID)
-	}
-
-	// Nobody may write while the copy runs.
-	if op := one.claim(t); op != nil {
-		t.Fatalf("source was given work during copying: %+v", op)
-	}
-	if op := two.claim(t); op != nil {
-		t.Fatalf("destination was given work during copying: %+v", op)
+		request.SourcePlacement != 1 || request.TargetPlacement != 2 ||
+		request.TreeID != created.ID.String() || request.TreePass != "initial" || request.TreeCommit ||
+		transferID != *created.TransferID {
+		t.Fatalf("unexpected initial transfer request %+v", request)
 	}
 
-	// A failed copy returns the source to service.
+	// A failed initial copy leaves the running source untouched.
 	world.transfers.complete(transferID, "failed", "source_changed")
 	world.advance(t)
-	if found = main.migration(t, created.ID); found.State != generated.InstanceMigrationStateFailed ||
-		text(found.Code) != "source_changed" {
+	found := main.migration(t, created.ID)
+	if found.State != generated.InstanceMigrationStateFailed || text(found.Code) != "source_changed" {
 		t.Fatalf("failed copy: %+v", found)
 	}
-	restart := one.must(t)
-	if restart.Kind != protocol.KindStart || !restart.Running {
-		t.Fatalf("source was not restarted: %+v", restart)
+	if op := one.claim(t); op != nil {
+		t.Fatalf("a failed initial copy queued source work: %+v", op)
 	}
-	one.succeed(t, restart)
 	if status := call[generated.Instance](t, main, 200, http.MethodGet, "/instances/"+source.String(), nil); status.AgentID == nil ||
 		*status.AgentID != one.id || !status.Desired.Running {
 		t.Fatalf("source after failed copy: %+v", status)
 	}
 
-	// A second attempt succeeds and switches the generation once.
+	// A second attempt stops the source after its initial copy and finishes with an incremental pass.
 	second := main.migrate(t, 201, object{"kind": "relocate", "instanceId": source, "targetAgentId": two.id})
-	stop = one.must(t)
-	one.succeed(t, stop)
-	world.advance(t)
 	transferID, _ = world.transfers.last()
 	world.transfers.complete(transferID, "succeeded", "")
+	world.advance(t)
+	found = main.migration(t, second.ID)
+	if found.State != generated.InstanceMigrationStateStopping || found.StopOperationID == nil {
+		t.Fatalf("after initial copy: %+v", found)
+	}
+	stop := one.must(t)
+	if stop.Kind != protocol.KindStop || !stop.Quiesce {
+		t.Fatalf("expected a quiescing stop, got %+v", stop)
+	}
+	// A command is refused while the source is stopping.
+	main.refuse(t, "instance_moving", http.MethodPost, "/instances/"+source.String()+"/commands",
+		object{"action": "restart"})
+	one.succeed(t, stop)
+	world.advance(t)
+	found = main.migration(t, second.ID)
+	if found.State != generated.InstanceMigrationStateSettling || found.FinalTransferID == nil ||
+		found.SettleDeadline == nil {
+		t.Fatalf("after stop: %+v", found)
+	}
+	finalID, finalRequest := world.transfers.last()
+	if finalID != *found.FinalTransferID || finalRequest.TreePass != "final" || !finalRequest.TreeCommit ||
+		finalRequest.TreeID != second.ID.String() {
+		t.Fatalf("unexpected final transfer request %+v", finalRequest)
+	}
+	if op := one.claim(t); op != nil {
+		t.Fatalf("source was given work during settling: %+v", op)
+	}
+	main.refuse(t, "instance_moving", http.MethodPost, "/instances/"+source.String()+"/commands",
+		object{"action": "start"})
+	finalID, _ = world.transfers.last()
+	world.transfers.complete(finalID, "succeeded", "")
 	world.advance(t)
 
 	found = main.migration(t, second.ID)
@@ -272,23 +281,27 @@ func TestRelocationCancelledBeforeSwitchRestoresSource(t *testing.T) {
 	source := main.instances(t)[0].ID
 
 	created := main.migrate(t, 201, object{"kind": "relocate", "instanceId": source, "targetAgentId": two.id})
+	transferID, _ := world.transfers.last()
+	world.transfers.complete(transferID, "succeeded", "")
+	world.advance(t)
 	stop := one.must(t)
 	one.succeed(t, stop)
 	world.advance(t)
 	found := main.migration(t, created.ID)
-	if found.State != generated.InstanceMigrationStateCopying {
+	if found.State != generated.InstanceMigrationStateSettling {
 		t.Fatalf("state %s", found.State)
 	}
-	transferID := *found.TransferID
-	// Cancel while copying.
+
+	finalID := *found.FinalTransferID
+	// Cancel while settling.
 	result := call[generated.InstanceMigration](t, main, 200, http.MethodPost,
 		"/instance-migrations/"+created.ID.String()+"/cancel", nil)
 	if result.State != generated.InstanceMigrationStateCancelled {
 		t.Fatalf("cancel: %+v", result)
 	}
 	world.transfers.mutex.Lock()
-	if world.transfers.states[transferID] != "cancelled" {
-		t.Fatalf("transfer is %s", world.transfers.states[transferID])
+	if world.transfers.states[finalID] != "cancelled" {
+		t.Fatalf("transfer is %s", world.transfers.states[finalID])
 	}
 	world.transfers.mutex.Unlock()
 	restart := one.must(t)
@@ -305,6 +318,71 @@ func TestRelocationCancelledBeforeSwitchRestoresSource(t *testing.T) {
 		"/instance-migrations/"+created.ID.String()+"/cancel", nil)
 	if again.State != generated.InstanceMigrationStateCancelled {
 		t.Fatalf("repeated cancel: %+v", again)
+	}
+}
+
+func TestRelocationCancelledDuringInitialCopyDoesNotRestartSource(t *testing.T) {
+	world := newWorld(t)
+	main := world.main
+	one := main.enrol(t, "one", 100*mebibyte)
+	two := main.enrol(t, "two", 100*mebibyte)
+	main.serving(t, 1, 1, one)
+	source := main.instances(t)[0].ID
+
+	created := main.migrate(t, 201, object{"kind": "relocate", "instanceId": source, "targetAgentId": two.id})
+	transferID := *created.TransferID
+
+	result := call[generated.InstanceMigration](t, main, 200, http.MethodPost,
+		"/instance-migrations/"+created.ID.String()+"/cancel", nil)
+	if result.State != generated.InstanceMigrationStateCancelled {
+		t.Fatalf("cancel: %+v", result)
+	}
+	world.transfers.mutex.Lock()
+	cancelled := world.transfers.states[transferID] == "cancelled"
+	world.transfers.mutex.Unlock()
+	if !cancelled {
+		t.Fatal("the initial transfer was not cancelled")
+	}
+	if op := one.claim(t); op != nil {
+		t.Fatalf("cancel during the initial copy queued source work: %+v", op)
+	}
+}
+
+func TestRelocationSettlingTimeoutRestoresSource(t *testing.T) {
+	world := newWorld(t)
+	main := world.main
+	one := main.enrol(t, "one", 100*mebibyte)
+	two := main.enrol(t, "two", 100*mebibyte)
+	main.serving(t, 1, 1, one)
+	source := main.instances(t)[0].ID
+
+	created := main.migrate(t, 201, object{"kind": "relocate", "instanceId": source, "targetAgentId": two.id})
+	transferID, _ := world.transfers.last()
+	world.transfers.complete(transferID, "succeeded", "")
+	world.advance(t)
+	stop := one.must(t)
+	one.succeed(t, stop)
+	world.advance(t)
+
+	found := main.migration(t, created.ID)
+	if found.State != generated.InstanceMigrationStateSettling || found.SettleDeadline == nil {
+		t.Fatalf("settling: %+v", found)
+	}
+	world.clock.advance(31 * time.Minute)
+	world.advance(t)
+	failed := main.migration(t, created.ID)
+	if failed.State != generated.InstanceMigrationStateFailed || text(failed.Code) != "settling_timeout" {
+		t.Fatalf("timed out settling: %+v", failed)
+	}
+	world.transfers.mutex.Lock()
+	finalState := world.transfers.states[*found.FinalTransferID]
+	world.transfers.mutex.Unlock()
+	if finalState != "cancelled" {
+		t.Fatalf("final transfer is %s", finalState)
+	}
+	restart := one.must(t)
+	if restart.Kind != protocol.KindStart || !restart.Running {
+		t.Fatalf("source was not restored: %+v", restart)
 	}
 }
 
@@ -394,11 +472,14 @@ func TestMovedDataRetentionPreviewCleanupAndPermissions(t *testing.T) {
 	world.exec(t, "UPDATE grants SET role = 'operator'")
 
 	created := main.migrate(t, 201, object{"kind": "relocate", "instanceId": source, "targetAgentId": two.id})
+	initialID, _ := world.transfers.last()
+	world.transfers.complete(initialID, "succeeded", "")
+	world.advance(t)
 	stop := one.must(t)
 	one.succeed(t, stop)
 	world.advance(t)
-	transferID, _ := world.transfers.last()
-	world.transfers.complete(transferID, "succeeded", "")
+	finalTransferID, _ := world.transfers.last()
+	world.transfers.complete(finalTransferID, "succeeded", "")
 	world.advance(t)
 	deploy := two.must(t)
 	two.succeed(t, deploy)
@@ -446,13 +527,14 @@ func TestMovedDataRetentionPreviewCleanupAndPermissions(t *testing.T) {
 	// Moving the instance back is another relocation from the new agent to the former one.
 	world.exec(t, "UPDATE grants SET role = 'operator'")
 	back := main.migrate(t, 201, object{"kind": "relocate", "instanceId": source, "targetAgentId": one.id})
+	initialBack, _ := world.transfers.last()
+	world.transfers.complete(initialBack, "succeeded", "")
+	world.advance(t)
 	stopBack := two.must(t)
 	two.succeed(t, stopBack)
 	world.advance(t)
-	secondTransfer := world.transfers.requests[world.transfers.order[len(world.transfers.order)-1]]
-	transferID, _ = world.transfers.last()
-	_ = secondTransfer
-	world.transfers.complete(transferID, "succeeded", "")
+	finalBack, _ := world.transfers.last()
+	world.transfers.complete(finalBack, "succeeded", "")
 	world.advance(t)
 	deployBack := one.must(t)
 	one.succeed(t, deployBack)

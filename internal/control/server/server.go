@@ -195,6 +195,7 @@ func New(
 		Gate:       gate,
 		Sessions:   exchange,
 		Transfers:  carrier,
+		Settling:   settings.Settling,
 		Policy:     gate,
 		Verify:     verify,
 	})

@@ -283,6 +283,9 @@ type Operation struct {
 
 	// Restore is present only for KindRestore.
 	Restore *Restore `json:"restore,omitempty"`
+
+	// Quiesce asks a stop to keep the application stopped until a later operation or placement may start it.
+	Quiesce bool `json:"quiesce,omitempty"`
 }
 
 // Erase names the moved data of a former placement that the operation deletes.

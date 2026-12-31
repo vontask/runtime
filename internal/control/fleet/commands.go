@@ -113,6 +113,18 @@ func (handler *Handler) queueCommand(
 		return generated.Operation{}, err
 	}
 
+	moving, err := movingMigration(ctx, tx, instance)
+
+	if err != nil {
+		return generated.Operation{}, err
+	}
+
+	if moving {
+		return generated.Operation{}, fault.Conflict(
+			"instance_moving", "The instance is moving between machines. Try again after the move.",
+		)
+	}
+
 	reinstalls := action == generated.InstanceCommandActionReinstall
 
 	if reinstalls {
@@ -192,6 +204,21 @@ func (handler *Handler) queueCommand(
 	}
 
 	return readOperation(ctx, tx, workspace, id)
+}
+
+// movingMigration reports whether a relocation is between stopping the source and switching machines.
+func movingMigration(ctx context.Context, source database.Source, instance uuid.UUID) (bool, error) {
+	const statement = `
+		SELECT EXISTS (SELECT 1 FROM instance_migrations
+			WHERE instance_id = $1 AND kind = 'relocate' AND state IN ('stopping', 'settling', 'switching'))`
+
+	var moving bool
+
+	if err := source.QueryRow(ctx, statement, instance).Scan(&moving); err != nil {
+		return false, fmt.Errorf("read moving migration: %w", err)
+	}
+
+	return moving, nil
 }
 
 func checkCommand(found subject) error {

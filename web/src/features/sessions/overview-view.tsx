@@ -85,6 +85,7 @@ const MIGRATION_LABELS: Readonly<Record<Schema<"InstanceMigrationState">, readon
     reserving: ["Reserving the destination", "moving"],
     stopping: ["Stopping the source", "moving"],
     copying: ["Copying data", "moving"],
+    settling: ["Finishing the copy", "moving"],
     switching: ["Switching machines", "moving"],
     starting: ["Starting the destination", "moving"],
     started: ["Started, waiting for acceptance", "waiting"],
@@ -131,7 +132,10 @@ function MigrationSection({instance}: {readonly instance: Instance}): ReactEleme
                 >
                     {migrations.map(item => {
                         const [label, tone] = MIGRATION_LABELS[item.state];
-                        const movable: boolean = allowed && ["reserving", "stopping", "copying"].includes(item.state);
+
+                        const movable: boolean = allowed
+                            && ["reserving", "stopping", "copying", "settling"].includes(item.state);
+
                         const acceptable: boolean = allowed && item.kind === "relocate" && item.state === "started";
 
                         return (

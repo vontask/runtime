@@ -442,6 +442,7 @@ func (task *errand) accept() error {
 
 	settled.Placement = placement
 	settled.Fenced = 0
+	settled.Held = false
 
 	// An instance without files has nothing to protect yet. Deploying to it stores the placement.
 	if _, err := os.Stat(task.item.directory); errors.Is(err, fs.ErrNotExist) {
@@ -1406,6 +1407,7 @@ func (task *errand) start(engine *deploy.Engine, restart bool) error {
 	settled := task.item.settlement().conclude()
 	settled.Interrupted = true
 	settled.Running = true
+	settled.Held = false
 
 	if err := task.keep(settled); err != nil {
 		return fail(codeInternal, err)
@@ -1477,6 +1479,14 @@ func (task *errand) stop(engine *deploy.Engine) error {
 	}
 
 	if err := task.item.rest(); err != nil {
+		return fail(codeInternal, err)
+	}
+
+	if task.operation.Quiesce {
+		if err := task.item.hold(); err != nil {
+			return fail(codeInternal, err)
+		}
+	} else if err := task.item.clearHold(); err != nil {
 		return fail(codeInternal, err)
 	}
 

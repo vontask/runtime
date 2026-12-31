@@ -86,6 +86,9 @@ type Options struct {
 	// Transfers moves large files. Without it, agents take part in none.
 	Transfers Transfers
 
+	// Settling bounds the final incremental pass of a relocation. Zero uses 30 minutes.
+	Settling time.Duration
+
 	// Policy judges administrative changes such as the retention rule for moved data.
 	Policy access.Gate
 	// Settle decides about an instance that a change of its labels brought within reach of a grant on a group.
@@ -124,6 +127,8 @@ type Handler struct {
 
 	transfers Transfers
 
+	settling time.Duration
+
 	policy access.Gate
 	settle func(ctx context.Context, tx pgx.Tx, workspace uuid.UUID) error
 
@@ -157,6 +162,7 @@ func NewHandler(pool *pgxpool.Pool, options Options) *Handler {
 		gate:       options.Gate,
 		sessions:   options.Sessions,
 		transfers:  options.Transfers,
+		settling:   options.Settling,
 		policy:     options.Policy,
 		refuse:     options.Refuse,
 		verify:     options.Verify,

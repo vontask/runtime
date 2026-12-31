@@ -49,6 +49,11 @@ const TEXTS: Readonly<Record<string, SessionText>> = {
         detail: "A deployment or another change is using its files. Nothing was changed, so you can try again in a "
             + "moment.",
     },
+    instance_moving: {
+        title: "The instance is moving",
+        detail: "Its files are being synchronized with another machine, so this change was refused. Try again after "
+            + "the move has finished or been cancelled.",
+    },
     instance_stopped: {
         title: "The application is not running",
         detail: "It can receive commands again once it has started.",

@@ -3371,9 +3371,9 @@ paths:
       tags: [fleet]
       summary: Relocate an instance to another agent, or clone it beside its source.
       description: >-
-        A relocation stops the source before copying its files and volumes, switches one placement generation, and
-        starts the destination. A clone copies the data without stopping the source and adds one replica. Needs
-        `instance.control` and `file.write`.
+        A relocation copies files and volumes while the source runs, stops the source, completes an incremental final
+        pass, switches one placement generation, and starts the destination. A clone copies the data without stopping
+        the source and adds one replica. Needs `instance.control` and `file.write`.
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
@@ -3670,8 +3670,8 @@ paths:
         the kept five-minute points summarized over the chosen range. A value that was not measured is absent and
         named in `unknown`; it is never zero. A stale measurement stays visible with `fresh: false`.
       parameters:
-        - {name: from, in: query, description: Oldest measurement time included, clamped to the 24-hour retention window., schema: {type: string, format: date-time}}
-        - {name: to, in: query, description: Newest measurement time included, clamped to now., schema: {type: string, format: date-time}}
+        - {name: from, in: query, description: 'Oldest measurement time included, clamped to the 24-hour retention window.', schema: {type: string, format: date-time}}
+        - {name: to, in: query, description: 'Newest measurement time included, clamped to now.', schema: {type: string, format: date-time}}
         - {name: bucket, in: query, schema: {$ref: '#/components/schemas/UsageBucket'}}
         - {name: aggregate, in: query, schema: {$ref: '#/components/schemas/UsageAggregation'}}
       responses:
@@ -8085,7 +8085,7 @@ components:
       enum: [relocate, clone]
     InstanceMigrationState:
       type: string
-      enum: [reserving, stopping, copying, switching, starting, started, accepted, failed, cancelled]
+      enum: [reserving, stopping, copying, switching, settling, starting, started, accepted, failed, cancelled]
     InstanceMigrationCreate:
       type: object
       required: [kind, instanceId, targetAgentId]
@@ -8110,7 +8110,12 @@ components:
         sourcePlacement: {type: integer, format: int64}
         targetAgentId: {type: string, format: uuid}
         releaseId: {type: string, format: uuid}
-        transferId: {type: string, format: uuid}
+        transferId: {type: string, format: uuid, description: "The first tree transfer, or the only one for a clone."}
+        finalTransferId: {type: string, format: uuid, description: The incremental final pass of a relocation.}
+        settleDeadline: {type: string, format: date-time, description: When an unfinished final pass returns the source.}
+        listDigest: {type: string, description: The verified manifest list digest of the copied tree.}
+        entries: {type: integer, format: int64, description: How many entries the verified tree manifest contains.}
+        bytes: {type: integer, format: int64, description: The total size of the verified tree's files.}
         stopOperationId: {type: string, format: uuid}
         deployOperationId: {type: string, format: uuid}
         sourceRunning: {type: boolean}

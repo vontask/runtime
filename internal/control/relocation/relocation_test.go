@@ -1,6 +1,7 @@
 package relocation
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -18,6 +19,7 @@ import (
 	"github.com/vontask/runtime/internal/agent"
 	"github.com/vontask/runtime/internal/control/controltest"
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
+	"github.com/vontask/runtime/internal/control/settings"
 	"github.com/vontask/runtime/internal/protocol"
 	"github.com/vontask/runtime/internal/release"
 	"github.com/vontask/runtime/internal/resolve"
@@ -50,6 +52,7 @@ type memoryProvider struct {
 	counter    int
 	failStops  int
 	failStarts int
+	onStop     func()
 }
 
 type memoryInstance struct {
@@ -203,6 +206,11 @@ func (provider *memoryProvider) Stop(_ context.Context, instance string) error {
 		provider.history = append(provider.history, "stop "+instance)
 	}
 
+	hook := provider.onStop
+	if hook != nil {
+		hook()
+	}
+
 	return nil
 }
 
@@ -271,7 +279,13 @@ type fixture struct {
 func newFixture(t *testing.T) *fixture {
 	t.Helper()
 
-	found := &fixture{t: t, control: controltest.Start(t)}
+	return newFixtureWith(t)
+}
+
+func newFixtureWith(t *testing.T, options ...func(*settings.Settings)) *fixture {
+	t.Helper()
+
+	found := &fixture{t: t, control: controltest.Start(t, options...)}
 	found.root = found.control.Setup(t)
 	workspace, prefix := controltest.Tenant(t, found.root, "main")
 	found.prefix = prefix
@@ -771,6 +785,217 @@ func TestCloneBetweenRealAgentsDoesNotStopSource(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(found.sourceDir, "moved")); !os.IsNotExist(err) {
 		t.Fatalf("a clone moved source data aside: %v", err)
 	}
+}
+
+func TestRelocationCopiesChangesMadeWhileRunningAndFinalPassIsIncremental(t *testing.T) {
+	found := newFixture(t)
+	found.deployOnSource()
+	level := []byte("level-before-stop")
+	rows := []byte("rows-before-stop")
+	found.seedData(level, rows)
+	large := bytes.Repeat([]byte("unchanged-"), 8192)
+	writeFile(t, filepath.Join(found.sourceDir, "instances", found.instance.String(), "files", "large.bin"), large)
+	writeFile(t, filepath.Join(found.sourceDir, "instances", found.instance.String(), "files", "removed.txt"), []byte("remove"))
+	found.source.onStop = func() {
+		writeFile(t, filepath.Join(found.sourceDir, "instances", found.instance.String(), "files", "world", "level.dat"),
+			[]byte("level-changed-while-running"))
+		writeFile(t, filepath.Join(found.sourceDir, "instances", found.instance.String(), "files", "new.txt"),
+			[]byte("created-while-running"))
+		_ = os.Remove(filepath.Join(found.sourceDir, "instances", found.instance.String(), "files", "removed.txt"))
+		writeFile(t, filepath.Join(found.sourceDir, "volumes", found.instance.String(), "data", "db.bin"),
+			[]byte("rows-changed-while-running"))
+	}
+
+	created := found.createMigration(object{
+		"kind": "relocate", "instanceId": found.instance, "targetAgentId": found.destID,
+	})
+	started := found.waitMigration(created.ID, generated.InstanceMigrationStateStarted)
+	if started.ListDigest == nil || *started.ListDigest == "" || started.Entries == nil || *started.Entries == 0 ||
+		started.Bytes == nil || *started.Bytes <= 0 || started.FinalTransferID == nil || started.TransferID == nil {
+		t.Fatalf("verified summary: %+v", started)
+	}
+
+	assertFile(t, filepath.Join(found.destDir, "instances", found.instance.String(), "files", "world", "level.dat"),
+		[]byte("level-changed-while-running"))
+	assertFile(t, filepath.Join(found.destDir, "instances", found.instance.String(), "files", "new.txt"),
+		[]byte("created-while-running"))
+	assertFile(t, filepath.Join(found.destDir, "instances", found.instance.String(), "files", "large.bin"), large)
+	assertFile(t, filepath.Join(found.destDir, "volumes", found.instance.String(), "data", "db.bin"),
+		[]byte("rows-changed-while-running"))
+	if _, err := os.Stat(filepath.Join(found.destDir, "instances", found.instance.String(), "files", "removed.txt")); !os.IsNotExist(err) {
+		t.Fatalf("removed file reached the destination: %v", err)
+	}
+
+	// The final pass carried only changed and new files, not the large unchanged one.
+	initialSize, err := query[int64](t, found.control, "SELECT size FROM transfers WHERE id = $1", *started.TransferID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	finalSize, err := query[int64](t, found.control, "SELECT size FROM transfers WHERE id = $1", *started.FinalTransferID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if finalSize >= initialSize-int64(len(large))/2 {
+		t.Fatalf("initial transfer %d bytes, final %d bytes: the final pass did not reuse unchanged content", initialSize, finalSize)
+	}
+
+	if starts, calls := found.source.startCount(found.instance); starts != 1 || calls != 1 {
+		t.Fatalf("source starts=%d calls=%d, want only the initial start", starts, calls)
+	}
+	if starts, calls := found.dest.startCount(found.instance); starts != 1 || calls != 1 {
+		t.Fatalf("destination starts=%d calls=%d, want one", starts, calls)
+	}
+	if found.source.running(found.instance) {
+		t.Fatal("the source is running after the switch")
+	}
+}
+
+func TestRelocationCancelDuringSettlingRestoresSourceAndLeavesDestinationEmpty(t *testing.T) {
+	found := newFixture(t)
+	found.deployOnSource()
+	found.seedData([]byte("cancel-level"), []byte("cancel-rows"))
+	found.source.onStop = func() {
+		found.stopDest()
+	}
+
+	created := found.createMigration(object{
+		"kind": "relocate", "instanceId": found.instance, "targetAgentId": found.destID,
+	})
+	found.waitMigration(created.ID, generated.InstanceMigrationStateSettling)
+	// Restore the destination before cancelling so the cancelled final transfer and its working files can be cleaned.
+	found.stopDest = found.startAgent(destName, "", found.destDir, found.dest)
+	await(t, "the destination to return", func() bool {
+		return found.destID != uuid.Nil
+	})
+
+	cancelled := controltest.Expect[generated.InstanceMigration](t, found.root, 200, post,
+		found.prefix+"/instance-migrations/"+created.ID.String()+"/cancel", nil)
+	if cancelled.State != generated.InstanceMigrationStateCancelled || cancelled.SwitchedAt != nil {
+		t.Fatalf("cancel: %+v", cancelled)
+	}
+	await(t, "the source to start again", func() bool {
+		starts, _ := found.source.startCount(found.instance)
+
+		return found.source.running(found.instance) && starts >= 2
+	})
+	if agentID, placement, running := found.instanceRow(found.instance); agentID != found.sourceID ||
+		placement != 1 || !running {
+		t.Fatalf("source after cancel is on %s at placement %d, running=%v", agentID, placement, running)
+	}
+	if found.dest.running(found.instance) {
+		t.Fatal("the destination ran after a cancelled relocation")
+	}
+	if _, err := os.Stat(filepath.Join(found.destDir, "instances", found.instance.String())); !os.IsNotExist(err) {
+		t.Fatalf("destination holds live files after cancel: %v", err)
+	}
+	if items := found.moved(); len(items) != 0 {
+		t.Fatalf("cancel recorded moved data: %+v", items)
+	}
+}
+
+func TestRelocationFinalPassTimeoutRestoresSource(t *testing.T) {
+	found := newFixtureWith(t, func(configured *settings.Settings) {
+		configured.Settling = 2 * time.Second
+	})
+	found.deployOnSource()
+	found.seedData([]byte("timeout-level"), []byte("timeout-rows"))
+	found.source.onStop = func() {
+		found.stopDest()
+	}
+
+	created := found.createMigration(object{
+		"kind": "relocate", "instanceId": found.instance, "targetAgentId": found.destID,
+	})
+	failed := found.waitMigration(created.ID, generated.InstanceMigrationStateFailed)
+	if failed.Code == nil || *failed.Code != "settling_timeout" || failed.SwitchedAt != nil {
+		t.Fatalf("timeout failure: %+v", failed)
+	}
+	await(t, "the source to resume after the timeout", func() bool {
+		starts, _ := found.source.startCount(found.instance)
+
+		return found.source.running(found.instance) && starts >= 2
+	})
+	if agentID, placement, running := found.instanceRow(found.instance); agentID != found.sourceID ||
+		placement != 1 || !running {
+		t.Fatalf("source after timeout is on %s at placement %d, running=%v", agentID, placement, running)
+	}
+	if found.dest.running(found.instance) {
+		t.Fatal("the destination ran after a final-pass timeout")
+	}
+	if _, err := os.Stat(filepath.Join(found.destDir, "instances", found.instance.String())); !os.IsNotExist(err) {
+		t.Fatalf("destination holds live files after timeout: %v", err)
+	}
+	if items := found.moved(); len(items) != 0 {
+		t.Fatalf("timeout recorded moved data: %+v", items)
+	}
+}
+
+func TestRelocationDestinationFailureAfterSwitchKeepsSourceStopped(t *testing.T) {
+	found := newFixture(t)
+	found.deployOnSource()
+	level := []byte("after-switch-level")
+	found.seedData(level, []byte("after-switch-rows"))
+	found.dest.failStarts = 1
+
+	created := found.createMigration(object{
+		"kind": "relocate", "instanceId": found.instance, "targetAgentId": found.destID,
+	})
+	failed := found.waitMigration(created.ID, generated.InstanceMigrationStateFailed)
+	if failed.SwitchedAt == nil || failed.Code == nil || *failed.Code == "" {
+		t.Fatalf("destination failure: %+v", failed)
+	}
+	if agentID, placement, _ := found.instanceRow(found.instance); agentID != found.destID || placement != 2 {
+		t.Fatalf("instance after failed destination start is on %s at placement %d", agentID, placement)
+	}
+	if starts, calls := found.source.startCount(found.instance); starts != 1 || calls != 1 {
+		t.Fatalf("source starts=%d calls=%d after switch; it must never start again", starts, calls)
+	}
+	if found.source.running(found.instance) || found.dest.running(found.instance) {
+		t.Fatalf("running source=%v destination=%v after destination failure", found.source.running(found.instance),
+			found.dest.running(found.instance))
+	}
+	assertFile(t, filepath.Join(found.destDir, "instances", found.instance.String(), "files", "world", "level.dat"), level)
+	await(t, "the source to retain moved data after the switch", func() bool {
+		return len(found.moved()) == 1
+	})
+}
+
+func TestRelocationOfStoppedSourceStaysStoppedAtDestination(t *testing.T) {
+	found := newFixture(t)
+	found.deployOnSource()
+	level := []byte("stopped-source-level")
+	found.seedData(level, []byte("stopped-source-rows"))
+
+	commandPath := found.prefix + "/instances/" + found.instance.String() + "/commands"
+	controltest.Expect[generated.Operation](t, found.root, 202, post, commandPath, object{"action": "stop"})
+	await(t, "the source to stop before relocation", func() bool {
+		if found.source.running(found.instance) {
+			return false
+		}
+
+		open, err := query[bool](t, found.control, `
+			SELECT EXISTS (SELECT 1 FROM operations WHERE instance_id = $1 AND state IN ('queued', 'leased'))`,
+			found.instance)
+
+		return err == nil && !open
+	})
+	starts, _ := found.source.startCount(found.instance)
+
+	created := found.createMigration(object{
+		"kind": "relocate", "instanceId": found.instance, "targetAgentId": found.destID,
+	})
+	found.waitMigration(created.ID, generated.InstanceMigrationStateStarted)
+	if agentID, placement, running := found.instanceRow(found.instance); agentID != found.destID ||
+		placement != 2 || running {
+		t.Fatalf("stopped relocation is on %s at placement %d, running=%v", agentID, placement, running)
+	}
+	if found.source.running(found.instance) || found.dest.running(found.instance) {
+		t.Fatal("a stopped source was started by relocation")
+	}
+	if after, _ := found.source.startCount(found.instance); after != starts {
+		t.Fatalf("source starts changed from %d to %d", starts, after)
+	}
+	assertFile(t, filepath.Join(found.destDir, "instances", found.instance.String(), "files", "world", "level.dat"), level)
 }
 
 func writeFile(t *testing.T, name string, content []byte) {

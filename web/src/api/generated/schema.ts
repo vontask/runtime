@@ -3702,7 +3702,7 @@ export interface paths {
         put?: never;
         /**
          * Relocate an instance to another agent, or clone it beside its source.
-         * @description A relocation stops the source before copying its files and volumes, switches one placement generation, and starts the destination. A clone copies the data without stopping the source and adds one replica. Needs `instance.control` and `file.write`.
+         * @description A relocation copies files and volumes while the source runs, stops the source, completes an incremental final pass, switches one placement generation, and starts the destination. A clone copies the data without stopping the source and adds one replica. Needs `instance.control` and `file.write`.
          */
         post: operations["createInstanceMigration"];
         delete?: never;
@@ -8479,7 +8479,7 @@ export interface components {
         /** @enum {string} */
         InstanceMigrationKind: "relocate" | "clone";
         /** @enum {string} */
-        InstanceMigrationState: "reserving" | "stopping" | "copying" | "switching" | "starting" | "started" | "accepted" | "failed" | "cancelled";
+        InstanceMigrationState: "reserving" | "stopping" | "copying" | "switching" | "settling" | "starting" | "started" | "accepted" | "failed" | "cancelled";
         InstanceMigrationCreate: {
             kind: components["schemas"]["InstanceMigrationKind"];
             /**
@@ -8521,8 +8521,33 @@ export interface components {
             targetAgentId: string;
             /** Format: uuid */
             releaseId?: string;
-            /** Format: uuid */
+            /**
+             * Format: uuid
+             * @description The first tree transfer, or the only one for a clone.
+             */
             transferId?: string;
+            /**
+             * Format: uuid
+             * @description The incremental final pass of a relocation.
+             */
+            finalTransferId?: string;
+            /**
+             * Format: date-time
+             * @description When an unfinished final pass returns the source.
+             */
+            settleDeadline?: string;
+            /** @description The verified manifest list digest of the copied tree. */
+            listDigest?: string;
+            /**
+             * Format: int64
+             * @description How many entries the verified tree manifest contains.
+             */
+            entries?: number;
+            /**
+             * Format: int64
+             * @description The total size of the verified tree's files.
+             */
+            bytes?: number;
             /** Format: uuid */
             stopOperationId?: string;
             /** Format: uuid */
@@ -17137,9 +17162,9 @@ export interface operations {
     getInstanceUsage: {
         parameters: {
             query?: {
-                /** @description Oldest measurement time included */
+                /** @description Oldest measurement time included, clamped to the 24-hour retention window. */
                 from?: string;
-                /** @description Newest measurement time included */
+                /** @description Newest measurement time included, clamped to now. */
                 to?: string;
                 bucket?: components["schemas"]["UsageBucket"];
                 aggregate?: components["schemas"]["UsageAggregation"];
