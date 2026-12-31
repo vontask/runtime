@@ -75,6 +75,7 @@ func listen(t *testing.T) *receiver {
 
 		receiver.requests++
 		receiver.headers = r.Header
+		r.Body = io.NopCloser(bytes.NewReader(content))
 
 		if receiver.answer != nil && receiver.answer(w, r) {
 			return

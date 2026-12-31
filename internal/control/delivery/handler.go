@@ -3,9 +3,11 @@ package delivery
 import (
 	"context"
 	"fmt"
+	"io/fs"
 	"net/http"
 	"net/netip"
 	"net/url"
+	"regexp"
 	"strings"
 	"unicode"
 
@@ -27,7 +29,7 @@ const ownerLimit = 10
 
 // describe reads destinations with their delivery state. A zero owner stands for the installation.
 const describe = `
-	SELECT d.id, d.name, d.kind, d.url, d.enabled, d.ciphertext IS NOT NULL, d.created_at, state.sequence,
+	SELECT d.id, d.name, d.kind, d.format, d.url, d.storage, d.enabled, d.ciphertext IS NOT NULL, d.created_at, state.sequence,
 		state.delivered_at, state.failing_since, state.code, state.status, state.next_at, state.pending
 	FROM audit_destinations d LEFT JOIN LATERAL (
 		SELECT min(p.sequence) AS sequence, max(p.delivered_at) AS delivered_at, min(p.failing_since) AS failing_since,
@@ -144,8 +146,8 @@ func (handler *Handler) add(
 	body generated.DestinationCreate,
 ) (generated.Destination, error) {
 	const store = `
-		INSERT INTO audit_destinations (id, workspace_id, kind, name, url, enabled) VALUES ($1, $2, 'https', $3, $4, $5)
-		ON CONFLICT DO NOTHING`
+		INSERT INTO audit_destinations (id, workspace_id, name, url, enabled, kind, format, storage)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT DO NOTHING`
 
 	const follow = "INSERT INTO audit_positions (destination_id, chain) VALUES ($1, $2)"
 
@@ -165,6 +167,12 @@ func (handler *Handler) add(
 		return empty, err
 	}
 
+	kind, format, err := checkShape(body)
+
+	if err != nil {
+		return empty, err
+	}
+
 	if err := checkRoom(ctx, tx, owner); err != nil {
 		return empty, err
 	}
@@ -176,7 +184,7 @@ func (handler *Handler) add(
 	}
 
 	enabled := body.Enabled == nil || *body.Enabled
-	tag, err := tx.Exec(ctx, store, id, optional(owner), name, body.URL, enabled)
+	tag, err := tx.Exec(ctx, store, id, optional(owner), name, body.URL, enabled, kind, format, body.Storage)
 
 	if err != nil {
 		return empty, fmt.Errorf("create destination: %w", err)
@@ -208,7 +216,11 @@ func (handler *Handler) add(
 		}
 	}
 
-	return created, record(ctx, tx, owner, created, "destination.created", map[string]any{"enabled": enabled})
+	details := map[string]any{"enabled": enabled}
+
+	outline(created, details)
+
+	return created, record(ctx, tx, owner, created, "destination.created", details)
 }
 
 // checkRoom keeps one owner from adding destinations without limit. The lock makes parallel requests count each other.
@@ -217,7 +229,7 @@ func checkRoom(ctx context.Context, tx pgx.Tx, owner uuid.UUID) error {
 
 	const crowd = `
 		SELECT count(*) FROM audit_destinations
-		WHERE kind = 'https' AND coalesce(workspace_id, '00000000-0000-0000-0000-000000000000') = $1`
+		WHERE kind <> 'stream' AND coalesce(workspace_id, '00000000-0000-0000-0000-000000000000') = $1`
 
 	var total int
 
@@ -272,7 +284,10 @@ func (handler *Handler) ChangeDestination(
 	id uuid.UUID,
 	body generated.DestinationUpdate,
 ) (generated.Destination, error) {
-	const store = "UPDATE audit_destinations SET name = $2, enabled = $3 WHERE id = $1"
+	const store = "UPDATE audit_destinations SET name = $2, enabled = $3, storage = $4 WHERE id = $1"
+
+	// Retention may move on while a destination is off, so its batch is chosen again.
+	const release = "UPDATE audit_positions SET pending = NULL WHERE destination_id = $1"
 
 	const retry = "UPDATE audit_positions SET next_at = now() WHERE destination_id = $1"
 
@@ -304,7 +319,29 @@ func (handler *Handler) ChangeDestination(
 		}
 	}
 
-	_, err = tx.Exec(ctx, store, id, next.Name, next.Enabled)
+	if body.Credential != nil && *body.Credential == "" && needsCredential(found.Kind, found.Format) {
+		return found, fault.Invalid("This destination cannot work without a credential.")
+	}
+
+	if body.AccessKeyID != nil {
+		if found.Storage == nil {
+			return found, fault.Invalid("Only a bucket has an access key.")
+		}
+
+		if !printable(*body.AccessKeyID) {
+			return found, fault.Invalid("An access key can hold only printable ASCII characters without spaces.")
+		}
+
+		storage := *found.Storage
+		storage.AccessKeyID = *body.AccessKeyID
+		next.Storage = &storage
+
+		if storage.AccessKeyID != found.Storage.AccessKeyID {
+			details["accessKeyChanged"] = true
+		}
+	}
+
+	_, err = tx.Exec(ctx, store, id, next.Name, next.Enabled, next.Storage)
 
 	if database.Constraint(err) == "audit_destinations_name" {
 		return found, fault.Conflict("destination_exists", "Another destination already has this name.")
@@ -320,6 +357,12 @@ func (handler *Handler) ChangeDestination(
 		}
 
 		details["credentialChanged"] = true
+	}
+
+	if !next.Enabled {
+		if _, err := tx.Exec(ctx, release, id); err != nil {
+			return found, fmt.Errorf("change destination: %w", err)
+		}
 	}
 
 	// Whatever was wrong may be fixed now.
@@ -411,12 +454,16 @@ func (handler *Handler) approve(
 		return nil
 	}
 
+	content := map[string]any{"name": next.Name, "url": *next.URL, "enabled": next.Enabled}
+
+	outline(next, content)
+
 	return handler.gate.AdmitChange(ctx, tx, access.Change{
 		Workspace: owner,
 		Action:    action,
 		Resource:  next.ID,
 		Places:    []access.Place{{}},
-		Content:   map[string]any{"name": next.Name, "url": *next.URL, "enabled": next.Enabled},
+		Content:   content,
 	})
 }
 
@@ -433,11 +480,7 @@ func (handler *Handler) protect(ctx context.Context, tx pgx.Tx, owner uuid.UUID,
 
 	var version int
 
-	unprintable := func(symbol rune) bool {
-		return symbol <= ' ' || symbol > '~'
-	}
-
-	if strings.ContainsFunc(value, unprintable) {
+	if value != "" && !printable(value) {
 		return fault.Invalid("A credential can hold only printable ASCII characters without spaces.")
 	}
 
@@ -533,7 +576,9 @@ func scan(row pgx.CollectableRow) (generated.Destination, error) {
 		&found.ID,
 		&found.Name,
 		&found.Kind,
+		&found.Format,
 		&found.URL,
+		&found.Storage,
 		&found.Enabled,
 		&found.Authenticated,
 		&found.CreatedAt,
@@ -573,6 +618,95 @@ func checkName(text string) (string, error) {
 	}
 
 	return name, nil
+}
+
+// outline describes what sets a destination apart from an endpoint that receives newline-delimited JSON.
+func outline(destination generated.Destination, target map[string]any) {
+	if destination.Format != generated.Ndjson {
+		target["format"] = string(destination.Format)
+	}
+
+	if destination.Storage != nil {
+		target["bucket"] = destination.Storage.Bucket
+
+		if destination.Storage.Prefix != nil {
+			target["prefix"] = *destination.Storage.Prefix
+		}
+	}
+}
+
+func needsCredential(kind generated.DestinationKind, format generated.DestinationFormat) bool {
+	return kind == generated.DestinationKindS3 || format == generated.SplunkHec
+}
+
+// printable reports a value of printable ASCII characters without spaces, which a header can carry.
+func printable(value string) bool {
+	return value != "" && !strings.ContainsFunc(value, func(symbol rune) bool {
+		return symbol <= ' ' || symbol > '~'
+	})
+}
+
+// checkShape checks that the kind, format, and storage of a new destination fit each other.
+func checkShape(body generated.DestinationCreate) (generated.DestinationKind, generated.DestinationFormat, error) {
+	kind, format := generated.DestinationKindHTTPS, generated.Ndjson
+
+	if body.Kind != nil {
+		kind = generated.DestinationKind(*body.Kind)
+	}
+
+	if body.Format != nil {
+		format = *body.Format
+	}
+
+	var err error
+
+	switch {
+	case kind != generated.DestinationKindHTTPS && kind != generated.DestinationKindS3:
+		err = fault.Invalid("A destination is an HTTPS endpoint or an S3 bucket.")
+	case !format.Valid():
+		err = fault.Invalid("The format must be ndjson, splunk_hec, or ecs.")
+	case kind == generated.DestinationKindS3 && format != generated.Ndjson:
+		err = fault.Invalid("A bucket holds newline-delimited JSON.")
+	case (kind == generated.DestinationKindS3) != (body.Storage != nil):
+		err = fault.Invalid("A bucket needs its storage settings, and an endpoint has none.")
+	case needsCredential(kind, format) && body.Credential == nil:
+		err = fault.Invalid("This destination needs a credential.")
+	case body.Storage != nil:
+		err = checkStorage(*body.Storage)
+	}
+
+	return kind, format, err
+}
+
+var (
+	bucketName = regexp.MustCompile(`^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$`)
+
+	regionName = regexp.MustCompile(`^[a-z0-9-]{1,63}$`)
+)
+
+func checkStorage(storage generated.DestinationStorage) error {
+	prefix := ""
+
+	if storage.Prefix != nil {
+		prefix = *storage.Prefix
+	}
+
+	switch {
+	case !bucketName.MatchString(storage.Bucket):
+		return fault.Invalid("The bucket name is not valid.")
+	case !regionName.MatchString(storage.Region):
+		return fault.Invalid("The region is not valid.")
+	case !printable(storage.AccessKeyID):
+		return fault.Invalid("An access key can hold only printable ASCII characters without spaces.")
+	case prefix != "" && (!printable(prefix) || !fs.ValidPath(prefix) || prefix == "."):
+		return fault.Invalid("A prefix is a path without empty, dot, or leading parts.")
+	case storage.LockDays != nil && (*storage.LockDays < 1 || *storage.LockDays > 36500):
+		return fault.Invalid("Object lock keeps objects between 1 and 36500 days.")
+	case storage.LockMode != nil && (storage.LockDays == nil || !storage.LockMode.Valid()):
+		return fault.Invalid("A lock mode is governance or compliance, and needs the number of days.")
+	}
+
+	return nil
 }
 
 func optional(id uuid.UUID) *uuid.UUID {
