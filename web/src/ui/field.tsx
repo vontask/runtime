@@ -108,9 +108,9 @@ export function Checkbox({label, note, checked, disabled = false, onChange}: Che
                     checked={checked}
                     disabled={disabled}
                     onChange={event => onChange(event.target.checked)}
-                    className="peer size-4 appearance-none rounded-xs bg-raised inset-ring inset-ring-edge checked:bg-ink checked:inset-ring-ink"
+                    className="peer size-4 appearance-none rounded-xs bg-raised inset-ring inset-ring-edge checked:bg-action checked:inset-ring-action"
                 />
-                <Icon name="check" size={12} className="pointer-events-none absolute hidden text-on-ink peer-checked:block" />
+                <Icon name="check" size={12} className="pointer-events-none absolute hidden text-on-action peer-checked:block" />
             </span>
             <span>
                 {label}

@@ -5,22 +5,30 @@
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
-/* "Here" is the only accent. It marks what belongs to the scope being viewed. Status never uses it. */
+/* Vontask's azure. Every accent below derives from it, so the theme has one hue. Status never uses it. */
+:root {
+    --azure: #007fff;
+    --mark: var(--azure);
+    --action: oklch(from var(--azure) 0.565 0.19 h);
+    --action-hover: oklch(from var(--azure) 0.51 0.18 h);
+    --on-action: oklch(1 0 0);
+}
+
 :root {
     color-scheme: light;
-    --ground: oklch(0.945 0.007 145);
-    --sheet: oklch(0.992 0.002 145);
+    --ground: oklch(0.945 0.007 255);
+    --sheet: oklch(0.992 0.002 255);
     --raised: oklch(1 0 0);
-    --sunk: oklch(0.966 0.005 145);
-    --hover: oklch(0.925 0.009 145);
-    --rule: oklch(0.888 0.008 150);
-    --edge: oklch(0.62 0.012 160);
-    --ink: oklch(0.225 0.018 180);
-    --ink-soft: oklch(0.4 0.016 180);
-    --ink-mute: oklch(0.505 0.014 175);
-    --on-ink: oklch(0.985 0.003 145);
-    --here: oklch(0.45 0.085 212);
-    --here-wash: oklch(0.935 0.026 208);
+    --sunk: oklch(0.966 0.005 255);
+    --hover: oklch(0.925 0.008 255);
+    --rule: oklch(0.888 0.008 255);
+    --edge: oklch(0.62 0.008 255);
+    --ink: oklch(0.225 0.008 255);
+    --ink-soft: oklch(0.4 0.008 255);
+    --ink-mute: oklch(0.505 0.008 255);
+    --on-ink: oklch(0.985 0.003 255);
+    --here: oklch(from var(--azure) 0.5 0.18 h);
+    --here-wash: oklch(from var(--azure) 0.945 0.03 h);
     --warn: oklch(0.475 0.105 66);
     --warn-fill: oklch(0.77 0.155 78);
     --warn-wash: oklch(0.955 0.045 88);
@@ -29,13 +37,12 @@
     --fail-wash: oklch(0.955 0.022 25);
     --gain: oklch(0.42 0.095 150);
     --gain-wash: oklch(0.94 0.045 150);
-    --shade: 0 1px 1px oklch(0.2 0.02 180 / 0.06), 0 12px 32px -8px oklch(0.2 0.02 180 / 0.22);
-    --veil: oklch(0.25 0.02 180 / 0.34);
-    --rail: oklch(0.245 0.022 190);
-    --rail-lift: oklch(0.335 0.026 195);
-    --rail-ink: oklch(0.97 0.005 145);
-    --rail-mute: oklch(0.76 0.014 175);
-    --mark: oklch(0.8 0.095 205);
+    --shade: 0 1px 1px oklch(0.2 0.008 255 / 0.06), 0 12px 32px -8px oklch(0.2 0.008 255 / 0.22);
+    --veil: oklch(0.25 0.008 255 / 0.34);
+    --rail: oklch(0.245 0.008 255);
+    --rail-lift: oklch(0.335 0.008 255);
+    --rail-ink: oklch(0.97 0.005 255);
+    --rail-mute: oklch(0.76 0.008 255);
 }
 
 [data-theme="dark"] {
@@ -51,8 +58,8 @@
     --ink-soft: oklch(0.78 0.008 260);
     --ink-mute: oklch(0.655 0.01 260);
     --on-ink: oklch(0.157 0.004 250);
-    --here: oklch(0.815 0.095 205);
-    --here-wash: oklch(0.248 0.036 212);
+    --here: oklch(from var(--azure) 0.7 0.16 h);
+    --here-wash: oklch(from var(--azure) 0.25 0.06 h);
     --warn: oklch(0.845 0.125 82);
     --warn-fill: oklch(0.8 0.15 78);
     --warn-wash: oklch(0.24 0.038 78);
@@ -98,6 +105,9 @@
     --color-rail-ink: var(--rail-ink);
     --color-rail-mute: var(--rail-mute);
     --color-mark: var(--mark);
+    --color-action: var(--action);
+    --color-action-hover: var(--action-hover);
+    --color-on-action: var(--on-action);
     --color-transparent: transparent;
     --color-current: currentColor;
     --shadow-*: initial;

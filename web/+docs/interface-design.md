@@ -31,7 +31,7 @@ something has failed.
 | Small steps in lightness to show depth | Shadows, blur, gradients, or glow on ordinary surfaces |
 | Thin, faint rules that are felt more than seen | Nested cards and a border around every group |
 | Bright names and values beside dimmed supporting text | Everything at the same brightness |
-| One accent that only marks where you are | Accent-coloured buttons, icons, and headings |
+| Azure for the mark, the primary action, focus, and where you are | Any other accent, and azure on icons, headings, or status |
 | Large, confident page names in Familjen Grotesk | Small capitals, wide letter spacing, and decorative figures |
 | Dense rows with room around the sections | Tiles of large statistics |
 
@@ -43,7 +43,7 @@ Take the reasoning from these, not their appearance.
 
 | Reference | What to take from it | What to leave |
 | --- | --- | --- |
-| Vontask's browser tools | The near-black ladder, neutral greys, faint lines, and typeface, so both products look related | The azure accent, glow, and boxed lists, which suit browsing more than operating |
+| Vontask's browser tools | The near-black ladder, neutral greys, faint lines, typeface, and azure, so both products look related | The glow and boxed lists, which suit browsing more than operating |
 | [Linear's interface redesign](https://linear.app/now/how-we-redesigned-the-linear-ui) | Perceptual colour, little tint in the surfaces, and stronger contrast for content | Its accent and issue-tracker layout |
 | [Linear's design refresh](https://linear.app/now/behind-the-latest-design-refresh) | Navigation dimmer than content, fewer icons, and structure that is "felt not seen" | Its warmer greys |
 | [Vercel's Geist colours](https://vercel.com/geist/colors) | Few background levels, a fixed purpose for each step, and each border drawn once | Its monochrome identity |
@@ -92,7 +92,7 @@ Future capabilities have these places:
 ## Signature elements
 
 **Strata.** A small stack with one row for each scope, root at the bottom. A short second bar is that scope's layer for
-the selected environment. A dark bar contributed, and the top contributing bar decided the result. Petrol marks the
+the selected environment. A dark bar contributed, and the top contributing bar decided the result. Azure marks the
 viewed scope. On a single scope, each environment has its own row. The glyph always comes with text or an accessible
 description.
 
@@ -120,12 +120,17 @@ meaning alone, but control borders keep a contrast of at least 3:1 and text at l
 | `ground`, `sheet`, `raised`, `sunk` | Behind the page, the page, menus and dialogs, and wells |
 | `rule`, `edge` | Dividers, and the borders of controls |
 | `ink`, `ink-soft`, `ink-mute` | Text, from primary to least prominent |
-| `here`, `here-wash` | Belongs to the viewed scope or to your draft. Also focus |
+| `azure`, `mark` | Vontask's azure, `#007FFF`, and the top bar of the mark |
+| `here`, `here-wash` | Selected, focused, or belonging to the viewed scope or to your draft |
+| `action`, `action-hover`, `on-action` | The primary button, a checked box, and the progress of your own upload |
 | `warn` | Someone should look at it |
 | `fail` | It failed |
 | `gain` | Added lines in a diff, and nothing else |
 
-Primary buttons are ink. Petrol never means "click this", and success is never green.
+**Azure is the only accent.** Every accent token derives its hue from `--azure` with the relative `oklch(from …)` syntax,
+because azure itself is too dark for small text on near-black and too light behind white text. Only the lightness and
+chroma may change. All greys are neutral. Never write a colour outside `index.css`, and never add an accent of another
+hue. `theme.test.ts` enforces these rules. Success is never green.
 
 ## Status
 
@@ -204,7 +209,7 @@ Each page designs these states:
 ## Keyboard and assistive technology
 
 WCAG 2.2 AA is the floor. [Accessibility](accessibility.md) says how it is checked. `Ctrl K` or `⌘K` opens search.
-The tree is one tab stop with arrow keys, Home, End, and first-letter search. Focus is always visible in petrol. Changing
+The tree is one tab stop with arrow keys, Home, End, and first-letter search. Focus is always visible in azure. Changing
 state is announced through a status region. Input text is at least 16px on touch, so phones do not zoom.
 
 ## Wording

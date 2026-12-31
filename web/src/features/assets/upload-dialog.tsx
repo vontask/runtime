@@ -178,7 +178,7 @@ function UploadProgress({progress}: {readonly progress: Progress}): ReactElement
                 aria-valuemax={100}
                 className="mt-1.5 h-1.5 bg-sunk"
             >
-                <div className="h-full bg-ink" style={{width: `${share}%`}} />
+                <div className="h-full bg-action" style={{width: `${share}%`}} />
             </div>
             <p className="mt-1.5 text-note text-ink-mute">
                 If this stops, choose the same file again within a day to continue.

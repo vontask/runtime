@@ -8,7 +8,7 @@ const BASE = "inline-flex shrink-0 items-center justify-center gap-1.5 rounded-s
     + "transition-colors disabled:cursor-not-allowed disabled:opacity-50 aria-disabled:opacity-50";
 
 const TONES: Readonly<Record<ButtonTone, string>> = {
-    primary: "bg-ink text-on-ink hover:bg-ink-soft",
+    primary: "bg-action text-on-action hover:bg-action-hover",
     plain: "bg-raised text-ink inset-ring inset-ring-edge/70 hover:bg-hover",
     quiet: "text-ink-soft hover:bg-hover hover:text-ink",
     danger: "bg-fail-wash text-fail inset-ring inset-ring-fail/45 hover:bg-fail hover:text-sheet",

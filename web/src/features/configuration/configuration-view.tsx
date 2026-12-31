@@ -47,7 +47,7 @@ function ItemRow({item, layers, selected, returned, onSelect}: RowProps): ReactE
             onClick={onSelect}
             className={`relative flex min-h-9 w-full items-center gap-3 border-b border-rule py-1.5 pr-3 pl-4 text-left -outline-offset-2 sm:pl-8 lg:pl-8 pointer-coarse:min-h-11 ${selected ? "bg-hover" : "hover:bg-sunk"}`}
         >
-            {selected && <span aria-hidden="true" className="absolute inset-y-0 left-0 w-[3px] bg-ink" />}
+            {selected && <span aria-hidden="true" className="absolute inset-y-0 left-0 w-[3px] bg-here" />}
             <Strata layers={drawStrata(layers, provenance, root)} />
             <span className={`min-w-0 flex-1 text-code break-words ${excluded ? "text-ink-mute line-through" : ""} ${kind === "workload" ? "font-sans text-base" : "font-mono"}`}>
                 {kind === "workload"

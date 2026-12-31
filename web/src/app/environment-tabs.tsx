@@ -12,7 +12,7 @@ interface TabProps {
 function EnvironmentTab({label, value, selected}: TabProps): ReactElement {
     const colour: string = selected
         ? "z-10 border-rule bg-sheet font-semibold text-ink before:absolute before:inset-x-0 before:-top-px "
-            + "before:h-[3px] before:bg-ink after:absolute after:inset-x-0 after:-bottom-px after:h-px after:bg-sheet"
+            + "before:h-[3px] before:bg-here after:absolute after:inset-x-0 after:-bottom-px after:h-px after:bg-sheet"
         : "border-transparent text-ink-soft hover:bg-hover hover:text-ink";
 
     return (
