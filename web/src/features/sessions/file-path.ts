@@ -42,6 +42,16 @@ export function checkName(name: string): string | undefined {
     return /[/\\]/.test(name) ? "A name cannot contain a slash." : undefined;
 }
 
+export function formatMode(mode: number): string {
+    return mode.toString(8).padStart(3, "0");
+}
+
+export function parseMode(text: string): number | undefined {
+    const trimmed: string = text.trim();
+
+    return /^[0-7]{3}$/.test(trimmed) ? parseInt(trimmed, 8) : undefined;
+}
+
 export function checkArchive(name: string): boolean {
     return /\.(zip|tar\.gz|tgz)$/i.test(name);
 }

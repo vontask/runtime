@@ -224,6 +224,57 @@ func (handler *Handler) ExtractFile(
 	})
 }
 
+// CopyFile copies a file or folder within the live directory or one volume.
+func (handler *Handler) CopyFile(
+	w http.ResponseWriter,
+	r *http.Request,
+	workspace generated.WorkspaceID,
+	instance generated.InstancePath,
+	params generated.CopyFileParams,
+) {
+	var body generated.FileCopy
+
+	if err := httpapi.Decode(r, &body); err != nil {
+		httpapi.Fail(w, r, err)
+
+		return
+	}
+
+	handler.change(w, r, workspace, instance, change{
+		FileRequest: protocol.FileRequest{
+			Action: protocol.FileCopy, Volume: optional(params.Volume, ""), Path: body.Path, Target: body.Target,
+			Replace: optional(body.Replace, false), Limit: handler.Archives.Bytes, Entries: handler.Archives.Entries,
+		},
+		action: "file.copied", managed: optional(body.Managed, false), whole: true, lifetime: transferLifetime,
+	})
+}
+
+// ChangeFileMode changes the permission bits of a file or folder.
+func (handler *Handler) ChangeFileMode(
+	w http.ResponseWriter,
+	r *http.Request,
+	workspace generated.WorkspaceID,
+	instance generated.InstancePath,
+	params generated.ChangeFileModeParams,
+) {
+	var body generated.FileMode
+
+	if err := httpapi.Decode(r, &body); err != nil {
+		httpapi.Fail(w, r, err)
+
+		return
+	}
+
+	mode := body.Mode
+
+	handler.change(w, r, workspace, instance, change{
+		FileRequest: protocol.FileRequest{
+			Action: protocol.FileMode, Volume: optional(params.Volume, ""), Path: body.Path, Mode: &mode,
+		},
+		action: "file.mode_changed", managed: optional(body.Managed, false), lifetime: requestLifetime,
+	})
+}
+
 func (handler *Handler) change(
 	w http.ResponseWriter,
 	r *http.Request,

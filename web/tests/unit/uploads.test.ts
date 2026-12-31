@@ -393,8 +393,8 @@ describe("an upload to an agent that knows no transfers", () => {
 
     it("sends nothing over an existing or managed file until somebody agrees", async () => {
         const entry = {
-            kind: "file", size: 1, modifiedAt: "2026-12-01T00:00:00Z", executable: false, managed: false,
-            drifted: false, rendered: false,
+            kind: "file", size: 1, modifiedAt: "2026-12-01T00:00:00Z", executable: false, mode: 0o644,
+            managed: false, drifted: false, rendered: false,
         } as const;
 
         const entries = new Map([

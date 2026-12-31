@@ -40,6 +40,8 @@ var statuses = map[string]int{
 	"file_too_large":  http.StatusUnprocessableEntity,
 	"archive_invalid": http.StatusUnprocessableEntity,
 
+	"mode_invalid":       http.StatusUnprocessableEntity,
+	"filter_invalid":     http.StatusUnprocessableEntity,
 	"secret_protected":   http.StatusForbidden,
 	"insufficient_space": http.StatusInsufficientStorage,
 }

@@ -2807,6 +2807,24 @@ func (e ListBackupsParamsState) Valid() bool {
 	}
 }
 
+// Defines values for SearchFilesParamsKind.
+const (
+	SearchFilesParamsKindFile   SearchFilesParamsKind = "file"
+	SearchFilesParamsKindFolder SearchFilesParamsKind = "folder"
+)
+
+// Valid indicates whether the value is a known member of the SearchFilesParamsKind enum.
+func (e SearchFilesParamsKind) Valid() bool {
+	switch e {
+	case SearchFilesParamsKindFile:
+		return true
+	case SearchFilesParamsKindFolder:
+		return true
+	default:
+		return false
+	}
+}
+
 // AccessBulkAdd defines model for AccessBulkAdd.
 type AccessBulkAdd struct {
 	EnvironmentID *openapi_types.UUID `json:"environmentId,omitempty"`
@@ -5050,6 +5068,21 @@ type FileContent struct {
 	Template bool `json:"template"`
 }
 
+// FileCopy defines model for FileCopy.
+type FileCopy struct {
+	// Managed Allow a change to files that the active release owns. See `FileChange`.
+	Managed *ManagedFlag `json:"managed,omitempty"`
+
+	// Path A path below the instance's live directory, with forward slashes.
+	Path LivePath `json:"path"`
+
+	// Replace Replace a regular file at the target.
+	Replace *bool `json:"replace,omitempty"`
+
+	// Target A path below the instance's live directory, with forward slashes.
+	Target LivePath `json:"target"`
+}
+
 // FileDelete defines model for FileDelete.
 type FileDelete struct {
 	// Managed Allow a change to files that the active release owns. See `FileChange`.
@@ -5065,7 +5098,10 @@ type FileEntry struct {
 	Kind       FileKind `json:"kind"`
 
 	// Managed The active release owns the file, or something inside the folder.
-	Managed    bool      `json:"managed"`
+	Managed bool `json:"managed"`
+
+	// Mode Permission bits, from 000 to 777 in octal.
+	Mode       int       `json:"mode"`
 	ModifiedAt time.Time `json:"modifiedAt"`
 	Name       string    `json:"name"`
 
@@ -5102,11 +5138,43 @@ type FileInput struct {
 // FileKind defines model for FileKind.
 type FileKind string
 
+// FileLine defines model for FileLine.
+type FileLine struct {
+	// Number The line number, counting from one.
+	Number int `json:"number"`
+
+	// Text The line, shortened to at most 200 characters. Treat it as text, never as markup.
+	Text string `json:"text"`
+}
+
 // FileListing defines model for FileListing.
 type FileListing struct {
 	Entries   []FileEntry `json:"entries"`
 	Path      string      `json:"path"`
 	Truncated bool        `json:"truncated"`
+}
+
+// FileMatch defines model for FileMatch.
+type FileMatch struct {
+	Entry FileEntry `json:"entry"`
+
+	// Lines Lines that matched a content filter.
+	Lines *[]FileLine `json:"lines,omitempty"`
+
+	// Path The path relative to the folder that was searched.
+	Path string `json:"path"`
+}
+
+// FileMode defines model for FileMode.
+type FileMode struct {
+	// Managed Allow a change to files that the active release owns. See `FileChange`.
+	Managed *ManagedFlag `json:"managed,omitempty"`
+
+	// Mode Permission bits, from 000 to 777 in octal. Other values fail with `mode_invalid`.
+	Mode int `json:"mode"`
+
+	// Path A path below the instance's live directory, with forward slashes.
+	Path LivePath `json:"path"`
 }
 
 // FileMove defines model for FileMove.
@@ -5122,6 +5190,23 @@ type FileMove struct {
 
 	// Target A path below the instance's live directory, with forward slashes.
 	Target LivePath `json:"target"`
+}
+
+// FileSearchResult defines model for FileSearchResult.
+type FileSearchResult struct {
+	Matches []FileMatch `json:"matches"`
+
+	// Path The folder that was searched. Empty for the root of the live directory or volume.
+	Path string `json:"path"`
+
+	// Scanned The entries examined.
+	Scanned int `json:"scanned"`
+
+	// Skipped Links, special files, and secret-protected files whose content was not searched.
+	Skipped int `json:"skipped"`
+
+	// Truncated A limit or time bound stopped the search before the whole folder was examined.
+	Truncated bool `json:"truncated"`
 }
 
 // FileText defines model for FileText.
@@ -9147,6 +9232,12 @@ type UploadFileParams struct {
 	Volume *VolumeFilter `form:"volume,omitempty" json:"volume,omitempty"`
 }
 
+// CopyFileParams defines parameters for CopyFile.
+type CopyFileParams struct {
+	// Volume Work in this volume instead of the live directory. Nothing in a volume belongs to a release, so `managed` has no effect there.
+	Volume *VolumeFilter `form:"volume,omitempty" json:"volume,omitempty"`
+}
+
 // DeleteFilesParams defines parameters for DeleteFiles.
 type DeleteFilesParams struct {
 	// Volume Work in this volume instead of the live directory. Nothing in a volume belongs to a release, so `managed` has no effect there.
@@ -9165,11 +9256,62 @@ type CreateFolderParams struct {
 	Volume *VolumeFilter `form:"volume,omitempty" json:"volume,omitempty"`
 }
 
+// ChangeFileModeParams defines parameters for ChangeFileMode.
+type ChangeFileModeParams struct {
+	// Volume Work in this volume instead of the live directory. Nothing in a volume belongs to a release, so `managed` has no effect there.
+	Volume *VolumeFilter `form:"volume,omitempty" json:"volume,omitempty"`
+}
+
 // MoveFileParams defines parameters for MoveFile.
 type MoveFileParams struct {
 	// Volume Work in this volume instead of the live directory. Nothing in a volume belongs to a release, so `managed` has no effect there.
 	Volume *VolumeFilter `form:"volume,omitempty" json:"volume,omitempty"`
 }
+
+// SearchFilesParams defines parameters for SearchFiles.
+type SearchFilesParams struct {
+	// Path The folder to search. The root of the live directory or volume when absent.
+	Path *string `form:"path,omitempty" json:"path,omitempty"`
+
+	// Name Accept entries whose name contains this text, regardless of letter case.
+	Name *string `form:"name,omitempty" json:"name,omitempty"`
+
+	// Content Accept regular files with a line that contains this text, regardless of letter case.
+	Content *string `form:"content,omitempty" json:"content,omitempty"`
+
+	// Kind Accept only files or only folders.
+	Kind *SearchFilesParamsKind `form:"kind,omitempty" json:"kind,omitempty"`
+
+	// MinSize Accept entries of at least this many bytes.
+	MinSize *int64 `form:"minSize,omitempty" json:"minSize,omitempty"`
+
+	// MaxSize Accept entries of at most this many bytes.
+	MaxSize *int64 `form:"maxSize,omitempty" json:"maxSize,omitempty"`
+
+	// ModifiedAfter Accept entries modified at or after this time.
+	ModifiedAfter *time.Time `form:"modifiedAfter,omitempty" json:"modifiedAfter,omitempty"`
+
+	// ModifiedBefore Accept entries modified at or before this time.
+	ModifiedBefore *time.Time `form:"modifiedBefore,omitempty" json:"modifiedBefore,omitempty"`
+
+	// Managed Accept entries that the active release owns or does not own.
+	Managed *bool `form:"managed,omitempty" json:"managed,omitempty"`
+
+	// Rendered Accept entries that may hold secrets or may not.
+	Rendered *bool `form:"rendered,omitempty" json:"rendered,omitempty"`
+
+	// Drifted Accept entries that have drifted or have not.
+	Drifted *bool `form:"drifted,omitempty" json:"drifted,omitempty"`
+
+	// Limit The most matches to return.
+	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Volume Work in this volume instead of the live directory. Nothing in a volume belongs to a release, so `managed` has no effect there.
+	Volume *VolumeFilter `form:"volume,omitempty" json:"volume,omitempty"`
+}
+
+// SearchFilesParamsKind defines parameters for SearchFiles.
+type SearchFilesParamsKind string
 
 // ReadFileParams defines parameters for ReadFile.
 type ReadFileParams struct {
@@ -9848,6 +9990,9 @@ type SendConsoleCommandJSONRequestBody = ConsoleCommand
 // CompressFilesJSONRequestBody defines body for CompressFiles for application/json ContentType.
 type CompressFilesJSONRequestBody = FileCompress
 
+// CopyFileJSONRequestBody defines body for CopyFile for application/json ContentType.
+type CopyFileJSONRequestBody = FileCopy
+
 // DeleteFilesJSONRequestBody defines body for DeleteFiles for application/json ContentType.
 type DeleteFilesJSONRequestBody = FileDelete
 
@@ -9856,6 +10001,9 @@ type ExtractFileJSONRequestBody = FileExtract
 
 // CreateFolderJSONRequestBody defines body for CreateFolder for application/json ContentType.
 type CreateFolderJSONRequestBody = FolderCreate
+
+// ChangeFileModeJSONRequestBody defines body for ChangeFileMode for application/json ContentType.
+type ChangeFileModeJSONRequestBody = FileMode
 
 // MoveFileJSONRequestBody defines body for MoveFile for application/json ContentType.
 type MoveFileJSONRequestBody = FileMove
@@ -12151,6 +12299,24 @@ type ClientInterface interface {
 	// Corresponds with PUT /workspaces/{workspaceId}/instances/{instanceId}/files/content (the `UploadFile` operationId).
 	UploadFileWithBody(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *UploadFileParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// CopyFileWithBody Copy a file or folder within the live directory or one volume.
+	//
+	// Needs `file.write`, and `secret.reveal` when the source may hold secrets. Links are never followed, and a link or special file at the source or inside a copied folder refuses the whole copy. The copy is staged under a temporary name and renamed into place only when complete. Existing files are replaced only with `replace`. See `FileChange` for the rules that every change follows; a copy counts every publication policy.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/copy (the `CopyFile` operationId).
+	CopyFileWithBody(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *CopyFileParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CopyFile Copy a file or folder within the live directory or one volume.
+	//
+	// Needs `file.write`, and `secret.reveal` when the source may hold secrets. Links are never followed, and a link or special file at the source or inside a copied folder refuses the whole copy. The copy is staged under a temporary name and renamed into place only when complete. Existing files are replaced only with `replace`. See `FileChange` for the rules that every change follows; a copy counts every publication policy.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/copy (the `CopyFile` operationId).
+	CopyFile(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *CopyFileParams, body CopyFileJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// DeleteFilesWithBody Delete files and folders with everything in them.
 	//
 	// Takes any type of body and a specified content type.
@@ -12197,6 +12363,24 @@ type ClientInterface interface {
 	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/folders (the `CreateFolder` operationId).
 	CreateFolder(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *CreateFolderParams, body CreateFolderJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ChangeFileModeWithBody Change the permission bits of a file or folder.
+	//
+	// Needs `file.write`, and `secret.reveal` when the path may hold secrets. The mode is between `000` and `777`; special bits, links, special files, and the root of the live directory or volume are refused. Ownership is not changed. See `FileChange` for the rules that every change follows.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/mode (the `ChangeFileMode` operationId).
+	ChangeFileModeWithBody(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *ChangeFileModeParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ChangeFileMode Change the permission bits of a file or folder.
+	//
+	// Needs `file.write`, and `secret.reveal` when the path may hold secrets. The mode is between `000` and `777`; special bits, links, special files, and the root of the live directory or volume are refused. Ownership is not changed. See `FileChange` for the rules that every change follows.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/mode (the `ChangeFileMode` operationId).
+	ChangeFileMode(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *ChangeFileModeParams, body ChangeFileModeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// MoveFileWithBody Move or rename a file or folder.
 	//
 	// Takes any type of body and a specified content type.
@@ -12210,6 +12394,13 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/move (the `MoveFile` operationId).
 	MoveFile(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *MoveFileParams, body MoveFileJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SearchFiles Search files and folders below a folder.
+	//
+	// Needs `file.read`. At least one filter is required. Content is searched only in regular files, at most 1 MiB of each, and never in files that may hold secrets unless the caller has `secret.reveal`. The search stops at 5,000 entries visited, 200 matches, 32 MiB of content read, or 10 seconds, and reports what it examined in `truncated`, `scanned`, and `skipped`.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/instances/{instanceId}/files/search (the `SearchFiles` operationId).
+	SearchFiles(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *SearchFilesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ReadFile Read a text file of at most 1 MiB.
 	//
@@ -18427,6 +18618,44 @@ func (c *Client) UploadFileWithBody(ctx context.Context, workspaceID WorkspaceID
 	return c.Client.Do(req)
 }
 
+// CopyFileWithBody Copy a file or folder within the live directory or one volume.
+//
+// Needs `file.write`, and `secret.reveal` when the source may hold secrets. Links are never followed, and a link or special file at the source or inside a copied folder refuses the whole copy. The copy is staged under a temporary name and renamed into place only when complete. Existing files are replaced only with `replace`. See `FileChange` for the rules that every change follows; a copy counts every publication policy.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/copy (the `CopyFile` operationId).
+func (c *Client) CopyFileWithBody(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *CopyFileParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCopyFileRequestWithBody(c.Server, workspaceID, instanceID, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CopyFile Copy a file or folder within the live directory or one volume.
+//
+// Needs `file.write`, and `secret.reveal` when the source may hold secrets. Links are never followed, and a link or special file at the source or inside a copied folder refuses the whole copy. The copy is staged under a temporary name and renamed into place only when complete. Existing files are replaced only with `replace`. See `FileChange` for the rules that every change follows; a copy counts every publication policy.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/copy (the `CopyFile` operationId).
+func (c *Client) CopyFile(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *CopyFileParams, body CopyFileJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCopyFileRequest(c.Server, workspaceID, instanceID, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // DeleteFilesWithBody Delete files and folders with everything in them.
 //
 // Takes any type of body and a specified content type.
@@ -18533,6 +18762,44 @@ func (c *Client) CreateFolder(ctx context.Context, workspaceID WorkspaceID, inst
 	return c.Client.Do(req)
 }
 
+// ChangeFileModeWithBody Change the permission bits of a file or folder.
+//
+// Needs `file.write`, and `secret.reveal` when the path may hold secrets. The mode is between `000` and `777`; special bits, links, special files, and the root of the live directory or volume are refused. Ownership is not changed. See `FileChange` for the rules that every change follows.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/mode (the `ChangeFileMode` operationId).
+func (c *Client) ChangeFileModeWithBody(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *ChangeFileModeParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewChangeFileModeRequestWithBody(c.Server, workspaceID, instanceID, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ChangeFileMode Change the permission bits of a file or folder.
+//
+// Needs `file.write`, and `secret.reveal` when the path may hold secrets. The mode is between `000` and `777`; special bits, links, special files, and the root of the live directory or volume are refused. Ownership is not changed. See `FileChange` for the rules that every change follows.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/mode (the `ChangeFileMode` operationId).
+func (c *Client) ChangeFileMode(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *ChangeFileModeParams, body ChangeFileModeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewChangeFileModeRequest(c.Server, workspaceID, instanceID, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // MoveFileWithBody Move or rename a file or folder.
 //
 // Takes any type of body and a specified content type.
@@ -18557,6 +18824,23 @@ func (c *Client) MoveFileWithBody(ctx context.Context, workspaceID WorkspaceID, 
 // Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/move (the `MoveFile` operationId).
 func (c *Client) MoveFile(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *MoveFileParams, body MoveFileJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewMoveFileRequest(c.Server, workspaceID, instanceID, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SearchFiles Search files and folders below a folder.
+//
+// Needs `file.read`. At least one filter is required. Content is searched only in regular files, at most 1 MiB of each, and never in files that may hold secrets unless the caller has `secret.reveal`. The search stops at 5,000 entries visited, 200 matches, 32 MiB of content read, or 10 seconds, and reports what it examined in `truncated`, `scanned`, and `skipped`.
+//
+// Corresponds with GET /workspaces/{workspaceId}/instances/{instanceId}/files/search (the `SearchFiles` operationId).
+func (c *Client) SearchFiles(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *SearchFilesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSearchFilesRequest(c.Server, workspaceID, instanceID, params)
 	if err != nil {
 		return nil, err
 	}
@@ -33509,6 +33793,87 @@ func NewUploadFileRequestWithBody(server string, workspaceID WorkspaceID, instan
 	return req, nil
 }
 
+// NewCopyFileRequest calls the generic CopyFile builder with application/json body
+func NewCopyFileRequest(server string, workspaceID WorkspaceID, instanceID InstancePath, params *CopyFileParams, body CopyFileJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCopyFileRequestWithBody(server, workspaceID, instanceID, params, "application/json", bodyReader)
+}
+
+// NewCopyFileRequestWithBody constructs an http.Request for the CopyFile method, with any body, and a specified content type
+func NewCopyFileRequestWithBody(server string, workspaceID WorkspaceID, instanceID InstancePath, params *CopyFileParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "instanceId", instanceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/instances/" + pathParam1 + "/files/copy"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Volume != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "volume", *params.Volume, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewDeleteFilesRequest calls the generic DeleteFiles builder with application/json body
 func NewDeleteFilesRequest(server string, workspaceID WorkspaceID, instanceID InstancePath, params *DeleteFilesParams, body DeleteFilesJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -33752,6 +34117,87 @@ func NewCreateFolderRequestWithBody(server string, workspaceID WorkspaceID, inst
 	return req, nil
 }
 
+// NewChangeFileModeRequest calls the generic ChangeFileMode builder with application/json body
+func NewChangeFileModeRequest(server string, workspaceID WorkspaceID, instanceID InstancePath, params *ChangeFileModeParams, body ChangeFileModeJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewChangeFileModeRequestWithBody(server, workspaceID, instanceID, params, "application/json", bodyReader)
+}
+
+// NewChangeFileModeRequestWithBody constructs an http.Request for the ChangeFileMode method, with any body, and a specified content type
+func NewChangeFileModeRequestWithBody(server string, workspaceID WorkspaceID, instanceID InstancePath, params *ChangeFileModeParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "instanceId", instanceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/instances/" + pathParam1 + "/files/mode"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Volume != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "volume", *params.Volume, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewMoveFileRequest calls the generic MoveFile builder with application/json body
 func NewMoveFileRequest(server string, workspaceID WorkspaceID, instanceID InstancePath, params *MoveFileParams, body MoveFileJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -33829,6 +34275,218 @@ func NewMoveFileRequestWithBody(server string, workspaceID WorkspaceID, instance
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewSearchFilesRequest constructs an http.Request for the SearchFiles method
+func NewSearchFilesRequest(server string, workspaceID WorkspaceID, instanceID InstancePath, params *SearchFilesParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "instanceId", instanceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/instances/" + pathParam1 + "/files/search"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Path != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "path", *params.Path, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Name != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "name", *params.Name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Content != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "content", *params.Content, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Kind != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "kind", *params.Kind, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.MinSize != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "minSize", *params.MinSize, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int64"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.MaxSize != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "maxSize", *params.MaxSize, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int64"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ModifiedAfter != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "modifiedAfter", *params.ModifiedAfter, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date-time"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ModifiedBefore != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "modifiedBefore", *params.ModifiedBefore, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "date-time"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Managed != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "managed", *params.Managed, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Rendered != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "rendered", *params.Rendered, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Drifted != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "drifted", *params.Drifted, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Volume != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "volume", *params.Volume, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
 
 	return req, nil
 }
@@ -44353,6 +45011,24 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PUT /workspaces/{workspaceId}/instances/{instanceId}/files/content (the `UploadFile` operationId).
 	UploadFileWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *UploadFileParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UploadFileResponse, error)
 
+	// CopyFileWithBodyWithResponse Copy a file or folder within the live directory or one volume.
+	//
+	// Needs `file.write`, and `secret.reveal` when the source may hold secrets. Links are never followed, and a link or special file at the source or inside a copied folder refuses the whole copy. The copy is staged under a temporary name and renamed into place only when complete. Existing files are replaced only with `replace`. See `FileChange` for the rules that every change follows; a copy counts every publication policy.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/copy (the `CopyFile` operationId).
+	CopyFileWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *CopyFileParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CopyFileResponse, error)
+
+	// CopyFileWithResponse Copy a file or folder within the live directory or one volume.
+	//
+	// Needs `file.write`, and `secret.reveal` when the source may hold secrets. Links are never followed, and a link or special file at the source or inside a copied folder refuses the whole copy. The copy is staged under a temporary name and renamed into place only when complete. Existing files are replaced only with `replace`. See `FileChange` for the rules that every change follows; a copy counts every publication policy.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/copy (the `CopyFile` operationId).
+	CopyFileWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *CopyFileParams, body CopyFileJSONRequestBody, reqEditors ...RequestEditorFn) (*CopyFileResponse, error)
+
 	// DeleteFilesWithBodyWithResponse Delete files and folders with everything in them.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -44399,6 +45075,24 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/folders (the `CreateFolder` operationId).
 	CreateFolderWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *CreateFolderParams, body CreateFolderJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateFolderResponse, error)
 
+	// ChangeFileModeWithBodyWithResponse Change the permission bits of a file or folder.
+	//
+	// Needs `file.write`, and `secret.reveal` when the path may hold secrets. The mode is between `000` and `777`; special bits, links, special files, and the root of the live directory or volume are refused. Ownership is not changed. See `FileChange` for the rules that every change follows.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/mode (the `ChangeFileMode` operationId).
+	ChangeFileModeWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *ChangeFileModeParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ChangeFileModeResponse, error)
+
+	// ChangeFileModeWithResponse Change the permission bits of a file or folder.
+	//
+	// Needs `file.write`, and `secret.reveal` when the path may hold secrets. The mode is between `000` and `777`; special bits, links, special files, and the root of the live directory or volume are refused. Ownership is not changed. See `FileChange` for the rules that every change follows.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/mode (the `ChangeFileMode` operationId).
+	ChangeFileModeWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *ChangeFileModeParams, body ChangeFileModeJSONRequestBody, reqEditors ...RequestEditorFn) (*ChangeFileModeResponse, error)
+
 	// MoveFileWithBodyWithResponse Move or rename a file or folder.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -44412,6 +45106,15 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/move (the `MoveFile` operationId).
 	MoveFileWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *MoveFileParams, body MoveFileJSONRequestBody, reqEditors ...RequestEditorFn) (*MoveFileResponse, error)
+
+	// SearchFilesWithResponse Search files and folders below a folder.
+	//
+	// Needs `file.read`. At least one filter is required. Content is searched only in regular files, at most 1 MiB of each, and never in files that may hold secrets unless the caller has `secret.reveal`. The search stops at 5,000 entries visited, 200 matches, 32 MiB of content read, or 10 seconds, and reports what it examined in `truncated`, `scanned`, and `skipped`.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/instances/{instanceId}/files/search (the `SearchFiles` operationId).
+	SearchFilesWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *SearchFilesParams, reqEditors ...RequestEditorFn) (*SearchFilesResponse, error)
 
 	// ReadFileWithResponse Read a text file of at most 1 MiB.
 	//
@@ -55810,6 +56513,54 @@ func (r UploadFileResponse) ContentType() string {
 	return ""
 }
 
+type CopyFileResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *FileChange
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r CopyFileResponse) GetJSON200() *FileChange {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r CopyFileResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r CopyFileResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CopyFileResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CopyFileResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CopyFileResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type DeleteFilesResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -55954,6 +56705,54 @@ func (r CreateFolderResponse) ContentType() string {
 	return ""
 }
 
+type ChangeFileModeResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *FileChange
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ChangeFileModeResponse) GetJSON200() *FileChange {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ChangeFileModeResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ChangeFileModeResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ChangeFileModeResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ChangeFileModeResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ChangeFileModeResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type MoveFileResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -55996,6 +56795,54 @@ func (r MoveFileResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r MoveFileResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SearchFilesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *FileSearchResult
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SearchFilesResponse) GetJSON200() *FileSearchResult {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r SearchFilesResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r SearchFilesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SearchFilesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SearchFilesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SearchFilesResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -66416,6 +67263,36 @@ func (c *ClientWithResponses) UploadFileWithBodyWithResponse(ctx context.Context
 	return ParseUploadFileResponse(rsp)
 }
 
+// CopyFileWithBodyWithResponse Copy a file or folder within the live directory or one volume.
+//
+// Needs `file.write`, and `secret.reveal` when the source may hold secrets. Links are never followed, and a link or special file at the source or inside a copied folder refuses the whole copy. The copy is staged under a temporary name and renamed into place only when complete. Existing files are replaced only with `replace`. See `FileChange` for the rules that every change follows; a copy counts every publication policy.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/copy (the `CopyFile` operationId).
+func (c *ClientWithResponses) CopyFileWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *CopyFileParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CopyFileResponse, error) {
+	rsp, err := c.CopyFileWithBody(ctx, workspaceID, instanceID, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCopyFileResponse(rsp)
+}
+
+// CopyFileWithResponse Copy a file or folder within the live directory or one volume.
+//
+// Needs `file.write`, and `secret.reveal` when the source may hold secrets. Links are never followed, and a link or special file at the source or inside a copied folder refuses the whole copy. The copy is staged under a temporary name and renamed into place only when complete. Existing files are replaced only with `replace`. See `FileChange` for the rules that every change follows; a copy counts every publication policy.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/copy (the `CopyFile` operationId).
+func (c *ClientWithResponses) CopyFileWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *CopyFileParams, body CopyFileJSONRequestBody, reqEditors ...RequestEditorFn) (*CopyFileResponse, error) {
+	rsp, err := c.CopyFile(ctx, workspaceID, instanceID, params, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCopyFileResponse(rsp)
+}
+
 // DeleteFilesWithBodyWithResponse Delete files and folders with everything in them.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -66498,6 +67375,36 @@ func (c *ClientWithResponses) CreateFolderWithResponse(ctx context.Context, work
 	return ParseCreateFolderResponse(rsp)
 }
 
+// ChangeFileModeWithBodyWithResponse Change the permission bits of a file or folder.
+//
+// Needs `file.write`, and `secret.reveal` when the path may hold secrets. The mode is between `000` and `777`; special bits, links, special files, and the root of the live directory or volume are refused. Ownership is not changed. See `FileChange` for the rules that every change follows.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/mode (the `ChangeFileMode` operationId).
+func (c *ClientWithResponses) ChangeFileModeWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *ChangeFileModeParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ChangeFileModeResponse, error) {
+	rsp, err := c.ChangeFileModeWithBody(ctx, workspaceID, instanceID, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseChangeFileModeResponse(rsp)
+}
+
+// ChangeFileModeWithResponse Change the permission bits of a file or folder.
+//
+// Needs `file.write`, and `secret.reveal` when the path may hold secrets. The mode is between `000` and `777`; special bits, links, special files, and the root of the live directory or volume are refused. Ownership is not changed. See `FileChange` for the rules that every change follows.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/mode (the `ChangeFileMode` operationId).
+func (c *ClientWithResponses) ChangeFileModeWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *ChangeFileModeParams, body ChangeFileModeJSONRequestBody, reqEditors ...RequestEditorFn) (*ChangeFileModeResponse, error) {
+	rsp, err := c.ChangeFileMode(ctx, workspaceID, instanceID, params, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseChangeFileModeResponse(rsp)
+}
+
 // MoveFileWithBodyWithResponse Move or rename a file or folder.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -66522,6 +67429,21 @@ func (c *ClientWithResponses) MoveFileWithResponse(ctx context.Context, workspac
 		return nil, err
 	}
 	return ParseMoveFileResponse(rsp)
+}
+
+// SearchFilesWithResponse Search files and folders below a folder.
+//
+// Needs `file.read`. At least one filter is required. Content is searched only in regular files, at most 1 MiB of each, and never in files that may hold secrets unless the caller has `secret.reveal`. The search stops at 5,000 entries visited, 200 matches, 32 MiB of content read, or 10 seconds, and reports what it examined in `truncated`, `scanned`, and `skipped`.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/instances/{instanceId}/files/search (the `SearchFiles` operationId).
+func (c *ClientWithResponses) SearchFilesWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *SearchFilesParams, reqEditors ...RequestEditorFn) (*SearchFilesResponse, error) {
+	rsp, err := c.SearchFiles(ctx, workspaceID, instanceID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSearchFilesResponse(rsp)
 }
 
 // ReadFileWithResponse Read a text file of at most 1 MiB.
@@ -75955,6 +76877,39 @@ func ParseUploadFileResponse(rsp *http.Response) (*UploadFileResponse, error) {
 	return response, nil
 }
 
+// ParseCopyFileResponse parses an HTTP response from a CopyFileWithResponse call
+func ParseCopyFileResponse(rsp *http.Response) (*CopyFileResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CopyFileResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest FileChange
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseDeleteFilesResponse parses an HTTP response from a DeleteFilesWithResponse call
 func ParseDeleteFilesResponse(rsp *http.Response) (*DeleteFilesResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -76054,6 +77009,39 @@ func ParseCreateFolderResponse(rsp *http.Response) (*CreateFolderResponse, error
 	return response, nil
 }
 
+// ParseChangeFileModeResponse parses an HTTP response from a ChangeFileModeWithResponse call
+func ParseChangeFileModeResponse(rsp *http.Response) (*ChangeFileModeResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ChangeFileModeResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest FileChange
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseMoveFileResponse parses an HTTP response from a MoveFileWithResponse call
 func ParseMoveFileResponse(rsp *http.Response) (*MoveFileResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -76070,6 +77058,39 @@ func ParseMoveFileResponse(rsp *http.Response) (*MoveFileResponse, error) {
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest FileChange
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSearchFilesResponse parses an HTTP response from a SearchFilesWithResponse call
+func ParseSearchFilesResponse(rsp *http.Response) (*SearchFilesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SearchFilesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest FileSearchResult
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

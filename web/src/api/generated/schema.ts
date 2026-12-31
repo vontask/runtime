@@ -4502,6 +4502,84 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/workspaces/{workspaceId}/instances/{instanceId}/files/copy": {
+        parameters: {
+            query?: {
+                /** @description Work in this volume instead of the live directory. Nothing in a volume belongs to a release, so `managed` has no effect there. */
+                volume?: components["parameters"]["VolumeFilter"];
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                instanceId: components["parameters"]["InstancePath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Copy a file or folder within the live directory or one volume.
+         * @description Needs `file.write`, and `secret.reveal` when the source may hold secrets. Links are never followed, and a link or special file at the source or inside a copied folder refuses the whole copy. The copy is staged under a temporary name and renamed into place only when complete. Existing files are replaced only with `replace`. See `FileChange` for the rules that every change follows; a copy counts every publication policy.
+         */
+        post: operations["copyFile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/instances/{instanceId}/files/mode": {
+        parameters: {
+            query?: {
+                /** @description Work in this volume instead of the live directory. Nothing in a volume belongs to a release, so `managed` has no effect there. */
+                volume?: components["parameters"]["VolumeFilter"];
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                instanceId: components["parameters"]["InstancePath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change the permission bits of a file or folder.
+         * @description Needs `file.write`, and `secret.reveal` when the path may hold secrets. The mode is between `000` and `777`; special bits, links, special files, and the root of the live directory or volume are refused. Ownership is not changed. See `FileChange` for the rules that every change follows.
+         */
+        post: operations["changeFileMode"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/instances/{instanceId}/files/search": {
+        parameters: {
+            query?: {
+                /** @description Work in this volume instead of the live directory. Nothing in a volume belongs to a release, so `managed` has no effect there. */
+                volume?: components["parameters"]["VolumeFilter"];
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                instanceId: components["parameters"]["InstancePath"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Search files and folders below a folder.
+         * @description Needs `file.read`. At least one filter is required. Content is searched only in regular files, at most 1 MiB of each, and never in files that may hold secrets unless the caller has `secret.reveal`. The search stops at 5,000 entries visited, 200 matches, 32 MiB of content read, or 10 seconds, and reports what it examined in `truncated`, `scanned`, and `skipped`.
+         */
+        get: operations["searchFiles"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/workspaces/{workspaceId}/agents/{agentId}/usage": {
         parameters: {
             query?: never;
@@ -9408,12 +9486,54 @@ export interface components {
             /** Format: date-time */
             modifiedAt: string;
             executable: boolean;
+            /** @description Permission bits, from 000 to 777 in octal. */
+            mode: number;
             /** @description The active release owns the file, or something inside the folder. */
             managed: boolean;
             /** @description The content differed from the active release when it was last compared. */
             drifted: boolean;
             /** @description Runtime wrote variables into the file, or into one inside the folder, so it may hold secrets. */
             rendered: boolean;
+        };
+        FileCopy: {
+            path: components["schemas"]["LivePath"];
+            target: components["schemas"]["LivePath"];
+            /**
+             * @description Replace a regular file at the target.
+             * @default false
+             */
+            replace?: boolean;
+            managed?: components["schemas"]["ManagedFlag"];
+        };
+        FileMode: {
+            path: components["schemas"]["LivePath"];
+            /** @description Permission bits, from 000 to 777 in octal. Other values fail with `mode_invalid`. */
+            mode: number;
+            managed?: components["schemas"]["ManagedFlag"];
+        };
+        FileLine: {
+            /** @description The line number, counting from one. */
+            number: number;
+            /** @description The line, shortened to at most 200 characters. Treat it as text, never as markup. */
+            text: string;
+        };
+        FileMatch: {
+            /** @description The path relative to the folder that was searched. */
+            path: string;
+            entry: components["schemas"]["FileEntry"];
+            /** @description Lines that matched a content filter. */
+            lines?: components["schemas"]["FileLine"][];
+        };
+        FileSearchResult: {
+            /** @description The folder that was searched. Empty for the root of the live directory or volume. */
+            path: string;
+            matches: components["schemas"]["FileMatch"][];
+            /** @description A limit or time bound stopped the search before the whole folder was examined. */
+            truncated: boolean;
+            /** @description Links, special files, and secret-protected files whose content was not searched. */
+            skipped: number;
+            /** @description The entries examined. */
+            scanned: number;
         };
         FileListing: {
             path: string;
@@ -18024,6 +18144,119 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FileChange"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    copyFile: {
+        parameters: {
+            query?: {
+                /** @description Work in this volume instead of the live directory. Nothing in a volume belongs to a release, so `managed` has no effect there. */
+                volume?: components["parameters"]["VolumeFilter"];
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                instanceId: components["parameters"]["InstancePath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FileCopy"];
+            };
+        };
+        responses: {
+            /** @description The change was made */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileChange"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    changeFileMode: {
+        parameters: {
+            query?: {
+                /** @description Work in this volume instead of the live directory. Nothing in a volume belongs to a release, so `managed` has no effect there. */
+                volume?: components["parameters"]["VolumeFilter"];
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                instanceId: components["parameters"]["InstancePath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FileMode"];
+            };
+        };
+        responses: {
+            /** @description The change was made */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileChange"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    searchFiles: {
+        parameters: {
+            query?: {
+                /** @description Work in this volume instead of the live directory. Nothing in a volume belongs to a release, so `managed` has no effect there. */
+                volume?: components["parameters"]["VolumeFilter"];
+                /** @description The folder to search. The root of the live directory or volume when absent. */
+                path?: string;
+                /** @description Accept entries whose name contains this text, regardless of letter case. */
+                name?: string;
+                /** @description Accept regular files with a line that contains this text, regardless of letter case. */
+                content?: string;
+                /** @description Accept only files or only folders. */
+                kind?: "file" | "folder";
+                /** @description Accept entries of at least this many bytes. */
+                minSize?: number;
+                /** @description Accept entries of at most this many bytes. */
+                maxSize?: number;
+                /** @description Accept entries modified at or after this time. */
+                modifiedAfter?: string;
+                /** @description Accept entries modified at or before this time. */
+                modifiedBefore?: string;
+                /** @description Accept entries that the active release owns or does not own. */
+                managed?: boolean;
+                /** @description Accept entries that may hold secrets or may not. */
+                rendered?: boolean;
+                /** @description Accept entries that have drifted or have not. */
+                drifted?: boolean;
+                /** @description The most matches to return. */
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                instanceId: components["parameters"]["InstancePath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Matches */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileSearchResult"];
                 };
             };
             default: components["responses"]["Error"];

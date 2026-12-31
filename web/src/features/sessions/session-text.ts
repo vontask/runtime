@@ -37,7 +37,24 @@ const TEXTS: Readonly<Record<string, SessionText>> = {
     },
     file_too_large: {
         title: "This file is too large",
-        detail: "Text can be shown and edited up to 1 MiB, and larger files can be uploaded and downloaded.",
+        detail: "Text can be shown and edited up to 1 MiB, and larger files can be uploaded and downloaded. Copies are "
+            + "limited to the operator's archive size and entry limits.",
+    },
+    filter_invalid: {
+        title: "The search filters are not valid",
+        detail: "Name at least one filter and use valid size and time bounds.",
+    },
+    mode_invalid: {
+        title: "This mode is not valid",
+        detail: "The mode must be three octal digits from 000 to 777.",
+    },
+    path_linked: {
+        title: "This path contains a link",
+        detail: "Runtime does not follow links. Choose a path that holds ordinary files and folders.",
+    },
+    path_special: {
+        title: "This path is a special file",
+        detail: "Links, pipes, sockets, and devices cannot be read, copied, or changed here.",
     },
     forbidden: {
         title: "You no longer have access",

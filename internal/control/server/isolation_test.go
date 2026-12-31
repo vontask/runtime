@@ -945,6 +945,11 @@ func (estate *estate) requests(t *testing.T, endpoint *endpoint, workspace uuid.
 		filtered.Set("placement", fmt.Sprint(estate.values["placement"]))
 	}
 
+	if endpoint.id == "searchFiles" {
+		required.Set("name", "hidden")
+		filtered.Set("name", "hidden")
+	}
+
 	bodies := estate.bodies[endpoint.id]
 
 	if bodies == nil {

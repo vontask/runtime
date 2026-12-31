@@ -2806,6 +2806,24 @@ func (e ListBackupsParamsState) Valid() bool {
 	}
 }
 
+// Defines values for SearchFilesParamsKind.
+const (
+	SearchFilesParamsKindFile   SearchFilesParamsKind = "file"
+	SearchFilesParamsKindFolder SearchFilesParamsKind = "folder"
+)
+
+// Valid indicates whether the value is a known member of the SearchFilesParamsKind enum.
+func (e SearchFilesParamsKind) Valid() bool {
+	switch e {
+	case SearchFilesParamsKindFile:
+		return true
+	case SearchFilesParamsKindFolder:
+		return true
+	default:
+		return false
+	}
+}
+
 // AccessBulkAdd defines model for AccessBulkAdd.
 type AccessBulkAdd struct {
 	EnvironmentID *openapi_types.UUID `json:"environmentId,omitempty"`
@@ -5049,6 +5067,21 @@ type FileContent struct {
 	Template bool `json:"template"`
 }
 
+// FileCopy defines model for FileCopy.
+type FileCopy struct {
+	// Managed Allow a change to files that the active release owns. See `FileChange`.
+	Managed *ManagedFlag `json:"managed,omitempty"`
+
+	// Path A path below the instance's live directory, with forward slashes.
+	Path LivePath `json:"path"`
+
+	// Replace Replace a regular file at the target.
+	Replace *bool `json:"replace,omitempty"`
+
+	// Target A path below the instance's live directory, with forward slashes.
+	Target LivePath `json:"target"`
+}
+
 // FileDelete defines model for FileDelete.
 type FileDelete struct {
 	// Managed Allow a change to files that the active release owns. See `FileChange`.
@@ -5064,7 +5097,10 @@ type FileEntry struct {
 	Kind       FileKind `json:"kind"`
 
 	// Managed The active release owns the file, or something inside the folder.
-	Managed    bool      `json:"managed"`
+	Managed bool `json:"managed"`
+
+	// Mode Permission bits, from 000 to 777 in octal.
+	Mode       int       `json:"mode"`
 	ModifiedAt time.Time `json:"modifiedAt"`
 	Name       string    `json:"name"`
 
@@ -5101,11 +5137,43 @@ type FileInput struct {
 // FileKind defines model for FileKind.
 type FileKind string
 
+// FileLine defines model for FileLine.
+type FileLine struct {
+	// Number The line number, counting from one.
+	Number int `json:"number"`
+
+	// Text The line, shortened to at most 200 characters. Treat it as text, never as markup.
+	Text string `json:"text"`
+}
+
 // FileListing defines model for FileListing.
 type FileListing struct {
 	Entries   []FileEntry `json:"entries"`
 	Path      string      `json:"path"`
 	Truncated bool        `json:"truncated"`
+}
+
+// FileMatch defines model for FileMatch.
+type FileMatch struct {
+	Entry FileEntry `json:"entry"`
+
+	// Lines Lines that matched a content filter.
+	Lines *[]FileLine `json:"lines,omitempty"`
+
+	// Path The path relative to the folder that was searched.
+	Path string `json:"path"`
+}
+
+// FileMode defines model for FileMode.
+type FileMode struct {
+	// Managed Allow a change to files that the active release owns. See `FileChange`.
+	Managed *ManagedFlag `json:"managed,omitempty"`
+
+	// Mode Permission bits, from 000 to 777 in octal. Other values fail with `mode_invalid`.
+	Mode int `json:"mode"`
+
+	// Path A path below the instance's live directory, with forward slashes.
+	Path LivePath `json:"path"`
 }
 
 // FileMove defines model for FileMove.
@@ -5121,6 +5189,23 @@ type FileMove struct {
 
 	// Target A path below the instance's live directory, with forward slashes.
 	Target LivePath `json:"target"`
+}
+
+// FileSearchResult defines model for FileSearchResult.
+type FileSearchResult struct {
+	Matches []FileMatch `json:"matches"`
+
+	// Path The folder that was searched. Empty for the root of the live directory or volume.
+	Path string `json:"path"`
+
+	// Scanned The entries examined.
+	Scanned int `json:"scanned"`
+
+	// Skipped Links, special files, and secret-protected files whose content was not searched.
+	Skipped int `json:"skipped"`
+
+	// Truncated A limit or time bound stopped the search before the whole folder was examined.
+	Truncated bool `json:"truncated"`
 }
 
 // FileText defines model for FileText.
@@ -9146,6 +9231,12 @@ type UploadFileParams struct {
 	Volume *VolumeFilter `form:"volume,omitempty" json:"volume,omitempty"`
 }
 
+// CopyFileParams defines parameters for CopyFile.
+type CopyFileParams struct {
+	// Volume Work in this volume instead of the live directory. Nothing in a volume belongs to a release, so `managed` has no effect there.
+	Volume *VolumeFilter `form:"volume,omitempty" json:"volume,omitempty"`
+}
+
 // DeleteFilesParams defines parameters for DeleteFiles.
 type DeleteFilesParams struct {
 	// Volume Work in this volume instead of the live directory. Nothing in a volume belongs to a release, so `managed` has no effect there.
@@ -9164,11 +9255,62 @@ type CreateFolderParams struct {
 	Volume *VolumeFilter `form:"volume,omitempty" json:"volume,omitempty"`
 }
 
+// ChangeFileModeParams defines parameters for ChangeFileMode.
+type ChangeFileModeParams struct {
+	// Volume Work in this volume instead of the live directory. Nothing in a volume belongs to a release, so `managed` has no effect there.
+	Volume *VolumeFilter `form:"volume,omitempty" json:"volume,omitempty"`
+}
+
 // MoveFileParams defines parameters for MoveFile.
 type MoveFileParams struct {
 	// Volume Work in this volume instead of the live directory. Nothing in a volume belongs to a release, so `managed` has no effect there.
 	Volume *VolumeFilter `form:"volume,omitempty" json:"volume,omitempty"`
 }
+
+// SearchFilesParams defines parameters for SearchFiles.
+type SearchFilesParams struct {
+	// Path The folder to search. The root of the live directory or volume when absent.
+	Path *string `form:"path,omitempty" json:"path,omitempty"`
+
+	// Name Accept entries whose name contains this text, regardless of letter case.
+	Name *string `form:"name,omitempty" json:"name,omitempty"`
+
+	// Content Accept regular files with a line that contains this text, regardless of letter case.
+	Content *string `form:"content,omitempty" json:"content,omitempty"`
+
+	// Kind Accept only files or only folders.
+	Kind *SearchFilesParamsKind `form:"kind,omitempty" json:"kind,omitempty"`
+
+	// MinSize Accept entries of at least this many bytes.
+	MinSize *int64 `form:"minSize,omitempty" json:"minSize,omitempty"`
+
+	// MaxSize Accept entries of at most this many bytes.
+	MaxSize *int64 `form:"maxSize,omitempty" json:"maxSize,omitempty"`
+
+	// ModifiedAfter Accept entries modified at or after this time.
+	ModifiedAfter *time.Time `form:"modifiedAfter,omitempty" json:"modifiedAfter,omitempty"`
+
+	// ModifiedBefore Accept entries modified at or before this time.
+	ModifiedBefore *time.Time `form:"modifiedBefore,omitempty" json:"modifiedBefore,omitempty"`
+
+	// Managed Accept entries that the active release owns or does not own.
+	Managed *bool `form:"managed,omitempty" json:"managed,omitempty"`
+
+	// Rendered Accept entries that may hold secrets or may not.
+	Rendered *bool `form:"rendered,omitempty" json:"rendered,omitempty"`
+
+	// Drifted Accept entries that have drifted or have not.
+	Drifted *bool `form:"drifted,omitempty" json:"drifted,omitempty"`
+
+	// Limit The most matches to return.
+	Limit *int `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Volume Work in this volume instead of the live directory. Nothing in a volume belongs to a release, so `managed` has no effect there.
+	Volume *VolumeFilter `form:"volume,omitempty" json:"volume,omitempty"`
+}
+
+// SearchFilesParamsKind defines parameters for SearchFiles.
+type SearchFilesParamsKind string
 
 // ReadFileParams defines parameters for ReadFile.
 type ReadFileParams struct {
@@ -9847,6 +9989,9 @@ type SendConsoleCommandJSONRequestBody = ConsoleCommand
 // CompressFilesJSONRequestBody defines body for CompressFiles for application/json ContentType.
 type CompressFilesJSONRequestBody = FileCompress
 
+// CopyFileJSONRequestBody defines body for CopyFile for application/json ContentType.
+type CopyFileJSONRequestBody = FileCopy
+
 // DeleteFilesJSONRequestBody defines body for DeleteFiles for application/json ContentType.
 type DeleteFilesJSONRequestBody = FileDelete
 
@@ -9855,6 +10000,9 @@ type ExtractFileJSONRequestBody = FileExtract
 
 // CreateFolderJSONRequestBody defines body for CreateFolder for application/json ContentType.
 type CreateFolderJSONRequestBody = FolderCreate
+
+// ChangeFileModeJSONRequestBody defines body for ChangeFileMode for application/json ContentType.
+type ChangeFileModeJSONRequestBody = FileMode
 
 // MoveFileJSONRequestBody defines body for MoveFile for application/json ContentType.
 type MoveFileJSONRequestBody = FileMove
@@ -10617,6 +10765,9 @@ type ServerInterface interface {
 	// UploadFile Upload a file in one request.
 	// (PUT /workspaces/{workspaceId}/instances/{instanceId}/files/content)
 	UploadFile(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, instanceID InstancePath, params UploadFileParams)
+	// CopyFile Copy a file or folder within the live directory or one volume.
+	// (POST /workspaces/{workspaceId}/instances/{instanceId}/files/copy)
+	CopyFile(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, instanceID InstancePath, params CopyFileParams)
 	// DeleteFiles Delete files and folders with everything in them.
 	// (POST /workspaces/{workspaceId}/instances/{instanceId}/files/delete)
 	DeleteFiles(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, instanceID InstancePath, params DeleteFilesParams)
@@ -10626,9 +10777,15 @@ type ServerInterface interface {
 	// CreateFolder Create a folder in an existing one.
 	// (POST /workspaces/{workspaceId}/instances/{instanceId}/files/folders)
 	CreateFolder(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, instanceID InstancePath, params CreateFolderParams)
+	// ChangeFileMode Change the permission bits of a file or folder.
+	// (POST /workspaces/{workspaceId}/instances/{instanceId}/files/mode)
+	ChangeFileMode(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, instanceID InstancePath, params ChangeFileModeParams)
 	// MoveFile Move or rename a file or folder.
 	// (POST /workspaces/{workspaceId}/instances/{instanceId}/files/move)
 	MoveFile(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, instanceID InstancePath, params MoveFileParams)
+	// SearchFiles Search files and folders below a folder.
+	// (GET /workspaces/{workspaceId}/instances/{instanceId}/files/search)
+	SearchFiles(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, instanceID InstancePath, params SearchFilesParams)
 	// ReadFile Read a text file of at most 1 MiB.
 	// (GET /workspaces/{workspaceId}/instances/{instanceId}/files/text)
 	ReadFile(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, instanceID InstancePath, params ReadFileParams)
@@ -20071,6 +20228,57 @@ func (siw *ServerInterfaceWrapper) UploadFile(w http.ResponseWriter, r *http.Req
 	handler.ServeHTTP(w, r)
 }
 
+// CopyFile operation middleware
+func (siw *ServerInterfaceWrapper) CopyFile(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "instanceId" -------------
+	var instanceID InstancePath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "instanceId", r.PathValue("instanceId"), &instanceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "instanceId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CopyFileParams
+
+	// ------------- Optional query parameter "volume" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "volume", r.URL.Query(), &params.Volume, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "volume"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "volume", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CopyFile(w, r, workspaceID, instanceID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // DeleteFiles operation middleware
 func (siw *ServerInterfaceWrapper) DeleteFiles(w http.ResponseWriter, r *http.Request) {
 
@@ -20224,6 +20432,57 @@ func (siw *ServerInterfaceWrapper) CreateFolder(w http.ResponseWriter, r *http.R
 	handler.ServeHTTP(w, r)
 }
 
+// ChangeFileMode operation middleware
+func (siw *ServerInterfaceWrapper) ChangeFileMode(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "instanceId" -------------
+	var instanceID InstancePath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "instanceId", r.PathValue("instanceId"), &instanceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "instanceId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ChangeFileModeParams
+
+	// ------------- Optional query parameter "volume" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "volume", r.URL.Query(), &params.Volume, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "volume"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "volume", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ChangeFileMode(w, r, workspaceID, instanceID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // MoveFile operation middleware
 func (siw *ServerInterfaceWrapper) MoveFile(w http.ResponseWriter, r *http.Request) {
 
@@ -20266,6 +20525,213 @@ func (siw *ServerInterfaceWrapper) MoveFile(w http.ResponseWriter, r *http.Reque
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.MoveFile(w, r, workspaceID, instanceID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SearchFiles operation middleware
+func (siw *ServerInterfaceWrapper) SearchFiles(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "instanceId" -------------
+	var instanceID InstancePath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "instanceId", r.PathValue("instanceId"), &instanceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "instanceId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params SearchFilesParams
+
+	// ------------- Optional query parameter "path" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "path", r.URL.Query(), &params.Path, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "path"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "path", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "name" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "name", r.URL.Query(), &params.Name, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "name"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "name", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "content" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "content", r.URL.Query(), &params.Content, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "content"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "content", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "kind" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "kind", r.URL.Query(), &params.Kind, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "kind"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "kind", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "minSize" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "minSize", r.URL.Query(), &params.MinSize, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "minSize"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "minSize", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "maxSize" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "maxSize", r.URL.Query(), &params.MaxSize, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "maxSize"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "maxSize", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "modifiedAfter" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "modifiedAfter", r.URL.Query(), &params.ModifiedAfter, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "modifiedAfter"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "modifiedAfter", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "modifiedBefore" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "modifiedBefore", r.URL.Query(), &params.ModifiedBefore, runtime.BindQueryParameterOptions{Type: "string", Format: "date-time"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "modifiedBefore"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "modifiedBefore", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "managed" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "managed", r.URL.Query(), &params.Managed, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "managed"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "managed", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "rendered" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "rendered", r.URL.Query(), &params.Rendered, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "rendered"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "rendered", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "drifted" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "drifted", r.URL.Query(), &params.Drifted, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "drifted"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "drifted", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "volume" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "volume", r.URL.Query(), &params.Volume, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "volume"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "volume", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SearchFiles(w, r, workspaceID, instanceID, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -27095,6 +27561,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/instances/{instanceId}/files/delete", wrapper.DeleteFiles)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/instances/{instanceId}/files/compress", wrapper.CompressFiles)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/instances/{instanceId}/files/extract", wrapper.ExtractFile)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/instances/{instanceId}/files/copy", wrapper.CopyFile)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/instances/{instanceId}/files/mode", wrapper.ChangeFileMode)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/instances/{instanceId}/files/search", wrapper.SearchFiles)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/agents/{agentId}/usage", wrapper.GetAgentUsage)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/capacity", wrapper.GetCapacity)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/audit", wrapper.ListAudits)

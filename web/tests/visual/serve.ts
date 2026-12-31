@@ -137,7 +137,11 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
         }
 
         if (part === "files") {
-            return detail === "text" ? data.fileText(file) : data.fileChange;
+            if (detail === "text") {
+                return data.fileText(file);
+            }
+
+            return detail === "search" ? data.fileSearch : data.fileChange;
         }
 
         if (id !== undefined) {

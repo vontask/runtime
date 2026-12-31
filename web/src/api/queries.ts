@@ -265,6 +265,51 @@ export function listingQuery(workspaceId: string, instanceId: string, {path, vol
     });
 }
 
+export interface FileSearchFilter {
+    readonly path: string;
+    readonly volume?: string | undefined;
+    readonly name?: string | undefined;
+    readonly content?: string | undefined;
+    readonly kind?: "file" | "folder" | undefined;
+    readonly minSize?: number | undefined;
+    readonly maxSize?: number | undefined;
+    readonly modifiedAfter?: string | undefined;
+    readonly modifiedBefore?: string | undefined;
+    readonly managed?: boolean | undefined;
+    readonly rendered?: boolean | undefined;
+    readonly drifted?: boolean | undefined;
+    readonly limit?: number | undefined;
+}
+
+export function searchFilesQuery(workspaceId: string, instanceId: string, filter: FileSearchFilter) {
+    const query = {
+        ...(filter.volume === undefined ? {} : {volume: filter.volume}),
+        ...(filter.path === "" ? {} : {path: filter.path}),
+        ...(filter.name ? {name: filter.name} : {}),
+        ...(filter.content ? {content: filter.content} : {}),
+        ...(filter.kind === undefined ? {} : {kind: filter.kind}),
+        ...(filter.minSize === undefined ? {} : {minSize: filter.minSize}),
+        ...(filter.maxSize === undefined ? {} : {maxSize: filter.maxSize}),
+        ...(filter.modifiedAfter === undefined ? {} : {modifiedAfter: filter.modifiedAfter}),
+        ...(filter.modifiedBefore === undefined ? {} : {modifiedBefore: filter.modifiedBefore}),
+        ...(filter.managed === undefined ? {} : {managed: filter.managed}),
+        ...(filter.rendered === undefined ? {} : {rendered: filter.rendered}),
+        ...(filter.drifted === undefined ? {} : {drifted: filter.drifted}),
+        ...(filter.limit === undefined ? {} : {limit: filter.limit}),
+    };
+
+    return queryOptions({
+        queryKey: ["live", workspaceId, instanceId, "search", query],
+        refetchOnWindowFocus: false,
+        queryFn: ({signal}) => unwrap(api.GET("/workspaces/{workspaceId}/instances/{instanceId}/files/search", {
+            signal,
+            params: {path: {workspaceId, instanceId}, query},
+        })),
+        retry: false,
+        gcTime: 0,
+    });
+}
+
 export function textQuery(workspaceId: string, instanceId: string, {path, volume}: FileAddress) {
     return queryOptions({
         queryKey: ["live", workspaceId, instanceId, "text", volume ?? "", path],

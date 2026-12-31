@@ -200,7 +200,12 @@ func (agent *Agent) abandon(record attempted) error {
 }
 
 // browse lists a folder or sends a file. It waits for nothing that a deployment holds.
-func (agent *Agent) browse(stream *channel.Stream, item *instance, session protocol.Session) error {
+func (agent *Agent) browse(
+	ctx context.Context,
+	stream *channel.Stream,
+	item *instance,
+	session protocol.Session,
+) error {
 	tree, err := agent.inside(item, session)
 
 	if err != nil {
@@ -224,6 +229,24 @@ func (agent *Agent) browse(stream *channel.Stream, item *instance, session proto
 		}
 	case protocol.FileRead:
 		if err := sendFile(stream, tree, request); err != nil {
+			return err
+		}
+	case protocol.FileSearch:
+		if request.Filter == nil {
+			return &files.Refusal{Code: files.CodeFilter, Message: "A search needs at least one filter."}
+		}
+
+		result, err := tree.Search(ctx, request.Path, *request.Filter)
+
+		if err != nil {
+			return err
+		}
+
+		reply := protocol.FileReply{
+			Matches: result.Matches, Truncated: result.Truncated, Skipped: result.Skipped, Scanned: result.Scanned,
+		}
+
+		if err := channel.WriteMessage(stream, trimSearch(reply)); err != nil {
 			return err
 		}
 	default:
@@ -271,6 +294,26 @@ func trimReply(entries []protocol.FileEntry, truncated bool) protocol.FileReply 
 
 		entries = entries[:len(entries)/2]
 		truncated = true
+	}
+}
+
+// trimSearch keeps results within one message, dropping the last matches when names and lines are unusually long.
+func trimSearch(reply protocol.FileReply) protocol.FileReply {
+	for {
+		content, err := json.Marshal(reply)
+
+		if err != nil || len(content) <= channel.MessageLimit {
+			return reply
+		}
+
+		if len(reply.Matches) == 0 {
+			reply.Matches = nil
+
+			return reply
+		}
+
+		reply.Matches = reply.Matches[:len(reply.Matches)/2]
+		reply.Truncated = true
 	}
 }
 
@@ -337,7 +380,8 @@ func (change *change) prepare(ctx context.Context, stream *channel.Stream) error
 	reply := &change.reply
 	limit := int64(math.MaxInt64)
 
-	if request.Action == protocol.FileCompress || request.Action == protocol.FileExtract {
+	if request.Action == protocol.FileCompress || request.Action == protocol.FileExtract ||
+		request.Action == protocol.FileCopy {
 		limit = change.heaviest
 	}
 
@@ -417,6 +461,25 @@ func (change *change) prepare(ctx context.Context, stream *channel.Stream) error
 
 			return err
 		}
+	case protocol.FileCopy:
+		copied, err := tree.Copy(ctx, request.Path, request.Target, limit, request.Entries)
+
+		if err != nil {
+			return err
+		}
+
+		change.touched = []string{request.Path, request.Target}
+		reply.Changed = copied.Count()
+		change.clean = copied.Discard
+		change.commit = func() error { return copied.Commit(request.Replace) }
+	case protocol.FileMode:
+		if request.Mode == nil {
+			return &files.Refusal{Code: files.CodeMode, Message: "The mode must be between 000 and 777."}
+		}
+
+		reply.Changed = 1
+		mode := *request.Mode
+		change.commit = func() error { return tree.SetMode(request.Path, mode) }
 	default:
 		return &files.Refusal{Code: codeInvalid, Message: "The session cannot do this."}
 	}

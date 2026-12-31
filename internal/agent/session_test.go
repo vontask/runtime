@@ -151,7 +151,8 @@ func (h *host) open(session protocol.Session) *channel.Stream {
 func (h *host) file(request protocol.FileRequest, content string, change func(*protocol.Session)) (protocol.FileReply, string, error) {
 	h.t.Helper()
 	access := protocol.AccessFileWrite
-	if request.Action == protocol.FileList || request.Action == protocol.FileRead {
+	if request.Action == protocol.FileList || request.Action == protocol.FileRead ||
+		request.Action == protocol.FileSearch {
 		access = protocol.AccessFileRead
 	}
 	session := h.session(access)

@@ -77,11 +77,11 @@ commits and replace the source table in the same change.
 | Capability | Evidence | Status | Runtime |
 | --- | --- | --- | --- |
 | Browse, read, and edit files | `W:router/router_server_files.go` | **Implemented** | Docker provider, through the API, CLI, and dashboard. Marks managed, rendered, and drifted files. `internal/control/sessions/sessions_test.go::TestFilesAcrossServers`, `web/tests/live/sessions.spec.ts` |
-| Create, rename, copy, delete, and change mode | `W:router/router_server_files.go` | **Partial** | Copying and changing the mode are missing, and belong to [17C](../ROADMAP.md#phase-c-operational-management). `internal/agent/files/files_test.go::TestMoveAndDelete` |
+| Create, rename, copy, delete, and change mode | `W:router/router_server_files.go` | **Implemented** | File and folder copies are staged, leave no links or partial destinations, and respect owner, secret, limit, and drift rules. Modes from `000` to `777` change without following links, and volumes work the same way. `internal/control/sessions/sessions_test.go::TestFileOperationsAcrossServers`, `internal/agent/files/operations_test.go::TestCopyCopiesFilesFoldersAndModes`, `::TestModeChangesPermissionBitsSafely`, `internal/agent/operations_test.go::TestSessionCopiesModesAndSearches`. Rename and delete: `internal/agent/files/files_test.go::TestMoveAndDelete` |
 | Upload and download through signed links | `W:router/router_download.go`, `W:router/tokens/upload.go` | **Implemented** | Authenticated requests instead of links. They resume, and folders can be downloaded as archives. `internal/control/transfers/files_test.go::TestUploadSurvivesEveryInterruption`, `internal/control/transfers/files_test.go::TestDownloadSurvivesEveryInterruption` |
 | Compress and extract | `W:server/filesystem/compress.go` | **Implemented** | ZIP and gzip-compressed TAR. `internal/agent/files/files_test.go::TestHostileArchivesAreRefusedWhole` |
 | Fetch a remote URL into a server | `W:router/downloader/downloader.go` | **Required** | Needs protection against internal addresses |
-| Search files | `LW:router/router_server_files.go` | **Planned** | Pelican only. Part of browsing in [17C](../ROADMAP.md#phase-c-operational-management) |
+| Search files | `LW:router/router_server_files.go` | **Implemented** | Name, content, kind, size, modified time, and ownership filters over the bounded session channel. Content is searched only up to 1 MiB per file and 32 MiB in total, never follows links, omits secret-protected content without `secret.reveal`, and returns matches within entry, result, and time bounds. `internal/agent/files/operations_test.go::TestSearchFiltersAndBounds`, `internal/control/sessions/sessions_test.go::TestFileOperationsAcrossServers` |
 | Paths hidden from users | `W:server/filesystem/ignore.go` | **Required** | An egg's file denylist, which an import reports as unsupported. Ownership covers managed paths, but nothing protects chosen data paths |
 | SFTP with panel identities | `W:sftp/server.go`, `W:sftp/handler.go` | **Implemented** | Runtime accounts, personal SSH keys, permissions, managed-file rules, and auditing through the existing session path. `internal/control/sftp/sftp_test.go::TestSftpGateway`, `internal/control/server/ssh_keys_test.go`. See [sftp.md](sftp.md) |
 | SSH keys for SFTP | `P2:routes/api-client.php` | **Implemented** | Personal keys with validation, expiry, and revocation. Same tests |
@@ -124,7 +124,7 @@ neither fits, these are the choices for the console, files, and hosting:
 | Names of supplied variables | Pelican reserves more names than Pterodactyl and renames a colliding variable on import | **Neither.** An imported variable that Runtime supplies itself is left out, and the report says so |
 | Format of an egg | Pterodactyl exports JSON. Pelican reads both and exports YAML or JSON | **Pelican's breadth,** for import only |
 | Data of a replaced server | Neither can give it to another server | An explicit exchange of volumes, audited, with one writer at all times |
-| Finding files | Only Pelican has a search | **Pelican's search** is the stronger design and remains to be built in [17C](../ROADMAP.md#phase-c-operational-management) |
+| Finding files | Only Pelican has a search | **Pelican's search, bounded and secret-aware.** Runtime names at most 5,000 entries, returns at most 200 matches (50 by default), reads at most 1 MiB per file and 32 MiB in total, stops after 10 seconds with a truncated result, and never exposes rendered content without `secret.reveal` |
 
 ## Definitions and installation
 

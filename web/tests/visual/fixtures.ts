@@ -1526,6 +1526,7 @@ function liveEntry(name: string, extra: Partial<Schema<"FileEntry">> = {}): Sche
         size: 2048,
         modifiedAt: ago(60 * 26),
         executable: false,
+        mode: 0o644,
         managed: false,
         drifted: false,
         rendered: false,
@@ -1616,6 +1617,24 @@ function usageSample(
 
     return usagePoint(minutes, {...values, unknown});
 }
+
+export const fileSearch: Schema<"FileSearchResult"> = {
+    path: "",
+    matches: [
+        {
+            path: "notes.txt",
+            entry: liveEntry("notes.txt", {size: NOTES.length}),
+            lines: [{number: 2, text: "Ask Jonas about the market feed."}],
+        },
+        {
+            path: "logs",
+            entry: liveEntry("logs", {kind: "folder", size: 0, mode: 0o755}),
+        },
+    ],
+    truncated: false,
+    skipped: 0,
+    scanned: 7,
+};
 
 export const usage: Schema<"UsageHistory"> = {
     current: {

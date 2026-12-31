@@ -4096,6 +4096,83 @@ paths:
         '200': {description: The change was made, content: {application/json: {schema: {$ref: '#/components/schemas/FileChange'}}}}
         default: {$ref: '#/components/responses/Error'}
 
+  /workspaces/{workspaceId}/instances/{instanceId}/files/copy:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/InstancePath'
+      - $ref: '#/components/parameters/VolumeFilter'
+    post:
+      operationId: copyFile
+      x-audit: file.copied
+      x-rate-limit: expensive
+      tags: [sessions]
+      summary: Copy a file or folder within the live directory or one volume.
+      description: >-
+        Needs `file.write`, and `secret.reveal` when the source may hold secrets. Links are never followed, and a
+        link or special file at the source or inside a copied folder refuses the whole copy. The copy is staged under a
+        temporary name and renamed into place only when complete. Existing files are replaced only with `replace`. See
+        `FileChange` for the rules that every change follows; a copy counts every publication policy.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/FileCopy'}}}
+      responses:
+        '200': {description: The change was made, content: {application/json: {schema: {$ref: '#/components/schemas/FileChange'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/instances/{instanceId}/files/mode:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/InstancePath'
+      - $ref: '#/components/parameters/VolumeFilter'
+    post:
+      operationId: changeFileMode
+      x-audit: file.mode_changed
+      tags: [sessions]
+      summary: Change the permission bits of a file or folder.
+      description: >-
+        Needs `file.write`, and `secret.reveal` when the path may hold secrets. The mode is between `000` and `777`;
+        special bits, links, special files, and the root of the live directory or volume are refused. Ownership is not
+        changed. See `FileChange` for the rules that every change follows.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/FileMode'}}}
+      responses:
+        '200': {description: The change was made, content: {application/json: {schema: {$ref: '#/components/schemas/FileChange'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/instances/{instanceId}/files/search:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/InstancePath'
+      - $ref: '#/components/parameters/VolumeFilter'
+    get:
+      operationId: searchFiles
+      x-audit: file.searched
+      x-rate-limit: expensive
+      tags: [sessions]
+      summary: Search files and folders below a folder.
+      description: >-
+        Needs `file.read`. At least one filter is required. Content is searched only in regular files, at most 1 MiB of
+        each, and never in files that may hold secrets unless the caller has `secret.reveal`. The search stops at 5,000
+        entries visited, 200 matches, 32 MiB of content read, or 10 seconds, and reports what it examined in `truncated`,
+        `scanned`, and `skipped`.
+      parameters:
+        - {name: path, in: query, description: The folder to search. The root of the live directory or volume when absent., schema: {type: string, maxLength: 1024}}
+        - {name: name, in: query, description: 'Accept entries whose name contains this text, regardless of letter case.', schema: {type: string, maxLength: 255}}
+        - {name: content, in: query, description: 'Accept regular files with a line that contains this text, regardless of letter case.', schema: {type: string, maxLength: 1024}}
+        - {name: kind, in: query, description: Accept only files or only folders., schema: {type: string, enum: [file, folder]}}
+        - {name: minSize, in: query, description: Accept entries of at least this many bytes., schema: {type: integer, format: int64, minimum: 0}}
+        - {name: maxSize, in: query, description: Accept entries of at most this many bytes., schema: {type: integer, format: int64, minimum: 0}}
+        - {name: modifiedAfter, in: query, description: Accept entries modified at or after this time., schema: {type: string, format: date-time}}
+        - {name: modifiedBefore, in: query, description: Accept entries modified at or before this time., schema: {type: string, format: date-time}}
+        - {name: managed, in: query, description: Accept entries that the active release owns or does not own., schema: {type: boolean}}
+        - {name: rendered, in: query, description: Accept entries that may hold secrets or may not., schema: {type: boolean}}
+        - {name: drifted, in: query, description: Accept entries that have drifted or have not., schema: {type: boolean}}
+        - {name: limit, in: query, description: The most matches to return., schema: {type: integer, minimum: 1, maximum: 200, default: 50}}
+      responses:
+        '200': {description: Matches, content: {application/json: {schema: {$ref: '#/components/schemas/FileSearchResult'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
   /workspaces/{workspaceId}/agents/{agentId}/usage:
     parameters:
       - $ref: '#/components/parameters/WorkspaceId'
@@ -8905,16 +8982,54 @@ components:
       x-enum-varnames: [EntryFile, EntryFolder, EntryLink, EntryOther]
     FileEntry:
       type: object
-      required: [name, kind, size, modifiedAt, executable, managed, drifted, rendered]
+      required: [name, kind, size, modifiedAt, executable, mode, managed, drifted, rendered]
       properties:
         name: {type: string}
         kind: {$ref: '#/components/schemas/FileKind'}
         size: {type: integer, format: int64, description: Bytes. Zero for a folder.}
         modifiedAt: {type: string, format: date-time}
         executable: {type: boolean}
+        mode: {type: integer, minimum: 0, maximum: 511, description: 'Permission bits, from 000 to 777 in octal.'}
         managed: {type: boolean, description: 'The active release owns the file, or something inside the folder.'}
         drifted: {type: boolean, description: The content differed from the active release when it was last compared.}
         rendered: {type: boolean, description: 'Runtime wrote variables into the file, or into one inside the folder, so it may hold secrets.'}
+    FileCopy:
+      type: object
+      required: [path, target]
+      properties:
+        path: {$ref: '#/components/schemas/LivePath'}
+        target: {$ref: '#/components/schemas/LivePath'}
+        replace: {type: boolean, default: false, description: Replace a regular file at the target.}
+        managed: {$ref: '#/components/schemas/ManagedFlag'}
+    FileMode:
+      type: object
+      required: [path, mode]
+      properties:
+        path: {$ref: '#/components/schemas/LivePath'}
+        mode: {type: integer, description: 'Permission bits, from 000 to 777 in octal. Other values fail with `mode_invalid`.'}
+        managed: {$ref: '#/components/schemas/ManagedFlag'}
+    FileLine:
+      type: object
+      required: [number, text]
+      properties:
+        number: {type: integer, minimum: 1, description: 'The line number, counting from one.'}
+        text: {type: string, description: 'The line, shortened to at most 200 characters. Treat it as text, never as markup.'}
+    FileMatch:
+      type: object
+      required: [path, entry]
+      properties:
+        path: {type: string, description: The path relative to the folder that was searched.}
+        entry: {$ref: '#/components/schemas/FileEntry'}
+        lines: {type: array, items: {$ref: '#/components/schemas/FileLine'}, description: Lines that matched a content filter.}
+    FileSearchResult:
+      type: object
+      required: [path, matches, truncated, skipped, scanned]
+      properties:
+        path: {type: string, description: The folder that was searched. Empty for the root of the live directory or volume.}
+        matches: {type: array, items: {$ref: '#/components/schemas/FileMatch'}}
+        truncated: {type: boolean, description: A limit or time bound stopped the search before the whole folder was examined.}
+        skipped: {type: integer, description: 'Links, special files, and secret-protected files whose content was not searched.'}
+        scanned: {type: integer, description: The entries examined.}
     FileListing:
       type: object
       required: [path, entries, truncated]

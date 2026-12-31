@@ -317,10 +317,141 @@ func (reader *deadlineReader) Read(target []byte) (int, error) {
 	return count, err
 }
 
+// SearchFiles searches files and folders below one folder. The search text is never recorded in the audit log.
+func (handler *Handler) SearchFiles(
+	w http.ResponseWriter,
+	r *http.Request,
+	workspace generated.WorkspaceID,
+	instance generated.InstancePath,
+	params generated.SearchFilesParams,
+) {
+	if _, err := handler.admit(r.Context(), workspace, instance, access.FileRead); err != nil {
+		httpapi.Fail(w, r, err)
+
+		return
+	}
+
+	root := optional(params.Path, "")
+	filter := protocol.FileFilter{
+		Name: optional(params.Name, ""), Content: optional(params.Content, ""),
+		MinSize: params.MinSize, MaxSize: params.MaxSize, ModifiedAfter: params.ModifiedAfter,
+		ModifiedBefore: params.ModifiedBefore, Managed: params.Managed, Rendered: params.Rendered,
+		Drifted: params.Drifted,
+	}
+
+	if params.Kind != nil {
+		filter.Kind = string(*params.Kind)
+	}
+
+	if params.Limit != nil {
+		filter.Limit = *params.Limit
+	}
+
+	if filter.Name == "" && filter.Content == "" && filter.Kind == "" && filter.MinSize == nil &&
+		filter.MaxSize == nil && filter.ModifiedAfter == nil && filter.ModifiedBefore == nil &&
+		filter.Managed == nil && filter.Rendered == nil && filter.Drifted == nil {
+		httpapi.Fail(w, r, fault.Invalid("A search needs at least one filter."))
+
+		return
+	}
+
+	request := protocol.FileRequest{
+		Action: protocol.FileSearch, Volume: optional(params.Volume, ""), Path: root, Filter: &filter,
+	}
+
+	reply, opened, err := handler.inspect(r, workspace, instance, request)
+
+	if err != nil {
+		httpapi.Fail(w, r, err)
+
+		return
+	}
+
+	defer opened.Close()
+
+	names := make([]string, 0, 8)
+
+	if filter.Name != "" {
+		names = append(names, "name")
+	}
+
+	if filter.Content != "" {
+		names = append(names, "content")
+	}
+
+	if filter.Kind != "" {
+		names = append(names, "kind")
+	}
+
+	if filter.MinSize != nil || filter.MaxSize != nil {
+		names = append(names, "size")
+	}
+
+	if filter.ModifiedAfter != nil || filter.ModifiedBefore != nil {
+		names = append(names, "modified")
+	}
+
+	if filter.Managed != nil {
+		names = append(names, "managed")
+	}
+
+	if filter.Rendered != nil {
+		names = append(names, "rendered")
+	}
+
+	if filter.Drifted != nil {
+		names = append(names, "drifted")
+	}
+
+	limit := filter.Limit
+
+	if limit == 0 {
+		limit = 50
+	}
+
+	details := map[string]any{
+		"path": root, "content": filter.Content != "", "filters": names, "limit": limit,
+		"matches": len(reply.Matches), "truncated": reply.Truncated,
+	}
+
+	if request.Volume != "" {
+		details["volume"] = request.Volume
+	}
+
+	if err := handler.record(r.Context(), opened.admitted, audit.Record{
+		Action: "file.searched", Kind: "file", Details: details,
+	}); err != nil {
+		httpapi.Fail(w, r, err)
+
+		return
+	}
+
+	matches := make([]generated.FileMatch, len(reply.Matches))
+
+	for index, match := range reply.Matches {
+		matches[index] = generated.FileMatch{Path: match.Path, Entry: describeEntry(match.Entry)}
+
+		if len(match.Lines) > 0 {
+			lines := make([]generated.FileLine, len(match.Lines))
+
+			for at, line := range match.Lines {
+				lines[at] = generated.FileLine{Number: line.Number, Text: line.Text}
+			}
+
+			matches[index].Lines = &lines
+		}
+	}
+
+	httpapi.Respond(w, r, http.StatusOK, generated.FileSearchResult{
+		Path: root, Matches: matches, Truncated: reply.Truncated, Skipped: reply.Skipped, Scanned: reply.Scanned,
+	})
+}
+
 func describeEntry(entry protocol.FileEntry) generated.FileEntry {
 	described := generated.FileEntry{
 		Name: entry.Name, Kind: generated.FileKind(entry.Kind), Size: entry.Size, ModifiedAt: entry.ModifiedAt,
-		Executable: entry.Executable, Managed: entry.Managed, Drifted: entry.Drifted, Rendered: entry.Rendered,
+		Executable: entry.Executable, Mode: entry.Mode, Managed: entry.Managed, Drifted: entry.Drifted,
+		Rendered: entry.Rendered,
 	}
 
 	if !described.Kind.Valid() {

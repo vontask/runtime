@@ -22,10 +22,11 @@ failure, and losing one never affects a deployment. The channel that carries ses
 | --- | --- |
 | `console.read` | Follow, read, and search output |
 | `console.write` | Send commands |
-| `file.read` | List folders, and read or download files |
-| `file.write` | Change files that the active release does not own |
+| `file.read` | List and search folders, and read or download files |
+| `file.write` | Change files that the active release does not own, including copying them and changing their mode |
 | `file.write` and `config.write` | Change files that it does own |
-| `secret.reveal`, as well as `file.read` | Read a file that Runtime wrote variables into |
+| `secret.reveal`, as well as `file.read` | Read a file that Runtime wrote variables into, or search its content |
+| `secret.reveal`, as well as `file.write` | Copy a file that Runtime wrote variables into, or change its mode |
 
 Permissions apply at the application and environment of the instance. None of them implies another, so a custom role can
 delegate the console or the files alone. The built-in `operator` role has all four console and file permissions.
@@ -33,7 +34,8 @@ delegate the console or the files alone. The built-in `operator` role has all fo
 The server repeats authentication, the permission check, and the check of the instance's placement every five seconds
 while a session lasts, and within about half a second of an event in the workspace. A session therefore ends soon after
 a sign-out, the revocation or expiry of a token, the loss of a grant or membership, or the instance's removal or move. A
-console stream lasts at most 12 hours, a transfer, archive, or deletion 6 hours, and any other request one minute.
+console stream lasts at most 12 hours, a transfer, archive, copy, or deletion 6 hours, and any other request one
+minute.
 
 One person can have 16 sessions through each server. An agent serves 64 at once and 16 for each instance. Each server
 also bounds the memory of all its sessions together, as `agent-protocol.md` describes. Beyond any of these limits, a
@@ -78,6 +80,37 @@ managed or rendered if anything inside it is.
   capability.
 - **Text.** Reading and writing text is limited to 1 MiB of UTF-8. Writing accepts the digest of the version that was
   read as `expected`, and fails with `file_changed` if somebody else has changed the file since.
+- **Copying.** A file or folder can be copied within the same place, the live directory or one volume. Nothing is copied
+  between them. Links are never followed: a link or special file at the source or inside a copied folder is refused
+  with `path_linked` or `path_special`, and a temporary copy that already began is deleted. A folder cannot be copied
+  into itself or one of its descendants (`path_invalid`). The copy is written under a temporary name beside the target
+  and renamed into place only when it is complete, so a failure, a refusal, or a cancellation leaves no partial
+  destination and keeps what the target held before. Replacing an existing regular file with a copy of a regular file
+  needs `replace`; without it, or for any other collision, the request fails with `file_exists`. A file or folder whose
+  path may hold a secret needs `secret.reveal`, because the copy would leave that protection behind
+  (`secret_protected`). Copying a file that a release owns, or into a path it owns, is a managed change and follows
+  the rules below. The copy is bounded by the operator's archive limits: at most `RUNTIME_ARCHIVE_ENTRIES` entries and
+  `RUNTIME_ARCHIVE_BYTES` bytes (50,000 and 16 GiB by default), and by the free space of the disk. Exceeding them fails
+  with `file_too_large` or `insufficient_space`. If a source file changes or is replaced while it is being copied, the
+  request fails with `file_changed` and nothing is left at the target.
+- **Mode.** The permission bits of one file or folder can be set to a value between `000` and `777`, applying the
+  owner, group, and other bits on systems that have them; on Windows only the read-only bit is meaningful. Special bits,
+  links, special files, and changing the live directory or a volume root itself are refused. Ownership is not changed:
+  new files and folders belong to the folder that contains them, as they do for every other change. Changing the mode
+  of a file or folder that a release owns is a managed change and follows the rules below. A file whose path may hold
+  a secret needs `secret.reveal`, because its mode is part of its protection. A refusal or a failed change leaves the
+  previous mode.
+- **Search.** A search walks a folder and returns entries that match at least one filter: a substring of the name, a
+  substring of a line of a regular file's content, the kind (`file` or `folder`), size bounds, modification time
+  bounds, and whether the entry is managed, rendered, or drifted. Text filters ignore letter case. Content search
+  examines at most the first 1 MiB of each file and returns up to three matching lines per file; a larger file is
+  searched only in that prefix. The search is bounded to 5,000 entries visited, 200 results (50 by default), 32 MiB of
+  content read in total, and 10 seconds. When one of these bounds stops it before the whole folder was examined, it
+  returns what it found with `truncated`, and `scanned` and `skipped` say how much was examined and left out. Entries
+  that vanish while it runs are ignored. It never follows links and never reads links or special files. Without
+  `secret.reveal`, a file that may hold a secret is not searched for content and cannot match a content filter; name
+  and metadata filters still see its listing details, with `rendered` set. Cancelling the request or ending the session
+  stops the search on the agent and returns no results.
 - **Transfers.** `file-transfers.md` defines uploads and downloads that resume, are always verified, and follow limits
   set by the operator. The dashboard and the CLI use them. They keep the rules of this guide for paths, permissions,
   managed files, and placement.
@@ -105,9 +138,9 @@ not become a way around the rules that apply to those, so:
   what it means.
 - The person needs `config.write` as well as `file.write`.
 - The request fails with `approval_required` if the deployment policy, or a publication policy that covers the path,
-  asks for an approval. Moving, deleting, or unpacking can affect files that the request does not name, so every
-  publication policy counts for them, whatever its path pattern. An approval cannot be given for a live change. The way
-  forward is to publish the change and deploy it.
+  asks for an approval. Copying, moving, deleting, or unpacking can affect files that the request does not name, so
+  every publication policy counts for them, whatever its path pattern. An approval cannot be given for a live change.
+  The way forward is to publish the change and deploy it.
 - The file is reported as drifted at once. The next deployment backs it up and replaces it, as `deployment-integrity.md`
   describes.
 
@@ -124,8 +157,9 @@ possible. Each one names the person, the instance, and the session or transfer.
 | `console.history_read` | Before output is returned, with whether it was a search. The search text is not recorded |
 | `console.command_sent` | Before the agent receives the command. The text is never recorded, because it may hold a secret |
 | `file.read`, `file.downloaded` | Before content is returned, with the path, size, and whether it was rendered |
+| `file.searched` | Before results of a search are returned, with the root path, whether content was searched, the filters used, the limit, and the number of matches. The search text is not recorded |
 | `file.change_requested` | Before the agent receives a change, with its paths and the policies that allowed it. For an upload as a transfer, when it begins |
-| `file.written`, `file.uploaded`, `file.folder_created`, `file.moved`, `file.deleted`, `file.compressed`, `file.extracted` | After the change |
+| `file.written`, `file.uploaded`, `file.folder_created`, `file.moved`, `file.deleted`, `file.compressed`, `file.extracted`, `file.copied`, `file.mode_changed` | After the change |
 
 A change whose connection was lost leaves the request without a result. The agent journals every change it makes as
 `instance.file_changed` with the same session, so the outcome reaches the log once it reconnects. Listings are recorded
@@ -185,7 +219,8 @@ can calculate one.
 | `unsupported` | 409 | The instance's provider cannot do this |
 | `path_managed` | 409 | Explain what `managed` means, then ask |
 | `approval_required` | 403 | A policy forbids changing this file directly |
-| `file_exists`, `file_changed` | 409 | Ask before replacing the file |
+| `file_exists`, `file_changed` | 409 | Ask before replacing the file, or check what changed before repeating a copy or search |
+| `mode_invalid` | 422 | The requested mode is not between `000` and `777` |
 | `secret_protected` | 403 | The file may contain secrets, and the person may not reveal them |
 | `session_limit` | 429 | Too many sessions are open |
 

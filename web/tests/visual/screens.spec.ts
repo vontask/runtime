@@ -921,6 +921,51 @@ const SCREENS: readonly Screen[] = [
         },
     },
     {
+        name: "files-copy",
+        path: `${PEER}/files`,
+        act: async page => {
+            await page.getByRole("button", {name: "Actions for notes.txt"}).click();
+            await page.getByRole("menuitem", {name: "Copy"}).click();
+
+            const dialog = page.getByRole("dialog");
+
+            await dialog.getByLabel("Name").fill("notes-copy.txt");
+            await expect(dialog.getByText("Links are never followed")).toBeVisible();
+        },
+    },
+    {
+        name: "files-mode",
+        path: `${PEER}/files`,
+        act: async page => {
+            await page.getByRole("button", {name: "Actions for notes.txt"}).click();
+            await page.getByRole("menuitem", {name: "Change mode"}).click();
+
+            const dialog = page.getByRole("dialog");
+
+            await expect(dialog.getByLabel("Mode")).toHaveValue("644");
+            await dialog.getByLabel("Mode").fill("600");
+            await expect(dialog.getByText("Currently 644")).toBeVisible();
+        },
+    },
+    {
+        name: "files-search",
+        path: `${PEER}/files`,
+        act: async page => {
+            await page.getByRole("button", {name: "Search files"}).click();
+
+            const panel = page.getByRole("region", {name: "Search files"});
+
+            await panel.getByLabel("Content contains").fill("lamp");
+            await panel.getByRole("button", {name: "Search", exact: true}).click();
+
+            const results = page.getByRole("region", {name: "Search results"});
+
+            await expect(results.getByRole("link", {name: /notes\.txt/})).toBeVisible();
+            await expect(results.getByText("Ask Jonas about the market feed.")).toBeVisible();
+            await expect(results.getByRole("status")).toContainText("2 matches among 7 scanned");
+        },
+    },
+    {
         name: "files-empty",
         path: `${PEER}/files?path=empty`,
         act: page => expect(page.getByText("This folder is empty")).toBeVisible(),

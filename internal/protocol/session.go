@@ -120,6 +120,12 @@ const (
 	FileCompress FileAction = "compress"
 
 	FileExtract FileAction = "extract"
+
+	FileCopy FileAction = "copy"
+
+	FileMode FileAction = "mode"
+
+	FileSearch FileAction = "search"
 )
 
 // FileRequest is one action below an instance's live directory or one of its volumes. An empty path is that directory.
@@ -151,6 +157,57 @@ type FileRequest struct {
 
 	// Entries refuses archives with more files and folders.
 	Entries int `json:"entries,omitempty"`
+
+	// Mode is the permission bits that a mode change sets, from 000 to 777.
+	Mode *int `json:"mode,omitempty"`
+
+	// Filter narrows what a search returns.
+	Filter *FileFilter `json:"filter,omitempty"`
+}
+
+// FileFilter says which entries a search returns. A filter with no conditions would match everything.
+type FileFilter struct {
+	// Name accepts entries whose name contains it, regardless of letter case.
+	Name string `json:"name,omitempty"`
+
+	// Content accepts regular files with a line that contains it, regardless of letter case.
+	Content string `json:"content,omitempty"`
+
+	// Kind accepts files or folders.
+	Kind string `json:"kind,omitempty"`
+
+	MinSize *int64 `json:"minSize,omitempty"`
+
+	MaxSize *int64 `json:"maxSize,omitempty"`
+
+	ModifiedAfter *time.Time `json:"modifiedAfter,omitempty"`
+
+	ModifiedBefore *time.Time `json:"modifiedBefore,omitempty"`
+
+	Managed *bool `json:"managed,omitempty"`
+
+	Rendered *bool `json:"rendered,omitempty"`
+
+	Drifted *bool `json:"drifted,omitempty"`
+
+	// Limit is the most matches that one search returns. Zero means 50.
+	Limit int `json:"limit,omitempty"`
+}
+
+// FileMatch is one entry that a search found, with the lines that matched its content filter.
+type FileMatch struct {
+	Path string `json:"path"`
+
+	Entry FileEntry `json:"entry"`
+
+	Lines []FileLine `json:"lines,omitempty"`
+}
+
+// FileLine is one line of a file that contains the searched text.
+type FileLine struct {
+	Number int `json:"number"`
+
+	Text string `json:"text"`
 }
 
 // FileEntry describes one file or folder.
@@ -165,6 +222,9 @@ type FileEntry struct {
 	ModifiedAt time.Time `json:"modifiedAt"`
 
 	Executable bool `json:"executable,omitempty"`
+
+	// Mode holds the permission bits, from 000 to 777.
+	Mode int `json:"mode"`
 
 	// Managed is true for a file of the active release, and for a folder that contains one.
 	Managed bool `json:"managed,omitempty"`
@@ -189,6 +249,13 @@ type FileReply struct {
 	// Changed counts the files that a change wrote or deleted.
 	Changed int `json:"changed,omitempty"`
 
-	// Skipped counts links, special files, and files with secrets that an archive leaves out.
+	// Skipped counts links, special files, and files with secrets that an archive leaves out, or whose content a
+	// search did not examine.
 	Skipped int `json:"skipped,omitempty"`
+
+	// Matches are the entries that a search found.
+	Matches []FileMatch `json:"matches,omitempty"`
+
+	// Scanned counts the entries that a search examined.
+	Scanned int `json:"scanned,omitempty"`
 }

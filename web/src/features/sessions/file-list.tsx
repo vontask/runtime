@@ -16,8 +16,10 @@ import {Status} from "@/ui/status";
 
 import {
     CompressDialog,
+    CopyDialog,
     DeleteDialog,
     ExtractDialog,
+    ModeDialog,
     MoveDialog,
     SELECTION_LIMIT,
     type FilePlace,
@@ -39,7 +41,7 @@ export function sortEntries(entries: readonly Entry[]): readonly Entry[] {
         || ORDER.compare(left.name, right.name));
 }
 
-type Action = "move" | "delete" | "compress" | "extract";
+type Action = "move" | "copy" | "mode" | "delete" | "compress" | "extract";
 
 interface Intent {
     readonly action: Action;
@@ -183,6 +185,10 @@ function EntryDialog({place, intent, onDone, onClose}: IntentProps): ReactElemen
     switch (action) {
         case "move":
             return <MoveDialog place={place} entry={entry} onDone={onDone} onClose={onClose} />;
+        case "copy":
+            return <CopyDialog place={place} entry={entry} onDone={onDone} onClose={onClose} />;
+        case "mode":
+            return <ModeDialog place={place} entry={entry} onDone={onDone} onClose={onClose} />;
         case "delete":
             return <DeleteDialog place={place} entries={entries} onDone={onDone} onClose={onClose} />;
         case "compress":
@@ -252,6 +258,8 @@ function FileRow({place, entry, marked, onMark, onAct}: RowProps): ReactElement 
                         {access.write && (
                             <>
                                 <Item icon="draft" onSelect={() => onAct("move")}>Rename or move</Item>
+                                <Item icon="copy" onSelect={() => onAct("copy")}>Copy</Item>
+                                <Item icon="settings" onSelect={() => onAct("mode")}>Change mode</Item>
                                 <Item icon="archive" onSelect={() => onAct("compress")}>Compress</Item>
                                 {kind === "file" && checkArchive(name) && (
                                     <Item icon="asset" onSelect={() => onAct("extract")}>Extract</Item>

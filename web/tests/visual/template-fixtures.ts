@@ -226,7 +226,10 @@ export const reinstalled: Schema<"Operation"> = {
 };
 
 function volumeEntry(name: string, kind: "file" | "folder", size: number): Schema<"FileEntry"> {
-    return {name, kind, size, modifiedAt: ago(2), executable: false, managed: false, drifted: false, rendered: false};
+    return {
+        name, kind, size, modifiedAt: ago(2), executable: false, mode: kind === "folder" ? 0o755 : 0o644,
+        managed: false, drifted: false, rendered: false,
+    };
 }
 
 /** What the volume `world` holds. */

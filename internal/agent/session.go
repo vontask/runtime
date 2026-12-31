@@ -124,7 +124,7 @@ func (agent *Agent) serve(ctx context.Context, stream *channel.Stream) {
 	case session.Access == protocol.AccessConsoleWrite && session.Console != nil:
 		err = agent.command(scope, stream, item, session.Console.Command)
 	case session.Access == protocol.AccessFileRead && session.File != nil:
-		err = agent.browse(stream, item, session)
+		err = agent.browse(scope, stream, item, session)
 	case session.Access == protocol.AccessFileWrite && session.File != nil:
 		err = agent.alter(scope, stream, item, session)
 	default:

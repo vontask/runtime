@@ -16,6 +16,7 @@ import {DownloadList, useDownloads} from "./file-download";
 import {FilePage} from "./file-editor";
 import {FileList} from "./file-list";
 import {joinPath, listCrumbs, splitPath, writeSearch} from "./file-path";
+import {FileSearch} from "./file-search";
 import {createQueue, isActive, type UploadQueue} from "./file-upload";
 import {useTerms, type SessionAccess, type SessionProvider} from "./session-access";
 import {SessionRefusal} from "./session-notice";
@@ -238,6 +239,7 @@ function FolderPage({place, queue, onOpen}: FolderProps): ReactElement {
     const {instance, access, folder, volume, download} = place;
     const {id} = useWorkspace();
     const [creating, setCreateKind] = useState<"file" | "folder">();
+    const [searching, setSearching] = useState(false);
     const [hovered, setDropHovered] = useState(false);
     const chooser = useRef<HTMLInputElement>(null);
     const query = useQuery(listingQuery(id, instance.id, {path: folder, volume}));
@@ -309,6 +311,14 @@ function FolderPage({place, queue, onOpen}: FolderProps): ReactElement {
                 </Button>
                 <Button
                     tone="quiet"
+                    icon="search"
+                    aria-expanded={searching}
+                    onClick={() => setSearching(!searching)}
+                >
+                    Search files
+                </Button>
+                <Button
+                    tone="quiet"
                     icon="restart"
                     busy={query.isFetching && query.data !== undefined}
                     onClick={() => void query.refetch()}
@@ -321,6 +331,7 @@ function FolderPage({place, queue, onOpen}: FolderProps): ReactElement {
                     </span>
                 )}
             </div>
+            {searching && <FileSearch place={place} />}
             {query.data === undefined
                 ? <Pending rows={6} label="Loading the folder" />
                 : <FileList place={place} listing={query.data} />}

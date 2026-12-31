@@ -53,6 +53,10 @@ const (
 	CodeArchive = "archive_invalid"
 
 	CodeSpace = "insufficient_space"
+
+	CodeMode = "mode_invalid"
+
+	CodeFilter = "filter_invalid"
 )
 
 // Refusal is an error that a person can be shown.
@@ -414,7 +418,8 @@ func (tree *Tree) describe(info fs.FileInfo, name string, owned claims) protocol
 	mode := info.Mode()
 	managed, secret := owned.covers(name)
 	entry := protocol.FileEntry{
-		Name: path.Base(name), Kind: "other", ModifiedAt: info.ModTime().UTC(), Managed: managed, Rendered: secret,
+		Name: path.Base(name), Kind: "other", ModifiedAt: info.ModTime().UTC(), Mode: int(mode.Perm()),
+		Managed: managed, Rendered: secret,
 	}
 
 	switch {
@@ -422,6 +427,7 @@ func (tree *Tree) describe(info fs.FileInfo, name string, owned claims) protocol
 		entry.Kind = "file"
 		entry.Size = info.Size()
 		entry.Executable = mode&0o100 != 0
+		entry.Mode = int(mode.Perm())
 	case mode.IsDir():
 		entry.Kind = "folder"
 	case mode&fs.ModeSymlink != 0:
