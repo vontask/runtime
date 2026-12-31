@@ -13,11 +13,12 @@ import {Failure, Pending} from "@/ui/notice";
 import {Section} from "@/ui/page";
 import {Glyph} from "@/ui/status";
 
+import {AddPolicy} from "./add-policy";
 import {useDirectory} from "./directory";
-import {PolicyDialog} from "./policy-dialog";
+import {LoopTable} from "./loop-table";
 import {PolicyPlace} from "./policy-place";
 import {PolicyTable} from "./policy-table";
-import {KIND_ORDER, nameReviewers, POLICY_KINDS, type PersonNames} from "./policy-text";
+import {APPROVAL_KINDS, describeDetection, describeLoop, nameReviewers, POLICY_KINDS, type PersonNames} from "./policy-text";
 
 type Source = Schema<"PolicySource">;
 type Kind = Schema<"PolicyKind">;
@@ -26,6 +27,7 @@ const REASONS: Readonly<Record<Schema<"PolicyReason">, string>> = {
     most_specific: "Closest to this place",
     mandatory: "Mandatory from above",
     replaced: "Replaced by a closer policy",
+    added: "Adds its rules",
 };
 
 /** What a scope asks for, where each requirement comes from, and the policies it holds itself. */
@@ -34,11 +36,13 @@ export function PolicyView({node}: {readonly node: ScopeNode}): ReactElement {
     const {names} = useDirectory();
     const policies = useQuery(policiesQuery(id));
     const [path, setCheckedPath] = useState<string>();
-    const [adding, setCreatorOpen] = useState(false);
+    const [looped, setLoopedPath] = useState<string>();
     const {scope} = node;
     const place = {scopeId: scope.id, environmentId: environment?.id};
     const held = policies.data?.filter(policy => policy.scopeId === scope.id) ?? [];
-    const patterned: boolean = policies.data?.some(policy => policy.path !== undefined) ?? false;
+
+    const patterned: boolean = policies.data?.some(({kind, path: limit}) =>
+        kind === "publication" && limit !== undefined) ?? false;
 
     return (
         <>
@@ -48,7 +52,7 @@ export function PolicyView({node}: {readonly node: ScopeNode}): ReactElement {
                     ? "What applies in any environment. Choose one to see only its policies."
                     : "What a change here has to meet, and which policy asks for it."}
             >
-                {KIND_ORDER.map(kind => (
+                {APPROVAL_KINDS.map(kind => (
                     <EffectiveKind
                         key={kind}
                         kind={kind}
@@ -60,12 +64,15 @@ export function PolicyView({node}: {readonly node: ScopeNode}): ReactElement {
                         {kind === "publication" && patterned && <PathCheck path={path} onCheck={setCheckedPath} />}
                     </EffectiveKind>
                 ))}
+                <EffectiveSettings kind="loop" scopeId={scope.id} environmentId={environment?.id} path={looped}>
+                    {policies.data?.some(({kind, path: limit}) => kind === "loop" && limit !== undefined) === true
+                        && <PathCheck path={looped} onCheck={setLoopedPath} />}
+                </EffectiveSettings>
+                <EffectiveSettings kind="detection" scopeId={scope.id} environmentId={environment?.id} />
             </Section>
             <Section
                 title="Held here"
-                actions={can("policy.manage", place) && (
-                    <Button icon="add" onClick={() => setCreatorOpen(true)}>Add policy</Button>
-                )}
+                actions={can("policy.manage", place) && <AddPolicy place={place} />}
             >
                 {policies.error !== null
                     && <Failure error={policies.error} subject="policies" retry={policies.refetch} />}
@@ -77,7 +84,6 @@ export function PolicyView({node}: {readonly node: ScopeNode}): ReactElement {
                 )}
                 {held.length > 0 && <PolicyTable policies={held} />}
             </Section>
-            {adding && <PolicyDialog policy={undefined} initial={place} onClose={() => setCreatorOpen(false)} />}
         </>
     );
 }
@@ -128,6 +134,64 @@ function EffectiveKind({kind, scopeId, environmentId, path, names, children}: Ki
                         ))}
                     </Ledger>
                 </div>
+            )}
+        </section>
+    );
+}
+
+interface SettingsProps extends Pick<KindProps, "scopeId" | "environmentId"> {
+    readonly kind: "loop" | "detection";
+    readonly path?: string | undefined;
+    readonly children?: ReactNode;
+}
+
+function describeCombined(kind: SettingsProps["kind"], {loop, detection}: Schema<"EffectivePolicy">): string {
+    if (kind === "loop") {
+        return loop === undefined ? "No policy handles live changes for every file here." : describeLoop(loop);
+    }
+
+    return detection === undefined ? "Only built-in detection applies here." : describeDetection(detection);
+}
+
+/** These kinds ask for no approval, so their combined settings replace the columns about approval. */
+function EffectiveSettings({kind, scopeId, environmentId, path, children}: SettingsProps): ReactElement {
+    const {id} = useWorkspace();
+
+    const {data, error, refetch} = useQuery(
+        effectivePolicyQuery(id, {kind, scopeId, environmentId, path}),
+    );
+
+    return (
+        <section className="mt-6">
+            <h3 className="font-semibold">{POLICY_KINDS[kind].label}</h3>
+            {data !== undefined && <p className="text-ink-soft">{describeCombined(kind, data)}</p>}
+            {data === undefined && error === null && <Pending rows={1} />}
+            {error !== null && <Failure error={error} subject="what applies here" retry={refetch} />}
+            {children}
+            {data !== undefined && data.sources.length > 0 && (
+                <div className="mt-2">
+                    <Ledger label={`${POLICY_KINDS[kind].label} policies in effect`} columns={["Set on", "Why"]}>
+                        {data.sources.map(({policy, applies, reason}) => (
+                            <tr key={policy.id} className={applies ? "" : "text-ink-mute"}>
+                                <Cell>
+                                    <span className="inline-flex items-baseline gap-2">
+                                        <Glyph tone={applies ? "settled" : "idle"} />
+                                        <PolicyPlace policy={policy} />
+                                    </span>
+                                </Cell>
+                                <Cell label="Why">{REASONS[reason]}</Cell>
+                            </tr>
+                        ))}
+                    </Ledger>
+                </div>
+            )}
+            {data !== undefined && data.loop !== undefined && (
+                <details className="mt-3">
+                    <summary className="min-h-6 cursor-pointer text-ink-soft hover:text-ink">
+                        Every setting and the policy behind it
+                    </summary>
+                    <div className="mt-2"><LoopTable effective={data} /></div>
+                </details>
             )}
         </section>
     );

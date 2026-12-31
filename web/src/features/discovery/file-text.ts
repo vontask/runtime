@@ -1,0 +1,148 @@
+import {listApplications, traceLineage, type Permission, type Place, type ScopeNode} from "@/api/access";
+import type {Schema} from "@/api/client";
+import type {StatusTone} from "@/ui/status";
+
+export type FoundFile = Schema<"DiscoveredFile">;
+export type FoundState = Schema<"DiscoveredState">;
+
+type Permit = (permission: Permission, place: Place) => boolean;
+
+interface StateText {
+    readonly label: string;
+    readonly tone: StatusTone;
+}
+
+export const FILE_STATES: Readonly<Record<FoundState, StateText>> = {
+    candidate: {label: "Unmanaged", tone: "waiting"},
+    imported: {label: "Imported", tone: "moving"},
+    dismissed: {label: "Dismissed", tone: "idle"},
+    managed: {label: "Managed", tone: "settled"},
+    gone: {label: "Gone", tone: "idle"},
+};
+
+interface ViewText {
+    readonly label: string;
+    readonly states: readonly FoundState[];
+    readonly empty: string;
+}
+
+export type FileView = "candidate" | "imported" | "dismissed" | "all";
+
+export const FILE_VIEWS: Readonly<Record<FileView, ViewText>> = {
+    candidate: {
+        label: "Undecided",
+        states: ["candidate"],
+        empty: "No unmanaged file waits for a decision here.",
+    },
+    imported: {
+        label: "Imported",
+        states: ["imported", "managed"],
+        empty: "No discovered file has been imported here.",
+    },
+    dismissed: {label: "Dismissed", states: ["dismissed"], empty: "No discovered file has been dismissed here."},
+    all: {
+        label: "All",
+        states: ["candidate", "imported", "dismissed", "managed", "gone"],
+        empty: "Discovery has not found any file here.",
+    },
+};
+
+export function readFileView(state: string | undefined): FileView {
+    return state !== undefined && Object.hasOwn(FILE_VIEWS, state) ? state as FileView : "candidate";
+}
+
+/** Why the text of a file stayed on the machine. */
+const WITHHELD: Readonly<Record<Schema<"WithheldReason">, string>> = {
+    binary: "The file is not text. It can be imported once an asset with the same content has been uploaded.",
+    too_large: "The file is too large to collect. It can be imported once an asset with the same content has been "
+        + "uploaded.",
+    credentials: "The file seems to hold credentials, so its content never left the machine.",
+    log: "Log files are only listed, because they grow with everything that happens.",
+    database: "Databases are only listed, because a copy taken while they are in use would be unreliable.",
+    session: "Session data is only listed, because it belongs to a running process or to a person.",
+    off: "The policy lists this file without collecting its content.",
+};
+
+/** Kinds of files that an import refuses no matter who asks. */
+const BARRED: ReadonlySet<string> = new Set(["credentials", "log", "database", "session"]);
+
+export function explainWithheld({withheld, content}: Pick<FoundFile, "withheld" | "content">): string | undefined {
+    if (withheld !== undefined) {
+        return WITHHELD[withheld];
+    }
+
+    return content ? undefined : "The collected content has expired. Search again to collect it anew.";
+}
+
+/** Whether an import has something to take over, either collected text or a digest that names an asset. */
+export function isImportable({state, withheld, content, digest}: FoundFile): boolean {
+    if (state !== "candidate" || (withheld !== undefined && BARRED.has(withheld))) {
+        return false;
+    }
+
+    return content || (digest !== undefined && (withheld === "binary" || withheld === "too_large"));
+}
+
+export type FileAction = "import" | "dismiss" | "return";
+
+/** What the reader can do with a file, the obvious next step first. */
+export function listFileActions(file: FoundFile, can: Permit): readonly FileAction[] {
+    const {state, applicationId, environmentId, instanceId} = file;
+    const place: Place = {scopeId: applicationId, environmentId};
+
+    if (!can("config.write", place)) {
+        return [];
+    }
+
+    if (state === "dismissed") {
+        return ["return"];
+    }
+
+    if (state !== "candidate") {
+        return [];
+    }
+
+    const readable: boolean = can("config.read", place) && can("file.read", {...place, instanceId});
+
+    return readable && isImportable(file) ? ["import", "dismiss"] : ["dismiss"];
+}
+
+/** Reading collected text needs access to the files of the instance and to the configuration of its application. */
+export function canPreview({content, applicationId, environmentId, instanceId}: FoundFile, can: Permit): boolean {
+    const place: Place = {scopeId: applicationId, environmentId};
+
+    return content && can("config.read", place) && can("file.read", {...place, instanceId});
+}
+
+/** The scopes that all given applications share, from the workspace down. */
+export function findShared(applications: readonly (ScopeNode | undefined)[]): readonly ScopeNode[] {
+    const [first, ...others] = applications;
+
+    if (first === undefined || others.includes(undefined)) {
+        return [];
+    }
+
+    const lineages = others.map(node => new Set(traceLineage(node).map(({scope}) => scope.id)));
+
+    return traceLineage(first).filter(({scope}) => lineages.every(lineage => lineage.has(scope.id)));
+}
+
+/**
+ * How many applications beneath a destination would receive the files besides those that hold them. The server leaves
+ * out applications that replace the path themselves, so the real number can be lower.
+ */
+export function countOthers(destination: ScopeNode | undefined, applications: ReadonlySet<string>): number {
+    return listApplications(destination).filter(({scope}) => !applications.has(scope.id)).length;
+}
+
+/** What kept a search from reporting everything. */
+export const LIMITS: Readonly<Record<Schema<"DiscoveryLimit">, string>> = {
+    files: "The search stopped at its limit for files, so more can exist.",
+    folders: "The search stopped at its limit for folders, so more can exist.",
+    depth: "Some folders lie too deep to be searched.",
+    time: "The search ran out of time, so more files can exist.",
+    bytes: "The search read as much as it may, so more files can exist.",
+    unreadable: "A folder could not be opened.",
+    content: "Every file is listed, but the text of some was not collected.",
+    stored: "Runtime keeps no more files for this instance.",
+};

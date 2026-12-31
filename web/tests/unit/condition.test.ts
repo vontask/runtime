@@ -8,7 +8,14 @@ import {collectConcerns} from "@/features/overview/concerns";
 import {instance} from "./build";
 
 const agent = {id: "a1", name: "syd-01", state: "online", cordoned: false, providers: []} as unknown as Schema<"Agent">;
-const nothing = {instances: [], agents: [], demands: [], deployments: [], names: new Map<string, string>()};
+const nothing = {
+    instances: [],
+    agents: [],
+    demands: [],
+    deployments: [],
+    names: new Map<string, string>(),
+    suspended: [],
+};
 
 function deployment(id: string, state: string): Schema<"Deployment"> {
     return {

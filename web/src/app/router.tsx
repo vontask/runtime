@@ -15,6 +15,7 @@ import {AgentsPage} from "@/features/fleet/agents-page";
 import {DeploymentPage, DeploymentsPage, OperationPage} from "@/features/fleet/deployment-pages";
 import {InstancesPage} from "@/features/fleet/instances-page";
 import {RetainedPage} from "@/features/fleet/retained-page";
+import {EditorPage} from "@/features/governance/editor-page";
 import {ProposalPage} from "@/features/governance/proposal-page";
 import {ActivityPage} from "@/features/history/activity-page";
 import {AccountPage} from "@/features/identity/account-page";
@@ -22,6 +23,8 @@ import {ResetPage} from "@/features/identity/reset-page";
 import {SetupPage} from "@/features/identity/setup-page";
 import {SignInPage} from "@/features/identity/sign-in-page";
 import {WelcomePage} from "@/features/identity/welcome-page";
+import {ChangePage} from "@/features/loop/change-page";
+import {LoopPage} from "@/features/loop/loop-page";
 import {OverviewPage} from "@/features/overview/overview-page";
 import {ReleasePage} from "@/features/releases/release-page";
 import {ScopePage} from "@/features/scopes/scope-page";
@@ -53,6 +56,14 @@ interface AddressSearch {
     readonly volume?: string;
     /** The version of a template that is open, instead of the newest one. */
     readonly version?: number;
+    /** The states that a list shows, as a name that the list itself defines. */
+    readonly state?: string;
+    /** The group or application that a list of the whole workspace is limited to. */
+    readonly scope?: string;
+    /** Text that the listed paths contain. */
+    readonly search?: string;
+    /** Which of several lists about one subject is open. */
+    readonly show?: string;
 }
 
 function readText(value: unknown): string | undefined {
@@ -70,20 +81,17 @@ function readCount(value: unknown): number | undefined {
     return Number.isSafeInteger(count) && count > 0 ? count : undefined;
 }
 
-function readAddress({env, item, path, file, volume, version}: Record<string, unknown>): AddressSearch {
-    const environment: string | undefined = readText(env);
-    const entry: string | undefined = readText(item);
-    const folder: string | undefined = readText(path);
-    const name: string | undefined = readText(file);
-    const place: string | undefined = readText(volume);
-    const number: number | undefined = readCount(version);
+/** Parameters whose name says all that there is to know about them. */
+const TEXTS = ["env", "item", "path", "file", "volume", "state", "scope", "search", "show"] as const;
+
+function readAddress(parameters: Record<string, unknown>): AddressSearch {
+    const number: number | undefined = readCount(parameters["version"]);
+
+    const texts = TEXTS.map(key => [key, readText(parameters[key])] as const)
+        .filter(([, text]) => text !== undefined);
 
     return {
-        ...(environment === undefined ? {} : {env: environment}),
-        ...(entry === undefined ? {} : {item: entry}),
-        ...(folder === undefined ? {} : {path: folder}),
-        ...(name === undefined ? {} : {file: name}),
-        ...(place === undefined ? {} : {volume: place}),
+        ...Object.fromEntries(texts),
         ...(number === undefined ? {} : {version: number}),
     };
 }
@@ -186,6 +194,10 @@ const pages = [
     createRoute({getParentRoute, path: "/drafts/$draftId", component: DraftPage}),
     createRoute({getParentRoute, path: "/proposals/$proposalId", component: ProposalPage}),
     createRoute({getParentRoute, path: "/revisions/$number", component: RevisionPage}),
+    createRoute({getParentRoute, path: "/loop", component: LoopPage, staticData}),
+    createRoute({getParentRoute, path: "/loop/$view", component: LoopPage, staticData}),
+    createRoute({getParentRoute, path: "/loop/changes/$changeId", component: ChangePage}),
+    createRoute({getParentRoute, path: "/policies/$policyId", component: EditorPage}),
     createRoute({getParentRoute, path: "/deployments", component: DeploymentsPage, staticData}),
     createRoute({getParentRoute, path: "/deployments/$deploymentId", component: DeploymentPage}),
     createRoute({getParentRoute, path: "/operations/$operationId", component: OperationPage}),

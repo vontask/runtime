@@ -10,6 +10,7 @@ import {
     deploymentsQuery,
     draftsQuery,
     instancesQuery,
+    loopTargetsQuery,
     proposalsQuery,
     targetsQuery,
     workspaceQuery,
@@ -19,6 +20,7 @@ import {assessDeployment, assessInstance, needsAttention} from "@/features/fleet
 import {describeProgress} from "@/features/fleet/deployment-table";
 import {FleetTable} from "@/features/fleet/fleet-table";
 import {ScopeLink} from "@/features/fleet/scope-link";
+import {useConcerned} from "@/features/loop/loop-use";
 import {ReleaseName} from "@/features/releases/release-name";
 import {buttonClass} from "@/ui/button";
 import {Icon} from "@/ui/icon";
@@ -333,6 +335,8 @@ export function OverviewPage(): ReactElement {
     const capacity = useQuery({...capacityQuery(id), enabled: holds("agent.read")});
     const deployments = useInfiniteQuery({...deploymentsQuery(id, {environmentId}), enabled: holds("operation.read")});
     const details = useQuery(workspaceQuery(id));
+    const watched: boolean = useConcerned({node: tree.root, environmentId});
+    const suspended = useInfiniteQuery({...loopTargetsQuery(id, {environmentId, suspended: true}), enabled: watched});
     const recent: readonly Schema<"Deployment">[] = deployments.data?.pages.flatMap(page => page.items) ?? [];
 
     const failure: Error | null = instances.error
@@ -370,6 +374,7 @@ export function OverviewPage(): ReactElement {
             || demand.environmentId === environmentId),
         deployments: recent,
         names: new Map((agents.data ?? []).map(agent => [agent.id, agent.name])),
+        suspended: suspended.data?.pages[0]?.items ?? [],
     });
 
     const revision: number = details.data?.revision ?? 0;

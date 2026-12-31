@@ -6,7 +6,7 @@ import {useWorkspace, type Workspace} from "@/app/workspace";
 
 type Instance = Schema<"Instance">;
 
-export type SessionView = "overview" | "console" | "files";
+export type SessionView = "overview" | "console" | "files" | "loop";
 
 /** What the reader's roles allow for one instance. */
 export interface SessionAccess {

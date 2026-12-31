@@ -15,6 +15,7 @@ const RESOURCES: Readonly<Record<string, string>> = {
     grant: "grant",
     destination: "audit destination",
     master_key: "master key",
+    discovered_file: "unmanaged file",
 };
 
 /** Actions whose own words would mislead a reader. */
@@ -35,6 +36,11 @@ const PHRASES: Readonly<Record<string, string>> = {
     "file.change_requested": "Asked to change a file",
     "file.folder_created": "Created a folder",
     "file.written": "Saved a file",
+    "loop.decided": "Decided about a live change",
+    "loop.suspended": "Suspended Loop",
+    "loop.released": "Ended a suspension of Loop",
+    "discovered_file.read": "Read an unmanaged file",
+    "inventory.requested": "Asked for a search for unmanaged files",
     "governance.overridden": "Overrode approval requirements",
     "deployment.held": "Held deployment for approval",
     "retention.updated": "Changed how long audit records are kept",

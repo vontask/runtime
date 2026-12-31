@@ -1,4 +1,5 @@
 import {useInfiniteQuery, useMutation, useQueryClient} from "@tanstack/react-query";
+import {useNavigate} from "@tanstack/react-router";
 import {useState} from "react";
 import type {ReactElement} from "react";
 
@@ -16,7 +17,7 @@ import {useToast} from "@/ui/toast";
 import {useDirectory} from "./directory";
 import {PolicyDialog} from "./policy-dialog";
 import {PolicyPlace} from "./policy-place";
-import {describeSettings, KIND_ORDER, POLICY_KINDS, type PersonNames} from "./policy-text";
+import {APPROVAL_KINDS, describeSettings, KIND_ORDER, POLICY_KINDS, type PersonNames} from "./policy-text";
 import {needsApproval, ProposeDialog} from "./propose-dialog";
 
 type Policy = Schema<"Policy">;
@@ -44,7 +45,8 @@ function PolicyDemand({settings, kind, names}: DemandProps): ReactElement {
 }
 
 export function PolicyTable({policies}: {readonly policies: readonly Policy[]}): ReactElement {
-    const {can} = useWorkspace();
+    const {slug, can} = useWorkspace();
+    const navigate = useNavigate();
     const {names} = useDirectory();
     const [intent, setDialogIntent] = useState<Intent>();
 
@@ -55,9 +57,23 @@ export function PolicyTable({policies}: {readonly policies: readonly Policy[]}):
         setDialogIntent(undefined);
     }
 
+    function edit(policy: Policy): void {
+        if (APPROVAL_KINDS.includes(policy.kind)) {
+            setDialogIntent({kind: "edit", policy});
+
+            return;
+        }
+
+        void navigate({
+            to: "/$workspace/policies/$policyId",
+            params: {workspace: slug, policyId: policy.id},
+            search: previous => ({env: previous.env}),
+        });
+    }
+
     return (
         <>
-            <Ledger label="Policies" columns={["Before", "Covers", "Asks for", "Last changed", ""]}>
+            <Ledger label="Policies" columns={["For", "Covers", "Asks for", "Last changed", ""]}>
                 {sorted.map(policy => {
                     const {id, kind, scopeId, environmentId, settings, version, author, updatedAt} = policy;
                     const manageable: boolean = can("policy.manage", {scopeId, environmentId});
@@ -83,9 +99,7 @@ export function PolicyTable({policies}: {readonly policies: readonly Policy[]}):
                                         />
                                     )}
                                 >
-                                    {manageable && (
-                                        <Item onSelect={() => setDialogIntent({kind: "edit", policy})}>Edit</Item>
-                                    )}
+                                    {manageable && <Item onSelect={() => edit(policy)}>Edit</Item>}
                                     <Item onSelect={() => setDialogIntent({kind: "history", policy})}>
                                         Version history
                                     </Item>
@@ -207,8 +221,13 @@ function RemovalDialog({policy, onClose}: DialogProps): ReactElement {
                 onCancel={onClose}
             >
                 <p>
-                    The next policy above takes over here. Without one, nothing needs approval. Whatever waits because
-                    of this policy no longer has to meet it.
+                    {policy.kind === "loop"
+                        && "The next policy above takes over here. Without one, Loop does not watch these files."}
+                    {policy.kind === "detection"
+                        && "Its rules stop counting here. Built-in detection and other policies still apply."}
+                    {APPROVAL_KINDS.includes(policy.kind)
+                        && "The next policy above takes over here. Without one, nothing needs approval. Whatever waits "
+                            + "because of this policy no longer has to meet it."}
                 </p>
             </Form>
         </Dialog>

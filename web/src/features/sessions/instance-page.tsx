@@ -9,6 +9,9 @@ import {useWorkspace} from "@/app/workspace";
 import {assessInstance} from "@/features/fleet/condition";
 import {AgentLink, InstanceMenu} from "@/features/fleet/instance-table";
 import {ScopeLink} from "@/features/fleet/scope-link";
+import {InstanceDeviation} from "@/features/loop/loop-summary";
+import {useConcerned} from "@/features/loop/loop-use";
+import {LoopView} from "@/features/loop/loop-view";
 import {Empty, Failure, Pending} from "@/ui/notice";
 import {Page} from "@/ui/page";
 import {Status} from "@/ui/status";
@@ -26,6 +29,7 @@ const LABELS: Readonly<Record<SessionView, string>> = {
     overview: "Overview",
     console: "Console",
     files: "Files",
+    loop: "Loop",
 };
 
 export function InstancePage(): ReactElement {
@@ -45,7 +49,7 @@ export function InstancePage(): ReactElement {
 }
 
 function InstanceSession({instance}: {readonly instance: Instance}): ReactElement {
-    const {id, slug, can, holds, findEnvironment} = useWorkspace();
+    const {id, slug, can, holds, findScope, findEnvironment} = useWorkspace();
     const {view: requested} = useParams({strict: false});
     const agents = useQuery({...agentsQuery(id), enabled: holds("agent.read")});
 
@@ -56,9 +60,20 @@ function InstanceSession({instance}: {readonly instance: Instance}): ReactElemen
     const {name, agentId, applicationId, environmentId} = instance;
     const {tone, label} = assessInstance(instance);
 
-    const view: SessionView = requested === "files" || requested === "console"
+    const watched: boolean = useConcerned({
+        node: findScope(applicationId),
+        environmentId,
+        instanceId: instance.id,
+    });
+
+    const view: SessionView = requested === "files" || requested === "console" || requested === "loop"
         ? requested
         : "overview";
+
+    const views: readonly SessionView[] = [
+        ...access.views,
+        ...(watched || view === "loop" ? ["loop" as const] : []),
+    ];
 
     return (
         <Page
@@ -80,6 +95,7 @@ function InstanceSession({instance}: {readonly instance: Instance}): ReactElemen
             summary={(
                 <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
                     <Status tone={tone}>{label}</Status>
+                    <InstanceDeviation instance={instance} />
                     <span>
                         <ScopeLink scopeId={applicationId} environmentId={environmentId} />
                         {" in "}
@@ -95,7 +111,7 @@ function InstanceSession({instance}: {readonly instance: Instance}): ReactElemen
             tabs={(
                 <ViewTabs
                     label="Instance"
-                    tabs={access.views.map(key => ({
+                    tabs={views.map(key => ({
                         key,
                         label: LABELS[key],
                         selected: key === view,
@@ -133,6 +149,10 @@ function SessionContent({instance, access, view, commands, onCommand}: ContentPr
 
     if (view === "overview") {
         return <OverviewView instance={instance} />;
+    }
+
+    if (view === "loop") {
+        return <LoopView subject="instance" place={{instanceId: instance.id}} />;
     }
 
     if (!access.views.includes(view)) {

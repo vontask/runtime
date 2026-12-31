@@ -10,6 +10,12 @@ import {AREAS} from "./areas";
 import {THEMES, useTheme} from "./theme";
 import {useEnvironment, useWorkspace} from "./workspace";
 
+const LOOP_PAGES = [
+    {view: "applications", label: "Applications watched by Loop"},
+    {view: "files", label: "Unmanaged files"},
+    {view: "searches", label: "Searches for unmanaged files"},
+] as const;
+
 interface EntryProps {
     readonly value: string;
     readonly icon: IconName;
@@ -139,6 +145,35 @@ function PaletteBody({close}: {readonly close: () => void}): ReactElement {
                             {area.label}
                         </Entry>
                     ))}
+                    {holds("config.read") && LOOP_PAGES.map(({view, label}) => (
+                        <Entry
+                            key={view}
+                            value={`page loop ${label}`}
+                            icon="loop"
+                            note="Loop"
+                            onSelect={run(() => navigate({
+                                to: "/$workspace/loop/$view",
+                                params: {workspace: slug, view},
+                                search: previous => ({env: previous.env}),
+                            }))}
+                        >
+                            {label}
+                        </Entry>
+                    ))}
+                    {holds("policy.manage") && (
+                        <Entry
+                            value="page add loop policy"
+                            icon="loop"
+                            note="Loop"
+                            onSelect={run(() => navigate({
+                                to: "/$workspace/policies/$policyId",
+                                params: {workspace: slug, policyId: "new"},
+                                search: previous => ({env: previous.env}),
+                            }))}
+                        >
+                            Add Loop policy
+                        </Entry>
+                    )}
                 </Command.Group>
                 {principal.workspaces.length > 1 && (
                     <Command.Group heading="Workspaces" className={GROUP}>
