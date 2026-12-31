@@ -142,7 +142,8 @@ func TestWalkYieldsAndEnds(t *testing.T) {
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	if _, err := tree.Walk(ctx, everything(spacious), func(Found) error { return nil }); !errors.Is(err, context.Canceled) {
+	_, err = tree.Walk(ctx, everything(spacious), func(Found) error { return nil })
+	if !errors.Is(err, context.Canceled) {
 		t.Errorf("err = %v", err)
 	}
 }

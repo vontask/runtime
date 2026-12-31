@@ -38,6 +38,11 @@ requests to the control plane, so managed machines need no inbound access. The w
 | `GET /agent/v1/assets/{digest}` | Ask where to download an asset of such a release |
 | `GET /agent/v1/assets/{digest}/content` | Download it here when storage has no address of its own. Accepts `Range: bytes=N-` |
 
+An inventory names the placement and release it describes. One that arrives twice or out of order changes nothing, and one
+of an earlier placement is refused with `placement_superseded`. The agent offers it three times and searches again later
+if none arrives. It signs the digest of a file that holds credentials with a random key in `<data>/digest.json`. Losing
+that key only makes such files appear changed.
+
 `file-transfers.md` lists the requests for [transfers](file-transfers.md#interfaces), which an agent claims separately
 from operations, and defines when two agents connect to each other.
 

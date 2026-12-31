@@ -204,8 +204,8 @@ func dismiss(
 	workspace uuid.UUID,
 	body generated.FileDismissal,
 ) ([]generated.FileOutcome, error) {
-	// The decision is about the target, so it covers the path on every instance, including those removed since. The order
-	// prevents deadlocks with an inventory that arrives meanwhile.
+	// The decision is about the target, so it covers the path on every instance, including those removed since. The
+	// order prevents deadlocks with an inventory that arrives meanwhile.
 	const statement = `
 		WITH decided AS (
 			SELECT o.id FROM discovery_files f JOIN instances i ON i.id = f.instance_id

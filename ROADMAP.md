@@ -286,8 +286,11 @@ placed using only public interfaces.
 - [ ] Ownership when several instances edit one resource
 - [ ] Conflict, churn, oscillation, and destructive-change protection
 - [ ] Observable decisions and deferred changes
-- [ ] Discovery of unmanaged files with metadata, limits, and sensitive-file detection
-- [ ] Reviewed adoption of discovered files
+- [ ] **Partial:** Discovery of unmanaged files with metadata, limits, and sensitive-file detection. The search, intake,
+  storage, API, CLI, and MCP tools work. Agents receive no policy bundles yet, so none searches outside tests, and the
+  dashboard has no page for it
+- [ ] **Partial:** Reviewed adoption of discovered files. An import creates a draft for an application, a group, or the
+  workspace, and a release resolves it. Files with credentials are refused, and binaries need an asset in storage
 - [ ] Automatic adoption of new files where policy asks for it
 - [ ] Changed and discovered binaries in asset storage
 - [ ] Adoption of detected credentials as secrets, with references left in the configuration

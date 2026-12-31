@@ -74,7 +74,8 @@ const (
 )
 
 var (
-	// databaseEndings belong to the files in which a database stores its data. Settings and statements are ordinary text.
+	// databaseEndings belong to the files in which a database stores its data. Settings and statements are ordinary
+	// text.
 	databaseEndings = []string{
 		".db", ".db3", ".sqlite", ".sqlite3", ".mdb", ".accdb", ".ldb", ".sst", ".frm", ".ibd", ".myd", ".myi", ".rdb",
 		".aof", ".dump", ".mca", ".mcr", ".dbf", ".fdb", ".realm", ".wal", ".db-wal", ".db-shm", ".db-journal",
@@ -135,7 +136,8 @@ func JudgeHead(head []byte) Reason {
 	}
 }
 
-// Judge examines everything about a file but the credentials in it. Content beyond the limit counts as too large whatever it holds.
+// Judge examines everything about a file but the credentials in it. Content beyond the limit counts as too large,
+// whatever it holds.
 func Judge(name string, content []byte) Reason {
 	if reason := JudgeName(name); reason != "" {
 		return reason

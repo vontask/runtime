@@ -20,7 +20,8 @@ type Memory struct {
 	Dismissed bool
 }
 
-// Recall returns what is remembered about paths of one target. Paths without a memory are absent. It authorises nothing.
+// Recall returns what is remembered about paths of one target. Paths without a memory are absent. It authorises
+// nothing.
 func Recall(
 	ctx context.Context,
 	source database.Source,

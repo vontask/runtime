@@ -91,7 +91,8 @@ func TestSearchListsWhatNoReleaseOwns(t *testing.T) {
 	r.start()
 
 	latest, files := r.inventory(0)
-	if !latest.Complete || latest.Limit != "" || latest.Request != 7 || latest.ReleaseID != "r1" || latest.Placement != 1 {
+	if !latest.Complete || latest.Limit != "" || latest.Request != 7 ||
+		latest.ReleaseID != "r1" || latest.Placement != 1 {
 		t.Fatalf("%+v", latest)
 	}
 	reasons := map[string]discovery.Reason{

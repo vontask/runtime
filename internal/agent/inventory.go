@@ -261,7 +261,9 @@ func (result *findings) examine(
 	candidate.Size = info.Size()
 	candidate.Withheld = string(reason)
 
-	if reason == discovery.Credentials || reason == discovery.Database || info.Size() > largest || result.read+info.Size() > reading {
+	excessive := info.Size() > largest || result.read+info.Size() > reading
+
+	if reason == discovery.Credentials || reason == discovery.Database || excessive {
 		return nil
 	}
 

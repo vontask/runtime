@@ -50,7 +50,11 @@ findings, while `author: ghp_…` is. A connection address without credentials i
 port, and database name beside a password.
 
 In a format with semantic patches a finding addresses one key, and the rest of the file stays ordinary. In other text it
-addresses a range of a line if the end of the value is unambiguous. Otherwise it covers the whole file.
+addresses a range of a line if the end of the value is unambiguous. Otherwise it covers the whole file. Files whose name
+marks them as credentials, such as `.env`, are always covered as a whole.
+
+A `possible` finding is replaced by a reference like any other before content leaves a machine. A user name alone is not
+a finding.
 
 ## Detection policies
 

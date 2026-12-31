@@ -128,7 +128,8 @@ func (handler *Handler) Clean(ctx context.Context) error {
 
 	const forget = `
 		DELETE FROM discovery_files WHERE id IN (
-			SELECT id FROM discovery_files WHERE (managed OR gone) AND NOT dismissed AND latest_at < now() - interval '30 days'
+			SELECT id FROM discovery_files
+			WHERE (managed OR gone) AND NOT dismissed AND latest_at < now() - interval '30 days'
 			ORDER BY id LIMIT $1 FOR UPDATE SKIP LOCKED
 		)`
 

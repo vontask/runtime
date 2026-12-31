@@ -310,6 +310,15 @@ func (f *fixture) deny(t *testing.T, caller *controltest.Caller, body object) (s
 	return *details.Items[0].Code, details.Items[0]
 }
 
+// reject imports one file that must be refused with the code.
+func (f *fixture) reject(t *testing.T, code string, id uuid.UUID) {
+	t.Helper()
+
+	if found, _ := f.deny(t, f.root, object{"fileIds": []uuid.UUID{id}, "template": false}); found != code {
+		t.Errorf("%s instead of %s", found, code)
+	}
+}
+
 func text(path string, content string) protocol.Candidate {
 	return protocol.Candidate{
 		Path: path, Digest: release.HashContent([]byte(content)), Size: int64(len(content)),
@@ -395,9 +404,7 @@ func TestInventoriesFollowTheFiles(t *testing.T) {
 		t.Fatalf("%+v", found["b.txt"])
 	}
 
-	if code, _ := f.deny(t, f.root, object{"fileIds": []uuid.UUID{found["b.txt"].ID}, "template": false}); code != "file_gone" {
-		t.Error(code)
-	}
+	f.reject(t, "file_gone", found["b.txt"].ID)
 
 	f.send(t, f.inventory(placed, text("a.txt", "changed"), text("b.txt", "two")))
 
@@ -490,9 +497,7 @@ func TestCredentialsNeverArrive(t *testing.T) {
 
 		controltest.Refuse(t, f.root, "content_withheld", get, f.content(file.ID), nil)
 
-		if code, _ := f.deny(t, f.root, object{"fileIds": []uuid.UUID{file.ID}, "template": false}); code != "credentials_detected" {
-			t.Errorf("%s: %s", name, code)
-		}
+		f.reject(t, "credentials_detected", file.ID)
 	}
 
 	read := controltest.Expect[generated.DiscoveredContent](t, f.root, 200, get, f.content(found["masked.yml"].ID), nil)
@@ -518,9 +523,7 @@ func TestCredentialsNeverArrive(t *testing.T) {
 	// Somebody who could write to the table still cannot make the importer take a credential for a binary.
 	f.execute(t, "UPDATE discovery_files SET withheld = 'binary', digest = repeat('a', 64) WHERE path = '.env'")
 
-	if code, _ := f.deny(t, f.root, object{"fileIds": []uuid.UUID{found[".env"].ID}, "template": false}); code != "content_withheld" {
-		t.Error(code)
-	}
+	f.reject(t, "content_withheld", found[".env"].ID)
 }
 
 func TestAccessIsDecidedForEachFile(t *testing.T) {
@@ -600,9 +603,7 @@ func TestImportReachesARelease(t *testing.T) {
 		ids = append(ids, found[name].ID)
 	}
 
-	if code, _ := f.deny(t, f.root, object{"fileIds": []uuid.UUID{found["data/session/x"].ID}, "template": false}); code != "content_withheld" {
-		t.Error(code)
-	}
+	f.reject(t, "content_withheld", found["data/session/x"].ID)
 
 	result := f.take(t, f.root, object{"fileIds": ids, "template": false, "environmentId": f.live})
 	draft := f.prefix + "/drafts/" + result.DraftID.String()

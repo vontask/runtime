@@ -56,8 +56,8 @@ func (link *bridge) sessions() {
 		reads, nil, bounded(link, link.file))
 
 	register(link, "read_discovered_file",
-		"Read the collected text of a file that no release owns. The call is audited. The text may contain secrets that "+
-			"Runtime does not know; do not repeat them.",
+		"Read the collected text of a file that no release owns. The call is audited. References and "+
+			"findings stand in for recognised credentials, but others may remain; do not repeat them.",
 		reads, nil, bounded(link, link.discovery))
 }
 
@@ -79,6 +79,10 @@ func (link *bridge) discovery(ctx context.Context, input discoveryInput) (report
 	text, next := window([]byte(file.Content), input.Offset)
 
 	result.Record = map[string]any{"digest": file.Digest, "expiresAt": file.ExpiresAt, "content": text}
+
+	if len(file.Findings) > 0 {
+		result.Record["findings"] = file.Findings
+	}
 
 	if next > 0 {
 		result.Record["nextOffset"] = next

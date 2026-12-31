@@ -187,6 +187,10 @@ func (cli *console) discoveredShow() *cobra.Command {
 				return err
 			}
 
+			if count := len(item.value.Findings); count > 0 {
+				cli.note("%d credentials stayed on the machine. References stand in their place.", count)
+			}
+
 			_, err = cli.streams.Output.Write([]byte(item.value.Content))
 
 			return err
@@ -406,8 +410,8 @@ func (cli *console) explained(fault *failure) error {
 
 	var items []client.FileOutcome
 
-	if json.Unmarshal(content, &items) != nil {
-		return nil
+	if err := json.Unmarshal(content, &items); err != nil {
+		return err
 	}
 
 	rows := make([][]string, len(items))
