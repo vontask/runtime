@@ -9,6 +9,7 @@ Every development action is a task in `Taskfile.yml`, and continuous integration
 - [Development environment](#development-environment) - **Mandatory:** Processes, addresses, data, and cleanup limits.
 - [Test suites](#test-suites) - **Mandatory:** Which suite a test belongs to and what it must clean up.
 - [Generated code](#generated-code) - **Mandatory:** The contract changes first and output is never edited.
+- [Public documentation](#public-documentation) - **Reference:** Local work, adding a page, and publication of `docs/`.
 
 ## Prerequisites
 
@@ -46,6 +47,9 @@ pnpm -C web exec playwright install --only-shell chromium
 | `generate:check` | Fails when regeneration changes a file |
 | `contract:check` | Fails when the API contract has a breaking change that nobody acknowledged |
 | `contract:accept` | Records the API contract as published, after a release |
+| `docs:dev` | Runs the public documentation site at `http://localhost:4321/docs/runtime` |
+| `docs:build` | Builds the public documentation site into `docs/dist` |
+| `docs:check` | Builds the public documentation site and runs its checks |
 | `logs` | Prints the last development run's output |
 | `reset` | Deletes development containers, volumes, and `.data/` |
 
@@ -153,3 +157,57 @@ Change `api/openapi.yaml` first, then run `task generate` and commit the output.
 separate `tools/` module so that its dependencies stay out of the product module.
 
 `api-compatibility.md` defines which changes to the contract break clients and how one is acknowledged.
+
+## Public documentation
+
+The public documentation is the Astro Starlight project in `docs/`, built for `/docs/runtime` as
+[Public Documentation](public-documentation.md) describes. It has its own dependencies:
+
+```sh
+pnpm -C docs install --frozen-lockfile
+pnpm -C docs exec playwright install --only-shell chromium
+```
+
+`task docs:dev` serves it at `http://localhost:4321/docs/runtime`. `task docs:build` writes `docs/dist`, whose
+`index.html` is the page at `/docs/runtime`, together with `404.html` and `csp.json`. `task docs:check` builds the site
+and then runs the checks below. Both `task docs:build` and `task docs:check` need Go as well as Node, because the
+command-line reference is generated from the command definitions on every build.
+
+### Adding a page
+
+Create a Markdown or MDX file below `docs/src/content/docs/<section>/`. Its frontmatter needs `title`, `description`,
+and `status`, where `status` is `available`, `experimental`, or `planned`. The page shows its status as a badge, and the
+sidebar shows one too when the status is not `available`. The sidebar is built from the files and their frontmatter, so
+a new page appears without editing a navigation list. Use `sidebar.order` to position it within its section, and follow
+[Public Documentation](public-documentation.md) for what each kind of page contains. Planned capabilities get a short
+page that explains what they are for and links to `ROADMAP.md`; they must not include procedures or examples.
+
+Mark examples so that the checks can read them:
+
+- A fence marked `cli` holds one command. Its command path and every option must exist in the generated command tree.
+- A fence marked `api` holds one HTTP request: a method and path under `/api/v1`, optional headers, a blank line, and an
+  optional JSON body. The path, operation, query parameters, and body must match `api/openapi.yaml`.
+- A fence marked `runtime-config` holds YAML or JSON that must match the `PatchDocument` schema in `api/openapi.yaml`.
+
+The command-line reference in `docs/src/content/docs/reference/cli/` and its manifest in `docs/.generated/` are
+generated during each build and ignored by Git. Never edit them; a missing explanation belongs in the command
+definition, where the program's help output benefits too. The API reference is generated from `api/openapi.yaml` by
+`starlight-openapi`, grouped by tag. Configuration schemas, permissions, events, metrics, limits, and error codes are
+added as their sources are documented.
+
+### Checks
+
+`task docs:check` fails when the build fails, a page lacks a description or status, a status badge is missing, an
+example does not match its schema or command, an internal link or anchor is missing, `csp.json` does not list every
+inline script in `docs/dist`, a built page requests a resource from another host, or axe finds an accessibility
+violation. The browser checks cover the landing page, an overview, an API page, and a CLI page at 1440 and 360 pixels
+wide in both themes, and they fail on horizontal overflow, console errors, failed requests, or a search that cannot find
+a page. Links to other sites are not followed during the check.
+
+### Publication
+
+The website repository checks out a commit of Runtime on `main` whose `docs` continuous integration job passed, runs
+`pnpm -C docs install --frozen-lockfile` and `pnpm -C docs build`, and places `docs/dist` at `/docs/runtime`. Publication
+is owned by the website and needs no credential in this repository. Until the first release the pages describe the
+development version, and `docs/src/data/versions.ts` lists the versions that exist; the header switches between them
+only when that list has more than one entry.
