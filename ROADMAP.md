@@ -526,8 +526,11 @@ The API document and the ledger of audit actions are shared. The first workstrea
 - [x] Moves that publish a revision, with a preview of changed settings, so that old revisions stay reproducible
 - [ ] A permission to organise groups without changing configuration
 - [ ] A page for each group with its state, members, access, and activity, and with every capability as it arrives
-- [ ] Workflows and bulk operations that cover everything in a group and act on each instance once
-- [ ] Workflows that cover a new member at once, unless their author requires approval
+- [ ] **Partial:** Workflows and bulk operations that cover everything in a group and act on each instance once.
+  Workflows resolve home membership at run start and act on each instance once; included groups, bulk operations, and
+  approved membership are not built yet
+- [ ] **Partial:** Workflows that cover a new member at once, unless their author requires approval. New members are
+  covered by the next run; per-workflow approval is not built yet
 - [ ] A dashboard that always tells what lives in a group from what is also in it, checked with people who have not read
   the documentation
 
@@ -535,11 +538,23 @@ The API document and the ledger of audit actions are shared. The first workstrea
 
 These build on [groups](#groups).
 
-- [ ] Workflows defined once for an instance, a group, or a workspace, instead of a schedule for every server
-- [ ] Steps for power, commands, backups, deployments, and waiting, which end only when the work itself has ended
-- [ ] Schedules with time zones, rules for missed and overlapping runs, and a preview of the next runs
-- [ ] A recorded result for every run, step, and instance, with retries, time limits, and cancellation
-- [ ] Batches and a failure limit, so that one workflow does not stop every instance at once
+- [x] Workflows defined once for an instance, a group, or a workspace, instead of a schedule for every server.
+  **Verified:** definitions at workspace, group, and application scopes target scopes and instances, with overlapping
+  targets deduplicated and provenance recorded. Included-group membership waits for its resolver.
+- [ ] **Partial:** Steps for power, commands, backups, deployments, and waiting, which end only when the work itself
+  has ended. **Implemented and verified with fake actions:** all five step kinds run in order and wait for their work;
+  the server adapter routes power and deployment steps through ordinary operations and deploy releases, commands
+  through the console path, and backup steps through `workflows.BackupAction`. A real backup implementation and an
+  agent round trip through the adapter are not exercised yet
+- [x] Schedules with time zones, rules for missed and overlapping runs, and a preview of the next runs.
+  **Verified:** next-run calculations across time zones and daylight saving, missed-run skip and catch-up, overlap
+  skip and preview lists are tested.
+- [x] A recorded result for every run, step, and instance, with retries, time limits, and cancellation.
+  **Verified:** restart recovery, two servers without duplicates, retries, timeouts, cancellation, and per-instance
+  results are tested.
+- [x] Batches and a failure limit, so that one workflow does not stop every instance at once.
+  **Verified:** batch order, failure limit, skipped remainder, partial failure, and retry of failed instances are
+  tested.
 
 #### Datastores
 

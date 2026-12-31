@@ -328,6 +328,19 @@ func (handler *Handler) SendConsoleCommand(
 	httpapi.Respond(w, r, http.StatusNoContent, nil)
 }
 
+// internalSessionKey marks a session opened by background work rather than by an HTTP request. Its permissions are
+// still rechecked while it is open, but there is no caller credential to authenticate again.
+type internalSessionKey struct{}
+
+// SendCommand passes one line to an application through the ordinary console command mechanism, in the name of the
+// principal in the context. It is used by workflow steps and other background work.
+func (handler *Handler) SendCommand(ctx context.Context, workspace uuid.UUID, instance uuid.UUID, line string) error {
+	ctx = context.WithValue(ctx, internalSessionKey{}, true)
+	request := (&http.Request{Header: make(http.Header)}).WithContext(ctx)
+
+	return handler.command(request, workspace, instance, line)
+}
+
 func (handler *Handler) command(r *http.Request, workspace uuid.UUID, instance uuid.UUID, line string) error {
 	admitted, err := handler.admit(r.Context(), workspace, instance, access.ConsoleWrite)
 

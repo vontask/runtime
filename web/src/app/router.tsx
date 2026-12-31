@@ -33,6 +33,8 @@ import {ImportPage} from "@/features/templates/import-page";
 import {ListPage} from "@/features/templates/list-page";
 import {TemplatePage} from "@/features/templates/template-page";
 import {TransfersPage} from "@/features/transfers/transfers-page";
+import {WorkflowPage, WorkflowRunPage} from "@/features/workflows/workflow-page";
+import {WorkflowsPage} from "@/features/workflows/workflows-page";
 import {buttonClass} from "@/ui/button";
 import {Failure} from "@/ui/notice";
 
@@ -187,6 +189,9 @@ const pages = [
     createRoute({getParentRoute, path: "/revisions/$number", component: RevisionPage}),
     createRoute({getParentRoute, path: "/deployments", component: DeploymentsPage, staticData}),
     createRoute({getParentRoute, path: "/deployments/$deploymentId", component: DeploymentPage}),
+    createRoute({getParentRoute, path: "/workflows", component: WorkflowsPage, staticData}),
+    createRoute({getParentRoute, path: "/workflows/$workflowId", component: WorkflowPage}),
+    createRoute({getParentRoute, path: "/workflow-runs/$runId", component: WorkflowRunPage}),
     createRoute({getParentRoute, path: "/operations/$operationId", component: OperationPage}),
     createRoute({getParentRoute, path: "/releases/$releaseId", component: ReleasePage}),
     createRoute({getParentRoute, path: "/instances", component: InstancesPage, staticData}),

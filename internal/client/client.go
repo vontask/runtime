@@ -1622,6 +1622,222 @@ func (e WebhookState) Valid() bool {
 	}
 }
 
+// Defines values for WorkflowMissedRun.
+const (
+	WorkflowMissedRunRunOnce WorkflowMissedRun = "run_once"
+	WorkflowMissedRunSkip    WorkflowMissedRun = "skip"
+)
+
+// Valid indicates whether the value is a known member of the WorkflowMissedRun enum.
+func (e WorkflowMissedRun) Valid() bool {
+	switch e {
+	case WorkflowMissedRunRunOnce:
+		return true
+	case WorkflowMissedRunSkip:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkflowOverlap.
+const (
+	WorkflowOverlapCancel WorkflowOverlap = "cancel"
+	WorkflowOverlapSkip   WorkflowOverlap = "skip"
+)
+
+// Valid indicates whether the value is a known member of the WorkflowOverlap enum.
+func (e WorkflowOverlap) Valid() bool {
+	switch e {
+	case WorkflowOverlapCancel:
+		return true
+	case WorkflowOverlapSkip:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkflowPowerAction.
+const (
+	WorkflowPowerActionRestart WorkflowPowerAction = "restart"
+	WorkflowPowerActionStart   WorkflowPowerAction = "start"
+	WorkflowPowerActionStop    WorkflowPowerAction = "stop"
+)
+
+// Valid indicates whether the value is a known member of the WorkflowPowerAction enum.
+func (e WorkflowPowerAction) Valid() bool {
+	switch e {
+	case WorkflowPowerActionRestart:
+		return true
+	case WorkflowPowerActionStart:
+		return true
+	case WorkflowPowerActionStop:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkflowResultState.
+const (
+	WorkflowResultStateCancelled WorkflowResultState = "cancelled"
+	WorkflowResultStateFailed    WorkflowResultState = "failed"
+	WorkflowResultStatePending   WorkflowResultState = "pending"
+	WorkflowResultStateRefused   WorkflowResultState = "refused"
+	WorkflowResultStateRunning   WorkflowResultState = "running"
+	WorkflowResultStateSkipped   WorkflowResultState = "skipped"
+	WorkflowResultStateSucceeded WorkflowResultState = "succeeded"
+)
+
+// Valid indicates whether the value is a known member of the WorkflowResultState enum.
+func (e WorkflowResultState) Valid() bool {
+	switch e {
+	case WorkflowResultStateCancelled:
+		return true
+	case WorkflowResultStateFailed:
+		return true
+	case WorkflowResultStatePending:
+		return true
+	case WorkflowResultStateRefused:
+		return true
+	case WorkflowResultStateRunning:
+		return true
+	case WorkflowResultStateSkipped:
+		return true
+	case WorkflowResultStateSucceeded:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkflowRunState.
+const (
+	WorkflowRunStateCancelled WorkflowRunState = "cancelled"
+	WorkflowRunStateFailed    WorkflowRunState = "failed"
+	WorkflowRunStateQueued    WorkflowRunState = "queued"
+	WorkflowRunStateRunning   WorkflowRunState = "running"
+	WorkflowRunStateSkipped   WorkflowRunState = "skipped"
+	WorkflowRunStateSucceeded WorkflowRunState = "succeeded"
+)
+
+// Valid indicates whether the value is a known member of the WorkflowRunState enum.
+func (e WorkflowRunState) Valid() bool {
+	switch e {
+	case WorkflowRunStateCancelled:
+		return true
+	case WorkflowRunStateFailed:
+		return true
+	case WorkflowRunStateQueued:
+		return true
+	case WorkflowRunStateRunning:
+		return true
+	case WorkflowRunStateSkipped:
+		return true
+	case WorkflowRunStateSucceeded:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkflowStepKind.
+const (
+	WorkflowStepKindBackup  WorkflowStepKind = "backup"
+	WorkflowStepKindCommand WorkflowStepKind = "command"
+	WorkflowStepKindDeploy  WorkflowStepKind = "deploy"
+	WorkflowStepKindPower   WorkflowStepKind = "power"
+	WorkflowStepKindWait    WorkflowStepKind = "wait"
+)
+
+// Valid indicates whether the value is a known member of the WorkflowStepKind enum.
+func (e WorkflowStepKind) Valid() bool {
+	switch e {
+	case WorkflowStepKindBackup:
+		return true
+	case WorkflowStepKindCommand:
+		return true
+	case WorkflowStepKindDeploy:
+		return true
+	case WorkflowStepKindPower:
+		return true
+	case WorkflowStepKindWait:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkflowStepState.
+const (
+	WorkflowStepStateCancelled WorkflowStepState = "cancelled"
+	WorkflowStepStateFailed    WorkflowStepState = "failed"
+	WorkflowStepStatePending   WorkflowStepState = "pending"
+	WorkflowStepStateRunning   WorkflowStepState = "running"
+	WorkflowStepStateSkipped   WorkflowStepState = "skipped"
+	WorkflowStepStateSucceeded WorkflowStepState = "succeeded"
+)
+
+// Valid indicates whether the value is a known member of the WorkflowStepState enum.
+func (e WorkflowStepState) Valid() bool {
+	switch e {
+	case WorkflowStepStateCancelled:
+		return true
+	case WorkflowStepStateFailed:
+		return true
+	case WorkflowStepStatePending:
+		return true
+	case WorkflowStepStateRunning:
+		return true
+	case WorkflowStepStateSkipped:
+		return true
+	case WorkflowStepStateSucceeded:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkflowTargetKind.
+const (
+	WorkflowTargetKindInstance WorkflowTargetKind = "instance"
+	WorkflowTargetKindScope    WorkflowTargetKind = "scope"
+)
+
+// Valid indicates whether the value is a known member of the WorkflowTargetKind enum.
+func (e WorkflowTargetKind) Valid() bool {
+	switch e {
+	case WorkflowTargetKindInstance:
+		return true
+	case WorkflowTargetKindScope:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkflowTrigger.
+const (
+	Manual   WorkflowTrigger = "manual"
+	Retry    WorkflowTrigger = "retry"
+	Schedule WorkflowTrigger = "schedule"
+)
+
+// Valid indicates whether the value is a known member of the WorkflowTrigger enum.
+func (e WorkflowTrigger) Valid() bool {
+	switch e {
+	case Manual:
+		return true
+	case Retry:
+		return true
+	case Schedule:
+		return true
+	default:
+		return false
+	}
+}
+
 // AccountRecovery defines model for AccountRecovery.
 type AccountRecovery struct {
 	Code     string      `json:"code"`
@@ -5236,6 +5452,260 @@ type WebhookUpdate struct {
 	Types   *[]WebhookEventType `json:"types,omitempty"`
 }
 
+// Workflow defines model for Workflow.
+type Workflow struct {
+	// Author Who performed an action. The name is the one recorded at the time.
+	Author       Actor              `json:"author"`
+	BatchSize    int                `json:"batchSize"`
+	CreatedAt    time.Time          `json:"createdAt"`
+	Description  *string            `json:"description,omitempty"`
+	Enabled      bool               `json:"enabled"`
+	FailureLimit int                `json:"failureLimit"`
+	ID           openapi_types.UUID `json:"id"`
+	Name         string             `json:"name"`
+	ScopeID      openapi_types.UUID `json:"scopeId"`
+	Steps        []WorkflowStep     `json:"steps"`
+	Targets      []WorkflowTarget   `json:"targets"`
+	UpdatedAt    time.Time          `json:"updatedAt"`
+}
+
+// WorkflowCreate defines model for WorkflowCreate.
+type WorkflowCreate struct {
+	BatchSize   *int    `json:"batchSize,omitempty"`
+	Description *string `json:"description,omitempty"`
+	Enabled     *bool   `json:"enabled,omitempty"`
+
+	// FailureLimit How many failed instances stop the run. Zero means no limit.
+	FailureLimit *int   `json:"failureLimit,omitempty"`
+	Name         string `json:"name"`
+
+	// ScopeID The workspace root
+	ScopeID openapi_types.UUID `json:"scopeId"`
+	Steps   []WorkflowStep     `json:"steps"`
+	Targets []WorkflowTarget   `json:"targets"`
+}
+
+// WorkflowInstanceResult defines model for WorkflowInstanceResult.
+type WorkflowInstanceResult struct {
+	Attempt      int                 `json:"attempt"`
+	BackupID     *openapi_types.UUID `json:"backupId,omitempty"`
+	Code         *string             `json:"code,omitempty"`
+	DeploymentID *openapi_types.UUID `json:"deploymentId,omitempty"`
+	FinishedAt   *time.Time          `json:"finishedAt,omitempty"`
+	InstanceID   openapi_types.UUID  `json:"instanceId"`
+	Message      *string             `json:"message,omitempty"`
+	OperationID  *openapi_types.UUID `json:"operationId,omitempty"`
+
+	// Position The zero-based position of the step.
+	Position  int                 `json:"position"`
+	StartedAt *time.Time          `json:"startedAt,omitempty"`
+	State     WorkflowResultState `json:"state"`
+}
+
+// WorkflowMissedRun defines model for WorkflowMissedRun.
+type WorkflowMissedRun string
+
+// WorkflowNextRuns defines model for WorkflowNextRuns.
+type WorkflowNextRuns struct {
+	Items []time.Time `json:"items"`
+}
+
+// WorkflowOverlap defines model for WorkflowOverlap.
+type WorkflowOverlap string
+
+// WorkflowPage defines model for WorkflowPage.
+type WorkflowPage struct {
+	Items      []Workflow `json:"items"`
+	NextCursor *string    `json:"nextCursor,omitempty"`
+}
+
+// WorkflowPowerAction defines model for WorkflowPowerAction.
+type WorkflowPowerAction string
+
+// WorkflowResultState defines model for WorkflowResultState.
+type WorkflowResultState string
+
+// WorkflowRun defines model for WorkflowRun.
+type WorkflowRun struct {
+	// Author Who performed an action. The name is the one recorded at the time.
+	Author       Actor              `json:"author"`
+	BatchSize    int                `json:"batchSize"`
+	Cancelling   bool               `json:"cancelling"`
+	Code         *string            `json:"code,omitempty"`
+	CreatedAt    time.Time          `json:"createdAt"`
+	FailureLimit int                `json:"failureLimit"`
+	FinishedAt   *time.Time         `json:"finishedAt,omitempty"`
+	ID           openapi_types.UUID `json:"id"`
+	Message      *string            `json:"message,omitempty"`
+
+	// Results Present only when reading one run.
+	Results      *[]WorkflowInstanceResult `json:"results,omitempty"`
+	RetryOf      *openapi_types.UUID       `json:"retryOf,omitempty"`
+	ScheduleID   *openapi_types.UUID       `json:"scheduleId,omitempty"`
+	ScheduledFor *time.Time                `json:"scheduledFor,omitempty"`
+	StartedAt    *time.Time                `json:"startedAt,omitempty"`
+	State        WorkflowRunState          `json:"state"`
+
+	// Steps Present only when reading one run.
+	Steps *[]WorkflowStepResult `json:"steps,omitempty"`
+
+	// Targets Present only when reading one run.
+	Targets *[]WorkflowRunTarget `json:"targets,omitempty"`
+
+	// Total Instances resolved when the run started.
+	Total      int                `json:"total"`
+	Trigger    WorkflowTrigger    `json:"trigger"`
+	WorkflowID openapi_types.UUID `json:"workflowId"`
+}
+
+// WorkflowRunCreate defines model for WorkflowRunCreate.
+type WorkflowRunCreate struct {
+	BatchSize    *int `json:"batchSize,omitempty"`
+	FailureLimit *int `json:"failureLimit,omitempty"`
+}
+
+// WorkflowRunPage defines model for WorkflowRunPage.
+type WorkflowRunPage struct {
+	Items      []WorkflowRun `json:"items"`
+	NextCursor *string       `json:"nextCursor,omitempty"`
+}
+
+// WorkflowRunState defines model for WorkflowRunState.
+type WorkflowRunState string
+
+// WorkflowRunTarget defines model for WorkflowRunTarget.
+type WorkflowRunTarget struct {
+	ApplicationID openapi_types.UUID `json:"applicationId"`
+	EnvironmentID openapi_types.UUID `json:"environmentId"`
+	InstanceID    openapi_types.UUID `json:"instanceId"`
+	Name          string             `json:"name"`
+
+	// Origins Every target or group that resolved to this instance. Each instance appears once.
+	Origins []WorkflowTargetOrigin `json:"origins"`
+}
+
+// WorkflowSchedule defines model for WorkflowSchedule.
+type WorkflowSchedule struct {
+	// Author Who performed an action. The name is the one recorded at the time.
+	Author    Actor     `json:"author"`
+	CreatedAt time.Time `json:"createdAt"`
+
+	// Cron Five fields
+	Cron      string              `json:"cron"`
+	Enabled   bool                `json:"enabled"`
+	ID        openapi_types.UUID  `json:"id"`
+	LastRunAt *time.Time          `json:"lastRunAt,omitempty"`
+	LastRunID *openapi_types.UUID `json:"lastRunId,omitempty"`
+	MissedRun WorkflowMissedRun   `json:"missedRun"`
+	NextRunAt *time.Time          `json:"nextRunAt,omitempty"`
+	Overlap   WorkflowOverlap     `json:"overlap"`
+
+	// TimeZone An IANA time zone name.
+	TimeZone   string             `json:"timeZone"`
+	UpdatedAt  time.Time          `json:"updatedAt"`
+	WorkflowID openapi_types.UUID `json:"workflowId"`
+}
+
+// WorkflowScheduleCreate defines model for WorkflowScheduleCreate.
+type WorkflowScheduleCreate struct {
+	Cron      string             `json:"cron"`
+	Enabled   *bool              `json:"enabled,omitempty"`
+	MissedRun *WorkflowMissedRun `json:"missedRun,omitempty"`
+	Overlap   *WorkflowOverlap   `json:"overlap,omitempty"`
+	TimeZone  string             `json:"timeZone"`
+}
+
+// WorkflowSchedulePage defines model for WorkflowSchedulePage.
+type WorkflowSchedulePage struct {
+	Items []WorkflowSchedule `json:"items"`
+}
+
+// WorkflowScheduleUpdate defines model for WorkflowScheduleUpdate.
+type WorkflowScheduleUpdate struct {
+	Cron      string             `json:"cron"`
+	Enabled   *bool              `json:"enabled,omitempty"`
+	MissedRun *WorkflowMissedRun `json:"missedRun,omitempty"`
+	Overlap   *WorkflowOverlap   `json:"overlap,omitempty"`
+	TimeZone  string             `json:"timeZone"`
+}
+
+// WorkflowStep defines model for WorkflowStep.
+type WorkflowStep struct {
+	// Action Required for `power`.
+	Action *WorkflowPowerAction `json:"action,omitempty"`
+
+	// Command One line without line breaks. Required for `command`. Never written to the audit log.
+	Command *string          `json:"command,omitempty"`
+	Kind    WorkflowStepKind `json:"kind"`
+
+	// Label Optional label for `backup`.
+	Label *string `json:"label,omitempty"`
+
+	// ReleaseID Required for `deploy`.
+	ReleaseID *openapi_types.UUID `json:"releaseId,omitempty"`
+
+	// Retries Further attempts after a retryable failure. Defaults to 0.
+	Retries *int `json:"retries,omitempty"`
+
+	// Seconds Required for `wait`.
+	Seconds *int `json:"seconds,omitempty"`
+
+	// TimeoutSeconds Limit on each attempt of the step on one instance. Defaults to 300.
+	TimeoutSeconds *int `json:"timeoutSeconds,omitempty"`
+}
+
+// WorkflowStepKind defines model for WorkflowStepKind.
+type WorkflowStepKind string
+
+// WorkflowStepResult defines model for WorkflowStepResult.
+type WorkflowStepResult struct {
+	Attempt    int               `json:"attempt"`
+	Code       *string           `json:"code,omitempty"`
+	FinishedAt *time.Time        `json:"finishedAt,omitempty"`
+	Kind       WorkflowStepKind  `json:"kind"`
+	Message    *string           `json:"message,omitempty"`
+	Position   int               `json:"position"`
+	StartedAt  *time.Time        `json:"startedAt,omitempty"`
+	State      WorkflowStepState `json:"state"`
+}
+
+// WorkflowStepState defines model for WorkflowStepState.
+type WorkflowStepState string
+
+// WorkflowTarget defines model for WorkflowTarget.
+type WorkflowTarget struct {
+	// ID A scope ID or instance ID according to `kind`.
+	ID   openapi_types.UUID `json:"id"`
+	Kind WorkflowTargetKind `json:"kind"`
+
+	// Name A display name for the target. Read only.
+	Name *string `json:"name,omitempty"`
+}
+
+// WorkflowTargetKind defines model for WorkflowTargetKind.
+type WorkflowTargetKind string
+
+// WorkflowTargetOrigin defines model for WorkflowTargetOrigin.
+type WorkflowTargetOrigin struct {
+	ID   openapi_types.UUID `json:"id"`
+	Kind WorkflowTargetKind `json:"kind"`
+	Name *string            `json:"name,omitempty"`
+}
+
+// WorkflowTrigger defines model for WorkflowTrigger.
+type WorkflowTrigger string
+
+// WorkflowUpdate defines model for WorkflowUpdate.
+type WorkflowUpdate struct {
+	BatchSize    *int             `json:"batchSize,omitempty"`
+	Description  *string          `json:"description,omitempty"`
+	Enabled      *bool            `json:"enabled,omitempty"`
+	FailureLimit *int             `json:"failureLimit,omitempty"`
+	Name         string           `json:"name"`
+	Steps        []WorkflowStep   `json:"steps"`
+	Targets      []WorkflowTarget `json:"targets"`
+}
+
 // Workload defines model for Workload.
 type Workload struct {
 	Command *[]string `json:"command,omitempty"`
@@ -6216,6 +6686,60 @@ type ListWebhookDeliveriesParams struct {
 	State  *WebhookDeliveryState `form:"state,omitempty" json:"state,omitempty"`
 }
 
+// ListWorkflowRunsParams defines parameters for ListWorkflowRuns.
+type ListWorkflowRunsParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor     *Cursor             `form:"cursor,omitempty" json:"cursor,omitempty"`
+	WorkflowID *openapi_types.UUID `form:"workflowId,omitempty" json:"workflowId,omitempty"`
+
+	// InstanceID Return runs that targeted this instance at start.
+	InstanceID *openapi_types.UUID `form:"instanceId,omitempty" json:"instanceId,omitempty"`
+	State      *WorkflowRunState   `form:"state,omitempty" json:"state,omitempty"`
+}
+
+// RetryWorkflowRunParams defines parameters for RetryWorkflowRun.
+type RetryWorkflowRunParams struct {
+	// IdempotencyKey Repeating a key returns the original result. Reusing one with a different request fails with `idempotency_mismatch`.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
+// PreviewWorkflowScheduleParams defines parameters for PreviewWorkflowSchedule.
+type PreviewWorkflowScheduleParams struct {
+	Count *int `form:"count,omitempty" json:"count,omitempty"`
+}
+
+// ListWorkflowsParams defines parameters for ListWorkflows.
+type ListWorkflowsParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// ScopeID Restrict to definitions at this scope or a scope beneath it.
+	ScopeID *openapi_types.UUID `form:"scopeId,omitempty" json:"scopeId,omitempty"`
+	Enabled *bool               `form:"enabled,omitempty" json:"enabled,omitempty"`
+}
+
+// CreateWorkflowParams defines parameters for CreateWorkflow.
+type CreateWorkflowParams struct {
+	// IdempotencyKey Repeating a key returns the original result. Reusing one with a different request fails with `idempotency_mismatch`.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
+// CreateWorkflowRunParams defines parameters for CreateWorkflowRun.
+type CreateWorkflowRunParams struct {
+	// IdempotencyKey Repeating a key returns the original result. Reusing one with a different request fails with `idempotency_mismatch`.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
+// CreateWorkflowScheduleParams defines parameters for CreateWorkflowSchedule.
+type CreateWorkflowScheduleParams struct {
+	// IdempotencyKey Repeating a key returns the original result. Reusing one with a different request fails with `idempotency_mismatch`.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
 // CompleteAccountResetJSONRequestBody defines body for CompleteAccountReset for application/json ContentType.
 type CompleteAccountResetJSONRequestBody = AccountRecovery
 
@@ -6458,6 +6982,24 @@ type UpdateWebhookJSONRequestBody = WebhookUpdate
 
 // RotateWebhookSecretJSONRequestBody defines body for RotateWebhookSecret for application/json ContentType.
 type RotateWebhookSecretJSONRequestBody = WebhookRotation
+
+// RetryWorkflowRunJSONRequestBody defines body for RetryWorkflowRun for application/json ContentType.
+type RetryWorkflowRunJSONRequestBody = WorkflowRunCreate
+
+// UpdateWorkflowScheduleJSONRequestBody defines body for UpdateWorkflowSchedule for application/json ContentType.
+type UpdateWorkflowScheduleJSONRequestBody = WorkflowScheduleUpdate
+
+// CreateWorkflowJSONRequestBody defines body for CreateWorkflow for application/json ContentType.
+type CreateWorkflowJSONRequestBody = WorkflowCreate
+
+// UpdateWorkflowJSONRequestBody defines body for UpdateWorkflow for application/json ContentType.
+type UpdateWorkflowJSONRequestBody = WorkflowUpdate
+
+// CreateWorkflowRunJSONRequestBody defines body for CreateWorkflowRun for application/json ContentType.
+type CreateWorkflowRunJSONRequestBody = WorkflowRunCreate
+
+// CreateWorkflowScheduleJSONRequestBody defines body for CreateWorkflowSchedule for application/json ContentType.
+type CreateWorkflowScheduleJSONRequestBody = WorkflowScheduleCreate
 
 // RequestEditorFn is the function signature for the RequestEditor callback function
 type RequestEditorFn func(ctx context.Context, req *http.Request) error
@@ -8894,6 +9436,178 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /workspaces/{workspaceId}/webhooks/{webhookId}/secret (the `RotateWebhookSecret` operationId).
 	RotateWebhookSecret(ctx context.Context, workspaceID WorkspaceID, webhookID WebhookPath, body RotateWebhookSecretJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListWorkflowRuns List workflow runs, newest first.
+	//
+	// Needs `operation.read` at the workflow's scope or on one of a run's target instances.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/workflow-runs (the `ListWorkflowRuns` operationId).
+	ListWorkflowRuns(ctx context.Context, workspaceID WorkspaceID, params *ListWorkflowRunsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetWorkflowRun Read a run with its resolved targets, steps, and per-instance results.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/workflow-runs/{runId} (the `GetWorkflowRun` operationId).
+	GetWorkflowRun(ctx context.Context, workspaceID WorkspaceID, runID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CancelWorkflowRun Cancel a queued or running run.
+	//
+	// A queued run ends at once. A running run stops starting work and cancels its waits; work already handed to an agent may still finish as an ordinary operation. Needs `schedule.manage` at the definition's scope.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/workflow-runs/{runId}/cancel (the `CancelWorkflowRun` operationId).
+	CancelWorkflowRun(ctx context.Context, workspaceID WorkspaceID, runID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RetryWorkflowRunWithBody Queue a new run for the instances that failed or were refused.
+	//
+	// Needs `schedule.manage` at the definition's scope. Fails with `nothing_to_retry` when none failed.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/workflow-runs/{runId}/retry (the `RetryWorkflowRun` operationId).
+	RetryWorkflowRunWithBody(ctx context.Context, workspaceID WorkspaceID, runID openapi_types.UUID, params *RetryWorkflowRunParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RetryWorkflowRun Queue a new run for the instances that failed or were refused.
+	//
+	// Needs `schedule.manage` at the definition's scope. Fails with `nothing_to_retry` when none failed.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/workflow-runs/{runId}/retry (the `RetryWorkflowRun` operationId).
+	RetryWorkflowRun(ctx context.Context, workspaceID WorkspaceID, runID openapi_types.UUID, params *RetryWorkflowRunParams, body RetryWorkflowRunJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteWorkflowSchedule Delete a schedule.
+	//
+	// Needs `schedule.manage` at the workflow's scope.
+	//
+	// Corresponds with DELETE /workspaces/{workspaceId}/workflow-schedules/{scheduleId} (the `DeleteWorkflowSchedule` operationId).
+	DeleteWorkflowSchedule(ctx context.Context, workspaceID WorkspaceID, scheduleID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetWorkflowSchedule Read a schedule and its next run.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/workflow-schedules/{scheduleId} (the `GetWorkflowSchedule` operationId).
+	GetWorkflowSchedule(ctx context.Context, workspaceID WorkspaceID, scheduleID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateWorkflowScheduleWithBody Replace a schedule's timing and rules.
+	//
+	// Needs `schedule.manage` at the workflow's scope.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /workspaces/{workspaceId}/workflow-schedules/{scheduleId} (the `UpdateWorkflowSchedule` operationId).
+	UpdateWorkflowScheduleWithBody(ctx context.Context, workspaceID WorkspaceID, scheduleID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateWorkflowSchedule Replace a schedule's timing and rules.
+	//
+	// Needs `schedule.manage` at the workflow's scope.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /workspaces/{workspaceId}/workflow-schedules/{scheduleId} (the `UpdateWorkflowSchedule` operationId).
+	UpdateWorkflowSchedule(ctx context.Context, workspaceID WorkspaceID, scheduleID openapi_types.UUID, body UpdateWorkflowScheduleJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PreviewWorkflowSchedule Preview the next runs of a schedule in its time zone.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/workflow-schedules/{scheduleId}/next-runs (the `PreviewWorkflowSchedule` operationId).
+	PreviewWorkflowSchedule(ctx context.Context, workspaceID WorkspaceID, scheduleID openapi_types.UUID, params *PreviewWorkflowScheduleParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListWorkflows List workflow definitions visible to the caller.
+	//
+	// Needs `schedule.manage` somewhere in the workspace. Results are limited to scopes where the caller holds it.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/workflows (the `ListWorkflows` operationId).
+	ListWorkflows(ctx context.Context, workspaceID WorkspaceID, params *ListWorkflowsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateWorkflowWithBody Define a workflow for a workspace, a group, or an application.
+	//
+	// Needs `schedule.manage` at the definition's scope.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/workflows (the `CreateWorkflow` operationId).
+	CreateWorkflowWithBody(ctx context.Context, workspaceID WorkspaceID, params *CreateWorkflowParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateWorkflow Define a workflow for a workspace, a group, or an application.
+	//
+	// Needs `schedule.manage` at the definition's scope.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/workflows (the `CreateWorkflow` operationId).
+	CreateWorkflow(ctx context.Context, workspaceID WorkspaceID, params *CreateWorkflowParams, body CreateWorkflowJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteWorkflow Delete a workflow, its schedules, and its run records.
+	//
+	// Needs `schedule.manage` at the definition's scope. The audit log keeps the actions.
+	//
+	// Corresponds with DELETE /workspaces/{workspaceId}/workflows/{workflowId} (the `DeleteWorkflow` operationId).
+	DeleteWorkflow(ctx context.Context, workspaceID WorkspaceID, workflowID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetWorkflow Read a workflow definition.
+	//
+	// Needs `schedule.manage` at the definition's scope.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/workflows/{workflowId} (the `GetWorkflow` operationId).
+	GetWorkflow(ctx context.Context, workspaceID WorkspaceID, workflowID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateWorkflowWithBody Replace a workflow's name, steps, targets, and limits.
+	//
+	// Existing runs keep the steps they started with. Needs `schedule.manage` at the definition's scope.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /workspaces/{workspaceId}/workflows/{workflowId} (the `UpdateWorkflow` operationId).
+	UpdateWorkflowWithBody(ctx context.Context, workspaceID WorkspaceID, workflowID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateWorkflow Replace a workflow's name, steps, targets, and limits.
+	//
+	// Existing runs keep the steps they started with. Needs `schedule.manage` at the definition's scope.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /workspaces/{workspaceId}/workflows/{workflowId} (the `UpdateWorkflow` operationId).
+	UpdateWorkflow(ctx context.Context, workspaceID WorkspaceID, workflowID openapi_types.UUID, body UpdateWorkflowJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateWorkflowRunWithBody Queue a workflow run now.
+	//
+	// Targets are resolved when the run starts. Every step is authorised for each instance as the workflow's author when it runs. Needs `schedule.manage` at the definition's scope.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/workflows/{workflowId}/runs (the `CreateWorkflowRun` operationId).
+	CreateWorkflowRunWithBody(ctx context.Context, workspaceID WorkspaceID, workflowID openapi_types.UUID, params *CreateWorkflowRunParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateWorkflowRun Queue a workflow run now.
+	//
+	// Targets are resolved when the run starts. Every step is authorised for each instance as the workflow's author when it runs. Needs `schedule.manage` at the definition's scope.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/workflows/{workflowId}/runs (the `CreateWorkflowRun` operationId).
+	CreateWorkflowRun(ctx context.Context, workspaceID WorkspaceID, workflowID openapi_types.UUID, params *CreateWorkflowRunParams, body CreateWorkflowRunJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListWorkflowSchedules List the schedules of a workflow.
+	//
+	// Needs `schedule.manage` at the definition's scope.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/workflows/{workflowId}/schedules (the `ListWorkflowSchedules` operationId).
+	ListWorkflowSchedules(ctx context.Context, workspaceID WorkspaceID, workflowID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateWorkflowScheduleWithBody Schedule a workflow to run.
+	//
+	// Times are interpreted in `timeZone`. Needs `schedule.manage` at the definition's scope.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/workflows/{workflowId}/schedules (the `CreateWorkflowSchedule` operationId).
+	CreateWorkflowScheduleWithBody(ctx context.Context, workspaceID WorkspaceID, workflowID openapi_types.UUID, params *CreateWorkflowScheduleParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateWorkflowSchedule Schedule a workflow to run.
+	//
+	// Times are interpreted in `timeZone`. Needs `schedule.manage` at the definition's scope.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/workflows/{workflowId}/schedules (the `CreateWorkflowSchedule` operationId).
+	CreateWorkflowSchedule(ctx context.Context, workspaceID WorkspaceID, workflowID openapi_types.UUID, params *CreateWorkflowScheduleParams, body CreateWorkflowScheduleJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 }
 
 // CompleteAccountResetWithBody Set a new password with a one-time reset code.
@@ -14488,6 +15202,398 @@ func (c *Client) RotateWebhookSecretWithBody(ctx context.Context, workspaceID Wo
 // Corresponds with POST /workspaces/{workspaceId}/webhooks/{webhookId}/secret (the `RotateWebhookSecret` operationId).
 func (c *Client) RotateWebhookSecret(ctx context.Context, workspaceID WorkspaceID, webhookID WebhookPath, body RotateWebhookSecretJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewRotateWebhookSecretRequest(c.Server, workspaceID, webhookID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListWorkflowRuns List workflow runs, newest first.
+//
+// Needs `operation.read` at the workflow's scope or on one of a run's target instances.
+//
+// Corresponds with GET /workspaces/{workspaceId}/workflow-runs (the `ListWorkflowRuns` operationId).
+func (c *Client) ListWorkflowRuns(ctx context.Context, workspaceID WorkspaceID, params *ListWorkflowRunsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListWorkflowRunsRequest(c.Server, workspaceID, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetWorkflowRun Read a run with its resolved targets, steps, and per-instance results.
+//
+// Corresponds with GET /workspaces/{workspaceId}/workflow-runs/{runId} (the `GetWorkflowRun` operationId).
+func (c *Client) GetWorkflowRun(ctx context.Context, workspaceID WorkspaceID, runID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetWorkflowRunRequest(c.Server, workspaceID, runID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CancelWorkflowRun Cancel a queued or running run.
+//
+// A queued run ends at once. A running run stops starting work and cancels its waits; work already handed to an agent may still finish as an ordinary operation. Needs `schedule.manage` at the definition's scope.
+//
+// Corresponds with POST /workspaces/{workspaceId}/workflow-runs/{runId}/cancel (the `CancelWorkflowRun` operationId).
+func (c *Client) CancelWorkflowRun(ctx context.Context, workspaceID WorkspaceID, runID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCancelWorkflowRunRequest(c.Server, workspaceID, runID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RetryWorkflowRunWithBody Queue a new run for the instances that failed or were refused.
+//
+// Needs `schedule.manage` at the definition's scope. Fails with `nothing_to_retry` when none failed.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/workflow-runs/{runId}/retry (the `RetryWorkflowRun` operationId).
+func (c *Client) RetryWorkflowRunWithBody(ctx context.Context, workspaceID WorkspaceID, runID openapi_types.UUID, params *RetryWorkflowRunParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRetryWorkflowRunRequestWithBody(c.Server, workspaceID, runID, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RetryWorkflowRun Queue a new run for the instances that failed or were refused.
+//
+// Needs `schedule.manage` at the definition's scope. Fails with `nothing_to_retry` when none failed.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/workflow-runs/{runId}/retry (the `RetryWorkflowRun` operationId).
+func (c *Client) RetryWorkflowRun(ctx context.Context, workspaceID WorkspaceID, runID openapi_types.UUID, params *RetryWorkflowRunParams, body RetryWorkflowRunJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRetryWorkflowRunRequest(c.Server, workspaceID, runID, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteWorkflowSchedule Delete a schedule.
+//
+// Needs `schedule.manage` at the workflow's scope.
+//
+// Corresponds with DELETE /workspaces/{workspaceId}/workflow-schedules/{scheduleId} (the `DeleteWorkflowSchedule` operationId).
+func (c *Client) DeleteWorkflowSchedule(ctx context.Context, workspaceID WorkspaceID, scheduleID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteWorkflowScheduleRequest(c.Server, workspaceID, scheduleID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetWorkflowSchedule Read a schedule and its next run.
+//
+// Corresponds with GET /workspaces/{workspaceId}/workflow-schedules/{scheduleId} (the `GetWorkflowSchedule` operationId).
+func (c *Client) GetWorkflowSchedule(ctx context.Context, workspaceID WorkspaceID, scheduleID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetWorkflowScheduleRequest(c.Server, workspaceID, scheduleID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateWorkflowScheduleWithBody Replace a schedule's timing and rules.
+//
+// Needs `schedule.manage` at the workflow's scope.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /workspaces/{workspaceId}/workflow-schedules/{scheduleId} (the `UpdateWorkflowSchedule` operationId).
+func (c *Client) UpdateWorkflowScheduleWithBody(ctx context.Context, workspaceID WorkspaceID, scheduleID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateWorkflowScheduleRequestWithBody(c.Server, workspaceID, scheduleID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateWorkflowSchedule Replace a schedule's timing and rules.
+//
+// Needs `schedule.manage` at the workflow's scope.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /workspaces/{workspaceId}/workflow-schedules/{scheduleId} (the `UpdateWorkflowSchedule` operationId).
+func (c *Client) UpdateWorkflowSchedule(ctx context.Context, workspaceID WorkspaceID, scheduleID openapi_types.UUID, body UpdateWorkflowScheduleJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateWorkflowScheduleRequest(c.Server, workspaceID, scheduleID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PreviewWorkflowSchedule Preview the next runs of a schedule in its time zone.
+//
+// Corresponds with GET /workspaces/{workspaceId}/workflow-schedules/{scheduleId}/next-runs (the `PreviewWorkflowSchedule` operationId).
+func (c *Client) PreviewWorkflowSchedule(ctx context.Context, workspaceID WorkspaceID, scheduleID openapi_types.UUID, params *PreviewWorkflowScheduleParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPreviewWorkflowScheduleRequest(c.Server, workspaceID, scheduleID, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListWorkflows List workflow definitions visible to the caller.
+//
+// Needs `schedule.manage` somewhere in the workspace. Results are limited to scopes where the caller holds it.
+//
+// Corresponds with GET /workspaces/{workspaceId}/workflows (the `ListWorkflows` operationId).
+func (c *Client) ListWorkflows(ctx context.Context, workspaceID WorkspaceID, params *ListWorkflowsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListWorkflowsRequest(c.Server, workspaceID, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateWorkflowWithBody Define a workflow for a workspace, a group, or an application.
+//
+// Needs `schedule.manage` at the definition's scope.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/workflows (the `CreateWorkflow` operationId).
+func (c *Client) CreateWorkflowWithBody(ctx context.Context, workspaceID WorkspaceID, params *CreateWorkflowParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateWorkflowRequestWithBody(c.Server, workspaceID, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateWorkflow Define a workflow for a workspace, a group, or an application.
+//
+// Needs `schedule.manage` at the definition's scope.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/workflows (the `CreateWorkflow` operationId).
+func (c *Client) CreateWorkflow(ctx context.Context, workspaceID WorkspaceID, params *CreateWorkflowParams, body CreateWorkflowJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateWorkflowRequest(c.Server, workspaceID, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteWorkflow Delete a workflow, its schedules, and its run records.
+//
+// Needs `schedule.manage` at the definition's scope. The audit log keeps the actions.
+//
+// Corresponds with DELETE /workspaces/{workspaceId}/workflows/{workflowId} (the `DeleteWorkflow` operationId).
+func (c *Client) DeleteWorkflow(ctx context.Context, workspaceID WorkspaceID, workflowID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteWorkflowRequest(c.Server, workspaceID, workflowID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetWorkflow Read a workflow definition.
+//
+// Needs `schedule.manage` at the definition's scope.
+//
+// Corresponds with GET /workspaces/{workspaceId}/workflows/{workflowId} (the `GetWorkflow` operationId).
+func (c *Client) GetWorkflow(ctx context.Context, workspaceID WorkspaceID, workflowID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetWorkflowRequest(c.Server, workspaceID, workflowID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateWorkflowWithBody Replace a workflow's name, steps, targets, and limits.
+//
+// Existing runs keep the steps they started with. Needs `schedule.manage` at the definition's scope.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /workspaces/{workspaceId}/workflows/{workflowId} (the `UpdateWorkflow` operationId).
+func (c *Client) UpdateWorkflowWithBody(ctx context.Context, workspaceID WorkspaceID, workflowID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateWorkflowRequestWithBody(c.Server, workspaceID, workflowID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateWorkflow Replace a workflow's name, steps, targets, and limits.
+//
+// Existing runs keep the steps they started with. Needs `schedule.manage` at the definition's scope.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /workspaces/{workspaceId}/workflows/{workflowId} (the `UpdateWorkflow` operationId).
+func (c *Client) UpdateWorkflow(ctx context.Context, workspaceID WorkspaceID, workflowID openapi_types.UUID, body UpdateWorkflowJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateWorkflowRequest(c.Server, workspaceID, workflowID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateWorkflowRunWithBody Queue a workflow run now.
+//
+// Targets are resolved when the run starts. Every step is authorised for each instance as the workflow's author when it runs. Needs `schedule.manage` at the definition's scope.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/workflows/{workflowId}/runs (the `CreateWorkflowRun` operationId).
+func (c *Client) CreateWorkflowRunWithBody(ctx context.Context, workspaceID WorkspaceID, workflowID openapi_types.UUID, params *CreateWorkflowRunParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateWorkflowRunRequestWithBody(c.Server, workspaceID, workflowID, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateWorkflowRun Queue a workflow run now.
+//
+// Targets are resolved when the run starts. Every step is authorised for each instance as the workflow's author when it runs. Needs `schedule.manage` at the definition's scope.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/workflows/{workflowId}/runs (the `CreateWorkflowRun` operationId).
+func (c *Client) CreateWorkflowRun(ctx context.Context, workspaceID WorkspaceID, workflowID openapi_types.UUID, params *CreateWorkflowRunParams, body CreateWorkflowRunJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateWorkflowRunRequest(c.Server, workspaceID, workflowID, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListWorkflowSchedules List the schedules of a workflow.
+//
+// Needs `schedule.manage` at the definition's scope.
+//
+// Corresponds with GET /workspaces/{workspaceId}/workflows/{workflowId}/schedules (the `ListWorkflowSchedules` operationId).
+func (c *Client) ListWorkflowSchedules(ctx context.Context, workspaceID WorkspaceID, workflowID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListWorkflowSchedulesRequest(c.Server, workspaceID, workflowID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateWorkflowScheduleWithBody Schedule a workflow to run.
+//
+// Times are interpreted in `timeZone`. Needs `schedule.manage` at the definition's scope.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/workflows/{workflowId}/schedules (the `CreateWorkflowSchedule` operationId).
+func (c *Client) CreateWorkflowScheduleWithBody(ctx context.Context, workspaceID WorkspaceID, workflowID openapi_types.UUID, params *CreateWorkflowScheduleParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateWorkflowScheduleRequestWithBody(c.Server, workspaceID, workflowID, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateWorkflowSchedule Schedule a workflow to run.
+//
+// Times are interpreted in `timeZone`. Needs `schedule.manage` at the definition's scope.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/workflows/{workflowId}/schedules (the `CreateWorkflowSchedule` operationId).
+func (c *Client) CreateWorkflowSchedule(ctx context.Context, workspaceID WorkspaceID, workflowID openapi_types.UUID, params *CreateWorkflowScheduleParams, body CreateWorkflowScheduleJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateWorkflowScheduleRequest(c.Server, workspaceID, workflowID, params, body)
 	if err != nil {
 		return nil, err
 	}
@@ -28512,6 +29618,944 @@ func NewRotateWebhookSecretRequestWithBody(server string, workspaceID WorkspaceI
 	return req, nil
 }
 
+// NewListWorkflowRunsRequest constructs an http.Request for the ListWorkflowRuns method
+func NewListWorkflowRunsRequest(server string, workspaceID WorkspaceID, params *ListWorkflowRunsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/workflow-runs"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.WorkflowID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "workflowId", *params.WorkflowID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.InstanceID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "instanceId", *params.InstanceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.State != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "state", *params.State, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetWorkflowRunRequest constructs an http.Request for the GetWorkflowRun method
+func NewGetWorkflowRunRequest(server string, workspaceID WorkspaceID, runID openapi_types.UUID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "runId", runID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/workflow-runs/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCancelWorkflowRunRequest constructs an http.Request for the CancelWorkflowRun method
+func NewCancelWorkflowRunRequest(server string, workspaceID WorkspaceID, runID openapi_types.UUID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "runId", runID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/workflow-runs/" + pathParam1 + "/cancel"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewRetryWorkflowRunRequest calls the generic RetryWorkflowRun builder with application/json body
+func NewRetryWorkflowRunRequest(server string, workspaceID WorkspaceID, runID openapi_types.UUID, params *RetryWorkflowRunParams, body RetryWorkflowRunJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewRetryWorkflowRunRequestWithBody(server, workspaceID, runID, params, "application/json", bodyReader)
+}
+
+// NewRetryWorkflowRunRequestWithBody constructs an http.Request for the RetryWorkflowRun method, with any body, and a specified content type
+func NewRetryWorkflowRunRequestWithBody(server string, workspaceID WorkspaceID, runID openapi_types.UUID, params *RetryWorkflowRunParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "runId", runID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/workflow-runs/" + pathParam1 + "/retry"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	if params != nil {
+
+		if params.IdempotencyKey != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "Idempotency-Key", *params.IdempotencyKey, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("Idempotency-Key", headerParam0)
+		}
+
+	}
+
+	return req, nil
+}
+
+// NewDeleteWorkflowScheduleRequest constructs an http.Request for the DeleteWorkflowSchedule method
+func NewDeleteWorkflowScheduleRequest(server string, workspaceID WorkspaceID, scheduleID openapi_types.UUID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "scheduleId", scheduleID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/workflow-schedules/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetWorkflowScheduleRequest constructs an http.Request for the GetWorkflowSchedule method
+func NewGetWorkflowScheduleRequest(server string, workspaceID WorkspaceID, scheduleID openapi_types.UUID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "scheduleId", scheduleID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/workflow-schedules/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewUpdateWorkflowScheduleRequest calls the generic UpdateWorkflowSchedule builder with application/json body
+func NewUpdateWorkflowScheduleRequest(server string, workspaceID WorkspaceID, scheduleID openapi_types.UUID, body UpdateWorkflowScheduleJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewUpdateWorkflowScheduleRequestWithBody(server, workspaceID, scheduleID, "application/json", bodyReader)
+}
+
+// NewUpdateWorkflowScheduleRequestWithBody constructs an http.Request for the UpdateWorkflowSchedule method, with any body, and a specified content type
+func NewUpdateWorkflowScheduleRequestWithBody(server string, workspaceID WorkspaceID, scheduleID openapi_types.UUID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "scheduleId", scheduleID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/workflow-schedules/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewPreviewWorkflowScheduleRequest constructs an http.Request for the PreviewWorkflowSchedule method
+func NewPreviewWorkflowScheduleRequest(server string, workspaceID WorkspaceID, scheduleID openapi_types.UUID, params *PreviewWorkflowScheduleParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "scheduleId", scheduleID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/workflow-schedules/" + pathParam1 + "/next-runs"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Count != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "count", *params.Count, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListWorkflowsRequest constructs an http.Request for the ListWorkflows method
+func NewListWorkflowsRequest(server string, workspaceID WorkspaceID, params *ListWorkflowsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/workflows"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ScopeID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "scopeId", *params.ScopeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Enabled != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "enabled", *params.Enabled, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreateWorkflowRequest calls the generic CreateWorkflow builder with application/json body
+func NewCreateWorkflowRequest(server string, workspaceID WorkspaceID, params *CreateWorkflowParams, body CreateWorkflowJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateWorkflowRequestWithBody(server, workspaceID, params, "application/json", bodyReader)
+}
+
+// NewCreateWorkflowRequestWithBody constructs an http.Request for the CreateWorkflow method, with any body, and a specified content type
+func NewCreateWorkflowRequestWithBody(server string, workspaceID WorkspaceID, params *CreateWorkflowParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/workflows"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	if params != nil {
+
+		if params.IdempotencyKey != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "Idempotency-Key", *params.IdempotencyKey, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("Idempotency-Key", headerParam0)
+		}
+
+	}
+
+	return req, nil
+}
+
+// NewDeleteWorkflowRequest constructs an http.Request for the DeleteWorkflow method
+func NewDeleteWorkflowRequest(server string, workspaceID WorkspaceID, workflowID openapi_types.UUID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "workflowId", workflowID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/workflows/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetWorkflowRequest constructs an http.Request for the GetWorkflow method
+func NewGetWorkflowRequest(server string, workspaceID WorkspaceID, workflowID openapi_types.UUID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "workflowId", workflowID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/workflows/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewUpdateWorkflowRequest calls the generic UpdateWorkflow builder with application/json body
+func NewUpdateWorkflowRequest(server string, workspaceID WorkspaceID, workflowID openapi_types.UUID, body UpdateWorkflowJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewUpdateWorkflowRequestWithBody(server, workspaceID, workflowID, "application/json", bodyReader)
+}
+
+// NewUpdateWorkflowRequestWithBody constructs an http.Request for the UpdateWorkflow method, with any body, and a specified content type
+func NewUpdateWorkflowRequestWithBody(server string, workspaceID WorkspaceID, workflowID openapi_types.UUID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "workflowId", workflowID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/workflows/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewCreateWorkflowRunRequest calls the generic CreateWorkflowRun builder with application/json body
+func NewCreateWorkflowRunRequest(server string, workspaceID WorkspaceID, workflowID openapi_types.UUID, params *CreateWorkflowRunParams, body CreateWorkflowRunJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateWorkflowRunRequestWithBody(server, workspaceID, workflowID, params, "application/json", bodyReader)
+}
+
+// NewCreateWorkflowRunRequestWithBody constructs an http.Request for the CreateWorkflowRun method, with any body, and a specified content type
+func NewCreateWorkflowRunRequestWithBody(server string, workspaceID WorkspaceID, workflowID openapi_types.UUID, params *CreateWorkflowRunParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "workflowId", workflowID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/workflows/" + pathParam1 + "/runs"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	if params != nil {
+
+		if params.IdempotencyKey != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "Idempotency-Key", *params.IdempotencyKey, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("Idempotency-Key", headerParam0)
+		}
+
+	}
+
+	return req, nil
+}
+
+// NewListWorkflowSchedulesRequest constructs an http.Request for the ListWorkflowSchedules method
+func NewListWorkflowSchedulesRequest(server string, workspaceID WorkspaceID, workflowID openapi_types.UUID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "workflowId", workflowID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/workflows/" + pathParam1 + "/schedules"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreateWorkflowScheduleRequest calls the generic CreateWorkflowSchedule builder with application/json body
+func NewCreateWorkflowScheduleRequest(server string, workspaceID WorkspaceID, workflowID openapi_types.UUID, params *CreateWorkflowScheduleParams, body CreateWorkflowScheduleJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateWorkflowScheduleRequestWithBody(server, workspaceID, workflowID, params, "application/json", bodyReader)
+}
+
+// NewCreateWorkflowScheduleRequestWithBody constructs an http.Request for the CreateWorkflowSchedule method, with any body, and a specified content type
+func NewCreateWorkflowScheduleRequestWithBody(server string, workspaceID WorkspaceID, workflowID openapi_types.UUID, params *CreateWorkflowScheduleParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "workflowId", workflowID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/workflows/" + pathParam1 + "/schedules"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	if params != nil {
+
+		if params.IdempotencyKey != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "Idempotency-Key", *params.IdempotencyKey, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("Idempotency-Key", headerParam0)
+		}
+
+	}
+
+	return req, nil
+}
+
 func (c *Client) applyEditors(ctx context.Context, req *http.Request, additionalEditors []RequestEditorFn) error {
 	for _, r := range c.RequestEditors {
 		if err := r(ctx, req); err != nil {
@@ -31235,6 +33279,198 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /workspaces/{workspaceId}/webhooks/{webhookId}/secret (the `RotateWebhookSecret` operationId).
 	RotateWebhookSecretWithResponse(ctx context.Context, workspaceID WorkspaceID, webhookID WebhookPath, body RotateWebhookSecretJSONRequestBody, reqEditors ...RequestEditorFn) (*RotateWebhookSecretResponse, error)
+
+	// ListWorkflowRunsWithResponse List workflow runs, newest first.
+	//
+	// Needs `operation.read` at the workflow's scope or on one of a run's target instances.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/workflow-runs (the `ListWorkflowRuns` operationId).
+	ListWorkflowRunsWithResponse(ctx context.Context, workspaceID WorkspaceID, params *ListWorkflowRunsParams, reqEditors ...RequestEditorFn) (*ListWorkflowRunsResponse, error)
+
+	// GetWorkflowRunWithResponse Read a run with its resolved targets, steps, and per-instance results.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/workflow-runs/{runId} (the `GetWorkflowRun` operationId).
+	GetWorkflowRunWithResponse(ctx context.Context, workspaceID WorkspaceID, runID openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetWorkflowRunResponse, error)
+
+	// CancelWorkflowRunWithResponse Cancel a queued or running run.
+	//
+	// A queued run ends at once. A running run stops starting work and cancels its waits; work already handed to an agent may still finish as an ordinary operation. Needs `schedule.manage` at the definition's scope.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/workflow-runs/{runId}/cancel (the `CancelWorkflowRun` operationId).
+	CancelWorkflowRunWithResponse(ctx context.Context, workspaceID WorkspaceID, runID openapi_types.UUID, reqEditors ...RequestEditorFn) (*CancelWorkflowRunResponse, error)
+
+	// RetryWorkflowRunWithBodyWithResponse Queue a new run for the instances that failed or were refused.
+	//
+	// Needs `schedule.manage` at the definition's scope. Fails with `nothing_to_retry` when none failed.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/workflow-runs/{runId}/retry (the `RetryWorkflowRun` operationId).
+	RetryWorkflowRunWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, runID openapi_types.UUID, params *RetryWorkflowRunParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RetryWorkflowRunResponse, error)
+
+	// RetryWorkflowRunWithResponse Queue a new run for the instances that failed or were refused.
+	//
+	// Needs `schedule.manage` at the definition's scope. Fails with `nothing_to_retry` when none failed.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/workflow-runs/{runId}/retry (the `RetryWorkflowRun` operationId).
+	RetryWorkflowRunWithResponse(ctx context.Context, workspaceID WorkspaceID, runID openapi_types.UUID, params *RetryWorkflowRunParams, body RetryWorkflowRunJSONRequestBody, reqEditors ...RequestEditorFn) (*RetryWorkflowRunResponse, error)
+
+	// DeleteWorkflowScheduleWithResponse Delete a schedule.
+	//
+	// Needs `schedule.manage` at the workflow's scope.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /workspaces/{workspaceId}/workflow-schedules/{scheduleId} (the `DeleteWorkflowSchedule` operationId).
+	DeleteWorkflowScheduleWithResponse(ctx context.Context, workspaceID WorkspaceID, scheduleID openapi_types.UUID, reqEditors ...RequestEditorFn) (*DeleteWorkflowScheduleResponse, error)
+
+	// GetWorkflowScheduleWithResponse Read a schedule and its next run.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/workflow-schedules/{scheduleId} (the `GetWorkflowSchedule` operationId).
+	GetWorkflowScheduleWithResponse(ctx context.Context, workspaceID WorkspaceID, scheduleID openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetWorkflowScheduleResponse, error)
+
+	// UpdateWorkflowScheduleWithBodyWithResponse Replace a schedule's timing and rules.
+	//
+	// Needs `schedule.manage` at the workflow's scope.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /workspaces/{workspaceId}/workflow-schedules/{scheduleId} (the `UpdateWorkflowSchedule` operationId).
+	UpdateWorkflowScheduleWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, scheduleID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateWorkflowScheduleResponse, error)
+
+	// UpdateWorkflowScheduleWithResponse Replace a schedule's timing and rules.
+	//
+	// Needs `schedule.manage` at the workflow's scope.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /workspaces/{workspaceId}/workflow-schedules/{scheduleId} (the `UpdateWorkflowSchedule` operationId).
+	UpdateWorkflowScheduleWithResponse(ctx context.Context, workspaceID WorkspaceID, scheduleID openapi_types.UUID, body UpdateWorkflowScheduleJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateWorkflowScheduleResponse, error)
+
+	// PreviewWorkflowScheduleWithResponse Preview the next runs of a schedule in its time zone.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/workflow-schedules/{scheduleId}/next-runs (the `PreviewWorkflowSchedule` operationId).
+	PreviewWorkflowScheduleWithResponse(ctx context.Context, workspaceID WorkspaceID, scheduleID openapi_types.UUID, params *PreviewWorkflowScheduleParams, reqEditors ...RequestEditorFn) (*PreviewWorkflowScheduleResponse, error)
+
+	// ListWorkflowsWithResponse List workflow definitions visible to the caller.
+	//
+	// Needs `schedule.manage` somewhere in the workspace. Results are limited to scopes where the caller holds it.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/workflows (the `ListWorkflows` operationId).
+	ListWorkflowsWithResponse(ctx context.Context, workspaceID WorkspaceID, params *ListWorkflowsParams, reqEditors ...RequestEditorFn) (*ListWorkflowsResponse, error)
+
+	// CreateWorkflowWithBodyWithResponse Define a workflow for a workspace, a group, or an application.
+	//
+	// Needs `schedule.manage` at the definition's scope.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/workflows (the `CreateWorkflow` operationId).
+	CreateWorkflowWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, params *CreateWorkflowParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateWorkflowResponse, error)
+
+	// CreateWorkflowWithResponse Define a workflow for a workspace, a group, or an application.
+	//
+	// Needs `schedule.manage` at the definition's scope.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/workflows (the `CreateWorkflow` operationId).
+	CreateWorkflowWithResponse(ctx context.Context, workspaceID WorkspaceID, params *CreateWorkflowParams, body CreateWorkflowJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateWorkflowResponse, error)
+
+	// DeleteWorkflowWithResponse Delete a workflow, its schedules, and its run records.
+	//
+	// Needs `schedule.manage` at the definition's scope. The audit log keeps the actions.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /workspaces/{workspaceId}/workflows/{workflowId} (the `DeleteWorkflow` operationId).
+	DeleteWorkflowWithResponse(ctx context.Context, workspaceID WorkspaceID, workflowID openapi_types.UUID, reqEditors ...RequestEditorFn) (*DeleteWorkflowResponse, error)
+
+	// GetWorkflowWithResponse Read a workflow definition.
+	//
+	// Needs `schedule.manage` at the definition's scope.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/workflows/{workflowId} (the `GetWorkflow` operationId).
+	GetWorkflowWithResponse(ctx context.Context, workspaceID WorkspaceID, workflowID openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetWorkflowResponse, error)
+
+	// UpdateWorkflowWithBodyWithResponse Replace a workflow's name, steps, targets, and limits.
+	//
+	// Existing runs keep the steps they started with. Needs `schedule.manage` at the definition's scope.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /workspaces/{workspaceId}/workflows/{workflowId} (the `UpdateWorkflow` operationId).
+	UpdateWorkflowWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, workflowID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateWorkflowResponse, error)
+
+	// UpdateWorkflowWithResponse Replace a workflow's name, steps, targets, and limits.
+	//
+	// Existing runs keep the steps they started with. Needs `schedule.manage` at the definition's scope.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /workspaces/{workspaceId}/workflows/{workflowId} (the `UpdateWorkflow` operationId).
+	UpdateWorkflowWithResponse(ctx context.Context, workspaceID WorkspaceID, workflowID openapi_types.UUID, body UpdateWorkflowJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateWorkflowResponse, error)
+
+	// CreateWorkflowRunWithBodyWithResponse Queue a workflow run now.
+	//
+	// Targets are resolved when the run starts. Every step is authorised for each instance as the workflow's author when it runs. Needs `schedule.manage` at the definition's scope.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/workflows/{workflowId}/runs (the `CreateWorkflowRun` operationId).
+	CreateWorkflowRunWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, workflowID openapi_types.UUID, params *CreateWorkflowRunParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateWorkflowRunResponse, error)
+
+	// CreateWorkflowRunWithResponse Queue a workflow run now.
+	//
+	// Targets are resolved when the run starts. Every step is authorised for each instance as the workflow's author when it runs. Needs `schedule.manage` at the definition's scope.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/workflows/{workflowId}/runs (the `CreateWorkflowRun` operationId).
+	CreateWorkflowRunWithResponse(ctx context.Context, workspaceID WorkspaceID, workflowID openapi_types.UUID, params *CreateWorkflowRunParams, body CreateWorkflowRunJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateWorkflowRunResponse, error)
+
+	// ListWorkflowSchedulesWithResponse List the schedules of a workflow.
+	//
+	// Needs `schedule.manage` at the definition's scope.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/workflows/{workflowId}/schedules (the `ListWorkflowSchedules` operationId).
+	ListWorkflowSchedulesWithResponse(ctx context.Context, workspaceID WorkspaceID, workflowID openapi_types.UUID, reqEditors ...RequestEditorFn) (*ListWorkflowSchedulesResponse, error)
+
+	// CreateWorkflowScheduleWithBodyWithResponse Schedule a workflow to run.
+	//
+	// Times are interpreted in `timeZone`. Needs `schedule.manage` at the definition's scope.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/workflows/{workflowId}/schedules (the `CreateWorkflowSchedule` operationId).
+	CreateWorkflowScheduleWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, workflowID openapi_types.UUID, params *CreateWorkflowScheduleParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateWorkflowScheduleResponse, error)
+
+	// CreateWorkflowScheduleWithResponse Schedule a workflow to run.
+	//
+	// Times are interpreted in `timeZone`. Needs `schedule.manage` at the definition's scope.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/workflows/{workflowId}/schedules (the `CreateWorkflowSchedule` operationId).
+	CreateWorkflowScheduleWithResponse(ctx context.Context, workspaceID WorkspaceID, workflowID openapi_types.UUID, params *CreateWorkflowScheduleParams, body CreateWorkflowScheduleJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateWorkflowScheduleResponse, error)
 }
 
 type CompleteAccountResetResponse struct {
@@ -42705,6 +44941,760 @@ func (r RotateWebhookSecretResponse) ContentType() string {
 	return ""
 }
 
+type ListWorkflowRunsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *WorkflowRunPage
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListWorkflowRunsResponse) GetJSON200() *WorkflowRunPage {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListWorkflowRunsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListWorkflowRunsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListWorkflowRunsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListWorkflowRunsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListWorkflowRunsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetWorkflowRunResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *WorkflowRun
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetWorkflowRunResponse) GetJSON200() *WorkflowRun {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetWorkflowRunResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetWorkflowRunResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetWorkflowRunResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetWorkflowRunResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetWorkflowRunResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CancelWorkflowRunResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON202 the response for an HTTP 202 `application/json` response
+	JSON202 *WorkflowRun
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON202 returns the response for an HTTP 202 `application/json` response
+func (r CancelWorkflowRunResponse) GetJSON202() *WorkflowRun {
+	return r.JSON202
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r CancelWorkflowRunResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r CancelWorkflowRunResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CancelWorkflowRunResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CancelWorkflowRunResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CancelWorkflowRunResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RetryWorkflowRunResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON202 the response for an HTTP 202 `application/json` response
+	JSON202 *WorkflowRun
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON202 returns the response for an HTTP 202 `application/json` response
+func (r RetryWorkflowRunResponse) GetJSON202() *WorkflowRun {
+	return r.JSON202
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r RetryWorkflowRunResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r RetryWorkflowRunResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RetryWorkflowRunResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RetryWorkflowRunResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RetryWorkflowRunResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeleteWorkflowScheduleResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r DeleteWorkflowScheduleResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteWorkflowScheduleResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteWorkflowScheduleResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteWorkflowScheduleResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteWorkflowScheduleResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetWorkflowScheduleResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *WorkflowSchedule
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetWorkflowScheduleResponse) GetJSON200() *WorkflowSchedule {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetWorkflowScheduleResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetWorkflowScheduleResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetWorkflowScheduleResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetWorkflowScheduleResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetWorkflowScheduleResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type UpdateWorkflowScheduleResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *WorkflowSchedule
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r UpdateWorkflowScheduleResponse) GetJSON200() *WorkflowSchedule {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r UpdateWorkflowScheduleResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r UpdateWorkflowScheduleResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UpdateWorkflowScheduleResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UpdateWorkflowScheduleResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UpdateWorkflowScheduleResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PreviewWorkflowScheduleResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *WorkflowNextRuns
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PreviewWorkflowScheduleResponse) GetJSON200() *WorkflowNextRuns {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r PreviewWorkflowScheduleResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r PreviewWorkflowScheduleResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PreviewWorkflowScheduleResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PreviewWorkflowScheduleResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PreviewWorkflowScheduleResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListWorkflowsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *WorkflowPage
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListWorkflowsResponse) GetJSON200() *WorkflowPage {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListWorkflowsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListWorkflowsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListWorkflowsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListWorkflowsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListWorkflowsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CreateWorkflowResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *Workflow
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CreateWorkflowResponse) GetJSON201() *Workflow {
+	return r.JSON201
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r CreateWorkflowResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateWorkflowResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateWorkflowResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateWorkflowResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateWorkflowResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeleteWorkflowResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r DeleteWorkflowResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteWorkflowResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteWorkflowResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteWorkflowResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteWorkflowResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetWorkflowResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Workflow
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetWorkflowResponse) GetJSON200() *Workflow {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetWorkflowResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetWorkflowResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetWorkflowResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetWorkflowResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetWorkflowResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type UpdateWorkflowResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Workflow
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r UpdateWorkflowResponse) GetJSON200() *Workflow {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r UpdateWorkflowResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r UpdateWorkflowResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UpdateWorkflowResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UpdateWorkflowResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UpdateWorkflowResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CreateWorkflowRunResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON202 the response for an HTTP 202 `application/json` response
+	JSON202 *WorkflowRun
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON202 returns the response for an HTTP 202 `application/json` response
+func (r CreateWorkflowRunResponse) GetJSON202() *WorkflowRun {
+	return r.JSON202
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r CreateWorkflowRunResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateWorkflowRunResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateWorkflowRunResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateWorkflowRunResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateWorkflowRunResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListWorkflowSchedulesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *WorkflowSchedulePage
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListWorkflowSchedulesResponse) GetJSON200() *WorkflowSchedulePage {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListWorkflowSchedulesResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListWorkflowSchedulesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListWorkflowSchedulesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListWorkflowSchedulesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListWorkflowSchedulesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CreateWorkflowScheduleResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *WorkflowSchedule
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CreateWorkflowScheduleResponse) GetJSON201() *WorkflowSchedule {
+	return r.JSON201
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r CreateWorkflowScheduleResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateWorkflowScheduleResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateWorkflowScheduleResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateWorkflowScheduleResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateWorkflowScheduleResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 // CompleteAccountResetWithBodyWithResponse Set a new password with a one-time reset code.
 //
 // Ends every session of the account. It removes the account's second factors when the code was issued for that purpose.
@@ -47327,6 +50317,330 @@ func (c *ClientWithResponses) RotateWebhookSecretWithResponse(ctx context.Contex
 		return nil, err
 	}
 	return ParseRotateWebhookSecretResponse(rsp)
+}
+
+// ListWorkflowRunsWithResponse List workflow runs, newest first.
+//
+// Needs `operation.read` at the workflow's scope or on one of a run's target instances.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/workflow-runs (the `ListWorkflowRuns` operationId).
+func (c *ClientWithResponses) ListWorkflowRunsWithResponse(ctx context.Context, workspaceID WorkspaceID, params *ListWorkflowRunsParams, reqEditors ...RequestEditorFn) (*ListWorkflowRunsResponse, error) {
+	rsp, err := c.ListWorkflowRuns(ctx, workspaceID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListWorkflowRunsResponse(rsp)
+}
+
+// GetWorkflowRunWithResponse Read a run with its resolved targets, steps, and per-instance results.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/workflow-runs/{runId} (the `GetWorkflowRun` operationId).
+func (c *ClientWithResponses) GetWorkflowRunWithResponse(ctx context.Context, workspaceID WorkspaceID, runID openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetWorkflowRunResponse, error) {
+	rsp, err := c.GetWorkflowRun(ctx, workspaceID, runID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetWorkflowRunResponse(rsp)
+}
+
+// CancelWorkflowRunWithResponse Cancel a queued or running run.
+//
+// A queued run ends at once. A running run stops starting work and cancels its waits; work already handed to an agent may still finish as an ordinary operation. Needs `schedule.manage` at the definition's scope.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/workflow-runs/{runId}/cancel (the `CancelWorkflowRun` operationId).
+func (c *ClientWithResponses) CancelWorkflowRunWithResponse(ctx context.Context, workspaceID WorkspaceID, runID openapi_types.UUID, reqEditors ...RequestEditorFn) (*CancelWorkflowRunResponse, error) {
+	rsp, err := c.CancelWorkflowRun(ctx, workspaceID, runID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCancelWorkflowRunResponse(rsp)
+}
+
+// RetryWorkflowRunWithBodyWithResponse Queue a new run for the instances that failed or were refused.
+//
+// Needs `schedule.manage` at the definition's scope. Fails with `nothing_to_retry` when none failed.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/workflow-runs/{runId}/retry (the `RetryWorkflowRun` operationId).
+func (c *ClientWithResponses) RetryWorkflowRunWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, runID openapi_types.UUID, params *RetryWorkflowRunParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RetryWorkflowRunResponse, error) {
+	rsp, err := c.RetryWorkflowRunWithBody(ctx, workspaceID, runID, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRetryWorkflowRunResponse(rsp)
+}
+
+// RetryWorkflowRunWithResponse Queue a new run for the instances that failed or were refused.
+//
+// Needs `schedule.manage` at the definition's scope. Fails with `nothing_to_retry` when none failed.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/workflow-runs/{runId}/retry (the `RetryWorkflowRun` operationId).
+func (c *ClientWithResponses) RetryWorkflowRunWithResponse(ctx context.Context, workspaceID WorkspaceID, runID openapi_types.UUID, params *RetryWorkflowRunParams, body RetryWorkflowRunJSONRequestBody, reqEditors ...RequestEditorFn) (*RetryWorkflowRunResponse, error) {
+	rsp, err := c.RetryWorkflowRun(ctx, workspaceID, runID, params, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRetryWorkflowRunResponse(rsp)
+}
+
+// DeleteWorkflowScheduleWithResponse Delete a schedule.
+//
+// Needs `schedule.manage` at the workflow's scope.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /workspaces/{workspaceId}/workflow-schedules/{scheduleId} (the `DeleteWorkflowSchedule` operationId).
+func (c *ClientWithResponses) DeleteWorkflowScheduleWithResponse(ctx context.Context, workspaceID WorkspaceID, scheduleID openapi_types.UUID, reqEditors ...RequestEditorFn) (*DeleteWorkflowScheduleResponse, error) {
+	rsp, err := c.DeleteWorkflowSchedule(ctx, workspaceID, scheduleID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteWorkflowScheduleResponse(rsp)
+}
+
+// GetWorkflowScheduleWithResponse Read a schedule and its next run.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/workflow-schedules/{scheduleId} (the `GetWorkflowSchedule` operationId).
+func (c *ClientWithResponses) GetWorkflowScheduleWithResponse(ctx context.Context, workspaceID WorkspaceID, scheduleID openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetWorkflowScheduleResponse, error) {
+	rsp, err := c.GetWorkflowSchedule(ctx, workspaceID, scheduleID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetWorkflowScheduleResponse(rsp)
+}
+
+// UpdateWorkflowScheduleWithBodyWithResponse Replace a schedule's timing and rules.
+//
+// Needs `schedule.manage` at the workflow's scope.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /workspaces/{workspaceId}/workflow-schedules/{scheduleId} (the `UpdateWorkflowSchedule` operationId).
+func (c *ClientWithResponses) UpdateWorkflowScheduleWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, scheduleID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateWorkflowScheduleResponse, error) {
+	rsp, err := c.UpdateWorkflowScheduleWithBody(ctx, workspaceID, scheduleID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateWorkflowScheduleResponse(rsp)
+}
+
+// UpdateWorkflowScheduleWithResponse Replace a schedule's timing and rules.
+//
+// Needs `schedule.manage` at the workflow's scope.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /workspaces/{workspaceId}/workflow-schedules/{scheduleId} (the `UpdateWorkflowSchedule` operationId).
+func (c *ClientWithResponses) UpdateWorkflowScheduleWithResponse(ctx context.Context, workspaceID WorkspaceID, scheduleID openapi_types.UUID, body UpdateWorkflowScheduleJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateWorkflowScheduleResponse, error) {
+	rsp, err := c.UpdateWorkflowSchedule(ctx, workspaceID, scheduleID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateWorkflowScheduleResponse(rsp)
+}
+
+// PreviewWorkflowScheduleWithResponse Preview the next runs of a schedule in its time zone.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/workflow-schedules/{scheduleId}/next-runs (the `PreviewWorkflowSchedule` operationId).
+func (c *ClientWithResponses) PreviewWorkflowScheduleWithResponse(ctx context.Context, workspaceID WorkspaceID, scheduleID openapi_types.UUID, params *PreviewWorkflowScheduleParams, reqEditors ...RequestEditorFn) (*PreviewWorkflowScheduleResponse, error) {
+	rsp, err := c.PreviewWorkflowSchedule(ctx, workspaceID, scheduleID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePreviewWorkflowScheduleResponse(rsp)
+}
+
+// ListWorkflowsWithResponse List workflow definitions visible to the caller.
+//
+// Needs `schedule.manage` somewhere in the workspace. Results are limited to scopes where the caller holds it.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/workflows (the `ListWorkflows` operationId).
+func (c *ClientWithResponses) ListWorkflowsWithResponse(ctx context.Context, workspaceID WorkspaceID, params *ListWorkflowsParams, reqEditors ...RequestEditorFn) (*ListWorkflowsResponse, error) {
+	rsp, err := c.ListWorkflows(ctx, workspaceID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListWorkflowsResponse(rsp)
+}
+
+// CreateWorkflowWithBodyWithResponse Define a workflow for a workspace, a group, or an application.
+//
+// Needs `schedule.manage` at the definition's scope.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/workflows (the `CreateWorkflow` operationId).
+func (c *ClientWithResponses) CreateWorkflowWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, params *CreateWorkflowParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateWorkflowResponse, error) {
+	rsp, err := c.CreateWorkflowWithBody(ctx, workspaceID, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateWorkflowResponse(rsp)
+}
+
+// CreateWorkflowWithResponse Define a workflow for a workspace, a group, or an application.
+//
+// Needs `schedule.manage` at the definition's scope.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/workflows (the `CreateWorkflow` operationId).
+func (c *ClientWithResponses) CreateWorkflowWithResponse(ctx context.Context, workspaceID WorkspaceID, params *CreateWorkflowParams, body CreateWorkflowJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateWorkflowResponse, error) {
+	rsp, err := c.CreateWorkflow(ctx, workspaceID, params, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateWorkflowResponse(rsp)
+}
+
+// DeleteWorkflowWithResponse Delete a workflow, its schedules, and its run records.
+//
+// Needs `schedule.manage` at the definition's scope. The audit log keeps the actions.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /workspaces/{workspaceId}/workflows/{workflowId} (the `DeleteWorkflow` operationId).
+func (c *ClientWithResponses) DeleteWorkflowWithResponse(ctx context.Context, workspaceID WorkspaceID, workflowID openapi_types.UUID, reqEditors ...RequestEditorFn) (*DeleteWorkflowResponse, error) {
+	rsp, err := c.DeleteWorkflow(ctx, workspaceID, workflowID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteWorkflowResponse(rsp)
+}
+
+// GetWorkflowWithResponse Read a workflow definition.
+//
+// Needs `schedule.manage` at the definition's scope.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/workflows/{workflowId} (the `GetWorkflow` operationId).
+func (c *ClientWithResponses) GetWorkflowWithResponse(ctx context.Context, workspaceID WorkspaceID, workflowID openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetWorkflowResponse, error) {
+	rsp, err := c.GetWorkflow(ctx, workspaceID, workflowID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetWorkflowResponse(rsp)
+}
+
+// UpdateWorkflowWithBodyWithResponse Replace a workflow's name, steps, targets, and limits.
+//
+// Existing runs keep the steps they started with. Needs `schedule.manage` at the definition's scope.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /workspaces/{workspaceId}/workflows/{workflowId} (the `UpdateWorkflow` operationId).
+func (c *ClientWithResponses) UpdateWorkflowWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, workflowID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateWorkflowResponse, error) {
+	rsp, err := c.UpdateWorkflowWithBody(ctx, workspaceID, workflowID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateWorkflowResponse(rsp)
+}
+
+// UpdateWorkflowWithResponse Replace a workflow's name, steps, targets, and limits.
+//
+// Existing runs keep the steps they started with. Needs `schedule.manage` at the definition's scope.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /workspaces/{workspaceId}/workflows/{workflowId} (the `UpdateWorkflow` operationId).
+func (c *ClientWithResponses) UpdateWorkflowWithResponse(ctx context.Context, workspaceID WorkspaceID, workflowID openapi_types.UUID, body UpdateWorkflowJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateWorkflowResponse, error) {
+	rsp, err := c.UpdateWorkflow(ctx, workspaceID, workflowID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateWorkflowResponse(rsp)
+}
+
+// CreateWorkflowRunWithBodyWithResponse Queue a workflow run now.
+//
+// Targets are resolved when the run starts. Every step is authorised for each instance as the workflow's author when it runs. Needs `schedule.manage` at the definition's scope.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/workflows/{workflowId}/runs (the `CreateWorkflowRun` operationId).
+func (c *ClientWithResponses) CreateWorkflowRunWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, workflowID openapi_types.UUID, params *CreateWorkflowRunParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateWorkflowRunResponse, error) {
+	rsp, err := c.CreateWorkflowRunWithBody(ctx, workspaceID, workflowID, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateWorkflowRunResponse(rsp)
+}
+
+// CreateWorkflowRunWithResponse Queue a workflow run now.
+//
+// Targets are resolved when the run starts. Every step is authorised for each instance as the workflow's author when it runs. Needs `schedule.manage` at the definition's scope.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/workflows/{workflowId}/runs (the `CreateWorkflowRun` operationId).
+func (c *ClientWithResponses) CreateWorkflowRunWithResponse(ctx context.Context, workspaceID WorkspaceID, workflowID openapi_types.UUID, params *CreateWorkflowRunParams, body CreateWorkflowRunJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateWorkflowRunResponse, error) {
+	rsp, err := c.CreateWorkflowRun(ctx, workspaceID, workflowID, params, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateWorkflowRunResponse(rsp)
+}
+
+// ListWorkflowSchedulesWithResponse List the schedules of a workflow.
+//
+// Needs `schedule.manage` at the definition's scope.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/workflows/{workflowId}/schedules (the `ListWorkflowSchedules` operationId).
+func (c *ClientWithResponses) ListWorkflowSchedulesWithResponse(ctx context.Context, workspaceID WorkspaceID, workflowID openapi_types.UUID, reqEditors ...RequestEditorFn) (*ListWorkflowSchedulesResponse, error) {
+	rsp, err := c.ListWorkflowSchedules(ctx, workspaceID, workflowID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListWorkflowSchedulesResponse(rsp)
+}
+
+// CreateWorkflowScheduleWithBodyWithResponse Schedule a workflow to run.
+//
+// Times are interpreted in `timeZone`. Needs `schedule.manage` at the definition's scope.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/workflows/{workflowId}/schedules (the `CreateWorkflowSchedule` operationId).
+func (c *ClientWithResponses) CreateWorkflowScheduleWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, workflowID openapi_types.UUID, params *CreateWorkflowScheduleParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateWorkflowScheduleResponse, error) {
+	rsp, err := c.CreateWorkflowScheduleWithBody(ctx, workspaceID, workflowID, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateWorkflowScheduleResponse(rsp)
+}
+
+// CreateWorkflowScheduleWithResponse Schedule a workflow to run.
+//
+// Times are interpreted in `timeZone`. Needs `schedule.manage` at the definition's scope.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/workflows/{workflowId}/schedules (the `CreateWorkflowSchedule` operationId).
+func (c *ClientWithResponses) CreateWorkflowScheduleWithResponse(ctx context.Context, workspaceID WorkspaceID, workflowID openapi_types.UUID, params *CreateWorkflowScheduleParams, body CreateWorkflowScheduleJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateWorkflowScheduleResponse, error) {
+	rsp, err := c.CreateWorkflowSchedule(ctx, workspaceID, workflowID, params, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateWorkflowScheduleResponse(rsp)
 }
 
 // ParseCompleteAccountResetResponse parses an HTTP response from a CompleteAccountResetWithResponse call
@@ -55298,6 +58612,526 @@ func ParseRotateWebhookSecretResponse(rsp *http.Response) (*RotateWebhookSecretR
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListWorkflowRunsResponse parses an HTTP response from a ListWorkflowRunsWithResponse call
+func ParseListWorkflowRunsResponse(rsp *http.Response) (*ListWorkflowRunsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListWorkflowRunsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest WorkflowRunPage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetWorkflowRunResponse parses an HTTP response from a GetWorkflowRunWithResponse call
+func ParseGetWorkflowRunResponse(rsp *http.Response) (*GetWorkflowRunResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetWorkflowRunResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest WorkflowRun
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCancelWorkflowRunResponse parses an HTTP response from a CancelWorkflowRunWithResponse call
+func ParseCancelWorkflowRunResponse(rsp *http.Response) (*CancelWorkflowRunResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CancelWorkflowRunResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 202:
+		var dest WorkflowRun
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON202 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRetryWorkflowRunResponse parses an HTTP response from a RetryWorkflowRunWithResponse call
+func ParseRetryWorkflowRunResponse(rsp *http.Response) (*RetryWorkflowRunResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RetryWorkflowRunResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 202:
+		var dest WorkflowRun
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON202 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteWorkflowScheduleResponse parses an HTTP response from a DeleteWorkflowScheduleWithResponse call
+func ParseDeleteWorkflowScheduleResponse(rsp *http.Response) (*DeleteWorkflowScheduleResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteWorkflowScheduleResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetWorkflowScheduleResponse parses an HTTP response from a GetWorkflowScheduleWithResponse call
+func ParseGetWorkflowScheduleResponse(rsp *http.Response) (*GetWorkflowScheduleResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetWorkflowScheduleResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest WorkflowSchedule
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseUpdateWorkflowScheduleResponse parses an HTTP response from a UpdateWorkflowScheduleWithResponse call
+func ParseUpdateWorkflowScheduleResponse(rsp *http.Response) (*UpdateWorkflowScheduleResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UpdateWorkflowScheduleResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest WorkflowSchedule
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePreviewWorkflowScheduleResponse parses an HTTP response from a PreviewWorkflowScheduleWithResponse call
+func ParsePreviewWorkflowScheduleResponse(rsp *http.Response) (*PreviewWorkflowScheduleResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PreviewWorkflowScheduleResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest WorkflowNextRuns
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListWorkflowsResponse parses an HTTP response from a ListWorkflowsWithResponse call
+func ParseListWorkflowsResponse(rsp *http.Response) (*ListWorkflowsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListWorkflowsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest WorkflowPage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreateWorkflowResponse parses an HTTP response from a CreateWorkflowWithResponse call
+func ParseCreateWorkflowResponse(rsp *http.Response) (*CreateWorkflowResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateWorkflowResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest Workflow
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteWorkflowResponse parses an HTTP response from a DeleteWorkflowWithResponse call
+func ParseDeleteWorkflowResponse(rsp *http.Response) (*DeleteWorkflowResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteWorkflowResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetWorkflowResponse parses an HTTP response from a GetWorkflowWithResponse call
+func ParseGetWorkflowResponse(rsp *http.Response) (*GetWorkflowResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetWorkflowResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Workflow
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseUpdateWorkflowResponse parses an HTTP response from a UpdateWorkflowWithResponse call
+func ParseUpdateWorkflowResponse(rsp *http.Response) (*UpdateWorkflowResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UpdateWorkflowResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Workflow
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreateWorkflowRunResponse parses an HTTP response from a CreateWorkflowRunWithResponse call
+func ParseCreateWorkflowRunResponse(rsp *http.Response) (*CreateWorkflowRunResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateWorkflowRunResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 202:
+		var dest WorkflowRun
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON202 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListWorkflowSchedulesResponse parses an HTTP response from a ListWorkflowSchedulesWithResponse call
+func ParseListWorkflowSchedulesResponse(rsp *http.Response) (*ListWorkflowSchedulesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListWorkflowSchedulesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest WorkflowSchedulePage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreateWorkflowScheduleResponse parses an HTTP response from a CreateWorkflowScheduleWithResponse call
+func ParseCreateWorkflowScheduleResponse(rsp *http.Response) (*CreateWorkflowScheduleResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateWorkflowScheduleResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest WorkflowSchedule
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
 		var dest Error

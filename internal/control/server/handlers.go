@@ -20,6 +20,7 @@ import (
 	"github.com/vontask/runtime/internal/control/templates"
 	"github.com/vontask/runtime/internal/control/transfers"
 	"github.com/vontask/runtime/internal/control/webhooks"
+	"github.com/vontask/runtime/internal/control/workflows"
 	"github.com/vontask/runtime/internal/control/workspace"
 )
 
@@ -44,6 +45,7 @@ type (
 	sessionsHandler   = sessions.Handler
 	transfersHandler  = transfers.Handler
 	importsHandler    = imports.Handler
+	workflowsHandler  = workflows.Handler
 )
 
 // handlers serves the whole contract. Each domain promotes its own endpoints.
@@ -67,6 +69,7 @@ type handlers struct {
 	*sessionsHandler
 	*transfersHandler
 	*importsHandler
+	*workflowsHandler
 }
 
 var _ generated.ServerInterface = handlers{}

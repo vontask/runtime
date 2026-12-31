@@ -142,6 +142,18 @@ func TestEveryOperationMatchesContract(test *testing.T) {
 		{"data", "take", id, "world", id, "--replace", "--source-volume", "old"}, {"file", "read", id, "a.txt", "--volume", "world"}, {"instance", "crashes", id},
 		{"webhook", "retry", id, id}, {"agent", "usage", id}, {"instance", "usage", id},
 		{"audit", "retention", "set", "90"}, {"audit", "retention", "set", "forever", "--installation"},
+		{"workflow", "list", "--scope", id, "--enabled", "true"}, {"workflow", "get", id},
+		{"workflow", "create", "nightly", "--scope", id, "-f", "-"}, {"workflow", "update", id, "-f", "-"},
+		{"workflow", "delete", id},
+		{"workflow", "run", "list", "--workflow", id, "--instance", id, "--state", "succeeded"},
+		{"workflow", "run", "get", id}, {"workflow", "run", "start", id, "--batch-size", "10", "--failure-limit", "2"},
+		{"workflow", "run", "cancel", id}, {"workflow", "run", "retry", id, "--batch-size", "10", "--failure-limit", "2"},
+		{"workflow", "schedule", "list", id},
+		{"workflow", "schedule", "create", id, "--cron", "* * * * *", "--time-zone", "UTC", "--missed-run", "run_once",
+			"--overlap", "cancel"},
+		{"workflow", "schedule", "get", id},
+		{"workflow", "schedule", "update", id, "--cron", "0 * * * *", "--time-zone", "UTC", "--enabled=false"},
+		{"workflow", "schedule", "delete", id}, {"workflow", "schedule", "next", id, "--count", "3"},
 	}
 
 	for _, format := range []string{"table", "json", "yaml", "name"} {
@@ -150,6 +162,11 @@ func TestEveryOperationMatchesContract(test *testing.T) {
 
 			if arguments[0] == "template" {
 				run.input = "{\"workload\":{\"image\":\"example/app:1\"}}"
+			}
+
+			if arguments[0] == "workflow" {
+				run.input = "{\"name\":\"nightly\",\"steps\":[{\"kind\":\"wait\",\"seconds\":1}]," +
+					"\"targets\":[{\"kind\":\"scope\",\"id\":\"" + id + "\"}]}"
 			}
 
 			result := run.exec(append(arguments, "-o", format)...)

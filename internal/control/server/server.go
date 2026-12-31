@@ -41,6 +41,7 @@ import (
 	"github.com/vontask/runtime/internal/control/templates"
 	"github.com/vontask/runtime/internal/control/transfers"
 	"github.com/vontask/runtime/internal/control/webhooks"
+	"github.com/vontask/runtime/internal/control/workflows"
 	"github.com/vontask/runtime/internal/control/workspace"
 	"github.com/vontask/runtime/internal/release"
 	"github.com/vontask/runtime/internal/telemetry"
@@ -183,6 +184,15 @@ func New(
 	scopes := workspace.NewHandler(pool, gate)
 	drafts := configuration.NewHandler(pool, gate)
 
+	sessionHandler := sessions.NewHandler(pool, exchange, sessions.Options{
+		Gate: gate, Hub: hub, Verify: verify, Closing: closing, Logger: logger, Limit: settings.Transfers.Size,
+		Archives: settings.Archives,
+	})
+	workflowHandler := workflows.NewHandler(pool, workflows.Options{
+		Actions: &workflowActions{fleet: agents, commands: sessionHandler, pool: pool},
+		Logger:  logger,
+	})
+
 	domains := handlers{
 		identityHandler:   identities,
 		membershipHandler: members,
@@ -203,12 +213,10 @@ func New(
 		registriesHandler: shelves,
 		templatesHandler:  templates.NewHandler(pool),
 		storageHandler:    storage.NewHandler(depot),
-		sessionsHandler: sessions.NewHandler(pool, exchange, sessions.Options{
-			Gate: gate, Hub: hub, Verify: verify, Closing: closing, Logger: logger, Limit: settings.Transfers.Size,
-			Archives: settings.Archives,
-		}),
-		transfersHandler: carrier,
-		importsHandler:   intake,
+		sessionsHandler:   sessionHandler,
+		transfersHandler:  carrier,
+		importsHandler:    intake,
+		workflowsHandler:  workflowHandler,
 	}
 
 	rules, err := newContract(ctx, pool, identities, journal)
@@ -272,7 +280,7 @@ func New(
 		exchange: exchange,
 		loops: []func(context.Context){
 			hub.Run, journal.Run, ring.Run, sealer.Run, pump.Run, courier.Run, agents.RunLoops, content.Run, prune,
-			exchange.Run, depot.Run, carrier.Run, intake.Run,
+			exchange.Run, depot.Run, carrier.Run, intake.Run, workflowHandler.Run,
 		},
 		closing: closing,
 	}, nil

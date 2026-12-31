@@ -365,7 +365,11 @@ func (handler *Handler) recheck(r *http.Request, admitted visit) error {
 
 	var placed bool
 
-	err := handler.Verify(r.WithContext(ctx))
+	var err error
+
+	if internal, _ := r.Context().Value(internalSessionKey{}).(bool); !internal && handler.Verify != nil {
+		err = handler.Verify(r.WithContext(ctx))
+	}
 
 	if err == nil {
 		err = handler.authorise(ctx, admitted)

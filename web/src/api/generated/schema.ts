@@ -2292,6 +2292,249 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/workspaces/{workspaceId}/workflows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List workflow definitions visible to the caller.
+         * @description Needs `schedule.manage` somewhere in the workspace. Results are limited to scopes where the caller holds it.
+         */
+        get: operations["listWorkflows"];
+        put?: never;
+        /**
+         * Define a workflow for a workspace, a group, or an application.
+         * @description Needs `schedule.manage` at the definition's scope.
+         */
+        post: operations["createWorkflow"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/workflows/{workflowId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                workflowId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Read a workflow definition.
+         * @description Needs `schedule.manage` at the definition's scope.
+         */
+        get: operations["getWorkflow"];
+        /**
+         * Replace a workflow's name, steps, targets, and limits.
+         * @description Existing runs keep the steps they started with. Needs `schedule.manage` at the definition's scope.
+         */
+        put: operations["updateWorkflow"];
+        post?: never;
+        /**
+         * Delete a workflow, its schedules, and its run records.
+         * @description Needs `schedule.manage` at the definition's scope. The audit log keeps the actions.
+         */
+        delete: operations["deleteWorkflow"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/workflows/{workflowId}/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                workflowId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Queue a workflow run now.
+         * @description Targets are resolved when the run starts. Every step is authorised for each instance as the workflow's author when it runs. Needs `schedule.manage` at the definition's scope.
+         */
+        post: operations["createWorkflowRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/workflows/{workflowId}/schedules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                workflowId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * List the schedules of a workflow.
+         * @description Needs `schedule.manage` at the definition's scope.
+         */
+        get: operations["listWorkflowSchedules"];
+        put?: never;
+        /**
+         * Schedule a workflow to run.
+         * @description Times are interpreted in `timeZone`. Needs `schedule.manage` at the definition's scope.
+         */
+        post: operations["createWorkflowSchedule"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/workflow-runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List workflow runs, newest first.
+         * @description Needs `operation.read` at the workflow's scope or on one of a run's target instances.
+         */
+        get: operations["listWorkflowRuns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/workflow-runs/{runId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                runId: string;
+            };
+            cookie?: never;
+        };
+        /** Read a run with its resolved targets, steps, and per-instance results. */
+        get: operations["getWorkflowRun"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/workflow-runs/{runId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                runId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel a queued or running run.
+         * @description A queued run ends at once. A running run stops starting work and cancels its waits; work already handed to an agent may still finish as an ordinary operation. Needs `schedule.manage` at the definition's scope.
+         */
+        post: operations["cancelWorkflowRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/workflow-runs/{runId}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                runId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Queue a new run for the instances that failed or were refused.
+         * @description Needs `schedule.manage` at the definition's scope. Fails with `nothing_to_retry` when none failed.
+         */
+        post: operations["retryWorkflowRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/workflow-schedules/{scheduleId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                scheduleId: string;
+            };
+            cookie?: never;
+        };
+        /** Read a schedule and its next run. */
+        get: operations["getWorkflowSchedule"];
+        /**
+         * Replace a schedule's timing and rules.
+         * @description Needs `schedule.manage` at the workflow's scope.
+         */
+        put: operations["updateWorkflowSchedule"];
+        post?: never;
+        /**
+         * Delete a schedule.
+         * @description Needs `schedule.manage` at the workflow's scope.
+         */
+        delete: operations["deleteWorkflowSchedule"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/workflow-schedules/{scheduleId}/next-runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                scheduleId: string;
+            };
+            cookie?: never;
+        };
+        /** Preview the next runs of a schedule in its time zone. */
+        get: operations["previewWorkflowSchedule"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/workspaces/{workspaceId}/policies": {
         parameters: {
             query?: never;
@@ -7433,6 +7676,244 @@ export interface components {
              */
             failingDestinations: number;
         };
+        /** @enum {string} */
+        WorkflowStepKind: "power" | "command" | "backup" | "deploy" | "wait";
+        /** @enum {string} */
+        WorkflowPowerAction: "start" | "stop" | "restart";
+        /** @enum {string} */
+        WorkflowTargetKind: "scope" | "instance";
+        /** @enum {string} */
+        WorkflowRunState: "queued" | "running" | "succeeded" | "failed" | "cancelled" | "skipped";
+        /** @enum {string} */
+        WorkflowTrigger: "manual" | "schedule" | "retry";
+        /** @enum {string} */
+        WorkflowMissedRun: "skip" | "run_once";
+        /** @enum {string} */
+        WorkflowOverlap: "skip" | "cancel";
+        /** @enum {string} */
+        WorkflowStepState: "pending" | "running" | "succeeded" | "failed" | "cancelled" | "skipped";
+        /** @enum {string} */
+        WorkflowResultState: "pending" | "running" | "succeeded" | "failed" | "refused" | "skipped" | "cancelled";
+        WorkflowStep: {
+            kind: components["schemas"]["WorkflowStepKind"];
+            /** @description Required for `power`. */
+            action?: components["schemas"]["WorkflowPowerAction"];
+            /** @description One line without line breaks. Required for `command`. Never written to the audit log. */
+            command?: string;
+            /** @description Optional label for `backup`. */
+            label?: string;
+            /**
+             * Format: uuid
+             * @description Required for `deploy`.
+             */
+            releaseId?: string;
+            /** @description Required for `wait`. */
+            seconds?: number;
+            /** @description Limit on each attempt of the step on one instance. Defaults to 300. */
+            timeoutSeconds?: number;
+            /** @description Further attempts after a retryable failure. Defaults to 0. */
+            retries?: number;
+        };
+        WorkflowTarget: {
+            kind: components["schemas"]["WorkflowTargetKind"];
+            /**
+             * Format: uuid
+             * @description A scope ID or instance ID according to `kind`.
+             */
+            id: string;
+            /** @description A display name for the target. Read only. */
+            name?: string;
+        };
+        WorkflowCreate: {
+            /**
+             * Format: uuid
+             * @description The workspace root
+             */
+            scopeId: string;
+            name: string;
+            description?: string;
+            /** @default true */
+            enabled?: boolean;
+            steps: components["schemas"]["WorkflowStep"][];
+            targets: components["schemas"]["WorkflowTarget"][];
+            /** @default 50 */
+            batchSize?: number;
+            /**
+             * @description How many failed instances stop the run. Zero means no limit.
+             * @default 1
+             */
+            failureLimit?: number;
+        };
+        WorkflowUpdate: {
+            name: string;
+            description?: string;
+            /** @default true */
+            enabled?: boolean;
+            steps: components["schemas"]["WorkflowStep"][];
+            targets: components["schemas"]["WorkflowTarget"][];
+            /** @default 50 */
+            batchSize?: number;
+            /** @default 1 */
+            failureLimit?: number;
+        };
+        Workflow: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            scopeId: string;
+            name: string;
+            description?: string;
+            enabled: boolean;
+            steps: components["schemas"]["WorkflowStep"][];
+            targets: components["schemas"]["WorkflowTarget"][];
+            batchSize: number;
+            failureLimit: number;
+            author: components["schemas"]["Actor"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        WorkflowPage: {
+            items: components["schemas"]["Workflow"][];
+            nextCursor?: string;
+        };
+        WorkflowRunCreate: {
+            batchSize?: number;
+            failureLimit?: number;
+        };
+        WorkflowTargetOrigin: {
+            kind: components["schemas"]["WorkflowTargetKind"];
+            /** Format: uuid */
+            id: string;
+            name?: string;
+        };
+        WorkflowRunTarget: {
+            /** Format: uuid */
+            instanceId: string;
+            /** Format: uuid */
+            applicationId: string;
+            /** Format: uuid */
+            environmentId: string;
+            name: string;
+            /** @description Every target or group that resolved to this instance. Each instance appears once. */
+            origins: components["schemas"]["WorkflowTargetOrigin"][];
+        };
+        WorkflowStepResult: {
+            position: number;
+            kind: components["schemas"]["WorkflowStepKind"];
+            state: components["schemas"]["WorkflowStepState"];
+            attempt: number;
+            code?: string;
+            message?: string;
+            /** Format: date-time */
+            startedAt?: string;
+            /** Format: date-time */
+            finishedAt?: string;
+        };
+        WorkflowInstanceResult: {
+            /** @description The zero-based position of the step. */
+            position: number;
+            /** Format: uuid */
+            instanceId: string;
+            state: components["schemas"]["WorkflowResultState"];
+            attempt: number;
+            code?: string;
+            message?: string;
+            /** Format: uuid */
+            operationId?: string;
+            /** Format: uuid */
+            deploymentId?: string;
+            /** Format: uuid */
+            backupId?: string;
+            /** Format: date-time */
+            startedAt?: string;
+            /** Format: date-time */
+            finishedAt?: string;
+        };
+        WorkflowRun: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            workflowId: string;
+            trigger: components["schemas"]["WorkflowTrigger"];
+            state: components["schemas"]["WorkflowRunState"];
+            cancelling: boolean;
+            code?: string;
+            message?: string;
+            /** Format: uuid */
+            scheduleId?: string;
+            /** Format: date-time */
+            scheduledFor?: string;
+            /** Format: uuid */
+            retryOf?: string;
+            author: components["schemas"]["Actor"];
+            /** @description Instances resolved when the run started. */
+            total: number;
+            batchSize: number;
+            failureLimit: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            startedAt?: string;
+            /** Format: date-time */
+            finishedAt?: string;
+            /** @description Present only when reading one run. */
+            steps?: components["schemas"]["WorkflowStepResult"][];
+            /** @description Present only when reading one run. */
+            targets?: components["schemas"]["WorkflowRunTarget"][];
+            /** @description Present only when reading one run. */
+            results?: components["schemas"]["WorkflowInstanceResult"][];
+        };
+        WorkflowRunPage: {
+            items: components["schemas"]["WorkflowRun"][];
+            nextCursor?: string;
+        };
+        WorkflowSchedule: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            workflowId: string;
+            /** @description Five fields */
+            cron: string;
+            /** @description An IANA time zone name. */
+            timeZone: string;
+            enabled: boolean;
+            missedRun: components["schemas"]["WorkflowMissedRun"];
+            overlap: components["schemas"]["WorkflowOverlap"];
+            /** Format: date-time */
+            nextRunAt?: string;
+            /** Format: date-time */
+            lastRunAt?: string;
+            /** Format: uuid */
+            lastRunId?: string;
+            author: components["schemas"]["Actor"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        WorkflowScheduleCreate: {
+            cron: string;
+            timeZone: string;
+            /** @default true */
+            enabled?: boolean;
+            missedRun?: components["schemas"]["WorkflowMissedRun"];
+            overlap?: components["schemas"]["WorkflowOverlap"];
+        };
+        WorkflowScheduleUpdate: {
+            cron: string;
+            timeZone: string;
+            enabled?: boolean;
+            missedRun?: components["schemas"]["WorkflowMissedRun"];
+            overlap?: components["schemas"]["WorkflowOverlap"];
+        };
+        WorkflowSchedulePage: {
+            items: components["schemas"]["WorkflowSchedule"][];
+        };
+        WorkflowNextRuns: {
+            items: string[];
+        };
         Event: {
             id: string;
             /** @example operation.updated */
@@ -11175,6 +11656,436 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DeploymentApproval"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listWorkflows: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Restrict to definitions at this scope or a scope beneath it. */
+                scopeId?: string;
+                enabled?: boolean;
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Workflows */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowPage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    createWorkflow: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Repeating a key returns the original result. Reusing one with a different request fails with `idempotency_mismatch`. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkflowCreate"];
+            };
+        };
+        responses: {
+            /** @description Workflow */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Workflow"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getWorkflow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                workflowId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Workflow */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Workflow"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    updateWorkflow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                workflowId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkflowUpdate"];
+            };
+        };
+        responses: {
+            /** @description Workflow */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Workflow"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    deleteWorkflow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                workflowId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Workflow deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    createWorkflowRun: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Repeating a key returns the original result. Reusing one with a different request fails with `idempotency_mismatch`. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                workflowId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["WorkflowRunCreate"];
+            };
+        };
+        responses: {
+            /** @description Run queued */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowRun"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listWorkflowSchedules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                workflowId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Schedules */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowSchedulePage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    createWorkflowSchedule: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Repeating a key returns the original result. Reusing one with a different request fails with `idempotency_mismatch`. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                workflowId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkflowScheduleCreate"];
+            };
+        };
+        responses: {
+            /** @description Schedule */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowSchedule"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listWorkflowRuns: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                workflowId?: string;
+                /** @description Return runs that targeted this instance at start. */
+                instanceId?: string;
+                state?: components["schemas"]["WorkflowRunState"];
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Runs */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowRunPage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getWorkflowRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                runId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Run */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowRun"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    cancelWorkflowRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                runId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cancellation recorded */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowRun"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    retryWorkflowRun: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Repeating a key returns the original result. Reusing one with a different request fails with `idempotency_mismatch`. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                runId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["WorkflowRunCreate"];
+            };
+        };
+        responses: {
+            /** @description Run queued */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowRun"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getWorkflowSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                scheduleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Schedule */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowSchedule"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    updateWorkflowSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                scheduleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WorkflowScheduleUpdate"];
+            };
+        };
+        responses: {
+            /** @description Schedule */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowSchedule"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    deleteWorkflowSchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                scheduleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Schedule deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    previewWorkflowSchedule: {
+        parameters: {
+            query?: {
+                count?: number;
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                scheduleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Next runs */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowNextRuns"];
                 };
             };
             default: components["responses"]["Error"];

@@ -59,6 +59,7 @@ you are changing.
 - [`+docs/agent-protocol.md`](+docs/agent-protocol.md): agent requests, leases, reports, and providers.
 - [`+docs/instance-sessions.md`](+docs/instance-sessions.md): consoles and live files, and the protocol for browsers.
 - [`+docs/native-execution.md`](+docs/native-execution.md): future native operations, and the contracts they must change.
+- [`+docs/workflows.md`](+docs/workflows.md): workflow definitions, schedules, runs, steps, and per-instance results.
 - [`+docs/capability-matrix.md`](+docs/capability-matrix.md): panel capabilities, their status here, and reusable code.
 - [`+docs/panel-providers.md`](+docs/panel-providers.md): Pterodactyl and Pelican contracts, races, and file access.
 - [`+docs/change-governance.md`](+docs/change-governance.md): policies, proposals, approvals, and live drift.

@@ -5,6 +5,7 @@ import * as data from "./fixtures";
 import {assetVersions, changes, preview, principal, uuid} from "./fixtures";
 import {encodeOutput, refuse, serve, Status, type Overrides} from "./serve";
 import {archivedTemplate, EGG, reinstalled} from "./template-fixtures";
+import {failedRun, run} from "./workflow-fixtures";
 
 const OUTPUT = "../.data/screenshots";
 
@@ -133,7 +134,67 @@ const RESTING: Overrides = {
     },
 };
 
+const NIGHTLY = `${base}/workflows/${uuid("workflow/nightly")}`;
+
 const SCREENS: readonly Screen[] = [
+    {name: "workflows", path: `${base}/workflows`},
+    {name: "workflows-empty", path: `${base}/workflows`, overrides: {workflows: EMPTY}},
+    {
+        name: "workflow-new",
+        path: `${base}/workflows`,
+        act: async page => {
+            await page.getByRole("button", {name: "New workflow"}).click();
+
+            const dialog = page.getByRole("dialog");
+
+            await expect(dialog.getByText("Steps run in order")).toBeVisible();
+            await dialog.getByLabel("Name", {exact: true}).fill("Weekly game backup");
+        },
+    },
+    {
+        name: "workflow",
+        path: NIGHTLY,
+        act: async page => {
+            await expect(page.getByText("save-all flush")).toBeVisible();
+            await expect(page.getByText("0 3 * * *")).toBeVisible();
+        },
+    },
+    {
+        name: "workflow-schedule-new",
+        path: NIGHTLY,
+        act: async page => {
+            await page.getByRole("button", {name: "New schedule"}).click();
+
+            const dialog = page.getByRole("dialog");
+
+            await expect(dialog.getByLabel("Cron")).toHaveValue("0 3 * * *");
+            await dialog.getByLabel("Time zone").fill("Europe/Berlin");
+        },
+    },
+    {
+        name: "workflow-next-runs",
+        path: NIGHTLY,
+        act: async page => {
+            await page.getByRole("button", {name: "Next runs"}).first().click();
+            await expect(page.locator("td ol li").first()).toBeVisible();
+        },
+    },
+    {
+        name: "workflow-run",
+        path: `${base}/workflow-runs/${run.id}`,
+        act: async page => {
+            await expect(page.getByText("northreach-production-1").first()).toBeVisible();
+            await page.getByRole("heading", {name: "Results", exact: true}).scrollIntoViewIfNeeded();
+        },
+    },
+    {
+        name: "workflow-run-failed",
+        path: `${base}/workflow-runs/${failedRun.id}`,
+        act: async page => {
+            await expect(page.getByText("The failure limit of 1 was reached.").first()).toBeVisible();
+            await page.getByRole("heading", {name: "Results", exact: true}).scrollIntoViewIfNeeded();
+        },
+    },
     {name: "templates", path: `${base}/templates`},
     {name: "templates-empty", path: `${base}/templates`, overrides: {templates: EMPTY}},
     {

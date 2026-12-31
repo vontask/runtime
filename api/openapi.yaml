@@ -2095,6 +2095,232 @@ paths:
         '200': {description: Approval, content: {application/json: {schema: {$ref: '#/components/schemas/DeploymentApproval'}}}}
         default: {$ref: '#/components/responses/Error'}
 
+  /workspaces/{workspaceId}/workflows:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: listWorkflows
+      tags: [workflows]
+      summary: List workflow definitions visible to the caller.
+      description: Needs `schedule.manage` somewhere in the workspace. Results are limited to scopes where the caller holds it.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - {name: scopeId, in: query, description: Restrict to definitions at this scope or a scope beneath it., schema: {type: string, format: uuid}}
+        - {name: enabled, in: query, schema: {type: boolean}}
+      responses:
+        '200': {description: Workflows, content: {application/json: {schema: {$ref: '#/components/schemas/WorkflowPage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: createWorkflow
+      x-audit: workflow.created
+      tags: [workflows]
+      summary: Define a workflow for a workspace, a group, or an application.
+      description: Needs `schedule.manage` at the definition's scope.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/WorkflowCreate'}}}
+      responses:
+        '201': {description: Workflow, content: {application/json: {schema: {$ref: '#/components/schemas/Workflow'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/workflows/{workflowId}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - {name: workflowId, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      operationId: getWorkflow
+      tags: [workflows]
+      summary: Read a workflow definition.
+      description: Needs `schedule.manage` at the definition's scope.
+      responses:
+        '200': {description: Workflow, content: {application/json: {schema: {$ref: '#/components/schemas/Workflow'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    put:
+      operationId: updateWorkflow
+      x-audit: workflow.updated
+      tags: [workflows]
+      summary: Replace a workflow's name, steps, targets, and limits.
+      description: Existing runs keep the steps they started with. Needs `schedule.manage` at the definition's scope.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/WorkflowUpdate'}}}
+      responses:
+        '200': {description: Workflow, content: {application/json: {schema: {$ref: '#/components/schemas/Workflow'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    delete:
+      operationId: deleteWorkflow
+      x-audit: workflow.deleted
+      tags: [workflows]
+      summary: Delete a workflow, its schedules, and its run records.
+      description: Needs `schedule.manage` at the definition's scope. The audit log keeps the actions.
+      responses:
+        '204': {description: Workflow deleted}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/workflows/{workflowId}/runs:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - {name: workflowId, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      operationId: createWorkflowRun
+      x-audit: workflow.run.created
+      tags: [workflows]
+      summary: Queue a workflow run now.
+      description: >-
+        Targets are resolved when the run starts. Every step is authorised for each instance as the workflow's author
+        when it runs. Needs `schedule.manage` at the definition's scope.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: false
+        content: {application/json: {schema: {$ref: '#/components/schemas/WorkflowRunCreate'}}}
+      responses:
+        '202': {description: Run queued, content: {application/json: {schema: {$ref: '#/components/schemas/WorkflowRun'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/workflows/{workflowId}/schedules:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - {name: workflowId, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      operationId: listWorkflowSchedules
+      tags: [workflows]
+      summary: List the schedules of a workflow.
+      description: Needs `schedule.manage` at the definition's scope.
+      responses:
+        '200': {description: Schedules, content: {application/json: {schema: {$ref: '#/components/schemas/WorkflowSchedulePage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: createWorkflowSchedule
+      x-audit: workflow.schedule.created
+      tags: [workflows]
+      summary: Schedule a workflow to run.
+      description: >-
+        Times are interpreted in `timeZone`. Needs `schedule.manage` at the definition's scope.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/WorkflowScheduleCreate'}}}
+      responses:
+        '201': {description: Schedule, content: {application/json: {schema: {$ref: '#/components/schemas/WorkflowSchedule'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/workflow-runs:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: listWorkflowRuns
+      tags: [workflows]
+      summary: List workflow runs, newest first.
+      description: Needs `operation.read` at the workflow's scope or on one of a run's target instances.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - {name: workflowId, in: query, schema: {type: string, format: uuid}}
+        - {name: instanceId, in: query, description: Return runs that targeted this instance at start., schema: {type: string, format: uuid}}
+        - {name: state, in: query, schema: {$ref: '#/components/schemas/WorkflowRunState'}}
+      responses:
+        '200': {description: Runs, content: {application/json: {schema: {$ref: '#/components/schemas/WorkflowRunPage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/workflow-runs/{runId}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - {name: runId, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      operationId: getWorkflowRun
+      tags: [workflows]
+      summary: Read a run with its resolved targets, steps, and per-instance results.
+      responses:
+        '200': {description: Run, content: {application/json: {schema: {$ref: '#/components/schemas/WorkflowRun'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/workflow-runs/{runId}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - {name: runId, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      operationId: cancelWorkflowRun
+      x-audit: workflow.run.cancel_requested
+      tags: [workflows]
+      summary: Cancel a queued or running run.
+      description: >-
+        A queued run ends at once. A running run stops starting work and cancels its waits; work already handed to an
+        agent may still finish as an ordinary operation. Needs `schedule.manage` at the definition's scope.
+      responses:
+        '202': {description: Cancellation recorded, content: {application/json: {schema: {$ref: '#/components/schemas/WorkflowRun'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/workflow-runs/{runId}/retry:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - {name: runId, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      operationId: retryWorkflowRun
+      x-audit: workflow.run.retried
+      tags: [workflows]
+      summary: Queue a new run for the instances that failed or were refused.
+      description: Needs `schedule.manage` at the definition's scope. Fails with `nothing_to_retry` when none failed.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: false
+        content: {application/json: {schema: {$ref: '#/components/schemas/WorkflowRunCreate'}}}
+      responses:
+        '202': {description: Run queued, content: {application/json: {schema: {$ref: '#/components/schemas/WorkflowRun'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/workflow-schedules/{scheduleId}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - {name: scheduleId, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      operationId: getWorkflowSchedule
+      tags: [workflows]
+      summary: Read a schedule and its next run.
+      responses:
+        '200': {description: Schedule, content: {application/json: {schema: {$ref: '#/components/schemas/WorkflowSchedule'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    put:
+      operationId: updateWorkflowSchedule
+      x-audit: workflow.schedule.updated
+      tags: [workflows]
+      summary: Replace a schedule's timing and rules.
+      description: Needs `schedule.manage` at the workflow's scope.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/WorkflowScheduleUpdate'}}}
+      responses:
+        '200': {description: Schedule, content: {application/json: {schema: {$ref: '#/components/schemas/WorkflowSchedule'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    delete:
+      operationId: deleteWorkflowSchedule
+      x-audit: workflow.schedule.deleted
+      tags: [workflows]
+      summary: Delete a schedule.
+      description: Needs `schedule.manage` at the workflow's scope.
+      responses:
+        '204': {description: Schedule deleted}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/workflow-schedules/{scheduleId}/next-runs:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - {name: scheduleId, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      operationId: previewWorkflowSchedule
+      tags: [workflows]
+      summary: Preview the next runs of a schedule in its time zone.
+      parameters:
+        - {name: count, in: query, schema: {type: integer, minimum: 1, maximum: 20, default: 5}}
+      responses:
+        '200': {description: Next runs, content: {application/json: {schema: {$ref: '#/components/schemas/WorkflowNextRuns'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
   /workspaces/{workspaceId}/policies:
     parameters:
       - $ref: '#/components/parameters/WorkspaceId'
@@ -6923,6 +7149,264 @@ components:
         brokenChains: {type: integer, format: int64, description: Chains whose latest check found a problem.}
         verificationFailures: {type: integer, format: int64, description: Problems this server process found since it started.}
         failingDestinations: {type: integer, format: int64, description: Destinations that did not accept the latest delivery.}
+    WorkflowStepKind: {type: string, enum: [power, command, backup, deploy, wait]}
+    WorkflowPowerAction: {type: string, enum: [start, stop, restart]}
+    WorkflowTargetKind: {type: string, enum: [scope, instance]}
+    WorkflowRunState: {type: string, enum: [queued, running, succeeded, failed, cancelled, skipped]}
+    WorkflowTrigger: {type: string, enum: [manual, schedule, retry]}
+    WorkflowMissedRun: {type: string, enum: [skip, run_once]}
+    WorkflowOverlap: {type: string, enum: [skip, cancel]}
+    WorkflowStepState: {type: string, enum: [pending, running, succeeded, failed, cancelled, skipped]}
+    WorkflowResultState: {type: string, enum: [pending, running, succeeded, failed, refused, skipped, cancelled]}
+    WorkflowStep:
+      type: object
+      required: [kind]
+      properties:
+        kind: {$ref: '#/components/schemas/WorkflowStepKind'}
+        action:
+          allOf: [{$ref: '#/components/schemas/WorkflowPowerAction'}]
+          description: Required for `power`.
+        command:
+          type: string
+          maxLength: 4096
+          description: One line without line breaks. Required for `command`. Never written to the audit log.
+        label:
+          type: string
+          maxLength: 200
+          description: Optional label for `backup`.
+        releaseId:
+          type: string
+          format: uuid
+          description: Required for `deploy`.
+        seconds:
+          type: integer
+          minimum: 1
+          maximum: 86400
+          description: Required for `wait`.
+        timeoutSeconds:
+          type: integer
+          minimum: 1
+          maximum: 86400
+          description: Limit on each attempt of the step on one instance. Defaults to 300.
+        retries:
+          type: integer
+          minimum: 0
+          maximum: 10
+          description: Further attempts after a retryable failure. Defaults to 0.
+    WorkflowTarget:
+      type: object
+      required: [kind, id]
+      properties:
+        kind: {$ref: '#/components/schemas/WorkflowTargetKind'}
+        id: {type: string, format: uuid, description: A scope ID or instance ID according to `kind`.}
+        name: {type: string, description: A display name for the target. Read only.}
+    WorkflowCreate:
+      type: object
+      required: [scopeId, name, steps, targets]
+      properties:
+        scopeId: {type: string, format: uuid, description: The workspace root, group, or application that owns the definition.}
+        name: {type: string, minLength: 1, maxLength: 200}
+        description: {type: string, maxLength: 2000}
+        enabled: {type: boolean, default: true}
+        steps:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items: {$ref: '#/components/schemas/WorkflowStep'}
+        targets:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items: {$ref: '#/components/schemas/WorkflowTarget'}
+        batchSize: {type: integer, minimum: 1, maximum: 1000, default: 50}
+        failureLimit:
+          type: integer
+          minimum: 0
+          maximum: 100000
+          default: 1
+          description: How many failed instances stop the run. Zero means no limit.
+    WorkflowUpdate:
+      type: object
+      required: [name, steps, targets]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 200}
+        description: {type: string, maxLength: 2000}
+        enabled: {type: boolean, default: true}
+        steps:
+          type: array
+          minItems: 1
+          maxItems: 50
+          items: {$ref: '#/components/schemas/WorkflowStep'}
+        targets:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items: {$ref: '#/components/schemas/WorkflowTarget'}
+        batchSize: {type: integer, minimum: 1, maximum: 1000, default: 50}
+        failureLimit: {type: integer, minimum: 0, maximum: 100000, default: 1}
+    Workflow:
+      type: object
+      required: [id, scopeId, name, enabled, steps, targets, batchSize, failureLimit, author, createdAt, updatedAt]
+      properties:
+        id: {type: string, format: uuid}
+        scopeId: {type: string, format: uuid}
+        name: {type: string}
+        description: {type: string}
+        enabled: {type: boolean}
+        steps:
+          type: array
+          items: {$ref: '#/components/schemas/WorkflowStep'}
+        targets:
+          type: array
+          items: {$ref: '#/components/schemas/WorkflowTarget'}
+        batchSize: {type: integer}
+        failureLimit: {type: integer}
+        author: {$ref: '#/components/schemas/Actor'}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+    WorkflowPage:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Workflow'}}
+        nextCursor: {type: string}
+    WorkflowRunCreate:
+      type: object
+      properties:
+        batchSize: {type: integer, minimum: 1, maximum: 1000}
+        failureLimit: {type: integer, minimum: 0, maximum: 100000}
+    WorkflowTargetOrigin:
+      type: object
+      required: [kind, id]
+      properties:
+        kind: {$ref: '#/components/schemas/WorkflowTargetKind'}
+        id: {type: string, format: uuid}
+        name: {type: string}
+    WorkflowRunTarget:
+      type: object
+      required: [instanceId, applicationId, environmentId, name, origins]
+      properties:
+        instanceId: {type: string, format: uuid}
+        applicationId: {type: string, format: uuid}
+        environmentId: {type: string, format: uuid}
+        name: {type: string}
+        origins:
+          type: array
+          description: Every target or group that resolved to this instance. Each instance appears once.
+          items: {$ref: '#/components/schemas/WorkflowTargetOrigin'}
+    WorkflowStepResult:
+      type: object
+      required: [position, kind, state, attempt]
+      properties:
+        position: {type: integer}
+        kind: {$ref: '#/components/schemas/WorkflowStepKind'}
+        state: {$ref: '#/components/schemas/WorkflowStepState'}
+        attempt: {type: integer}
+        code: {type: string}
+        message: {type: string}
+        startedAt: {type: string, format: date-time}
+        finishedAt: {type: string, format: date-time}
+    WorkflowInstanceResult:
+      type: object
+      required: [position, instanceId, state, attempt]
+      properties:
+        position: {type: integer, description: The zero-based position of the step.}
+        instanceId: {type: string, format: uuid}
+        state: {$ref: '#/components/schemas/WorkflowResultState'}
+        attempt: {type: integer}
+        code: {type: string}
+        message: {type: string}
+        operationId: {type: string, format: uuid}
+        deploymentId: {type: string, format: uuid}
+        backupId: {type: string, format: uuid}
+        startedAt: {type: string, format: date-time}
+        finishedAt: {type: string, format: date-time}
+    WorkflowRun:
+      type: object
+      required: [id, workflowId, trigger, state, cancelling, author, total, batchSize, failureLimit, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        workflowId: {type: string, format: uuid}
+        trigger: {$ref: '#/components/schemas/WorkflowTrigger'}
+        state: {$ref: '#/components/schemas/WorkflowRunState'}
+        cancelling: {type: boolean}
+        code: {type: string}
+        message: {type: string}
+        scheduleId: {type: string, format: uuid}
+        scheduledFor: {type: string, format: date-time}
+        retryOf: {type: string, format: uuid}
+        author: {$ref: '#/components/schemas/Actor'}
+        total: {type: integer, description: Instances resolved when the run started.}
+        batchSize: {type: integer}
+        failureLimit: {type: integer}
+        createdAt: {type: string, format: date-time}
+        startedAt: {type: string, format: date-time}
+        finishedAt: {type: string, format: date-time}
+        steps:
+          type: array
+          description: Present only when reading one run.
+          items: {$ref: '#/components/schemas/WorkflowStepResult'}
+        targets:
+          type: array
+          description: Present only when reading one run.
+          items: {$ref: '#/components/schemas/WorkflowRunTarget'}
+        results:
+          type: array
+          description: Present only when reading one run.
+          items: {$ref: '#/components/schemas/WorkflowInstanceResult'}
+    WorkflowRunPage:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/WorkflowRun'}}
+        nextCursor: {type: string}
+    WorkflowSchedule:
+      type: object
+      required: [id, workflowId, cron, timeZone, enabled, missedRun, overlap, author, createdAt, updatedAt]
+      properties:
+        id: {type: string, format: uuid}
+        workflowId: {type: string, format: uuid}
+        cron: {type: string, description: Five fields, minute hour day-of-month month day-of-week.}
+        timeZone: {type: string, description: An IANA time zone name.}
+        enabled: {type: boolean}
+        missedRun: {$ref: '#/components/schemas/WorkflowMissedRun'}
+        overlap: {$ref: '#/components/schemas/WorkflowOverlap'}
+        nextRunAt: {type: string, format: date-time}
+        lastRunAt: {type: string, format: date-time}
+        lastRunId: {type: string, format: uuid}
+        author: {$ref: '#/components/schemas/Actor'}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+    WorkflowScheduleCreate:
+      type: object
+      required: [cron, timeZone]
+      properties:
+        cron: {type: string, minLength: 1, maxLength: 200}
+        timeZone: {type: string, minLength: 1, maxLength: 100}
+        enabled: {type: boolean, default: true}
+        missedRun: {$ref: '#/components/schemas/WorkflowMissedRun'}
+        overlap: {$ref: '#/components/schemas/WorkflowOverlap'}
+    WorkflowScheduleUpdate:
+      type: object
+      required: [cron, timeZone]
+      properties:
+        cron: {type: string, minLength: 1, maxLength: 200}
+        timeZone: {type: string, minLength: 1, maxLength: 100}
+        enabled: {type: boolean}
+        missedRun: {$ref: '#/components/schemas/WorkflowMissedRun'}
+        overlap: {$ref: '#/components/schemas/WorkflowOverlap'}
+    WorkflowSchedulePage:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/WorkflowSchedule'}}
+    WorkflowNextRuns:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: {type: string, format: date-time}
     Event:
       type: object
       required: [id, type, at]

@@ -9,6 +9,7 @@ import {
     templateVersion,
     volumeListings,
 } from "./template-fixtures";
+import {failedRun, nextRuns, run, runs, schedules, workflows} from "./workflow-fixtures";
 
 type Handler = (address: URL, segments: readonly string[]) => unknown;
 
@@ -178,6 +179,31 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
             ? data.contents[entry?.path ?? ""] ?? ""
             : entry ?? refuse(404, "not_found", "Not found.");
     },
+    workflows: (address, [, id, part]) => {
+        if (id === undefined) {
+            const scope = address.searchParams.get("scopeId");
+
+            return page(workflows.filter(item => scope === null || item.scopeId === scope));
+        }
+
+        if (part === "schedules") {
+            return page(schedules.filter(item => item.workflowId === id));
+        }
+
+        return find(workflows, id);
+    },
+    "workflow-runs": (address, [, id]) => {
+        if (id !== undefined) {
+            return id === failedRun.id ? failedRun : {...run, id};
+        }
+
+        const workflow = address.searchParams.get("workflowId");
+        const state = address.searchParams.get("state");
+
+        return page(runs.filter(item => (workflow === null || item.workflowId === workflow)
+            && (state === null || item.state === state)));
+    },
+    "workflow-schedules": (_, [, id, part]) => part === "next-runs" ? nextRuns : find(schedules, id),
     "retained-data": () => page(data.retained),
     transfers: (address, [, id]) => {
         const states = address.searchParams.getAll("state");

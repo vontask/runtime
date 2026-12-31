@@ -1621,6 +1621,222 @@ func (e WebhookState) Valid() bool {
 	}
 }
 
+// Defines values for WorkflowMissedRun.
+const (
+	WorkflowMissedRunRunOnce WorkflowMissedRun = "run_once"
+	WorkflowMissedRunSkip    WorkflowMissedRun = "skip"
+)
+
+// Valid indicates whether the value is a known member of the WorkflowMissedRun enum.
+func (e WorkflowMissedRun) Valid() bool {
+	switch e {
+	case WorkflowMissedRunRunOnce:
+		return true
+	case WorkflowMissedRunSkip:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkflowOverlap.
+const (
+	WorkflowOverlapCancel WorkflowOverlap = "cancel"
+	WorkflowOverlapSkip   WorkflowOverlap = "skip"
+)
+
+// Valid indicates whether the value is a known member of the WorkflowOverlap enum.
+func (e WorkflowOverlap) Valid() bool {
+	switch e {
+	case WorkflowOverlapCancel:
+		return true
+	case WorkflowOverlapSkip:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkflowPowerAction.
+const (
+	WorkflowPowerActionRestart WorkflowPowerAction = "restart"
+	WorkflowPowerActionStart   WorkflowPowerAction = "start"
+	WorkflowPowerActionStop    WorkflowPowerAction = "stop"
+)
+
+// Valid indicates whether the value is a known member of the WorkflowPowerAction enum.
+func (e WorkflowPowerAction) Valid() bool {
+	switch e {
+	case WorkflowPowerActionRestart:
+		return true
+	case WorkflowPowerActionStart:
+		return true
+	case WorkflowPowerActionStop:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkflowResultState.
+const (
+	WorkflowResultStateCancelled WorkflowResultState = "cancelled"
+	WorkflowResultStateFailed    WorkflowResultState = "failed"
+	WorkflowResultStatePending   WorkflowResultState = "pending"
+	WorkflowResultStateRefused   WorkflowResultState = "refused"
+	WorkflowResultStateRunning   WorkflowResultState = "running"
+	WorkflowResultStateSkipped   WorkflowResultState = "skipped"
+	WorkflowResultStateSucceeded WorkflowResultState = "succeeded"
+)
+
+// Valid indicates whether the value is a known member of the WorkflowResultState enum.
+func (e WorkflowResultState) Valid() bool {
+	switch e {
+	case WorkflowResultStateCancelled:
+		return true
+	case WorkflowResultStateFailed:
+		return true
+	case WorkflowResultStatePending:
+		return true
+	case WorkflowResultStateRefused:
+		return true
+	case WorkflowResultStateRunning:
+		return true
+	case WorkflowResultStateSkipped:
+		return true
+	case WorkflowResultStateSucceeded:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkflowRunState.
+const (
+	WorkflowRunStateCancelled WorkflowRunState = "cancelled"
+	WorkflowRunStateFailed    WorkflowRunState = "failed"
+	WorkflowRunStateQueued    WorkflowRunState = "queued"
+	WorkflowRunStateRunning   WorkflowRunState = "running"
+	WorkflowRunStateSkipped   WorkflowRunState = "skipped"
+	WorkflowRunStateSucceeded WorkflowRunState = "succeeded"
+)
+
+// Valid indicates whether the value is a known member of the WorkflowRunState enum.
+func (e WorkflowRunState) Valid() bool {
+	switch e {
+	case WorkflowRunStateCancelled:
+		return true
+	case WorkflowRunStateFailed:
+		return true
+	case WorkflowRunStateQueued:
+		return true
+	case WorkflowRunStateRunning:
+		return true
+	case WorkflowRunStateSkipped:
+		return true
+	case WorkflowRunStateSucceeded:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkflowStepKind.
+const (
+	WorkflowStepKindBackup  WorkflowStepKind = "backup"
+	WorkflowStepKindCommand WorkflowStepKind = "command"
+	WorkflowStepKindDeploy  WorkflowStepKind = "deploy"
+	WorkflowStepKindPower   WorkflowStepKind = "power"
+	WorkflowStepKindWait    WorkflowStepKind = "wait"
+)
+
+// Valid indicates whether the value is a known member of the WorkflowStepKind enum.
+func (e WorkflowStepKind) Valid() bool {
+	switch e {
+	case WorkflowStepKindBackup:
+		return true
+	case WorkflowStepKindCommand:
+		return true
+	case WorkflowStepKindDeploy:
+		return true
+	case WorkflowStepKindPower:
+		return true
+	case WorkflowStepKindWait:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkflowStepState.
+const (
+	WorkflowStepStateCancelled WorkflowStepState = "cancelled"
+	WorkflowStepStateFailed    WorkflowStepState = "failed"
+	WorkflowStepStatePending   WorkflowStepState = "pending"
+	WorkflowStepStateRunning   WorkflowStepState = "running"
+	WorkflowStepStateSkipped   WorkflowStepState = "skipped"
+	WorkflowStepStateSucceeded WorkflowStepState = "succeeded"
+)
+
+// Valid indicates whether the value is a known member of the WorkflowStepState enum.
+func (e WorkflowStepState) Valid() bool {
+	switch e {
+	case WorkflowStepStateCancelled:
+		return true
+	case WorkflowStepStateFailed:
+		return true
+	case WorkflowStepStatePending:
+		return true
+	case WorkflowStepStateRunning:
+		return true
+	case WorkflowStepStateSkipped:
+		return true
+	case WorkflowStepStateSucceeded:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkflowTargetKind.
+const (
+	WorkflowTargetKindInstance WorkflowTargetKind = "instance"
+	WorkflowTargetKindScope    WorkflowTargetKind = "scope"
+)
+
+// Valid indicates whether the value is a known member of the WorkflowTargetKind enum.
+func (e WorkflowTargetKind) Valid() bool {
+	switch e {
+	case WorkflowTargetKindInstance:
+		return true
+	case WorkflowTargetKindScope:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for WorkflowTrigger.
+const (
+	Manual   WorkflowTrigger = "manual"
+	Retry    WorkflowTrigger = "retry"
+	Schedule WorkflowTrigger = "schedule"
+)
+
+// Valid indicates whether the value is a known member of the WorkflowTrigger enum.
+func (e WorkflowTrigger) Valid() bool {
+	switch e {
+	case Manual:
+		return true
+	case Retry:
+		return true
+	case Schedule:
+		return true
+	default:
+		return false
+	}
+}
+
 // AccountRecovery defines model for AccountRecovery.
 type AccountRecovery struct {
 	Code     string      `json:"code"`
@@ -5235,6 +5451,260 @@ type WebhookUpdate struct {
 	Types   *[]WebhookEventType `json:"types,omitempty"`
 }
 
+// Workflow defines model for Workflow.
+type Workflow struct {
+	// Author Who performed an action. The name is the one recorded at the time.
+	Author       Actor              `json:"author"`
+	BatchSize    int                `json:"batchSize"`
+	CreatedAt    time.Time          `json:"createdAt"`
+	Description  *string            `json:"description,omitempty"`
+	Enabled      bool               `json:"enabled"`
+	FailureLimit int                `json:"failureLimit"`
+	ID           openapi_types.UUID `json:"id"`
+	Name         string             `json:"name"`
+	ScopeID      openapi_types.UUID `json:"scopeId"`
+	Steps        []WorkflowStep     `json:"steps"`
+	Targets      []WorkflowTarget   `json:"targets"`
+	UpdatedAt    time.Time          `json:"updatedAt"`
+}
+
+// WorkflowCreate defines model for WorkflowCreate.
+type WorkflowCreate struct {
+	BatchSize   *int    `json:"batchSize,omitempty"`
+	Description *string `json:"description,omitempty"`
+	Enabled     *bool   `json:"enabled,omitempty"`
+
+	// FailureLimit How many failed instances stop the run. Zero means no limit.
+	FailureLimit *int   `json:"failureLimit,omitempty"`
+	Name         string `json:"name"`
+
+	// ScopeID The workspace root
+	ScopeID openapi_types.UUID `json:"scopeId"`
+	Steps   []WorkflowStep     `json:"steps"`
+	Targets []WorkflowTarget   `json:"targets"`
+}
+
+// WorkflowInstanceResult defines model for WorkflowInstanceResult.
+type WorkflowInstanceResult struct {
+	Attempt      int                 `json:"attempt"`
+	BackupID     *openapi_types.UUID `json:"backupId,omitempty"`
+	Code         *string             `json:"code,omitempty"`
+	DeploymentID *openapi_types.UUID `json:"deploymentId,omitempty"`
+	FinishedAt   *time.Time          `json:"finishedAt,omitempty"`
+	InstanceID   openapi_types.UUID  `json:"instanceId"`
+	Message      *string             `json:"message,omitempty"`
+	OperationID  *openapi_types.UUID `json:"operationId,omitempty"`
+
+	// Position The zero-based position of the step.
+	Position  int                 `json:"position"`
+	StartedAt *time.Time          `json:"startedAt,omitempty"`
+	State     WorkflowResultState `json:"state"`
+}
+
+// WorkflowMissedRun defines model for WorkflowMissedRun.
+type WorkflowMissedRun string
+
+// WorkflowNextRuns defines model for WorkflowNextRuns.
+type WorkflowNextRuns struct {
+	Items []time.Time `json:"items"`
+}
+
+// WorkflowOverlap defines model for WorkflowOverlap.
+type WorkflowOverlap string
+
+// WorkflowPage defines model for WorkflowPage.
+type WorkflowPage struct {
+	Items      []Workflow `json:"items"`
+	NextCursor *string    `json:"nextCursor,omitempty"`
+}
+
+// WorkflowPowerAction defines model for WorkflowPowerAction.
+type WorkflowPowerAction string
+
+// WorkflowResultState defines model for WorkflowResultState.
+type WorkflowResultState string
+
+// WorkflowRun defines model for WorkflowRun.
+type WorkflowRun struct {
+	// Author Who performed an action. The name is the one recorded at the time.
+	Author       Actor              `json:"author"`
+	BatchSize    int                `json:"batchSize"`
+	Cancelling   bool               `json:"cancelling"`
+	Code         *string            `json:"code,omitempty"`
+	CreatedAt    time.Time          `json:"createdAt"`
+	FailureLimit int                `json:"failureLimit"`
+	FinishedAt   *time.Time         `json:"finishedAt,omitempty"`
+	ID           openapi_types.UUID `json:"id"`
+	Message      *string            `json:"message,omitempty"`
+
+	// Results Present only when reading one run.
+	Results      *[]WorkflowInstanceResult `json:"results,omitempty"`
+	RetryOf      *openapi_types.UUID       `json:"retryOf,omitempty"`
+	ScheduleID   *openapi_types.UUID       `json:"scheduleId,omitempty"`
+	ScheduledFor *time.Time                `json:"scheduledFor,omitempty"`
+	StartedAt    *time.Time                `json:"startedAt,omitempty"`
+	State        WorkflowRunState          `json:"state"`
+
+	// Steps Present only when reading one run.
+	Steps *[]WorkflowStepResult `json:"steps,omitempty"`
+
+	// Targets Present only when reading one run.
+	Targets *[]WorkflowRunTarget `json:"targets,omitempty"`
+
+	// Total Instances resolved when the run started.
+	Total      int                `json:"total"`
+	Trigger    WorkflowTrigger    `json:"trigger"`
+	WorkflowID openapi_types.UUID `json:"workflowId"`
+}
+
+// WorkflowRunCreate defines model for WorkflowRunCreate.
+type WorkflowRunCreate struct {
+	BatchSize    *int `json:"batchSize,omitempty"`
+	FailureLimit *int `json:"failureLimit,omitempty"`
+}
+
+// WorkflowRunPage defines model for WorkflowRunPage.
+type WorkflowRunPage struct {
+	Items      []WorkflowRun `json:"items"`
+	NextCursor *string       `json:"nextCursor,omitempty"`
+}
+
+// WorkflowRunState defines model for WorkflowRunState.
+type WorkflowRunState string
+
+// WorkflowRunTarget defines model for WorkflowRunTarget.
+type WorkflowRunTarget struct {
+	ApplicationID openapi_types.UUID `json:"applicationId"`
+	EnvironmentID openapi_types.UUID `json:"environmentId"`
+	InstanceID    openapi_types.UUID `json:"instanceId"`
+	Name          string             `json:"name"`
+
+	// Origins Every target or group that resolved to this instance. Each instance appears once.
+	Origins []WorkflowTargetOrigin `json:"origins"`
+}
+
+// WorkflowSchedule defines model for WorkflowSchedule.
+type WorkflowSchedule struct {
+	// Author Who performed an action. The name is the one recorded at the time.
+	Author    Actor     `json:"author"`
+	CreatedAt time.Time `json:"createdAt"`
+
+	// Cron Five fields
+	Cron      string              `json:"cron"`
+	Enabled   bool                `json:"enabled"`
+	ID        openapi_types.UUID  `json:"id"`
+	LastRunAt *time.Time          `json:"lastRunAt,omitempty"`
+	LastRunID *openapi_types.UUID `json:"lastRunId,omitempty"`
+	MissedRun WorkflowMissedRun   `json:"missedRun"`
+	NextRunAt *time.Time          `json:"nextRunAt,omitempty"`
+	Overlap   WorkflowOverlap     `json:"overlap"`
+
+	// TimeZone An IANA time zone name.
+	TimeZone   string             `json:"timeZone"`
+	UpdatedAt  time.Time          `json:"updatedAt"`
+	WorkflowID openapi_types.UUID `json:"workflowId"`
+}
+
+// WorkflowScheduleCreate defines model for WorkflowScheduleCreate.
+type WorkflowScheduleCreate struct {
+	Cron      string             `json:"cron"`
+	Enabled   *bool              `json:"enabled,omitempty"`
+	MissedRun *WorkflowMissedRun `json:"missedRun,omitempty"`
+	Overlap   *WorkflowOverlap   `json:"overlap,omitempty"`
+	TimeZone  string             `json:"timeZone"`
+}
+
+// WorkflowSchedulePage defines model for WorkflowSchedulePage.
+type WorkflowSchedulePage struct {
+	Items []WorkflowSchedule `json:"items"`
+}
+
+// WorkflowScheduleUpdate defines model for WorkflowScheduleUpdate.
+type WorkflowScheduleUpdate struct {
+	Cron      string             `json:"cron"`
+	Enabled   *bool              `json:"enabled,omitempty"`
+	MissedRun *WorkflowMissedRun `json:"missedRun,omitempty"`
+	Overlap   *WorkflowOverlap   `json:"overlap,omitempty"`
+	TimeZone  string             `json:"timeZone"`
+}
+
+// WorkflowStep defines model for WorkflowStep.
+type WorkflowStep struct {
+	// Action Required for `power`.
+	Action *WorkflowPowerAction `json:"action,omitempty"`
+
+	// Command One line without line breaks. Required for `command`. Never written to the audit log.
+	Command *string          `json:"command,omitempty"`
+	Kind    WorkflowStepKind `json:"kind"`
+
+	// Label Optional label for `backup`.
+	Label *string `json:"label,omitempty"`
+
+	// ReleaseID Required for `deploy`.
+	ReleaseID *openapi_types.UUID `json:"releaseId,omitempty"`
+
+	// Retries Further attempts after a retryable failure. Defaults to 0.
+	Retries *int `json:"retries,omitempty"`
+
+	// Seconds Required for `wait`.
+	Seconds *int `json:"seconds,omitempty"`
+
+	// TimeoutSeconds Limit on each attempt of the step on one instance. Defaults to 300.
+	TimeoutSeconds *int `json:"timeoutSeconds,omitempty"`
+}
+
+// WorkflowStepKind defines model for WorkflowStepKind.
+type WorkflowStepKind string
+
+// WorkflowStepResult defines model for WorkflowStepResult.
+type WorkflowStepResult struct {
+	Attempt    int               `json:"attempt"`
+	Code       *string           `json:"code,omitempty"`
+	FinishedAt *time.Time        `json:"finishedAt,omitempty"`
+	Kind       WorkflowStepKind  `json:"kind"`
+	Message    *string           `json:"message,omitempty"`
+	Position   int               `json:"position"`
+	StartedAt  *time.Time        `json:"startedAt,omitempty"`
+	State      WorkflowStepState `json:"state"`
+}
+
+// WorkflowStepState defines model for WorkflowStepState.
+type WorkflowStepState string
+
+// WorkflowTarget defines model for WorkflowTarget.
+type WorkflowTarget struct {
+	// ID A scope ID or instance ID according to `kind`.
+	ID   openapi_types.UUID `json:"id"`
+	Kind WorkflowTargetKind `json:"kind"`
+
+	// Name A display name for the target. Read only.
+	Name *string `json:"name,omitempty"`
+}
+
+// WorkflowTargetKind defines model for WorkflowTargetKind.
+type WorkflowTargetKind string
+
+// WorkflowTargetOrigin defines model for WorkflowTargetOrigin.
+type WorkflowTargetOrigin struct {
+	ID   openapi_types.UUID `json:"id"`
+	Kind WorkflowTargetKind `json:"kind"`
+	Name *string            `json:"name,omitempty"`
+}
+
+// WorkflowTrigger defines model for WorkflowTrigger.
+type WorkflowTrigger string
+
+// WorkflowUpdate defines model for WorkflowUpdate.
+type WorkflowUpdate struct {
+	BatchSize    *int             `json:"batchSize,omitempty"`
+	Description  *string          `json:"description,omitempty"`
+	Enabled      *bool            `json:"enabled,omitempty"`
+	FailureLimit *int             `json:"failureLimit,omitempty"`
+	Name         string           `json:"name"`
+	Steps        []WorkflowStep   `json:"steps"`
+	Targets      []WorkflowTarget `json:"targets"`
+}
+
 // Workload defines model for Workload.
 type Workload struct {
 	Command *[]string `json:"command,omitempty"`
@@ -6215,6 +6685,60 @@ type ListWebhookDeliveriesParams struct {
 	State  *WebhookDeliveryState `form:"state,omitempty" json:"state,omitempty"`
 }
 
+// ListWorkflowRunsParams defines parameters for ListWorkflowRuns.
+type ListWorkflowRunsParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor     *Cursor             `form:"cursor,omitempty" json:"cursor,omitempty"`
+	WorkflowID *openapi_types.UUID `form:"workflowId,omitempty" json:"workflowId,omitempty"`
+
+	// InstanceID Return runs that targeted this instance at start.
+	InstanceID *openapi_types.UUID `form:"instanceId,omitempty" json:"instanceId,omitempty"`
+	State      *WorkflowRunState   `form:"state,omitempty" json:"state,omitempty"`
+}
+
+// RetryWorkflowRunParams defines parameters for RetryWorkflowRun.
+type RetryWorkflowRunParams struct {
+	// IdempotencyKey Repeating a key returns the original result. Reusing one with a different request fails with `idempotency_mismatch`.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
+// PreviewWorkflowScheduleParams defines parameters for PreviewWorkflowSchedule.
+type PreviewWorkflowScheduleParams struct {
+	Count *int `form:"count,omitempty" json:"count,omitempty"`
+}
+
+// ListWorkflowsParams defines parameters for ListWorkflows.
+type ListWorkflowsParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// ScopeID Restrict to definitions at this scope or a scope beneath it.
+	ScopeID *openapi_types.UUID `form:"scopeId,omitempty" json:"scopeId,omitempty"`
+	Enabled *bool               `form:"enabled,omitempty" json:"enabled,omitempty"`
+}
+
+// CreateWorkflowParams defines parameters for CreateWorkflow.
+type CreateWorkflowParams struct {
+	// IdempotencyKey Repeating a key returns the original result. Reusing one with a different request fails with `idempotency_mismatch`.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
+// CreateWorkflowRunParams defines parameters for CreateWorkflowRun.
+type CreateWorkflowRunParams struct {
+	// IdempotencyKey Repeating a key returns the original result. Reusing one with a different request fails with `idempotency_mismatch`.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
+// CreateWorkflowScheduleParams defines parameters for CreateWorkflowSchedule.
+type CreateWorkflowScheduleParams struct {
+	// IdempotencyKey Repeating a key returns the original result. Reusing one with a different request fails with `idempotency_mismatch`.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
 // CompleteAccountResetJSONRequestBody defines body for CompleteAccountReset for application/json ContentType.
 type CompleteAccountResetJSONRequestBody = AccountRecovery
 
@@ -6457,6 +6981,24 @@ type UpdateWebhookJSONRequestBody = WebhookUpdate
 
 // RotateWebhookSecretJSONRequestBody defines body for RotateWebhookSecret for application/json ContentType.
 type RotateWebhookSecretJSONRequestBody = WebhookRotation
+
+// RetryWorkflowRunJSONRequestBody defines body for RetryWorkflowRun for application/json ContentType.
+type RetryWorkflowRunJSONRequestBody = WorkflowRunCreate
+
+// UpdateWorkflowScheduleJSONRequestBody defines body for UpdateWorkflowSchedule for application/json ContentType.
+type UpdateWorkflowScheduleJSONRequestBody = WorkflowScheduleUpdate
+
+// CreateWorkflowJSONRequestBody defines body for CreateWorkflow for application/json ContentType.
+type CreateWorkflowJSONRequestBody = WorkflowCreate
+
+// UpdateWorkflowJSONRequestBody defines body for UpdateWorkflow for application/json ContentType.
+type UpdateWorkflowJSONRequestBody = WorkflowUpdate
+
+// CreateWorkflowRunJSONRequestBody defines body for CreateWorkflowRun for application/json ContentType.
+type CreateWorkflowRunJSONRequestBody = WorkflowRunCreate
+
+// CreateWorkflowScheduleJSONRequestBody defines body for CreateWorkflowSchedule for application/json ContentType.
+type CreateWorkflowScheduleJSONRequestBody = WorkflowScheduleCreate
 
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
@@ -7189,6 +7731,54 @@ type ServerInterface interface {
 	// RotateWebhookSecret Replace the signing secret.
 	// (POST /workspaces/{workspaceId}/webhooks/{webhookId}/secret)
 	RotateWebhookSecret(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, webhookID WebhookPath)
+	// ListWorkflowRuns List workflow runs, newest first.
+	// (GET /workspaces/{workspaceId}/workflow-runs)
+	ListWorkflowRuns(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, params ListWorkflowRunsParams)
+	// GetWorkflowRun Read a run with its resolved targets, steps, and per-instance results.
+	// (GET /workspaces/{workspaceId}/workflow-runs/{runId})
+	GetWorkflowRun(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, runID openapi_types.UUID)
+	// CancelWorkflowRun Cancel a queued or running run.
+	// (POST /workspaces/{workspaceId}/workflow-runs/{runId}/cancel)
+	CancelWorkflowRun(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, runID openapi_types.UUID)
+	// RetryWorkflowRun Queue a new run for the instances that failed or were refused.
+	// (POST /workspaces/{workspaceId}/workflow-runs/{runId}/retry)
+	RetryWorkflowRun(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, runID openapi_types.UUID, params RetryWorkflowRunParams)
+	// DeleteWorkflowSchedule Delete a schedule.
+	// (DELETE /workspaces/{workspaceId}/workflow-schedules/{scheduleId})
+	DeleteWorkflowSchedule(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, scheduleID openapi_types.UUID)
+	// GetWorkflowSchedule Read a schedule and its next run.
+	// (GET /workspaces/{workspaceId}/workflow-schedules/{scheduleId})
+	GetWorkflowSchedule(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, scheduleID openapi_types.UUID)
+	// UpdateWorkflowSchedule Replace a schedule's timing and rules.
+	// (PUT /workspaces/{workspaceId}/workflow-schedules/{scheduleId})
+	UpdateWorkflowSchedule(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, scheduleID openapi_types.UUID)
+	// PreviewWorkflowSchedule Preview the next runs of a schedule in its time zone.
+	// (GET /workspaces/{workspaceId}/workflow-schedules/{scheduleId}/next-runs)
+	PreviewWorkflowSchedule(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, scheduleID openapi_types.UUID, params PreviewWorkflowScheduleParams)
+	// ListWorkflows List workflow definitions visible to the caller.
+	// (GET /workspaces/{workspaceId}/workflows)
+	ListWorkflows(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, params ListWorkflowsParams)
+	// CreateWorkflow Define a workflow for a workspace, a group, or an application.
+	// (POST /workspaces/{workspaceId}/workflows)
+	CreateWorkflow(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, params CreateWorkflowParams)
+	// DeleteWorkflow Delete a workflow, its schedules, and its run records.
+	// (DELETE /workspaces/{workspaceId}/workflows/{workflowId})
+	DeleteWorkflow(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, workflowID openapi_types.UUID)
+	// GetWorkflow Read a workflow definition.
+	// (GET /workspaces/{workspaceId}/workflows/{workflowId})
+	GetWorkflow(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, workflowID openapi_types.UUID)
+	// UpdateWorkflow Replace a workflow's name, steps, targets, and limits.
+	// (PUT /workspaces/{workspaceId}/workflows/{workflowId})
+	UpdateWorkflow(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, workflowID openapi_types.UUID)
+	// CreateWorkflowRun Queue a workflow run now.
+	// (POST /workspaces/{workspaceId}/workflows/{workflowId}/runs)
+	CreateWorkflowRun(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, workflowID openapi_types.UUID, params CreateWorkflowRunParams)
+	// ListWorkflowSchedules List the schedules of a workflow.
+	// (GET /workspaces/{workspaceId}/workflows/{workflowId}/schedules)
+	ListWorkflowSchedules(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, workflowID openapi_types.UUID)
+	// CreateWorkflowSchedule Schedule a workflow to run.
+	// (POST /workspaces/{workspaceId}/workflows/{workflowId}/schedules)
+	CreateWorkflowSchedule(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, workflowID openapi_types.UUID, params CreateWorkflowScheduleParams)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -17841,6 +18431,774 @@ func (siw *ServerInterfaceWrapper) RotateWebhookSecret(w http.ResponseWriter, r 
 	handler.ServeHTTP(w, r)
 }
 
+// ListWorkflowRuns operation middleware
+func (siw *ServerInterfaceWrapper) ListWorkflowRuns(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListWorkflowRunsParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "workflowId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "workflowId", r.URL.Query(), &params.WorkflowID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "workflowId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workflowId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "instanceId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "instanceId", r.URL.Query(), &params.InstanceID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "instanceId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "instanceId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "state" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "state", r.URL.Query(), &params.State, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "state"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "state", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListWorkflowRuns(w, r, workspaceID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetWorkflowRun operation middleware
+func (siw *ServerInterfaceWrapper) GetWorkflowRun(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "runId" -------------
+	var runID openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "runId", r.PathValue("runId"), &runID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "runId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetWorkflowRun(w, r, workspaceID, runID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CancelWorkflowRun operation middleware
+func (siw *ServerInterfaceWrapper) CancelWorkflowRun(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "runId" -------------
+	var runID openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "runId", r.PathValue("runId"), &runID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "runId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CancelWorkflowRun(w, r, workspaceID, runID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RetryWorkflowRun operation middleware
+func (siw *ServerInterfaceWrapper) RetryWorkflowRun(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "runId" -------------
+	var runID openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "runId", r.PathValue("runId"), &runID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "runId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params RetryWorkflowRunParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RetryWorkflowRun(w, r, workspaceID, runID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteWorkflowSchedule operation middleware
+func (siw *ServerInterfaceWrapper) DeleteWorkflowSchedule(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "scheduleId" -------------
+	var scheduleID openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "scheduleId", r.PathValue("scheduleId"), &scheduleID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "scheduleId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteWorkflowSchedule(w, r, workspaceID, scheduleID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetWorkflowSchedule operation middleware
+func (siw *ServerInterfaceWrapper) GetWorkflowSchedule(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "scheduleId" -------------
+	var scheduleID openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "scheduleId", r.PathValue("scheduleId"), &scheduleID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "scheduleId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetWorkflowSchedule(w, r, workspaceID, scheduleID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateWorkflowSchedule operation middleware
+func (siw *ServerInterfaceWrapper) UpdateWorkflowSchedule(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "scheduleId" -------------
+	var scheduleID openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "scheduleId", r.PathValue("scheduleId"), &scheduleID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "scheduleId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateWorkflowSchedule(w, r, workspaceID, scheduleID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PreviewWorkflowSchedule operation middleware
+func (siw *ServerInterfaceWrapper) PreviewWorkflowSchedule(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "scheduleId" -------------
+	var scheduleID openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "scheduleId", r.PathValue("scheduleId"), &scheduleID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "scheduleId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params PreviewWorkflowScheduleParams
+
+	// ------------- Optional query parameter "count" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "count", r.URL.Query(), &params.Count, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "count"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "count", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PreviewWorkflowSchedule(w, r, workspaceID, scheduleID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListWorkflows operation middleware
+func (siw *ServerInterfaceWrapper) ListWorkflows(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListWorkflowsParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "scopeId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "scopeId", r.URL.Query(), &params.ScopeID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "scopeId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "scopeId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "enabled" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "enabled", r.URL.Query(), &params.Enabled, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "enabled"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "enabled", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListWorkflows(w, r, workspaceID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateWorkflow operation middleware
+func (siw *ServerInterfaceWrapper) CreateWorkflow(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CreateWorkflowParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateWorkflow(w, r, workspaceID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteWorkflow operation middleware
+func (siw *ServerInterfaceWrapper) DeleteWorkflow(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "workflowId" -------------
+	var workflowID openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workflowId", r.PathValue("workflowId"), &workflowID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workflowId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteWorkflow(w, r, workspaceID, workflowID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetWorkflow operation middleware
+func (siw *ServerInterfaceWrapper) GetWorkflow(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "workflowId" -------------
+	var workflowID openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workflowId", r.PathValue("workflowId"), &workflowID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workflowId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetWorkflow(w, r, workspaceID, workflowID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateWorkflow operation middleware
+func (siw *ServerInterfaceWrapper) UpdateWorkflow(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "workflowId" -------------
+	var workflowID openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workflowId", r.PathValue("workflowId"), &workflowID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workflowId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateWorkflow(w, r, workspaceID, workflowID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateWorkflowRun operation middleware
+func (siw *ServerInterfaceWrapper) CreateWorkflowRun(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "workflowId" -------------
+	var workflowID openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workflowId", r.PathValue("workflowId"), &workflowID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workflowId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CreateWorkflowRunParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateWorkflowRun(w, r, workspaceID, workflowID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListWorkflowSchedules operation middleware
+func (siw *ServerInterfaceWrapper) ListWorkflowSchedules(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "workflowId" -------------
+	var workflowID openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workflowId", r.PathValue("workflowId"), &workflowID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workflowId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListWorkflowSchedules(w, r, workspaceID, workflowID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateWorkflowSchedule operation middleware
+func (siw *ServerInterfaceWrapper) CreateWorkflowSchedule(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "workflowId" -------------
+	var workflowID openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workflowId", r.PathValue("workflowId"), &workflowID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workflowId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CreateWorkflowScheduleParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateWorkflowSchedule(w, r, workspaceID, workflowID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 type UnescapedCookieParamError struct {
 	ParamName string
 	Err       error
@@ -18102,6 +19460,22 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/deployments/{deploymentId}/approve", wrapper.ApproveDeployment)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/deployments/{deploymentId}/reject", wrapper.RejectDeployment)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/deployments/{deploymentId}/override", wrapper.OverrideDeployment)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/workflows", wrapper.ListWorkflows)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/workflows", wrapper.CreateWorkflow)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/workspaces/{workspaceId}/workflows/{workflowId}", wrapper.DeleteWorkflow)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/workflows/{workflowId}", wrapper.GetWorkflow)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/workspaces/{workspaceId}/workflows/{workflowId}", wrapper.UpdateWorkflow)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/workflows/{workflowId}/runs", wrapper.CreateWorkflowRun)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/workflows/{workflowId}/schedules", wrapper.ListWorkflowSchedules)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/workflows/{workflowId}/schedules", wrapper.CreateWorkflowSchedule)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/workflow-runs", wrapper.ListWorkflowRuns)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/workflow-runs/{runId}", wrapper.GetWorkflowRun)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/workflow-runs/{runId}/cancel", wrapper.CancelWorkflowRun)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/workflow-runs/{runId}/retry", wrapper.RetryWorkflowRun)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/workspaces/{workspaceId}/workflow-schedules/{scheduleId}", wrapper.DeleteWorkflowSchedule)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/workflow-schedules/{scheduleId}", wrapper.GetWorkflowSchedule)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/workspaces/{workspaceId}/workflow-schedules/{scheduleId}", wrapper.UpdateWorkflowSchedule)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/workflow-schedules/{scheduleId}/next-runs", wrapper.PreviewWorkflowSchedule)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/policies", wrapper.ListPolicies)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/policies", wrapper.CreatePolicy)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/workspaces/{workspaceId}/policies/{policyId}", wrapper.DeletePolicy)

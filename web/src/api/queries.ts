@@ -967,6 +967,79 @@ export const keysQuery = queryOptions({
     queryFn: ({signal}) => unwrap(api.GET("/master-keys", {signal})),
 });
 
+export interface WorkflowFilter {
+    readonly scopeId?: string | undefined;
+    readonly enabled?: boolean | undefined;
+}
+
+export function workflowsQuery(workspaceId: string, filter: WorkflowFilter = {}) {
+    return queryOptions({
+        queryKey: [workspaceId, "workflow", "definitions", filter],
+        queryFn: ({signal}) => collect(cursor => unwrap(api.GET("/workspaces/{workspaceId}/workflows", {
+            signal,
+            params: {path: {workspaceId}, query: {limit, cursor, ...filter}},
+        }))),
+    });
+}
+
+export function workflowQuery(workspaceId: string, workflowId: string) {
+    return queryOptions({
+        queryKey: [workspaceId, "workflow", "one", workflowId],
+        queryFn: ({signal}) => unwrap(api.GET("/workspaces/{workspaceId}/workflows/{workflowId}", {
+            signal,
+            params: {path: {workspaceId, workflowId}},
+        })),
+    });
+}
+
+export interface WorkflowRunFilter {
+    readonly workflowId?: string | undefined;
+    readonly instanceId?: string | undefined;
+    readonly state?: Schema<"WorkflowRunState"> | undefined;
+}
+
+export function workflowRunsQuery(workspaceId: string, filter: WorkflowRunFilter = {}) {
+    return infiniteQueryOptions({
+        queryKey: [workspaceId, "workflow", "runs", filter],
+        queryFn: ({signal, pageParam}) => unwrap(api.GET("/workspaces/{workspaceId}/workflow-runs", {
+            signal,
+            params: {path: {workspaceId}, query: {limit: HISTORY_SIZE, cursor: pageParam, ...filter}},
+        })),
+        ...paging,
+        placeholderData: keepPreviousData,
+    });
+}
+
+export function workflowRunQuery(workspaceId: string, runId: string) {
+    return queryOptions({
+        queryKey: [workspaceId, "workflow", "run", runId],
+        queryFn: ({signal}) => unwrap(api.GET("/workspaces/{workspaceId}/workflow-runs/{runId}", {
+            signal,
+            params: {path: {workspaceId, runId}},
+        })),
+    });
+}
+
+export function workflowSchedulesQuery(workspaceId: string, workflowId: string) {
+    return queryOptions({
+        queryKey: [workspaceId, "workflow", "schedules", workflowId],
+        queryFn: ({signal}) => unwrap(api.GET("/workspaces/{workspaceId}/workflows/{workflowId}/schedules", {
+            signal,
+            params: {path: {workspaceId, workflowId}},
+        })),
+    });
+}
+
+export function workflowNextRunsQuery(workspaceId: string, scheduleId: string, count: number) {
+    return queryOptions({
+        queryKey: [workspaceId, "workflow", "next-runs", scheduleId, count],
+        queryFn: ({signal}) => unwrap(api.GET(
+            "/workspaces/{workspaceId}/workflow-schedules/{scheduleId}/next-runs",
+            {signal, params: {path: {workspaceId, scheduleId}, query: {count}}},
+        )),
+    });
+}
+
 export function destinationsQuery(chain: Chain) {
     return queryOptions({
         queryKey: [chain ?? "installation", "destination"],
