@@ -2,6 +2,7 @@ import {useNavigate} from "@tanstack/react-router";
 import {useState} from "react";
 import type {ReactElement} from "react";
 
+import type {Schema} from "@/api/client";
 import {useWorkspace} from "@/app/workspace";
 import type {PlaceValue} from "@/features/scopes/place-field";
 import {Button} from "@/ui/button";
@@ -19,7 +20,7 @@ interface AddProps {
 /** Offers the kinds of policies. Those with many settings open a page, and the others a dialog. */
 export function AddPolicy({place, primary = false}: AddProps): ReactElement {
     const {slug} = useWorkspace();
-    const [adding, setCreatorOpen] = useState(false);
+    const [creating, setCreatorKind] = useState<Schema<"PolicyKind">>();
     const navigate = useNavigate();
 
     function open(kind: EditorKind): void {
@@ -39,17 +40,21 @@ export function AddPolicy({place, primary = false}: AddProps): ReactElement {
             <Menu
                 trigger={<Button tone={primary ? "primary" : "plain"} icon="add">Add policy</Button>}
             >
-                <Item note="Publishing, deploying, or administration" onSelect={() => setCreatorOpen(true)}>
+                <Item note="Publishing, deploying, or administration" onSelect={() => setCreatorKind("publication")}>
                     Approval
                 </Item>
                 <Item note="How changes on running instances are handled" onSelect={() => open("loop")}>Loop</Item>
                 <Item note="What counts as a credential" onSelect={() => open("detection")}>Detection</Item>
+                <Item note="Live files that only some people may open" onSelect={() => setCreatorKind("protected")}>
+                    Protected path
+                </Item>
             </Menu>
-            {adding && (
+            {creating !== undefined && (
                 <PolicyDialog
                     policy={undefined}
+                    type={creating}
                     {...(place === undefined ? {} : {initial: place})}
-                    onClose={() => setCreatorOpen(false)}
+                    onClose={() => setCreatorKind(undefined)}
                 />
             )}
         </>

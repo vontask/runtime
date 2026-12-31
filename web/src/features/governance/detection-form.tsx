@@ -80,7 +80,7 @@ export function DetectionForm({draft, problems, onChange}: FormProps): ReactElem
                     {exemptsValues(draft) && (
                         <Callout tone="warning">
                             Everyone who reads the configuration can read what an exception covers. Adding one needs
-                            permission to reveal secrets.
+                            permission to declassify secrets.
                         </Callout>
                     )}
                 </div>

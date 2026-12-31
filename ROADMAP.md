@@ -283,7 +283,8 @@ placed using only public interfaces.
 
 - [ ] **Partial:** Direct, proposal, observe, authoritative, and disabled policies with separate drift actions. The
   policies, their combination, their management through the API and CLI, and what the control plane does with a reported
-  change work. The dashboard lists them but cannot create or edit them, and agents do not act on them yet
+  change work. The dashboard has editors for them and shows which policy decides each setting. Agents do not act on
+  them yet
 - [ ] **Partial:** Baselines and change detection on the agent. The deployment engine finds changed files, compares them
   with their baseline, and restores them with a backup. The agent does not call it yet
 - [x] Inbound application of published configuration without a restart
@@ -296,7 +297,8 @@ placed using only public interfaces.
 - [ ] **Partial:** Conflict, churn, oscillation, and destructive-change protection. All of it works in the control plane
   and suspends live application as well. Agents do not report changes or losses yet
 - [ ] **Partial:** Observable decisions and deferred changes. The API, CLI, MCP server, events, and metrics show them and
-  people can decide. The dashboard does not yet
+  people can decide. The dashboard lists changes, explains them by key, takes decisions for one or many, and ends
+  suspensions. Its tests use fixtures, because agents do not report changes yet
 - [ ] Discovery of unmanaged files with metadata, limits, and sensitive-file detection
 - [ ] Reviewed adoption of discovered files
 - [ ] Automatic adoption of new files where policy asks for it

@@ -352,7 +352,7 @@ export async function serve(target: Page, overrides: Overrides = {}): Promise<vo
         const override = overrides[`${route.request().method()} ${local}`] ?? overrides[local];
 
         if (override !== undefined) {
-            await answer(route, typeof override === "function" ? (override as Handler)(address, []) : override);
+            await answer(route, typeof override === "function" ? await (override as Handler)(address, []) : override);
 
             return;
         }

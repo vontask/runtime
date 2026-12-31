@@ -52,10 +52,24 @@ async function mark(page: Page, ...names: readonly string[]): Promise<void> {
     }
 }
 
+/** Everything else is there, while the lists themselves never answer. */
+const SLOW: Overrides = {
+    ...LOOPED,
+    ...Object.fromEntries(
+        ["loop/changes", "loop/targets", `loop/changes/${loop.edited.id}`, "discovery/files", "discovery/inventories"]
+            .map(path => [path, () => new Promise(() => {})]),
+    ),
+};
+
 /** Every screen of Loop and discovery, in the states that they can be in. */
 export const LOOP_SCREENS: readonly Screen[] = [
     {name: "loop-unused", path: `${base}/loop`},
     {name: "loop-changes", path: `${base}/loop`, overrides: LOOPED},
+    {name: "loop-changes-loading", path: `${base}/loop`, overrides: SLOW, loading: true},
+    {name: "loop-applications-loading", path: `${base}/loop/applications`, overrides: SLOW, loading: true},
+    {name: "loop-change-loading", path: changePath(loop.edited), overrides: SLOW, loading: true},
+    {name: "discovery-files-loading", path: `${base}/loop/files`, overrides: SLOW, loading: true},
+    {name: "discovery-searches-loading", path: `${base}/loop/searches`, overrides: SLOW, loading: true},
     {name: "loop-changes-all", path: `${base}/loop?state=all`, overrides: LOOPED},
     {name: "loop-changes-empty", path: `${base}/loop`, overrides: QUIET},
     {name: "loop-changes-failed", path: `${base}/loop`, overrides: BROKEN},
@@ -73,7 +87,9 @@ export const LOOP_SCREENS: readonly Screen[] = [
         name: "loop-changes-chosen",
         path: `${base}/loop`,
         overrides: LOOPED,
-        act: async (page: Page): Promise<void> => mark(page, "config/server.yaml on northreach-production-1", "southmere-production-1"),
+        act: async (page: Page): Promise<void> => {
+            await mark(page, "config/server.yaml on northreach-production-1", "southmere-production-1");
+        },
     },
     {
         name: "loop-decision",
@@ -170,7 +186,9 @@ export const LOOP_SCREENS: readonly Screen[] = [
         name: "discovery-preview-withheld",
         path: `${base}/loop/files`,
         overrides: LOOPED,
-        act: async (page: Page): Promise<void> => page.getByRole("button", {name: "plugins/bridge/id_ed25519", exact: true}).click(),
+        act: async (page: Page): Promise<void> => {
+            await page.getByRole("button", {name: "plugins/bridge/id_ed25519", exact: true}).click();
+        },
     },
     {
         name: "discovery-import",

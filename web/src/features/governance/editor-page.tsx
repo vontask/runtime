@@ -149,9 +149,9 @@ function PolicyEditor({kind, policy}: EditorProps): ReactElement {
             text: "Adopting credentials needs your permission to change secrets there.",
         },
         {
-            permission: "secret.reveal",
+            permission: "secret.declassify",
             needed: kind === "detection" && exemptsValues(detection),
-            text: "An exception needs your permission to reveal secrets there.",
+            text: "An exception needs your permission to declassify secrets there.",
         },
     ];
 

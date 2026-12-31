@@ -26,11 +26,11 @@ interface DialogProps {
     readonly onClose: () => void;
 }
 
-/** An exception makes the value readable for others, so it takes the right to read it as well. */
+/** An exception makes a protected value ordinary configuration, which takes a permission of its own. */
 export function canExempt(subject: ExceptionSubject, can: Workspace["can"]): boolean {
     const place = {scopeId: subject.applicationId, environmentId: subject.environmentId};
 
-    return can("policy.manage", place) && can("secret.reveal", place);
+    return can("policy.manage", place) && can("secret.declassify", place);
 }
 
 /** Keeps characters of a real path from being read as a pattern. */
@@ -63,7 +63,8 @@ export function ExceptionDialog({subject, onClose}: DialogProps): ReactElement {
 
     const present: Schema<"Policy"> | undefined = policies.data?.find(policy => policy.kind === "detection"
         && policy.scopeId === applicationId
-        && policy.environmentId === environmentId);
+        && policy.environmentId === environmentId
+        && policy.path === undefined);
 
     const settings: Schema<"PolicySettings"> = amendSettings(present?.settings, {
         pattern: quotePath(path),

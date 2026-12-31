@@ -454,7 +454,8 @@ export const foundFiles: readonly FoundFile[] = [
 ];
 
 export const bridgeContent: Schema<"DiscoveredContent"> = {
-    content: "database:\n  host: db-02.internal\n  port: 5432\n  user: bridge\n  password: ${bridge.database.password}\n"
+    content: "database:\n  host: db-02.internal\n  port: 5432\n"
+        + "  user: bridge\n  password: ${bridge.database.password}\n"
         + "notify:\n  webhook: ${bridge.notify.webhook}\n",
     digest: digest("c"),
     expiresAt: ago(-60 * 24 * 5),

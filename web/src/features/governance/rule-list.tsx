@@ -1,5 +1,6 @@
 import {useRef} from "react";
-import type {ReactElement, ReactNode} from "react";
+import type {MouseEvent, ReactElement, ReactNode} from "react";
+import {flushSync} from "react-dom";
 
 import {Button} from "@/ui/button";
 
@@ -28,11 +29,18 @@ export function RuleList<Rule extends Identified>(props: ListProps<Rule>): React
     const {label, noun, rules, problems, ordered = false, decisive, limit, create, onChange, children} = props;
     const list = useRef<HTMLOListElement>(null);
 
-    function move(from: number, to: number): void {
+    function move({currentTarget}: MouseEvent<HTMLButtonElement>, from: number, to: number): void {
         const rule: Rule | undefined = rules[from];
 
-        if (rule !== undefined) {
-            onChange(rules.toSpliced(from, 1).toSpliced(to, 0, rule));
+        if (rule === undefined) {
+            return;
+        }
+
+        flushSync(() => onChange(rules.toSpliced(from, 1).toSpliced(to, 0, rule)));
+
+        // At either end the button is disabled and would lose the focus, so the opposite one takes it.
+        if (currentTarget.disabled) {
+            currentTarget.parentElement?.querySelector<HTMLElement>("button:not(:disabled)")?.focus();
         }
     }
 
@@ -79,7 +87,7 @@ export function RuleList<Rule extends Identified>(props: ListProps<Rule>): React
                                             icon="up"
                                             aria-label={`Move ${name.toLowerCase()} up`}
                                             disabled={index === 0}
-                                            onClick={() => move(index, index - 1)}
+                                            onClick={event => move(event, index, index - 1)}
                                         />
                                         <Button
                                             small
@@ -87,7 +95,7 @@ export function RuleList<Rule extends Identified>(props: ListProps<Rule>): React
                                             icon="down"
                                             aria-label={`Move ${name.toLowerCase()} down`}
                                             disabled={index === rules.length - 1}
-                                            onClick={() => move(index, index + 1)}
+                                            onClick={event => move(event, index, index + 1)}
                                         />
                                     </>
                                 )}

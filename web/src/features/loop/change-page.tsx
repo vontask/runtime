@@ -40,7 +40,12 @@ export function ChangePage(): ReactElement {
     }
 
     if (data === undefined) {
-        return <div className="px-4 pt-7 sm:px-8"><Pending rows={6} /></div>;
+        return (
+            <div className="px-4 pt-7 sm:px-8">
+                <title>Live change · Vontask Runtime</title>
+                <Pending rows={6} />
+            </div>
+        );
     }
 
     return <ChangeReview key={data.id} change={data} />;

@@ -193,26 +193,6 @@ func scanTemplateText(content []byte, visit func(Reference)) {
 	}
 }
 
-// Escape returns a template that Substitute turns into exactly this content, whatever the content holds. It returns the
-// content itself when nothing in it needs escaping.
-func Escape(content []byte) []byte {
-	var output []byte
-
-	cursor := 0
-
-	scanTemplateText(content, func(reference Reference) {
-		output = append(output, content[cursor:reference.Start]...)
-		output = append(output, '$')
-		cursor = reference.Start
-	})
-
-	if output == nil {
-		return content
-	}
-
-	return append(output, content[cursor:]...)
-}
-
 // Substitute replaces every reference with its exact value and $${ with ${. Values are not expanded again. It fails
 // with ErrUndefined, naming every missing variable, and its errors never contain a value.
 func Substitute(content []byte, values map[string]string) ([]byte, error) {

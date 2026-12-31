@@ -9,5 +9,7 @@ export interface Screen {
     readonly path: string;
     readonly overrides?: Overrides;
     readonly working?: boolean;
+    /** Shows the placeholders, so the page is not expected to finish loading. */
+    readonly loading?: boolean;
     readonly act?: (page: Page, size: keyof typeof SIZES) => Promise<void>;
 }

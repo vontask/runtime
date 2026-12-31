@@ -1256,7 +1256,7 @@ const SCREENS: readonly Screen[] = [
         path: `${base}/settings/policies`,
         act: async page => {
             await page.getByRole("button", {name: "Add policy"}).first().click();
-            await page.getByText("Protected path", {exact: true}).click();
+            await page.getByRole("menuitem", {name: "Protected path"}).click();
             await page.getByLabel("File or folder path").fill("config/private");
         },
     },
@@ -1266,6 +1266,7 @@ const SCREENS: readonly Screen[] = [
         path: `${base}/settings/policies`,
         act: async page => {
             await page.getByRole("button", {name: "Add policy"}).first().click();
+            await page.getByRole("menuitem", {name: "Approval"}).click();
             await expect(page.getByRole("dialog")).toBeVisible();
         },
     },
@@ -1501,10 +1502,17 @@ async function open(page: Page, screen: Screen, size: keyof typeof SIZES): Promi
 
     await page.goto(screen.path);
 
-    await expect(page.getByRole("heading", {level: 1}).or(page.getByRole("alert"))
-        .or(page.getByText("You have no access")).first()).toBeVisible();
+    const placeholders = page.locator("[role=status][aria-label]");
 
-    await expect(page.locator("[role=status][aria-label]")).toHaveCount(0);
+    if (screen.loading === true) {
+        await expect(placeholders.first()).toBeVisible();
+    } else {
+        await expect(page.getByRole("heading", {level: 1}).or(page.getByRole("alert"))
+            .or(page.getByText("You have no access")).first()).toBeVisible();
+
+        await expect(placeholders).toHaveCount(0);
+    }
+
     await screen.act?.(page, size);
     await page.evaluate(() => document.fonts.ready);
     await page.waitForTimeout(350);
