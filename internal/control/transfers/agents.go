@@ -303,7 +303,7 @@ func (handler *Handler) assign(transfer *Transfer, end *End) *protocol.Transfer 
 			Snapshot: details.Snapshot, Archive: details.Archive, Entries: handler.archives.Entries,
 			Bytes: handler.archives.Bytes, ManifestOf: details.ManifestOf, Exclude: details.Exclude,
 			Volumes: details.Volumes,
-			TreeID: details.TreeID, TreePass: details.TreePass, TreeCommit: details.TreeCommit,
+			TreeID:  details.TreeID, TreePass: details.TreePass, TreeCommit: details.TreeCommit,
 		},
 	}
 }
