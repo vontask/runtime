@@ -57,6 +57,29 @@ const (
 
 	// ActionAltered reports stored evidence that no longer matches what was written.
 	ActionAltered = "journal.altered"
+
+	// ActionPolicy reports a policy bundle that the agent refused.
+	ActionPolicy = "policy.refused"
+
+	// ActionRestore returns live files to the active release because of a policy or a ruling.
+	ActionRestore = "drift.restored"
+
+	// ActionEscalate reports live changes that a policy wants a person to look at.
+	ActionEscalate = "drift.escalated"
+
+	// ActionLapse reports an instance that lacked current policy or evidence for longer than its policy allows. It is
+	// repeated until ActionComply.
+	ActionLapse = "instance.noncompliant"
+
+	ActionComply = "instance.compliant"
+
+	// ActionQuarantine withdraws an instance's published ports, and ActionReadmit returns them.
+	ActionQuarantine = "instance.quarantined"
+
+	ActionReadmit = "instance.readmitted"
+
+	// ActionShutdown stops the application of an instance until an operator starts it again.
+	ActionShutdown = "instance.shut_down"
 )
 
 // HashRecord returns the digest that Record.Hash must hold. Both sides calculate it from the decoded record, so

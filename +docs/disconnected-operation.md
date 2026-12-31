@@ -80,6 +80,16 @@ bundle names its agent and workspace, carries an increasing version and issue ti
 key, which the agent pins during enrolment. The agent verifies all of these, writes the bundle durably, and only then
 uses it. A lower version or invalid signature is refused and recorded, and the agent keeps the bundle it had.
 
+An agent that enrolled before bundles existed holds no key. It pins the key of the first bundle that it receives over
+its authenticated connection, stores it with its identity, and logs the fingerprint once. Enrolment delivers the key
+through the same channel, so this is equally trustworthy. From then on the agent accepts only that key and its
+successors.
+
+The agent reads its bundle when it starts, after every reconnection, when a report names a newer version, and once an
+hour. An answer that names the version it holds confirms the bundle. Version zero confirms nothing, and the agent keeps
+what it has. Before it uses the stored bundle after a restart, it verifies the bundle again and refuses one older than
+the last it accepted.
+
 The server compares what a bundle depends on at each report, so a changed policy, placement, or position of an
 application needs no announcement to reach the agent. A domain that decides about an instance, for example with a ruling,
 refreshes the bundle in the same transaction. A full comparison every five minutes covers whatever was missed. A new
@@ -103,7 +113,10 @@ another, and a mandatory policy caps what descendants may choose.
 | --- | --- |
 | Current | Apply the bundle |
 | Stale, past the limit | Mandatory restoration continues. Restoration that is not mandatory stops, and drift is only recorded |
-| Missing or unverifiable | Record drift and change nothing. Accept no operation that needs policy |
+| Missing or unverifiable | Change nothing. Drift is still counted on the instance, but its changes are not captured |
+
+An operation carries its own authorisation from the server's gate, so the agent performs it whatever the state of the
+bundle. An instance in [quarantine](#prolonged-noncompliance) is the exception.
 
 Age never makes an agent more permissive: a tolerated change is not accepted, and a mandatory rule does not lapse.
 Restoring from stale mandatory policy could undo an edit approved during the outage. The live file is therefore always
@@ -115,11 +128,15 @@ The agent records each detected change as an observation with its base release, 
 version. Content that contains protected substitutions stays on the machine and is marked as such. An observation is
 never a revision or an approval.
 
+An operation may replace files that somebody has just edited, including an edit that has not settled yet. The agent
+records such edits before the operation writes anything, and sends them later for the release they were made against.
+
 A tolerance limit continues to run offline. The agent adds elapsed time across restarts and never lets a clock moved
 backwards extend the limit. When the limit passes, it applies the policy's follow-up. `escalate` is journalled
 locally and raised on reconnection.
 
-Several observations of one path are reduced to the first and latest content plus a count.
+Several observations of one path are reduced to the latest content, the times of the first and the latest change, and a
+count. Earlier content in between is not kept.
 
 ## Evidence journal
 
@@ -177,6 +194,16 @@ capability. A policy the provider cannot enforce is refused when it is saved or 
 appears to be in force. The agent counts the grace period offline, using the elapsed-time rules above, and announces the
 action in the journal before taking it. If even that cannot be written, a mandatory action still proceeds and is
 reported from the fixed summary record. Quarantine ends when compliance returns.
+
+- **Only repair is accepted** means that a quarantined instance can be deployed, reinstalled, stopped, removed, and
+  erased. Every other operation fails with `instance_quarantined`. An application that a repair starts is withdrawn
+  again directly afterwards.
+- **Docker cannot withdraw a port from a running container.** The agent therefore takes the container off its network,
+  and the application loses its outgoing connections as well until the quarantine ends.
+- **A shutdown happens once.** If an operator starts the application again before compliance returns, the agent does not
+  stop it a second time. When compliance returns, the application stays stopped.
+- **A missing bundle ends nothing.** A quarantine or shutdown in force remains until a verified bundle shows compliance.
+  A bundle that is only stale leads to the action once the grace period has passed.
 
 ## Control-plane outages
 

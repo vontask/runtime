@@ -110,6 +110,9 @@ const (
 
 	// CapabilityAdoption finds objects of other owners and takes one over when an operator asks for it.
 	CapabilityAdoption Capability = "adoption"
+
+	// CapabilityQuarantine withdraws the published ports of an instance while its application keeps running.
+	CapabilityQuarantine Capability = "quarantine"
 )
 
 type Enrolment struct {
@@ -395,6 +398,12 @@ type Record struct {
 
 	// SessionID is the session through which a person caused the event.
 	SessionID string `json:"sessionId,omitempty"`
+
+	// PolicyID and PolicyVersion name the policy that asked for the action. Without an ID, the version is that of the
+	// policy bundle.
+	PolicyID string `json:"policyId,omitempty"`
+
+	PolicyVersion int64 `json:"policyVersion,omitempty"`
 
 	// Paths names affected managed files, up to a fixed limit.
 	Paths []string `json:"paths,omitempty"`

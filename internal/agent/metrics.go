@@ -16,8 +16,17 @@ type tally struct {
 
 	operations map[[2]string]int
 
+	// restorations counts those of live files that policy asked for, by outcome.
+	restorations map[string]int
+
 	// available holds whether each provider answered the latest report.
 	available map[string]bool
+}
+
+func newTally() *tally {
+	return &tally{
+		operations: make(map[[2]string]int), restorations: make(map[string]int), available: make(map[string]bool),
+	}
 }
 
 func (tally *tally) finish(kind protocol.Kind, status protocol.Status) {
@@ -26,6 +35,14 @@ func (tally *tally) finish(kind protocol.Kind, status protocol.Status) {
 	defer tally.mutex.Unlock()
 
 	tally.operations[[2]string{string(kind), string(status)}]++
+}
+
+func (tally *tally) restore(status protocol.Status) {
+	tally.mutex.Lock()
+
+	defer tally.mutex.Unlock()
+
+	tally.restorations[string(status)]++
 }
 
 func (tally *tally) mark(provider string, available bool) {
@@ -53,6 +70,23 @@ var (
 		"runtime_agent_provider_available", "Whether the provider answered the latest report.", []string{"provider"}, nil,
 	)
 
+	describePolicy = prometheus.NewDesc(
+		"runtime_agent_policy_age_seconds", "Time since the control plane last confirmed the policy bundle.", nil, nil,
+	)
+
+	describeChanges = prometheus.NewDesc(
+		"runtime_agent_live_changes", "Managed files that differ from their release where policy detects it.", nil, nil,
+	)
+
+	describeRestorations = prometheus.NewDesc(
+		"runtime_agent_restorations_total", "Restorations of live files by status.", []string{"status"}, nil,
+	)
+
+	describeLapses = prometheus.NewDesc(
+		"runtime_agent_noncompliant_instances", "Instances that lacked policy or evidence beyond their grace period.",
+		nil, nil,
+	)
+
 	describeCPU = prometheus.NewDesc(
 		"runtime_agent_machine_cpu_cores", "Processor cores in use on the machine.", nil, nil,
 	)
@@ -75,7 +109,7 @@ var (
 func (agent *Agent) Describe(descriptions chan<- *prometheus.Desc) {
 	for _, description := range []*prometheus.Desc{
 		describeConnected, describeOperations, describeInstances, describeProvider, describeCPU, describeMemory,
-		describeDisk, describeNetwork,
+		describeDisk, describeNetwork, describePolicy, describeChanges, describeRestorations, describeLapses,
 	} {
 		descriptions <- description
 	}
@@ -92,8 +126,22 @@ func (agent *Agent) Collect(target chan<- prometheus.Metric) {
 
 	states := make(map[protocol.State]int)
 
+	differing, lapsed := 0, 0
+
 	for _, item := range agent.snapshot() {
 		states[item.describe().State]++
+		differing += int(item.differing.Load())
+
+		if item.settlement().Lapse.Raised > 0 {
+			lapsed++
+		}
+	}
+
+	send(describeChanges, float64(differing))
+	send(describeLapses, float64(lapsed))
+
+	if kept := agent.tenure.state(); agent.charter.current() != nil && kept.Confirmed > 0 {
+		send(describePolicy, (kept.Total - kept.Confirmed).Seconds())
 	}
 
 	for _, state := range []protocol.State{
@@ -136,6 +184,12 @@ func (agent *Agent) Collect(target chan<- prometheus.Metric) {
 
 	for provider, available := range agent.tally.available {
 		send(describeProvider, truth(available), provider)
+	}
+
+	for status, number := range agent.tally.restorations {
+		target <- prometheus.MustNewConstMetric(
+			describeRestorations, prometheus.CounterValue, float64(number), status,
+		)
 	}
 
 	for key, number := range agent.tally.operations {

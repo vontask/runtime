@@ -499,6 +499,19 @@ func (task *errand) perform() error {
 
 	defer task.observe()
 
+	if task.item.settlement().Lapse.Quarantined {
+		if !repairs(task.operation.Kind) {
+			return fail(codeQuarantined, errors.New("policy has quarantined the instance, so it accepts only repairs"))
+		}
+
+		defer func() {
+			if err := task.agent.enclose(task.hard, task.item, task.provider); err != nil {
+				task.agent.logger.Error("Withdrawing ports failed and will be retried.",
+					"instance", task.item.id, "error", err)
+			}
+		}()
+	}
+
 	if task.operation.Kind == protocol.KindRemove {
 		return task.remove()
 	}
@@ -644,6 +657,7 @@ func (task *errand) deploy(engine *deploy.Engine) error {
 		Ports:     ports,
 		Reserved:  task.agent.ports.reserved(task.item.id),
 		Handled:   task.item.settlement().Handled,
+		Lapse:     task.item.settlement().Lapse,
 	}
 
 	return task.replace(engine, candidate{tree: tree, workload: workload, release: source.ID, settled: settled})
@@ -834,6 +848,8 @@ func (task *errand) placed(engine *deploy.Engine, incoming deploy.Pointer) bool 
 // promote replaces the live files and records what that changed.
 func (task *errand) promote(engine *deploy.Engine, incoming deploy.Pointer, force bool) error {
 	task.journey.record("promote", "Replacing managed files.")
+
+	task.agent.preserve(task.item, engine)
 
 	var promotion deploy.Promotion
 

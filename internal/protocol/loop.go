@@ -13,6 +13,12 @@ const CapabilityLoop Capability = "loop"
 // PathPolicies serves the policy bundle of the agent that asks for it.
 const PathPolicies = "/agent/v1/policies"
 
+// PathObservations accepts what agents found in live files.
+const PathObservations = "/agent/v1/observations"
+
+// PathSecrets accepts one credential that the policy bundle asked for.
+const PathSecrets = "/agent/v1/secrets"
+
 // LoopMode is what happens to the record of a live change. The agent treats every mode except authoritative and
 // disabled alike.
 type LoopMode string

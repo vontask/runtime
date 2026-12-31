@@ -442,6 +442,8 @@ func knownAction(action string) bool {
 		protocol.ActionAltered, protocol.ActionFence, protocol.ActionErase, protocol.ActionExpire,
 		protocol.ActionRebuild, protocol.ActionAdopt, protocol.ActionFile,
 		protocol.ActionCrash, protocol.ActionExceed, protocol.ActionImage, protocol.ActionExchange,
+		protocol.ActionPolicy, protocol.ActionRestore, protocol.ActionEscalate, protocol.ActionLapse,
+		protocol.ActionComply, protocol.ActionQuarantine, protocol.ActionReadmit, protocol.ActionShutdown,
 	}, action)
 }
 
@@ -517,6 +519,14 @@ func (intake *intake) write(ctx context.Context, record protocol.Record, about r
 	// The session's own record names the person and every path.
 	if session, err := uuid.Parse(record.SessionID); err == nil {
 		details["sessionId"] = session
+	}
+
+	if record.PolicyVersion > 0 {
+		details["policyVersion"] = record.PolicyVersion
+	}
+
+	if policy, err := uuid.Parse(record.PolicyID); err == nil {
+		details["policyId"] = policy
 	}
 
 	if record.Phase == protocol.PhaseEnded {

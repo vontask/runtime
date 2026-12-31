@@ -216,8 +216,13 @@ func (journal *Journal) Drift(instance, release string, paths []string) {
 	}
 }
 
-// Admits reports whether new work may be claimed. After a failed write it tries the disk again first.
+// Admits reports whether new work may be claimed.
 func (journal *Journal) Admits() bool {
+	return journal.Sound(ordinary)
+}
+
+// Sound reports whether a record of this urgency could be kept now. After a failed write it tries the disk again first.
+func (journal *Journal) Sound(need urgency) bool {
 	journal.mutex.Lock()
 
 	defer journal.mutex.Unlock()
@@ -236,7 +241,7 @@ func (journal *Journal) Admits() bool {
 		notify(journal.arrived)
 	}
 
-	return journal.fits(widest, ordinary)
+	return journal.fits(widest, need)
 }
 
 // Batch returns the oldest records, or false when there is nothing to deliver.

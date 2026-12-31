@@ -164,8 +164,24 @@ func (agent *Agent) sever() {
 	notify(agent.severed)
 }
 
-// synchronise delivers evidence, then held results, then a complete report. It returns false when contact failed.
+// synchronise obtains current policy, then delivers evidence, held results, a complete report, and live changes. It
+// returns false when contact failed.
 func (agent *Agent) synchronise(ctx context.Context) bool {
+	err := agent.consult(ctx)
+
+	if errors.Is(err, errUnheard) {
+		agent.complain(ctx, err)
+
+		return false
+	}
+
+	// The agent keeps the bundle that it has, and asks again later.
+	if err != nil {
+		agent.complain(ctx, err)
+
+		notify(agent.outdated)
+	}
+
 	for range drains {
 		progress, err := agent.testify(ctx)
 
@@ -185,7 +201,11 @@ func (agent *Agent) synchronise(ctx context.Context) bool {
 		return false
 	}
 
-	err := agent.publish(ctx)
+	err = agent.publish(ctx)
+
+	if err == nil {
+		_, err = agent.submit(ctx)
+	}
 
 	if err == nil {
 		return true
