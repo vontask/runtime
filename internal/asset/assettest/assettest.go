@@ -3,6 +3,8 @@ package assettest
 
 import (
 	"context"
+	"os"
+	"strconv"
 	"testing"
 	"time"
 
@@ -49,8 +51,14 @@ func Start(t testing.TB, directory string) asset.Access {
 		testcontainers.WithEnv(map[string]string{"ROOT_ACCESS_KEY": identifier, "ROOT_SECRET_KEY": secret}),
 		testcontainers.WithEntrypoint("/bin/sh", "-c"),
 		// Host directories may lack extended attributes, so metadata goes beside the objects.
-		testcontainers.WithCmd("mkdir -p /objects /metadata && exec versitygw --port :7070 posix --sidecar /metadata /objects"),
+		testcontainers.WithCmd("mkdir -p /objects /tmp/metadata && exec versitygw --port :7070 posix --sidecar /tmp/metadata /objects"),
 		testcontainers.WithExposedPorts(port),
+		testcontainers.WithConfigModifier(func(config *container.Config) {
+			// Files that root creates in a host directory could not be deleted after the test. Windows has no user ID.
+			if user := os.Getuid(); directory != "" && user > 0 {
+				config.User = strconv.Itoa(user)
+			}
+		}),
 		testcontainers.WithHostConfigModifier(func(host *container.HostConfig) {
 			if directory != "" {
 				host.Binds = append(host.Binds, directory+":/objects")
