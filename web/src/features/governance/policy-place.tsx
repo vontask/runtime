@@ -5,12 +5,12 @@ import type {Schema} from "@/api/client";
 import {useWorkspace} from "@/app/workspace";
 import {describePath} from "@/features/scopes/place-field";
 
-type Held = Pick<Schema<"Policy">, "scopeId" | "environmentId" | "path">;
+type Held = Pick<Schema<"Policy">, "scopeId" | "environmentId" | "instanceId" | "path">;
 
 /** Names where a policy is held, and opens the policies there. */
 export function PolicyPlace({policy}: {readonly policy: Held}): ReactElement {
     const {slug, name, findScope, findEnvironment} = useWorkspace();
-    const {scopeId, environmentId, path} = policy;
+    const {scopeId, environmentId, instanceId, path} = policy;
     const node = findScope(scopeId);
     const environment = findEnvironment(environmentId);
 
@@ -29,6 +29,7 @@ export function PolicyPlace({policy}: {readonly policy: Held}): ReactElement {
                     </Link>
                 )}
             {environmentId !== undefined && <span>, {environment?.name ?? "one environment"} only</span>}
+            {instanceId !== undefined && <span>, one instance</span>}
             {path !== undefined && <span>, <code className="font-mono text-code">{path}</code></span>}
         </span>
     );

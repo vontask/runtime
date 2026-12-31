@@ -17,7 +17,7 @@ import {useDirectory} from "./directory";
 import {PolicyDialog} from "./policy-dialog";
 import {PolicyPlace} from "./policy-place";
 import {PolicyTable} from "./policy-table";
-import {KIND_ORDER, nameReviewers, POLICY_KINDS, type PersonNames} from "./policy-text";
+import {APPROVAL_KINDS, describeLoop, nameReviewers, POLICY_KINDS, type PersonNames} from "./policy-text";
 
 type Source = Schema<"PolicySource">;
 type Kind = Schema<"PolicyKind">;
@@ -48,7 +48,7 @@ export function PolicyView({node}: {readonly node: ScopeNode}): ReactElement {
                     ? "What applies in any environment. Choose one to see only its policies."
                     : "What a change here has to meet, and which policy asks for it."}
             >
-                {KIND_ORDER.map(kind => (
+                {APPROVAL_KINDS.map(kind => (
                     <EffectiveKind
                         key={kind}
                         kind={kind}
@@ -60,6 +60,7 @@ export function PolicyView({node}: {readonly node: ScopeNode}): ReactElement {
                         {kind === "publication" && patterned && <PathCheck path={path} onCheck={setCheckedPath} />}
                     </EffectiveKind>
                 ))}
+                <EffectiveLoop scopeId={scope.id} environmentId={environment?.id} />
             </Section>
             <Section
                 title="Held here"
@@ -125,6 +126,47 @@ function EffectiveKind({kind, scopeId, environmentId, path, names, children}: Ki
                     >
                         {data.sources.map(source => (
                             <SourceRow key={source.policy.id} source={source} names={names} />
+                        ))}
+                    </Ledger>
+                </div>
+            )}
+        </section>
+    );
+}
+
+/** Live changes ask for no approval by themselves, so the combined settings replace the columns about approval. */
+function EffectiveLoop({scopeId, environmentId}: Pick<KindProps, "scopeId" | "environmentId">): ReactElement {
+    const {id} = useWorkspace();
+
+    const {data, error, refetch} = useQuery(
+        effectivePolicyQuery(id, {kind: "loop", scopeId, environmentId, path: undefined}),
+    );
+
+    return (
+        <section className="mt-6">
+            <h3 className="font-semibold">{POLICY_KINDS.loop.label}</h3>
+            {data !== undefined && (
+                <p className="text-ink-soft">
+                    {data.loop === undefined
+                        ? "No policy handles live changes for every file here."
+                        : describeLoop(data.loop)}
+                </p>
+            )}
+            {data === undefined && error === null && <Pending rows={1} />}
+            {error !== null && <Failure error={error} subject="what applies here" retry={refetch} />}
+            {data !== undefined && data.sources.length > 0 && (
+                <div className="mt-2">
+                    <Ledger label="Loop policies in effect" columns={["Set on", "Why"]}>
+                        {data.sources.map(({policy, applies, reason}) => (
+                            <tr key={policy.id} className={applies ? "" : "text-ink-mute"}>
+                                <Cell>
+                                    <span className="inline-flex items-baseline gap-2">
+                                        <Glyph tone={applies ? "settled" : "idle"} />
+                                        <PolicyPlace policy={policy} />
+                                    </span>
+                                </Cell>
+                                <Cell label="Why">{REASONS[reason]}</Cell>
+                            </tr>
                         ))}
                     </Ledger>
                 </div>

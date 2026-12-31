@@ -15,14 +15,10 @@ func DerivePatch(format Format, before []byte, after []byte) (Patch, error) {
 		return Patch{}, err
 	}
 
-	patch := Patch{Operations: []Operation{}}
+	patch, err := deriveNodes(source.tree(), target.tree(), false)
 
-	if err := deriveValue(&patch, source.tree(), target.tree(), nil, nil); err != nil {
+	if err != nil {
 		return Patch{}, err
-	}
-
-	if len(patch.Operations) > MaxOperations {
-		return Patch{}, newError(CodeSize, nil, "the documents differ in more than 10,000 places")
 	}
 
 	result, err := ApplyPatch(format, before, patch)
@@ -44,7 +40,28 @@ func DerivePatch(format Format, before []byte, after []byte) (Patch, error) {
 	return patch, nil
 }
 
-func deriveValue(patch *Patch, source *node, target *node, segments []Segment, path []string) error {
+// derivation collects operations. With narrow set, it changes single items of a list where that is exact.
+type derivation struct {
+	Patch
+
+	narrow bool
+}
+
+func deriveNodes(source *node, target *node, narrow bool) (Patch, error) {
+	patch := derivation{Patch: Patch{Operations: []Operation{}}, narrow: narrow}
+
+	if err := deriveValue(&patch, source, target, nil, nil); err != nil {
+		return Patch{}, err
+	}
+
+	if len(patch.Operations) > MaxOperations {
+		return Patch{}, newError(CodeSize, nil, "the documents differ in more than 10,000 places")
+	}
+
+	return patch.Patch, nil
+}
+
+func deriveValue(patch *derivation, source *node, target *node, segments []Segment, path []string) error {
 	if equalNodes(source, target) {
 		return nil
 	}
@@ -53,10 +70,21 @@ func deriveValue(patch *Patch, source *node, target *node, segments []Segment, p
 		return deriveFields(patch, source, target, segments, path)
 	}
 
+	if patch.narrow && source.kind == kindList && target.kind == kindList {
+		if operations := deriveItems(source, target); operations != nil {
+			for _, operation := range operations {
+				operation.Path = append(segments[:len(segments):len(segments)], operation.Path...)
+				patch.Operations = append(patch.Operations, operation)
+			}
+
+			return nil
+		}
+	}
+
 	return deriveChange(patch, source, target, segments, path)
 }
 
-func deriveFields(patch *Patch, source *node, target *node, segments []Segment, path []string) error {
+func deriveFields(patch *derivation, source *node, target *node, segments []Segment, path []string) error {
 	if source.bound || target.bound {
 		return bindingError(path)
 	}
@@ -65,6 +93,10 @@ func deriveFields(patch *Patch, source *node, target *node, segments []Segment, 
 		inner := append(segments[:len(segments):len(segments)], Segment{Key: field.name})
 		nested := extendPath(path, keyPart(field.name))
 		value := target.lookup(field.name)
+
+		if value == nil && field.value.hollow {
+			continue
+		}
 
 		var err error
 
@@ -80,7 +112,7 @@ func deriveFields(patch *Patch, source *node, target *node, segments []Segment, 
 	}
 
 	for _, field := range target.present() {
-		if source.lookup(field.name) != nil {
+		if source.lookup(field.name) != nil || field.value.hollow {
 			continue
 		}
 
@@ -94,7 +126,7 @@ func deriveFields(patch *Patch, source *node, target *node, segments []Segment, 
 	return nil
 }
 
-func deriveChange(patch *Patch, source *node, target *node, segments []Segment, path []string) error {
+func deriveChange(patch *derivation, source *node, target *node, segments []Segment, path []string) error {
 	if source.binds() {
 		return bindingError(path)
 	}
