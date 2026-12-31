@@ -22,6 +22,7 @@ import (
 	"github.com/vontask/runtime/internal/control/access"
 	"github.com/vontask/runtime/internal/control/audit"
 	"github.com/vontask/runtime/internal/control/database"
+	"github.com/vontask/runtime/internal/control/httpapi/generated"
 	"github.com/vontask/runtime/internal/control/secrets"
 )
 
@@ -47,6 +48,8 @@ const (
 
 const (
 	kindHTTPS = "https"
+
+	kindBucket = "s3"
 
 	kindStream = "stream"
 )
@@ -176,6 +179,15 @@ type job struct {
 
 	address string
 
+	kind string
+
+	format generated.DestinationFormat
+
+	storage *generated.DestinationStorage
+
+	// pending is the end of a batch that was being written to a bucket.
+	pending *int64
+
 	version int
 
 	sealed secrets.Envelope
@@ -185,7 +197,7 @@ type job struct {
 	attempts int
 }
 
-// Drain delivers every due batch of one kind of destination, which is https or stream.
+// Drain delivers every due batch of the stream, or of every destination elsewhere, which "https" stands for.
 func (pump *Pump) Drain(ctx context.Context, kind string) error {
 	const follow = `
 		INSERT INTO audit_positions (destination_id, chain)
@@ -221,7 +233,7 @@ func (pump *Pump) claim(ctx context.Context, kind string) (*job, error) {
 			SELECT p.destination_id, p.chain FROM audit_positions p
 			JOIN audit_destinations d ON d.id = p.destination_id
 			JOIN audit_chains c ON c.id = p.chain
-			WHERE d.kind = $2 AND d.enabled AND p.next_at <= now() AND c.sequence > p.sequence
+			WHERE (d.kind = 'stream') = ($2 = 'stream') AND d.enabled AND p.next_at <= now() AND c.sequence > p.sequence
 				AND (p.leased_until IS NULL OR p.leased_until < now())
 			ORDER BY p.next_at LIMIT 1 FOR UPDATE OF p SKIP LOCKED
 		)
@@ -229,7 +241,7 @@ func (pump *Pump) claim(ctx context.Context, kind string) (*job, error) {
 		FROM due JOIN audit_destinations d ON d.id = due.destination_id
 		WHERE p.destination_id = due.destination_id AND p.chain = due.chain
 		RETURNING p.lease_id, d.id, coalesce(d.workspace_id, '00000000-0000-0000-0000-000000000000'), p.chain, d.name,
-			coalesce(d.url, ''), d.credential_version, d.ciphertext, d.nonce, d.wrapped_key, d.key_nonce,
+			coalesce(d.url, ''), d.kind, d.format, d.storage, p.pending, d.credential_version, d.ciphertext, d.nonce, d.wrapped_key, d.key_nonce,
 			coalesce(d.key_id, ''), p.sequence, p.attempts`
 
 	var claimed job
@@ -241,6 +253,10 @@ func (pump *Pump) claim(ctx context.Context, kind string) (*job, error) {
 		&claimed.chain,
 		&claimed.name,
 		&claimed.address,
+		&claimed.kind,
+		&claimed.format,
+		&claimed.storage,
+		&claimed.pending,
 		&claimed.version,
 		&claimed.sealed.Ciphertext,
 		&claimed.sealed.Nonce,
@@ -263,7 +279,13 @@ func (pump *Pump) claim(ctx context.Context, kind string) (*job, error) {
 }
 
 func (pump *Pump) deliver(ctx context.Context, kind string, claimed job) error {
-	batch, err := audit.Feed(ctx, pump.pool, claimed.chain, claimed.sequence, batchRecords, batchBytes)
+	until := int64(math.MaxInt64)
+
+	if claimed.pending != nil {
+		until = *claimed.pending
+	}
+
+	batch, err := audit.FeedThrough(ctx, pump.pool, claimed.chain, claimed.sequence, until, batchRecords, batchBytes)
 
 	if err != nil {
 		return err
@@ -275,6 +297,14 @@ func (pump *Pump) deliver(ctx context.Context, kind string, claimed job) error {
 	case len(batch.Content) == 0:
 	case kind == kindStream:
 		failed = pump.write(ctx, batch.Content)
+	case claimed.kind == kindBucket:
+		held, err := pump.pin(ctx, claimed, batch.Through)
+
+		if err != nil || !held {
+			return err
+		}
+
+		failed = pump.archive(ctx, claimed, batch)
 	default:
 		failed = pump.send(ctx, claimed, batch.Content)
 	}
@@ -304,27 +334,56 @@ func (pump *Pump) write(ctx context.Context, content []byte) *Failure {
 }
 
 func (pump *Pump) send(ctx context.Context, claimed job, content []byte) *Failure {
-	header := http.Header{"Content-Type": {"application/x-ndjson"}}
+	var credential string
+	var err error
 
 	if len(claimed.sealed.Ciphertext) > 0 {
-		value, err := pump.vault.Unseal(
-			ctx, Credentials, claimed.workspace, claimed.destination, claimed.version, claimed.sealed,
-		)
-
-		if err != nil {
+		if credential, err = pump.open(ctx, claimed); err != nil {
 			return &Failure{Code: CodeCredential}
 		}
-
-		header.Set("Authorization", "Bearer "+value)
 	}
 
-	return Post(ctx, pump.client, claimed.address, header, content)
+	message, err := compose(claimed.format, content, time.Now())
+
+	if err != nil {
+		pump.logger.ErrorContext(ctx, "Audit records could not be put into the destination's format.", "error", err)
+
+		return &Failure{Code: codeWrite}
+	}
+
+	header := http.Header{"Content-Type": {message.media}}
+
+	if credential != "" {
+		header.Set("Authorization", message.scheme+" "+credential)
+	}
+
+	return post(ctx, pump.client, claimed.address, header, message.body, message.acknowledged)
+}
+
+func (pump *Pump) open(ctx context.Context, claimed job) (string, error) {
+	return pump.vault.Unseal(
+		ctx, Credentials, claimed.workspace, claimed.destination, claimed.version, claimed.sealed,
+	)
+}
+
+// pin records where a batch ends before it is written, and reports false when the lease was lost.
+func (pump *Pump) pin(ctx context.Context, claimed job, through int64) (bool, error) {
+	const statement = `
+		UPDATE audit_positions SET pending = $4 WHERE destination_id = $1 AND chain = $2 AND lease_id = $3`
+
+	tag, err := pump.pool.Exec(ctx, statement, claimed.destination, claimed.chain, claimed.lease, through)
+
+	if err != nil {
+		return false, fmt.Errorf("record audit batch: %w", err)
+	}
+
+	return tag.RowsAffected() > 0, nil
 }
 
 func (pump *Pump) advance(ctx context.Context, claimed job, through int64) error {
 	const statement = `
 		UPDATE audit_positions SET sequence = $4, delivered_at = now(), attempts = 0, next_at = now(),
-			failing_since = NULL, code = NULL, status = NULL, lease_id = NULL, leased_until = NULL
+			failing_since = NULL, code = NULL, status = NULL, lease_id = NULL, leased_until = NULL, pending = NULL
 		WHERE destination_id = $1 AND chain = $2 AND lease_id = $3`
 
 	return database.Transact(ctx, pump.pool, func(tx pgx.Tx) error {
@@ -405,7 +464,7 @@ func Guard(ctx context.Context, source database.Source, chain uuid.UUID) (int64,
 		SELECT coalesce(min(coalesce(p.sequence, 0)), $2)
 		FROM audit_destinations d LEFT JOIN audit_positions p ON p.destination_id = d.id AND p.chain = $1
 		WHERE d.enabled AND (
-			(d.kind = 'https' AND p.chain IS NOT NULL)
+			(d.kind <> 'stream' AND p.chain IS NOT NULL)
 			OR (d.kind = 'stream' AND d.seen_at > now() - interval '1 day')
 		)`
 

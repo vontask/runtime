@@ -3,6 +3,7 @@ package command
 import (
 	"context"
 	"net/http"
+	"path"
 	"strconv"
 
 	"github.com/google/uuid"
@@ -12,15 +13,24 @@ import (
 )
 
 var destinations = view[client.Destination]{
-	titles: []string{"ID", "NAME", "KIND", "URL", "STATE", "PENDING", "DELIVERED THROUGH", "FAILING", "PROBLEM", "STATUS"},
+	titles: []string{"ID", "NAME", "KIND", "FORMAT", "URL", "BUCKET", "STATE", "PENDING", "DELIVERED THROUGH", "FAILING", "PROBLEM", "STATUS"},
 	row: func(item client.Destination) []string {
 		return []string{
-			item.ID.String(), item.Name, string(item.Kind), optional(item.URL), string(item.State),
+			item.ID.String(), item.Name, string(item.Kind), string(item.Format), optional(item.URL), bucketOf(item),
+			string(item.State),
 			number(item.PendingRecords), optional(item.DeliveredThrough), elapsed(item.FailingSince), optional(item.Code),
 			optional(item.Status),
 		}
 	},
 	name: func(item client.Destination) string { return item.ID.String() },
+}
+
+func bucketOf(item client.Destination) string {
+	if item.Storage == nil {
+		return ""
+	}
+
+	return path.Join(item.Storage.Bucket, optional(item.Storage.Prefix))
 }
 
 // destinationSend is a request about one destination of a workspace, or of the installation without one.
@@ -94,10 +104,14 @@ func (cli *console) auditDestinations() *cobra.Command {
 }
 
 func (cli *console) destinationCreate(installation *bool) *cobra.Command {
-	var address, path string
-	var disabled bool
+	var address, secret, format, prefix, mode string
+	var storage client.DestinationStorage
+	var disabled, styled bool
+	var days int
 
-	cmd := shown(cli, "create <name>", "Deliver sealed audit records to an HTTPS endpoint.", 1, destinations,
+	var cmd *cobra.Command
+
+	cmd = shown(cli, "create <name>", "Deliver sealed audit records to an HTTPS endpoint or an S3 bucket.", 1, destinations,
 		func(ctx context.Context, arguments []string) (*http.Response, error) {
 			if address == "" {
 				return nil, usage("--url is required.")
@@ -109,8 +123,30 @@ func (cli *console) destinationCreate(installation *bool) *cobra.Command {
 				body.Enabled = new(false)
 			}
 
-			if path != "" {
-				credential, err := cli.payload(ctx, path)
+			if format != "" {
+				body.Format = new(client.DestinationFormat(format))
+			}
+
+			if storage.Bucket != "" {
+				if storage.Region == "" || storage.AccessKeyID == "" {
+					return nil, usage("A bucket needs --region and --access-key-id.")
+				}
+
+				described := storage
+				described.Prefix = changed(cmd, "prefix", &prefix)
+				described.PathStyle = changed(cmd, "path-style", &styled)
+				described.LockDays = changed(cmd, "lock-days", &days)
+
+				if mode != "" {
+					described.LockMode = new(client.DestinationStorageLockMode(mode))
+				}
+
+				body.Kind = new(client.DestinationCreateKindS3)
+				body.Storage = &described
+			}
+
+			if secret != "" {
+				credential, err := cli.payload(ctx, secret)
 
 				if err != nil {
 					return nil, err
@@ -132,24 +168,34 @@ func (cli *console) destinationCreate(installation *bool) *cobra.Command {
 			return api.CreateDestination(ctx, space, body)
 		})
 
-	cmd.Flags().StringVar(&address, "url", "", "HTTPS address that receives batches of NDJSON")
+	cmd.Flags().StringVar(&address, "url", "", "HTTPS address of the endpoint, or of the storage that holds the bucket")
+	cmd.Flags().StringVar(&format, "format", "", "ndjson, splunk_hec, or ecs")
+	cmd.Flags().StringVar(&storage.Bucket, "bucket", "", "write compressed objects to this S3 bucket")
+	cmd.Flags().StringVar(&storage.Region, "region", "", "region of the bucket")
+	cmd.Flags().StringVar(&storage.AccessKeyID, "access-key-id", "", "access key of the bucket")
+	cmd.Flags().StringVar(&prefix, "prefix", "", "path in the bucket below which objects are written")
+	cmd.Flags().BoolVar(&styled, "path-style", false, "address the bucket in the path")
+	cmd.Flags().IntVar(&days, "lock-days", 0, "ask object lock to keep every object this many days")
+	cmd.Flags().StringVar(&mode, "lock-mode", "", "governance or compliance")
 	cmd.Flags().BoolVar(&disabled, "disabled", false, "store it without delivering yet")
-	bindCredential(cmd, &path)
+	bindCredential(cmd, &secret)
 
-	cmd.Example = "  runtime audit destination create siem --url https://logs.example.com/runtime --credential-file - < token.txt"
+	cmd.Example = "  runtime audit destination create siem --url https://logs.example.com/runtime --credential-file - < token.txt\n" +
+		"  runtime audit destination create archive --url https://s3.eu-west-1.amazonaws.com --bucket audit-archive \\\n" +
+		"    --region eu-west-1 --access-key-id AKIAEXAMPLE --credential-file - < secret.txt"
 
 	return cmd
 }
 
 func bindCredential(cmd *cobra.Command, target *string) {
-	cmd.Flags().StringVar(target, "credential-file", "", "file holding a bearer token, - for standard input")
+	cmd.Flags().StringVar(target, "credential-file", "", "file holding a token or secret access key, - for standard input")
 }
 
 func (cli *console) destinationUpdate(
 	installation *bool,
 	chosen func(send destinationSend) request,
 ) *cobra.Command {
-	var name, path string
+	var name, path, key string
 	var enabled, bare bool
 
 	var cmd *cobra.Command
@@ -159,6 +205,7 @@ func (cli *console) destinationUpdate(
 		chosen(func(ctx context.Context, api *client.Client, space, found uuid.UUID) (*http.Response, error) {
 			body := client.DestinationUpdate{
 				Name: changed(cmd, "name", &name), Enabled: changed(cmd, "enabled", &enabled),
+				AccessKeyID: changed(cmd, "access-key-id", &key),
 			}
 
 			switch {
@@ -176,7 +223,7 @@ func (cli *console) destinationUpdate(
 				body.Credential = &credential
 			}
 
-			if body.Name == nil && body.Enabled == nil && body.Credential == nil {
+			if body.Name == nil && body.Enabled == nil && body.Credential == nil && body.AccessKeyID == nil {
 				return nil, usage("Give at least one property to change.")
 			}
 
@@ -190,6 +237,7 @@ func (cli *console) destinationUpdate(
 	cmd.Flags().StringVar(&name, "name", "", "new name")
 	cmd.Flags().BoolVar(&enabled, "enabled", false, "whether it receives records, as --enabled or --enabled=false")
 	cmd.Flags().BoolVar(&bare, "no-credential", false, "send requests without a credential")
+	cmd.Flags().StringVar(&key, "access-key-id", "", "new access key of a bucket, with its secret in --credential-file")
 	bindCredential(cmd, &path)
 
 	return cmd

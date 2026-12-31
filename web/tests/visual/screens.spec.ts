@@ -1453,6 +1453,15 @@ const SCREENS: readonly Screen[] = [
         overrides: {"audit/destinations": refuse(403, "forbidden", "Not allowed.")},
     },
     {
+        name: "destination-bucket",
+        path: `${base}/activity/delivery`,
+        act: async page => {
+            await page.getByRole("button", {name: "Add destination"}).click();
+            await page.getByRole("dialog").getByText("S3 bucket", {exact: true}).click();
+            await expect(page.getByLabel("Access key ID")).toBeVisible();
+        },
+    },
+    {
         name: "destination-governed",
         path: `${base}/activity/delivery`,
         overrides: {...GOVERNED, "POST audit/destinations": NEEDS_APPROVAL},
