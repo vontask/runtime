@@ -176,9 +176,52 @@ func newEstate(t *testing.T) *estate {
 	estate.populate(t, environment)
 	estate.enlist(t, provider)
 	estate.roll(t, environment)
+	estate.workflows(t)
 	estate.propose()
 
 	return estate
+}
+
+// workflows adds a paused workflow with a failed run, and a schedule on another workflow of its own.
+func (estate *estate) workflows(t *testing.T) {
+	t.Helper()
+
+	workflow, schedule, run, owner := uuid.New(), uuid.New(), uuid.New(), uuid.New()
+
+	execute(t, estate.control, `INSERT INTO workflows (id, workspace_id, scope_id, name, description, enabled, batch_size,
+		failure_limit, author_kind, author_name) VALUES ($1, $2, $3, 'hidden-flow', '', false, 50, 1, 'system', 'Runtime')`,
+		workflow, estate.workspace.ID, estate.near)
+	execute(t, estate.control, `INSERT INTO workflow_steps (workflow_id, position, kind, seconds, timeout_seconds,
+		retries) VALUES ($1, 0, 'wait', 60, 60, 0)`, workflow)
+	execute(t, estate.control, `INSERT INTO workflow_targets (workflow_id, position, kind, target_id)
+		VALUES ($1, 0, 'scope', $2)`, workflow, estate.near)
+	execute(t, estate.control, `INSERT INTO workflow_runs (id, workspace_id, workflow_id, trigger, state, code, message,
+		author_kind, author_name, batch_size, failure_limit, total, created_at, finished_at)
+		VALUES ($1, $2, $3, 'manual', 'failed', 'step_failed', 'The workflow failed.', 'system', 'Runtime', 50, 1, 0,
+			now(), now())`, run, estate.workspace.ID, workflow)
+	execute(t, estate.control, `INSERT INTO workflows (id, workspace_id, scope_id, name, description, enabled, batch_size,
+		failure_limit, author_kind, author_name) VALUES ($1, $2, $3, 'schedule-owner', '', true, 50, 1, 'system',
+		'Runtime')`, owner, estate.workspace.ID, estate.near)
+	execute(t, estate.control, `INSERT INTO workflow_schedules (id, workspace_id, workflow_id, cron, time_zone, enabled,
+		missed_run, overlap, next_run_at, author_kind, author_name)
+		VALUES ($1, $2, $3, '0 3 * * *', 'UTC', true, 'skip', 'skip', now() + interval '1 day', 'system', 'Runtime')`,
+		schedule, estate.workspace.ID, owner)
+
+	estate.hide("workflowId", workflow)
+	estate.hide("runId", run)
+	estate.hide("scheduleId", schedule)
+
+	steps := []object{{"kind": "wait", "seconds": 1, "timeoutSeconds": 60}}
+	targets := []object{{"kind": "scope", "id": estate.far}}
+
+	estate.bodies["createWorkflow"] = []any{object{
+		"scopeId": estate.far, "name": "created-flow", "steps": steps, "targets": targets,
+	}}
+	estate.bodies["updateWorkflow"] = []any{object{
+		"name": "updated-flow", "steps": steps, "targets": targets,
+	}}
+	estate.bodies["createWorkflowSchedule"] = []any{object{"cron": "0 3 * * *", "timeZone": "UTC"}}
+	estate.bodies["updateWorkflowSchedule"] = []any{object{"cron": "0 4 * * *", "timeZone": "UTC"}}
 }
 
 // populate adds configuration, a secret, assets, and governance.

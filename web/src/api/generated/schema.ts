@@ -8135,7 +8135,7 @@ export interface components {
         WorkflowCreate: {
             /**
              * Format: uuid
-             * @description The workspace root
+             * @description The workspace root, group, or application that owns the definition.
              */
             scopeId: string;
             name: string;
@@ -8282,7 +8282,7 @@ export interface components {
             id: string;
             /** Format: uuid */
             workflowId: string;
-            /** @description Five fields */
+            /** @description Five fields, minute hour day-of-month month day-of-week. */
             cron: string;
             /** @description An IANA time zone name. */
             timeZone: string;

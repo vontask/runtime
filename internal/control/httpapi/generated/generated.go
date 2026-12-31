@@ -5812,7 +5812,7 @@ type WorkflowCreate struct {
 	FailureLimit *int   `json:"failureLimit,omitempty"`
 	Name         string `json:"name"`
 
-	// ScopeID The workspace root
+	// ScopeID The workspace root, group, or application that owns the definition.
 	ScopeID openapi_types.UUID `json:"scopeId"`
 	Steps   []WorkflowStep     `json:"steps"`
 	Targets []WorkflowTarget   `json:"targets"`
@@ -5923,7 +5923,7 @@ type WorkflowSchedule struct {
 	Author    Actor     `json:"author"`
 	CreatedAt time.Time `json:"createdAt"`
 
-	// Cron Five fields
+	// Cron Five fields, minute hour day-of-month month day-of-week.
 	Cron      string              `json:"cron"`
 	Enabled   bool                `json:"enabled"`
 	ID        openapi_types.UUID  `json:"id"`

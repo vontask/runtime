@@ -185,12 +185,6 @@ type Actions interface {
 // MissingActions makes steps that need an action fail with a clear code until the capability is wired.
 type MissingActions struct{}
 
-type missingWork struct{}
-
-func (missingWork) Reference() uuid.UUID { return uuid.Nil }
-
-func (missingWork) Wait(context.Context) error { return actionsUnavailable() }
-
 // Power reports that no power action is installed.
 func (MissingActions) Power(context.Context, PowerRequest) (Work, error) {
 	return nil, actionsUnavailable()

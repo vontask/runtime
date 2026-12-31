@@ -624,7 +624,7 @@ func (handler *Handler) runSteps(workerCtx context.Context, runCtx context.Conte
 
 	for _, step := range steps {
 		if runCtx.Err() != nil {
-			return nil
+			return runCtx.Err()
 		}
 
 		if step.state == generated.WorkflowStepStateSucceeded || step.state == generated.WorkflowStepStateSkipped {
@@ -650,7 +650,7 @@ func (handler *Handler) runSteps(workerCtx context.Context, runCtx context.Conte
 		}
 
 		if runCtx.Err() != nil {
-			return nil
+			return runCtx.Err()
 		}
 
 		failed, err := handler.finishStep(workerCtx, claim, step)
@@ -820,8 +820,12 @@ func (handler *Handler) runStep(
 	}
 
 	for offset := 0; offset < len(items); offset += batchSize {
-		if runCtx.Err() != nil || workerCtx.Err() != nil {
-			return nil
+		if workerCtx.Err() != nil {
+			return workerCtx.Err()
+		}
+
+		if runCtx.Err() != nil {
+			return runCtx.Err()
 		}
 
 		batch := items[offset:min(offset+batchSize, len(items))]
@@ -854,8 +858,12 @@ func (handler *Handler) runStep(
 			return failure
 		}
 
-		if runCtx.Err() != nil || workerCtx.Err() != nil {
-			return nil
+		if workerCtx.Err() != nil {
+			return workerCtx.Err()
+		}
+
+		if runCtx.Err() != nil {
+			return runCtx.Err()
 		}
 
 		failed, err := handler.countFailed(workerCtx, claim, step.position)
@@ -970,12 +978,12 @@ func (handler *Handler) runInstance(
 	total := config.retries + 1
 
 	for attempt := 1; attempt <= total; attempt++ {
-		if runCtx.Err() != nil {
-			return nil
-		}
-
 		if workerCtx.Err() != nil {
 			return workerCtx.Err()
+		}
+
+		if runCtx.Err() != nil {
+			return runCtx.Err()
 		}
 
 		if err := handler.markResult(workerCtx, claim, step.position, item.instance, "running", attempt, "", ""); err != nil {
@@ -993,12 +1001,12 @@ func (handler *Handler) runInstance(
 		timedOut := errors.Is(attemptCtx.Err(), context.DeadlineExceeded) && runCtx.Err() == nil
 		cancel()
 
-		if runCtx.Err() != nil {
-			return nil
-		}
-
 		if workerCtx.Err() != nil {
 			return workerCtx.Err()
+		}
+
+		if runCtx.Err() != nil {
+			return runCtx.Err()
 		}
 
 		if err == nil {
@@ -1013,7 +1021,7 @@ func (handler *Handler) runInstance(
 
 		if retryable && attempt < total {
 			if err := handler.pause(runCtx, workerCtx); err != nil {
-				return nil
+				return err
 			}
 
 			continue

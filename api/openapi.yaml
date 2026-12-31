@@ -2330,7 +2330,7 @@ paths:
       parameters:
         - $ref: '#/components/parameters/Limit'
         - $ref: '#/components/parameters/Cursor'
-        - {name: scopeId, in: query, description: Restrict to definitions at this scope or a scope beneath it., schema: {type: string, format: uuid}}
+        - {name: scopeId, in: query, description: 'Restrict to definitions at this scope or a scope beneath it.', schema: {type: string, format: uuid}}
         - {name: enabled, in: query, schema: {type: boolean}}
       responses:
         '200': {description: Workflows, content: {application/json: {schema: {$ref: '#/components/schemas/WorkflowPage'}}}}
@@ -2445,7 +2445,7 @@ paths:
         - $ref: '#/components/parameters/Limit'
         - $ref: '#/components/parameters/Cursor'
         - {name: workflowId, in: query, schema: {type: string, format: uuid}}
-        - {name: instanceId, in: query, description: Return runs that targeted this instance at start., schema: {type: string, format: uuid}}
+        - {name: instanceId, in: query, description: 'Return runs that targeted this instance at start.', schema: {type: string, format: uuid}}
         - {name: state, in: query, schema: {$ref: '#/components/schemas/WorkflowRunState'}}
       responses:
         '200': {description: Runs, content: {application/json: {schema: {$ref: '#/components/schemas/WorkflowRunPage'}}}}
@@ -7601,13 +7601,13 @@ components:
       required: [kind, id]
       properties:
         kind: {$ref: '#/components/schemas/WorkflowTargetKind'}
-        id: {type: string, format: uuid, description: A scope ID or instance ID according to `kind`.}
-        name: {type: string, description: A display name for the target. Read only.}
+        id: {type: string, format: uuid, description: 'A scope ID or instance ID according to `kind`.'}
+        name: {type: string, description: 'A display name for the target. Read only.'}
     WorkflowCreate:
       type: object
       required: [scopeId, name, steps, targets]
       properties:
-        scopeId: {type: string, format: uuid, description: The workspace root, group, or application that owns the definition.}
+        scopeId: {type: string, format: uuid, description: 'The workspace root, group, or application that owns the definition.'}
         name: {type: string, minLength: 1, maxLength: 200}
         description: {type: string, maxLength: 2000}
         enabled: {type: boolean, default: true}
@@ -7713,7 +7713,7 @@ components:
       type: object
       required: [position, instanceId, state, attempt]
       properties:
-        position: {type: integer, description: The zero-based position of the step.}
+        position: {type: integer, description: 'The zero-based position of the step.'}
         instanceId: {type: string, format: uuid}
         state: {$ref: '#/components/schemas/WorkflowResultState'}
         attempt: {type: integer}
@@ -7739,7 +7739,7 @@ components:
         scheduledFor: {type: string, format: date-time}
         retryOf: {type: string, format: uuid}
         author: {$ref: '#/components/schemas/Actor'}
-        total: {type: integer, description: Instances resolved when the run started.}
+        total: {type: integer, description: 'Instances resolved when the run started.'}
         batchSize: {type: integer}
         failureLimit: {type: integer}
         createdAt: {type: string, format: date-time}
@@ -7769,8 +7769,8 @@ components:
       properties:
         id: {type: string, format: uuid}
         workflowId: {type: string, format: uuid}
-        cron: {type: string, description: Five fields, minute hour day-of-month month day-of-week.}
-        timeZone: {type: string, description: An IANA time zone name.}
+        cron: {type: string, description: 'Five fields, minute hour day-of-month month day-of-week.'}
+        timeZone: {type: string, description: 'An IANA time zone name.'}
         enabled: {type: boolean}
         missedRun: {$ref: '#/components/schemas/WorkflowMissedRun'}
         overlap: {$ref: '#/components/schemas/WorkflowOverlap'}
