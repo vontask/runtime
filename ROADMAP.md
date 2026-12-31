@@ -51,6 +51,7 @@ Milestones are ordered by what later work relies on. Work may overlap where the 
 | 15. [Release readiness](#15-release-readiness) | Gates listed per stage |
 | 16. [Managed cloud readiness](#16-managed-cloud-readiness) | 15 |
 | 17. [Native execution and operations](#17-native-execution-and-operations) | Listed per phase |
+| 18. [Documentation and developer experience](#18-documentation-and-developer-experience) | Each page follows its capability |
 
 ## 1. Foundation and tooling
 
@@ -588,6 +589,53 @@ Depends on phase D and milestone 14.
 
 **Complete when** the reference workloads have run natively through deployment, restoration, machine maintenance, and
 machine failure without the panel, and no capability in the matrix is unresolved.
+
+## 18. Documentation and developer experience
+
+People can install, understand, operate, and extend Runtime from its public documentation, without reading the source or
+the contributor guides. [Public Documentation](+docs/public-documentation.md) holds the rules. Pages follow the
+capabilities they describe, so this milestone advances with every other one.
+
+**Infrastructure**
+
+- [ ] A documentation site built from `docs/` with search, navigation, both themes, and the Vontask design
+- [ ] Publication at `vontask.com/docs/runtime` from a checked commit on `main`
+- [ ] Documentation of each release beside that of the development version
+- [ ] Visible status for available, experimental, and planned capabilities
+
+**Reference and checks**
+
+- [ ] API reference generated from `api/openapi.yaml`
+- [ ] CLI reference generated from the command definitions
+- [ ] Reference for configuration schemas, permissions, events, metrics, limits, and error codes from their sources
+- [ ] Examples of configuration, requests, and commands checked against their schemas
+- [ ] Checks for links, anchors, descriptions, and accessibility in continuous integration
+- [ ] Published compatibility rules for the API, CLI, agents, and stored data
+
+**Content**
+
+- [ ] Getting started: introduction, installation, first deployment, and coming from Pterodactyl or Pelican
+- [ ] Concepts: workspaces, groups, applications, instances, environments, inheritance, revisions, and releases
+- [ ] Configuration: files, patches, variables, secrets, assets, templates, resolution, and provenance
+- [ ] Deployment: releases, rollouts, readiness, hooks, rollback, recovery, and each provider
+- [ ] Applications: limits, networking, console, files, and native hosting
+- [ ] Loop: policies, ownership, conflicts, safeguards, discovery, and worked examples
+- [ ] Fleet: placement, moving and cloning, backups, workflows, datastores, and monitoring
+- [ ] Security: sign-in, permissions, approvals, the audit log, agent trust, and disconnected operation
+- [ ] Integrations: continuous integration, webhooks, object storage, panels, and MCP
+- [ ] Troubleshooting by symptom, with every error code that people can meet
+- [ ] Complete examples for a web service, a worker, a chat bot, a scheduled job, and a game server
+
+**Developer experience**
+
+- [ ] Client library for Go with examples, and guidance for generating others from the specification
+- [ ] Guides for external datastore drivers, webhook receivers, and approval integrations
+- [ ] Contributor introduction that leads from a clean checkout to a merged change
+- [ ] Installation and upgrade tested from the published pages alone
+
+**Complete when** somebody who has never seen Runtime can install it, deploy an application, recover from a failed
+deployment, and update Runtime using only the site, every available capability has a page, and no example or reference
+can differ from the product without failing a check.
 
 ## Next workstreams
 
