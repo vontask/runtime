@@ -2576,8 +2576,8 @@ export interface paths {
         get: operations["listPolicies"];
         put?: never;
         /**
-         * Require approvals for one kind of change.
-         * @description Fails with `mandatory_policy` when it asks for less than a mandatory policy that covers the same place, and with `approval_required` when an administration policy covers it. Submit the change as a proposal instead.
+         * Require approvals for one kind of change, or decide how Loop handles live changes.
+         * @description Fails with `mandatory_policy` when it asks for less than a mandatory policy that covers the same place, and with `approval_required` when an administration policy covers it. Submit the change as a proposal instead. A `loop` policy with the mode `direct` also needs `config.publish` for its place.
          */
         post: operations["createPolicy"];
         delete?: never;
@@ -2600,7 +2600,7 @@ export interface paths {
         get: operations["getPolicy"];
         /**
          * Replace a policy's settings with a new version.
-         * @description Fails with `policy_changed` when the version is not the current one.
+         * @description Fails with `policy_changed` when the version is not the current one. Changing a `loop` policy whose mode is or becomes `direct` also needs `config.publish` for its place.
          */
         put: operations["updatePolicy"];
         post?: never;
@@ -6422,10 +6422,11 @@ export interface components {
             releaseId: string;
         };
         /**
-         * @description `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, scope moves, and audit settings.
+         * @description `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, scope moves, and audit settings. `loop` decides how live changes to managed files are handled.
          * @enum {string}
          */
-        PolicyKind: "publication" | "deployment" | "administration";
+        PolicyKind: "publication" | "deployment" | "administration" | "loop";
+        /** @description A `loop` policy needs `loop`, asks for no approvals, and has no reviewers or separation of duties. Every other kind leaves `loop` out. */
         PolicySettings: {
             /** @description Keep these requirements for every more specific place as well. */
             mandatory: boolean;
@@ -6437,6 +6438,90 @@ export interface components {
             separateAuthors: boolean;
             /** @description Stop anyone who approved the change from carrying it out. */
             separatePublisher: boolean;
+            loop?: components["schemas"]["LoopSettings"];
+        };
+        /**
+         * @description What happens to the record of a live change. `direct` publishes it, unless a publication policy asks for approval. `proposal` always opens a proposal. `observe` records it. `authoritative` records it and restores the published content. `disabled` detects nothing.
+         * @enum {string}
+         */
+        LoopMode: "direct" | "proposal" | "observe" | "authoritative" | "disabled";
+        /**
+         * @description What happens to the running file until the change is approved. `tolerate` leaves it, `restore` backs it up and replaces it with the published content, and `escalate` leaves it and raises an attention event.
+         * @enum {string}
+         */
+        LoopDrift: "tolerate" | "restore" | "escalate";
+        /** @enum {string} */
+        LoopFollowUp: "restore" | "escalate";
+        /** @enum {string} */
+        LoopDestination: "environment" | "application";
+        /** @enum {string} */
+        LoopApply: "manual" | "live";
+        /** @enum {string} */
+        LoopResponse: "continue" | "escalate" | "quarantine" | "shutdown";
+        LoopVolatile: {
+            /** @description The files it applies to, as a pattern like that of the policy. */
+            path: string;
+            /** @description The fields from the root of the document. A field called `*` matches any. */
+            key: string[];
+            /** @description Why the key changes by itself. */
+            reason: string;
+        };
+        /** @description Slows a path down once `changes` of its changes were published within `windowMinutes`. Only its latest content is then published, once every `quietMinutes`. */
+        LoopChurn: {
+            changes: number;
+            windowMinutes: number;
+            quietMinutes: number;
+        };
+        /** @description Suspends publication once both this many and this share of the managed files of an instance are missing. */
+        LoopLoss: {
+            files: number;
+            percent: number;
+        };
+        LoopNoncompliance: {
+            /** @description The grace period. Every action except `continue` needs one. */
+            afterMinutes?: number;
+            action: components["schemas"]["LoopResponse"];
+        };
+        /**
+         * @description `patch` records the changed keys in formats with semantic patches. `file` replaces whole files in every format.
+         * @enum {string}
+         */
+        LoopRepresentation: "patch" | "file";
+        /** @description Lists files that no release owns. The rules of all policies that apply to a place add up, from the workspace down to the instance, and the last one that matches a file decides it. Exclusions of a mandatory policy come after all others. A policy limited to a path cannot have any. */
+        LoopDiscovery: {
+            rules: components["schemas"]["LoopDiscoveryRule"][];
+        };
+        LoopDiscoveryRule: {
+            pattern: string;
+            /** @description Leave matching files out. */
+            exclude?: boolean;
+            /** @description Also collect the text of eligible files. */
+            content?: boolean;
+            /** @description Import new matching files without a person. Needs a policy limited to an environment or an instance. */
+            adopt?: boolean;
+        };
+        /** @description How Loop handles live changes. A request may leave out any property to get its default. Responses hold every property, except `toleranceMinutes` without a limit and `discovery` without rules. `loss`, `freshnessHours`, and `noncompliance` concern a whole instance, so they come from the most specific policy without a path wherever there is one. */
+        LoopSettings: {
+            mode?: components["schemas"]["LoopMode"];
+            drift?: components["schemas"]["LoopDrift"];
+            /** @description How long a tolerated change may stay. Needs `followUp`. Omit it for no limit. */
+            toleranceMinutes?: number;
+            followUp?: components["schemas"]["LoopFollowUp"];
+            destination?: components["schemas"]["LoopDestination"];
+            apply?: components["schemas"]["LoopApply"];
+            /** @description How long a file must stay the same before its content is used. */
+            settleSeconds?: number;
+            /** @description Keys that never count as a change. */
+            volatile?: components["schemas"]["LoopVolatile"][];
+            churn?: components["schemas"]["LoopChurn"];
+            loss?: components["schemas"]["LoopLoss"];
+            /** @description How long an agent may use the policy without confirmation. */
+            freshnessHours?: number;
+            noncompliance?: components["schemas"]["LoopNoncompliance"];
+            discovery?: components["schemas"]["LoopDiscovery"];
+            representation?: components["schemas"]["LoopRepresentation"];
+            /** @description Upload changed binaries of managed assets and treat them like other changes. */
+            assets?: boolean;
         };
         PolicyCreate: {
             kind: components["schemas"]["PolicyKind"];
@@ -6447,7 +6532,12 @@ export interface components {
              * @description Omit to cover every environment.
              */
             environmentId?: string;
-            /** @description Limits a publication policy to matching file paths, variable names, or `workload`. `*` matches within one segment and `**` matches any number of segments. */
+            /**
+             * Format: uuid
+             * @description Limits a loop policy to one instance of the application that `scopeId` names. The policy then covers the environment of the instance.
+             */
+            instanceId?: string;
+            /** @description Limits a publication policy to matching file paths, variable names, or `workload`, and a loop policy to matching file paths. `*` matches within one segment and `**` matches any number of segments. */
             path?: string;
             settings: components["schemas"]["PolicySettings"];
         };
@@ -6464,6 +6554,8 @@ export interface components {
             scopeId: string;
             /** Format: uuid */
             environmentId?: string;
+            /** Format: uuid */
+            instanceId?: string;
             path?: string;
             version: number;
             settings: components["schemas"]["PolicySettings"];
@@ -6500,9 +6592,10 @@ export interface components {
             applies: boolean;
             reason: components["schemas"]["PolicyReason"];
         };
-        /** @description Every policy that applies must be met. No approval is needed when none applies. */
+        /** @description Every policy that applies must be met. No approval is needed when none applies. For the kind `loop`, the most specific policy decides, with the settings that a mandatory one fixes already in place in `loop`. It is absent when no loop policy covers the place. Without an environment, it leaves out what only one environment has. */
         EffectivePolicy: {
             sources: components["schemas"]["PolicySource"][];
+            loop?: components["schemas"]["LoopSettings"];
         };
         /** @description What one policy version asks of this change when the caller carries it out. */
         Requirement: {
@@ -12821,7 +12914,9 @@ export interface operations {
                 scopeId: string;
                 /** @description Omit for a change that covers every environment. */
                 environmentId?: string;
-                /** @description A file path, a variable name, or `workload`. Only publication policies use it. */
+                /** @description An instance of the application that `scopeId` names. Only loop policies use it. It implies the environment. */
+                instanceId?: string;
+                /** @description A file path, a variable name, or `workload`. Only publication and loop policies use it. */
                 path?: string;
             };
             header?: never;

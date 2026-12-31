@@ -118,6 +118,39 @@ func Scan(content []byte) []Reference {
 	return references
 }
 
+// Locate returns everything in a template that Substitute replaces, in order. A reference without a name is an escape,
+// which becomes ${.
+func Locate(content []byte) []Reference {
+	var places []Reference
+
+	scanTemplateText(content, func(reference Reference) {
+		places = append(places, reference)
+	})
+
+	return places
+}
+
+// Escape changes literal text so that Substitute gives back exactly that text. Text that Substitute leaves alone, such
+// as ${HOME}, stays as it is.
+func Escape(content []byte) []byte {
+	places := Locate(content)
+
+	if len(places) == 0 {
+		return content
+	}
+
+	output := make([]byte, 0, len(content)+len(places))
+	cursor := 0
+
+	for _, place := range places {
+		output = append(output, content[cursor:place.Start]...)
+		output = append(output, '$')
+		cursor = place.Start
+	}
+
+	return append(output, content[cursor:]...)
+}
+
 // scanTemplateText visits every reference and every escape. An escape has no name.
 func scanTemplateText(content []byte, visit func(Reference)) {
 	for offset := 0; offset < len(content); {
@@ -158,26 +191,6 @@ func scanTemplateText(content []byte, visit func(Reference)) {
 
 		offset += end + 1
 	}
-}
-
-// Escape returns a template that Substitute turns into exactly this content, whatever the content holds. It returns the
-// content itself when nothing in it needs escaping.
-func Escape(content []byte) []byte {
-	var output []byte
-
-	cursor := 0
-
-	scanTemplateText(content, func(reference Reference) {
-		output = append(output, content[cursor:reference.Start]...)
-		output = append(output, '$')
-		cursor = reference.Start
-	})
-
-	if output == nil {
-		return content
-	}
-
-	return append(output, content[cursor:]...)
 }
 
 // Substitute replaces every reference with its exact value and $${ with ${. Values are not expanded again. It fails

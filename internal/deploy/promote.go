@@ -154,6 +154,10 @@ func (engine *Engine) Recover() (Recovery, error) {
 	}
 
 	if !exists {
+		if err := engine.clean(); err != nil {
+			return Recovery{}, err
+		}
+
 		return Recovery{}, engine.sweep()
 	}
 
@@ -326,6 +330,10 @@ func (engine *Engine) finish(journal Journal) (Promotion, error) {
 		return Promotion{}, err
 	}
 
+	if err := engine.mark(); err != nil {
+		return Promotion{}, err
+	}
+
 	marker := path.Join(treesPath, tree.ID, completeName)
 
 	if _, err := engine.state.replace(marker, strings.NewReader(journal.ID), 0o600, ""); err != nil {
@@ -336,6 +344,7 @@ func (engine *Engine) finish(journal Journal) (Promotion, error) {
 	state.Active = journal.Incoming
 	state.Files = tree.Files
 	state.Residue = nil
+	state.Marked = true
 	state.Rendered = mergePaths(state.Rendered, renderedPaths(tree.Files))
 
 	if journal.Before.Active.Tree != tree.ID {
@@ -857,18 +866,32 @@ func (engine *Engine) place(change *transition, origin string, entry Entry) erro
 
 // preserve copies live content that neither release put there before it is replaced or deleted.
 func (engine *Engine) preserve(change *transition, target string, current finding) error {
+	_, err := engine.secure(change, target, current)
+
+	return err
+}
+
+// copied names a backup and the content it holds. Its path is empty when the content needs none.
+type copied struct {
+	path string
+
+	digest string
+}
+
+// secure does the same and returns the backup. Its digest differs from the finding's when the file changed in between.
+func (engine *Engine) secure(change *transition, target string, current finding) (copied, error) {
 	if current.kind == absent {
-		return nil
+		return copied{}, nil
 	}
 
 	if current.kind == regular && slices.Contains(change.expected[target], current.digest) {
-		return nil
+		return copied{digest: current.digest}, nil
 	}
 
 	backup := path.Join(backupsPath, change.id, target)
 
 	if err := engine.state.mkdir(path.Dir(backup)); err != nil {
-		return err
+		return copied{}, err
 	}
 
 	change.report(target)
@@ -877,22 +900,24 @@ func (engine *Engine) preserve(change *transition, target string, current findin
 		destination, err := engine.files.root.Readlink(target)
 
 		if err != nil {
-			return err
+			return copied{}, err
 		}
 
-		_, err = engine.state.replace(backup+".link", strings.NewReader(destination), 0o600, "")
+		backup += ".link"
 
-		return err
+		_, err = engine.state.replace(backup, strings.NewReader(destination), 0o600, "")
+
+		return copied{path: backup, digest: hashLink(destination)}, err
 	}
 
 	digest, _, err := engine.state.hash(backup)
 
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return err
+		return copied{}, err
 	}
 
 	if digest == current.digest {
-		return nil
+		return copied{path: backup, digest: digest}, nil
 	}
 
 	if digest != "" {
@@ -900,17 +925,17 @@ func (engine *Engine) preserve(change *transition, target string, current findin
 		backup += "." + current.digest[:12]
 	}
 
-	source, err := engine.files.root.Open(target)
+	source, _, err := engine.files.open(target)
 
 	if err != nil {
-		return err
+		return copied{}, err
 	}
 
 	defer source.Close()
 
-	_, err = engine.state.replace(backup, source, stateMode(current.executable), "")
+	digest, err = engine.state.replace(backup, source, stateMode(current.executable), "")
 
-	return err
+	return copied{path: backup, digest: digest}, err
 }
 
 func addParents(parents map[string]bool, target string) {

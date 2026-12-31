@@ -139,8 +139,7 @@ func TestAccessMigrationsMoveBothWays(t *testing.T) {
 // Upgrading records nothing about earlier moves, so old revisions use the tree of the upgrade. Downgrading loses the
 // recorded homes in the same way but keeps every revision.
 func TestScopeMoveMigrationKeepsRevisions(t *testing.T) {
-	// The server needs the schema of groups as well.
-	const before, after = 147, 149
+	const before = 147
 
 	control := controltest.Start(t)
 	root := control.Setup(t)
@@ -180,7 +179,8 @@ func TestScopeMoveMigrationKeepsRevisions(t *testing.T) {
 	}
 
 	move(before, false)
-	move(after, true)
+	// The server needs the current schema.
+	move(goose.MaxVersion, true)
 
 	if digest("1") != inRight || digest("2") != inRight {
 		t.Error("revisions without a recorded move do not use the tree of the upgrade")
@@ -194,5 +194,43 @@ func TestScopeMoveMigrationKeepsRevisions(t *testing.T) {
 
 	if found := read[generated.RevisionPage](t, root, prefix+"/revisions").Items; len(found) != 2 {
 		t.Errorf("listed %d revisions", len(found))
+	}
+}
+
+// The older version knows no loop policies. Its other policies must survive with their history.
+func TestLoopPolicyMigrationMovesBothWays(t *testing.T) {
+	const before = 149
+
+	control := controltest.Start(t)
+	root := control.Setup(t)
+	workspace, prefix := controltest.Tenant(t, root, "main")
+	move := openMigrations(t, control.Pool)
+
+	for _, kind := range []string{"publication", "loop"} {
+		settings := object{"mandatory": false, "approvals": 0, "separateAuthors": false, "separatePublisher": false}
+
+		if kind == "loop" {
+			settings["loop"] = object{}
+		}
+
+		succeed(t, root, 201, post, prefix+"/policies", object{
+			"kind": kind, "scopeId": workspace.RootScopeID, "path": "config/**", "settings": settings,
+		})
+	}
+
+	move(before, false)
+	// The server needs the current schema.
+	move(goose.MaxVersion, true)
+
+	var policies, versions int
+
+	const count = "SELECT (SELECT count(*) FROM policies), (SELECT count(*) FROM policy_versions)"
+
+	if err := control.Pool.QueryRow(t.Context(), count).Scan(&policies, &versions); err != nil {
+		t.Fatal(err)
+	}
+
+	if policies != 1 || versions != 1 {
+		t.Fatalf("%d policies with %d versions remain", policies, versions)
 	}
 }

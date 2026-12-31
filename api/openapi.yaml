@@ -2378,11 +2378,11 @@ paths:
       operationId: createPolicy
       x-audit: policy.created
       tags: [governance]
-      summary: Require approvals for one kind of change.
+      summary: Require approvals for one kind of change, or decide how Loop handles live changes.
       description: >-
         Fails with `mandatory_policy` when it asks for less than a mandatory policy that covers the same place, and
         with `approval_required` when an administration policy covers it. Submit the change as a
-        proposal instead.
+        proposal instead. A `loop` policy with the mode `direct` also needs `config.publish` for its place.
       requestBody:
         required: true
         content: {application/json: {schema: {$ref: '#/components/schemas/PolicyCreate'}}}
@@ -2407,7 +2407,8 @@ paths:
       tags: [governance]
       summary: Replace a policy's settings with a new version.
       description: >-
-        Fails with `policy_changed` when the version is not the current one.
+        Fails with `policy_changed` when the version is not the current one. Changing a `loop` policy whose mode is or
+        becomes `direct` also needs `config.publish` for its place.
       requestBody:
         required: true
         content: {application/json: {schema: {$ref: '#/components/schemas/PolicyUpdate'}}}
@@ -2451,7 +2452,8 @@ paths:
         - {name: kind, in: query, required: true, schema: {$ref: '#/components/schemas/PolicyKind'}}
         - {name: scopeId, in: query, required: true, schema: {type: string, format: uuid}}
         - {name: environmentId, in: query, description: Omit for a change that covers every environment., schema: {type: string, format: uuid}}
-        - {name: path, in: query, description: 'A file path, a variable name, or `workload`. Only publication policies use it.', schema: {type: string, maxLength: 1024}}
+        - {name: instanceId, in: query, description: An instance of the application that `scopeId` names. Only loop policies use it. It implies the environment., schema: {type: string, format: uuid}}
+        - {name: path, in: query, description: 'A file path, a variable name, or `workload`. Only publication and loop policies use it.', schema: {type: string, maxLength: 1024}}
       responses:
         '200': {description: Effective policy, content: {application/json: {schema: {$ref: '#/components/schemas/EffectivePolicy'}}}}
         default: {$ref: '#/components/responses/Error'}
@@ -6055,14 +6057,18 @@ components:
       type: string
       description: >-
         `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers
-        policies, grants, scope moves, and audit settings.
-      enum: [publication, deployment, administration]
+        policies, grants, scope moves, and audit settings. `loop` decides how live changes to managed files are handled.
+      enum: [publication, deployment, administration, loop]
       x-enum-varnames:
         - PolicyPublication
         - PolicyDeployment
         - PolicyAdministration
+        - PolicyLoop
     PolicySettings:
       type: object
+      description: >-
+        A `loop` policy needs `loop`, asks for no approvals, and has no reviewers or separation of duties. Every other
+        kind leaves `loop` out.
       required: [mandatory, approvals, separateAuthors, separatePublisher]
       properties:
         mandatory: {type: boolean, description: Keep these requirements for every more specific place as well.}
@@ -6070,6 +6076,132 @@ components:
         reviewers: {type: array, maxItems: 50, description: Count only approvals from these members. Omit it to count every reviewer., items: {type: string, format: uuid}}
         separateAuthors: {type: boolean, description: Ignore approvals from anyone who wrote or submitted the change.}
         separatePublisher: {type: boolean, description: Stop anyone who approved the change from carrying it out.}
+        loop: {$ref: '#/components/schemas/LoopSettings'}
+    LoopMode:
+      type: string
+      description: >-
+        What happens to the record of a live change. `direct` publishes it, unless a publication policy asks for
+        approval. `proposal` always opens a proposal. `observe` records it. `authoritative` records it and restores the
+        published content. `disabled` detects nothing.
+      enum: [direct, proposal, observe, authoritative, disabled]
+      x-enum-varnames:
+        - LoopDirect
+        - LoopProposal
+        - LoopObserve
+        - LoopAuthoritative
+        - LoopDisabled
+    LoopDrift:
+      type: string
+      description: >-
+        What happens to the running file until the change is approved. `tolerate` leaves it, `restore` backs it up and
+        replaces it with the published content, and `escalate` leaves it and raises an attention event.
+      enum: [tolerate, restore, escalate]
+      x-enum-varnames:
+        - DriftTolerate
+        - DriftRestore
+        - DriftEscalate
+    LoopFollowUp:
+      type: string
+      enum: [restore, escalate]
+      x-enum-varnames:
+        - FollowRestore
+        - FollowEscalate
+    LoopDestination:
+      type: string
+      enum: [environment, application]
+      x-enum-varnames:
+        - DestinationEnvironment
+        - DestinationApplication
+    LoopApply:
+      type: string
+      enum: [manual, live]
+      x-enum-varnames:
+        - ApplyManual
+        - ApplyLive
+    LoopResponse:
+      type: string
+      enum: [continue, escalate, quarantine, shutdown]
+      x-enum-varnames:
+        - NoncomplianceContinue
+        - NoncomplianceEscalate
+        - NoncomplianceQuarantine
+        - NoncomplianceShutdown
+    LoopVolatile:
+      type: object
+      required: [path, key, reason]
+      properties:
+        path: {type: string, minLength: 1, maxLength: 1024, description: 'The files it applies to, as a pattern like that of the policy.'}
+        key: {type: array, minItems: 1, maxItems: 20, description: The fields from the root of the document. A field called `*` matches any., items: {type: string, minLength: 1, maxLength: 256}}
+        reason: {type: string, minLength: 1, maxLength: 500, description: Why the key changes by itself.}
+    LoopChurn:
+      type: object
+      description: >-
+        Slows a path down once `changes` of its changes were published within `windowMinutes`. Only its latest content is
+        then published, once every `quietMinutes`.
+      required: [changes, windowMinutes, quietMinutes]
+      properties:
+        changes: {type: integer, minimum: 2, maximum: 100}
+        windowMinutes: {type: integer, minimum: 1, maximum: 1440}
+        quietMinutes: {type: integer, minimum: 1, maximum: 1440}
+    LoopLoss:
+      type: object
+      description: Suspends publication once both this many and this share of the managed files of an instance are missing.
+      required: [files, percent]
+      properties:
+        files: {type: integer, minimum: 1, maximum: 100000}
+        percent: {type: integer, minimum: 1, maximum: 100}
+    LoopNoncompliance:
+      type: object
+      required: [action]
+      properties:
+        afterMinutes: {type: integer, minimum: 1, maximum: 43200, description: The grace period. Every action except `continue` needs one.}
+        action: {$ref: '#/components/schemas/LoopResponse'}
+    LoopRepresentation:
+      type: string
+      enum: [patch, file]
+      x-enum-varnames: [RepresentationPatch, RepresentationFile]
+      description: >-
+        `patch` records the changed keys in formats with semantic patches. `file` replaces whole files in every format.
+    LoopDiscovery:
+      type: object
+      description: >-
+        Lists files that no release owns. The rules of all policies that apply to a place add up, from the workspace down
+        to the instance, and the last one that matches a file decides it. Exclusions of a mandatory policy come after all
+        others. A policy limited to a path cannot have any.
+      required: [rules]
+      properties:
+        rules: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/LoopDiscoveryRule'}}
+    LoopDiscoveryRule:
+      type: object
+      required: [pattern]
+      properties:
+        pattern: {type: string, minLength: 1, maxLength: 1024}
+        exclude: {type: boolean, description: Leave matching files out.}
+        content: {type: boolean, description: Also collect the text of eligible files.}
+        adopt: {type: boolean, description: Import new matching files without a person. Needs a policy limited to an environment or an instance.}
+    LoopSettings:
+      type: object
+      description: >-
+        How Loop handles live changes. A request may leave out any property to get its default. Responses hold every
+        property, except `toleranceMinutes` without a limit and `discovery` without rules. `loss`, `freshnessHours`, and
+        `noncompliance` concern a whole instance, so they come from the most specific policy without a path wherever
+        there is one.
+      properties:
+        mode: {$ref: '#/components/schemas/LoopMode'}
+        drift: {$ref: '#/components/schemas/LoopDrift'}
+        toleranceMinutes: {type: integer, minimum: 1, maximum: 43200, description: 'How long a tolerated change may stay. Needs `followUp`. Omit it for no limit.'}
+        followUp: {$ref: '#/components/schemas/LoopFollowUp'}
+        destination: {$ref: '#/components/schemas/LoopDestination'}
+        apply: {$ref: '#/components/schemas/LoopApply'}
+        settleSeconds: {type: integer, minimum: 2, maximum: 3600, description: How long a file must stay the same before its content is used.}
+        volatile: {type: array, maxItems: 50, description: Keys that never count as a change., items: {$ref: '#/components/schemas/LoopVolatile'}}
+        churn: {$ref: '#/components/schemas/LoopChurn'}
+        loss: {$ref: '#/components/schemas/LoopLoss'}
+        freshnessHours: {type: integer, minimum: 1, maximum: 8760, description: How long an agent may use the policy without confirmation.}
+        noncompliance: {$ref: '#/components/schemas/LoopNoncompliance'}
+        discovery: {$ref: '#/components/schemas/LoopDiscovery'}
+        representation: {$ref: '#/components/schemas/LoopRepresentation'}
+        assets: {type: boolean, description: Upload changed binaries of managed assets and treat them like other changes.}
     PolicyCreate:
       type: object
       required: [kind, scopeId, settings]
@@ -6077,13 +6209,14 @@ components:
         kind: {$ref: '#/components/schemas/PolicyKind'}
         scopeId: {type: string, format: uuid}
         environmentId: {type: string, format: uuid, description: Omit to cover every environment.}
+        instanceId: {type: string, format: uuid, description: Limits a loop policy to one instance of the application that `scopeId` names. The policy then covers the environment of the instance.}
         path:
           type: string
           minLength: 1
           maxLength: 1024
           description: >-
-            Limits a publication policy to matching file paths, variable names, or `workload`. `*` matches within one
-            segment and `**` matches any number of segments.
+            Limits a publication policy to matching file paths, variable names, or `workload`, and a loop policy to
+            matching file paths. `*` matches within one segment and `**` matches any number of segments.
         settings: {$ref: '#/components/schemas/PolicySettings'}
     PolicyUpdate:
       type: object
@@ -6099,6 +6232,7 @@ components:
         kind: {$ref: '#/components/schemas/PolicyKind'}
         scopeId: {type: string, format: uuid}
         environmentId: {type: string, format: uuid}
+        instanceId: {type: string, format: uuid}
         path: {type: string}
         version: {type: integer}
         settings: {$ref: '#/components/schemas/PolicySettings'}
@@ -6145,10 +6279,13 @@ components:
     EffectivePolicy:
       type: object
       description: >-
-        Every policy that applies must be met. No approval is needed when none applies.
+        Every policy that applies must be met. No approval is needed when none applies. For the kind `loop`, the most
+        specific policy decides, with the settings that a mandatory one fixes already in place in `loop`. It is absent
+        when no loop policy covers the place. Without an environment, it leaves out what only one environment has.
       required: [sources]
       properties:
         sources: {type: array, items: {$ref: '#/components/schemas/PolicySource'}}
+        loop: {$ref: '#/components/schemas/LoopSettings'}
     Requirement:
       type: object
       description: >-
