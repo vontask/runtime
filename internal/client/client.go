@@ -6475,6 +6475,12 @@ type AuditActorFilter = ActorKind
 // AuditFromFilter defines model for AuditFromFilter.
 type AuditFromFilter = time.Time
 
+// AuditGroupFilter defines model for AuditGroupFilter.
+type AuditGroupFilter = openapi_types.UUID
+
+// AuditInstanceFilter defines model for AuditInstanceFilter.
+type AuditInstanceFilter = openapi_types.UUID
+
 // AuditOutcomeFilter defines model for AuditOutcomeFilter.
 type AuditOutcomeFilter = AuditOutcome
 
@@ -6759,9 +6765,15 @@ type ListAuditsParams struct {
 	Outcome *AuditOutcomeFilter `form:"outcome,omitempty" json:"outcome,omitempty"`
 
 	// ScopeID Return records for this scope and everything beneath it.
-	ScopeID       *AuditScopeFilter   `form:"scopeId,omitempty" json:"scopeId,omitempty"`
-	EnvironmentID *EnvironmentFilter  `form:"environmentId,omitempty" json:"environmentId,omitempty"`
-	RequestID     *AuditRequestFilter `form:"requestId,omitempty" json:"requestId,omitempty"`
+	ScopeID *AuditScopeFilter `form:"scopeId,omitempty" json:"scopeId,omitempty"`
+
+	// GroupID Return records that concern this group or anything in it now, whether it lives there or is included. Only records that you can read are returned.
+	GroupID *AuditGroupFilter `form:"groupId,omitempty" json:"groupId,omitempty"`
+
+	// InstanceID Return records about this instance and its operations. It cannot be combined with `groupId`.
+	InstanceID    *AuditInstanceFilter `form:"instanceId,omitempty" json:"instanceId,omitempty"`
+	EnvironmentID *EnvironmentFilter   `form:"environmentId,omitempty" json:"environmentId,omitempty"`
+	RequestID     *AuditRequestFilter  `form:"requestId,omitempty" json:"requestId,omitempty"`
 
 	// From The earliest time to include.
 	From *AuditFromFilter `form:"from,omitempty" json:"from,omitempty"`
@@ -6785,9 +6797,15 @@ type ExportAuditsParams struct {
 	Outcome *AuditOutcomeFilter `form:"outcome,omitempty" json:"outcome,omitempty"`
 
 	// ScopeID Return records for this scope and everything beneath it.
-	ScopeID       *AuditScopeFilter   `form:"scopeId,omitempty" json:"scopeId,omitempty"`
-	EnvironmentID *EnvironmentFilter  `form:"environmentId,omitempty" json:"environmentId,omitempty"`
-	RequestID     *AuditRequestFilter `form:"requestId,omitempty" json:"requestId,omitempty"`
+	ScopeID *AuditScopeFilter `form:"scopeId,omitempty" json:"scopeId,omitempty"`
+
+	// GroupID Return records that concern this group or anything in it now, whether it lives there or is included. Only records that you can read are returned.
+	GroupID *AuditGroupFilter `form:"groupId,omitempty" json:"groupId,omitempty"`
+
+	// InstanceID Return records about this instance and its operations. It cannot be combined with `groupId`.
+	InstanceID    *AuditInstanceFilter `form:"instanceId,omitempty" json:"instanceId,omitempty"`
+	EnvironmentID *EnvironmentFilter   `form:"environmentId,omitempty" json:"environmentId,omitempty"`
+	RequestID     *AuditRequestFilter  `form:"requestId,omitempty" json:"requestId,omitempty"`
 
 	// From The earliest time to include.
 	From *AuditFromFilter `form:"from,omitempty" json:"from,omitempty"`
@@ -19843,6 +19861,30 @@ func NewListAuditsRequest(server string, workspaceID WorkspaceID, params *ListAu
 
 		}
 
+		if params.GroupID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "groupId", *params.GroupID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.InstanceID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "instanceId", *params.InstanceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
 		if params.EnvironmentID != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "environmentId", *params.EnvironmentID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
@@ -20266,6 +20308,30 @@ func NewExportAuditsRequest(server string, workspaceID WorkspaceID, params *Expo
 		if params.ScopeID != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "scopeId", *params.ScopeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.GroupID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "groupId", *params.GroupID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.InstanceID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "instanceId", *params.InstanceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {

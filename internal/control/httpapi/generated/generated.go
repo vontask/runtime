@@ -6474,6 +6474,12 @@ type AuditActorFilter = ActorKind
 // AuditFromFilter defines model for AuditFromFilter.
 type AuditFromFilter = time.Time
 
+// AuditGroupFilter defines model for AuditGroupFilter.
+type AuditGroupFilter = openapi_types.UUID
+
+// AuditInstanceFilter defines model for AuditInstanceFilter.
+type AuditInstanceFilter = openapi_types.UUID
+
 // AuditOutcomeFilter defines model for AuditOutcomeFilter.
 type AuditOutcomeFilter = AuditOutcome
 
@@ -6758,9 +6764,15 @@ type ListAuditsParams struct {
 	Outcome *AuditOutcomeFilter `form:"outcome,omitempty" json:"outcome,omitempty"`
 
 	// ScopeID Return records for this scope and everything beneath it.
-	ScopeID       *AuditScopeFilter   `form:"scopeId,omitempty" json:"scopeId,omitempty"`
-	EnvironmentID *EnvironmentFilter  `form:"environmentId,omitempty" json:"environmentId,omitempty"`
-	RequestID     *AuditRequestFilter `form:"requestId,omitempty" json:"requestId,omitempty"`
+	ScopeID *AuditScopeFilter `form:"scopeId,omitempty" json:"scopeId,omitempty"`
+
+	// GroupID Return records that concern this group or anything in it now, whether it lives there or is included. Only records that you can read are returned.
+	GroupID *AuditGroupFilter `form:"groupId,omitempty" json:"groupId,omitempty"`
+
+	// InstanceID Return records about this instance and its operations. It cannot be combined with `groupId`.
+	InstanceID    *AuditInstanceFilter `form:"instanceId,omitempty" json:"instanceId,omitempty"`
+	EnvironmentID *EnvironmentFilter   `form:"environmentId,omitempty" json:"environmentId,omitempty"`
+	RequestID     *AuditRequestFilter  `form:"requestId,omitempty" json:"requestId,omitempty"`
 
 	// From The earliest time to include.
 	From *AuditFromFilter `form:"from,omitempty" json:"from,omitempty"`
@@ -6784,9 +6796,15 @@ type ExportAuditsParams struct {
 	Outcome *AuditOutcomeFilter `form:"outcome,omitempty" json:"outcome,omitempty"`
 
 	// ScopeID Return records for this scope and everything beneath it.
-	ScopeID       *AuditScopeFilter   `form:"scopeId,omitempty" json:"scopeId,omitempty"`
-	EnvironmentID *EnvironmentFilter  `form:"environmentId,omitempty" json:"environmentId,omitempty"`
-	RequestID     *AuditRequestFilter `form:"requestId,omitempty" json:"requestId,omitempty"`
+	ScopeID *AuditScopeFilter `form:"scopeId,omitempty" json:"scopeId,omitempty"`
+
+	// GroupID Return records that concern this group or anything in it now, whether it lives there or is included. Only records that you can read are returned.
+	GroupID *AuditGroupFilter `form:"groupId,omitempty" json:"groupId,omitempty"`
+
+	// InstanceID Return records about this instance and its operations. It cannot be combined with `groupId`.
+	InstanceID    *AuditInstanceFilter `form:"instanceId,omitempty" json:"instanceId,omitempty"`
+	EnvironmentID *EnvironmentFilter   `form:"environmentId,omitempty" json:"environmentId,omitempty"`
+	RequestID     *AuditRequestFilter  `form:"requestId,omitempty" json:"requestId,omitempty"`
 
 	// From The earliest time to include.
 	From *AuditFromFilter `form:"from,omitempty" json:"from,omitempty"`
@@ -10901,6 +10919,32 @@ func (siw *ServerInterfaceWrapper) ListAudits(w http.ResponseWriter, r *http.Req
 		return
 	}
 
+	// ------------- Optional query parameter "groupId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "groupId", r.URL.Query(), &params.GroupID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "groupId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "groupId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "instanceId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "instanceId", r.URL.Query(), &params.InstanceID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "instanceId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "instanceId", Err: err})
+		}
+		return
+	}
+
 	// ------------- Optional query parameter "environmentId" -------------
 
 	err = runtime.BindQueryParameterWithOptions("form", true, false, "environmentId", r.URL.Query(), &params.EnvironmentID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
@@ -11252,6 +11296,32 @@ func (siw *ServerInterfaceWrapper) ExportAudits(w http.ResponseWriter, r *http.R
 			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "scopeId"})
 		} else {
 			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "scopeId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "groupId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "groupId", r.URL.Query(), &params.GroupID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "groupId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "groupId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "instanceId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "instanceId", r.URL.Query(), &params.InstanceID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "instanceId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "instanceId", Err: err})
 		}
 		return
 	}

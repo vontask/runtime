@@ -534,6 +534,9 @@ The API document and the ledger of audit actions are shared. The first workstrea
 - [x] Changes that would widen somebody's access refused, or held for approval, unless their author may grant it
 - [x] Moves that publish a revision, with a preview of changed settings, so that old revisions stay reproducible
 - [x] A permission to organise groups without changing configuration
+- [x] Activity of a group or an instance from the audit log, within what the reader may see, in the dashboard, CLI, API,
+  and MCP
+- [x] MCP tools that inspect a group, preview a change to its members, and apply it at the previewed version
 - [ ] A page for each group with its state, members, access, and activity, and with every capability as it arrives
 - [x] Bulk operations that cover everything in a group and act on each instance once
 - [ ] Workflows that cover everything in a group and act on each instance once

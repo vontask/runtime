@@ -9,6 +9,7 @@ import {useWorkspace} from "@/app/workspace";
 import {assessInstance} from "@/features/fleet/condition";
 import {AgentLink, InstanceMenu} from "@/features/fleet/instance-table";
 import {ScopeLink} from "@/features/fleet/scope-link";
+import {RecordList} from "@/features/history/record-list";
 import {Empty, Failure, Pending} from "@/ui/notice";
 import {Page} from "@/ui/page";
 import {Status} from "@/ui/status";
@@ -26,6 +27,7 @@ const LABELS: Readonly<Record<SessionView, string>> = {
     overview: "Overview",
     console: "Console",
     files: "Files",
+    activity: "Activity",
 };
 
 export function InstancePage(): ReactElement {
@@ -56,7 +58,7 @@ function InstanceSession({instance}: {readonly instance: Instance}): ReactElemen
     const {name, agentId, applicationId, environmentId} = instance;
     const {tone, label} = assessInstance(instance);
 
-    const view: SessionView = requested === "files" || requested === "console"
+    const view: SessionView = requested === "files" || requested === "console" || requested === "activity"
         ? requested
         : "overview";
 
@@ -128,11 +130,23 @@ interface ContentProps {
 
 /** Shows a view, or says why this instance or this reader has none. */
 function SessionContent({instance, access, view, commands, onCommand}: ContentProps): ReactElement {
+    const {id} = useWorkspace();
     const provider = useProvider(instance);
     const {desired, agentId, observed} = instance;
 
     if (view === "overview") {
         return <OverviewView instance={instance} />;
+    }
+
+    if (view === "activity") {
+        return access.views.includes(view)
+            ? <RecordList chain={id} place={{instanceId: instance.id}} />
+            : (
+                <Empty title="You cannot read this activity">
+                    The audit log shows who did what, so reading it needs its own permission. A workspace administrator
+                    can grant it for this application and environment.
+                </Empty>
+            );
     }
 
     if (!access.views.includes(view)) {

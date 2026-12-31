@@ -14,8 +14,8 @@ import (
 // actionName is the form of every action.
 var actionName = regexp.MustCompile(`^[a-z_]+\.[a-z_]+$`)
 
-// matching narrows records a, joined to their current scope s, to the filter in parameters 2 to 11. Parameter 1 is the
-// chain.
+// matching narrows records a, joined to their current scope s, to the filter in parameters 2 to 11 and 14 to 19. Parameter
+// 1 is the chain.
 const matching = `
 	($2::uuid IS NULL OR a.actor_id = $2 OR a.owner_id = $2)
 	AND ($3::text IS NULL OR a.actor_kind = $3)
@@ -26,7 +26,7 @@ const matching = `
 	AND ($8::uuid IS NULL OR a.environment_id = $8 OR (a.resource_kind = 'environment' AND a.resource_id = $8))
 	AND ($9::text IS NULL OR a.request_id = $9)
 	AND ($10::timestamptz IS NULL OR a.at >= $10)
-	AND ($11::timestamptz IS NULL OR a.at < $11)`
+	AND ($11::timestamptz IS NULL OR a.at < $11)` + concerning
 
 const (
 	// permitted keeps the records that the principal in parameter 12 may read through the authority in parameter 13. The
@@ -64,15 +64,22 @@ type filter struct {
 	from *time.Time
 
 	to *time.Time
+
+	group *uuid.UUID
+
+	instance *uuid.UUID
+
+	// reach is what the group or instance covers. Call resolve to read it.
+	reach *reach
 }
 
-// arguments returns parameters 1 to 13 of a statement made from the clauses above.
+// arguments returns parameters 1 to 19 of a statement made from the clauses above.
 func (filter filter) arguments(ctx context.Context, chain uuid.UUID) []any {
-	return []any{
+	return append([]any{
 		chain, filter.principal, filter.kind, filter.resource, filter.action, filter.outcome, filter.scope,
 		filter.environment, filter.request, filter.from, filter.to, access.Current(ctx).ID,
 		access.Roles(access.AuditRead),
-	}
+	}, filter.reach.arguments()...)
 }
 
 // describe names what was selected. Free text that has the form of no real value is not repeated, because it may be a
@@ -86,6 +93,8 @@ func (filter filter) describe() map[string]any {
 	insertID(described, "resourceId", filter.resource)
 	insertID(described, "scopeId", filter.scope)
 	insertID(described, "environmentId", filter.environment)
+	insertID(described, "groupId", filter.group)
+	insertID(described, "instanceId", filter.instance)
 
 	if filter.kind != nil {
 		described["actorKind"] = *filter.kind

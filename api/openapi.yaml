@@ -3401,6 +3401,8 @@ paths:
         - $ref: '#/components/parameters/AuditActionFilter'
         - $ref: '#/components/parameters/AuditOutcomeFilter'
         - $ref: '#/components/parameters/AuditScopeFilter'
+        - $ref: '#/components/parameters/AuditGroupFilter'
+        - $ref: '#/components/parameters/AuditInstanceFilter'
         - $ref: '#/components/parameters/EnvironmentFilter'
         - $ref: '#/components/parameters/AuditRequestFilter'
         - $ref: '#/components/parameters/AuditFromFilter'
@@ -3437,6 +3439,8 @@ paths:
         - $ref: '#/components/parameters/AuditActionFilter'
         - $ref: '#/components/parameters/AuditOutcomeFilter'
         - $ref: '#/components/parameters/AuditScopeFilter'
+        - $ref: '#/components/parameters/AuditGroupFilter'
+        - $ref: '#/components/parameters/AuditInstanceFilter'
         - $ref: '#/components/parameters/EnvironmentFilter'
         - $ref: '#/components/parameters/AuditRequestFilter'
         - $ref: '#/components/parameters/AuditFromFilter'
@@ -4058,6 +4062,18 @@ components:
     AuditActionFilter: {name: action, in: query, description: 'An exact action, such as `grant.created`.', schema: {type: string, maxLength: 100}}
     AuditOutcomeFilter: {name: outcome, in: query, schema: {$ref: '#/components/schemas/AuditOutcome'}}
     AuditScopeFilter: {name: scopeId, in: query, description: Return records for this scope and everything beneath it., schema: {type: string, format: uuid}}
+    AuditGroupFilter:
+      name: groupId
+      in: query
+      description: >-
+        Return records that concern this group or anything in it now, whether it lives there or is included. Only records
+        that you can read are returned.
+      schema: {type: string, format: uuid}
+    AuditInstanceFilter:
+      name: instanceId
+      in: query
+      description: Return records about this instance and its operations. It cannot be combined with `groupId`.
+      schema: {type: string, format: uuid}
     AuditRequestFilter: {name: requestId, in: query, schema: {type: string, maxLength: 100}}
     AuditFromFilter: {name: from, in: query, description: The earliest time to include., schema: {type: string, format: date-time}}
     AuditToFilter: {name: to, in: query, description: The first time to exclude., schema: {type: string, format: date-time}}

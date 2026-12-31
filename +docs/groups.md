@@ -174,6 +174,8 @@ in** other groups.
   practice", never colour or an icon alone. Every appearance opens the same page. The tree expands one level at a time.
 - **On a group's page,** "Lives here" and "Also included" are separate parts of the member list, with a sentence each:
   "Uses this group's settings" and "Managed here, settings come from elsewhere". A part without members is left out.
+- **A group's activity** lists the audit records of the group, of what lives in it, and of what it includes now, within
+  the limits that [audit-log.md](audit-log.md#retention-and-access) defines.
 - **On an application's page,** the path at the top is its home, followed by "Also in" and the other groups.
 - **In the configuration editor,** a group with included members says how far a setting reaches: "Applies to the 4
   applications that live here. The 8 that are only included keep their own settings", with links to both lists. The

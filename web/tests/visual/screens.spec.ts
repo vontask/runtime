@@ -163,6 +163,17 @@ const SEVERED: Schema<"Operation"> = {
     ],
 };
 
+/** Filters the activity of one place, and waits until the server is asked about that place again. */
+async function narrowActivity(page: Page, place: string): Promise<void> {
+    await expect(page.getByRole("table", {name: "Activity"})).toBeVisible();
+
+    const asked = page.waitForRequest(request => request.url().includes(place)
+        && request.url().includes("outcome=succeeded"));
+
+    await page.getByText("Succeeded", {exact: true}).click();
+    await asked;
+}
+
 /** Opens the notes, changes them, and saves. */
 async function editNotes(page: Page): Promise<void> {
     await page.locator(".cm-content").click();
@@ -517,6 +528,34 @@ const SCREENS: readonly Screen[] = [
             await evidence.scrollIntoViewIfNeeded();
         },
     },
+    {
+        name: "instance-activity",
+        path: `${PEER}/activity`,
+        act: async page => {
+            await narrowActivity(page, `instanceId=${SESSION.split("/")[1]}`);
+            await page.getByRole("button", {name: "Filters"}).click();
+            await expect(page.getByLabel("Environment", {exact: true})).toHaveCount(0);
+        },
+    },
+    {
+        name: "group-activity",
+        path: `${WINTER}/activity`,
+        overrides: MIXED,
+        act: async page => {
+            await expect(page.getByText("what it includes now")).toBeVisible();
+            await narrowActivity(page, `groupId=${winter.id}`);
+        },
+    },
+    {
+        name: "group-activity-restricted",
+        path: `${WINTER}/activity`,
+        overrides: {...MIXED, me: principal(["config.read", "instance.read"])},
+        act: async page => {
+            await expect(page.getByText("You cannot read this activity")).toBeVisible();
+            await expect(page.getByRole("link", {name: "Activity"})).toHaveCount(0);
+        },
+    },
+    {name: "application-activity", path: `${base}/scopes/${north}/activity`},
     {
         name: "instance-crashes",
         path: PEER,

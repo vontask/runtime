@@ -34,11 +34,11 @@ var (
 	compiled error
 
 	reading = []string{
-		"find", "follow", "inspect", "inspect_proposal", "list_files", "preview_draft", "read_configuration",
-		"read_console", "read_file", "read_policies", "search_audit", "verify_audit",
+		"find", "follow", "inspect", "inspect_group", "inspect_proposal", "list_files", "preview_draft", "preview_group",
+		"read_configuration", "read_console", "read_file", "read_policies", "search_audit", "verify_audit",
 	}
 	changing = []string{
-		"control", "create_draft", "decide", "deploy", "edit_draft", "publish_draft", "publish_proposal", "rollback",
+		"change_group", "control", "create_draft", "decide", "deploy", "edit_draft", "publish_draft", "publish_proposal", "rollback",
 		"submit_proposal",
 	}
 )

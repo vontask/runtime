@@ -8397,6 +8397,10 @@ export interface components {
         AuditOutcomeFilter: components["schemas"]["AuditOutcome"];
         /** @description Return records for this scope and everything beneath it. */
         AuditScopeFilter: string;
+        /** @description Return records that concern this group or anything in it now, whether it lives there or is included. Only records that you can read are returned. */
+        AuditGroupFilter: string;
+        /** @description Return records about this instance and its operations. It cannot be combined with `groupId`. */
+        AuditInstanceFilter: string;
         AuditRequestFilter: string;
         /** @description The earliest time to include. */
         AuditFromFilter: string;
@@ -14279,6 +14283,10 @@ export interface operations {
                 outcome?: components["parameters"]["AuditOutcomeFilter"];
                 /** @description Return records for this scope and everything beneath it. */
                 scopeId?: components["parameters"]["AuditScopeFilter"];
+                /** @description Return records that concern this group or anything in it now, whether it lives there or is included. Only records that you can read are returned. */
+                groupId?: components["parameters"]["AuditGroupFilter"];
+                /** @description Return records about this instance and its operations. It cannot be combined with `groupId`. */
+                instanceId?: components["parameters"]["AuditInstanceFilter"];
                 environmentId?: components["parameters"]["EnvironmentFilter"];
                 requestId?: components["parameters"]["AuditRequestFilter"];
                 /** @description The earliest time to include. */
@@ -14320,6 +14328,10 @@ export interface operations {
                 outcome?: components["parameters"]["AuditOutcomeFilter"];
                 /** @description Return records for this scope and everything beneath it. */
                 scopeId?: components["parameters"]["AuditScopeFilter"];
+                /** @description Return records that concern this group or anything in it now, whether it lives there or is included. Only records that you can read are returned. */
+                groupId?: components["parameters"]["AuditGroupFilter"];
+                /** @description Return records about this instance and its operations. It cannot be combined with `groupId`. */
+                instanceId?: components["parameters"]["AuditInstanceFilter"];
                 environmentId?: components["parameters"]["EnvironmentFilter"];
                 requestId?: components["parameters"]["AuditRequestFilter"];
                 /** @description The earliest time to include. */
