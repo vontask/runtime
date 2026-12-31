@@ -1,6 +1,14 @@
 import type {Page, Route} from "@playwright/test";
 
 import * as data from "./fixtures";
+import {
+    archivedTemplate,
+    conversion,
+    templates,
+    templateUses,
+    templateVersion,
+    volumeListings,
+} from "./template-fixtures";
 
 type Handler = (address: URL, segments: readonly string[]) => unknown;
 
@@ -73,6 +81,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     targets: address => page(choose(data.targets, address)),
     instances: (address, [, id, part, detail]) => {
         const file = address.searchParams.get("path") ?? "";
+        const directory = address.searchParams.has("volume") ? volumeListings : data.listings;
 
         if (part === "usage") {
             return data.usage;
@@ -87,7 +96,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
         }
 
         if (part === "files" && detail === undefined) {
-            return data.listings[file] ?? refuse(404, "file_not_found", "The file does not exist.");
+            return directory[file] ?? refuse(404, "file_not_found", "The file does not exist.");
         }
 
         if (part === "files") {
@@ -167,6 +176,28 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     },
     "retained-data": () => page(data.retained),
     registries: () => page(data.registries),
+    templates: (address, [, id, part, version]) => {
+        const hidden = address.searchParams.get("archived") !== "true";
+
+        if (id === undefined) {
+            return page(hidden ? templates : [...templates, archivedTemplate]);
+        }
+
+        if (id === "import") {
+            return conversion;
+        }
+
+        switch (part) {
+            case "versions":
+                return version === undefined
+                    ? page([3, 2, 1].map(templateVersion))
+                    : templateVersion(Number(version));
+            case "uses":
+                return page(templateUses);
+            default:
+                return find([...templates, archivedTemplate], id);
+        }
+    },
     secrets: (_, [, id, part]) => {
         if (part === "versions") {
             return page(data.versions);

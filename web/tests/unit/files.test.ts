@@ -14,7 +14,15 @@ import {
     showLines,
 } from "@/features/sessions/file-draft";
 import {sortEntries} from "@/features/sessions/file-list";
-import {buildAddress, checkArchive, checkName, cleanFolder, listCrumbs, splitPath} from "@/features/sessions/file-path";
+import {
+    buildAddress,
+    checkArchive,
+    checkName,
+    cleanFolder,
+    listCrumbs,
+    splitPath,
+    writeSearch,
+} from "@/features/sessions/file-path";
 import {createQueue, type UploadItem, type UploadQueue} from "@/features/sessions/file-upload";
 
 const original = {content: "one", digest: "d1"};
@@ -85,7 +93,12 @@ it("reads and builds paths", () => {
     expect(checkName("..")).toBeDefined();
     expect(checkName("a b.txt")).toBeUndefined();
     expect([checkArchive("w.tar.gz"), checkArchive("w.tar")]).toEqual([true, false]);
-    expect(buildAddress("w", "i", "a&b=c#d.txt")).toMatch(/content\?path=a%26b%3Dc%23d\.txt$/);
+    expect(buildAddress("w", "i", {path: "a&b=c#d.txt"})).toMatch(/content\?path=a%26b%3Dc%23d\.txt$/);
+    expect(buildAddress("w", "i", {path: "l.dat", volume: "world"})).toMatch(/content\?path=l\.dat&volume=world$/);
+    expect(writeSearch({path: "", volume: undefined})).toEqual({});
+
+    expect(writeSearch({path: "region", volume: "world"}, "r.0.mca"))
+        .toEqual({volume: "world", path: "region", file: "r.0.mca"});
 });
 
 function entry(name: string, extra: Partial<Schema<"FileEntry">> = {}): Schema<"FileEntry"> {
@@ -169,7 +182,9 @@ describe("createQueue", () => {
     afterEach(() => vi.unstubAllGlobals());
 
     it("sends one file at a time, reports progress, and cancels", async () => {
-        queue.add("maps", [new File(["12345678"], "a.bin"), new File(["1"], "b.bin")], new Map());
+        const files = [new File(["12345678"], "a.bin"), new File(["1"], "b.bin")];
+
+        queue.add({path: "maps", volume: "world"}, files, new Map());
 
         await vi.waitFor(() => expect(requests).toHaveLength(1));
 
@@ -177,6 +192,7 @@ describe("createQueue", () => {
 
         expect(Object.fromEntries(address.searchParams)).toMatchObject({
             path: "maps/a.bin",
+            volume: "world",
             replace: "false",
             managed: "false",
             digest: "ef797c8118f02dfb649607dd5d3f8c7623048c9c063d532cc95c5ed7a898a64f",
@@ -203,7 +219,7 @@ describe("createQueue", () => {
             ["server.yaml", entry("server.yaml", {managed: true})],
         ]);
 
-        queue.add("", [new File(["1"], "notes.txt"), new File(["2"], "server.yaml")], entries);
+        queue.add({path: ""}, [new File(["1"], "notes.txt"), new File(["2"], "server.yaml")], entries);
 
         expect(queue.read().map(item => (item.error as {code: string}).code)).toEqual(["file_exists", "path_managed"]);
         expect(requests).toHaveLength(0);

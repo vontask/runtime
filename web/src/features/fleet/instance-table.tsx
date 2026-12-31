@@ -20,6 +20,7 @@ import {useToast} from "@/ui/toast";
 
 import {assessInstance} from "./condition";
 import {BatchBar} from "./instance-batch";
+import {ReinstallDialog, ReinstallItem} from "./reinstall-dialog";
 import {ScopeLink} from "./scope-link";
 
 type Instance = Schema<"Instance">;
@@ -226,6 +227,7 @@ export function InstanceMenu({instance, linked = false}: MenuProps): ReactElemen
     const {id, slug, can, findScope, findEnvironment} = useWorkspace();
     const {applicationId, environmentId, desired, observed, name, operationId} = instance;
     const [confirming, setConfirmAction] = useState<Action>();
+    const [replacing, setReinstallOpen] = useState(false);
     const client = useQueryClient();
     const announce = useToast();
     const navigate = useNavigate();
@@ -295,8 +297,12 @@ export function InstanceMenu({instance, linked = false}: MenuProps): ReactElemen
                             <Item icon="stop" onSelect={() => setConfirmAction("stop")}>Stop</Item>
                         </>
                     )}
+                    {controllable && desired.releaseId !== undefined && (
+                        <ReinstallItem instance={instance} onSelect={() => setReinstallOpen(true)} />
+                    )}
                 </Menu>
             )}
+            {replacing && <ReinstallDialog instance={instance} onClose={() => setReinstallOpen(false)} />}
             {confirming !== undefined && (
                 <Dialog
                     open

@@ -169,7 +169,7 @@ function SessionContent({instance, access, view, commands, onCommand}: ContentPr
                     The <span className="font-mono">{provider.name}</span> provider gives Runtime no access to live files.
                 </Empty>
             )
-            : <FilesView key={agentId} instance={instance} access={access} />;
+            : <FilesView key={agentId} instance={instance} access={access} provider={provider} />;
     }
 
     if (observed.state === "managed" || (provider !== undefined

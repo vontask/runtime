@@ -4,10 +4,11 @@ import {useMemo, useState} from "react";
 import type {ReactElement} from "react";
 
 import type {ScopeNode} from "@/api/access";
-import {isCode, type Schema} from "@/api/client";
+import {ApiError, isCode, type Schema} from "@/api/client";
 import {effectiveQuery, entriesQuery} from "@/api/queries";
 import {useEnvironment, useWorkspace} from "@/app/workspace";
 import {useDraft} from "@/features/drafts/working-draft";
+import {readViolations, type Violation} from "@/features/templates/template-definition";
 import {Button} from "@/ui/button";
 import {Icon} from "@/ui/icon";
 import {Item as MenuItem, Menu} from "@/ui/menu";
@@ -18,6 +19,7 @@ import {AddDialog} from "./add-dialog";
 import {ItemPane} from "./item-pane";
 import {buildItems, type Item} from "./items";
 import {drawStrata, listLayers, mergeHeld, type EntryKind, type ItemKind, type Layer} from "./layers";
+import {ViolationList} from "./violation-list";
 
 interface RowProps {
     readonly item: Item;
@@ -131,6 +133,15 @@ export function ConfigurationView({node}: {readonly node: ScopeNode}): ReactElem
         enabled: resolvable,
     });
 
+    // A result from before the edit that broke the configuration would hide the mistake.
+    const resolved: Schema<"Effective"> | undefined = resolvable && effective.error === null
+        ? effective.data
+        : undefined;
+
+    const violations: readonly Violation[] = effective.error instanceof ApiError
+        ? readViolations(effective.error.details)
+        : [];
+
     const layers: readonly Layer[] = useMemo(() => {
         if (resolvable) {
             return listLayers(node, environment);
@@ -149,8 +160,8 @@ export function ConfigurationView({node}: {readonly node: ScopeNode}): ReactElem
             || entry.environmentId === undefined
             || entry.environmentId === environment.id);
 
-        return buildItems(held, resolvable ? effective.data : undefined);
-    }, [scope.id, entries.data, changes, environment, resolvable, effective.data]);
+        return buildItems(held, resolved);
+    }, [scope.id, entries.data, changes, environment, resolved]);
 
     const editable: boolean = can("config.write", {scopeId: scope.id, environmentId: environment?.id});
 
@@ -202,7 +213,10 @@ export function ConfigurationView({node}: {readonly node: ScopeNode}): ReactElem
                 {resolvable && effective.error !== null && !isCode(effective.error, "not_found") && (
                     <Callout tone="warning">
                         <p className="font-semibold">This configuration does not resolve</p>
-                        <p>{effective.error.message} Only what {subject} sets itself is shown.</p>
+                        {violations.length === 0
+                            ? <p>{effective.error.message}</p>
+                            : <ViolationList violations={violations} />}
+                        <p className="mt-1">Only what {subject} sets itself is shown until this is corrected.</p>
                     </Callout>
                 )}
             </div>
@@ -272,7 +286,7 @@ export function ConfigurationView({node}: {readonly node: ScopeNode}): ReactElem
                                 node={node}
                                 item={current}
                                 layers={layers}
-                                effective={resolvable ? effective.data : undefined}
+                                effective={resolved}
                                 fresh={fresh?.key === current.key ? fresh.kind : undefined}
                                 onClose={() => {
                                     setLeftKey(selected);

@@ -1,4 +1,4 @@
-import {keepPreviousData, useQuery, useQueryClient} from "@tanstack/react-query";
+import {useQuery, useQueryClient} from "@tanstack/react-query";
 import {Link, useBlocker, useNavigate, useSearch} from "@tanstack/react-router";
 import {useEffect, useRef, useState, useSyncExternalStore} from "react";
 import type {DragEvent, ReactElement} from "react";
@@ -8,28 +8,33 @@ import {listingQuery} from "@/api/queries";
 import {useWorkspace} from "@/app/workspace";
 import {Button} from "@/ui/button";
 import {Dialog, Form} from "@/ui/dialog";
+import {Icon} from "@/ui/icon";
 import {Pending} from "@/ui/notice";
 
 import {CreateDialog, type FilePlace} from "./file-dialogs";
 import {FilePage} from "./file-editor";
 import {FileList} from "./file-list";
-import {joinPath, listCrumbs, splitPath} from "./file-path";
+import {joinPath, listCrumbs, splitPath, writeSearch} from "./file-path";
 import {createQueue, isActive, type UploadQueue} from "./file-upload";
-import type {SessionAccess} from "./session-access";
+import {useTerms, type SessionAccess, type SessionProvider} from "./session-access";
 import {SessionRefusal} from "./session-notice";
 import {UploadList} from "./upload-list";
 
 interface ViewProps {
     readonly instance: Schema<"Instance">;
     readonly access: SessionAccess;
+    readonly provider: SessionProvider | undefined;
 }
 
-export function FilesView({instance, access}: ViewProps): ReactElement {
+export function FilesView({instance, access, provider}: ViewProps): ReactElement {
     const {id, slug} = useWorkspace();
-    const {path: folder = "", file} = useSearch({strict: false});
+    const {path: folder = "", file, volume} = useSearch({strict: false});
+    const {workload} = useTerms(instance);
     const client = useQueryClient();
     const navigate = useNavigate();
-    const place: FilePlace = {instance, access, folder};
+    const place: FilePlace = {instance, access, folder, volume};
+    const offered: boolean = provider?.capabilities.has("volumes.files") === true;
+    const volumes: readonly string[] = offered ? (workload?.volumes ?? []).map(({name}) => name) : [];
 
     const [queue] = useState<UploadQueue>(() => createQueue(id, instance.id, () => {
         void client.invalidateQueries({queryKey: ["live", id, instance.id, "listing"]});
@@ -55,19 +60,19 @@ export function FilesView({instance, access}: ViewProps): ReactElement {
             params: {workspace: slug, instanceId: instance.id, view: "files"},
             search: previous => ({
                 ...(previous.env === undefined ? {} : {env: previous.env}),
-                ...(parts.folder === "" ? {} : {path: parts.folder}),
-                file: parts.name,
+                ...writeSearch({path: parts.folder, volume}, parts.name),
             }),
         });
     }
 
     return (
         <>
-            <FileCrumbs instanceId={instance.id} folder={folder} file={file} />
+            <PlaceLinks instanceId={instance.id} volumes={volumes} current={volume} />
+            <FileCrumbs key={volume ?? ""} instanceId={instance.id} folder={folder} file={file} volume={volume} />
             <UploadList instance={instance} access={access} items={uploads} queue={queue} />
             {file === undefined
-                ? <FolderPage key={folder} place={place} queue={queue} onOpen={openFile} />
-                : <FilePage key={`${folder}/${file}`} place={place} name={file} />}
+                ? <FolderPage key={`${volume ?? ""}:${folder}`} place={place} queue={queue} onOpen={openFile} />
+                : <FilePage key={`${volume ?? ""}:${folder}/${file}`} place={place} name={file} />}
             {blocker.status === "blocked" && (
                 <Dialog open title="Leave while files are uploading?" onClose={blocker.reset}>
                     <Form
@@ -87,13 +92,58 @@ export function FilesView({instance, access}: ViewProps): ReactElement {
     );
 }
 
+interface LinksProps {
+    readonly instanceId: string;
+    readonly volumes: readonly string[];
+    readonly current: string | undefined;
+}
+
+/** Leads to the live directory and to each volume, which are separate directories on the machine. */
+function PlaceLinks({instanceId, volumes, current}: LinksProps): ReactElement | null {
+    const {slug} = useWorkspace();
+    const places: readonly (string | undefined)[] = [...new Set([undefined, ...volumes, current])];
+
+    if (places.length === 1) {
+        return null;
+    }
+
+    return (
+        <div className="mb-4 grid gap-2 border-b border-rule pb-4">
+            <nav aria-label="Directory">
+                <ul className="flex flex-wrap gap-1.5">
+                    {places.map(volume => (
+                        <li key={volume ?? ""} className="min-w-0">
+                            <Link
+                                to="/$workspace/instances/$instanceId/$view"
+                                params={{workspace: slug, instanceId, view: "files"}}
+                                search={previous => ({env: previous.env, ...writeSearch({path: "", volume})})}
+                                aria-current={volume === current ? "true" : undefined}
+                                className={`flex min-h-8 items-center gap-2 rounded-sm px-2.5 inset-ring pointer-coarse:min-h-11 ${volume === current ? "bg-here-wash font-medium inset-ring-here" : "text-ink-soft inset-ring-rule hover:bg-hover hover:text-ink"}`}
+                            >
+                                <Icon name={volume === undefined ? "file" : "archive"} />
+                                <span className="break-all">{volume ?? "Live directory"}</span>
+                            </Link>
+                        </li>
+                    ))}
+                </ul>
+            </nav>
+            <p className="max-w-3xl text-note text-ink-mute">
+                {current === undefined
+                    ? "The files of the release and everything that the application writes beside them."
+                    : "A volume holds the application's own data. No release changes it, and it outlives the instance."}
+            </p>
+        </div>
+    );
+}
+
 interface CrumbProps {
     readonly instanceId: string;
+    readonly volume: string | undefined;
     readonly folder: string;
     readonly file: string | undefined;
 }
 
-function FileCrumbs({instanceId, folder, file}: CrumbProps): ReactElement {
+function FileCrumbs({instanceId, volume, folder, file}: CrumbProps): ReactElement {
     const {slug} = useWorkspace();
     const folders = [{name: "All files", path: ""}, ...listCrumbs(folder)];
     const heading = useRef<HTMLSpanElement>(null);
@@ -145,7 +195,7 @@ function FileCrumbs({instanceId, folder, file}: CrumbProps): ReactElement {
                                     <Link
                                         to="/$workspace/instances/$instanceId/$view"
                                         params={{workspace: slug, instanceId, view: "files"}}
-                                        search={previous => ({env: previous.env, ...(path === "" ? {} : {path})})}
+                                        search={previous => ({env: previous.env, ...writeSearch({path, volume})})}
                                         className="break-all text-ink-soft decoration-edge underline-offset-3 hover:text-ink hover:underline pointer-coarse:py-1"
                                     >
                                         {name}
@@ -179,17 +229,17 @@ interface FolderProps {
 }
 
 function FolderPage({place, queue, onOpen}: FolderProps): ReactElement {
-    const {instance, access, folder} = place;
+    const {instance, access, folder, volume} = place;
     const {id} = useWorkspace();
     const [creating, setCreateKind] = useState<"file" | "folder">();
     const [hovered, setDropHovered] = useState(false);
     const chooser = useRef<HTMLInputElement>(null);
-    const query = useQuery({...listingQuery(id, instance.id, folder), placeholderData: keepPreviousData});
+    const query = useQuery(listingQuery(id, instance.id, {path: folder, volume}));
 
     function upload(files: FileList | null): void {
         const entries = new Map((query.data?.entries ?? []).map(entry => [entry.name, entry]));
 
-        queue.add(folder, [...files ?? []], entries);
+        queue.add({path: folder, volume}, [...files ?? []], entries);
     }
 
     function hover(event: DragEvent): void {

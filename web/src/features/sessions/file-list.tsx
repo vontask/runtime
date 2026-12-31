@@ -22,7 +22,7 @@ import {
     SELECTION_LIMIT,
     type FilePlace,
 } from "./file-dialogs";
-import {buildAddress, checkArchive, joinPath} from "./file-path";
+import {buildAddress, checkArchive, joinPath, writeSearch} from "./file-path";
 
 type Entry = Schema<"FileEntry">;
 
@@ -132,7 +132,12 @@ export function FileList({place, listing}: ListProps): ReactElement {
             )}
             {matches.length === 0 && <p className="py-3 text-ink-mute">No name contains “{filter.trim()}”.</p>}
             {matches.length > 0 && (
-                <Ledger label="Files" columns={["Name", "Source", "Size", "Modified", ""]}>
+                <Ledger
+                    label="Files"
+                    columns={place.volume === undefined
+                        ? ["Name", "Source", "Size", "Modified", ""]
+                        : ["Name", "Size", "Modified", ""]}
+                >
                     {shown.map(entry => (
                         <FileRow
                             key={entry.name}
@@ -196,10 +201,10 @@ interface RowProps {
 }
 
 function FileRow({place, entry, marked, onMark, onAct}: RowProps): ReactElement {
-    const {instance, access, folder} = place;
+    const {instance, access, folder, volume} = place;
     const {id} = useWorkspace();
     const {name, kind, size, modifiedAt, drifted, rendered} = entry;
-    const address: string = buildAddress(id, instance.id, joinPath(folder, name));
+    const address: string = buildAddress(id, instance.id, {path: joinPath(folder, name), volume});
     const downloadable: boolean = kind === "file" && (!rendered || access.reveal);
 
     function download(): void {
@@ -225,12 +230,14 @@ function FileRow({place, entry, marked, onMark, onAct}: RowProps): ReactElement 
                     <EntryName place={place} entry={entry} />
                 </span>
             </Cell>
-            <Cell label="Source">
-                <EntrySource entry={entry} />
-                {drifted && (
-                    <span className="block"><Status tone="warning">Edited on the machine</Status></span>
-                )}
-            </Cell>
+            {volume === undefined && (
+                <Cell label="Source">
+                    <EntrySource entry={entry} />
+                    {drifted && (
+                        <span className="block"><Status tone="warning">Edited on the machine</Status></span>
+                    )}
+                </Cell>
+            )}
             {kind === "file"
                 ? <Cell label="Size"><span className="whitespace-nowrap">{formatBytes(size)}</span></Cell>
                 : <Cell />}
@@ -263,7 +270,7 @@ interface NameProps {
 }
 
 function EntryName({place, entry}: NameProps): ReactElement {
-    const {instance, folder} = place;
+    const {instance, folder, volume} = place;
     const {slug} = useWorkspace();
     const {name, kind, rendered} = entry;
     const path: string = joinPath(folder, name);
@@ -288,7 +295,7 @@ function EntryName({place, entry}: NameProps): ReactElement {
             params={{workspace: slug, instanceId: instance.id, view: "files"}}
             search={previous => ({
                 env: previous.env,
-                ...(kind === "folder" ? {path} : {...(folder === "" ? {} : {path: folder}), file: name}),
+                ...(kind === "folder" ? writeSearch({path, volume}) : writeSearch({path: folder, volume}, name)),
             })}
             data-entry={name}
             className="mt-0.5 flex min-w-0 gap-2 decoration-edge underline-offset-3 hover:underline"

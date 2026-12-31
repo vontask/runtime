@@ -76,6 +76,7 @@ navigation. "All environments" compares environments and is not merely an absent
 | Instances | What runs where, and what removed instances left on their machines |
 | Agents | Which machines there are, and what they can take |
 | Secrets | Which encrypted values exist |
+| Templates | Which kinds of application are described, in which versions, and which applications use them |
 | Assets | Which large files exist, and in which versions |
 | Activity | Who did what, and whether the records can be trusted |
 | Settings | Environments, people, roles, tokens, policies, image registries, retention, the workspace, and for administrators of the installation its identity providers, accounts, and encryption keys |
@@ -199,8 +200,21 @@ reduced motion.
 - **Ledger.** The default for any list. Its name is the first column, and row actions are last.
 - **Dialog.** For a decision or a short form. Longer work, such as editing a file, happens in the page. The button names
   the action, such as "Add to draft".
-- **Workload.** Limits, volumes, and the crash policy are edited as settings and everything else as JSON, in the same
-  layer. A setting left empty shows what it inherits and from which layer. Fields the settings do not know are kept.
+- **Workload.** Limits, volumes, the crash policy, stopping, and the installation and upgrade procedures are edited as
+  settings and everything else as JSON, in the same layer. A setting left empty shows what it inherits and from which
+  layer, or from which template. Fields the settings do not know are kept.
+- **Broken configuration.** When a layer cannot be resolved, the page lists every reason and shows only what the scope
+  sets itself. A result from before the mistake is never left on screen.
+- **Template values.** A form asks first for what has to be filled in, and then for what has a default. It names the
+  values that are still missing, and offers stored secrets rather than a field for a secret's text. Creating an
+  application from a template and upgrading one both end in a draft, whose preview shows the effect.
+- **Egg import.** The report comes before anything is saved. What works differently and what was left out come first,
+  and the installation script is shown in full with a warning about its author. Saving stores exactly what was
+  reviewed. Everything quoted from an Egg is text.
+- **Reinstalling and taking over.** Both lead to the operation, where the progress and output of a procedure appear.
+  The dialog for reinstalling lists what is replaced, kept, and written again. The one for a takeover says that two
+  volumes change places, and why the instance that receives the data has to be stopped. A replacement often has the
+  name of the instance it replaced, so the text calls the other one the removed instance.
 - **Permanent deletion.** Deleting data that nothing can restore lists each item with its size and asks for the name of
   what it belonged to. A size that was not measured is called unknown, and a total that omits one says "at least".
 - **Credentials.** They can be entered and replaced but are never shown, prefilled, or kept after the dialog closes.
@@ -221,7 +235,8 @@ reduced motion.
 - **Live files.** A change takes effect at once, so it never joins the working draft. Before a file from the
   configuration is changed, a notice says that the change affects one instance and lasts until the next deployment, and
   offers to change the configuration instead. A file that may hold secrets is requested only after the reader asks for
-  its content.
+  its content. The live directory and each volume are separate places with their own address, so the choice between them
+  stands above the path.
 - **Unsaved text.** Nothing but the reader's own choice discards it. If a file changed in the meantime, the page keeps
   the text, compares it with the other version, and lets the reader combine them. Saving then replaces exactly the
   version that was shown.

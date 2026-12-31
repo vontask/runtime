@@ -1,7 +1,7 @@
 import {useQuery} from "@tanstack/react-query";
 
 import type {Schema} from "@/api/client";
-import {agentsQuery, targetsQuery} from "@/api/queries";
+import {agentsQuery, manifestQuery, targetsQuery} from "@/api/queries";
 import {useWorkspace, type Workspace} from "@/app/workspace";
 
 type Instance = Schema<"Instance">;
@@ -32,6 +32,26 @@ export function resolveAccess(can: Workspace["can"], instance: Instance): Sessio
         configure: can("config.write", place),
         reveal: can("secret.reveal", place),
     };
+}
+
+export interface SessionTerms {
+    /** What the running release asks for. Undefined while loading, without a release, or without access to it. */
+    readonly workload: Schema<"Workload"> | undefined;
+    readonly pending: boolean;
+    readonly error: Error | null;
+    readonly retry: () => unknown;
+    readonly readable: boolean;
+}
+
+/** The release that runs decides what holds. One that is still being deployed enforces nothing yet. */
+export function useTerms({applicationId, environmentId, desired, observed}: Instance): SessionTerms {
+    const {id, can} = useWorkspace();
+    const readable: boolean = can("release.read", {scopeId: applicationId, environmentId});
+    const releaseId: string | undefined = observed.releaseId ?? desired.releaseId;
+    const enabled: boolean = readable && releaseId !== undefined;
+    const {data, error, refetch} = useQuery({...manifestQuery(id, releaseId ?? ""), enabled});
+
+    return {workload: data?.workload, pending: enabled && data === undefined, error, retry: refetch, readable};
 }
 
 export interface SessionProvider {

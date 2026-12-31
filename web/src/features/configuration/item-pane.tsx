@@ -8,6 +8,8 @@ import {contentQuery, entryQuery, type ContentSource} from "@/api/queries";
 import {useWorkspace, type Environment} from "@/app/workspace";
 import {AssetSummary} from "@/features/assets/asset-field";
 import {useDraft, useRemoval, useUndo} from "@/features/drafts/working-draft";
+import {readPin, type Pin} from "@/features/templates/template-definition";
+import {TemplatePin} from "@/features/templates/upgrade-dialog";
 import {Button} from "@/ui/button";
 import {CodeView} from "@/ui/code";
 import {Copy} from "@/ui/copy";
@@ -21,6 +23,7 @@ import {
     createKey,
     detectFormat,
     formatBytes,
+    listLayers,
     nameLayer,
     type EntryKind,
     type Held,
@@ -29,6 +32,7 @@ import {
 } from "./layers";
 import {PatchList} from "./patch-list";
 import {useInheritance} from "./workload-inheritance";
+import {resolveWorkload, type Contribution} from "./workload-layers";
 import {WorkloadSummary} from "./workload-summary";
 
 interface PaneProps {
@@ -315,9 +319,22 @@ interface WorkloadProps {
 /** The result is known without its origins, so those are added once they arrive. */
 function WorkloadResult({node, workload}: WorkloadProps): ReactElement {
     const {environment} = useWorkspace();
-    const {contributions} = useInheritance(node, environment);
+    const {contributions = []} = useInheritance(node, environment);
+    const pin: Pin | undefined = readPin(resolveWorkload(contributions));
+    const holder: Contribution | undefined = contributions.findLast(item => item.workload["template"] !== undefined);
+    const layer: Layer | undefined = listLayers(node, environment).find(({key}) => key === holder?.key);
 
-    return <WorkloadSummary workload={workload} contributions={contributions} />;
+    const place = layer === undefined
+        ? undefined
+        : {scopeId: layer.node.scope.id, environmentId: layer.environment?.id};
+
+    return (
+        <WorkloadSummary
+            workload={workload}
+            contributions={contributions}
+            template={pin === undefined ? undefined : <TemplatePin pin={pin} place={place} />}
+        />
+    );
 }
 
 interface ResultProps {

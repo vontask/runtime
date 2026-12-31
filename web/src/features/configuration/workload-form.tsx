@@ -13,6 +13,8 @@ import {readDrafts, writeDrafts, type WorkloadDrafts} from "./workload-drafts";
 import {useInheritance} from "./workload-inheritance";
 import {isFields, resolveWorkload, type Contribution, type Fields} from "./workload-layers";
 import {LimitsSection} from "./workload-limits";
+import {ProcedureSection} from "./workload-procedure";
+import {StopSection} from "./workload-stop";
 import {VolumesSection} from "./workload-volumes";
 
 /** Valid keys with neutral values, so a first workload does not start from an empty page. */
@@ -26,7 +28,7 @@ const STARTER: Fields = {
 
 const FIELDS: readonly string[] = [
     "image", "command", "user", "environment", "ports", "mount", "resources", "readiness", "stopSeconds", "live",
-    "hooks", "rollout", "limits", "volumes", "crash",
+    "hooks", "rollout", "limits", "volumes", "crash", "install", "upgrade", "stop", "settings", "template",
 ];
 
 function parseObject(text: string): Fields | string {
@@ -162,9 +164,43 @@ function LayerForm({body, inherited}: LayerProps): ReactElement {
                             onChange={draft => updatePart("crash", draft)}
                         />
                     </FormSection>
+                    <FormSection title="Stopping" note="How the application is asked to stop, and how long it has.">
+                        <StopSection
+                            draft={drafts.stop}
+                            wait={drafts.stopSeconds}
+                            problems={{...written.problems.stop, ...written.problems.stopSeconds}}
+                            inherited={inherited}
+                            onChange={draft => updatePart("stop", draft)}
+                            onWait={wait => updatePart("stopSeconds", wait)}
+                        />
+                    </FormSection>
+                    <FormSection
+                        title="Installation"
+                        note="Produces the application's own files, such as a server's JAR, in a separate container."
+                    >
+                        <ProcedureSection
+                            name="install"
+                            draft={drafts.install}
+                            problems={written.problems.install}
+                            inherited={inherited}
+                            onChange={draft => updatePart("install", draft)}
+                        />
+                    </FormSection>
+                    <FormSection
+                        title="Upgrade"
+                        note="Changes live data for a new release, such as the schema of a database."
+                    >
+                        <ProcedureSection
+                            name="upgrade"
+                            draft={drafts.upgrade}
+                            problems={written.problems.upgrade}
+                            inherited={inherited}
+                            onChange={draft => updatePart("upgrade", draft)}
+                        />
+                    </FormSection>
                     <p className="mt-8 max-w-2xl text-note text-ink-mute">
                         The image, command, ports, readiness, and everything else about the workload can be edited as
-                        JSON.
+                        JSON. So can the command, user, and processor limit of a procedure.
                     </p>
                 </>
             )}

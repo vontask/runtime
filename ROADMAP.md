@@ -371,7 +371,10 @@ Depends on phase A and milestones 5, 9, 10, and 11.
 - [ ] Steps in a template that save data before a backup
 - [x] Pterodactyl and Pelican Egg import, with a report of what could not be converted
 - [x] Templates for a Minecraft Paper server and a Discord bot, verified with stand-ins for their downloads
-- [ ] Dashboard screens for templates, Egg import, procedures, and taking over a volume
+- [x] Dashboard screens for templates, Egg import, procedures, and taking over a volume
+- [ ] Restoring an archived template, and a description and note when an Egg is imported
+- [ ] Pinning an existing application to a template in the dashboard, and a procedure's command, user, and CPU limit
+- [ ] Operations that name the source of a taken-over volume, and mark which of their output comes from a procedure
 - [ ] Files that Egg configuration changes in formats without semantic patches, and wildcards in the others
 - [ ] Placement constraints, affinity, and dynamic scaling
 - [ ] Instance cloning, and migration between machines with one writer at all times, using the

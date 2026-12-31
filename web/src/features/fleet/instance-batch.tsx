@@ -48,6 +48,7 @@ export function BatchBar({choices, chosen, onChoose}: BarProps): ReactElement {
                     {chosen.some(instance => instance.desired.running) && (
                         <Button small icon="stop" onClick={() => setBatchAction("stop")}>Stop</Button>
                     )}
+                    <Button small icon="deployment" onClick={() => setBatchAction("reinstall")}>Reinstall</Button>
                 </>
             )}
             {chosen.length < choices.length && (
@@ -138,7 +139,7 @@ function BatchDialog({action, instances, onDone, onClose}: DialogProps): ReactEl
         <Dialog open title={`${VERBS[action]} ${countInstances(instances.length)}?`} onClose={onClose}>
             <Form
                 action={VERBS[action]}
-                tone={action === "stop" ? "danger" : "primary"}
+                tone={action === "stop" || action === "reinstall" ? "danger" : "primary"}
                 busy={mutation.isPending}
                 blocked={excess}
                 error={mutation.error}

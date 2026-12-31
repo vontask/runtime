@@ -27,6 +27,11 @@ import {ScopePage} from "@/features/scopes/scope-page";
 import {SecretsPage} from "@/features/secrets/secrets-page";
 import {InstancePage} from "@/features/sessions/instance-page";
 import {SettingsPage} from "@/features/settings/settings-page";
+import {ApplyPage} from "@/features/templates/apply-page";
+import {EditPage} from "@/features/templates/edit-page";
+import {ImportPage} from "@/features/templates/import-page";
+import {ListPage} from "@/features/templates/list-page";
+import {TemplatePage} from "@/features/templates/template-page";
 import {buttonClass} from "@/ui/button";
 import {Failure} from "@/ui/notice";
 
@@ -42,6 +47,10 @@ interface AddressSearch {
     readonly path?: string;
     /** The name of the file open in that folder. */
     readonly file?: string;
+    /** The volume whose files are open, instead of the live directory. */
+    readonly volume?: string;
+    /** The version of a template that is open, instead of the newest one. */
+    readonly version?: number;
 }
 
 function readText(value: unknown): string | undefined {
@@ -53,17 +62,27 @@ function readText(value: unknown): string | undefined {
     return typeof value === "number" ? String(value) : undefined;
 }
 
-function readAddress({env, item, path, file}: Record<string, unknown>): AddressSearch {
+function readCount(value: unknown): number | undefined {
+    const count: number = Number(value);
+
+    return Number.isSafeInteger(count) && count > 0 ? count : undefined;
+}
+
+function readAddress({env, item, path, file, volume, version}: Record<string, unknown>): AddressSearch {
     const environment: string | undefined = readText(env);
     const entry: string | undefined = readText(item);
     const folder: string | undefined = readText(path);
     const name: string | undefined = readText(file);
+    const place: string | undefined = readText(volume);
+    const number: number | undefined = readCount(version);
 
     return {
         ...(environment === undefined ? {} : {env: environment}),
         ...(entry === undefined ? {} : {item: entry}),
         ...(folder === undefined ? {} : {path: folder}),
         ...(name === undefined ? {} : {file: name}),
+        ...(place === undefined ? {} : {volume: place}),
+        ...(number === undefined ? {} : {version: number}),
     };
 }
 
@@ -177,6 +196,14 @@ const pages = [
     createRoute({getParentRoute, path: "/agents/$agentId", component: AgentPage}),
     createRoute({getParentRoute, path: "/secrets", component: SecretsPage, staticData}),
     createRoute({getParentRoute, path: "/assets", component: AssetsPage}),
+    createRoute({getParentRoute, path: "/templates", component: ListPage}),
+    createRoute({getParentRoute, path: "/templates/new", component: EditPage}),
+    createRoute({getParentRoute, path: "/templates/import", component: ImportPage}),
+    createRoute({getParentRoute, path: "/templates/$templateId", component: TemplatePage}),
+    createRoute({getParentRoute, path: "/templates/$templateId/$view", component: TemplatePage}),
+    createRoute({getParentRoute, path: "/templates/$templateId/new", component: EditPage}),
+    createRoute({getParentRoute, path: "/templates/$templateId/import", component: ImportPage}),
+    createRoute({getParentRoute, path: "/templates/$templateId/apply", component: ApplyPage}),
     createRoute({getParentRoute, path: "/activity", component: ActivityPage}),
     createRoute({getParentRoute, path: "/activity/$view", component: ActivityPage}),
     createRoute({getParentRoute, path: "/settings", component: SettingsPage}),

@@ -4,6 +4,7 @@ import {expect, test, type Page} from "@playwright/test";
 import * as data from "./fixtures";
 import {changes, preview, principal, uuid} from "./fixtures";
 import {encodeOutput, refuse, serve, Status, type Overrides} from "./serve";
+import {archivedTemplate, EGG, reinstalled} from "./template-fixtures";
 
 const OUTPUT = "../.data/screenshots";
 
@@ -115,7 +116,210 @@ async function editWorkload(page: Page): Promise<void> {
     await expect(page.getByLabel("Memory", {exact: true})).toHaveValue("12 GiB");
 }
 
+const TEMPLATE = `${base}/templates/${uuid("template/blockfield")}`;
+
+async function readEgg(page: Page): Promise<void> {
+    await page.getByLabel("Egg", {exact: true}).fill(EGG);
+    await page.getByRole("button", {name: "Read the Egg"}).click();
+    await expect(page.getByRole("heading", {name: "What became of the Egg"})).toBeFocused();
+}
+
+/** Every instance of the south, stopped, so that one of them can receive a volume. */
+const RESTING: Overrides = {
+    instances: {
+        items: data.instances.map(item => item.applicationId === uuid("southmere")
+            ? {...item, agentId: uuid("syd-02"), desired: {...item.desired, running: false}}
+            : {...item, agentId: uuid("syd-02")}),
+    },
+};
+
 const SCREENS: readonly Screen[] = [
+    {name: "templates", path: `${base}/templates`},
+    {name: "templates-empty", path: `${base}/templates`, overrides: {templates: EMPTY}},
+    {
+        name: "templates-archived",
+        path: `${base}/templates`,
+        act: async page => {
+            await page.getByRole("checkbox").check();
+            await expect(page.getByText(archivedTemplate.name)).toBeVisible();
+        },
+    },
+    {
+        name: "template",
+        path: TEMPLATE,
+        act: page => expect(page.getByText("Most players", {exact: true})).toBeVisible(),
+    },
+    {
+        name: "template-report",
+        path: `${TEMPLATE}/definition?version=1`,
+        act: async page => {
+            await expect(page.getByText("is shown as text")).toBeVisible();
+            await page.getByRole("heading", {name: "Import report"}).scrollIntoViewIfNeeded();
+        },
+    },
+    {name: "template-versions", path: `${TEMPLATE}/versions`},
+    {name: "template-uses", path: `${TEMPLATE}/uses`},
+    {name: "template-archived", path: `${base}/templates/${archivedTemplate.id}`},
+    {
+        name: "template-archive",
+        path: TEMPLATE,
+        act: page => openAction(page, "Template actions", "Archive"),
+    },
+    {
+        name: "template-upgrade",
+        path: `${TEMPLATE}/uses`,
+        act: async page => {
+            await page.getByRole("button", {name: "Upgrade"}).click();
+
+            const dialog = page.getByRole("dialog");
+
+            await expect(dialog.getByText("The installation differs")).toBeVisible();
+            await expect(dialog.getByRole("button", {name: "Preview in a draft"})).toBeDisabled();
+            await dialog.getByLabel("Server name").fill("Northreach");
+            await expect(dialog.getByRole("button", {name: "Preview in a draft"})).toBeEnabled();
+        },
+    },
+    {
+        name: "template-new",
+        path: `${base}/templates/new`,
+        act: page => expect(page.locator(".cm-content")).toContainText("workload"),
+    },
+    {
+        name: "template-new-refused",
+        path: `${base}/templates/new`,
+        overrides: {
+            "POST templates": new Status(422, {
+                error: {
+                    code: "template_invalid",
+                    message: "The definition is invalid.",
+                    details: {
+                        violations: [
+                            {code: "invalid_workload", path: "workload.image", message: "An image is required."},
+                            {code: "unknown_variable", path: "files.0", message: "It refers to an unknown variable."},
+                        ],
+                    },
+                    requestId: "req_01HZX3",
+                },
+            }),
+        },
+        act: async page => {
+            await page.getByLabel("Name", {exact: true}).fill("Proxy");
+            await page.getByRole("button", {name: "Create template"}).click();
+            await expect(page.getByText("could never be part of a release")).toBeVisible();
+            await page.getByText("could never be part of a release").scrollIntoViewIfNeeded();
+        },
+    },
+    {
+        name: "template-version-preview",
+        path: `${TEMPLATE}/new`,
+        act: async page => {
+            await page.getByText("Preview", {exact: true}).click();
+            await expect(page.getByText("Most players")).toBeVisible();
+            await page.getByText("JSON", {exact: true}).click();
+            await expect(page.locator(".cm-content")).toContainText("workload");
+            await page.getByText("Preview", {exact: true}).click();
+        },
+    },
+    {name: "egg-import", path: `${base}/templates/import`},
+    {
+        name: "egg-import-refused",
+        path: `${base}/templates/import`,
+        overrides: {
+            "POST templates/import": refuse(422, "egg_invalid", "The content is neither a JSON nor a YAML Egg."),
+        },
+        act: async page => {
+            await page.getByLabel("Egg", {exact: true}).fill("Not an Egg");
+            await page.getByRole("button", {name: "Read the Egg"}).click();
+            await expect(page.getByRole("alert")).toContainText("neither");
+        },
+    },
+    {name: "egg-review", path: `${base}/templates/import`, act: readEgg},
+    {
+        name: "egg-review-script",
+        path: `${base}/templates/import`,
+        act: async page => {
+            await readEgg(page);
+            await page.getByRole("heading", {name: "Installation script"}).scrollIntoViewIfNeeded();
+        },
+    },
+    {
+        name: "template-apply",
+        path: `${TEMPLATE}/apply`,
+        act: async page => {
+            await expect(page.getByText("Still needed: Server name, Remote console password")).toBeVisible();
+            await page.getByLabel("Name", {exact: true}).fill("Blockfield east");
+            await page.getByLabel("Server name").fill("Blockfield east");
+            await page.getByLabel("Most players").fill("900");
+            await expect(page.getByText("from 1 to 500").first()).toBeVisible();
+        },
+    },
+    {
+        name: "instance-reinstall",
+        path: PEER,
+        act: async page => {
+            await openAction(page, "Actions for northreach-production-1", "Reinstall");
+            await expect(page.getByRole("dialog")).toContainText("world and player-backups");
+        },
+    },
+    {
+        name: "operation-reinstall",
+        path: `${base}/operations/${reinstalled.id}`,
+        overrides: {[`operations/${reinstalled.id}`]: reinstalled},
+        act: page => expect(page.getByText("<b>Markup is text here as well</b>")).toBeVisible(),
+    },
+    {
+        name: "volume-takeover",
+        path: `${base}/retained-data?env=production`,
+        overrides: RESTING,
+        act: async page => {
+            await page.getByRole("button", {name: `Take over a volume of ${REMOVED}`}).click();
+            await expect(page.getByText("The two volumes change places")).toBeVisible();
+        },
+    },
+    {
+        name: "volume-takeover-running",
+        path: `${base}/retained-data?env=production`,
+        act: async page => {
+            await page.getByRole("button", {name: `Take over a volume of ${REMOVED}`}).click();
+            await expect(page.getByText("Stop the instance that should receive")).toBeVisible();
+        },
+    },
+    {
+        name: "files-volume",
+        path: `${PEER}/files?volume=world`,
+        act: async page => {
+            await expect(page.getByRole("link", {name: "level.dat"})).toBeVisible();
+            await expect(page.getByRole("columnheader", {name: "Source"})).toHaveCount(0);
+        },
+    },
+    {
+        name: "edit-workload-procedures",
+        path: WORKLOAD,
+        act: async page => {
+            await editWorkload(page);
+
+            const section = page.getByRole("region", {name: "Installation"});
+
+            await expect(section).toContainText("as Game servers sets");
+            await section.getByText("Change", {exact: true}).click();
+            await section.getByLabel("Time limit").fill("30 h");
+            await expect(section.getByText("up to 24 h")).toBeVisible();
+            await section.scrollIntoViewIfNeeded();
+        },
+    },
+    {
+        name: "edit-workload-stop",
+        path: WORKLOAD,
+        act: async page => {
+            await editWorkload(page);
+
+            const section = page.getByRole("region", {name: "Stopping"});
+
+            await section.getByText("Another signal").click();
+            await section.getByLabel("Signal", {exact: true}).fill("SIGINT");
+            await page.getByRole("region", {name: "Upgrade"}).scrollIntoViewIfNeeded();
+        },
+    },
     {
         name: "instance-overview",
         path: PEER,
@@ -455,6 +659,36 @@ const SCREENS: readonly Screen[] = [
     {name: "application", path: `${base}/scopes/${north}/state`},
     {name: "application-production", path: `${base}/scopes/${north}/state?env=production`},
     {name: "configuration", path: `${base}/scopes/${north}/configuration?env=production`},
+    {
+        name: "configuration-invalid",
+        path: WORKLOAD,
+        overrides: {
+            [`applications/${north}/effective`]: new Status(422, {
+                error: {
+                    code: "invalid_workload",
+                    message: "The configuration cannot be resolved. The details list every violation.",
+                    details: {
+                        violations: [
+                            {
+                                code: "invalid_workload",
+                                path: "workload",
+                                message: "Invalid workload: volumes.0.path is unknown.",
+                            },
+                            {
+                                code: "variable_undefined",
+                                path: "server-name",
+                                message: "No entry defines this variable.",
+                            },
+                        ],
+                    },
+                },
+            }),
+        },
+        act: async page => {
+            await expect(page.getByText("volumes.0.path is unknown")).toBeVisible();
+            await expect(page.getByText("The details list every violation")).toHaveCount(0);
+        },
+    },
     {name: "configuration-all", path: `${base}/scopes/${north}/configuration`},
     {
         name: "configuration-file",

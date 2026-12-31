@@ -25,6 +25,16 @@ export function describeHook(hook: Schema<"HookPassage">): string | undefined {
     return `${state === "succeeded" ? "Succeeded" : "Failed"} after ${span}${reason} (${KINDS[kind]}${run})`;
 }
 
+const PROCEDURES: ReadonlySet<string> = new Set(["install", "upgrade"]);
+
+/** What the agent itself says about a procedure. Everything else in these stages is output of the program. */
+const REPORTS = /^(Running the|The) (installation|upgrade procedure) [^\n]*\.$/;
+
+/** Whether an event holds what a procedure printed, which has to keep its lines and columns. */
+export function holdsOutput({stage, message}: Pick<Schema<"OperationEvent">, "stage" | "message">): boolean {
+    return PROCEDURES.has(stage) && !REPORTS.test(message);
+}
+
 const CLOCK = new Intl.DateTimeFormat("en-AU", {
     hour: "2-digit",
     minute: "2-digit",
@@ -47,6 +57,7 @@ export function EventList({events, live}: ListProps): ReactElement {
                 const {attempt, sequence, stage, message, at, hook} = event;
                 const outcome: string | undefined = hook === undefined ? undefined : describeHook(hook);
                 const previous = events[index - 1];
+                const output: boolean = holdsOutput(event);
 
                 return (
                     <Fragment key={`${attempt}/${sequence}`}>
@@ -58,7 +69,9 @@ export function EventList({events, live}: ListProps): ReactElement {
                             <span className="w-20 shrink-0 truncate font-mono text-code text-ink-soft" title={stage}>{stage}</span>
                             <span className="min-w-0 break-words max-sm:basis-full">
                                 {outcome !== undefined && <span className="block font-medium">{outcome}</span>}
-                                <span className={outcome === undefined ? "" : "whitespace-pre-wrap text-ink-soft"}>{message}</span>
+                                {output
+                                    ? <code className="block font-mono text-code whitespace-pre-wrap">{message}</code>
+                                    : <span className={outcome === undefined ? "" : "whitespace-pre-wrap text-ink-soft"}>{message}</span>}
                             </span>
                             {live && index === events.length - 1 && (
                                 <span className="self-center"><Glyph tone="moving" /></span>

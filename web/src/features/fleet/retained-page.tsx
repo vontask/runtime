@@ -20,6 +20,7 @@ import {useToast} from "@/ui/toast";
 import {AgentLink} from "./instance-table";
 import {InstanceTabs} from "./instance-tabs";
 import {ScopeLink} from "./scope-link";
+import {TakeoverDialog} from "./takeover-dialog";
 
 type Retained = Schema<"RetainedData">;
 type Operation = Schema<"Operation">;
@@ -75,6 +76,7 @@ export function RetainedPage(): ReactElement {
     const names = new Map((agents.data ?? []).map(agent => [agent.id, agent.name]));
     const erasures: ReadonlyMap<string, Operation> = useErasures();
     const [chosen, setChosenItem] = useState<Retained>();
+    const [taken, setTakenItem] = useState<Retained>();
 
     const items: readonly Retained[] | undefined = data?.items.filter(({environmentId}) => environment === undefined
         || environmentId === environment.id);
@@ -82,7 +84,7 @@ export function RetainedPage(): ReactElement {
     return (
         <Page
             title="Instances"
-            summary="Volumes stay on their machine after their instance is removed, until somebody deletes them here."
+            summary="Volumes outlive their instance and stay on its machine. Another instance there can take them over."
             tabs={<InstanceTabs current="retained" />}
         >
             {error !== null && data === undefined && (
@@ -134,21 +136,35 @@ export function RetainedPage(): ReactElement {
                                 <Cell label="Removed"><Moment at={removedAt} /></Cell>
                                 <Cell>
                                     {!running && can("instance.control", place) && can("file.write", place) && (
-                                        <Button
-                                            small
-                                            tone="quiet"
-                                            icon="remove"
-                                            aria-label={`Delete the data of ${instanceName}`}
-                                            onClick={() => setChosenItem(item)}
-                                        >
-                                            Delete
-                                        </Button>
+                                        <span className="flex flex-wrap items-center gap-1 sm:flex-nowrap sm:justify-end">
+                                            {item.volumes.length > 0 && (
+                                                <Button
+                                                    small
+                                                    aria-label={`Take over a volume of ${instanceName}`}
+                                                    onClick={() => setTakenItem(item)}
+                                                >
+                                                    Take over
+                                                </Button>
+                                            )}
+                                            <Button
+                                                small
+                                                tone="quiet"
+                                                icon="remove"
+                                                aria-label={`Delete the data of ${instanceName}`}
+                                                onClick={() => setChosenItem(item)}
+                                            >
+                                                Delete
+                                            </Button>
+                                        </span>
                                     )}
                                 </Cell>
                             </tr>
                         );
                     })}
                 </Ledger>
+            )}
+            {taken !== undefined && (
+                <TakeoverDialog item={taken} agent={names.get(taken.agentId)} onClose={() => setTakenItem(undefined)} />
             )}
             {chosen !== undefined && (
                 <EraseDialog item={chosen} agent={names.get(chosen.agentId)} onClose={() => setChosenItem(undefined)} />

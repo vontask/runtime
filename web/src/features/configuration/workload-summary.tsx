@@ -4,11 +4,12 @@ import type {Schema} from "@/api/client";
 import {CodeView} from "@/ui/code";
 
 import {formatBytes} from "./layers";
+import {describeProcedure, describeStop} from "./procedure-drafts";
 import {describeCrash} from "./workload-crash";
 import {LIMIT_NAMES, type LimitName} from "./workload-drafts";
-import {findOrigin, type Contribution} from "./workload-layers";
+import {findOrigin, isFields, type Contribution, type Fields} from "./workload-layers";
 import {formatLimit} from "./workload-limits";
-import {writeSize} from "./workload-values";
+import {writePeriod, writeSize} from "./workload-values";
 
 interface FactProps {
     readonly label: string;
@@ -50,6 +51,8 @@ export function describeReadiness(readiness: Schema<"Readiness"> | undefined): s
             return `Port ${readiness.port ?? "?"} accepts connections${limit}`;
         case "http":
             return `Port ${readiness.port ?? "?"} answers ${readiness.path ?? "/"}${limit}`;
+        case "console":
+            return `The console prints a line that matches ${readiness.pattern ?? "?"}${limit}`;
         default:
             return `The process is running${limit}`;
     }
@@ -87,14 +90,64 @@ interface SummaryProps {
     readonly workload: Schema<"WorkloadDocument">;
     /** The layers it was combined from, where they are known, to say where limits, volumes, and policies come from. */
     readonly contributions?: readonly Contribution[] | undefined;
+    /** Names the template that it was created from. */
+    readonly template?: ReactNode;
 }
 
-export function WorkloadSummary({workload, contributions = []}: SummaryProps): ReactElement {
+interface ProcedureProps {
+    readonly procedure: Schema<"Procedure">;
+}
+
+/** Names the files in which values are set before the application starts, and how many. */
+function SettingList({settings}: {readonly settings: unknown}): ReactElement {
+    const files: readonly Fields[] = Array.isArray(settings) ? settings.filter(isFields) : [];
+
+    return (
+        <ul>
+            {files.map(({path, patch}, index) => {
+                const operations: unknown = isFields(patch) ? patch["operations"] : undefined;
+                const count: number = Array.isArray(operations) ? operations.length : 0;
+
+                return (
+                    <li key={index} className="flex flex-wrap items-baseline gap-x-3">
+                        <code className="min-w-0 font-mono text-code break-all">{String(path)}</code>
+                        <span className="text-ink-mute">{count === 1 ? "1 value" : `${count} values`}</span>
+                    </li>
+                );
+            })}
+        </ul>
+    );
+}
+
+/** Describes a procedure, and shows its script as text to whoever wants to read it. */
+function ProcedureText({procedure}: ProcedureProps): ReactElement {
+    const {script = "", command = [], timeoutSeconds = 0} = procedure;
+    const limit: string = timeoutSeconds > 0 ? `, within ${writePeriod(timeoutSeconds)}` : "";
+    const summary: string = `${describeProcedure(procedure)}${limit}`;
+
+    if (script === "") {
+        return (
+            <>
+                {summary}
+                {command.length > 0 && <code className="block font-mono text-code break-all">{command.join(" ")}</code>}
+            </>
+        );
+    }
+
+    return (
+        <details className="min-w-0 basis-full">
+            <summary className="w-fit max-w-full break-words">{summary}</summary>
+            <div className="my-2"><CodeView label="Script" path="script.sh" value={script} /></div>
+        </details>
+    );
+}
+
+export function WorkloadSummary({workload, contributions = [], template}: SummaryProps): ReactElement {
     const {image, command, mount, ports = [], environment = {}, resources, readiness, stopSeconds, live} = (
         workload as Schema<"Workload">
     );
 
-    const {limits = {}, volumes = [], crash} = workload as Schema<"Workload">;
+    const {limits = {}, volumes = [], crash, install, upgrade, stop} = workload as Schema<"Workload">;
     const limited: readonly LimitName[] = LIMIT_NAMES.filter(name => (limits[name] ?? 0) > 0);
 
     function nameOrigin(...path: readonly string[]): string | undefined {
@@ -106,6 +159,7 @@ export function WorkloadSummary({workload, contributions = []}: SummaryProps): R
     return (
         <>
             <dl className="border-t border-edge">
+                {template !== undefined && <Fact label="Template">{template}</Fact>}
                 {image !== undefined && <Fact label="Image"><code className="font-mono text-code">{image}</code></Fact>}
                 {command !== undefined && command.length > 0 && (
                     <Fact label="Command"><code className="font-mono text-code">{command.join(" ")}</code></Fact>
@@ -147,10 +201,28 @@ export function WorkloadSummary({workload, contributions = []}: SummaryProps): R
                 )}
                 <Fact label="After a crash" origin={nameOrigin("crash")}>{describeCrash(crash)}</Fact>
                 <Fact label="Ready when">{describeReadiness(readiness)}</Fact>
+                {stop !== undefined && (
+                    <Fact label="Asked to stop by" origin={nameOrigin("stop")}>{describeStop(stop)}</Fact>
+                )}
                 {stopSeconds !== undefined && <Fact label="Time to stop">{stopSeconds} s</Fact>}
+                {install !== undefined && (
+                    <Fact label="Installation" origin={nameOrigin("install")}>
+                        <ProcedureText procedure={install} />
+                    </Fact>
+                )}
+                {upgrade !== undefined && (
+                    <Fact label="Upgrade" origin={nameOrigin("upgrade")}>
+                        <ProcedureText procedure={upgrade} />
+                    </Fact>
+                )}
                 <Fact label="While deploying">
                     {live === true ? "Keeps running as files change" : "Stops, then starts with the new files"}
                 </Fact>
+                {workload["settings"] !== undefined && (
+                    <Fact label="Set before a start" origin={nameOrigin("settings")}>
+                        <SettingList settings={workload["settings"]} />
+                    </Fact>
+                )}
                 {variables.length > 0 && (
                     <Fact label="Environment">
                         {variables.map(([name, value]) => (

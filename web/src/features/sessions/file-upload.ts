@@ -1,9 +1,11 @@
 import {ApiError, readFailure, type Schema} from "@/api/client";
+import type {FileAddress} from "@/api/queries";
 import {digestFile} from "@/features/assets/asset-upload";
 
 import {buildAddress, joinPath} from "./file-path";
 
 type Change = Schema<"FileChange">;
+type FileEntry = Schema<"FileEntry">;
 
 export interface UploadChoices {
     readonly replace: boolean;
@@ -74,6 +76,8 @@ export interface UploadItem extends UploadChoices {
     readonly key: number;
     readonly file: File;
     readonly path: string;
+    /** Undefined for the live directory. */
+    readonly volume: string | undefined;
     readonly stage: UploadStage;
     readonly done: number;
     readonly error?: unknown;
@@ -82,7 +86,7 @@ export interface UploadItem extends UploadChoices {
 export interface UploadQueue {
     readonly read: () => readonly UploadItem[];
     readonly watch: (listener: () => void) => () => void;
-    readonly add: (folder: string, files: readonly File[], entries: ReadonlyMap<string, Schema<"FileEntry">>) => void;
+    readonly add: (folder: FileAddress, files: readonly File[], entries: ReadonlyMap<string, FileEntry>) => void;
     readonly retry: (key: number, choices: Partial<UploadChoices>) => void;
     readonly cancel: (key: number) => void;
     readonly clear: () => void;
@@ -99,7 +103,7 @@ export function isActive({stage}: UploadItem): boolean {
 const DIGEST_LIMIT = 256 * 1024 * 1024;
 
 /** Says at once what the machine would refuse, before a large file is sent for nothing. */
-function refuseEarly(entry: Schema<"FileEntry"> | undefined): ApiError | undefined {
+function refuseEarly(entry: FileEntry | undefined): ApiError | undefined {
     if (entry === undefined) {
         return undefined;
     }
@@ -133,7 +137,7 @@ export function createQueue(workspaceId: string, instanceId: string, onStored: (
     }
 
     async function transfer(item: UploadItem, signal: AbortSignal): Promise<void> {
-        const {key, file, path, replace, managed} = item;
+        const {key, file, path, volume, replace, managed} = item;
 
         let digest: string | undefined;
 
@@ -146,7 +150,7 @@ export function createQueue(workspaceId: string, instanceId: string, onStored: (
         update(key, {stage: "sending", done: 0});
 
         await sendFile({
-            address: buildAddress(workspaceId, instanceId, path),
+            address: buildAddress(workspaceId, instanceId, {path, volume}),
             file,
             digest,
             replace,
@@ -189,7 +193,7 @@ export function createQueue(workspaceId: string, instanceId: string, onStored: (
 
             return () => listeners.delete(listener);
         },
-        add: (folder, files, entries) => {
+        add: ({path: folder, volume}, files, entries) => {
             const added: readonly UploadItem[] = files.map(file => {
                 const error: ApiError | undefined = refuseEarly(entries.get(file.name));
 
@@ -197,6 +201,7 @@ export function createQueue(workspaceId: string, instanceId: string, onStored: (
                     key: ++sequence,
                     file,
                     path: joinPath(folder, file.name),
+                    volume,
                     stage: error === undefined ? "waiting" : "failed",
                     done: 0,
                     replace: false,

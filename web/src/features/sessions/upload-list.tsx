@@ -67,7 +67,7 @@ interface RowProps {
 }
 
 function UploadRow({item, queue, instance, access}: RowProps): ReactElement {
-    const {key, file, path, stage, done, error} = item;
+    const {key, file, path, volume, stage, done, error} = item;
     const {name} = splitPath(path);
     const [tone, label] = STAGES[stage];
     const share: number = file.size === 0 ? 0 : Math.floor(done / file.size * 100);
@@ -77,7 +77,12 @@ function UploadRow({item, queue, instance, access}: RowProps): ReactElement {
     return (
         <>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
-                <span className="min-w-0 flex-1 basis-40 font-mono text-code break-all">{path}</span>
+                <span className="min-w-0 flex-1 basis-40">
+                    <span className="font-mono text-code break-all">{path}</span>
+                    {volume !== undefined && (
+                        <span className="ml-2 text-note break-all text-ink-mute">in the volume {volume}</span>
+                    )}
+                </span>
                 <Status tone={tone}>{label}</Status>
                 <span className="text-note text-ink-mute">
                     {stage === "sending" ? `${formatBytes(done)} of ${formatBytes(file.size)}` : formatBytes(file.size)}

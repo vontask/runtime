@@ -6,6 +6,7 @@ import {expect, test, type Locator, type Page} from "@playwright/test";
 
 import {uuid} from "./fixtures";
 import {encodeOutput, serve} from "./serve";
+import {EGG} from "./template-fixtures";
 
 const base = "/tidewater";
 const north = uuid("northreach");
@@ -405,4 +406,17 @@ test("keeps focus in the volumes when one is added and removed again", async ({p
     await expect(volumes.getByRole("group")).toHaveCount(2);
 
     expect(await volumes.evaluate(element => element.contains(document.activeElement))).toBe(true);
+});
+
+test("moves to the report of an Egg, and back to where it was requested", async ({page}) => {
+    await visit(page, `${base}/templates/import`);
+    await page.getByLabel("Egg", {exact: true}).fill(EGG);
+    await tabTo(page, page.getByRole("button", {name: "Read the Egg"}));
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("heading", {name: "What became of the Egg"})).toBeFocused();
+
+    await tabTo(page, page.getByRole("button", {name: "Back to the Egg"}));
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("button", {name: "Read the Egg"})).toBeFocused();
+    await expect(page.getByLabel("Egg", {exact: true})).toHaveValue(EGG);
 });

@@ -44,18 +44,18 @@ interface PageProps {
 
 /** Opens one file. Nothing that may hold secrets is requested before the reader asks for it. */
 export function FilePage({place, name}: PageProps): ReactElement {
-    const {instance, access, folder} = place;
+    const {instance, access, folder, volume} = place;
     const {id} = useWorkspace();
     const [revealed, setContentRevealed] = useState(false);
-    const listing = useQuery(listingQuery(id, instance.id, folder));
+    const listing = useQuery(listingQuery(id, instance.id, {path: folder, volume}));
     const path: string = joinPath(folder, name);
     const entry: Entry | undefined = listing.data?.entries.find(item => item.name === name);
     const secret: boolean = entry?.rendered === true;
     const readable: boolean = listing.data !== undefined && (!secret || (access.reveal && revealed));
-    const text = useQuery({...textQuery(id, instance.id, path), enabled: readable});
+    const text = useQuery({...textQuery(id, instance.id, {path, volume}), enabled: readable});
 
     const download: ReactElement = (
-        <a href={buildAddress(id, instance.id, path)} download={name} className={buttonClass()}>
+        <a href={buildAddress(id, instance.id, {path, volume})} download={name} className={buttonClass()}>
             <Icon name="download" />
             Download
         </a>
@@ -109,7 +109,7 @@ interface EditorProps {
 }
 
 function FileEditor({place, path, opened, download}: EditorProps): ReactElement {
-    const {instance, access} = place;
+    const {instance, access, volume} = place;
     const {id} = useWorkspace();
     const {managed, drifted} = opened.entry;
     const [draft, setFileDraft] = useState<FileDraft>(() => openDraft(opened));
@@ -122,7 +122,7 @@ function FileEditor({place, path, opened, download}: EditorProps): ReactElement 
     const announce = useToast();
     const editor = useRef<HTMLDivElement>(null);
 
-    const query = textQuery(id, instance.id, path);
+    const query = textQuery(id, instance.id, {path, volume});
     const ending: LineEnding = detectEnding(draft.base?.content ?? opened.content);
     const writable: boolean = access.write && (!owned || (access.configure && consented));
     const dirty: boolean = isDirty(draft);
@@ -146,7 +146,7 @@ function FileEditor({place, path, opened, download}: EditorProps): ReactElement 
         mutationFn: async ({content, expected}: ReturnType<typeof buildWrite>) => {
             try {
                 const change = await unwrap(api.PUT("/workspaces/{workspaceId}/instances/{instanceId}/files/text", {
-                    params: {path: {workspaceId: id, instanceId: instance.id}},
+                    params: {path: {workspaceId: id, instanceId: instance.id}, query: {volume}},
                     body: {
                         path,
                         content,

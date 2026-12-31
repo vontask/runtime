@@ -77,10 +77,11 @@ const DEPENDANTS: Readonly<Record<string, readonly string[]>> = {
     member: ["grant", "proposal", "deployment"],
     operation: ["instance", "deployment", "retained"],
     release: [],
-    revision: ["workspace", "draft", "proposal"],
+    revision: ["workspace", "draft", "proposal", "template"],
     scope: ["policy", "proposal", "deployment"],
     secret: [],
     target: ["instance", "capacity"],
+    template: [],
     token: ["grant", "proposal", "deployment"],
     workspace: [],
 };

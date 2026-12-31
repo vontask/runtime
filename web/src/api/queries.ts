@@ -165,25 +165,31 @@ export function registriesQuery(workspaceId: string) {
  * workspace's, so that neither the event feed nor its polling while disconnected ever repeats such a request.
  */
 
-export function listingQuery(workspaceId: string, instanceId: string, path: string) {
+export interface FileAddress {
+    readonly path: string;
+    /** Undefined addresses the live directory. */
+    readonly volume?: string | undefined;
+}
+
+export function listingQuery(workspaceId: string, instanceId: string, {path, volume}: FileAddress) {
     return queryOptions({
-        queryKey: ["live", workspaceId, instanceId, "listing", path],
+        queryKey: ["live", workspaceId, instanceId, "listing", volume ?? "", path],
         refetchOnWindowFocus: false,
         queryFn: ({signal}) => unwrap(api.GET("/workspaces/{workspaceId}/instances/{instanceId}/files", {
             signal,
-            params: {path: {workspaceId, instanceId}, query: path === "" ? {} : {path}},
+            params: {path: {workspaceId, instanceId}, query: {volume, ...(path === "" ? {} : {path})}},
         })),
         retry: false,
     });
 }
 
-export function textQuery(workspaceId: string, instanceId: string, path: string) {
+export function textQuery(workspaceId: string, instanceId: string, {path, volume}: FileAddress) {
     return queryOptions({
-        queryKey: ["live", workspaceId, instanceId, "text", path],
+        queryKey: ["live", workspaceId, instanceId, "text", volume ?? "", path],
         refetchOnWindowFocus: false,
         queryFn: ({signal}) => unwrap(api.GET("/workspaces/{workspaceId}/instances/{instanceId}/files/text", {
             signal,
-            params: {path: {workspaceId, instanceId}, query: {path}},
+            params: {path: {workspaceId, instanceId}, query: {path, volume}},
         })),
         retry: false,
         staleTime: Infinity,
@@ -257,6 +263,58 @@ export function assetVersionsQuery(workspaceId: string, assetId: string) {
         queryFn: ({signal}) => collect(cursor => unwrap(api.GET(
             "/workspaces/{workspaceId}/assets/{assetId}/versions",
             {signal, params: {path: {workspaceId, assetId}, query: {limit, cursor}}},
+        ))),
+    });
+}
+
+export function templatesQuery(workspaceId: string, archived = false) {
+    return queryOptions({
+        queryKey: [workspaceId, "template", "list", archived],
+        queryFn: ({signal}) => collect(cursor => unwrap(api.GET("/workspaces/{workspaceId}/templates", {
+            signal,
+            params: {path: {workspaceId}, query: {limit, cursor, archived}},
+        }))),
+    });
+}
+
+export function templateQuery(workspaceId: string, templateId: string) {
+    return queryOptions({
+        queryKey: [workspaceId, "template", templateId],
+        queryFn: ({signal}) => unwrap(api.GET("/workspaces/{workspaceId}/templates/{templateId}", {
+            signal,
+            params: {path: {workspaceId, templateId}},
+        })),
+    });
+}
+
+export function templateVersionsQuery(workspaceId: string, templateId: string) {
+    return queryOptions({
+        queryKey: [workspaceId, "template", templateId, "versions"],
+        queryFn: ({signal}) => collect(cursor => unwrap(api.GET(
+            "/workspaces/{workspaceId}/templates/{templateId}/versions",
+            {signal, params: {path: {workspaceId, templateId}, query: {limit, cursor}}},
+        ))),
+    });
+}
+
+/** A version never changes, so it is read once. */
+export function templateVersionQuery(workspaceId: string, templateId: string, version: number) {
+    return queryOptions({
+        queryKey: [workspaceId, "history", "template", templateId, version],
+        queryFn: ({signal}) => unwrap(api.GET(
+            "/workspaces/{workspaceId}/templates/{templateId}/versions/{version}",
+            {signal, params: {path: {workspaceId, templateId, version}}},
+        )),
+        staleTime: Infinity,
+    });
+}
+
+export function templateUsesQuery(workspaceId: string, templateId: string) {
+    return queryOptions({
+        queryKey: [workspaceId, "template", templateId, "uses"],
+        queryFn: ({signal}) => collect(cursor => unwrap(api.GET(
+            "/workspaces/{workspaceId}/templates/{templateId}/uses",
+            {signal, params: {path: {workspaceId, templateId}, query: {limit, cursor}}},
         ))),
     });
 }

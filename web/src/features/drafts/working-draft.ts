@@ -89,6 +89,40 @@ export function useEdit(): UseMutationResult<void, Error, Edit> {
     });
 }
 
+export interface PinRequest {
+    /** Names a draft created for this change. */
+    readonly title: string;
+    readonly body: Schema<"TemplateApply">;
+}
+
+/** Adds the use of a template version, with values for its variables, and returns the draft's identifier. */
+export function usePin(): UseMutationResult<string, Error, PinRequest> {
+    const {id} = useWorkspace();
+    const {draft, select} = useDraft();
+    const client = useQueryClient();
+    const announce = useToast();
+
+    return useMutation({
+        mutationFn: async ({title, body}) => {
+            const destination: Schema<"Draft"> = draft ?? await unwrap(api.POST("/workspaces/{workspaceId}/drafts", {
+                params: {path: {workspaceId: id}},
+                body: {title: title.slice(0, 200)},
+            }));
+
+            select(destination.id);
+
+            await unwrap(api.PUT("/workspaces/{workspaceId}/drafts/{draftId}/template", {
+                params: {path: {workspaceId: id, draftId: destination.id}},
+                body,
+            }));
+
+            return destination.id;
+        },
+        onSuccess: (_, {title}) => announce(`${title} added to your draft`),
+        onSettled: () => client.invalidateQueries({queryKey: [id, "draft"]}),
+    });
+}
+
 /** Deletes what is held at a scope once the draft is published. */
 export function useRemoval(): UseMutationResult<void, Error, Held> {
     const {id} = useWorkspace();

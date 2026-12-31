@@ -147,7 +147,10 @@ function agent(name: string, change: Partial<Schema<"Agent">> = {}): Schema<"Age
         providers: [{
             name: "docker",
             available: true,
-            capabilities: ["ports", "readiness", "files", "console", "output"],
+            capabilities: [
+                "ports", "readiness", "files", "console", "output", "volumes", "volumes.files", "volumes.takeover",
+                "procedures", "stop.requests",
+            ],
         }],
         capacity: {memoryBytes: 64 * GIB, cpuMillis: 16_000},
         reportedAt: ago(0.1),
@@ -709,6 +712,16 @@ export const entries: Schema<"Entry">[] = [
             readiness: {kind: "tcp", port: "game", timeoutSeconds: 120},
             limits: {memoryBytes: 10 * GIB, cpuMillis: 3000, processes: 4096},
             crash: {restarts: 5, periodSeconds: 600},
+            install: {
+                image: "ghcr.io/tidewater/installer:4",
+                script: "set -eu\n\nfetch-server --version \"$GAME_VERSION\" --output server.jar\n"
+                    + "sha256sum server.jar\n",
+                environment: {GAME_VERSION: "1.21.4"},
+                timeoutSeconds: 900,
+                limits: {memoryBytes: 2 * GIB},
+            },
+            stop: {input: "stop"},
+            stopSeconds: 90,
         },
         revision: 30,
     }),
@@ -732,6 +745,7 @@ export const entries: Schema<"Entry">[] = [
     }),
     entry(apps.north, "workload", "workload", {
         workload: {
+            template: {id: uuid("template/blockfield"), version: 2},
             limits: {memoryBytes: 12 * GIB, diskBytes: 80 * GIB},
             volumes: [
                 {name: "world", mount: "/data/world", sizeBytes: 60 * GIB},
@@ -768,6 +782,9 @@ export function effective(environmentId: string): Schema<"Effective"> {
     const {size, digest: sum} = assetVersions[1]!;
     const pinned = {size, digest: sum};
 
+    const {template: _template, ...workload} = resolveWorkload(used.filter(item => item.kind === "workload")
+        .map(item => ({key: item.id, label: "", workload: item.workload!})));
+
     return {
         applicationId: apps.north.id,
         environmentId,
@@ -786,8 +803,7 @@ export function effective(environmentId: string): Schema<"Effective"> {
             source: item.variable!,
             provenance: origin(item),
         })),
-        workload: resolveWorkload(used.filter(item => item.kind === "workload")
-            .map(item => ({key: item.id, label: "", workload: item.workload!}))),
+        workload,
         workloadProvenance: used.filter(item => item.kind === "workload").map(origin),
     };
 }

@@ -9,7 +9,7 @@ import {Dialog, Form} from "@/ui/dialog";
 import {Checkbox, Field, Input} from "@/ui/field";
 import {useToast} from "@/ui/toast";
 
-import {checkArchive, checkName, cleanFolder, joinPath} from "./file-path";
+import {checkArchive, checkName, cleanFolder, joinPath, nameRoot} from "./file-path";
 import type {UploadChoices} from "./file-upload";
 import {ConfigurationLink, ManagedNotice} from "./managed-notice";
 import type {SessionAccess} from "./session-access";
@@ -23,6 +23,8 @@ export interface FilePlace {
     readonly instance: Schema<"Instance">;
     readonly access: SessionAccess;
     readonly folder: string;
+    /** The volume that holds the folder, or undefined for the live directory. */
+    readonly volume: string | undefined;
 }
 
 interface DialogProps {
@@ -132,7 +134,7 @@ export function CreateDialog({place, kind, onCreated, onClose}: CreateProps): Re
     const [name, setEntryName] = useState("");
     const path: string = joinPath(place.folder, name.trim());
     const mistake: string | undefined = checkName(name.trim());
-    const params = {path: {workspaceId: id, instanceId: place.instance.id}};
+    const params = {path: {workspaceId: id, instanceId: place.instance.id}, query: {volume: place.volume}};
 
     return (
         <ChangeDialog
@@ -155,7 +157,7 @@ export function CreateDialog({place, kind, onCreated, onClose}: CreateProps): Re
             <Field
                 label="Name"
                 error={mistake}
-                hint={`In ${place.folder === "" ? "the instance's directory" : place.folder}.`}
+                hint={`In ${place.folder === "" ? nameRoot(place.volume) : place.folder}.`}
             >
                 {links => (
                     <Input
@@ -197,7 +199,7 @@ export function MoveDialog({place, entry, onDone, onClose}: EntryProps): ReactEl
             replaceable
             blocked={name.trim() === "" || mistake !== undefined || target === path}
             send={choices => unwrap(api.POST("/workspaces/{workspaceId}/instances/{instanceId}/files/move", {
-                params: {path: {workspaceId: id, instanceId: place.instance.id}},
+                params: {path: {workspaceId: id, instanceId: place.instance.id}, query: {volume: place.volume}},
                 body: {path, target, ...choices},
             }))}
             describe={() => `${entry.name} is now ${target}`}
@@ -216,7 +218,7 @@ export function MoveDialog({place, entry, onDone, onClose}: EntryProps): ReactEl
                     />
                 )}
             </Field>
-            <Field label="Folder" hint="The folder must exist. Leave this empty for the instance's own directory.">
+            <Field label="Folder" hint={`The folder must exist. Leave this empty for ${nameRoot(place.volume)}.`}>
                 {links => (
                     <Input
                         {...links}
@@ -260,7 +262,7 @@ export function DeleteDialog({place, entries, onDone, onClose}: SelectionProps):
             path={paths[0]}
             subject="delete"
             send={({managed}) => unwrap(api.POST("/workspaces/{workspaceId}/instances/{instanceId}/files/delete", {
-                params: {path: {workspaceId: id, instanceId: place.instance.id}},
+                params: {path: {workspaceId: id, instanceId: place.instance.id}, query: {volume: place.volume}},
                 body: {paths, managed},
             }))}
             describe={() => `${title} deleted`}
@@ -299,7 +301,7 @@ export function CompressDialog({place, entries, onDone, onClose}: SelectionProps
             replaceable
             blocked={mistake !== undefined}
             send={({replace}) => unwrap(api.POST("/workspaces/{workspaceId}/instances/{instanceId}/files/compress", {
-                params: {path: {workspaceId: id, instanceId: place.instance.id}},
+                params: {path: {workspaceId: id, instanceId: place.instance.id}, query: {volume: place.volume}},
                 body: {paths: entries.map(entry => joinPath(place.folder, entry.name)), target, replace},
             }))}
             describe={({skipped}) => skipped === 0
@@ -342,14 +344,14 @@ export function ExtractDialog({place, entry, onDone, onClose}: EntryProps): Reac
             several
             subject={`${replace}:${target}`}
             send={({managed}) => unwrap(api.POST("/workspaces/{workspaceId}/instances/{instanceId}/files/extract", {
-                params: {path: {workspaceId: id, instanceId: place.instance.id}},
+                params: {path: {workspaceId: id, instanceId: place.instance.id}, query: {volume: place.volume}},
                 body: {path: joinPath(place.folder, entry.name), target, replace, managed},
             }))}
             describe={({changed}) => `${changed} ${changed === 1 ? "file" : "files"} extracted from ${entry.name}`}
             {...(onDone === undefined ? {} : {onDone})}
             onClose={onClose}
         >
-            <Field label="Folder" hint="Leave this empty for the instance's own directory.">
+            <Field label="Folder" hint={`Leave this empty for ${nameRoot(place.volume)}.`}>
                 {links => (
                     <Input
                         {...links}

@@ -4,10 +4,11 @@ import type {ReactElement} from "react";
 
 import type {ScopeNode} from "@/api/access";
 import type {Schema} from "@/api/client";
-import {contentQuery, secretsQuery, type ContentSource} from "@/api/queries";
+import {contentQuery, type ContentSource} from "@/api/queries";
 import {useWorkspace, type Environment} from "@/app/workspace";
 import {AssetField} from "@/features/assets/asset-field";
 import {useDraft, useEdit} from "@/features/drafts/working-draft";
+import {SecretField} from "@/features/secrets/secret-field";
 import {CodeView} from "@/ui/code";
 import {Checkbox, Choice, Field, Input, Select, Textarea} from "@/ui/field";
 import {Callout, Failure, Pending, Refusal} from "@/ui/notice";
@@ -353,24 +354,12 @@ function PatchForm({body}: {readonly body: EditorBody}): ReactElement {
 type SourceKind = "literal" | "secret";
 
 function VariableForm({body}: {readonly body: EditorBody}): ReactElement {
-    const {id, holds, findScope} = useWorkspace();
     const {node, item, held, environmentId, onSave} = body;
     const stored = held?.change?.variable ?? held?.entry?.variable ?? item.variable?.source;
     const [kind, setSourceKind] = useState<SourceKind>(stored?.secret === undefined ? "literal" : "secret");
     const [literal, setLiteralText] = useState(stored?.literal ?? "");
     const [secretId, setSecretId] = useState(stored?.secret?.id ?? "");
     const [version, setVersionText] = useState(stored?.secret?.version?.toString() ?? "");
-    const secrets = useQuery({...secretsQuery(id), enabled: kind === "secret" && holds("secret.read")});
-
-    const lineage = new Set<string>();
-
-    for (let current: ScopeNode | undefined = node; current !== undefined; current = current.parent) {
-        lineage.add(current.scope.id);
-    }
-
-    // The server applies the same rule: a secret must reach every place the variable does.
-    const usable: readonly Schema<"Secret">[] = (secrets.data ?? []).filter(secret => lineage.has(secret.scopeId)
-        && (secret.environmentId === undefined || secret.environmentId === environmentId));
 
     function save(): void {
         const pinned: number = Number.parseInt(version, 10);
@@ -405,25 +394,14 @@ function VariableForm({body}: {readonly body: EditorBody}): ReactElement {
             )}
             {kind === "secret" && (
                 <>
-                    <Field
+                    <SecretField
                         label="Secret"
                         hint="Only secrets on this scope or above it, for the same environments, can be used."
-                    >
-                        {links => (
-                            <Select {...links} value={secretId} onChange={event => setSecretId(event.target.value)}>
-                                <option value="" disabled>
-                                    {usable.length === 0 && !secrets.isLoading
-                                        ? "No usable secrets"
-                                        : "Choose a secret"}
-                                </option>
-                                {usable.map(secret => (
-                                    <option key={secret.id} value={secret.id}>
-                                        {secret.name} ({findScope(secret.scopeId)?.scope.name})
-                                    </option>
-                                ))}
-                            </Select>
-                        )}
-                    </Field>
+                        node={node}
+                        environmentId={environmentId}
+                        value={secretId}
+                        onChange={setSecretId}
+                    />
                     <Field label="Version" hint="Leave empty to use the latest version when a release is created.">
                         {links => (
                             <Input

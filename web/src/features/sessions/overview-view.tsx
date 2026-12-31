@@ -2,7 +2,7 @@ import {useQuery} from "@tanstack/react-query";
 import type {ReactElement} from "react";
 
 import type {Schema} from "@/api/client";
-import {manifestQuery, usageQuery} from "@/api/queries";
+import {usageQuery} from "@/api/queries";
 import {useWorkspace} from "@/app/workspace";
 import {formatBytes} from "@/features/configuration/layers";
 import {describeCrash} from "@/features/configuration/workload-crash";
@@ -16,31 +16,12 @@ import {Callout, Failure, Pending} from "@/ui/notice";
 import {Section} from "@/ui/page";
 
 import {CrashList} from "./crash-list";
+import {useTerms, type SessionTerms} from "./session-access";
 
 type Instance = Schema<"Instance">;
 
-interface Terms {
-    /** What the running release asks for. Undefined while loading, without a release, or without access to it. */
-    readonly workload: Schema<"Workload"> | undefined;
-    readonly pending: boolean;
-    readonly error: Error | null;
-    readonly retry: () => unknown;
-    readonly readable: boolean;
-}
-
-/** The release that runs decides the limits. One that is still being deployed enforces nothing yet. */
-function useTerms({applicationId, environmentId, desired, observed}: Instance): Terms {
-    const {id, can} = useWorkspace();
-    const readable: boolean = can("release.read", {scopeId: applicationId, environmentId});
-    const releaseId: string | undefined = observed.releaseId ?? desired.releaseId;
-    const enabled: boolean = readable && releaseId !== undefined;
-    const {data, error, refetch} = useQuery({...manifestQuery(id, releaseId ?? ""), enabled});
-
-    return {workload: data?.workload, pending: enabled && data === undefined, error, retry: refetch, readable};
-}
-
 export function OverviewView({instance}: {readonly instance: Instance}): ReactElement {
-    const terms: Terms = useTerms(instance);
+    const terms: SessionTerms = useTerms(instance);
     const {workload, pending, error, retry, readable} = terms;
     const volumes: readonly Schema<"Volume">[] = workload?.volumes ?? [];
 
@@ -146,7 +127,7 @@ const OTHERS: readonly (readonly [LimitName, string])[] = [
 
 interface SectionProps {
     readonly instance: Instance;
-    readonly terms: Terms;
+    readonly terms: SessionTerms;
 }
 
 function UseSection({instance, terms: {workload, pending, readable}}: SectionProps): ReactElement {

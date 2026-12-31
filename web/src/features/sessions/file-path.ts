@@ -1,5 +1,7 @@
+import type {FileAddress} from "@/api/queries";
+
 export interface PathParts {
-    /** The folder that holds the entry. Empty for the live directory itself. */
+    /** The folder that holds the entry. Empty for the live directory or the volume itself. */
     readonly folder: string;
     readonly name: string;
 }
@@ -45,6 +47,28 @@ export function checkArchive(name: string): boolean {
 }
 
 /** The address of a file's content. The browser downloads it with the reader's own session. */
-export function buildAddress(workspaceId: string, instanceId: string, path: string): string {
-    return `/api/v1/workspaces/${workspaceId}/instances/${instanceId}/files/content?${new URLSearchParams({path})}`;
+export function buildAddress(workspaceId: string, instanceId: string, {path, volume}: FileAddress): string {
+    const query = new URLSearchParams({path, ...(volume === undefined ? {} : {volume})});
+
+    return `/api/v1/workspaces/${workspaceId}/instances/${instanceId}/files/content?${query}`;
+}
+
+interface FileSearch {
+    readonly volume?: string;
+    readonly path?: string;
+    readonly file?: string;
+}
+
+/** The part of a page's address that opens a folder, or a file in it. */
+export function writeSearch({path, volume}: FileAddress, file?: string): FileSearch {
+    return {
+        ...(volume === undefined ? {} : {volume}),
+        ...(path === "" ? {} : {path}),
+        ...(file === undefined ? {} : {file}),
+    };
+}
+
+/** Names the directory that every path begins in. */
+export function nameRoot(volume: string | undefined): string {
+    return volume === undefined ? "the instance's own directory" : `the top of the volume ${volume}`;
 }

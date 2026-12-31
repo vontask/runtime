@@ -81,13 +81,20 @@ export function SecretsPage(): ReactElement {
     );
 }
 
-function CreateDialog({onClose}: {readonly onClose: () => void}): ReactElement {
+interface CreateProps {
+    /** The place that is chosen at first, instead of the workspace and the environment being viewed. */
+    readonly place?: PlaceValue;
+    readonly onDone?: (secret: Secret) => void;
+    readonly onClose: () => void;
+}
+
+export function CreateDialog({place: initial, onDone, onClose}: CreateProps): ReactElement {
     const {id, tree, environment, can} = useWorkspace();
     const rootId: string = tree.root?.scope.id ?? "";
     const [name, setSecretName] = useState("");
     const [value, setSecretValue] = useState("");
 
-    const [place, setSecretPlace] = useState<PlaceValue>({
+    const [place, setSecretPlace] = useState<PlaceValue>(initial ?? {
         scopeId: can("secret.write") ? rootId : "",
         environmentId: can("secret.write") ? environment?.id : undefined,
     });
@@ -110,6 +117,7 @@ function CreateDialog({onClose}: {readonly onClose: () => void}): ReactElement {
 
             announce(`${secret.name} saved`);
 
+            onDone?.(secret);
             onClose();
         },
     });

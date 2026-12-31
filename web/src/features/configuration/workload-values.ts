@@ -1,6 +1,15 @@
 /** Either the value that the text stands for, or a sentence that says how to correct it. */
 export type Parsed = number | string;
 
+/** Shows a stored number as text. Anything that is not a whole number appears as it was stored. */
+export function readText(value: unknown, write: (value: number) => string): string {
+    if (value === undefined || value === null) {
+        return "";
+    }
+
+    return typeof value === "number" && Number.isInteger(value) && value >= 0 ? write(value) : JSON.stringify(value);
+}
+
 const BINARY_UNITS = [["TiB", 1024 ** 4], ["GiB", 1024 ** 3], ["MiB", 1024 ** 2], ["KiB", 1024]] as const;
 const DECIMAL_UNITS = [["TB", 1000 ** 4], ["GB", 1000 ** 3], ["MB", 1000 ** 2], ["KB", 1000]] as const;
 

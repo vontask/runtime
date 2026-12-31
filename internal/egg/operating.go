@@ -162,7 +162,7 @@ func (converter *converter) configure() {
 			converter.report(
 				Unsupported, field,
 				"Runtime cannot change files of the type %q before a start. Add the file to the configuration of the "+
-					"application instead. It had %d values.", format, len(found.names),
+					"application instead. Values not converted: %d.", format, len(found.names),
 			)
 
 			continue
@@ -202,7 +202,7 @@ func (converter *converter) configure() {
 		converter.workload.Settings = part.Settings
 
 		converter.report(
-			Converted, field, "%d values are set before every start. The rest of the file belongs to the application.",
+			Converted, field, "Values set before every start: %d. The rest of the file belongs to the application.",
 			len(operations),
 		)
 	}

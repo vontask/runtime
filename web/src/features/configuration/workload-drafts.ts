@@ -1,11 +1,21 @@
 import {formatCores} from "@/features/fleet/capacity-bar";
 
+import {
+    readProcedure,
+    readStop,
+    writeProcedure,
+    writeStop,
+    writeWait,
+    type ProcedureDraft,
+    type StopDraft,
+} from "./procedure-drafts";
 import {isFields, mergeFields, type Fields} from "./workload-layers";
 import {
     parseCores,
     parseCount,
     parsePeriod,
     parseSize,
+    readText,
     writeCores,
     writeCount,
     writePeriod,
@@ -49,14 +59,6 @@ export const LIMIT_FORMATS: Readonly<Record<LimitName, Format>> = {
 };
 
 export const LIMIT_NAMES = Object.keys(LIMIT_FORMATS) as readonly LimitName[];
-
-function readText(value: unknown, write: (value: number) => string): string {
-    if (value === undefined || value === null) {
-        return "";
-    }
-
-    return typeof value === "number" && Number.isInteger(value) && value >= 0 ? write(value) : JSON.stringify(value);
-}
 
 export function readLimits(value: unknown): LimitsDraft {
     const fields: Fields = isFields(value) ? value : {};
@@ -334,6 +336,11 @@ export interface WorkloadDrafts {
     readonly limits: LimitsDraft;
     readonly volumes: VolumesDraft;
     readonly crash: CrashDraft;
+    readonly install: ProcedureDraft;
+    readonly upgrade: ProcedureDraft;
+    readonly stop: StopDraft;
+    /** Empty text inherits the time to stop. */
+    readonly stopSeconds: string;
 }
 
 export function readDrafts(layer: Fields, inherited: Fields): WorkloadDrafts {
@@ -341,6 +348,10 @@ export function readDrafts(layer: Fields, inherited: Fields): WorkloadDrafts {
         limits: readLimits(layer["limits"]),
         volumes: readVolumes(layer["volumes"]),
         crash: readCrash(layer["crash"], inherited["crash"]),
+        install: readProcedure(layer["install"], inherited["install"]),
+        upgrade: readProcedure(layer["upgrade"], inherited["upgrade"]),
+        stop: readStop(layer["stop"], inherited["stop"]),
+        stopSeconds: readText(layer["stopSeconds"], writePeriod),
     };
 }
 
@@ -361,6 +372,18 @@ export function writeDrafts(layer: Fields, drafts: WorkloadDrafts, inherited: Fi
         limits: writeLimits(drafts.limits, limits, context),
         volumes: writeVolumes(drafts.volumes, context),
         crash: writeCrash(drafts.crash, layer["crash"], inherited["crash"]),
+        install: writeProcedure("install", drafts.install, {
+            stored: layer["install"],
+            inherited: inherited["install"],
+            workload: context,
+        }),
+        upgrade: writeProcedure("upgrade", drafts.upgrade, {
+            stored: layer["upgrade"],
+            inherited: inherited["upgrade"],
+            workload: context,
+        }),
+        stop: writeStop(drafts.stop, inherited["stop"]),
+        stopSeconds: writeWait(drafts.stopSeconds),
     };
 
     const values = new Map<string, unknown>(Object.entries(layer));
@@ -375,7 +398,15 @@ export function writeDrafts(layer: Fields, drafts: WorkloadDrafts, inherited: Fi
 
     return {
         layer: Object.fromEntries(values),
-        problems: {limits: parts.limits.problems, volumes: parts.volumes.problems, crash: parts.crash.problems},
+        problems: {
+            limits: parts.limits.problems,
+            volumes: parts.volumes.problems,
+            crash: parts.crash.problems,
+            install: parts.install.problems,
+            upgrade: parts.upgrade.problems,
+            stop: parts.stop.problems,
+            stopSeconds: parts.stopSeconds.problems,
+        },
         valid: Object.values(parts).every(({problems}) => Object.keys(problems).length === 0),
     };
 }
