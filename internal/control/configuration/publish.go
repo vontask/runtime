@@ -229,6 +229,10 @@ func admitDraft(
 		return fault.Conflict("environment_archived", "This draft changes an archived environment.")
 	}
 
+	if err := checkVerified(changes); err != nil {
+		return err
+	}
+
 	if err := checkAssets(ctx, source, workspace, changes); err != nil {
 		return err
 	}
@@ -281,6 +285,13 @@ func (handler *Handler) commitDraft(
 
 	if !draft.UpdatedAt.Equal(validated.draft.UpdatedAt) {
 		return generated.Revision{}, errMoved
+	}
+
+	assets, versions := listAssets(validated.changes)
+
+	// The lock decides. The earlier check only spares a lengthy validation.
+	if err := HoldAssets(ctx, tx, assets, versions); err != nil {
+		return generated.Revision{}, err
 	}
 
 	if err := confirmImpact(ctx, tx, workspace, validated, head); err != nil {

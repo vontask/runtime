@@ -47,6 +47,13 @@ type Control struct {
 	storage settings.Storage
 
 	seeds *Seeds
+
+	stop func()
+}
+
+// Stop ends the server as the end of its process would. Others on the same database go on.
+func (control *Control) Stop() {
+	control.stop()
 }
 
 // Journal is a buffer that the server may write while a test reads it.
@@ -151,17 +158,21 @@ func serve(t testing.TB, pool *pgxpool.Pool, seeds *Seeds, options ...func(*sett
 
 	listener.Start()
 
-	t.Cleanup(func() {
+	stop := sync.OnceFunc(func() {
 		control.Close()
 		listener.Close()
 		cancel()
 		wait()
+	})
+
+	t.Cleanup(func() {
+		stop()
 		seeds.search(t, pool, logs)
 	})
 
 	return &Control{
 		Pool: pool, URL: address, Logs: logs, Server: control, assets: configured.Assets, storage: configured.Storage,
-		seeds: seeds,
+		seeds: seeds, stop: stop,
 	}
 }
 

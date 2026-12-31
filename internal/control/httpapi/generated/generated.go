@@ -70,6 +70,27 @@ func (e AgentState) Valid() bool {
 	}
 }
 
+// Defines values for AssetVerification.
+const (
+	AssetVerificationConfirmed AssetVerification = "confirmed"
+	AssetVerificationDeclared  AssetVerification = "declared"
+	AssetVerificationFailed    AssetVerification = "failed"
+)
+
+// Valid indicates whether the value is a known member of the AssetVerification enum.
+func (e AssetVerification) Valid() bool {
+	switch e {
+	case AssetVerificationConfirmed:
+		return true
+	case AssetVerificationDeclared:
+		return true
+	case AssetVerificationFailed:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AuditOutcome.
 const (
 	AuditOutcomeDenied    AuditOutcome = "denied"
@@ -1595,9 +1616,15 @@ type AssetReference struct {
 	Name       *string            `json:"name,omitempty"`
 	Size       *int64             `json:"size,omitempty"`
 
+	// Verification `confirmed` when the server has calculated the digest of the whole content. `declared` while it still has to, which prevents publication. `failed` when the content was wrong, so the version can never be used.
+	Verification *AssetVerification `json:"verification,omitempty"`
+
 	// Version The newest version is pinned when this is absent.
 	Version *int `json:"version,omitempty"`
 }
+
+// AssetVerification `confirmed` when the server has calculated the digest of the whole content. `declared` while it still has to, which prevents publication. `failed` when the content was wrong, so the version can never be used.
+type AssetVerification string
 
 // AssetVersion defines model for AssetVersion.
 type AssetVersion struct {
@@ -1606,13 +1633,22 @@ type AssetVersion struct {
 	// Author Who performed an action. The name is the one recorded at the time.
 	Author Actor `json:"author"`
 
-	// Available False once unused content was deleted.
+	// Available Whether the content can be read. False until it is confirmed, and once unused content was deleted.
 	Available bool      `json:"available"`
 	CreatedAt time.Time `json:"createdAt"`
 	Digest    string    `json:"digest"`
-	Label     *string   `json:"label,omitempty"`
-	Size      int64     `json:"size"`
-	Version   int       `json:"version"`
+
+	// Failure Why verification failed, such as `digest_mismatch`.
+	Failure *string `json:"failure,omitempty"`
+	Label   *string `json:"label,omitempty"`
+	Size    int64   `json:"size"`
+
+	// Verification `confirmed` when the server has calculated the digest of the whole content. `declared` while it still has to, which prevents publication. `failed` when the content was wrong, so the version can never be used.
+	Verification *AssetVerification `json:"verification,omitempty"`
+
+	// Verified How many bytes have been verified, while the version is `declared`.
+	Verified *int64 `json:"verified,omitempty"`
+	Version  int    `json:"version"`
 }
 
 // AssetVersionPage defines model for AssetVersionPage.
@@ -3368,7 +3404,10 @@ type Preview struct {
 	Conflicts  []Conflict    `json:"conflicts"`
 	Items      []PreviewItem `json:"items"`
 	NextCursor *string       `json:"nextCursor,omitempty"`
-	Violations []Violation   `json:"violations"`
+
+	// PendingAssets Assets of the draft that are still being verified. Publication fails with `asset_unverified` until then.
+	PendingAssets *[]AssetReference `json:"pendingAssets,omitempty"`
+	Violations    []Violation       `json:"violations"`
 }
 
 // PreviewItem defines model for PreviewItem.
@@ -4415,7 +4454,7 @@ type Transfer struct {
 	// Purpose What the transfer serves, such as `asset`, `upload`, or `download`.
 	Purpose string `json:"purpose"`
 
-	// Rate Recent bytes for each second. Zero unless the transfer is running.
+	// Rate Recent bytes for each second. Zero unless content is arriving or being read back.
 	Rate int64 `json:"rate"`
 
 	// Reason Why nothing is moving.
@@ -4429,10 +4468,42 @@ type Transfer struct {
 	StartedAt *time.Time    `json:"startedAt,omitempty"`
 	State     TransferState `json:"state"`
 	Target    TransferEnd   `json:"target"`
+
+	// Verified How many bytes the server has read back. Absent unless parts went straight to storage.
+	Verified *int64 `json:"verified,omitempty"`
 }
 
 // TransferRoute defines model for Transfer.Route.
 type TransferRoute string
+
+// TransferAddress defines model for TransferAddress.
+type TransferAddress struct {
+	// Headers Headers that the request must have.
+	Headers map[string]string `json:"headers"`
+	Offset  int64             `json:"offset"`
+	Size    int64             `json:"size"`
+
+	// URL A credential. Never log or show it.
+	URL string `json:"url"`
+}
+
+// TransferAddressList defines model for TransferAddressList.
+type TransferAddressList struct {
+	ExpiresAt time.Time `json:"expiresAt"`
+
+	// Held The offsets of requested parts that storage already holds.
+	Held  []int64           `json:"held"`
+	Items []TransferAddress `json:"items"`
+}
+
+// TransferAddressRequest defines model for TransferAddressRequest.
+type TransferAddressRequest struct {
+	Parts []struct {
+		// Digest MD5 of the part in base64, as in `Content-MD5`.
+		Digest string `json:"digest"`
+		Offset int64  `json:"offset"`
+	} `json:"parts"`
+}
 
 // TransferComplete defines model for TransferComplete.
 type TransferComplete struct {
@@ -4488,6 +4559,9 @@ type TransferState string
 type Upload struct {
 	CreatedAt time.Time `json:"createdAt"`
 	Digest    string    `json:"digest"`
+
+	// Direct Whether `POST /transfers/{transferId}/addresses` offers addresses for this upload at present.
+	Direct bool `json:"direct"`
 
 	// ExpiresAt Every part extends this.
 	ExpiresAt time.Time          `json:"expiresAt"`
@@ -5903,6 +5977,9 @@ type CreateTemplateVersionJSONRequestBody = TemplateVersionCreate
 // CreateTokenJSONRequestBody defines body for CreateToken for application/json ContentType.
 type CreateTokenJSONRequestBody = TokenCreate
 
+// CreateTransferAddressesJSONRequestBody defines body for CreateTransferAddresses for application/json ContentType.
+type CreateTransferAddressesJSONRequestBody = TransferAddressRequest
+
 // CompleteTransferJSONRequestBody defines body for CompleteTransfer for application/json ContentType.
 type CompleteTransferJSONRequestBody = TransferComplete
 
@@ -6541,6 +6618,9 @@ type ServerInterface interface {
 	// GetTransfer Read a transfer's state and progress.
 	// (GET /workspaces/{workspaceId}/transfers/{transferId})
 	GetTransfer(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, transferID TransferPath)
+	// CreateTransferAddresses Receive addresses that write the next parts straight to storage.
+	// (POST /workspaces/{workspaceId}/transfers/{transferId}/addresses)
+	CreateTransferAddresses(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, transferID TransferPath)
 	// CompleteTransfer Verify the whole file, and publish or place it.
 	// (POST /workspaces/{workspaceId}/transfers/{transferId}/complete)
 	CompleteTransfer(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, transferID TransferPath)
@@ -15586,6 +15666,41 @@ func (siw *ServerInterfaceWrapper) GetTransfer(w http.ResponseWriter, r *http.Re
 	handler.ServeHTTP(w, r)
 }
 
+// CreateTransferAddresses operation middleware
+func (siw *ServerInterfaceWrapper) CreateTransferAddresses(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "transferId" -------------
+	var transferID TransferPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "transferId", r.PathValue("transferId"), &transferID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "transferId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateTransferAddresses(w, r, workspaceID, transferID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // CompleteTransfer operation middleware
 func (siw *ServerInterfaceWrapper) CompleteTransfer(w http.ResponseWriter, r *http.Request) {
 
@@ -16670,6 +16785,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/workspaces/{workspaceId}/transfers/{transferId}", wrapper.CancelTransfer)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/transfers/{transferId}", wrapper.GetTransfer)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/transfers/{transferId}/parts", wrapper.ListTransferParts)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/transfers/{transferId}/addresses", wrapper.CreateTransferAddresses)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/transfers/{transferId}/content", wrapper.ReadTransfer)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/workspaces/{workspaceId}/transfers/{transferId}/content", wrapper.WriteTransfer)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/transfers/{transferId}/complete", wrapper.CompleteTransfer)

@@ -414,7 +414,8 @@ and credentials. No feature that uses it may need object storage, which only tak
   over a real long-distance network with packet loss
 - [x] Transfers in verified parts that resume after a client, server, or agent restarts, with or without object storage
 - [ ] **Partial:** SHA-256 verification from end to end for every transfer, whatever its size and route. Works on the
-  relay and for uploads. The storage and direct routes do not exist yet
+  relay and for uploads, including those straight to storage. The storage route between agents and the direct route do
+  not exist yet
 - [ ] **Implemented:** Bounded concurrency and backpressure, so that transfers do not delay deployments, consoles, or
   each other. Slots, turns, and memory are tested, deployments and consoles beside a saturated server are not
 - [x] A relay between agents through the control plane, for which no agent has to accept connections
@@ -433,8 +434,10 @@ and credentials. No feature that uses it may need object storage, which only tak
   bucket, prefix, addressing style, and credentials
 - [x] Separate choices of profile for assets, temporary transfers, and backups. They may share one, and never have to
 - [ ] Credentials, permissions, retention, and cleanup kept apart for each purpose, even within a shared profile
-- [ ] Multipart transfers directly between agents or browsers and S3-compatible storage
-- [ ] Drafts that can refer to an asset still being verified, and publication refused until the server has confirmed it
+- [ ] **Partial:** Multipart transfers directly between agents or browsers and S3-compatible storage. The CLI and the
+  dashboard send assets straight to storage, with the server as the fallback. The requests were tested against Versity
+  Gateway and Garage, but not yet from a browser that applies a CORS rule. Agents do not use the route yet
+- [x] Drafts that can refer to an asset still being verified, and publication refused until the server has confirmed it
 - [x] Tests against at least two self-hosted S3-compatible services, with a documented list of compatibility limits
 - [x] Tests against Cloudflare R2 below a prefix of their own, also with a read-only key as imported backups use it
 - [x] The same tests against Amazon S3

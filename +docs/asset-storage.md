@@ -80,7 +80,11 @@ These bytes pass through the control plane, unlike downloads. The server calcula
 storage never has to be read back, and a client never holds a storage address that can write. Uploads
 [straight to storage](file-transfers.md#browser-transfers) are the exception. A client then holds addresses that each
 accept one part with a digest fixed in advance, and the server verifies the whole object before the version can be
-published in a revision.
+published in a revision. `direct` in an upload says whether they are offered.
+
+Completing such an upload returns a version whose `verification` is `declared`. Until the server has confirmed it, the
+version has no content that anyone could read, and only drafts can refer to it. A version that fails stays in history as
+`failed` and never becomes usable. `asset.confirmed` and `asset.rejected` record the outcome in the audit log.
 
 Content that the workspace already had is noticed only after every byte has arrived. Skipping the transfer would tell
 anyone who can upload whether the workspace holds a file with a given digest. Content equal to an asset's newest version
@@ -102,8 +106,8 @@ exclusions for the path, and inherits, overrides, selects, and protects like a f
 `patch_on_asset`, and an asset is never a template. Drafts, diffs, impact previews, and approvals treat a different
 digest as a changed file.
 
-A reference without a version is pinned to the newest one when it enters the draft. A later upload therefore changes
-nothing until someone publishes it.
+A reference without a version is pinned to the newest one that has not failed verification when it enters the draft. A
+later upload therefore changes nothing until someone publishes it.
 
 A manifest that uses assets has format 2 and marks those files with `asset`. Every other manifest keeps format 1 and the
 same bytes, so its digest does not depend on whether the installation uses assets. An agent that does not know format 2
@@ -145,7 +149,7 @@ workspace, and one that is not assigned give the same answer.
 Collection deletes the content of a version that nothing has reached for the grace period, 14 days by default. The
 version stays in history and is shown as unavailable. A version is reachable while any of these is true:
 
-- It is the newest version of an asset that is not archived.
+- It is the newest confirmed version of an asset that is not archived.
 - An open or submitted draft refers to it.
 - An entry held it at a kept revision.
 - A release that has not expired uses it.
@@ -164,6 +168,7 @@ that moment, by the same conditions that collection uses. It counts content that
 nothing. Every change of the rule, expired release, and deleted version is audited.
 
 Deletion cannot race a new reference. A transaction that adds a reference locks the version and checks that its content
-still exists. Collection locks the same row, then decides again in a new statement that sees whatever the previous
+still exists. Publishing a revision and creating a release take the same lock and also require that the version is
+confirmed. Collection locks the same row, then decides again in a new statement that sees whatever the previous
 holder committed. Expiry and deployment lock the release in the same way. Bytes are deleted only after the decision has
 been committed, and the database remembers the object until storage confirms the deletion.

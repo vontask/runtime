@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -38,9 +39,32 @@ func refuseAsset() error {
 	)
 }
 
+// unverified names a version whose digest the server has not calculated yet.
+type unverified struct {
+	ID uuid.UUID `json:"id"`
+
+	Name string `json:"name"`
+
+	Version int `json:"version"`
+}
+
+func refuseUnverified(waiting []unverified) error {
+	names := make([]string, len(waiting))
+
+	for index, item := range waiting {
+		names[index] = fmt.Sprintf("%s v%d", item.Name, item.Version)
+	}
+
+	return fault.Conflict(
+		"asset_unverified", "These uploads are still being verified: "+strings.Join(names, ", ")+". Try again shortly.",
+	).Detailed(map[string]any{"assets": waiting})
+}
+
 // pinAsset turns a reference without a version into one to the newest, and keeps collection away from it.
 func pinAsset(ctx context.Context, tx pgx.Tx, workspace uuid.UUID, change record) (record, error) {
-	const newest = "SELECT latest_version FROM assets WHERE workspace_id = $1 AND id = $2"
+	const newest = `
+		SELECT version FROM asset_versions WHERE workspace_id = $1 AND asset_id = $2 AND verification <> 'failed'
+		ORDER BY version DESC LIMIT 1`
 
 	if change.asset.id == nil {
 		return change, nil
@@ -66,31 +90,24 @@ func pinAsset(ctx context.Context, tx pgx.Tx, workspace uuid.UUID, change record
 		return record{}, err
 	}
 
-	if err := HoldAssets(ctx, tx, []uuid.UUID{*change.asset.id}, []int{*change.asset.version}); err != nil {
+	if err := holdAssets(ctx, tx, []uuid.UUID{*change.asset.id}, []int{*change.asset.version}, true); err != nil {
 		return record{}, err
 	}
 
 	return change, nil
 }
 
-// checkAssets confirms that every referenced version still has content and that the caller may read it. Referring to an
-// asset delivers it to an application, so an ID learned elsewhere must not be enough.
+// checkAssets confirms that every referenced version still has content, or is being verified, and that the caller may
+// read it. Referring to an asset delivers it to an application, so an ID learned elsewhere must not be enough.
 func checkAssets(ctx context.Context, source database.Source, workspace uuid.UUID, changes []record) error {
 	statement := `
 		SELECT count(*) FROM unnest($2::uuid[], $3::int[]) AS wanted (asset, version)
 		JOIN assets a ON a.workspace_id = $1 AND a.id = wanted.asset
-		JOIN asset_versions v ON v.asset_id = a.id AND v.version = wanted.version AND v.object_id IS NOT NULL
+		JOIN asset_versions v ON v.asset_id = a.id AND v.version = wanted.version
+			AND (v.object_id IS NOT NULL OR v.verification = 'declared')
 		WHERE ` + ReadableAsset(4)
 
-	var assets []uuid.UUID
-	var versions []int
-
-	for _, change := range changes {
-		if change.kind == generated.EntryKindAsset && !change.deleted {
-			assets = append(assets, *change.asset.id)
-			versions = append(versions, *change.asset.version)
-		}
-	}
+	assets, versions := listAssets(changes)
 
 	if len(assets) == 0 {
 		return nil
@@ -111,12 +128,82 @@ func checkAssets(ctx context.Context, source database.Source, workspace uuid.UUI
 	return nil
 }
 
+// listAssets returns the versions that the changes refer to.
+func listAssets(changes []record) ([]uuid.UUID, []int) {
+	var assets []uuid.UUID
+	var versions []int
+
+	for _, change := range changes {
+		if change.kind == generated.EntryKindAsset && !change.deleted {
+			assets = append(assets, *change.asset.id)
+			versions = append(versions, *change.asset.version)
+		}
+	}
+
+	return assets, versions
+}
+
+// checkVerified refuses a draft while a digest is outstanding, by what was read together with its changes.
+func checkVerified(changes []record) error {
+	pending, violations := describeAssets(changes)
+
+	if len(violations) > 0 {
+		return refuseViolations(violations)
+	}
+
+	if len(pending) == 0 {
+		return nil
+	}
+
+	waiting := make([]unverified, len(pending))
+
+	for index, reference := range pending {
+		waiting[index] = unverified{ID: reference.ID, Name: *reference.Name, Version: *reference.Version}
+	}
+
+	return refuseUnverified(waiting)
+}
+
+// describeAssets returns the assets of a draft that are still being verified, and a violation for each that failed.
+func describeAssets(changes []record) ([]generated.AssetReference, []generated.Violation) {
+	pending := []generated.AssetReference{}
+	violations := []generated.Violation{}
+
+	for _, change := range changes {
+		if change.asset.verification == nil || change.deleted {
+			continue
+		}
+
+		switch generated.AssetVerification(*change.asset.verification) {
+		case generated.AssetVerificationDeclared:
+			pending = append(pending, *change.assetReference())
+		case generated.AssetVerificationFailed:
+			violations = append(violations, generated.Violation{
+				Code: "asset_unavailable", Introduced: true, Path: &change.path, ChangeID: change.change,
+				EnvironmentID: change.environment, Message: fmt.Sprintf(
+					"The content of %s, version %d, failed verification. Choose another version.",
+					*change.asset.name, *change.asset.version,
+				),
+			})
+		}
+	}
+
+	return pending, violations
+}
+
 // HoldAssets locks asset versions until the transaction ends, so that collection sees the reference the transaction is
-// about to commit. It fails with asset_collected when the content of one is already gone.
+// about to commit. It fails with asset_collected when the content of one is already gone, and with asset_unverified while
+// the server has not calculated its digest. Everything that writes a revision or a release must call it.
 func HoldAssets(ctx context.Context, tx pgx.Tx, assets []uuid.UUID, versions []int) error {
+	return holdAssets(ctx, tx, assets, versions, false)
+}
+
+// holdAssets also accepts versions that are being verified if declared is true, which only a draft may refer to.
+func holdAssets(ctx context.Context, tx pgx.Tx, assets []uuid.UUID, versions []int, declared bool) error {
 	// The order prevents deadlocks between transactions that hold several of the same versions.
 	const hold = `
-		SELECT v.object_id IS NOT NULL FROM asset_versions v
+		SELECT v.object_id IS NOT NULL, v.verification = 'declared', v.asset_id, v.version, a.name
+		FROM asset_versions v JOIN assets a ON a.id = v.asset_id
 		WHERE (v.asset_id, v.version) IN (SELECT * FROM unnest($1::uuid[], $2::int[]))
 		ORDER BY v.asset_id, v.version FOR UPDATE OF v`
 
@@ -135,18 +222,33 @@ func HoldAssets(ctx context.Context, tx pgx.Tx, assets []uuid.UUID, versions []i
 		return fmt.Errorf("hold assets: %w", err)
 	}
 
-	present, err := pgx.CollectRows(rows, pgx.RowTo[bool])
+	var stored, pending bool
+
+	var item unverified
+
+	missing := false
+	waiting := []unverified{}
+
+	_, err = pgx.ForEachRow(rows, []any{&stored, &pending, &item.ID, &item.Version, &item.Name}, func() error {
+		if pending {
+			waiting = append(waiting, item)
+		} else if !stored {
+			missing = true
+		}
+
+		return nil
+	})
 
 	if err != nil {
 		return fmt.Errorf("hold assets: %w", err)
 	}
 
-	for _, stored := range present {
-		if !stored {
-			return fault.Conflict(
-				"asset_collected", "An asset version this needs was deleted because nothing had used it.",
-			)
-		}
+	if missing {
+		return fault.Conflict("asset_collected", "The content of an asset version this needs has been deleted.")
+	}
+
+	if len(waiting) > 0 && !declared {
+		return refuseUnverified(waiting)
 	}
 
 	if _, err := tx.Exec(ctx, renew, assets, versions); err != nil {

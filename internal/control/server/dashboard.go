@@ -12,12 +12,14 @@ import (
 	"github.com/vontask/runtime/internal/control/httpapi"
 )
 
+// contentPolicy lacks the origins that a page may connect to, which depend on the installation.
 const contentPolicy = "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; " +
 	"font-src 'self' data:; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; " +
-	"frame-ancestors 'none'; form-action 'self'"
+	"frame-ancestors 'none'; form-action 'self'; connect-src 'self'"
 
-// dashboard serves built files and answers any other path with index.html so client-side routes can be reloaded.
-func dashboard(directory string) (http.Handler, error) {
+// dashboard serves built files and answers any other path with index.html so client-side routes can be reloaded. Its
+// pages may also connect to the given origins.
+func dashboard(directory string, origins []string) (http.Handler, error) {
 	root, err := os.OpenRoot(directory)
 
 	if err != nil {
@@ -25,6 +27,7 @@ func dashboard(directory string) (http.Handler, error) {
 	}
 
 	files := root.FS()
+	policy := strings.Join(append([]string{contentPolicy}, origins...), " ")
 
 	if _, err := fs.Stat(files, "index.html"); err != nil {
 		return nil, errors.Join(err, root.Close())
@@ -58,7 +61,7 @@ func dashboard(directory string) (http.Handler, error) {
 			header.Set("Cache-Control", "no-cache")
 		}
 
-		header.Set("Content-Security-Policy", contentPolicy)
+		header.Set("Content-Security-Policy", policy)
 
 		http.ServeFileFS(w, r, files, name)
 	}), nil

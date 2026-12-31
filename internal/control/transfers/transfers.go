@@ -47,8 +47,13 @@ const (
 	watchInterval = 5 * time.Second
 )
 
-// Limits are what the operator allows. Zero means no limit for Size and Rate.
+// Limits are what the operator allows. Zero means no limit for Size and Rate. Direct and Storage are routes beside the
+// relay, which is always allowed.
 type Limits struct {
+	Direct bool
+
+	Storage bool
+
 	Size int64
 
 	Parts int
@@ -64,7 +69,7 @@ type Limits struct {
 
 // Defaults returns the limits that apply unless the operator chooses others.
 func Defaults() Limits {
-	return Limits{Parts: 4, Slots: 32, Expiry: 24 * time.Hour, Workspace: 100}
+	return Limits{Direct: true, Storage: true, Parts: 4, Slots: 32, Expiry: 24 * time.Hour, Workspace: 100}
 }
 
 // Publisher owns the objects that transfers of one purpose write to storage.
@@ -80,6 +85,25 @@ type Publisher interface {
 	// holds the transfer's own object. Publish returns whether it has taken that object over, or ErrReplaced when the
 	// content found by Present has gone.
 	Publish(ctx context.Context, tx pgx.Tx, transfer *Transfer, finished bool) (bool, error)
+}
+
+// Verifier is a publisher whose objects may receive parts that did not pass through the server. Nothing may use such an
+// object before Confirm.
+type Verifier interface {
+	Publisher
+
+	// Offers reports whether clients may send parts to the storage of a profile themselves.
+	Offers(ctx context.Context, profile string) (bool, error)
+
+	// Declare announces complete content whose digest only its author vouches for.
+	Declare(ctx context.Context, tx pgx.Tx, transfer *Transfer) error
+
+	// Confirm makes declared content available once the server has calculated its digest. Like Publish, it returns whether
+	// it has taken the object over.
+	Confirm(ctx context.Context, tx pgx.Tx, transfer *Transfer) (bool, error)
+
+	// Reject makes declared content unusable for good.
+	Reject(ctx context.Context, tx pgx.Tx, transfer *Transfer, code string) error
 }
 
 // ErrReplaced means that content which seemed to be stored already was collected before it could be used.
@@ -154,6 +178,9 @@ type Handler struct {
 	desks map[uuid.UUID]*desk
 
 	queues map[uuid.UUID]int
+
+	// arrivals wakes a verifier when an upload has been completed at this server.
+	arrivals chan struct{}
 }
 
 func NewHandler(pool *pgxpool.Pool, options Options) *Handler {
@@ -175,6 +202,7 @@ func NewHandler(pool *pgxpool.Pool, options Options) *Handler {
 		client: &http.Client{Transport: transport}, closing: options.Closing,
 		logger: options.Logger, publishers: map[string]Publisher{}, signals: newSwitchboard(pool),
 		slots: newSlots(limits.Slots), desks: map[uuid.UUID]*desk{}, queues: map[uuid.UUID]int{},
+		arrivals: make(chan struct{}, 1),
 	}
 
 	if limits.Rate > 0 {
@@ -199,6 +227,10 @@ func (handler *Handler) Run(ctx context.Context) {
 	var tasks sync.WaitGroup
 
 	tasks.Go(func() { handler.signals.run(ctx) })
+
+	for range verifiers {
+		tasks.Go(func() { handler.verify(ctx) })
+	}
 
 	tasks.Go(func() {
 		every(ctx, watchInterval, func() {

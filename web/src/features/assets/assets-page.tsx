@@ -16,6 +16,7 @@ import {Empty, Failure, Pending} from "@/ui/notice";
 import {Page} from "@/ui/page";
 import {useToast} from "@/ui/toast";
 
+import {AssetState, explainState} from "./asset-state";
 import {UploadDialog} from "./upload-dialog";
 
 type Asset = Schema<"Asset">;
@@ -64,6 +65,7 @@ export function AssetsPage(): ReactElement {
                                 {asset.latest.label !== undefined && (
                                     <span className="ml-2 text-ink-soft">{asset.latest.label}</span>
                                 )}
+                                <div><AssetState version={asset.latest} /></div>
                             </Cell>
                             <Cell label="Size">{formatBytes(asset.latest.size)}</Cell>
                             <Cell label="Uploaded"><Moment at={asset.latest.createdAt} /></Cell>
@@ -74,6 +76,43 @@ export function AssetsPage(): ReactElement {
             {uploading && <UploadDialog onClose={() => setUploadOpen(false)} />}
             {selected !== undefined && <AssetDialog asset={selected} onClose={() => setOpenedId(undefined)} />}
         </Page>
+    );
+}
+
+interface RowProps {
+    readonly name: string;
+    readonly item: Schema<"AssetVersion">;
+}
+
+function VersionRow({name, item}: RowProps): ReactElement {
+    const {id} = useWorkspace();
+    const {assetId, version, label, digest, size, available, author, createdAt} = item;
+
+    return (
+        <li className="flex items-center gap-3 border-b border-rule py-2">
+            <div className="min-w-0 flex-1">
+                <p>
+                    <span className="font-mono text-code font-semibold">v{version}</span>
+                    {label !== undefined && <span className="ml-2">{label}</span>}
+                    <span className="ml-2 text-ink-soft">{formatBytes(size)}</span>
+                </p>
+                <p className="text-ink-soft"><Moment at={createdAt} /> by {author.name}</p>
+                <div><AssetState version={item} /></div>
+                <Digest value={digest} />
+            </div>
+            {available
+                ? (
+                    <a
+                        href={`/api/v1/workspaces/${id}/assets/${assetId}/versions/${version}/content`}
+                        download={name}
+                        aria-label={`Download v${version}`}
+                        className={buttonClass("quiet", true)}
+                    >
+                        Download
+                    </a>
+                )
+                : <span className="max-w-48 text-note text-ink-mute">{explainState(item)}</span>}
+        </li>
     );
 }
 
@@ -134,31 +173,7 @@ function AssetDialog({asset, onClose}: DialogProps): ReactElement {
                     && <Failure error={versions.error} subject="versions" retry={versions.refetch} />}
                 {versions.isPending && <Pending rows={2} />}
                 <ul className="border-t border-edge">
-                    {versions.data?.map(({version, label, digest, size, available, author, createdAt}) => (
-                        <li key={version} className="flex items-center gap-3 border-b border-rule py-2">
-                            <div className="min-w-0 flex-1">
-                                <p>
-                                    <span className="font-mono text-code font-semibold">v{version}</span>
-                                    {label !== undefined && <span className="ml-2">{label}</span>}
-                                    <span className="ml-2 text-ink-soft">{formatBytes(size)}</span>
-                                </p>
-                                <p className="text-ink-soft"><Moment at={createdAt} /> by {author.name}</p>
-                                <Digest value={digest} />
-                            </div>
-                            {available
-                                ? (
-                                    <a
-                                        href={`/api/v1/workspaces/${id}/assets/${asset.id}/versions/${version}/content`}
-                                        download={name}
-                                        aria-label={`Download v${version}`}
-                                        className={buttonClass("quiet", true)}
-                                    >
-                                        Download
-                                    </a>
-                                )
-                                : <span className="text-note text-ink-mute">Deleted because nothing used it</span>}
-                        </li>
-                    ))}
+                    {versions.data?.map(item => <VersionRow key={item.version} name={name} item={item} />)}
                 </ul>
             </div>
             {can("config.write", {scopeId}) && (

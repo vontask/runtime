@@ -10,6 +10,7 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -55,6 +56,15 @@ func (store *Local) Stream(_ context.Context, part Part, size int64, _ string, s
 	}
 
 	return "", nil
+}
+
+// Sign refuses, because only the server can write to a directory.
+func (store *Local) Sign(context.Context, Part, int64, string) (Address, error) {
+	return Address{}, ErrIndirect
+}
+
+func (store *Local) Survey(context.Context, string, string) ([]Stored, error) {
+	return nil, ErrIndirect
 }
 
 // Sweep removes staged files older than a time that the callback disowns, and returns how many there were. Their names
@@ -147,6 +157,52 @@ func (store *Remote) Stream(
 	}
 
 	return aws.ToString(written.ETag), nil
+}
+
+// Sign uses the endpoint that clients reach, which can differ from the server's own.
+func (store *Remote) Sign(ctx context.Context, part Part, size int64, digest string) (Address, error) {
+	signed, err := signPart(
+		ctx, store.current.Load().signer, store.bucket, *store.locate(part.Key), part, size, digest,
+	)
+
+	if err != nil {
+		return Address{}, err
+	}
+
+	// Browsers refuse to set the other signed headers, and send them by themselves.
+	return Address{URL: signed.URL, Headers: map[string]string{"Content-MD5": digest}}, nil
+}
+
+func (store *Remote) Survey(ctx context.Context, key string, session string) ([]Stored, error) {
+	var found []Stored
+
+	pages := s3.NewListPartsPaginator(store.current.Load().client, &s3.ListPartsInput{
+		Bucket: &store.bucket, Key: store.locate(key), UploadId: &session,
+	})
+
+	for pages.HasMorePages() {
+		page, err := pages.NextPage(ctx)
+
+		if hasCode(err, "NoSuchUpload") {
+			return nil, ErrSession
+		}
+
+		if err != nil {
+			return nil, fmt.Errorf("list parts: %w", err)
+		}
+
+		for _, part := range page.Parts {
+			found = append(found, Stored{
+				Number: int(aws.ToInt32(part.PartNumber)), Size: aws.ToInt64(part.Size), Tag: aws.ToString(part.ETag),
+			})
+		}
+	}
+
+	slices.SortFunc(found, func(first Stored, second Stored) int {
+		return first.Number - second.Number
+	})
+
+	return found, nil
 }
 
 // Sweep aborts multipart uploads begun before a time that the callback disowns, and returns how many there were.

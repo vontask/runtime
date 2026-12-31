@@ -8,6 +8,7 @@ import (
 	"io"
 	"mime"
 	"net/http"
+	"net/url"
 	"path"
 	"strconv"
 	"strings"
@@ -22,8 +23,8 @@ import (
 	"github.com/aws/smithy-go"
 )
 
-// addressLifetime covers starting a download. A transfer that has started may outlive its address.
-const addressLifetime = 15 * time.Minute
+// AddressLifetime covers starting a download or the upload of a part. One that has started may outlive its address.
+const AddressLifetime = 15 * time.Minute
 
 // Access configures S3-compatible storage. Never log it.
 type Access struct {
@@ -308,13 +309,32 @@ func (store *Remote) Locate(ctx context.Context, key string, name string) (strin
 		input.ResponseContentDisposition = aws.String(Disposition(name))
 	}
 
-	signed, err := store.current.Load().signer.PresignGetObject(ctx, input, s3.WithPresignExpires(addressLifetime))
+	signed, err := store.current.Load().signer.PresignGetObject(ctx, input, s3.WithPresignExpires(AddressLifetime))
 
 	if err != nil {
 		return "", fmt.Errorf("sign asset address: %w", err)
 	}
 
 	return signed.URL, nil
+}
+
+// Origin is what a page must be allowed to connect to before it can upload.
+func (store *Remote) Origin() string {
+	signed, err := store.current.Load().signer.PresignGetObject(
+		context.Background(), &s3.GetObjectInput{Bucket: &store.bucket, Key: store.locate("origin")},
+	)
+
+	if err != nil {
+		return ""
+	}
+
+	address, err := url.Parse(signed.URL)
+
+	if err != nil {
+		return ""
+	}
+
+	return address.Scheme + "://" + address.Host
 }
 
 func (store *Remote) Discard(ctx context.Context, key string) error {

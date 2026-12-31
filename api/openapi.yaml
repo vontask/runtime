@@ -1376,7 +1376,9 @@ paths:
       tags: [assets]
       summary: Verify the digest and create the version.
       description: >-
-        Repeating it returns the same version. Content equal to the asset's newest version returns that version.
+        Repeating it returns the same version. Content equal to the asset's newest version returns that version. After
+        parts were sent straight to storage, the version is `declared` until the server has read the whole object and
+        compared its digest, which begins by itself.
       responses:
         '201': {description: Version, content: {application/json: {schema: {$ref: '#/components/schemas/AssetVersion'}}}}
         default: {$ref: '#/components/responses/Error'}
@@ -1421,7 +1423,8 @@ paths:
       tags: [transfers]
       summary: Cancel a transfer and delete what it has received.
       description: >-
-        Fails with `transfer_placing` once the content is being put in place, and with `transfer_ended` afterwards.
+        Fails with `transfer_placing` once the content is being put in place, with `transfer_verifying` once an asset
+        version exists that is still being verified, and with `transfer_ended` afterwards.
       responses:
         '204': {description: Cancelled}
         default: {$ref: '#/components/responses/Error'}
@@ -1437,6 +1440,29 @@ paths:
       description: Whoever continues an interrupted transfer sends the parts outside these runs.
       responses:
         '200': {description: Received parts, content: {application/json: {schema: {$ref: '#/components/schemas/TransferParts'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/transfers/{transferId}/addresses:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/TransferPath'
+    post:
+      operationId: createTransferAddresses
+      x-audit: transfer.addressed
+      tags: [transfers]
+      summary: Receive addresses that write the next parts straight to storage.
+      description: >-
+        Only the author receives addresses. Each one accepts a single part with exactly the size and the MD5 digest that
+        were declared for it, and works for 15 minutes. It is a credential, so it must not be logged or shown. Send the
+        part with `PUT` and the `headers` of the address, and with no other credential. A part that storage already
+        holds is listed in `held` and receives no address. If storage cannot be reached, the same transfer continues with
+        `PUT /content`. Fails with `transfer_unsupported` when the transfer cannot use storage directly. Only refusals
+        are audited.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/TransferAddressRequest'}}}
+      responses:
+        '200': {description: Addresses, content: {application/json: {schema: {$ref: '#/components/schemas/TransferAddressList'}}}}
         default: {$ref: '#/components/responses/Error'}
 
   /workspaces/{workspaceId}/transfers/{transferId}/content:
@@ -1494,8 +1520,10 @@ paths:
       description: >-
         Only the author can complete a transfer. The digest is required unless it was declared at the beginning. An
         upload to storage has ended when this returns. An agent finishes a file for an instance afterwards, so read the
-        transfer until it has ended. For a download, the digest is the one that the client calculated, and a wrong one
-        fails the transfer with `digest_mismatch`. Repeating the request returns the first result.
+        transfer until it has ended. The same applies to an upload whose parts went straight to storage, which is
+        `verifying` until the server has read the whole object. For a download, the digest is the one that the client
+        calculated, and a wrong one fails the transfer with `digest_mismatch`. Repeating the request returns the first
+        result.
       requestBody:
         required: false
         content: {application/json: {schema: {$ref: '#/components/schemas/TransferComplete'}}}
@@ -4410,6 +4438,14 @@ components:
         name: {type: string, readOnly: true}
         digest: {type: string, readOnly: true}
         size: {type: integer, format: int64, readOnly: true}
+        verification: {$ref: '#/components/schemas/AssetVerification'}
+    AssetVerification:
+      type: string
+      readOnly: true
+      description: >-
+        `confirmed` when the server has calculated the digest of the whole content. `declared` while it still has to,
+        which prevents publication. `failed` when the content was wrong, so the version can never be used.
+      enum: [confirmed, declared, failed]
     Asset:
       type: object
       required: [id, scopeId, name, latest, createdAt, updatedAt]
@@ -4429,14 +4465,19 @@ components:
         nextCursor: {type: string}
     AssetVersion:
       type: object
-      required: [assetId, version, digest, size, available, author, createdAt]
+      required: [assetId, version, digest, size, available, verification, author, createdAt]
       properties:
         assetId: {type: string, format: uuid}
         version: {type: integer}
         digest: {type: string}
         size: {type: integer, format: int64}
         label: {type: string}
-        available: {type: boolean, description: False once unused content was deleted.}
+        available:
+          type: boolean
+          description: Whether the content can be read. False until it is confirmed, and once unused content was deleted.
+        verification: {$ref: '#/components/schemas/AssetVerification'}
+        verified: {type: integer, format: int64, description: 'How many bytes have been verified, while the version is `declared`.'}
+        failure: {type: string, description: 'Why verification failed, such as `digest_mismatch`.'}
         author: {$ref: '#/components/schemas/Actor'}
         createdAt: {type: string, format: date-time}
     AssetVersionPage:
@@ -4456,7 +4497,7 @@ components:
         size: {type: integer, format: int64, minimum: 1}
     Upload:
       type: object
-      required: [id, scopeId, name, digest, size, partSize, received, createdAt, expiresAt]
+      required: [id, scopeId, name, digest, size, partSize, received, direct, createdAt, expiresAt]
       properties:
         id: {type: string, format: uuid}
         scopeId: {type: string, format: uuid}
@@ -4466,6 +4507,9 @@ components:
         size: {type: integer, format: int64}
         partSize: {type: integer, format: int64}
         received: {type: integer, format: int64, description: The offset of the next part.}
+        direct:
+          type: boolean
+          description: Whether `POST /transfers/{transferId}/addresses` offers addresses for this upload at present.
         createdAt: {type: string, format: date-time}
         expiresAt: {type: string, format: date-time, description: Every part extends this.}
     UploadPage:
@@ -4507,7 +4551,14 @@ components:
         size: {type: integer, format: int64, description: Absent until the source has reported it. An archive has one once all of it is written.}
         partSize: {type: integer, format: int64}
         received: {type: integer, format: int64}
-        rate: {type: integer, format: int64, description: Recent bytes for each second. Zero unless the transfer is running.}
+        verified:
+          type: integer
+          format: int64
+          description: How many bytes the server has read back. Absent unless parts went straight to storage.
+        rate:
+          type: integer
+          format: int64
+          description: Recent bytes for each second. Zero unless content is arriving or being read back.
         digest: {type: string, description: SHA-256 of the whole file.}
         author: {$ref: '#/components/schemas/Actor'}
         createdAt: {type: string, format: date-time}
@@ -4546,6 +4597,35 @@ components:
         size: {type: integer, format: int64}
         partSize: {type: integer, format: int64}
         received: {type: array, description: Runs of received bytes in order., items: {$ref: '#/components/schemas/TransferSpan'}}
+    TransferAddressRequest:
+      type: object
+      required: [parts]
+      properties:
+        parts:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items:
+            type: object
+            required: [offset, digest]
+            properties:
+              offset: {type: integer, format: int64, minimum: 0}
+              digest: {type: string, minLength: 24, maxLength: 24, description: 'MD5 of the part in base64, as in `Content-MD5`.'}
+    TransferAddress:
+      type: object
+      required: [offset, size, url, headers]
+      properties:
+        offset: {type: integer, format: int64}
+        size: {type: integer, format: int64}
+        url: {type: string, description: A credential. Never log or show it.}
+        headers: {type: object, additionalProperties: {type: string}, description: Headers that the request must have.}
+    TransferAddressList:
+      type: object
+      required: [items, held, expiresAt]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/TransferAddress'}}
+        held: {type: array, description: The offsets of requested parts that storage already holds., items: {type: integer, format: int64}}
+        expiresAt: {type: string, format: date-time}
     TransferComplete:
       type: object
       properties:
@@ -4671,6 +4751,10 @@ components:
         items: {type: array, items: {$ref: '#/components/schemas/PreviewItem'}}
         violations: {type: array, items: {$ref: '#/components/schemas/Violation'}}
         conflicts: {type: array, items: {$ref: '#/components/schemas/Conflict'}}
+        pendingAssets:
+          type: array
+          description: Assets of the draft that are still being verified. Publication fails with `asset_unverified` until then.
+          items: {$ref: '#/components/schemas/AssetReference'}
         nextCursor: {type: string}
     PreviewItem:
       type: object

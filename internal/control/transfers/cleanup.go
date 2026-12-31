@@ -8,6 +8,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 
 	"github.com/vontask/runtime/internal/control/access"
 	"github.com/vontask/runtime/internal/protocol"
@@ -123,19 +124,19 @@ func (handler *Handler) Clean(ctx context.Context) error {
 	return errors.Join(failures...)
 }
 
-// expire leaves a transfer alone while its content is put in place, unless the agent has been away for too long to ever
-// say how that ended.
+// expire leaves a transfer alone while the server verifies it, and while its content is put in place, unless the agent
+// has been away for too long to ever say how that ended.
 func (handler *Handler) expire(ctx context.Context) error {
 	const statement = `
 		SELECT id, workspace_id FROM transfers
-		WHERE finished_at IS NULL AND expires_at <= now()
+		WHERE finished_at IS NULL AND expires_at <= now() AND verified IS NULL
 			AND (state <> 'placing' OR expires_at <= now() - $1::interval)
 		ORDER BY expires_at LIMIT $2`
 
 	ctx = access.Attach(ctx, access.System)
 
 	return handler.each(ctx, statement, []any{abandoned, batchSize}, func(tx pgx.Tx, transfer *Transfer) error {
-		if transfer.Ended() || time.Now().Before(transfer.expires) {
+		if transfer.Ended() || transfer.Verifying() || time.Now().Before(transfer.expires) {
 			return nil
 		}
 
@@ -160,7 +161,9 @@ func (handler *Handler) discard(ctx context.Context) error {
 		UPDATE transfer_ends SET attempt = attempt + 1, claimed_until = clock_timestamp() + $2::interval
 		WHERE transfer_id = $1 AND side = 'target'`
 
-	const forget = "UPDATE transfers SET object_key = NULL WHERE id = $1"
+	// A part that was on its way during the deletion can survive it. While an address works, the deletion is repeated.
+	const forget = `
+		UPDATE transfers SET object_key = NULL WHERE id = $1 AND (addressed_until IS NULL OR addressed_until < now())`
 
 	const retry = "UPDATE transfer_ends SET claimed_until = NULL WHERE transfer_id = $1 AND side = 'target'"
 
@@ -185,14 +188,20 @@ func (handler *Handler) discard(ctx context.Context) error {
 	for _, transfer := range taken {
 		err := handler.erase(ctx, transfer)
 
+		var forgotten pgconn.CommandTag
+
 		if err == nil {
-			_, err = handler.pool.Exec(ctx, forget, transfer.ID)
+			forgotten, err = handler.pool.Exec(ctx, forget, transfer.ID)
 		}
 
-		if err != nil {
-			_, failure := handler.pool.Exec(ctx, retry, transfer.ID)
+		if forgotten.RowsAffected() > 0 {
+			continue
+		}
 
-			failures = append(failures, fmt.Errorf("transfer %s: %w", transfer.ID, errors.Join(err, failure)))
+		_, failure := handler.pool.Exec(ctx, retry, transfer.ID)
+
+		if err := errors.Join(err, failure); err != nil {
+			failures = append(failures, fmt.Errorf("transfer %s: %w", transfer.ID, err))
 		}
 	}
 

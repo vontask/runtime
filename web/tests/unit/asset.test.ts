@@ -11,7 +11,8 @@ const network = vi.hoisted(() => {
     const Native = globalThis.Request;
     const hooks = {answer: ({url}: Request): Promise<Response> => Promise.reject(new Error(`No server for ${url}.`))};
 
-    globalThis.fetch = input => hooks.answer(input as Request);
+    globalThis.fetch = (input, options) =>
+        hooks.answer(input instanceof Native ? input : new Request(input, options));
 
     globalThis.Request = class extends Native {
         public constructor(input: RequestInfo | URL, options?: RequestInit) {
@@ -161,6 +162,122 @@ describe("uploadAsset", () => {
             .rejects.toMatchObject({name: "AbortError"});
 
         expect(server.calls).not.toContain("POST complete");
+    });
+});
+
+describe("uploads straight to storage", () => {
+    /** An API and a store that receive the same content in parts of four bytes. */
+    function serveStore(refuse: (offset: number, attempt: number) => Response | "blocked" | undefined, held: number[]) {
+        const parts = new Map<number, Uint8Array>(held.map(offset => [offset, content.slice(offset, offset + 4)]));
+        const attempts = new Map<number, number>();
+        const relayed: number[] = [];
+        const received = (): number => [0, 4, 8].find(offset => !parts.has(offset)) ?? content.length;
+
+        network.answer = async request => {
+            request.signal.throwIfAborted();
+
+            const address = new URL(request.url);
+            const offset = Number(address.searchParams.get("offset"));
+            const last = address.pathname.split("/").at(-1);
+
+            const upload = {
+                id: "upload", size: content.length, partSize: PART_SIZE, received: received(), direct: true,
+            };
+
+            if (address.host === "store.test") {
+                const part = new Uint8Array(await request.arrayBuffer());
+                const attempt = (attempts.get(offset) ?? 0) + 1;
+
+                attempts.set(offset, attempt);
+
+                expect(request.headers.get("Content-MD5")).toBe(createHash("md5").update(part).digest("base64"));
+                expect(request.credentials).toBe("omit");
+
+                const verdict = refuse(offset, attempt);
+
+                if (verdict === "blocked") {
+                    throw new TypeError("Failed to fetch");
+                }
+
+                if (verdict === undefined) {
+                    parts.set(offset, part);
+                }
+
+                return verdict ?? new Response(null, {status: 200});
+            }
+
+            switch (last) {
+                case "parts":
+                    return reply(200, {received: [...parts.keys()].map(start => ({offset: start, size: 4}))});
+                case "addresses": {
+                    const {parts: wanted} = await request.json() as {parts: {offset: number; digest: string}[]};
+
+                    return reply(200, {
+                        held: [],
+                        expiresAt: "2026-12-31T00:00:00Z",
+                        items: wanted.map(item => ({
+                            offset: item.offset,
+                            size: Math.min(4, content.length - item.offset),
+                            url: `https://store.test/bucket?offset=${item.offset}`,
+                            headers: {"Content-MD5": item.digest, "Content-Length": "4"},
+                        })),
+                    });
+                }
+                case "content":
+                    relayed.push(offset);
+                    parts.set(offset, new Uint8Array(await request.arrayBuffer()));
+
+                    return reply(200, {...upload, received: received()});
+                case "complete":
+                    return reply(201, {assetId: "asset", version: 1, verification: "declared"});
+                default:
+                    return reply(200, upload);
+            }
+        };
+
+        const read = () => new Uint8Array([0, 4, 8].flatMap(offset => [...parts.get(offset) ?? []]));
+
+        return {attempts, relayed, read};
+    }
+
+    it("sends only what storage lacks and replaces an expired address", async () => {
+        vi.useFakeTimers().setTimerTickMode("nextTimerAsync");
+
+        const store = serveStore(
+            (offset, attempt) => offset === 8 && attempt === 1 ? new Response(null, {status: 403}) : undefined,
+            [0],
+        );
+
+        await expect(start()).resolves.toMatchObject({verification: "declared"});
+
+        expect(store.read()).toEqual(content);
+        expect([...store.attempts].sort()).toEqual([[4, 1], [8, 2]]);
+        expect(store.relayed).toEqual([]);
+    });
+
+    it("goes through the server when the browser cannot reach storage", async () => {
+        vi.useFakeTimers().setTimerTickMode("nextTimerAsync");
+
+        const store = serveStore(() => "blocked", []);
+
+        await expect(start()).resolves.toMatchObject({version: 1});
+
+        expect(store.read()).toEqual(content);
+        expect(store.relayed).toEqual([0, 4, 8]);
+    });
+
+    it("stops at a cancellation without falling back", async () => {
+        const controller = new AbortController();
+
+        const store = serveStore(() => {
+            controller.abort();
+
+            return "blocked";
+        }, []);
+
+        await expect(start(undefined, controller.signal)).rejects.toMatchObject({name: "AbortError"});
+
+        expect(store.relayed).toEqual([]);
     });
 });
 

@@ -18,6 +18,7 @@ import {Item, Menu} from "@/ui/menu";
 import {Moment} from "@/ui/moment";
 import {Callout, Failure, Pending} from "@/ui/notice";
 import {Page, Section} from "@/ui/page";
+import {Status} from "@/ui/status";
 import {useToast} from "@/ui/toast";
 
 import {ChangeTable} from "./change-table";
@@ -86,6 +87,7 @@ export function DraftPage(): ReactElement {
     const introduced: readonly Schema<"Violation">[] = violations.filter(violation => violation.introduced);
     const existing: readonly Schema<"Violation">[] = violations.filter(violation => !violation.introduced);
     const conflicts: readonly Schema<"Conflict">[] = first?.conflicts ?? [];
+    const pending: readonly Schema<"AssetReference">[] = first?.pendingAssets ?? [];
     const items: readonly Change[] = changes.data ?? [];
 
     const publishable: boolean = items.every(({scopeId, environmentId}) => can(
@@ -93,7 +95,7 @@ export function DraftPage(): ReactElement {
         {scopeId, environmentId},
     ));
 
-    const stuck: boolean = introduced.length > 0 || conflicts.length > 0;
+    const stuck: boolean = introduced.length > 0 || conflicts.length > 0 || pending.length > 0;
     const demands: readonly Schema<"Requirement">[] = standing.data === undefined ? [] : listUnmet(standing.data);
     const direct: boolean = publishable && demands.length === 0;
     const unready: boolean = items.length === 0 || stuck || !preview.isSuccess || standing.isLoading;
@@ -164,6 +166,7 @@ export function DraftPage(): ReactElement {
                 </Callout>
             )}
             {open && conflicts.length > 0 && <Conflicts conflicts={conflicts} />}
+            {open && pending.length > 0 && <PendingAssets assets={pending} />}
             {open && introduced.length > 0 && (
                 <Violations title="This draft cannot be published yet" violations={introduced} />
             )}
@@ -237,6 +240,28 @@ function Conflicts({conflicts}: {readonly conflicts: readonly Schema<"Conflict">
                     Remove these changes to publish the rest, then make them again in a new draft, which starts from the
                     latest revision.
                 </p>
+            </Callout>
+        </div>
+    );
+}
+
+function PendingAssets({assets}: {readonly assets: readonly Schema<"AssetReference">[]}): ReactElement {
+    return (
+        <div className="mb-3">
+            <Callout>
+                <p className="font-semibold text-ink">Waiting for verification</p>
+                <p className="mt-1">
+                    The server is checking what storage received. This draft can be published once that is done.
+                </p>
+                <ul className="mt-1">
+                    {assets.map(({id, name, version}) => (
+                        <li key={`${id}/${version}`}>
+                            <Status tone="moving">
+                                <code className="font-mono text-code">{name ?? "An asset"}</code> v{version}
+                            </Status>
+                        </li>
+                    ))}
+                </ul>
             </Callout>
         </div>
     );

@@ -695,7 +695,9 @@ func (estate *estate) example(t *testing.T, endpoint *endpoint, name string, sch
 		return value
 	}
 
-	for _, candidate := range []string{"stolen", "000000", strings.Repeat("b", 64), "stolen words"} {
+	digests := []string{strings.Repeat("b", 64), "1B2M2Y8AsgTpgAmY7PhCfg=="}
+
+	for _, candidate := range append([]string{"stolen", "000000", "stolen words"}, digests...) {
 		if schema.VisitJSON(candidate) == nil {
 			return candidate
 		}

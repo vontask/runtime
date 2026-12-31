@@ -52,11 +52,13 @@ const (
 		SELECT 1 FROM release_assets u JOIN releases r ON r.id = u.release_id
 		WHERE u.asset_id = v.asset_id AND u.version = v.version AND r.expired_at IS NULL`
 
-	// held is true for a version, v, that something other than a release uses. The second parameter is the oldest kept
-	// revision. An entry counts when it held the version at that revision or later.
+	// held is true for a version, v, that something other than a release uses. A newer version counts as the newest only
+	// once it is confirmed. The second parameter is the oldest kept revision. An entry counts when it held the version at
+	// that revision or later.
 	held = `(
-		EXISTS (SELECT 1 FROM assets a
-			WHERE a.id = v.asset_id AND a.archived_at IS NULL AND a.latest_version = v.version)
+		EXISTS (SELECT 1 FROM assets a WHERE a.id = v.asset_id AND a.archived_at IS NULL AND NOT EXISTS (
+			SELECT 1 FROM asset_versions n
+			WHERE n.asset_id = a.id AND n.version > v.version AND n.verification = 'confirmed'))
 		OR EXISTS (SELECT 1 FROM draft_changes c JOIN drafts d ON d.id = c.draft_id
 			WHERE c.asset_id = v.asset_id AND c.asset_version = v.version AND d.state IN ('open', 'submitted'))
 		OR EXISTS (SELECT 1 FROM entry_versions x

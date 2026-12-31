@@ -71,6 +71,27 @@ func (e AgentState) Valid() bool {
 	}
 }
 
+// Defines values for AssetVerification.
+const (
+	AssetVerificationConfirmed AssetVerification = "confirmed"
+	AssetVerificationDeclared  AssetVerification = "declared"
+	AssetVerificationFailed    AssetVerification = "failed"
+)
+
+// Valid indicates whether the value is a known member of the AssetVerification enum.
+func (e AssetVerification) Valid() bool {
+	switch e {
+	case AssetVerificationConfirmed:
+		return true
+	case AssetVerificationDeclared:
+		return true
+	case AssetVerificationFailed:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for AuditOutcome.
 const (
 	AuditOutcomeDenied    AuditOutcome = "denied"
@@ -1596,9 +1617,15 @@ type AssetReference struct {
 	Name       *string            `json:"name,omitempty"`
 	Size       *int64             `json:"size,omitempty"`
 
+	// Verification `confirmed` when the server has calculated the digest of the whole content. `declared` while it still has to, which prevents publication. `failed` when the content was wrong, so the version can never be used.
+	Verification *AssetVerification `json:"verification,omitempty"`
+
 	// Version The newest version is pinned when this is absent.
 	Version *int `json:"version,omitempty"`
 }
+
+// AssetVerification `confirmed` when the server has calculated the digest of the whole content. `declared` while it still has to, which prevents publication. `failed` when the content was wrong, so the version can never be used.
+type AssetVerification string
 
 // AssetVersion defines model for AssetVersion.
 type AssetVersion struct {
@@ -1607,13 +1634,22 @@ type AssetVersion struct {
 	// Author Who performed an action. The name is the one recorded at the time.
 	Author Actor `json:"author"`
 
-	// Available False once unused content was deleted.
+	// Available Whether the content can be read. False until it is confirmed, and once unused content was deleted.
 	Available bool      `json:"available"`
 	CreatedAt time.Time `json:"createdAt"`
 	Digest    string    `json:"digest"`
-	Label     *string   `json:"label,omitempty"`
-	Size      int64     `json:"size"`
-	Version   int       `json:"version"`
+
+	// Failure Why verification failed, such as `digest_mismatch`.
+	Failure *string `json:"failure,omitempty"`
+	Label   *string `json:"label,omitempty"`
+	Size    int64   `json:"size"`
+
+	// Verification `confirmed` when the server has calculated the digest of the whole content. `declared` while it still has to, which prevents publication. `failed` when the content was wrong, so the version can never be used.
+	Verification *AssetVerification `json:"verification,omitempty"`
+
+	// Verified How many bytes have been verified, while the version is `declared`.
+	Verified *int64 `json:"verified,omitempty"`
+	Version  int    `json:"version"`
 }
 
 // AssetVersionPage defines model for AssetVersionPage.
@@ -3369,7 +3405,10 @@ type Preview struct {
 	Conflicts  []Conflict    `json:"conflicts"`
 	Items      []PreviewItem `json:"items"`
 	NextCursor *string       `json:"nextCursor,omitempty"`
-	Violations []Violation   `json:"violations"`
+
+	// PendingAssets Assets of the draft that are still being verified. Publication fails with `asset_unverified` until then.
+	PendingAssets *[]AssetReference `json:"pendingAssets,omitempty"`
+	Violations    []Violation       `json:"violations"`
 }
 
 // PreviewItem defines model for PreviewItem.
@@ -4416,7 +4455,7 @@ type Transfer struct {
 	// Purpose What the transfer serves, such as `asset`, `upload`, or `download`.
 	Purpose string `json:"purpose"`
 
-	// Rate Recent bytes for each second. Zero unless the transfer is running.
+	// Rate Recent bytes for each second. Zero unless content is arriving or being read back.
 	Rate int64 `json:"rate"`
 
 	// Reason Why nothing is moving.
@@ -4430,10 +4469,42 @@ type Transfer struct {
 	StartedAt *time.Time    `json:"startedAt,omitempty"`
 	State     TransferState `json:"state"`
 	Target    TransferEnd   `json:"target"`
+
+	// Verified How many bytes the server has read back. Absent unless parts went straight to storage.
+	Verified *int64 `json:"verified,omitempty"`
 }
 
 // TransferRoute defines model for Transfer.Route.
 type TransferRoute string
+
+// TransferAddress defines model for TransferAddress.
+type TransferAddress struct {
+	// Headers Headers that the request must have.
+	Headers map[string]string `json:"headers"`
+	Offset  int64             `json:"offset"`
+	Size    int64             `json:"size"`
+
+	// URL A credential. Never log or show it.
+	URL string `json:"url"`
+}
+
+// TransferAddressList defines model for TransferAddressList.
+type TransferAddressList struct {
+	ExpiresAt time.Time `json:"expiresAt"`
+
+	// Held The offsets of requested parts that storage already holds.
+	Held  []int64           `json:"held"`
+	Items []TransferAddress `json:"items"`
+}
+
+// TransferAddressRequest defines model for TransferAddressRequest.
+type TransferAddressRequest struct {
+	Parts []struct {
+		// Digest MD5 of the part in base64, as in `Content-MD5`.
+		Digest string `json:"digest"`
+		Offset int64  `json:"offset"`
+	} `json:"parts"`
+}
 
 // TransferComplete defines model for TransferComplete.
 type TransferComplete struct {
@@ -4489,6 +4560,9 @@ type TransferState string
 type Upload struct {
 	CreatedAt time.Time `json:"createdAt"`
 	Digest    string    `json:"digest"`
+
+	// Direct Whether `POST /transfers/{transferId}/addresses` offers addresses for this upload at present.
+	Direct bool `json:"direct"`
 
 	// ExpiresAt Every part extends this.
 	ExpiresAt time.Time          `json:"expiresAt"`
@@ -5903,6 +5977,9 @@ type CreateTemplateVersionJSONRequestBody = TemplateVersionCreate
 
 // CreateTokenJSONRequestBody defines body for CreateToken for application/json ContentType.
 type CreateTokenJSONRequestBody = TokenCreate
+
+// CreateTransferAddressesJSONRequestBody defines body for CreateTransferAddresses for application/json ContentType.
+type CreateTransferAddressesJSONRequestBody = TransferAddressRequest
 
 // CompleteTransferJSONRequestBody defines body for CompleteTransfer for application/json ContentType.
 type CompleteTransferJSONRequestBody = TransferComplete
@@ -8008,7 +8085,7 @@ type ClientInterface interface {
 
 	// CancelTransfer Cancel a transfer and delete what it has received.
 	//
-	// Fails with `transfer_placing` once the content is being put in place, and with `transfer_ended` afterwards.
+	// Fails with `transfer_placing` once the content is being put in place, with `transfer_verifying` once an asset version exists that is still being verified, and with `transfer_ended` afterwards.
 	//
 	// Corresponds with DELETE /workspaces/{workspaceId}/transfers/{transferId} (the `CancelTransfer` operationId).
 	CancelTransfer(ctx context.Context, workspaceID WorkspaceID, transferID TransferPath, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -8018,9 +8095,27 @@ type ClientInterface interface {
 	// Corresponds with GET /workspaces/{workspaceId}/transfers/{transferId} (the `GetTransfer` operationId).
 	GetTransfer(ctx context.Context, workspaceID WorkspaceID, transferID TransferPath, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// CreateTransferAddressesWithBody Receive addresses that write the next parts straight to storage.
+	//
+	// Only the author receives addresses. Each one accepts a single part with exactly the size and the MD5 digest that were declared for it, and works for 15 minutes. It is a credential, so it must not be logged or shown. Send the part with `PUT` and the `headers` of the address, and with no other credential. A part that storage already holds is listed in `held` and receives no address. If storage cannot be reached, the same transfer continues with `PUT /content`. Fails with `transfer_unsupported` when the transfer cannot use storage directly. Only refusals are audited.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/transfers/{transferId}/addresses (the `CreateTransferAddresses` operationId).
+	CreateTransferAddressesWithBody(ctx context.Context, workspaceID WorkspaceID, transferID TransferPath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateTransferAddresses Receive addresses that write the next parts straight to storage.
+	//
+	// Only the author receives addresses. Each one accepts a single part with exactly the size and the MD5 digest that were declared for it, and works for 15 minutes. It is a credential, so it must not be logged or shown. Send the part with `PUT` and the `headers` of the address, and with no other credential. A part that storage already holds is listed in `held` and receives no address. If storage cannot be reached, the same transfer continues with `PUT /content`. Fails with `transfer_unsupported` when the transfer cannot use storage directly. Only refusals are audited.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/transfers/{transferId}/addresses (the `CreateTransferAddresses` operationId).
+	CreateTransferAddresses(ctx context.Context, workspaceID WorkspaceID, transferID TransferPath, body CreateTransferAddressesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// CompleteTransferWithBody Verify the whole file, and publish or place it.
 	//
-	// Only the author can complete a transfer. The digest is required unless it was declared at the beginning. An upload to storage has ended when this returns. An agent finishes a file for an instance afterwards, so read the transfer until it has ended. For a download, the digest is the one that the client calculated, and a wrong one fails the transfer with `digest_mismatch`. Repeating the request returns the first result.
+	// Only the author can complete a transfer. The digest is required unless it was declared at the beginning. An upload to storage has ended when this returns. An agent finishes a file for an instance afterwards, so read the transfer until it has ended. The same applies to an upload whose parts went straight to storage, which is `verifying` until the server has read the whole object. For a download, the digest is the one that the client calculated, and a wrong one fails the transfer with `digest_mismatch`. Repeating the request returns the first result.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -8029,7 +8124,7 @@ type ClientInterface interface {
 
 	// CompleteTransfer Verify the whole file, and publish or place it.
 	//
-	// Only the author can complete a transfer. The digest is required unless it was declared at the beginning. An upload to storage has ended when this returns. An agent finishes a file for an instance afterwards, so read the transfer until it has ended. For a download, the digest is the one that the client calculated, and a wrong one fails the transfer with `digest_mismatch`. Repeating the request returns the first result.
+	// Only the author can complete a transfer. The digest is required unless it was declared at the beginning. An upload to storage has ended when this returns. An agent finishes a file for an instance afterwards, so read the transfer until it has ended. The same applies to an upload whose parts went straight to storage, which is `verifying` until the server has read the whole object. For a download, the digest is the one that the client calculated, and a wrong one fails the transfer with `digest_mismatch`. Repeating the request returns the first result.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -8106,7 +8201,7 @@ type ClientInterface interface {
 
 	// CompleteUpload Verify the digest and create the version.
 	//
-	// Repeating it returns the same version. Content equal to the asset's newest version returns that version.
+	// Repeating it returns the same version. Content equal to the asset's newest version returns that version. After parts were sent straight to storage, the version is `declared` until the server has read the whole object and compared its digest, which begins by itself.
 	//
 	// Corresponds with POST /workspaces/{workspaceId}/uploads/{uploadId}/complete (the `CompleteUpload` operationId).
 	CompleteUpload(ctx context.Context, workspaceID WorkspaceID, uploadID UploadPath, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -12995,7 +13090,7 @@ func (c *Client) ListTransfers(ctx context.Context, workspaceID WorkspaceID, par
 
 // CancelTransfer Cancel a transfer and delete what it has received.
 //
-// Fails with `transfer_placing` once the content is being put in place, and with `transfer_ended` afterwards.
+// Fails with `transfer_placing` once the content is being put in place, with `transfer_verifying` once an asset version exists that is still being verified, and with `transfer_ended` afterwards.
 //
 // Corresponds with DELETE /workspaces/{workspaceId}/transfers/{transferId} (the `CancelTransfer` operationId).
 func (c *Client) CancelTransfer(ctx context.Context, workspaceID WorkspaceID, transferID TransferPath, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -13025,9 +13120,47 @@ func (c *Client) GetTransfer(ctx context.Context, workspaceID WorkspaceID, trans
 	return c.Client.Do(req)
 }
 
+// CreateTransferAddressesWithBody Receive addresses that write the next parts straight to storage.
+//
+// Only the author receives addresses. Each one accepts a single part with exactly the size and the MD5 digest that were declared for it, and works for 15 minutes. It is a credential, so it must not be logged or shown. Send the part with `PUT` and the `headers` of the address, and with no other credential. A part that storage already holds is listed in `held` and receives no address. If storage cannot be reached, the same transfer continues with `PUT /content`. Fails with `transfer_unsupported` when the transfer cannot use storage directly. Only refusals are audited.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/transfers/{transferId}/addresses (the `CreateTransferAddresses` operationId).
+func (c *Client) CreateTransferAddressesWithBody(ctx context.Context, workspaceID WorkspaceID, transferID TransferPath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateTransferAddressesRequestWithBody(c.Server, workspaceID, transferID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateTransferAddresses Receive addresses that write the next parts straight to storage.
+//
+// Only the author receives addresses. Each one accepts a single part with exactly the size and the MD5 digest that were declared for it, and works for 15 minutes. It is a credential, so it must not be logged or shown. Send the part with `PUT` and the `headers` of the address, and with no other credential. A part that storage already holds is listed in `held` and receives no address. If storage cannot be reached, the same transfer continues with `PUT /content`. Fails with `transfer_unsupported` when the transfer cannot use storage directly. Only refusals are audited.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/transfers/{transferId}/addresses (the `CreateTransferAddresses` operationId).
+func (c *Client) CreateTransferAddresses(ctx context.Context, workspaceID WorkspaceID, transferID TransferPath, body CreateTransferAddressesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateTransferAddressesRequest(c.Server, workspaceID, transferID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // CompleteTransferWithBody Verify the whole file, and publish or place it.
 //
-// Only the author can complete a transfer. The digest is required unless it was declared at the beginning. An upload to storage has ended when this returns. An agent finishes a file for an instance afterwards, so read the transfer until it has ended. For a download, the digest is the one that the client calculated, and a wrong one fails the transfer with `digest_mismatch`. Repeating the request returns the first result.
+// Only the author can complete a transfer. The digest is required unless it was declared at the beginning. An upload to storage has ended when this returns. An agent finishes a file for an instance afterwards, so read the transfer until it has ended. The same applies to an upload whose parts went straight to storage, which is `verifying` until the server has read the whole object. For a download, the digest is the one that the client calculated, and a wrong one fails the transfer with `digest_mismatch`. Repeating the request returns the first result.
 //
 // Takes any type of body and a specified content type.
 //
@@ -13046,7 +13179,7 @@ func (c *Client) CompleteTransferWithBody(ctx context.Context, workspaceID Works
 
 // CompleteTransfer Verify the whole file, and publish or place it.
 //
-// Only the author can complete a transfer. The digest is required unless it was declared at the beginning. An upload to storage has ended when this returns. An agent finishes a file for an instance afterwards, so read the transfer until it has ended. For a download, the digest is the one that the client calculated, and a wrong one fails the transfer with `digest_mismatch`. Repeating the request returns the first result.
+// Only the author can complete a transfer. The digest is required unless it was declared at the beginning. An upload to storage has ended when this returns. An agent finishes a file for an instance afterwards, so read the transfer until it has ended. The same applies to an upload whose parts went straight to storage, which is `verifying` until the server has read the whole object. For a download, the digest is the one that the client calculated, and a wrong one fails the transfer with `digest_mismatch`. Repeating the request returns the first result.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -13233,7 +13366,7 @@ func (c *Client) GetUpload(ctx context.Context, workspaceID WorkspaceID, uploadI
 
 // CompleteUpload Verify the digest and create the version.
 //
-// Repeating it returns the same version. Content equal to the asset's newest version returns that version.
+// Repeating it returns the same version. Content equal to the asset's newest version returns that version. After parts were sent straight to storage, the version is `declared` until the server has read the whole object and compared its digest, which begins by itself.
 //
 // Corresponds with POST /workspaces/{workspaceId}/uploads/{uploadId}/complete (the `CompleteUpload` operationId).
 func (c *Client) CompleteUpload(ctx context.Context, workspaceID WorkspaceID, uploadID UploadPath, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -25423,6 +25556,60 @@ func NewGetTransferRequest(server string, workspaceID WorkspaceID, transferID Tr
 	return req, nil
 }
 
+// NewCreateTransferAddressesRequest calls the generic CreateTransferAddresses builder with application/json body
+func NewCreateTransferAddressesRequest(server string, workspaceID WorkspaceID, transferID TransferPath, body CreateTransferAddressesJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateTransferAddressesRequestWithBody(server, workspaceID, transferID, "application/json", bodyReader)
+}
+
+// NewCreateTransferAddressesRequestWithBody constructs an http.Request for the CreateTransferAddresses method, with any body, and a specified content type
+func NewCreateTransferAddressesRequestWithBody(server string, workspaceID WorkspaceID, transferID TransferPath, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "transferId", transferID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/transfers/" + pathParam1 + "/addresses"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewCompleteTransferRequest calls the generic CompleteTransfer builder with application/json body
 func NewCompleteTransferRequest(server string, workspaceID WorkspaceID, transferID TransferPath, body CompleteTransferJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -28804,7 +28991,7 @@ type ClientWithResponsesInterface interface {
 
 	// CancelTransferWithResponse Cancel a transfer and delete what it has received.
 	//
-	// Fails with `transfer_placing` once the content is being put in place, and with `transfer_ended` afterwards.
+	// Fails with `transfer_placing` once the content is being put in place, with `transfer_verifying` once an asset version exists that is still being verified, and with `transfer_ended` afterwards.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -28818,9 +29005,27 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /workspaces/{workspaceId}/transfers/{transferId} (the `GetTransfer` operationId).
 	GetTransferWithResponse(ctx context.Context, workspaceID WorkspaceID, transferID TransferPath, reqEditors ...RequestEditorFn) (*GetTransferResponse, error)
 
+	// CreateTransferAddressesWithBodyWithResponse Receive addresses that write the next parts straight to storage.
+	//
+	// Only the author receives addresses. Each one accepts a single part with exactly the size and the MD5 digest that were declared for it, and works for 15 minutes. It is a credential, so it must not be logged or shown. Send the part with `PUT` and the `headers` of the address, and with no other credential. A part that storage already holds is listed in `held` and receives no address. If storage cannot be reached, the same transfer continues with `PUT /content`. Fails with `transfer_unsupported` when the transfer cannot use storage directly. Only refusals are audited.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/transfers/{transferId}/addresses (the `CreateTransferAddresses` operationId).
+	CreateTransferAddressesWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, transferID TransferPath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateTransferAddressesResponse, error)
+
+	// CreateTransferAddressesWithResponse Receive addresses that write the next parts straight to storage.
+	//
+	// Only the author receives addresses. Each one accepts a single part with exactly the size and the MD5 digest that were declared for it, and works for 15 minutes. It is a credential, so it must not be logged or shown. Send the part with `PUT` and the `headers` of the address, and with no other credential. A part that storage already holds is listed in `held` and receives no address. If storage cannot be reached, the same transfer continues with `PUT /content`. Fails with `transfer_unsupported` when the transfer cannot use storage directly. Only refusals are audited.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/transfers/{transferId}/addresses (the `CreateTransferAddresses` operationId).
+	CreateTransferAddressesWithResponse(ctx context.Context, workspaceID WorkspaceID, transferID TransferPath, body CreateTransferAddressesJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateTransferAddressesResponse, error)
+
 	// CompleteTransferWithBodyWithResponse Verify the whole file, and publish or place it.
 	//
-	// Only the author can complete a transfer. The digest is required unless it was declared at the beginning. An upload to storage has ended when this returns. An agent finishes a file for an instance afterwards, so read the transfer until it has ended. For a download, the digest is the one that the client calculated, and a wrong one fails the transfer with `digest_mismatch`. Repeating the request returns the first result.
+	// Only the author can complete a transfer. The digest is required unless it was declared at the beginning. An upload to storage has ended when this returns. An agent finishes a file for an instance afterwards, so read the transfer until it has ended. The same applies to an upload whose parts went straight to storage, which is `verifying` until the server has read the whole object. For a download, the digest is the one that the client calculated, and a wrong one fails the transfer with `digest_mismatch`. Repeating the request returns the first result.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -28829,7 +29034,7 @@ type ClientWithResponsesInterface interface {
 
 	// CompleteTransferWithResponse Verify the whole file, and publish or place it.
 	//
-	// Only the author can complete a transfer. The digest is required unless it was declared at the beginning. An upload to storage has ended when this returns. An agent finishes a file for an instance afterwards, so read the transfer until it has ended. For a download, the digest is the one that the client calculated, and a wrong one fails the transfer with `digest_mismatch`. Repeating the request returns the first result.
+	// Only the author can complete a transfer. The digest is required unless it was declared at the beginning. An upload to storage has ended when this returns. An agent finishes a file for an instance afterwards, so read the transfer until it has ended. The same applies to an upload whose parts went straight to storage, which is `verifying` until the server has read the whole object. For a download, the digest is the one that the client calculated, and a wrong one fails the transfer with `digest_mismatch`. Repeating the request returns the first result.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -28920,7 +29125,7 @@ type ClientWithResponsesInterface interface {
 
 	// CompleteUploadWithResponse Verify the digest and create the version.
 	//
-	// Repeating it returns the same version. Content equal to the asset's newest version returns that version.
+	// Repeating it returns the same version. Content equal to the asset's newest version returns that version. After parts were sent straight to storage, the version is `declared` until the server has read the whole object and compared its digest, which begins by itself.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -38811,6 +39016,54 @@ func (r GetTransferResponse) ContentType() string {
 	return ""
 }
 
+type CreateTransferAddressesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *TransferAddressList
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r CreateTransferAddressesResponse) GetJSON200() *TransferAddressList {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r CreateTransferAddressesResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateTransferAddressesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateTransferAddressesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateTransferAddressesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateTransferAddressesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type CompleteTransferResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -43684,7 +43937,7 @@ func (c *ClientWithResponses) ListTransfersWithResponse(ctx context.Context, wor
 
 // CancelTransferWithResponse Cancel a transfer and delete what it has received.
 //
-// Fails with `transfer_placing` once the content is being put in place, and with `transfer_ended` afterwards.
+// Fails with `transfer_placing` once the content is being put in place, with `transfer_verifying` once an asset version exists that is still being verified, and with `transfer_ended` afterwards.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -43710,9 +43963,39 @@ func (c *ClientWithResponses) GetTransferWithResponse(ctx context.Context, works
 	return ParseGetTransferResponse(rsp)
 }
 
+// CreateTransferAddressesWithBodyWithResponse Receive addresses that write the next parts straight to storage.
+//
+// Only the author receives addresses. Each one accepts a single part with exactly the size and the MD5 digest that were declared for it, and works for 15 minutes. It is a credential, so it must not be logged or shown. Send the part with `PUT` and the `headers` of the address, and with no other credential. A part that storage already holds is listed in `held` and receives no address. If storage cannot be reached, the same transfer continues with `PUT /content`. Fails with `transfer_unsupported` when the transfer cannot use storage directly. Only refusals are audited.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/transfers/{transferId}/addresses (the `CreateTransferAddresses` operationId).
+func (c *ClientWithResponses) CreateTransferAddressesWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, transferID TransferPath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateTransferAddressesResponse, error) {
+	rsp, err := c.CreateTransferAddressesWithBody(ctx, workspaceID, transferID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateTransferAddressesResponse(rsp)
+}
+
+// CreateTransferAddressesWithResponse Receive addresses that write the next parts straight to storage.
+//
+// Only the author receives addresses. Each one accepts a single part with exactly the size and the MD5 digest that were declared for it, and works for 15 minutes. It is a credential, so it must not be logged or shown. Send the part with `PUT` and the `headers` of the address, and with no other credential. A part that storage already holds is listed in `held` and receives no address. If storage cannot be reached, the same transfer continues with `PUT /content`. Fails with `transfer_unsupported` when the transfer cannot use storage directly. Only refusals are audited.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/transfers/{transferId}/addresses (the `CreateTransferAddresses` operationId).
+func (c *ClientWithResponses) CreateTransferAddressesWithResponse(ctx context.Context, workspaceID WorkspaceID, transferID TransferPath, body CreateTransferAddressesJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateTransferAddressesResponse, error) {
+	rsp, err := c.CreateTransferAddresses(ctx, workspaceID, transferID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateTransferAddressesResponse(rsp)
+}
+
 // CompleteTransferWithBodyWithResponse Verify the whole file, and publish or place it.
 //
-// Only the author can complete a transfer. The digest is required unless it was declared at the beginning. An upload to storage has ended when this returns. An agent finishes a file for an instance afterwards, so read the transfer until it has ended. For a download, the digest is the one that the client calculated, and a wrong one fails the transfer with `digest_mismatch`. Repeating the request returns the first result.
+// Only the author can complete a transfer. The digest is required unless it was declared at the beginning. An upload to storage has ended when this returns. An agent finishes a file for an instance afterwards, so read the transfer until it has ended. The same applies to an upload whose parts went straight to storage, which is `verifying` until the server has read the whole object. For a download, the digest is the one that the client calculated, and a wrong one fails the transfer with `digest_mismatch`. Repeating the request returns the first result.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -43727,7 +44010,7 @@ func (c *ClientWithResponses) CompleteTransferWithBodyWithResponse(ctx context.C
 
 // CompleteTransferWithResponse Verify the whole file, and publish or place it.
 //
-// Only the author can complete a transfer. The digest is required unless it was declared at the beginning. An upload to storage has ended when this returns. An agent finishes a file for an instance afterwards, so read the transfer until it has ended. For a download, the digest is the one that the client calculated, and a wrong one fails the transfer with `digest_mismatch`. Repeating the request returns the first result.
+// Only the author can complete a transfer. The digest is required unless it was declared at the beginning. An upload to storage has ended when this returns. An agent finishes a file for an instance afterwards, so read the transfer until it has ended. The same applies to an upload whose parts went straight to storage, which is `verifying` until the server has read the whole object. For a download, the digest is the one that the client calculated, and a wrong one fails the transfer with `digest_mismatch`. Repeating the request returns the first result.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -43884,7 +44167,7 @@ func (c *ClientWithResponses) GetUploadWithResponse(ctx context.Context, workspa
 
 // CompleteUploadWithResponse Verify the digest and create the version.
 //
-// Repeating it returns the same version. Content equal to the asset's newest version returns that version.
+// Repeating it returns the same version. Content equal to the asset's newest version returns that version. After parts were sent straight to storage, the version is `declared` until the server has read the whole object and compared its digest, which begins by itself.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -50877,6 +51160,39 @@ func ParseGetTransferResponse(rsp *http.Response) (*GetTransferResponse, error) 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest Transfer
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreateTransferAddressesResponse parses an HTTP response from a CreateTransferAddressesWithResponse call
+func ParseCreateTransferAddressesResponse(rsp *http.Response) (*CreateTransferAddressesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateTransferAddressesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest TransferAddressList
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

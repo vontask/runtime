@@ -32,7 +32,11 @@ const (
 	assetColumns = `a.id, a.scope_id, a.name, a.created_at, a.updated_at, a.archived_at, ` + versionColumns
 
 	versionColumns = `v.asset_id, v.version, v.digest, v.size, v.label, v.object_id IS NOT NULL, v.author_kind,
-		v.author_id, v.author_name, v.created_at`
+		v.author_id, v.author_name, v.created_at, v.verification, v.failure,
+		CASE WHEN v.verification = 'declared' THEN (
+			SELECT max(t.verified) FROM asset_uploads u JOIN transfers t ON t.id = u.id
+			WHERE u.asset_id = v.asset_id AND u.version = v.version
+		) END`
 
 	// stallLimit ends a download whose receiver stopped reading.
 	stallLimit = time.Minute
@@ -598,7 +602,7 @@ func collect[Item any](
 func versionFields(found *generated.AssetVersion) []any {
 	return []any{
 		&found.AssetID, &found.Version, &found.Digest, &found.Size, &found.Label, &found.Available, &found.Author.Kind,
-		&found.Author.ID, &found.Author.Name, &found.CreatedAt,
+		&found.Author.ID, &found.Author.Name, &found.CreatedAt, &found.Verification, &found.Failure, &found.Verified,
 	}
 }
 

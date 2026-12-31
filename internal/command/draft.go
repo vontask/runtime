@@ -275,6 +275,9 @@ type preview struct {
 	violations []client.Violation
 	conflicts  []client.Conflict
 
+	// pending has the assets whose verification publication still has to wait for.
+	pending []client.AssetReference
+
 	raw json.RawMessage
 }
 
@@ -282,7 +285,7 @@ type preview struct {
 func (cli *console) review(ctx context.Context, space, draft uuid.UUID) (preview, error) {
 	var result preview
 	var cursor *string
-	var violations, conflicts json.RawMessage
+	var violations, conflicts, pending json.RawMessage
 
 	for {
 		size := pageSize
@@ -293,6 +296,7 @@ func (cli *console) review(ctx context.Context, space, draft uuid.UUID) (preview
 			Items      []json.RawMessage `json:"items"`
 			Violations json.RawMessage   `json:"violations"`
 			Conflicts  json.RawMessage   `json:"conflicts"`
+			Pending    json.RawMessage   `json:"pendingAssets"`
 			Cursor     string            `json:"nextCursor"`
 		}](cli.api.PreviewDraft(ctx, space, draft, params))
 
@@ -302,7 +306,7 @@ func (cli *console) review(ctx context.Context, space, draft uuid.UUID) (preview
 
 		result.items = append(result.items, page.value.Items...)
 
-		violations, conflicts = page.value.Violations, page.value.Conflicts
+		violations, conflicts, pending = page.value.Violations, page.value.Conflicts, page.value.Pending
 
 		following := page.value.Cursor
 
@@ -321,11 +325,21 @@ func (cli *console) review(ctx context.Context, space, draft uuid.UUID) (preview
 		return result, fmt.Errorf("decode the preview: %w", err)
 	}
 
-	content, err := encode(map[string]any{
+	document := map[string]any{
 		"items":      append([]json.RawMessage{}, result.items...),
 		"violations": violations,
 		"conflicts":  conflicts,
-	})
+	}
+
+	if len(pending) > 0 {
+		if err := json.Unmarshal(pending, &result.pending); err != nil {
+			return result, fmt.Errorf("decode the preview: %w", err)
+		}
+
+		document["pendingAssets"] = pending
+	}
+
+	content, err := encode(document)
 
 	result.raw = content
 
@@ -388,6 +402,12 @@ func (cli *console) summarise(result preview, progress bool) error {
 
 	for _, conflict := range result.conflicts {
 		line := fmt.Sprintf("Conflict: %s changed in revision %d", conflict.Path, conflict.Revision)
+
+		fmt.Fprintln(output, printable(line))
+	}
+
+	for _, asset := range result.pending {
+		line := fmt.Sprintf("Still being verified: %s v%s", optional(asset.Name), optional(asset.Version))
 
 		fmt.Fprintln(output, printable(line))
 	}

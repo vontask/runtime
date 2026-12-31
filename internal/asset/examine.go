@@ -357,7 +357,8 @@ func (trial *trial) refuse(ctx context.Context, key string) error {
 
 // send uploads a part to a signed address and returns the status and the entity tag.
 func (trial *trial) send(ctx context.Context, part Part, digest string, content []byte) (int, string, error) {
-	signed, err := signPart(ctx, s3.NewPresignClient(trial.client), trial.bucket, *trial.locate(part.Key), part, digest)
+	signer, size := s3.NewPresignClient(trial.client), int64(len(content))
+	signed, err := signPart(ctx, signer, trial.bucket, *trial.locate(part.Key), part, size, digest)
 
 	if err != nil {
 		return 0, "", err
@@ -386,7 +387,7 @@ func (trial *trial) send(ctx context.Context, part Part, digest string, content 
 	return response.StatusCode, response.Header.Get("ETag"), nil
 }
 
-// signPart returns an address that accepts only content with this MD5 digest. The digest stays a signed header, because
+// signPart returns an address that accepts only content with this size and MD5 digest. The digest stays a signed header, because
 // a store might ignore it in the query. MD5 is what every examined store checks, and Cloudflare R2 refuses the header for
 // SHA-256. It finds damage. Forgery is found by the server, which verifies the whole object before it is published.
 func signPart(
@@ -395,12 +396,13 @@ func signPart(
 	bucket string,
 	located string,
 	part Part,
+	size int64,
 	digest string,
 ) (*v4.PresignedHTTPRequest, error) {
 	signed, err := signer.PresignUploadPart(ctx, &s3.UploadPartInput{
 		Bucket: &bucket, Key: &located, UploadId: &part.Session, PartNumber: aws.Int32(int32(part.Number)),
-		ContentMD5: &digest,
-	}, s3.WithPresignExpires(addressLifetime), func(options *s3.PresignOptions) {
+		ContentMD5: &digest, ContentLength: &size,
+	}, s3.WithPresignExpires(AddressLifetime), func(options *s3.PresignOptions) {
 		options.Presigner = v4.NewSigner(func(settings *v4.SignerOptions) {
 			settings.DisableHeaderHoisting = true
 			settings.DisableURIPathEscaping = true

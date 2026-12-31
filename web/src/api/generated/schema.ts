@@ -1480,7 +1480,7 @@ export interface paths {
         put?: never;
         /**
          * Verify the digest and create the version.
-         * @description Repeating it returns the same version. Content equal to the asset's newest version returns that version.
+         * @description Repeating it returns the same version. Content equal to the asset's newest version returns that version. After parts were sent straight to storage, the version is `declared` until the server has read the whole object and compared its digest, which begins by itself.
          */
         post: operations["completeUpload"];
         delete?: never;
@@ -1527,7 +1527,7 @@ export interface paths {
         post?: never;
         /**
          * Cancel a transfer and delete what it has received.
-         * @description Fails with `transfer_placing` once the content is being put in place, and with `transfer_ended` afterwards.
+         * @description Fails with `transfer_placing` once the content is being put in place, with `transfer_verifying` once an asset version exists that is still being verified, and with `transfer_ended` afterwards.
          */
         delete: operations["cancelTransfer"];
         options?: never;
@@ -1552,6 +1552,29 @@ export interface paths {
         get: operations["listTransferParts"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/transfers/{transferId}/addresses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                transferId: components["parameters"]["TransferPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Receive addresses that write the next parts straight to storage.
+         * @description Only the author receives addresses. Each one accepts a single part with exactly the size and the MD5 digest that were declared for it, and works for 15 minutes. It is a credential, so it must not be logged or shown. Send the part with `PUT` and the `headers` of the address, and with no other credential. A part that storage already holds is listed in `held` and receives no address. If storage cannot be reached, the same transfer continues with `PUT /content`. Fails with `transfer_unsupported` when the transfer cannot use storage directly. Only refusals are audited.
+         */
+        post: operations["createTransferAddresses"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1599,7 +1622,7 @@ export interface paths {
         put?: never;
         /**
          * Verify the whole file, and publish or place it.
-         * @description Only the author can complete a transfer. The digest is required unless it was declared at the beginning. An upload to storage has ended when this returns. An agent finishes a file for an instance afterwards, so read the transfer until it has ended. For a download, the digest is the one that the client calculated, and a wrong one fails the transfer with `digest_mismatch`. Repeating the request returns the first result.
+         * @description Only the author can complete a transfer. The digest is required unless it was declared at the beginning. An upload to storage has ended when this returns. An agent finishes a file for an instance afterwards, so read the transfer until it has ended. The same applies to an upload whose parts went straight to storage, which is `verifying` until the server has read the whole object. For a download, the digest is the one that the client calculated, and a wrong one fails the transfer with `digest_mismatch`. Repeating the request returns the first result.
          */
         post: operations["completeTransfer"];
         delete?: never;
@@ -4617,7 +4640,13 @@ export interface components {
             readonly digest?: string;
             /** Format: int64 */
             readonly size?: number;
+            verification?: components["schemas"]["AssetVerification"];
         };
+        /**
+         * @description `confirmed` when the server has calculated the digest of the whole content. `declared` while it still has to, which prevents publication. `failed` when the content was wrong, so the version can never be used.
+         * @enum {string}
+         */
+        AssetVerification: "confirmed" | "declared" | "failed";
         Asset: {
             /** Format: uuid */
             id: string;
@@ -4644,8 +4673,16 @@ export interface components {
             /** Format: int64 */
             size: number;
             label?: string;
-            /** @description False once unused content was deleted. */
+            /** @description Whether the content can be read. False until it is confirmed, and once unused content was deleted. */
             available: boolean;
+            verification: components["schemas"]["AssetVerification"];
+            /**
+             * Format: int64
+             * @description How many bytes have been verified, while the version is `declared`.
+             */
+            verified?: number;
+            /** @description Why verification failed, such as `digest_mismatch`. */
+            failure?: string;
             author: components["schemas"]["Actor"];
             /** Format: date-time */
             createdAt: string;
@@ -4682,6 +4719,8 @@ export interface components {
              * @description The offset of the next part.
              */
             received: number;
+            /** @description Whether `POST /transfers/{transferId}/addresses` offers addresses for this upload at present. */
+            direct: boolean;
             /** Format: date-time */
             createdAt: string;
             /**
@@ -4740,7 +4779,12 @@ export interface components {
             received: number;
             /**
              * Format: int64
-             * @description Recent bytes for each second. Zero unless the transfer is running.
+             * @description How many bytes the server has read back. Absent unless parts went straight to storage.
+             */
+            verified?: number;
+            /**
+             * Format: int64
+             * @description Recent bytes for each second. Zero unless content is arriving or being read back.
              */
             rate: number;
             /** @description SHA-256 of the whole file. */
@@ -4810,6 +4854,33 @@ export interface components {
             partSize?: number;
             /** @description Runs of received bytes in order. */
             received: components["schemas"]["TransferSpan"][];
+        };
+        TransferAddressRequest: {
+            parts: {
+                /** Format: int64 */
+                offset: number;
+                /** @description MD5 of the part in base64, as in `Content-MD5`. */
+                digest: string;
+            }[];
+        };
+        TransferAddress: {
+            /** Format: int64 */
+            offset: number;
+            /** Format: int64 */
+            size: number;
+            /** @description A credential. Never log or show it. */
+            url: string;
+            /** @description Headers that the request must have. */
+            headers: {
+                [key: string]: string;
+            };
+        };
+        TransferAddressList: {
+            items: components["schemas"]["TransferAddress"][];
+            /** @description The offsets of requested parts that storage already holds. */
+            held: number[];
+            /** Format: date-time */
+            expiresAt: string;
         };
         TransferComplete: {
             /** @description SHA-256 of the whole file. */
@@ -4938,6 +5009,8 @@ export interface components {
             items: components["schemas"]["PreviewItem"][];
             violations: components["schemas"]["Violation"][];
             conflicts: components["schemas"]["Conflict"][];
+            /** @description Assets of the draft that are still being verified. Publication fails with `asset_unverified` until then. */
+            pendingAssets?: components["schemas"]["AssetReference"][];
             nextCursor?: string;
         };
         PreviewItem: {
@@ -9459,6 +9532,34 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TransferParts"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    createTransferAddresses: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                transferId: components["parameters"]["TransferPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TransferAddressRequest"];
+            };
+        };
+        responses: {
+            /** @description Addresses */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransferAddressList"];
                 };
             };
             default: components["responses"]["Error"];

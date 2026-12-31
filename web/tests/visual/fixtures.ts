@@ -649,6 +649,7 @@ function assetVersion(version: number, label: string, minutes: number): Schema<"
         digest: digest(`asset/claims/${version}`),
         size: 4_812_044 + version * 90_112,
         available: version > 1,
+        verification: "confirmed",
         author: version % 2 === 0 ? mira : pipeline,
         createdAt: ago(minutes),
     };
@@ -679,6 +680,7 @@ export const assets: Schema<"Asset">[] = [
             digest: digest("asset/world"),
             size: 2.6 * GIB,
             available: true,
+            verification: "confirmed",
             author: jonas,
             createdAt: ago(60 * 24 * 30),
         },

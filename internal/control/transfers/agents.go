@@ -848,7 +848,7 @@ func (handler *Handler) settleResult(
 		if result.Code != "" {
 			// A sender cannot undo what the receiver is already putting in place.
 			if transfer.State == statePlacing && end.side == protocol.TransferSource {
-				return placing()
+				return settled(transfer)
 			}
 
 			return finish(ctx, tx, transfer, stateFailed, result.Code)

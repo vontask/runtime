@@ -78,11 +78,14 @@ type assetRecord struct {
 	digest *string
 
 	size *int64
+
+	verification *string
 }
 
 const (
 	payloadColumns = `x.digest, b.size, x.executable, x.template, x.patch, x.literal, x.secret_id, n.name,
-		n.latest_version, x.secret_version, x.workload, x.asset_id, x.asset_version, a.name, av.digest, av.size`
+		n.latest_version, x.secret_version, x.workload, x.asset_id, x.asset_version, a.name, av.digest, av.size,
+		av.verification`
 
 	payloadSources = `
 		LEFT JOIN blobs b ON b.workspace_id = x.workspace_id AND b.digest = x.digest
@@ -161,6 +164,7 @@ func scanRecord(row pgx.CollectableRow) (record, error) {
 		&found.asset.name,
 		&found.asset.digest,
 		&found.asset.size,
+		&found.asset.verification,
 		&found.updated,
 	)
 
@@ -187,7 +191,7 @@ func (record record) assetReference() *generated.AssetReference {
 		return nil
 	}
 
-	return &generated.AssetReference{
+	reference := &generated.AssetReference{
 		ID:         *asset.id,
 		Version:    asset.version,
 		Executable: &record.executable,
@@ -195,6 +199,12 @@ func (record record) assetReference() *generated.AssetReference {
 		Digest:     asset.digest,
 		Size:       asset.size,
 	}
+
+	if asset.verification != nil {
+		reference.Verification = new(generated.AssetVerification(*asset.verification))
+	}
+
+	return reference
 }
 
 func (record record) variableSource() *generated.VariableSource {

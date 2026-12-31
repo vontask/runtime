@@ -58,10 +58,15 @@ handles a client's part or a completion holds a claim that lapses. An agent that
 request for a claim, which ends the claims it held before, so it does not wait for them to lapse. No part of a transfer
 depends on the memory of one process.
 
+**Verification of an object.** Once an object that clients sent straight to storage is complete, it is a declared
+version, and drafts can already refer to it. Cancelling, pausing, or sending to such a transfer fails with
+`transfer_verifying`, and it no longer expires.
+
 **Restarts.** The receiving end decides which parts exist. An agent keeps a journal of them beside its other records,
-and reports a summary with each renewal. For a destination in storage, the database holds the number, size, and digest
-of every part. After a client, a server, or an agent restarts, it asks the receiver what is missing and sends only that.
-Completing or placing twice returns the first result.
+and reports a summary with each renewal. For a destination in storage, the database holds the number and entity tag of
+every part that passed through a server, and the store is asked about those that did not. After a client, a server, or
+an agent restarts, it asks the receiver what is missing and sends only that. Completing or placing twice returns the
+first result.
 
 **Downloads for a deployment** have no record of their own. An agent fetches the assets of a release as part of the
 operation, which reports their progress. They use the same parts, verification, and limits.
@@ -129,8 +134,9 @@ already received stay valid, because all routes use the same offsets.
 2. **Storage,** when the `transfers` purpose has an S3-compatible profile.
 3. **Relay** through the control plane, which is always possible.
 
-An operator can exclude either of the first two with `RUNTIME_TRANSFER_ROUTES`. The result is the same on every route,
-and the record names the one in use.
+An operator can exclude either of the first two with `RUNTIME_TRANSFER_ROUTES`, a list of the permitted routes separated
+by commas. `relay` alone excludes both. The value `direct` is accepted, but direct connections are not available yet.
+The result is the same on every route, and the record names the one in use.
 
 ### Relay
 
@@ -278,29 +284,40 @@ above. The object is `confirmed` when it is published.
 the `transfers` purpose has such a profile.
 
 1. The client asks for the addresses of the next parts and names the MD5 digest of each. The server checks the
-   permission, records the digests, and signs one address for each part, valid for 15 minutes.
-2. `Content-MD5` is a signed header of that address. The store therefore refuses any content other than the one
-   declared. It is never moved into the query, where a store might ignore it.
-3. To complete, the server asks the store which parts it holds and compares their number, sizes, and digests or entity
-   tags with its record. It finishes the object itself. The client reports nothing that the server relies on.
+   permission, asks the store which parts it already holds, and signs one address for each of the others, valid for 15
+   minutes. A part that is held is only named, because some stores lose it when replacing it fails.
+2. `Content-MD5` and `Content-Length` are signed headers of that address. The store therefore refuses any content other
+   than the one declared. They are never moved into the query, where a store might ignore them.
+3. To complete, the server asks the store again and requires every part with its exact size. It finishes the object
+   itself with the entity tags from that list. The client reports nothing that the server relies on.
+
+The server does not compare entity tags with the MD5 digests, because with some kinds of encryption an entity tag is
+something else. The store enforces the digest of each part, and the verification below decides about the whole.
+
+From the first address on, the transfer keeps the route `storage`, and its object is read back even if the server has
+passed on some of its parts. A file that fits in one part gains nothing from that, so the CLI and the dashboard always
+send it through the server, which confirms it at once.
 
 The bucket must allow `PUT` from the origin of the dashboard with the header `Content-MD5`. The server does
-not change the rules of a bucket. `runtime storage check` prints the rule that is needed. If the browser cannot reach
-the store, the client continues with the same upload through the server. Addresses, unlike the server's own endpoints,
-do not check who uses them, so they are never logged or shown.
+not change the rules of a bucket. `runtime storage check` prints the rule that is needed. The dashboard's content
+security policy permits connections to the endpoints of profiles that offer direct uploads, and to no other origin. If a
+client cannot reach the store, it continues with the same upload through the server, which accepts whatever is missing.
+Addresses, unlike the server's own endpoints, do not check who uses them, so they are never logged or shown.
 
 **Declared assets.** After a direct upload, nobody trusted has calculated the digest of the whole file. The server
 therefore reads the object back from storage and calculates it, as part of the state `verifying`:
 
 - Verification begins by itself when the upload completes. It saves its progress like any
-  [calculation](#integrity), so a restart continues it, and it shows its progress in the transfer.
+  [calculation](#integrity), so any server can continue it, and the transfer shows that progress as `verified`. Each
+  server reads at most two objects at once and gives way to all other transfers after every 16 MiB.
 - Meanwhile the asset version is `declared`. A draft can already refer to it, and the preview says that it is still
   being verified. Publishing the draft fails with `asset_unverified`, which names the versions concerned, whether it is
   published directly, through a proposal, or in an emergency. Nothing overrides that, so no revision or release ever
   refers to a declared version.
 - If the digest matches, the version becomes `confirmed` and behaves like any other.
-- If it does not, the version becomes unavailable with `digest_mismatch`, its object is deleted, and the audit log names
-  its author. Drafts that refer to it show a violation until somebody replaces it.
+- If it does not, the version is `failed` with `digest_mismatch` for good, its object is deleted, and the audit log
+  names its author. The same happens with `content_missing` if the store no longer has the object. Drafts that refer to the
+  version show a violation until somebody replaces it.
 - If storage cannot be reached, the version stays `declared` and verification is tried again.
 - A declared object is never shared with another version, even if the digests are equal. A false declaration could
   otherwise damage somebody else's upload.
@@ -559,7 +576,7 @@ archives with each request. An agent applies the lower one if it has its own.
 | --- | --- | --- |
 | `RUNTIME_TRANSFER_LIMIT_BYTES` | Server | None. The largest file or tree |
 | `RUNTIME_ASSET_LIMIT_BYTES` | Server | 20 GiB. The largest asset |
-| `RUNTIME_TRANSFER_ROUTES` | Server | `direct,storage`. The relay is always allowed |
+| `RUNTIME_TRANSFER_ROUTES` | Server | `direct,storage,relay`. The relay is always allowed |
 | `RUNTIME_TRANSFER_PARTS` | Server | 4 parts in flight for each transfer |
 | `RUNTIME_TRANSFER_SLOTS` | Server | 32 parts passing through each server |
 | `RUNTIME_TRANSFER_RATE_BYTES` | Server and agent | None. Bytes for each second, both directions together |
@@ -584,7 +601,9 @@ object and multipart upload from before it is created until the store has confir
 
 - A transfer expires after the configured time without progress. Pausing it does not extend that time beyond 7 days. A
   move or backup expires only together with the operation it belongs to.
-- When a transfer ends without success, the server aborts the multipart upload and deletes temporary objects. Agents
+- When a transfer ends without success, the server aborts the multipart upload and deletes temporary objects. If clients
+  received addresses for it, the deletion is repeated until the last address has expired, because a part that was on its
+  way can arrive after the first one. Agents
   delete staged files, sections, and journals at once if they are connected, and otherwise after the next contact.
 - An agent asks after a restart which of its staged files are still wanted. It deletes unknown ones after 7 days, even
   without contact.
@@ -713,6 +732,7 @@ A code without a status appears only as the reason why a transfer failed.
 | `part_size` | 422 | Only the last part may be shorter than the transfer's part size, and none may be longer |
 | `part_unwanted` | 409 | No receiver waits for this part at present. Ask which parts are wanted |
 | `digest_mismatch` | 422 | The whole file differs from its digest. Nothing was placed |
+| `content_missing` | - | The store lost the object before it was verified |
 | `asset_unverified` | 409 | The server has not finished verifying an asset that the draft refers to |
 | `source_changed` | 409 | The file changed while it was read. `snapshot` avoids this |
 | `transfer_lost` | 409 | Another attempt holds this end |
@@ -721,7 +741,7 @@ A code without a status appears only as the reason why a transfer failed.
 | `transfer_unsupported` | 409 | An agent cannot take part in this transfer, or its ends do not allow the request |
 | `instance_moved` | - | The instance was placed anew since the transfer began. Nothing was placed |
 | `outcome_unknown` | - | It cannot be established whether the result was put in place |
-| `transfer_paused`, `transfer_ended`, `transfer_placing` | 409 | The state does not allow the request |
+| `transfer_paused`, `transfer_ended`, `transfer_verifying`, `transfer_placing` | 409 | The state does not allow the request |
 | `transfer_limit` | 429 | Too many transfers, or no free slot. `Retry-After` says when to try again |
 | `transfer_too_large` | 413 | A limit of the operator, which `details` names |
 | `transfer_waiting` | 503 | The source has not described or sent the content yet. Try again |

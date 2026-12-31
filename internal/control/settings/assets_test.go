@@ -96,10 +96,26 @@ func TestTransferLimits(t *testing.T) {
 		"RUNTIME_TRANSFER_EXPIRY": "48h", "RUNTIME_ARCHIVE_ENTRIES": "7", "RUNTIME_ARCHIVE_BYTES": "9",
 	})
 
-	want := transfers.Limits{Size: 1 << 40, Rate: 1 << 20, Parts: 8, Slots: 64, Workspace: 5, Expiry: 48 * time.Hour}
+	want := transfers.Limits{
+		Direct: true, Storage: true, Size: 1 << 40, Rate: 1 << 20, Parts: 8, Slots: 64, Workspace: 5, Expiry: 48 * time.Hour,
+	}
 
 	if err != nil || loaded.Transfers != want || loaded.Archives.Entries != 7 || loaded.Archives.Bytes != 9 {
 		t.Fatalf("loaded %+v, %+v, %v", loaded.Transfers, loaded.Archives, err)
+	}
+
+	for routes, want := range map[string][2]bool{
+		"direct,storage,relay": {true, true}, "storage, relay": {false, true}, "relay": {false, false},
+	} {
+		loaded, err = loadWith(t, map[string]string{"RUNTIME_TRANSFER_ROUTES": routes})
+
+		if err != nil || [2]bool{loaded.Transfers.Direct, loaded.Transfers.Storage} != want {
+			t.Errorf("%q loaded %+v, %v", routes, loaded.Transfers, err)
+		}
+	}
+
+	if _, err := loadWith(t, map[string]string{"RUNTIME_TRANSFER_ROUTES": "relay,pigeon"}); err == nil {
+		t.Error("an unknown route was accepted")
 	}
 
 	mistakes := map[string]string{

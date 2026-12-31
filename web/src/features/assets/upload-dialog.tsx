@@ -54,7 +54,9 @@ export function UploadDialog({asset, scopeId, onDone, onClose}: DialogProps): Re
         onSuccess: async version => {
             await client.invalidateQueries({queryKey: [id, "asset"]});
 
-            announce(`${name} v${version.version} uploaded`);
+            announce(version.verification === "declared"
+                ? `${name} v${version.version} uploaded. It can be published once the server has verified it.`
+                : `${name} v${version.version} uploaded`);
 
             onDone?.(version);
             onClose();

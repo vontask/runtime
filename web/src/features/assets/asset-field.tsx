@@ -10,13 +10,19 @@ import {Button} from "@/ui/button";
 import {Digest} from "@/ui/copy";
 import {Checkbox, Field, Select} from "@/ui/field";
 import {Failure} from "@/ui/notice";
+import {Status} from "@/ui/status";
 
+import {describeState, isUsable} from "./asset-state";
 import {UploadDialog} from "./upload-dialog";
 
 type Reference = Schema<"AssetReference">;
 
-export function describeVersion({version, label, size}: Schema<"AssetVersion">): string {
-    return `v${version}${label === undefined ? "" : ` (${label})`}, ${formatBytes(size)}`;
+export function describeVersion(item: Schema<"AssetVersion">): string {
+    const {version, label, size} = item;
+    const state: string | undefined = describeState(item);
+
+    return `v${version}${label === undefined ? "" : ` (${label})`}, ${formatBytes(size)}`
+        + (state === undefined ? "" : `, ${state}`);
 }
 
 interface FieldProps {
@@ -44,7 +50,12 @@ export function AssetField({value, scopeId, onChange}: FieldProps): ReactElement
         const asset: Schema<"Asset"> | undefined = assets.data?.find(item => item.id === assetId);
 
         if (asset !== undefined) {
-            onChange({id: asset.id, version: asset.latest.version, executable});
+            // Without a version the server chooses the newest one that can be used.
+            onChange({
+                id: asset.id,
+                executable,
+                ...(isUsable(asset.latest) ? {version: asset.latest.version} : {}),
+            });
         }
     }
 
@@ -79,12 +90,13 @@ export function AssetField({value, scopeId, onChange}: FieldProps): ReactElement
                                 executable,
                             })}
                         >
+                            {value.version === undefined && <option value="" disabled>Newest usable version</option>}
                             {!known && value.version !== undefined && (
                                 <option value={value.version}>v{value.version}</option>
                             )}
                             {versions.data?.map(item => (
-                                <option key={item.version} value={item.version} disabled={!item.available}>
-                                    {describeVersion(item)}{item.available ? "" : ", deleted"}
+                                <option key={item.version} value={item.version} disabled={!isUsable(item)}>
+                                    {describeVersion(item)}
                                 </option>
                             ))}
                         </Select>
@@ -115,7 +127,7 @@ export function AssetField({value, scopeId, onChange}: FieldProps): ReactElement
 }
 
 export function AssetSummary({reference}: {readonly reference: Reference}): ReactElement {
-    const {name, version, size, digest, executable} = reference;
+    const {name, version, size, digest, executable, verification} = reference;
 
     return (
         <div>
@@ -125,6 +137,10 @@ export function AssetSummary({reference}: {readonly reference: Reference}): Reac
                 {size !== undefined && <>, {formatBytes(size)}</>}
                 {executable === true && <>, executable</>}
             </p>
+            {verification === "declared" && (
+                <p><Status tone="moving">Being verified, which publication waits for</Status></p>
+            )}
+            {verification === "failed" && <p><Status tone="failed">Failed verification</Status></p>}
             {digest !== undefined && <Digest value={digest} />}
         </div>
     );

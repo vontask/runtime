@@ -187,6 +187,25 @@ func (depot *Depot) active(names ...string) []*place {
 	return found
 }
 
+// Origins returns where browsers send parts themselves, which the policy of the dashboard has to allow.
+func (depot *Depot) Origins() []string {
+	var origins []string
+
+	for _, place := range depot.active(depot.names()...) {
+		if !place.profile.direct || place.purpose == asset.PurposeImports {
+			continue
+		}
+
+		origin := place.backend.Origin()
+
+		if origin != "" && !slices.Contains(origins, origin) {
+			origins = append(origins, origin)
+		}
+	}
+
+	return origins
+}
+
 func (depot *Depot) names() []string {
 	return slices.Sorted(maps.Keys(depot.profiles))
 }

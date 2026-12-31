@@ -229,7 +229,7 @@ func New(
 	router.HandleFunc("PUT "+transfers.PathReplica+"/{id}/parts/{offset}", carrier.ServeReplica)
 
 	if settings.Dashboard != "" {
-		files, err := dashboard(settings.Dashboard)
+		files, err := dashboard(settings.Dashboard, depot.Origins())
 
 		if err != nil {
 			return nil, fmt.Errorf("open dashboard directory: %w", err)

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/vontask/runtime/internal/control/sessions"
@@ -44,6 +45,22 @@ func loadTransfers(lookup func(string) string) (transfers.Limits, sessions.Archi
 
 	read("RUNTIME_ARCHIVE_ENTRIES", 10_000_000, func(number int64) { archives.Entries = int(number) })
 	read("RUNTIME_ARCHIVE_BYTES", unlimited, func(number int64) { archives.Bytes = number })
+
+	if text := lookup("RUNTIME_TRANSFER_ROUTES"); text != "" {
+		limits.Direct, limits.Storage = false, false
+
+		for name := range strings.SplitSeq(text, ",") {
+			switch strings.TrimSpace(name) {
+			case "direct":
+				limits.Direct = true
+			case "storage":
+				limits.Storage = true
+			case "relay":
+			default:
+				problems = append(problems, errors.New("RUNTIME_TRANSFER_ROUTES must list direct, storage, or relay"))
+			}
+		}
+	}
 
 	if text := lookup("RUNTIME_TRANSFER_EXPIRY"); text != "" {
 		expiry, err := time.ParseDuration(text)

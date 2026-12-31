@@ -54,7 +54,8 @@ func fingerprint(content []byte) string {
 func version(content []byte) map[string]any {
 	return map[string]any{
 		"assetId": firstID, "version": 1, "digest": fingerprint(content), "size": len(content), "available": true,
-		"author": map[string]any{"kind": "user", "name": "Ada"}, "createdAt": "2026-12-31T00:00:00Z",
+		"verification": "confirmed",
+		"author":       map[string]any{"kind": "user", "name": "Ada"}, "createdAt": "2026-12-31T00:00:00Z",
 	}
 }
 
@@ -75,7 +76,7 @@ func TestAssetUploadFollowsTheServer(test *testing.T) {
 	upload := func() map[string]any {
 		return map[string]any{
 			"id": firstID, "scopeId": firstID, "name": "plugin.jar", "digest": fingerprint(content), "size": len(content),
-			"partSize": 30, "received": len(stored), "createdAt": "2026-12-31T00:00:00Z",
+			"partSize": 30, "received": len(stored), "direct": false, "createdAt": "2026-12-31T00:00:00Z",
 			"expiresAt": "2026-12-31T00:00:00Z",
 		}
 	}

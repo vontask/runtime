@@ -77,8 +77,11 @@ func (handler *Handler) PreviewDraft(
 			return err
 		}
 
+		pending, failed := describeAssets(changes)
+
 		preview.Items = measured.items
-		preview.Violations = measured.violations
+		preview.PendingAssets = &pending
+		preview.Violations = append(failed, measured.violations...)
 
 		return nil
 	})

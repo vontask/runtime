@@ -111,20 +111,19 @@ func (handler *Handler) ListTransferParts(
 
 	parts := generated.TransferParts{Size: found.Size, PartSize: found.PartSize, Received: []generated.TransferSpan{}}
 
-	for _, span := range found.held() {
+	spans, err := handler.holdings(r.Context(), found)
+
+	if err != nil {
+		httpapi.Fail(w, r, err)
+
+		return
+	}
+
+	for _, span := range spans {
 		parts.Received = append(parts.Received, generated.TransferSpan{Offset: span.Offset, Size: span.Size})
 	}
 
 	httpapi.Respond(w, r, http.StatusOK, parts)
-}
-
-// held returns the received runs. Storage receives the parts of an object in order.
-func (transfer *Transfer) held() []protocol.TransferSpan {
-	if transfer.Target.Kind == KindObject && transfer.Received > 0 {
-		return []protocol.TransferSpan{{Size: transfer.Received}}
-	}
-
-	return transfer.spans
 }
 
 func (handler *Handler) WriteTransfer(
@@ -182,8 +181,8 @@ func (handler *Handler) PauseTransfer(
 			return nil
 		}
 
-		if transfer.State == statePlacing {
-			return placing()
+		if transfer.settled() {
+			return settled(transfer)
 		}
 
 		if _, err := tx.Exec(ctx, extend, transfer.ID, longestPause); err != nil {
@@ -263,8 +262,8 @@ func (handler *Handler) CancelTransfer(
 
 // Cancel ends a transfer that Lock returned. Cleanup deletes what it stored, so the deletion cannot race a late part.
 func Cancel(ctx context.Context, tx pgx.Tx, transfer *Transfer) error {
-	if transfer.State == statePlacing {
-		return placing()
+	if transfer.settled() {
+		return settled(transfer)
 	}
 
 	return finish(ctx, tx, transfer, stateCancelled, "")
@@ -301,7 +300,11 @@ func (handler *Handler) steer(
 	return find(ctx, handler.pool, workspace, id, false)
 }
 
-func placing() error {
+func settled(transfer *Transfer) error {
+	if transfer.Verifying() {
+		return fault.Conflict("transfer_verifying", "The upload is complete and is being verified.")
+	}
+
 	return fault.Conflict("transfer_placing", "The content is being put in place, which cannot be interrupted.")
 }
 
@@ -324,6 +327,7 @@ func (transfer *Transfer) present() generated.Transfer {
 		Size: transfer.Size, PartSize: transfer.PartSize, Received: transfer.Received, Digest: transfer.Digest,
 		Author:    generated.Actor{Kind: generated.ActorKind(author.Kind), ID: &author.ID, Name: author.Name},
 		CreatedAt: transfer.created, StartedAt: transfer.started, ExpiresAt: transfer.expires, FinishedAt: transfer.finished,
+		Verified: transfer.verified,
 	}
 
 	if transfer.Reason != nil {
@@ -331,7 +335,7 @@ func (transfer *Transfer) present() generated.Transfer {
 	}
 
 	// The rate describes recent parts, and says nothing once they have stopped.
-	if transfer.State == stateRunning && time.Since(transfer.progressed) < stallLimit {
+	if (transfer.State == stateRunning || transfer.Verifying()) && time.Since(transfer.progressed) < stallLimit {
 		shown.Rate = transfer.rate
 	}
 

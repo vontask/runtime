@@ -73,9 +73,17 @@ func (handler *Handler) Write(
 		return nil, fault.Conflict("transfer_unsupported", "This transfer does not receive its content from a client.")
 	}
 
+	// Every part of complete content has arrived, so this is a repetition.
+	if found.Verifying() {
+		drain(r.Body)
+
+		return found, nil
+	}
+
 	size, exists := found.partAt(part.Offset)
 
-	if part.Strict && found.Received != part.Offset {
+	// What arrived straight in storage is recorded only once the store has been asked.
+	if part.Strict && found.Route != routeStorage && found.Received != part.Offset {
 		return nil, incomplete(found.Received)
 	}
 
@@ -207,13 +215,20 @@ func (handler *Handler) store(w http.ResponseWriter, r *http.Request, found *Tra
 	for {
 		_ = control.SetReadDeadline(time.Now().Add(2 * stallLimit))
 
-		if found.Received > part.Offset {
+		if found.Received > part.Offset && (!part.Strict || found.Route != routeStorage) {
 			drain(r.Body)
 
 			return nil
 		}
 
-		if found.Received == part.Offset {
+		offset := part.Offset
+
+		// Such an object is read back anyway, so its parts need no order.
+		if found.Route == routeStorage {
+			offset = anywhere
+		}
+
+		if offset == anywhere || found.Received == offset {
 			// The place is taken only when the part can move, so that waiting parts hold none.
 			if release == nil {
 				release, err = handler.Occupy(ctx, found.Class, found.Workspace, found.ID)
@@ -223,7 +238,7 @@ func (handler *Handler) store(w http.ResponseWriter, r *http.Request, found *Tra
 				}
 			}
 
-			claim, err := handler.reserve(ctx, found, part.Offset)
+			claim, err := handler.reserve(ctx, found, offset)
 
 			if err == nil {
 				return handler.receive(w, r, claim, part, size)
@@ -312,7 +327,13 @@ func (handler *Handler) receive(w http.ResponseWriter, r *http.Request, claim *c
 
 	defer stop()
 
-	err := handler.advance(ctx, w, r, claim, part, size)
+	write := handler.advance
+
+	if claim.transfer.Route == routeStorage {
+		write = handler.supplement
+	}
+
+	err := write(ctx, w, r, claim, part, size)
 
 	if err != nil {
 		handler.release(ctx, claim)
@@ -343,7 +364,7 @@ func (handler *Handler) advance(
 		return err
 	}
 
-	whole, err := resume(transfer)
+	whole, err := resume(transfer, transfer.Received)
 
 	if err != nil {
 		return errors.Join(handler.restart(ctx, claim, false), incomplete(0))
@@ -355,33 +376,11 @@ func (handler *Handler) advance(
 		}
 	}
 
-	limited, cancel := context.WithCancelCause(ctx)
-
-	defer cancel(nil)
-
-	source := handler.newIntake(limited, w, r, size, part.Digest)
-	source.whole, source.permit = whole, claim.valid
-	source.watch = time.AfterFunc(2*stallLimit, func() { cancel(errStalled) })
-
-	defer source.watch.Stop()
-
 	started := time.Now()
-
-	tag, err := store.Stream(limited, asset.Part{
-		Key: *transfer.key, Session: *transfer.session, Number: int(part.Offset / *transfer.PartSize) + 1, Offset: part.Offset,
-	}, size, part.Digest, source)
-
-	// The reason why the part could not be read explains more than what storage made of it.
-	if failure := source.close(); failure != nil {
-		return failure
-	}
-
-	if errors.Is(err, asset.ErrSession) {
-		return errors.Join(handler.restart(ctx, claim, true), incomplete(0))
-	}
+	tag, err := handler.feed(ctx, w, r, claim, store, part, size, whole)
 
 	if err != nil {
-		return unavailable(err)
+		return err
 	}
 
 	progress, err := whole.(encoding.BinaryMarshaler).MarshalBinary()
@@ -416,6 +415,52 @@ func (handler *Handler) advance(
 
 		return errors.Join(unclaim(ctx, tx, claim), notify(ctx, tx, current.ID))
 	})
+}
+
+// feed streams a part from the request to storage. Whole continues the digest of the file, or is nil.
+func (handler *Handler) feed(
+	ctx context.Context,
+	w http.ResponseWriter,
+	r *http.Request,
+	claim *claim,
+	store asset.Store,
+	part Part,
+	size int64,
+	whole hash.Hash,
+) (string, error) {
+	limited, cancel := context.WithCancelCause(ctx)
+
+	defer cancel(nil)
+
+	source := handler.newIntake(limited, w, r, size, part.Digest)
+	source.whole, source.permit = whole, claim.valid
+	source.watch = time.AfterFunc(2*stallLimit, func() { cancel(errStalled) })
+
+	defer source.watch.Stop()
+
+	tag, err := store.Stream(limited, claim.transfer.piece(part.Offset), size, part.Digest, source)
+
+	// The reason why the part could not be read explains more than what storage made of it.
+	if failure := source.close(); failure != nil {
+		return "", failure
+	}
+
+	if errors.Is(err, asset.ErrSession) {
+		return "", errors.Join(handler.restart(ctx, claim, true), incomplete(0))
+	}
+
+	if err != nil {
+		return "", unavailable(err)
+	}
+
+	return tag, nil
+}
+
+// piece names the part of an object that begins at an offset.
+func (transfer *Transfer) piece(offset int64) asset.Part {
+	return asset.Part{
+		Key: *transfer.key, Session: value(transfer.session), Number: int(offset / *transfer.PartSize) + 1, Offset: offset,
+	}
 }
 
 // open begins the upload in storage. The key was recorded with the transfer, so cleanup finds it after a crash.
@@ -470,11 +515,11 @@ func (handler *Handler) restart(ctx context.Context, claim *claim, lost bool) er
 	})
 }
 
-// resume continues the digest of the file where the last part ended.
-func resume(transfer *Transfer) (hash.Hash, error) {
+// resume continues the digest of the file, whose state was saved at the offset.
+func resume(transfer *Transfer, offset int64) (hash.Hash, error) {
 	whole := sha256.New()
 
-	if transfer.Received == 0 {
+	if offset == 0 {
 		return whole, nil
 	}
 
@@ -515,7 +560,7 @@ func (handler *Handler) Complete(
 		return nil, err
 	}
 
-	if found.Succeeded() {
+	if found.Succeeded() || found.Verifying() {
 		return found, nil
 	}
 
@@ -545,7 +590,7 @@ func (handler *Handler) Complete(
 	current, failure := find(ctx, handler.pool, workspace, id, false)
 
 	// Another request may have completed the transfer after this one had read it.
-	if failure == nil && err != nil && !current.Succeeded() {
+	if failure == nil && err != nil && !current.Succeeded() && !current.Verifying() {
 		return nil, err
 	}
 
@@ -597,6 +642,10 @@ func (handler *Handler) declare(ctx context.Context, found *Transfer, digest str
 func (handler *Handler) conclude(ctx context.Context, found *Transfer) error {
 	const record = "UPDATE transfers SET calculated = $2 WHERE id = $1"
 
+	if found.Route == routeStorage {
+		return handler.assemble(ctx, found)
+	}
+
 	if !found.complete() {
 		return incomplete(found.Received)
 	}
@@ -607,7 +656,7 @@ func (handler *Handler) conclude(ctx context.Context, found *Transfer) error {
 		return err
 	}
 
-	whole, err := resume(found)
+	whole, err := resume(found, found.Received)
 
 	if err != nil {
 		claim, failure := handler.reserve(ctx, found, found.Received)

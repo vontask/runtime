@@ -1,9 +1,11 @@
+import {md5} from "@noble/hashes/legacy.js";
 import {sha256} from "@noble/hashes/sha2.js";
 import {bytesToHex} from "@noble/hashes/utils.js";
 
 import {api, isCode, unwrap, type Schema} from "@/api/client";
 
 type Upload = Schema<"Upload">;
+type Address = Schema<"TransferAddress">;
 
 export interface Destination {
     readonly scopeId: string;
@@ -24,6 +26,12 @@ const CHUNK_SIZE = 4 * 1024 * 1024;
 const RETRY_DELAYS: readonly number[] = [500, 2000, 5000, 15_000];
 
 const BUSY_DELAY = 5000;
+
+/** How many parts travel to storage at once, and how many addresses are requested together. */
+const SENDER_COUNT = 4;
+
+/** How many parts in a row may fail once storage has accepted one. Before that, the first round decides. */
+const FAILURE_LIMIT = 16;
 
 const ASSET_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
 
@@ -56,6 +64,13 @@ export async function digestFile(file: Blob, report: Report, signal: AbortSignal
 
 function pause(delay: number, signal: AbortSignal): Promise<void> {
     return new Promise((resolve, reject) => {
+        // The event has passed already.
+        if (signal.aborted) {
+            reject(signal.reason as Error);
+
+            return;
+        }
+
         const timer = setTimeout(finish, delay);
 
         function finish(): void {
@@ -73,6 +88,10 @@ function pause(delay: number, signal: AbortSignal): Promise<void> {
     });
 }
 
+function isRepairable(exception: unknown): boolean {
+    return isCode(exception, "unreachable", "asset_storage_unavailable", "storage_unavailable");
+}
+
 /** Repeats a request that is safe to repeat. A server that still works on the last one is waited for. */
 async function retry<Result>(request: () => Promise<Result>, signal: AbortSignal): Promise<Result> {
     for (let failures = 0; ;) {
@@ -81,10 +100,10 @@ async function retry<Result>(request: () => Promise<Result>, signal: AbortSignal
         try {
             return await request();
         } catch (exception) {
-            if (!isCode(exception, "upload_busy")) {
+            if (!isCode(exception, "upload_busy", "transfer_busy")) {
                 const next: number | undefined = RETRY_DELAYS[failures++];
 
-                if (next === undefined || !isCode(exception, "unreachable", "asset_storage_unavailable")) {
+                if (next === undefined || !isRepairable(exception)) {
                     throw exception;
                 }
 
@@ -115,25 +134,214 @@ export async function uploadAsset(
 
     const path = {workspaceId, uploadId: upload.id};
 
-    while (upload.received < file.size) {
-        const {received, partSize} = upload;
+    // The server confirms a file of one part at once if it receives the part itself.
+    if (upload.direct && file.size > upload.partSize) {
+        await sendDirect(path, upload.partSize, file, report, signal);
 
-        report({stage: "sending", done: received, total: file.size});
-
-        upload = await retry(() => sendPart(path, received, file.slice(received, received + partSize), signal), signal);
+        upload = await retry(() => readUpload(path, signal), signal);
     }
 
-    report({stage: "finishing", done: file.size, total: file.size});
+    for (let attempt = 1; ; attempt++) {
+        while (upload.received < file.size) {
+            const {received, partSize} = upload;
+            const part: Blob = file.slice(received, received + partSize);
 
-    return retry(() => unwrap(api.POST("/workspaces/{workspaceId}/uploads/{uploadId}/complete", {
-        signal,
-        params: {path},
-    })), signal);
+            report({stage: "sending", done: received, total: file.size});
+
+            upload = await retry(() => sendPart(path, received, part, signal), signal);
+        }
+
+        report({stage: "finishing", done: file.size, total: file.size});
+
+        try {
+            return await retry(() => unwrap(api.POST("/workspaces/{workspaceId}/uploads/{uploadId}/complete", {
+                signal,
+                params: {path},
+            })), signal);
+        } catch (exception) {
+            // Storage can lose a part that it has accepted.
+            if (!isCode(exception, "upload_offset") || attempt === RETRY_DELAYS.length) {
+                throw exception;
+            }
+        }
+
+        upload = await retry(() => readUpload(path, signal), signal);
+    }
 }
 
 interface UploadPath {
     readonly workspaceId: string;
     readonly uploadId: string;
+}
+
+function readUpload(path: UploadPath, signal: AbortSignal): Promise<Upload> {
+    return unwrap(api.GET("/workspaces/{workspaceId}/uploads/{uploadId}", {signal, params: {path}}));
+}
+
+/**
+ * Sends the parts that storage lacks straight to it. Returns early if storage cannot be reached from this browser, such
+ * as without a CORS rule, and whatever is missing then goes through the server.
+ */
+async function sendDirect(
+    {workspaceId, uploadId}: UploadPath,
+    partSize: number,
+    file: Blob,
+    report: Report,
+    signal: AbortSignal,
+): Promise<void> {
+    const path = {workspaceId, transferId: uploadId};
+    const halt = new AbortController();
+    const active: AbortSignal = AbortSignal.any([signal, halt.signal]);
+
+    const {received} = await retry(() => unwrap(api.GET("/workspaces/{workspaceId}/transfers/{transferId}/parts", {
+        signal,
+        params: {path},
+    })), signal);
+
+    const waiting: number[] = [];
+    const ready: Address[] = [];
+
+    let done = 0;
+    let failures = 0;
+    let reached = false;
+    let request: Promise<void> | undefined;
+
+    function advance(size: number): void {
+        done += size;
+
+        report({stage: "sending", done, total: file.size});
+    }
+
+    async function requestAddresses(offsets: readonly number[]): Promise<void> {
+        const parts: {offset: number; digest: string}[] = [];
+
+        for (const offset of offsets) {
+            parts.push({offset, digest: await digestPart(file.slice(offset, offset + partSize), active)});
+        }
+
+        const {items, held} = await retry(() => unwrap(api.POST(
+            "/workspaces/{workspaceId}/transfers/{transferId}/addresses",
+            {signal: active, params: {path}, body: {parts}},
+        )), active);
+
+        held.forEach(offset => advance(Math.min(partSize, file.size - offset)));
+
+        ready.push(...items);
+    }
+
+    async function takeAddress(): Promise<Address | undefined> {
+        while (ready.length === 0) {
+            if (request === undefined) {
+                if (waiting.length === 0) {
+                    return undefined;
+                }
+
+                request = requestAddresses(waiting.splice(0, SENDER_COUNT)).finally(() => {
+                    request = undefined;
+                });
+            }
+
+            await request;
+        }
+
+        return ready.shift();
+    }
+
+    async function sendParts(): Promise<void> {
+        for (;;) {
+            const address: Address | undefined = await takeAddress();
+
+            if (address === undefined) {
+                return;
+            }
+
+            const {offset, size} = address;
+
+            if (await storePart(address, file.slice(offset, offset + size), active)) {
+                failures = 0;
+                reached = true;
+
+                advance(size);
+
+                continue;
+            }
+
+            // The next attempt gets a new address, because this one may have expired.
+            waiting.push(offset);
+
+            if (++failures >= (reached ? FAILURE_LIMIT : SENDER_COUNT)) {
+                halt.abort();
+            }
+
+            await pause(RETRY_DELAYS[Math.floor(failures / SENDER_COUNT)] ?? BUSY_DELAY, active);
+        }
+    }
+
+    for (let offset = 0; offset < file.size; offset += partSize) {
+        if (received.some(span => offset >= span.offset && offset < span.offset + span.size)) {
+            done += Math.min(partSize, file.size - offset);
+        } else {
+            waiting.push(offset);
+        }
+    }
+
+    report({stage: "sending", done, total: file.size});
+
+    let refusal: Error | undefined;
+
+    // Every sender has to end first, because the server does not take a part while another one is on its way.
+    await Promise.all(Array.from({length: SENDER_COUNT}, () => sendParts().catch((exception: unknown) => {
+        if (!halt.signal.aborted) {
+            refusal = exception as Error;
+
+            halt.abort();
+        }
+    })));
+
+    signal.throwIfAborted();
+
+    if (refusal !== undefined && !isCode(refusal, "transfer_unsupported")) {
+        throw refusal;
+    }
+}
+
+/** Calculates the MD5 that the address of a part is bound to. */
+async function digestPart(part: Blob, signal: AbortSignal): Promise<string> {
+    const hash = md5.create();
+
+    for (let offset = 0; offset < part.size; offset += CHUNK_SIZE) {
+        const chunk: ArrayBuffer = await part.slice(offset, offset + CHUNK_SIZE).arrayBuffer();
+
+        signal.throwIfAborted();
+        hash.update(new Uint8Array(chunk));
+    }
+
+    return btoa(String.fromCharCode(...hash.digest()));
+}
+
+/** Reports whether storage took the part. Neither its answer nor the address may be shown, so neither is kept. */
+async function storePart({url, headers}: Address, part: Blob, signal: AbortSignal): Promise<boolean> {
+    // The browser sets the length itself and refuses to let a page do so.
+    const permitted: [string, string][] = Object.entries(headers)
+        .filter(([name]) => !["content-length", "host"].includes(name.toLowerCase()));
+
+    try {
+        const {ok} = await fetch(url, {
+            method: "PUT",
+            body: part,
+            headers: permitted,
+            signal,
+            credentials: "omit",
+            redirect: "error",
+            referrerPolicy: "no-referrer",
+        });
+
+        return ok;
+    } catch {
+        signal.throwIfAborted();
+
+        return false;
+    }
 }
 
 async function sendPart(path: UploadPath, offset: number, part: Blob, signal: AbortSignal): Promise<Upload> {
@@ -152,6 +360,6 @@ async function sendPart(path: UploadPath, offset: number, part: Blob, signal: Ab
             throw exception;
         }
 
-        return unwrap(api.GET("/workspaces/{workspaceId}/uploads/{uploadId}", {signal, params: {path}}));
+        return readUpload(path, signal);
     }
 }

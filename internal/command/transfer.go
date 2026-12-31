@@ -11,14 +11,16 @@ import (
 )
 
 var transfers = view[client.Transfer]{
-	titles: []string{"ID", "PURPOSE", "STATE", "REASON", "SOURCE", "TARGET", "RECEIVED", "SIZE", "RATE", "EXPIRES"},
+	titles: []string{
+		"ID", "PURPOSE", "STATE", "REASON", "SOURCE", "TARGET", "RECEIVED", "VERIFIED", "SIZE", "RATE", "EXPIRES",
+	},
 	row: func(item client.Transfer) []string {
 		reason := optional(item.Reason)
 
 		return []string{
 			item.ID.String(), item.Purpose, string(item.State), first(optional(item.Code), reason),
-			place(item.Source), place(item.Target), number(item.Received), optional(item.Size), number(item.Rate),
-			moment(item.ExpiresAt),
+			place(item.Source), place(item.Target), number(item.Received), optional(item.Verified),
+			optional(item.Size), number(item.Rate), moment(item.ExpiresAt),
 		}
 	},
 	name: func(item client.Transfer) string { return item.ID.String() },

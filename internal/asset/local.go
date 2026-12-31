@@ -266,6 +266,11 @@ func (store *Local) Locate(context.Context, string, string) (string, error) {
 	return "", nil
 }
 
+// Origin is empty, because clients reach a directory only through the server.
+func (store *Local) Origin() string {
+	return ""
+}
+
 func (store *Local) Discard(_ context.Context, key string) error {
 	target := store.locate(key)
 

@@ -247,6 +247,8 @@ export function versionsQuery(workspaceId: string, secretId: string) {
     });
 }
 
+const VERIFICATION_PERIOD = 3000;
+
 export function assetsQuery(workspaceId: string) {
     return queryOptions({
         queryKey: [workspaceId, "asset"],
@@ -254,6 +256,8 @@ export function assetsQuery(workspaceId: string) {
             signal,
             params: {path: {workspaceId}, query: {limit, cursor}},
         }))),
+        refetchInterval: ({state}) => state.data?.some(({latest}) => latest.verification === "declared") === true
+            && VERIFICATION_PERIOD,
     });
 }
 
@@ -264,6 +268,8 @@ export function assetVersionsQuery(workspaceId: string, assetId: string) {
             "/workspaces/{workspaceId}/assets/{assetId}/versions",
             {signal, params: {path: {workspaceId, assetId}, query: {limit, cursor}}},
         ))),
+        refetchInterval: ({state}) => state.data?.some(({verification}) => verification === "declared") === true
+            && VERIFICATION_PERIOD,
     });
 }
 

@@ -296,6 +296,22 @@ func (fence fence) Stream(
 	return fence.place.backend.Stream(ctx, part, size, digest, source)
 }
 
+func (fence fence) Sign(ctx context.Context, part asset.Part, size int64, digest string) (asset.Address, error) {
+	if err := fence.permit(part.Key, true); err != nil {
+		return asset.Address{}, err
+	}
+
+	return fence.place.backend.Sign(ctx, part, size, digest)
+}
+
+func (fence fence) Survey(ctx context.Context, key string, session string) ([]asset.Stored, error) {
+	if err := fence.permit(key, false); err != nil {
+		return nil, err
+	}
+
+	return fence.place.backend.Survey(ctx, key, session)
+}
+
 // Sweep stays below the purpose's own segment, because its credentials may not list anything else.
 func (fence fence) Sweep(
 	ctx context.Context,

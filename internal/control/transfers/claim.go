@@ -33,6 +33,9 @@ type claimHold struct {
 	renew func(ctx context.Context) error
 }
 
+// anywhere claims an object whatever has been received of it.
+const anywhere = -1
+
 // reserve claims the object at a known offset, and shows the transfer as running.
 func (handler *Handler) reserve(ctx context.Context, found *Transfer, offset int64) (*claim, error) {
 	const statement = `
@@ -52,7 +55,7 @@ func (handler *Handler) reserve(ctx context.Context, found *Transfer, offset int
 			return contested()
 		}
 
-		if transfer.Received != offset {
+		if offset != anywhere && transfer.Received != offset {
 			return errors.Join(contested(), incomplete(transfer.Received))
 		}
 

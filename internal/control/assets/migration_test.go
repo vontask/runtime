@@ -10,7 +10,7 @@ import (
 
 // Uploads that began before they were transfers continue where they stopped, and survive a downgrade as well.
 func TestUploadsMoveBetweenVersionsOfTheDatabase(t *testing.T) {
-	const before, after = 140, 141
+	const before = 140
 
 	f := newFixture(t)
 	content := generate(3, partSize+1000)
@@ -48,7 +48,7 @@ func TestUploadsMoveBetweenVersionsOfTheDatabase(t *testing.T) {
 
 	f.execute(t, "UPDATE asset_uploads SET expires_at = now() - interval '1 minute' WHERE id = $1", expired.ID)
 
-	_, err = provider.UpTo(t.Context(), after)
+	_, err = provider.Up(t.Context())
 
 	f.control.Pool.Reset()
 	check(t, err)

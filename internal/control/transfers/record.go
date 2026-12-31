@@ -49,6 +49,10 @@ const (
 )
 
 const (
+	routeStorage = "storage"
+)
+
+const (
 	reasonAway = "participant_away"
 
 	reasonSlot = "no_slot"
@@ -67,7 +71,7 @@ const (
 		t.id, t.workspace_id, t.purpose, t.class, t.state, t.reason, t.code, t.route, t.size, t.part_size, t.digest,
 		t.calculated, t.received, t.rate, t.spans, t.progress, t.progress_format, t.profile, t.object_key,
 		t.session, t.author_kind, t.author_id, t.author_name, t.owner_id, t.owner_name, t.created_at, t.started_at,
-		t.progressed_at, t.expires_at, t.finished_at`
+		t.progressed_at, t.expires_at, t.finished_at, t.verified`
 
 	endColumns = `
 		e.transfer_id, e.side, e.kind, e.scope_id, e.environment_id, e.permission, e.agent_id, e.instance_id,
@@ -188,6 +192,9 @@ type Transfer struct {
 	expires time.Time
 
 	finished *time.Time
+
+	// verified is how far the server has read an object back, or nil unless parts went straight to storage.
+	verified *int64
 }
 
 // Draft describes a transfer that is about to begin.
@@ -222,6 +229,11 @@ func (transfer *Transfer) Ended() bool {
 // Succeeded reports whether the content is in place.
 func (transfer *Transfer) Succeeded() bool {
 	return transfer.State == stateSucceeded
+}
+
+// Verifying reports whether the server still has to read back what was sent straight to storage.
+func (transfer *Transfer) Verifying() bool {
+	return transfer.verified != nil && !transfer.Ended()
 }
 
 // Expires returns when the transfer ends unless it makes progress.
@@ -521,7 +533,7 @@ func scanTransfer(row pgx.CollectableRow) (*Transfer, error) {
 		&found.Size, &found.PartSize, &found.Digest, &found.calculated, &found.Received, &found.rate, &found.spans,
 		&found.progress, &found.format, &found.profile, &found.key, &found.session, &found.Author.Kind,
 		&found.Author.ID, &found.Author.Name, &owner, &name, &found.created, &found.started, &found.progressed, &found.expires,
-		&found.finished,
+		&found.finished, &found.verified,
 	)
 
 	found.Author.Owner, found.Author.OwnerName = value(owner), value(name)

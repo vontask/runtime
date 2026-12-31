@@ -152,14 +152,14 @@ func refuse(ctx context.Context, tx pgx.Tx, transfer *Transfer, cause error) (bo
 func (handler *Handler) confirm(ctx context.Context, transfer *Transfer) error {
 	refused := handler.authorise(ctx, handler.pool, transfer)
 
-	if refused == nil || transfer.Ended() || transfer.State == statePlacing {
+	if refused == nil || transfer.Ended() || transfer.settled() {
 		return refused
 	}
 
 	ctx = context.WithoutCancel(ctx)
 
 	err := handler.alter(ctx, transfer.Workspace, transfer.ID, func(tx pgx.Tx, transfer *Transfer) error {
-		if transfer.Ended() || transfer.State == statePlacing {
+		if transfer.Ended() || transfer.settled() {
 			return nil
 		}
 
@@ -174,6 +174,12 @@ func (handler *Handler) confirm(ctx context.Context, transfer *Transfer) error {
 	}
 
 	return errors.Join(refused, err)
+}
+
+// settled reports whether the author can no longer influence the result. Declared content already is a version, whose
+// digest decides.
+func (transfer *Transfer) settled() bool {
+	return transfer.State == statePlacing || transfer.Verifying()
 }
 
 // revoke cancels a transfer whose author has lost the permission. Nobody asked for that, so the system did it.

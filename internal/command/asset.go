@@ -28,25 +28,41 @@ const (
 )
 
 var assets = view[client.Asset]{
-	titles: []string{"NAME", "ID", "SCOPE ID", "VERSION", "SIZE", "LABEL"},
+	titles: []string{"NAME", "ID", "SCOPE ID", "VERSION", "SIZE", "VERIFICATION", "LABEL"},
 	row: func(item client.Asset) []string {
 		return []string{
 			item.Name, item.ID.String(), item.ScopeID.String(), number(item.Latest.Version), number(item.Latest.Size),
-			optional(item.Latest.Label),
+			examined(item.Latest), optional(item.Latest.Label),
 		}
 	},
 	name: func(item client.Asset) string { return item.ID.String() },
 }
 
 var assetVersions = view[client.AssetVersion]{
-	titles: []string{"VERSION", "ASSET ID", "LABEL", "DIGEST", "SIZE", "AVAILABLE", "AUTHOR", "CREATED"},
+	titles: []string{
+		"VERSION", "ASSET ID", "LABEL", "DIGEST", "SIZE", "VERIFICATION", "AVAILABLE", "AUTHOR", "CREATED",
+	},
 	row: func(item client.AssetVersion) []string {
 		return []string{
 			number(item.Version), item.AssetID.String(), optional(item.Label), item.Digest, number(item.Size),
-			fmt.Sprint(item.Available), item.Author.Name, moment(item.CreatedAt),
+			examined(item), fmt.Sprint(item.Available), item.Author.Name, moment(item.CreatedAt),
 		}
 	},
 	name: func(item client.AssetVersion) string { return number(item.Version) },
+}
+
+// examined says how far the server has come with the digest of a version.
+func examined(version client.AssetVersion) string {
+	state := optional(version.Verification)
+
+	switch {
+	case version.Failure != nil:
+		return state + ": " + *version.Failure
+	case version.Verified != nil:
+		return fmt.Sprintf("%s: %d of %d", state, *version.Verified, version.Size)
+	default:
+		return state
+	}
 }
 
 var uploads = view[client.Upload]{
@@ -213,9 +229,13 @@ func (cli *console) assetDownload(
 			chosen := item.value.Latest
 
 			if version != 0 && version != chosen.Version {
-				if chosen, err = findVersion(ctx, api, space, found, version); err != nil {
+				other, err := findVersion(ctx, api, space, found, version)
+
+				if err != nil {
 					return err
 				}
+
+				chosen = other.value
 			}
 
 			body, err := cli.openAsset(ctx, api, space, chosen)
@@ -243,22 +263,22 @@ func (cli *console) assetDownload(
 
 func findVersion(
 	ctx context.Context, api *client.Client, space, asset uuid.UUID, version int,
-) (client.AssetVersion, error) {
+) (record[client.AssetVersion], error) {
 	listed, err := all[client.AssetVersion](func(limit *int, cursor *string) (*http.Response, error) {
 		return api.ListAssetVersions(ctx, space, asset, &client.ListAssetVersionsParams{Limit: limit, Cursor: cursor})
 	})
 
 	if err != nil {
-		return client.AssetVersion{}, err
+		return record[client.AssetVersion]{}, err
 	}
 
 	for _, item := range listed {
 		if item.value.Version == version {
-			return item.value, nil
+			return item, nil
 		}
 	}
 
-	return client.AssetVersion{}, &failure{
+	return record[client.AssetVersion]{}, &failure{
 		Code: "not_found", Message: fmt.Sprintf("The asset has no version %d.", version), exit: exitMissing,
 	}
 }
@@ -359,6 +379,7 @@ func saveWhole(path string, write func(io.Writer) error) error {
 
 func (cli *console) assetUpload(scope *string) *cobra.Command {
 	var name, label string
+	var detached bool
 
 	cmd := leaf("upload <file>", "Upload a file as the next version of an asset.", 1,
 		func(ctx context.Context, arguments []string) error {
@@ -408,17 +429,29 @@ func (cli *console) assetUpload(scope *string) *cobra.Command {
 				cli.note("Resuming upload %s after %d bytes.", started.value.ID, started.value.Received)
 			}
 
-			if err := cli.sendParts(ctx, space, started.value, file); err != nil {
-				return err
-			}
-
-			version, err := cli.finishUpload(ctx, space, started.value.ID)
+			version, err := cli.publishUpload(ctx, space, started.value, file)
 
 			if err != nil {
 				return err
 			}
 
-			return show(cli, assetVersions, version)
+			if state := version.value.Verification; !detached && state != nil && *state == client.AssetVerificationDeclared {
+				version, err = cli.awaitVerification(ctx, space, started.value.ID, version.value)
+			}
+
+			if err != nil {
+				return err
+			}
+
+			if err := show(cli, assetVersions, version); err != nil {
+				return err
+			}
+
+			if state := version.value.Verification; state != nil && *state == client.AssetVerificationFailed {
+				return unusable(version.value)
+			}
+
+			return nil
 		})
 
 	cmd.Annotations = map[string]string{annotationStream: "true"}
@@ -427,8 +460,43 @@ func (cli *console) assetUpload(scope *string) *cobra.Command {
 
 	cmd.Flags().StringVar(&name, "name", "", "asset name (default the file's name)")
 	cmd.Flags().StringVar(&label, "label", "", "text for people, such as a version number")
+	cmd.Flags().BoolVar(&detached, "no-wait", false, "leave while the server still verifies the content")
 
 	return cmd
+}
+
+// publishUpload sends whatever is missing and completes the upload. Storage may have lost a part that it accepted.
+func (cli *console) publishUpload(
+	ctx context.Context,
+	space uuid.UUID,
+	upload client.Upload,
+	source io.ReaderAt,
+) (record[client.AssetVersion], error) {
+	for attempt := 1; ; attempt++ {
+		if err := cli.sendContent(ctx, space, upload, source); err != nil {
+			return record[client.AssetVersion]{}, err
+		}
+
+		version, err := cli.finishUpload(ctx, space, upload.ID)
+
+		if err == nil || !lacksParts(err) || attempt == uploadFailures {
+			return version, err
+		}
+
+		current, err := fetch[client.Upload](cli.api.GetUpload(ctx, space, upload.ID))
+
+		if err != nil {
+			return record[client.AssetVersion]{}, err
+		}
+
+		upload = current.value
+	}
+}
+
+func lacksParts(err error) bool {
+	var fault *failure
+
+	return errors.As(err, &fault) && fault.Code == "upload_offset"
 }
 
 // sendParts continues from wherever the server says it is, so lost responses and other clients cannot confuse it.
@@ -491,7 +559,7 @@ func (cli *console) finishUpload(
 	for attempt := 1; ; attempt++ {
 		version, err := fetch[client.AssetVersion](cli.api.CompleteUpload(ctx, space, upload))
 
-		if err == nil || !isRepairable(err) {
+		if err == nil || !isRepairable(err) || lacksParts(err) {
 			return version, err
 		}
 
@@ -519,7 +587,7 @@ func isRepairable(err error) bool {
 	}
 
 	switch fault.Code {
-	case "upload_offset", "upload_busy":
+	case "upload_offset", "upload_busy", "transfer_busy", "transfer_incomplete":
 		return true
 	default:
 		return fault.status == http.StatusRequestTimeout || fault.status == http.StatusTooManyRequests ||

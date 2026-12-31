@@ -2,7 +2,7 @@ import AxeBuilder from "@axe-core/playwright";
 import {expect, test, type Page} from "@playwright/test";
 
 import * as data from "./fixtures";
-import {changes, preview, principal, uuid} from "./fixtures";
+import {assetVersions, changes, preview, principal, uuid} from "./fixtures";
 import {encodeOutput, refuse, serve, Status, type Overrides} from "./serve";
 import {archivedTemplate, EGG, reinstalled} from "./template-fixtures";
 
@@ -810,6 +810,36 @@ const SCREENS: readonly Screen[] = [
             await page.getByRole("button", {name: "claims.jar"}).click();
             await expect(page.getByRole("dialog").getByText("v3")).toBeVisible();
         },
+    },
+    {
+        name: "asset-verification",
+        path: `${base}/assets`,
+        overrides: {
+            [`assets/${uuid("asset/claims")}/versions`]: {items: [
+                {...assetVersions[0]!, available: false, verification: "declared", verified: 2_100_000},
+                {
+                    ...assetVersions[1]!, available: false, verification: "failed", failure: "digest_mismatch",
+                },
+                assetVersions[2]!,
+            ]},
+        },
+        act: async page => {
+            await page.getByRole("button", {name: "claims.jar"}).click();
+            await expect(page.getByRole("dialog").getByText("Failed verification")).toBeVisible();
+        },
+    },
+    {
+        name: "draft-verification",
+        path: `${base}/drafts/${uuid("draft")}`,
+        overrides: {
+            [`drafts/${uuid("draft")}/preview`]: {
+                ...preview,
+                conflicts: [],
+                violations: [],
+                pendingAssets: [{id: uuid("asset/claims"), name: "claims.jar", version: 3, verification: "declared"}],
+            },
+        },
+        act: page => expect(page.getByText("Waiting for verification")).toBeVisible(),
     },
     {
         name: "asset-upload",
