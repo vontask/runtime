@@ -1727,8 +1727,8 @@ export interface paths {
         get: operations["listDatastoreOperations"];
         put?: never;
         /**
-         * Ask the datastore's driver to create, adopt, archive, or remove a database or account.
-         * @description Needs `datastore.create` for create and adopt, `datastore.destroy` for archive and remove, and a recent sign-in. Only the built-in `fake` driver is implemented; others fail with `driver_unavailable`.
+         * Ask the datastore's driver to create, adopt, archive, remove, rotate a credential, or retire a credential.
+         * @description Needs `datastore.create` for create, adopt, and rotate_credential, `datastore.destroy` for archive, remove, and retire_credential, and a recent sign-in. The password is sent only for rotate_credential and is never stored.
          */
         post: operations["createDatastoreOperation"];
         delete?: never;
@@ -8391,7 +8391,7 @@ export interface components {
             datastoreId: string;
             driver: string;
             /** @enum {string} */
-            action: "create" | "adopt" | "archive" | "remove";
+            action: "create" | "adopt" | "archive" | "remove" | "rotate_credential" | "retire_credential";
             /** @enum {string} */
             state: "succeeded" | "failed";
             database: string;
@@ -8413,10 +8413,10 @@ export interface components {
         };
         DatastoreOperationCreate: {
             /** @enum {string} */
-            action: "create" | "adopt" | "archive" | "remove";
+            action: "create" | "adopt" | "archive" | "remove" | "rotate_credential" | "retire_credential";
             database?: string;
             account?: string;
-            /** @description An account password supplied by the caller. It is never stored in an operation record. */
+            /** @description An account password supplied by the caller for rotate_credential. It is never stored in an operation record or audit detail. */
             password?: string;
         };
         Registry: {

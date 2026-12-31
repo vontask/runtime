@@ -1611,8 +1611,8 @@ paths:
       operationId: createDatastoreOperation
       x-audit: datastore.operation_completed
       tags: [datastores]
-      summary: Ask the datastore's driver to create, adopt, archive, or remove a database or account.
-      description: Needs `datastore.create` for create and adopt, `datastore.destroy` for archive and remove, and a recent sign-in. Only the built-in `fake` driver is implemented; others fail with `driver_unavailable`.
+      summary: Ask the datastore's driver to create, adopt, archive, remove, rotate a credential, or retire a credential.
+      description: Needs `datastore.create` for create, adopt, and rotate_credential, `datastore.destroy` for archive, remove, and retire_credential, and a recent sign-in. The password is sent only for rotate_credential and is never stored.
       requestBody:
         required: true
         content: {application/json: {schema: {$ref: '#/components/schemas/DatastoreOperationCreate'}}}
@@ -7989,7 +7989,7 @@ components:
         id: {type: string, format: uuid}
         datastoreId: {type: string, format: uuid}
         driver: {type: string}
-        action: {type: string, enum: [create, adopt, archive, remove]}
+        action: {type: string, enum: [create, adopt, archive, remove, rotate_credential, retire_credential]}
         state: {type: string, enum: [succeeded, failed]}
         database: {type: string}
         account: {type: string}
@@ -8009,10 +8009,10 @@ components:
       type: object
       required: [action]
       properties:
-        action: {type: string, enum: [create, adopt, archive, remove]}
+        action: {type: string, enum: [create, adopt, archive, remove, rotate_credential, retire_credential]}
         database: {type: string, maxLength: 255}
         account: {type: string, maxLength: 255}
-        password: {type: string, maxLength: 16384, description: An account password supplied by the caller. It is never stored in an operation record.}
+        password: {type: string, maxLength: 16384, description: An account password supplied by the caller for rotate_credential. It is never stored in an operation record or audit detail.}
     Registry:
       type: object
       required: [host, username, updatedAt]

@@ -616,10 +616,12 @@ func (e DatastoreBindingItemPutKind) Valid() bool {
 
 // Defines values for DatastoreOperationAction.
 const (
-	DatastoreOperationActionAdopt   DatastoreOperationAction = "adopt"
-	DatastoreOperationActionArchive DatastoreOperationAction = "archive"
-	DatastoreOperationActionCreate  DatastoreOperationAction = "create"
-	DatastoreOperationActionRemove  DatastoreOperationAction = "remove"
+	DatastoreOperationActionAdopt            DatastoreOperationAction = "adopt"
+	DatastoreOperationActionArchive          DatastoreOperationAction = "archive"
+	DatastoreOperationActionCreate           DatastoreOperationAction = "create"
+	DatastoreOperationActionRemove           DatastoreOperationAction = "remove"
+	DatastoreOperationActionRetireCredential DatastoreOperationAction = "retire_credential"
+	DatastoreOperationActionRotateCredential DatastoreOperationAction = "rotate_credential"
 )
 
 // Valid indicates whether the value is a known member of the DatastoreOperationAction enum.
@@ -632,6 +634,10 @@ func (e DatastoreOperationAction) Valid() bool {
 	case DatastoreOperationActionCreate:
 		return true
 	case DatastoreOperationActionRemove:
+		return true
+	case DatastoreOperationActionRetireCredential:
+		return true
+	case DatastoreOperationActionRotateCredential:
 		return true
 	default:
 		return false
@@ -658,10 +664,12 @@ func (e DatastoreOperationState) Valid() bool {
 
 // Defines values for DatastoreOperationCreateAction.
 const (
-	DatastoreOperationCreateActionAdopt   DatastoreOperationCreateAction = "adopt"
-	DatastoreOperationCreateActionArchive DatastoreOperationCreateAction = "archive"
-	DatastoreOperationCreateActionCreate  DatastoreOperationCreateAction = "create"
-	DatastoreOperationCreateActionRemove  DatastoreOperationCreateAction = "remove"
+	DatastoreOperationCreateActionAdopt            DatastoreOperationCreateAction = "adopt"
+	DatastoreOperationCreateActionArchive          DatastoreOperationCreateAction = "archive"
+	DatastoreOperationCreateActionCreate           DatastoreOperationCreateAction = "create"
+	DatastoreOperationCreateActionRemove           DatastoreOperationCreateAction = "remove"
+	DatastoreOperationCreateActionRetireCredential DatastoreOperationCreateAction = "retire_credential"
+	DatastoreOperationCreateActionRotateCredential DatastoreOperationCreateAction = "rotate_credential"
 )
 
 // Valid indicates whether the value is a known member of the DatastoreOperationCreateAction enum.
@@ -674,6 +682,10 @@ func (e DatastoreOperationCreateAction) Valid() bool {
 	case DatastoreOperationCreateActionCreate:
 		return true
 	case DatastoreOperationCreateActionRemove:
+		return true
+	case DatastoreOperationCreateActionRetireCredential:
+		return true
+	case DatastoreOperationCreateActionRotateCredential:
 		return true
 	default:
 		return false
@@ -3737,7 +3749,7 @@ type DatastoreOperationCreate struct {
 	Action   DatastoreOperationCreateAction `json:"action"`
 	Database *string                        `json:"database,omitempty"`
 
-	// Password An account password supplied by the caller. It is never stored in an operation record.
+	// Password An account password supplied by the caller for rotate_credential. It is never stored in an operation record or audit detail.
 	Password *string `json:"password,omitempty"`
 }
 
@@ -10106,18 +10118,18 @@ type ClientInterface interface {
 	// Corresponds with GET /workspaces/{workspaceId}/datastores/{datastoreId}/operations (the `ListDatastoreOperations` operationId).
 	ListDatastoreOperations(ctx context.Context, workspaceID WorkspaceID, datastoreID DatastorePath, params *ListDatastoreOperationsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// CreateDatastoreOperationWithBody Ask the datastore's driver to create, adopt, archive, or remove a database or account.
+	// CreateDatastoreOperationWithBody Ask the datastore's driver to create, adopt, archive, remove, rotate a credential, or retire a credential.
 	//
-	// Needs `datastore.create` for create and adopt, `datastore.destroy` for archive and remove, and a recent sign-in. Only the built-in `fake` driver is implemented; others fail with `driver_unavailable`.
+	// Needs `datastore.create` for create, adopt, and rotate_credential, `datastore.destroy` for archive, remove, and retire_credential, and a recent sign-in. The password is sent only for rotate_credential and is never stored.
 	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with POST /workspaces/{workspaceId}/datastores/{datastoreId}/operations (the `CreateDatastoreOperation` operationId).
 	CreateDatastoreOperationWithBody(ctx context.Context, workspaceID WorkspaceID, datastoreID DatastorePath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// CreateDatastoreOperation Ask the datastore's driver to create, adopt, archive, or remove a database or account.
+	// CreateDatastoreOperation Ask the datastore's driver to create, adopt, archive, remove, rotate a credential, or retire a credential.
 	//
-	// Needs `datastore.create` for create and adopt, `datastore.destroy` for archive and remove, and a recent sign-in. Only the built-in `fake` driver is implemented; others fail with `driver_unavailable`.
+	// Needs `datastore.create` for create, adopt, and rotate_credential, `datastore.destroy` for archive, remove, and retire_credential, and a recent sign-in. The password is sent only for rotate_credential and is never stored.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -14925,9 +14937,9 @@ func (c *Client) ListDatastoreOperations(ctx context.Context, workspaceID Worksp
 	return c.Client.Do(req)
 }
 
-// CreateDatastoreOperationWithBody Ask the datastore's driver to create, adopt, archive, or remove a database or account.
+// CreateDatastoreOperationWithBody Ask the datastore's driver to create, adopt, archive, remove, rotate a credential, or retire a credential.
 //
-// Needs `datastore.create` for create and adopt, `datastore.destroy` for archive and remove, and a recent sign-in. Only the built-in `fake` driver is implemented; others fail with `driver_unavailable`.
+// Needs `datastore.create` for create, adopt, and rotate_credential, `datastore.destroy` for archive, remove, and retire_credential, and a recent sign-in. The password is sent only for rotate_credential and is never stored.
 //
 // Takes any type of body and a specified content type.
 //
@@ -14944,9 +14956,9 @@ func (c *Client) CreateDatastoreOperationWithBody(ctx context.Context, workspace
 	return c.Client.Do(req)
 }
 
-// CreateDatastoreOperation Ask the datastore's driver to create, adopt, archive, or remove a database or account.
+// CreateDatastoreOperation Ask the datastore's driver to create, adopt, archive, remove, rotate a credential, or retire a credential.
 //
-// Needs `datastore.create` for create and adopt, `datastore.destroy` for archive and remove, and a recent sign-in. Only the built-in `fake` driver is implemented; others fail with `driver_unavailable`.
+// Needs `datastore.create` for create, adopt, and rotate_credential, `datastore.destroy` for archive, remove, and retire_credential, and a recent sign-in. The password is sent only for rotate_credential and is never stored.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -39921,18 +39933,18 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /workspaces/{workspaceId}/datastores/{datastoreId}/operations (the `ListDatastoreOperations` operationId).
 	ListDatastoreOperationsWithResponse(ctx context.Context, workspaceID WorkspaceID, datastoreID DatastorePath, params *ListDatastoreOperationsParams, reqEditors ...RequestEditorFn) (*ListDatastoreOperationsResponse, error)
 
-	// CreateDatastoreOperationWithBodyWithResponse Ask the datastore's driver to create, adopt, archive, or remove a database or account.
+	// CreateDatastoreOperationWithBodyWithResponse Ask the datastore's driver to create, adopt, archive, remove, rotate a credential, or retire a credential.
 	//
-	// Needs `datastore.create` for create and adopt, `datastore.destroy` for archive and remove, and a recent sign-in. Only the built-in `fake` driver is implemented; others fail with `driver_unavailable`.
+	// Needs `datastore.create` for create, adopt, and rotate_credential, `datastore.destroy` for archive, remove, and retire_credential, and a recent sign-in. The password is sent only for rotate_credential and is never stored.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /workspaces/{workspaceId}/datastores/{datastoreId}/operations (the `CreateDatastoreOperation` operationId).
 	CreateDatastoreOperationWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, datastoreID DatastorePath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateDatastoreOperationResponse, error)
 
-	// CreateDatastoreOperationWithResponse Ask the datastore's driver to create, adopt, archive, or remove a database or account.
+	// CreateDatastoreOperationWithResponse Ask the datastore's driver to create, adopt, archive, remove, rotate a credential, or retire a credential.
 	//
-	// Needs `datastore.create` for create and adopt, `datastore.destroy` for archive and remove, and a recent sign-in. Only the built-in `fake` driver is implemented; others fail with `driver_unavailable`.
+	// Needs `datastore.create` for create, adopt, and rotate_credential, `datastore.destroy` for archive, remove, and retire_credential, and a recent sign-in. The password is sent only for rotate_credential and is never stored.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -59999,9 +60011,9 @@ func (c *ClientWithResponses) ListDatastoreOperationsWithResponse(ctx context.Co
 	return ParseListDatastoreOperationsResponse(rsp)
 }
 
-// CreateDatastoreOperationWithBodyWithResponse Ask the datastore's driver to create, adopt, archive, or remove a database or account.
+// CreateDatastoreOperationWithBodyWithResponse Ask the datastore's driver to create, adopt, archive, remove, rotate a credential, or retire a credential.
 //
-// Needs `datastore.create` for create and adopt, `datastore.destroy` for archive and remove, and a recent sign-in. Only the built-in `fake` driver is implemented; others fail with `driver_unavailable`.
+// Needs `datastore.create` for create, adopt, and rotate_credential, `datastore.destroy` for archive, remove, and retire_credential, and a recent sign-in. The password is sent only for rotate_credential and is never stored.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -60014,9 +60026,9 @@ func (c *ClientWithResponses) CreateDatastoreOperationWithBodyWithResponse(ctx c
 	return ParseCreateDatastoreOperationResponse(rsp)
 }
 
-// CreateDatastoreOperationWithResponse Ask the datastore's driver to create, adopt, archive, or remove a database or account.
+// CreateDatastoreOperationWithResponse Ask the datastore's driver to create, adopt, archive, remove, rotate a credential, or retire a credential.
 //
-// Needs `datastore.create` for create and adopt, `datastore.destroy` for archive and remove, and a recent sign-in. Only the built-in `fake` driver is implemented; others fail with `driver_unavailable`.
+// Needs `datastore.create` for create, adopt, and rotate_credential, `datastore.destroy` for archive, remove, and retire_credential, and a recent sign-in. The password is sent only for rotate_credential and is never stored.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //

@@ -615,10 +615,12 @@ func (e DatastoreBindingItemPutKind) Valid() bool {
 
 // Defines values for DatastoreOperationAction.
 const (
-	DatastoreOperationActionAdopt   DatastoreOperationAction = "adopt"
-	DatastoreOperationActionArchive DatastoreOperationAction = "archive"
-	DatastoreOperationActionCreate  DatastoreOperationAction = "create"
-	DatastoreOperationActionRemove  DatastoreOperationAction = "remove"
+	DatastoreOperationActionAdopt            DatastoreOperationAction = "adopt"
+	DatastoreOperationActionArchive          DatastoreOperationAction = "archive"
+	DatastoreOperationActionCreate           DatastoreOperationAction = "create"
+	DatastoreOperationActionRemove           DatastoreOperationAction = "remove"
+	DatastoreOperationActionRetireCredential DatastoreOperationAction = "retire_credential"
+	DatastoreOperationActionRotateCredential DatastoreOperationAction = "rotate_credential"
 )
 
 // Valid indicates whether the value is a known member of the DatastoreOperationAction enum.
@@ -631,6 +633,10 @@ func (e DatastoreOperationAction) Valid() bool {
 	case DatastoreOperationActionCreate:
 		return true
 	case DatastoreOperationActionRemove:
+		return true
+	case DatastoreOperationActionRetireCredential:
+		return true
+	case DatastoreOperationActionRotateCredential:
 		return true
 	default:
 		return false
@@ -657,10 +663,12 @@ func (e DatastoreOperationState) Valid() bool {
 
 // Defines values for DatastoreOperationCreateAction.
 const (
-	DatastoreOperationCreateActionAdopt   DatastoreOperationCreateAction = "adopt"
-	DatastoreOperationCreateActionArchive DatastoreOperationCreateAction = "archive"
-	DatastoreOperationCreateActionCreate  DatastoreOperationCreateAction = "create"
-	DatastoreOperationCreateActionRemove  DatastoreOperationCreateAction = "remove"
+	DatastoreOperationCreateActionAdopt            DatastoreOperationCreateAction = "adopt"
+	DatastoreOperationCreateActionArchive          DatastoreOperationCreateAction = "archive"
+	DatastoreOperationCreateActionCreate           DatastoreOperationCreateAction = "create"
+	DatastoreOperationCreateActionRemove           DatastoreOperationCreateAction = "remove"
+	DatastoreOperationCreateActionRetireCredential DatastoreOperationCreateAction = "retire_credential"
+	DatastoreOperationCreateActionRotateCredential DatastoreOperationCreateAction = "rotate_credential"
 )
 
 // Valid indicates whether the value is a known member of the DatastoreOperationCreateAction enum.
@@ -673,6 +681,10 @@ func (e DatastoreOperationCreateAction) Valid() bool {
 	case DatastoreOperationCreateActionCreate:
 		return true
 	case DatastoreOperationCreateActionRemove:
+		return true
+	case DatastoreOperationCreateActionRetireCredential:
+		return true
+	case DatastoreOperationCreateActionRotateCredential:
 		return true
 	default:
 		return false
@@ -3736,7 +3748,7 @@ type DatastoreOperationCreate struct {
 	Action   DatastoreOperationCreateAction `json:"action"`
 	Database *string                        `json:"database,omitempty"`
 
-	// Password An account password supplied by the caller. It is never stored in an operation record.
+	// Password An account password supplied by the caller for rotate_credential. It is never stored in an operation record or audit detail.
 	Password *string `json:"password,omitempty"`
 }
 
@@ -9226,7 +9238,7 @@ type ServerInterface interface {
 	// ListDatastoreOperations List recorded driver operations without credentials.
 	// (GET /workspaces/{workspaceId}/datastores/{datastoreId}/operations)
 	ListDatastoreOperations(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, datastoreID DatastorePath, params ListDatastoreOperationsParams)
-	// CreateDatastoreOperation Ask the datastore's driver to create, adopt, archive, or remove a database or account.
+	// CreateDatastoreOperation Ask the datastore's driver to create, adopt, archive, remove, rotate a credential, or retire a credential.
 	// (POST /workspaces/{workspaceId}/datastores/{datastoreId}/operations)
 	CreateDatastoreOperation(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, datastoreID DatastorePath)
 	// ListDatastoreOutputs List a datastore's named outputs without revealing secret values.

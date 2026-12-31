@@ -110,7 +110,7 @@ func (handler *Handler) CreateDatastoreOperation(
 		action := string(body.Action)
 		permission := access.DatastoreCreate
 
-		if action == "archive" || action == "remove" {
+		if action == "archive" || action == "remove" || action == "retire_credential" {
 			permission = access.DatastoreDestroy
 		}
 
@@ -135,6 +135,7 @@ func (handler *Handler) CreateDatastoreOperation(
 
 		databaseName := valueOf(body.Database)
 		accountName := valueOf(body.Account)
+		password := valueOf(body.Password)
 
 		if hasControls(databaseName) || hasControls(accountName) || len(databaseName) > 255 || len(accountName) > 255 {
 			return fault.Invalid("The database and account names cannot contain control characters.")
@@ -142,6 +143,14 @@ func (handler *Handler) CreateDatastoreOperation(
 
 		if databaseName == "" {
 			return fault.Invalid("Give the database name.")
+		}
+
+		if (action == "rotate_credential" || action == "retire_credential") && accountName == "" {
+			return fault.Invalid("Give the account whose credential this action applies to.")
+		}
+
+		if action == "rotate_credential" && strings.TrimSpace(password) == "" {
+			return fault.Invalid("Give the new password for the credential rotation.")
 		}
 
 		operationID, err := uuid.NewV7()
@@ -159,8 +168,10 @@ func (handler *Handler) CreateDatastoreOperation(
 		}
 
 		spec := Spec{
-			Workspace: space, Datastore: datastoreID, Engine: current.Engine, Host: valueOf(current.Endpoint.Host),
-			Port: current.Endpoint.Port, Database: databaseName, Account: accountName, Password: valueOf(body.Password),
+			RequestID: operationID, Workspace: space, Datastore: datastoreID, Engine: current.Engine,
+			Host: valueOf(current.Endpoint.Host), Port: current.Endpoint.Port,
+			EndpointDatabase: valueOf(current.Endpoint.Database), Options: current.options,
+			Database: databaseName, Account: accountName, Password: password,
 		}
 
 		outcome, driverErr := runDriver(ctx, driver, action, spec)
@@ -171,14 +182,7 @@ func (handler *Handler) CreateDatastoreOperation(
 		var result []byte
 		var failureCode, failureMessage *string
 
-		if driverErr != nil {
-			state = "failed"
-			code := "driver_failed"
-			message := safeDriverFailure(driverErr)
-
-			failureCode, failureMessage = &code, &message
-			driverFailure = fault.Conflict(code, message)
-		} else {
+		if driverErr == nil {
 			result, err = json.Marshal(map[string]any{
 				"database": outcome.Database, "account": outcome.Account, "state": outcome.State,
 				"details": outcome.Details,
@@ -187,6 +191,21 @@ func (handler *Handler) CreateDatastoreOperation(
 			if err != nil {
 				return fmt.Errorf("encode driver outcome: %w", err)
 			}
+
+			if secretBearing(result, password) {
+				result = nil
+				driverErr = &DriverError{
+					Code: CodeDriverInvalidResponse, Message: "The driver result contained a credential and was rejected.",
+				}
+			}
+		}
+
+		if driverErr != nil {
+			state = "failed"
+			code, message := driverFailureDetails(driverErr, password)
+
+			failureCode, failureMessage = &code, &message
+			driverFailure = fault.Conflict(code, message)
 		}
 
 		_, err = tx.Exec(ctx, `
@@ -247,20 +266,41 @@ func runDriver(ctx context.Context, driver Driver, action string, spec Spec) (Ou
 		return driver.Archive(ctx, spec)
 	case "remove":
 		return driver.Remove(ctx, spec)
+	case "rotate_credential":
+		return driver.RotateCredential(ctx, spec)
+	case "retire_credential":
+		return driver.RetireCredential(ctx, spec)
 	default:
-		return Outcome{}, fmt.Errorf("unknown action")
+		return Outcome{}, &DriverError{Code: CodeDriverFailed, Message: "The driver operation is not recognised."}
 	}
 }
 
-// safeDriverFailure refuses to copy anything that looks like the supplied password into the record.
-func safeDriverFailure(err error) string {
+func driverFailureDetails(err error, password string) (string, string) {
+	code := CodeDriverFailed
 	message := err.Error()
+
+	var failure *DriverError
+
+	if errors.As(err, &failure) && failure.Code != "" {
+		code = failure.Code
+		message = failure.Message
+	}
+
+	if password != "" {
+		message = strings.ReplaceAll(message, password, "[redacted]")
+	}
+
+	message = strings.TrimSpace(message)
 
 	if len(message) > 300 {
 		message = message[:300]
 	}
 
-	return strings.TrimSpace(message)
+	if message == "" {
+		message = "The driver could not complete the operation."
+	}
+
+	return code, message
 }
 
 func readOperation(

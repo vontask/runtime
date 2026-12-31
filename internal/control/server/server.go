@@ -6,8 +6,10 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"net"
 	"net/http"
+	"slices"
 	"sync"
 	"time"
 
@@ -219,6 +221,12 @@ func New(
 		Logger:  logger,
 	})
 
+	drivers, err := datastoreDrivers(settings)
+
+	if err != nil {
+		return nil, err
+	}
+
 	domains := handlers{
 		identityHandler:   identities,
 		membershipHandler: members,
@@ -227,9 +235,11 @@ func New(
 		eventsHandler:     events.NewHandler(pool, hub, closing, verify),
 		configHandler:     drafts,
 		secretsHandler:    secrets.NewHandler(pool, vault, ring),
-		datastoresHandler: datastores.NewHandler(pool, datastores.Options{Vault: vault, Gate: gate}),
-		releasesHandler:   releases.NewHandler(pool),
-		fleetHandler:      agents,
+		datastoresHandler: datastores.NewHandler(pool, datastores.Options{
+			Vault: vault, Gate: gate, Drivers: drivers,
+		}),
+		releasesHandler: releases.NewHandler(pool),
+		fleetHandler:    agents,
 		governanceHandler: governance.NewHandler(pool, governance.Options{
 			Drafts: drafts, Rollouts: agents, Members: members, Scopes: scopes, Records: records,
 			Destinations: destinations, Webhooks: listeners, Content: content, Groups: collections,
@@ -468,4 +478,27 @@ func repeat(ctx context.Context, interval time.Duration, work func()) {
 		case <-ticker.C:
 		}
 	}
+}
+
+// datastoreDrivers builds the optional registry of external HTTP datastore driver services.
+func datastoreDrivers(configured settings.Settings) (*datastores.Drivers, error) {
+	drivers := datastores.NewDrivers()
+
+	for _, name := range slices.Sorted(maps.Keys(configured.Drivers)) {
+		service := configured.Drivers[name]
+
+		driver, err := datastores.NewHTTPDriver(datastores.HTTPOptions{
+			Name: service.Name, Endpoint: service.Endpoint, Secret: service.Secret,
+			Timeout: service.Timeout, Attempts: service.Attempts, AllowHTTP: service.AllowHTTP,
+			Networks: service.Networks, Roots: configured.Roots,
+		})
+
+		if err != nil {
+			return nil, fmt.Errorf("datastore driver %s: %w", name, err)
+		}
+
+		drivers.Register(driver)
+	}
+
+	return drivers, nil
 }

@@ -669,6 +669,7 @@ func (handler *Handler) RotateDatastoreOutput(
 	}
 
 	var stored generated.DatastoreOutput
+	var driverFailure *fault.Error
 
 	err := database.Transact(ctx, handler.pool, func(tx pgx.Tx) error {
 		if err := identity.RequireFresh(ctx, tx); err != nil {
@@ -708,8 +709,17 @@ func (handler *Handler) RotateDatastoreOutput(
 		}
 
 		if secretFlag {
-			if err := handler.rotateDriverCredential(ctx, tx, space, current, outputName, body.Value); err != nil {
-				return err
+			failure, driverErr := handler.rotateDriverCredential(ctx, tx, space, current, outputName, body.Value)
+
+			if driverErr != nil {
+				return driverErr
+			}
+
+			if failure != nil {
+				driverFailure = failure
+
+				// The failed driver operation is recorded and committed without changing the output.
+				return nil //nolint:nilerr
 			}
 		}
 
@@ -722,6 +732,12 @@ func (handler *Handler) RotateDatastoreOutput(
 
 	if err != nil {
 		httpapi.Fail(w, r, err)
+
+		return
+	}
+
+	if driverFailure != nil {
+		httpapi.Fail(w, r, driverFailure)
 
 		return
 	}
@@ -1028,30 +1044,99 @@ func (handler *Handler) rotateDriverCredential(
 	current datastoreRecord,
 	outputName string,
 	value string,
-) error {
+) (*fault.Error, error) {
 	driver, found := handler.drivers.Find(current.Driver)
 
 	if !found || current.Driver == "external" {
 		// An externally managed datastore keeps its credential outside Runtime. Storing the new output value still
 		// makes it available as an exact secret version; the administrator updates the server itself.
-		return nil
+		return nil, nil
 	}
 
-	outcome, err := driver.RotateCredential(ctx, Spec{
-		Workspace: workspace, Datastore: current.ID, Engine: current.Engine,
-		Host: valueOf(current.Endpoint.Host), Port: current.Endpoint.Port, Database: valueOf(current.Endpoint.Database),
-		Account: outputName, Password: value,
-	})
+	operationID, err := uuid.NewV7()
 
 	if err != nil {
-		return fault.Conflict("driver_failed", "The driver could not rotate this credential: "+err.Error())
+		return nil, fmt.Errorf("create operation ID: %w", err)
 	}
 
-	// The driver result is deliberately not stored with a credential. Record only that the rotation ran.
-	_ = outcome
-	_ = tx
+	databaseName := valueOf(current.Endpoint.Database)
 
-	return nil
+	if err := handler.gate.AdmitChange(ctx, tx, access.Change{
+		Workspace: workspace, Action: "datastore.operation_requested", Resource: operationID,
+		Places: []access.Place{{Scope: current.ScopeID}},
+		Content: map[string]any{
+			"datastoreId": current.ID, "action": "rotate_credential", "database": databaseName, "account": outputName,
+		},
+	}); err != nil {
+		return nil, err
+	}
+
+	outcome, driverErr := driver.RotateCredential(ctx, Spec{
+		RequestID: operationID, Workspace: workspace, Datastore: current.ID, Engine: current.Engine,
+		Host: valueOf(current.Endpoint.Host), Port: current.Endpoint.Port,
+		EndpointDatabase: databaseName, Options: current.options,
+		Database: databaseName, Account: outputName, Password: value,
+	})
+
+	state := "succeeded"
+
+	var result []byte
+	var failureCode, failureMessage *string
+	var failure *fault.Error
+
+	if driverErr == nil {
+		result, err = json.Marshal(map[string]any{
+			"database": outcome.Database, "account": outcome.Account, "state": outcome.State, "details": outcome.Details,
+		})
+
+		if err != nil {
+			return nil, fmt.Errorf("encode driver outcome: %w", err)
+		}
+
+		if secretBearing(result, value) {
+			result = nil
+			driverErr = &DriverError{
+				Code: CodeDriverInvalidResponse, Message: "The driver result contained a credential and was rejected.",
+			}
+		}
+	}
+
+	if driverErr != nil {
+		state = "failed"
+		code, message := driverFailureDetails(driverErr, value)
+		failureCode, failureMessage = &code, &message
+		failure = fault.Conflict(code, message)
+	}
+
+	author := access.Current(ctx)
+
+	if _, err := tx.Exec(ctx, `
+		INSERT INTO datastore_operations (id, workspace_id, datastore_id, driver, action, state, database_name,
+			account_name, result, failure_code, failure_message, author_kind, author_id, author_name, completed_at)
+		VALUES ($1, $2, $3, $4, 'rotate_credential', $5, $6, $7, $8, $9, $10, $11, $12, $13, now())`,
+		operationID, workspace, current.ID, current.Driver, state, databaseName, outputName, result,
+		failureCode, failureMessage, author.Kind, author.Identifier(), author.Name); err != nil {
+		return nil, fmt.Errorf("insert datastore operation: %w", err)
+	}
+
+	if err := audit.Write(ctx, tx, audit.Record{
+		Workspace: workspace, Action: "datastore.operation_" + state, Kind: "datastore", Resource: current.ID,
+		Scope: current.ScopeID,
+		Details: map[string]any{
+			"operationId": operationID, "driver": current.Driver, "action": "rotate_credential", "state": state,
+			"database": databaseName, "account": outputName, "failureCode": failureCode,
+		},
+	}); err != nil {
+		return nil, err
+	}
+
+	if err := events.Append(ctx, tx, events.Event{
+		Workspace: workspace, Type: "datastore.operation_" + state, Resource: current.ID, Scope: current.ScopeID,
+	}); err != nil {
+		return nil, err
+	}
+
+	return failure, nil
 }
 
 func loadOutputs(

@@ -86,17 +86,21 @@ a datastore leaves its secret versions in place because retained releases may st
 
 Rotation adds a new output version and leaves old bindings on the version they pinned. The old secret version stays
 stored, so an application that has not yet received the new binding continues to work. A binding is moved to the new
-version explicitly by updating it. Attribute-level retirement at a real database server is a driver responsibility;
-the built-in fake driver records credential rotation and retirement outcomes without keeping passwords.
+version explicitly by updating it. Rotating a secret output asks the datastore's driver to rotate the credential when
+one is registered, and records a `rotate_credential` operation. Retirement is a separate explicit
+`retire_credential` operation so the old credential remains valid at the datastore until the operator chooses to
+revoke it. Retirement never deletes historical secret versions, rewrites outputs, or changes bindings, because
+retained releases may still refer to the exact versions they resolved with. The built-in fake driver records
+rotation and retirement states without keeping passwords.
 
 ## Permissions and authentication
 
 | Permission | Built-in role that includes it | Meaning |
 | --- | --- | --- |
 | `datastore.use` | developer, operator, admin | Read the registry and outputs, use usage and bindings, create or change bindings |
-| `datastore.create` | admin | Register or change a datastore, set or rotate outputs, run creating or adopting driver actions |
+| `datastore.create` | admin | Register or change a datastore, set or rotate outputs, run create, adopt, and credential rotation driver actions |
 | `datastore.reveal` | admin | Reveal an output value |
-| `datastore.destroy` | admin | Remove a datastore and run archival or removal driver actions |
+| `datastore.destroy` | admin | Remove a datastore and run archive, remove, and credential retirement driver actions |
 
 `datastore.reveal`, `datastore.create` (including output writes and metadata updates), and `datastore.destroy` also
 require a fresh sign-in: the caller must be a signed-in user whose session is less than 15 minutes old. API tokens
@@ -125,36 +129,90 @@ type Driver interface {
 }
 ```
 
-`Spec` carries the workspace, datastore, engine, endpoint, database, account, and (only for rotation) a password.
-`Outcome` carries database, account, state, and non-secret details. A driver must never put a credential in its
-outcome or error. Drivers register with `Drivers.Register` and are selected through the datastore's `driver` field.
-The built-in `fake` driver is deterministic and in-memory: `create`, `adopt`, `archive`, and `remove` operate on
-database and optional account state, `create` fails when the database already exists, and its credential methods
+`Spec` carries a request ID, workspace, datastore, engine, endpoint host, port, endpoint database, endpoint options,
+operation database, account, and (only for rotation) a password. The request ID is stable across retries of one
+operation. `Outcome` carries database, account, state, and non-secret details. A driver must never put a credential
+in its outcome or error. Drivers register with `Drivers.Register` and are selected through the datastore's `driver`
+field. The built-in `fake` driver is deterministic and in-memory: `create`, `adopt`, `archive`, and `remove` operate
+on database and optional account state, `create` fails when the database already exists, and its credential methods
 record active and retiring states.
 
-Driver operations are requested through `POST .../datastores/{id}/operations` with an action, database, optional
-account, and optional password. They require a recent sign-in and `datastore.create` for `create`/`adopt` or
-`datastore.destroy` for `archive`/`remove`. Each request is gated, recorded in `datastore_operations` without any
-password, audited, and announced as an event. A driver failure is recorded with state `failed` and returns
-`driver_failed`. An unregistered driver returns `driver_unavailable`.
+Driver operations are requested through `POST .../datastores/{id}/operations` with an action, database, account, and
+password. The actions are `create`, `adopt`, `archive`, `remove`, `rotate_credential`, and `retire_credential`.
+`rotate_credential` requires an account and a new password; `retire_credential` requires an account and never sends a
+password. They require a recent sign-in and `datastore.create` for `create`, `adopt`, and `rotate_credential`, or
+`datastore.destroy` for `archive`, `remove`, and `retire_credential`. Each request is gated, recorded in
+`datastore_operations` without any password, audited, and announced as an event. A driver failure is recorded with
+state `failed` and returns one of the stable codes below. An unregistered driver returns `driver_unavailable`.
+
+| Code | Meaning |
+| --- | --- |
+| `driver_unavailable` | No driver with that name is registered on this server. |
+| `driver_failed` | The driver reported an error, returned a valid non-2xx error body, or a custom driver failed. |
+| `driver_timeout` | Every attempt exceeded the configured timeout. |
+| `driver_unreachable` | The driver service could not be reached or its response could not be read. |
+| `driver_address_forbidden` | The endpoint resolved to a private or reserved address that is not explicitly allowed. |
+| `driver_redirected` | The driver answered with a redirect, which is never followed. |
+| `driver_tls_failed` | The endpoint's TLS certificate could not be verified. |
+| `driver_invalid_response` | The answer was malformed, did not match the operation, or contained a secret. |
 
 ### External driver protocol
 
 An external driver is a service outside the control plane, registered under a name and invoked with the same six
-operations. The documented wire contract for such a driver is:
+operations. External dispatch is optional; the registry, registry records, outputs, bindings, and hand-entered
+`external` mode work without any driver service configured. The wire contract for such a driver is:
 
 1. The control plane sends `POST <driver-endpoint>/v1/operations` with JSON body
    `{"requestId": "<uuid>", "operation": "create|adopt|archive|remove|rotate_credential|retire_credential",
    "workspaceId": "<uuid>", "datastoreId": "<uuid>", "engine": "...", "endpoint": {"host": "...", "port": 5432,
    "database": "...", "options": {...}}, "database": "...", "account": "...", "password": "<only for rotation>"}`.
+   `port` is omitted when the datastore has none, `options` is always an object, `password` is present only for
+   `rotate_credential`, and `database` in the endpoint is the datastore's configured endpoint database.
 2. The driver answers `200` with `{"database": "...", "account": "...", "state": "created|adopted|archived|removed|rotated|retired", "details": {...}}`
-   or a non-2xx status with `{"error": {"code": "...", "message": "..."}}`.
-3. The driver must be idempotent by `requestId` and must never return a password or secret in a response or log.
+   or a non-2xx status with `{"error": {"code": "...", "message": "..."}}`. The returned database and account must
+   match the request, the state must be the expected state for the operation, and unknown fields are refused.
+3. The driver must be idempotent by `requestId`: retries repeat the same request ID and body, so a driver may safely
+   deduplicate them. It must never return a password or secret in a response or log. Responses whose raw body, parsed
+   values, or field names contain the supplied password or a sensitive key such as `password`, `secret`, `token`, or
+   `credential` are rejected as `driver_invalid_response` and are not recorded. Error response messages are never
+   copied into operation records, audit records, events, logs, or API errors; only a validated error code is named.
 4. An agent-bound driver uses the same request and response bodies over the agent protocol, so administrator
-   credentials never reach the control plane.
+   credentials never reach the control plane. The agent path is not implemented yet; its transport will reuse the
+   request and response contract and the same secret-free validation.
 
-This version implements the `Driver` interface, the registry, the deterministic fake driver, and operation records.
-It does not yet dispatch requests to external HTTP services or to agents; those paths stay with `external` by hand.
+#### Configuration, authentication, and network policy
+
+Installations configure external drivers through the YAML file named by `RUNTIME_DRIVERS_FILE` (or the equivalent
+`Settings.Drivers` map in tests and embedding). Each named driver has an `endpoint`, a `secret_file` holding a shared
+HMAC key of at least 16 bytes, optional `timeout` (default 15s, allowed 100ms to 2m), optional `attempts` (default 3,
+allowed 1 to 5), optional `allow_http` (default false, for local test services only), and optional `networks` listing
+explicitly allowed private or reserved prefixes. Names are lowercase letters, digits, and hyphens; `external` and
+`fake` are reserved.
+
+```yaml
+drivers:
+  acme:
+    endpoint: https://drivers.example.com
+    secret_file: /run/secrets/driver-acme
+    timeout: 15s
+    attempts: 3
+    networks: [10.20.0.0/16]
+```
+
+The secret is read from its file and never appears in settings errors, logs, request headers, or operation records.
+Each request is signed with `X-Vontask-Request-Id` (the request UUID), `X-Vontask-Timestamp` (Unix seconds), and
+`X-Vontask-Signature: v1=<hex>`, where the signature is HMAC-SHA256 over
+`timestamp + "\n" + requestId + "\n" + rawBody` with the shared secret. The driver should reject signatures outside
+a short timestamp window, and retries are safe because the request ID is unchanged.
+
+Endpoints must be HTTPS URLs without a user, path, query, or fragment, unless `allow_http` explicitly permits HTTP
+for a test service. Unlike ordinary delivery endpoints, an operator may need an internal driver address, so private
+and reserved networks are refused by default and allowed only through `networks`. The check runs both when the
+configuration is loaded and on the address actually dialled after name resolution, so a DNS answer cannot bypass
+it. Proxies are disabled, redirects are never followed, response bodies are bounded to 1 MiB and decoded strictly,
+and the timeout applies to each attempt. Only timeouts, network failures, HTTP 408, 429, and 5xx answers are
+retried, with a bounded backoff; other non-2xx answers, TLS failures, redirects, forbidden addresses, and invalid
+responses are final. Every attempt reuses the same request ID, body, and path.
 
 ## Events, audit, and governance
 

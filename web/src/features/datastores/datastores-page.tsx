@@ -747,6 +747,7 @@ function OperateDialog(
     const [action, setAction] = useState<OperationAction>("create");
     const [databaseName, setDatabaseName] = useState("");
     const [account, setAccount] = useState("");
+    const [password, setPassword] = useState("");
 
     const mutation = useMutation({
         mutationFn: () => unwrap(api.POST("/workspaces/{workspaceId}/datastores/{datastoreId}/operations", {
@@ -755,6 +756,7 @@ function OperateDialog(
                 action,
                 database: databaseName.trim() === "" ? undefined : databaseName.trim(),
                 account: account.trim() === "" ? undefined : account.trim(),
+                password: action === "rotate_credential" && password !== "" ? password : undefined,
             },
         })),
         onSuccess: async () => {
@@ -769,7 +771,9 @@ function OperateDialog(
             <Form
                 action="Run"
                 busy={mutation.isPending}
-                blocked={databaseName.trim() === ""}
+                blocked={databaseName.trim() === "" ||
+                    (action === "rotate_credential" && password === "") ||
+                    ((action === "rotate_credential" || action === "retire_credential") && account.trim() === "")}
                 error={mutation.error}
                 onSubmit={() => mutation.mutate()}
                 onCancel={onClose}
@@ -785,6 +789,8 @@ function OperateDialog(
                             <option value="adopt">Adopt existing database</option>
                             <option value="archive">Archive database</option>
                             <option value="remove">Remove database and account</option>
+                            <option value="rotate_credential">Rotate credential</option>
+                            <option value="retire_credential">Retire previous credential</option>
                         </Select>
                     )}
                 </Field>
@@ -799,11 +805,24 @@ function OperateDialog(
                         />
                     )}
                 </Field>
-                <Field label="Account" hint="Optional. The fake driver stores no password.">
+                <Field label="Account" hint="Required for credential actions.">
                     {links => (
                         <Input {...links} code value={account} onChange={event => setAccount(event.target.value)} />
                     )}
                 </Field>
+                {action === "rotate_credential" && (
+                    <Field label="New password" hint="Sent to the driver only and never stored or shown again.">
+                        {links => (
+                            <Input
+                                {...links}
+                                code
+                                type="password"
+                                value={password}
+                                onChange={event => setPassword(event.target.value)}
+                            />
+                        )}
+                    </Field>
+                )}
             </Form>
         </Dialog>
     );

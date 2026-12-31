@@ -530,12 +530,14 @@ func (cli *console) datastoresCommand() *cobra.Command {
 	var operationAccount, operationPasswordFile string
 
 	operate := shown(cli, "operate <datastore> <action> <database>",
-		"Ask the datastore's driver to create, adopt, archive, or remove a database.", 3, datastoreOperations,
+		"Ask the datastore's driver to manage a database or a credential.", 3, datastoreOperations,
 		func(ctx context.Context, arguments []string) (*http.Response, error) {
 			action := client.DatastoreOperationCreateAction(arguments[1])
 
 			if !action.Valid() {
-				return nil, usage("The action must be create, adopt, archive, or remove.")
+				return nil, usage(
+					"The action must be create, adopt, archive, remove, rotate_credential, or retire_credential.",
+				)
 			}
 
 			api, space, found, err := namedDatastore(ctx, arguments[0])

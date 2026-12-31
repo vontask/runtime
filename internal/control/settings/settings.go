@@ -54,6 +54,10 @@ type Settings struct {
 	Assets Assets
 
 	Storage Storage
+
+	// Drivers configures optional external HTTP datastore driver services by name. Empty leaves only the built-in
+	// deterministic fake driver and the by-hand external mode.
+	Drivers map[string]Driver
 	// Transfers bounds what passes through each server and what a workspace can have on its way.
 	Transfers transfers.Limits
 
@@ -137,6 +141,10 @@ func Load(lookup func(string) string) (Settings, error) {
 	problems = append(problems, failures...)
 
 	settings.Transfers, settings.Archives, failures = loadTransfers(lookup)
+
+	problems = append(problems, failures...)
+
+	settings.Drivers, failures = loadDrivers(lookup)
 
 	problems = append(problems, failures...)
 

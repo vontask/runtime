@@ -12,6 +12,9 @@ import (
 // Spec is one driver request. It never carries the workspace's stored secret outputs; a driver receives a credential
 // only when it is asked to rotate or remove one, and never writes it into an operation record.
 type Spec struct {
+	// RequestID is stable across retries of one operation and is zero when a driver call creates its own.
+	RequestID uuid.UUID
+
 	Workspace uuid.UUID
 
 	Datastore uuid.UUID
@@ -22,12 +25,40 @@ type Spec struct {
 
 	Port *int
 
+	// EndpointDatabase is the database named on the datastore's endpoint, distinct from the operation's Database.
+	EndpointDatabase string
+
+	Options map[string]string
+
 	Database string
 
 	Account string
 
 	Password string
 }
+
+// DriverError carries a stable code and a safe message. It never includes a credential or endpoint response text.
+type DriverError struct {
+	Code string
+
+	Message string
+}
+
+func (failure *DriverError) Error() string {
+	return failure.Message
+}
+
+// stable driver failure codes
+const (
+	CodeDriverUnavailable      = "driver_unavailable"
+	CodeDriverFailed           = "driver_failed"
+	CodeDriverTimeout          = "driver_timeout"
+	CodeDriverUnreachable      = "driver_unreachable"
+	CodeDriverAddressForbidden = "driver_address_forbidden"
+	CodeDriverRedirected       = "driver_redirected"
+	CodeDriverTLSFailed        = "driver_tls_failed"
+	CodeDriverInvalidResponse  = "driver_invalid_response"
+)
 
 // Outcome is what a driver reports about one operation. It must not contain a password or credential.
 type Outcome struct {

@@ -569,20 +569,21 @@ databases and accounts is an optional ability of a driver.
 - [x] A registry of datastores of any engine, each with an endpoint, named outputs, an owner, and the scopes that can
   use it
 - [x] Bindings that give an application a datastore's outputs as variables or files, with credentials held as secrets
-- [ ] A list of everything that uses a datastore, checked before its removal or rotation. **Partial:** the usage list
-  and refusal to remove a bound datastore work; rotation adds a version while keeping old bindings pinned, but does
-  not yet ask a real engine to retire the old credential.
+- [ ] A list of everything that uses a datastore, checked before its removal or rotation. **Partial:** the usage list,
+  refusal to remove a bound datastore, pinned versions across rotation, and explicit `rotate_credential` and
+  `retire_credential` driver operations work; real engine drivers still have to perform actual account changes.
 - [ ] Drivers for PostgreSQL, MariaDB and MySQL, MongoDB, and Redis and Valkey, which create, adopt, archive, and remove
   databases and accounts. **Partial:** the driver contract and a deterministic fake driver cover create, adopt,
   archive, remove, and credential state; no real engine driver is implemented.
 - [ ] Drivers that run on an agent near the datastore, so that neither its port nor its administrator password leaves
   that network
-- [ ] A documented protocol for external drivers, for other engines, hosted services, and existing tools. **Partial:**
-  the driver interface, registry, and external protocol are documented; dispatching to an external service is not
-  implemented.
+- [x] A documented protocol for external drivers, for other engines, hosted services, and existing tools.
+  **Verified:** external HTTP drivers are configured from installation settings, dispatched with signed requests,
+  safe-address checks, timeouts, retries, idempotent request IDs, strict response validation, and credential rotation
+  and retirement operations, exercised against an `httptest` service.
 - [ ] Credential rotation that keeps the old password valid until every application uses the new one. **Partial:**
-  immutable secret versions and pinned bindings keep the previous value usable until a binding is updated; retiring
-  credentials on a real database server awaits real drivers.
+  immutable secret versions, pinned bindings, and explicit retirement operations keep the previous value usable until
+  a binding is updated or an operator retires the old credential; real database engines still await real drivers.
 - [x] Separate permissions to use, reveal, create, and destroy, with fresh authentication for the last three
 
 **Complete when** someone with delegated access can run an application day to day without a panel or machine login,
