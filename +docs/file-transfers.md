@@ -109,8 +109,8 @@ format. A receiver that does not recognise the format hashes the received parts 
 | An agent, for a file it reads or an archive it writes | The content that left the machine. The destination checks it again |
 | The store, for each part of a direct upload | That each part is what the client declared, but not the digest of the whole |
 
-An object uploaded directly to storage is `declared` until something trusted has read all of it. The rules under
-[browser transfers](#browser-transfers) keep a false declaration from having any effect.
+An object uploaded directly to storage is `declared` until the server has read all of it. The rules under
+[browser transfers](#browser-transfers) keep a false declaration out of every release.
 
 ## Routes
 
@@ -265,22 +265,26 @@ not change the rules of a bucket. `runtime storage check` prints the rule that i
 the store, the client continues with the same upload through the server. Addresses, unlike the server's own endpoints,
 do not check who uses them, so they are never logged or shown.
 
-**Declared objects.** After a direct upload, nobody trusted has calculated the digest of the whole file. Reading it back
-would give up the bandwidth that the route saves. These rules apply instead:
+**Declared assets.** After a direct upload, nobody trusted has calculated the digest of the whole file. The server
+therefore reads the object back from storage and calculates it, as part of the state `verifying`:
 
-- The server calculates the digest of the list of parts, which the store has verified. An asset version keeps both
-  digests, and is shown as `declared`.
-- A release refers to such a version by both. Its manifest has format 3, and an agent that does not know that format
-  refuses the release before it changes anything. The agent verifies the list, then each part, and at the end the whole
-  digest. If any of them differs, the deployment fails while the previous release is still running.
-- No other version ever shares a declared object, even if the digests are equal. A false declaration could otherwise
-  damage somebody else's upload.
-- When an agent reports that a whole digest was wrong, the server reads the object once itself. If that confirms the
-  report, the version becomes unavailable with `digest_mismatch`, and the audit log names its author. An agent's word
-  alone changes nothing.
-- When the server has read the whole object for any reason and found it correct, the object becomes `confirmed`.
+- Verification begins by itself when the upload completes. It saves its progress like any
+  [calculation](#integrity), so a restart continues it, and it shows its progress in the transfer.
+- Meanwhile the asset version is `declared`. A draft can already refer to it, and the preview says that it is still
+  being verified. Publishing the draft fails with `asset_unverified`, which names the versions concerned, whether it is
+  published directly, through a proposal, or in an emergency. Nothing overrides that, so no revision or release ever
+  refers to a declared version.
+- If the digest matches, the version becomes `confirmed` and behaves like any other.
+- If it does not, the version becomes unavailable with `digest_mismatch`, its object is deleted, and the audit log names
+  its author. Drafts that refer to it show a violation until somebody replaces it.
+- If storage cannot be reached, the version stays `declared` and verification is tried again.
+- A declared object is never shared with another version, even if the digests are equal. A false declaration could
+  otherwise damage somebody else's upload.
 
-For a file on its way to an instance, none of this is necessary. The agent calculates the whole digest before it places
+An agent still calculates the digest of every asset it downloads and refuses a wrong one before it stops anything. That
+finds damage that happened in storage or on the way after the server's verification.
+
+For a file on its way to an instance, none of this is necessary. That agent calculates the whole digest before it places
 the file.
 
 **Downloads.** A client reads `GET /transfers/{transferId}/content`, which accepts `Range` and has a strong `ETag`, so a
@@ -602,6 +606,7 @@ first keeps using file sessions, with their limits.
 | --- | --- | --- |
 | `part_mismatch` | 422 | The part differs from its digest. Send it again |
 | `digest_mismatch` | 422 | The whole file differs from its digest. Nothing was placed |
+| `asset_unverified` | 409 | The server has not finished verifying an asset that the draft refers to |
 | `source_changed` | 409 | The file changed while it was read. `snapshot` avoids this |
 | `transfer_lost` | 409 | Another attempt holds this end |
 | `transfer_paused`, `transfer_ended`, `transfer_placing` | 409 | The state does not allow the request |

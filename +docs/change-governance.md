@@ -173,7 +173,8 @@ An `administration` policy covers these changes at its scope, beneath it, and ab
 - creating or deleting a group mapping;
 - changing the permissions of a custom role, wherever the role is held or mapped;
 - changing audit retention, or restarting a broken audit log;
-- changing how long releases and revisions keep their assets, or how long backups are kept;
+- changing how long releases and revisions keep their assets, how long backups are kept, or how long the
+  data of moved instances is;
 - handing external backups over to Runtime's retention;
 - enabling, disabling, or deleting an audit destination;
 - enabling, disabling, or deleting a webhook, and changing the events that an enabled one gets;

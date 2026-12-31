@@ -91,7 +91,7 @@ begins one. A person, or later the evacuation of a machine, requests it.
 | `settling` | The final pass copies what is left, and both lists are compared | Nobody |
 | `switching` | One transaction issues the next placement generation for the destination | Destination |
 | `starting` | The destination renders the release, starts it, and waits for readiness | Destination |
-| `accepted` | A person accepts the result, without a time limit. The source's files then begin their retention | Destination |
+| `accepted` | A person accepts the result. The data at the source is kept, as described below | Destination |
 
 - **One writer.** The new generation is issued only after the source agent has confirmed that the application is stopped
   and will stay stopped, also after its machine restarts. If the source cannot be reached, the move waits. An operator
@@ -106,6 +106,10 @@ begins one. A person, or later the evacuation of a machine, requests it.
   fetched. Afterwards the application may have written data at the destination. Returning is then a move in the opposite
   direction, which begins with the files that the source still has. Using those files as they are discards what was
   written since, and needs a separate confirmation that says so.
+- **Data at the source.** The files and volumes stay on the former machine after the move, also once it is accepted,
+  until somebody deletes them or a [retention rule](deployment-integrity.md#data-of-moved-instances) does. Rendered
+  files are the exception. They follow the period for release trees, because they can contain secrets and a release can
+  produce them again.
 - **Permissions.** A move needs `instance.control` and `file.write` for the application. It deploys nothing, since the
   release stays the same, so it creates no deployment and needs no deployment approval.
 - **Addresses.** A port that the application leaves to Runtime can differ on the new machine. A fixed port that is taken

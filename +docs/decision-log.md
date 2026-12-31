@@ -44,11 +44,11 @@ parts straight to a store that has proved it refuses a part with a wrong digest.
 accept only content whose digest was fixed beforehand. This replaces an earlier decision that clients never hold an
 address that can write.
 
-**A directly uploaded asset is identified by its list of parts as well.** None of the services examined offers a SHA-256
-digest of a whole multipart object, and reading the object back would give up the bandwidth saved. The digest of the
-verified list of parts identifies the content before any reference exists, as RC-AST-01 requires. The first complete
-reader checks the declared digest of the whole. The cost is another manifest format, and that a false declaration is
-noticed only when an agent prepares the release, before the application stops.
+**A directly uploaded asset is verified by the server before it can be published.** None of the services examined offers
+a SHA-256 digest of a whole multipart object, so the server reads the object back once. Leaving that check to the first
+agent would save the bandwidth, but a release could then refer to content that does not exist as declared, which
+RC-AST-01 rules out. Drafts may refer to the asset meanwhile, because they can still change. The costs are one download
+for each direct upload, and a wait before a large asset can be published. Agents verify every download as before.
 
 **An asset's digest reveals nothing.** Accepting an upload without its bytes when the workspace already holds them would
 save transfers, but anyone who can upload could then test which files the workspace has.
@@ -93,9 +93,10 @@ verified by its digest when it is copied. The remaining risk is a filesystem tha
 **The source of a move stays stopped when contact is lost.** Letting it start again by itself would shorten an outage,
 but the control plane may already have given the instance to the other machine.
 
-**The source of a move is kept until somebody accepts the result.** Volumes outlive their instance for the same reason:
-no period tells whether an application's data is complete. The cost is disk space on the former machine, so an
-unaccepted move stays visible.
+**Data at the source of a move is kept until somebody deletes it.** Neither accepting a move nor the passing of time
+proves that an application's data is complete at its destination. The cost is disk space on the former machine, so the
+data is listed with its size and its instance. A workspace that prefers automatic deletion sets a period, which counts
+only from acceptance.
 
 **Imported backups belong to the panel until somebody hands them over.** Copying them first would double the storage and
 delay a migration. Applying Runtime's retention at once could delete the only backups of a system that is still in use.

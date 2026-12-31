@@ -144,8 +144,7 @@ Both periods in this table are agent settings, and either may be `never`.
 Volumes are not on this list. They are kept until somebody asks for their deletion, as `agent-protocol.md` describes.
 That request also deletes the files of the removed instance before their period ends.
 
-The files that an instance leaves on its former machine are kept until the move is accepted, and the first period counts
-from then. `file-transfers.md` defines when unfinished transfers are deleted.
+`file-transfers.md` defines when unfinished transfers are deleted.
 
 The second period limits how long a replaced secret stays on the machine. The trees of the active and the last known
 good release are always kept, and so are files an unconfirmed release took over. Nothing is erased while a promotion is
@@ -157,6 +156,27 @@ before it begins and its outcome afterwards as `instance.erased` or `release.era
 interrupted. While an instance with the same ID exists on the machine, its earlier files are kept regardless of age.
 Erasure deletes a symbolic link and never what it points to, and ignores anything in the retention directory that the
 agent did not put there. Damaged records that were set aside are kept.
+
+### Data of moved instances
+
+An instance that moves to another machine leaves its files and volumes on the former one. They are kept without a time
+limit by default, and the periods above do not apply to them.
+
+- **Overview.** `GET /retained-data` lists them beside the data of removed instances. Each entry names the instance and
+  its application, the machine that holds the data and the one the instance runs on now, the move and whether it was
+  accepted, the size of the files and of each volume, when they were measured, and when a rule will delete them. The
+  list also gives totals for each machine and for the workspace. The dashboard and CLI show the same.
+- **Size.** The agent measures the data when the instance leaves, and again when something in it was deleted. If the
+  machine is away, the last measurement remains with its time.
+- **Deleting.** `DELETE /retained-data/{instanceId}` names the machine as well, because the instance itself is alive
+  elsewhere. The agent erases only the data of the placement generation that ended there, and never the live data,
+  even if the instance has moved back since. While the move is not accepted, the request also has to say that no way
+  back is needed. Permissions, auditing, and journalling are those for removed instances.
+- **Retention rule.** A workspace can set a number of days after which such data is deleted. There is no rule by
+  default. The period counts from the acceptance of the move, so data of a move that nobody accepted is never deleted
+  by a rule. A preview shows what a new rule would delete and how much space that frees. Changing the rule needs
+  `policy.manage`, is audited, and can need [approval](change-governance.md). The server queues each deletion as an
+  operation, so an agent without contact deletes nothing on its own.
 
 ## Filesystem guarantees
 

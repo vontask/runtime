@@ -69,7 +69,8 @@ database. A database restored without it refers to content that is gone.
 These bytes pass through the control plane, unlike downloads. The server calculates the digest itself as they arrive, so
 storage never has to be read back, and a client never holds a storage address that can write. Uploads
 [straight to storage](file-transfers.md#browser-transfers) are the exception. A client then holds addresses that each
-accept one part with a digest fixed in advance, and stricter rules apply to the version.
+accept one part with a digest fixed in advance, and the server verifies the whole object before the version can be
+published in a revision.
 
 Content that the workspace already had is noticed only after every byte has arrived. Skipping the transfer would tell
 anyone who can upload whether the workspace holds a file with a given digest. Content equal to an asset's newest version
