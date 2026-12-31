@@ -156,6 +156,16 @@ type Agent struct {
 	// severed asks for the reconnection order to be repeated.
 	severed chan struct{}
 
+	// charter holds the agent's policy, and tenure the time that its limits are measured in.
+	charter *charter
+	tenure  *tenure
+
+	sealer *sealer
+
+	// outdated asks for a newer policy bundle, and observed for live changes to be sent.
+	outdated chan struct{}
+	observed chan struct{}
+
 	// changed asks for a report before the next interval, and finished asks for the outbox to be sent.
 	changed  chan struct{}
 	finished chan struct{}
@@ -227,12 +237,18 @@ func New(settings Settings) (*Agent, error) {
 		meter:     &meter{},
 		scraper:   newScraper(),
 		supplies:  &supplies{asked: make(chan struct{}, 1)},
-		tally:     &tally{operations: make(map[[2]string]int), available: make(map[string]bool)},
+		tally:     newTally(),
 		severed:   make(chan struct{}, 1),
 		changed:   make(chan struct{}, 1),
 		finished:  make(chan struct{}, 1),
+		outdated:  make(chan struct{}, 1),
+		observed:  make(chan struct{}, 1),
 		instances: make(map[string]*instance),
 	}
+
+	agent.tenure = openTenure(filepath.Join(directory, "tenure.json"), settings.Clock)
+	agent.sealer = &sealer{path: filepath.Join(directory, "seal.json")}
+	agent.charter = &charter{path: filepath.Join(directory, "policy.json")}
 
 	for _, provider := range settings.Providers {
 		name := provider.Name()
@@ -337,6 +353,8 @@ func (agent *Agent) Run(ctx context.Context) error {
 		return err
 	}
 
+	agent.pledge()
+
 	// Shutdown must not cancel renewals and results of operations that are still finishing.
 	work, abandon := context.WithCancel(context.WithoutCancel(ctx))
 
@@ -355,6 +373,10 @@ func (agent *Agent) Run(ctx context.Context) error {
 	background.Go(func() { agent.attune(work) })
 	background.Go(func() { agent.listen(work) })
 	background.Go(func() { agent.patrol(work) })
+	background.Go(func() { agent.heed(work) })
+	background.Go(func() { agent.glance(work) })
+	background.Go(func() { agent.relay(work) })
+	background.Go(func() { agent.oblige(work) })
 
 	// An unfinished transfer continues after the next start, so shutdown does not wait for one.
 	background.Go(func() { agent.exchange(ctx) })
@@ -522,6 +544,7 @@ func (agent *Agent) adopt(stored credentials) {
 	agent.client.credential = stored.Credential
 	agent.id = stored.Identity.AgentID
 	agent.name = stored.Identity.Name
+	agent.charter.key = stored.Identity.Key
 
 	agent.attach()
 }

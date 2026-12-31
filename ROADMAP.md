@@ -191,10 +191,9 @@ with the CLI, without either using an undocumented endpoint.
 - [x] A broken audit chain restarted under review, with the break kept visible
 - [x] Audit sealing that continues after a database restore or master key change
 - [x] Durable agent evidence journal with deduplication, gap detection, and bounded exhaustion
-- [ ] **Partial:** Signed policy bundles retained by agents, with freshness limits. The server builds, renews, signs,
-  and serves them. Agents do not read them yet
+- [x] Signed policy bundles retained by agents, with freshness limits
 - [ ] Expired leases and withdrawn approvals prevent new work after a disconnection
-- [ ] Optional escalation, quarantine, or shutdown after prolonged noncompliance
+- [x] Optional escalation, quarantine, or shutdown after prolonged noncompliance. Quarantine needs the Docker provider
 - [x] Audit delivery to HTTPS endpoints, and to a file or standard output for log collectors
 - [x] Audit delivery to S3-compatible buckets, to Splunk HTTP Event Collectors, and as ECS documents. Verified against an
       S3-compatible test server and a simulated collector, not against Amazon S3 or Splunk
@@ -283,13 +282,12 @@ placed using only public interfaces.
 ## 13. Loop and discovery
 
 - [ ] **Partial:** Direct, proposal, observe, authoritative, and disabled policies with separate drift actions. The
-  policies, their combination, their management through the API and CLI, and what the control plane does with a reported
-  change work. The dashboard lists them but cannot create or edit them, and agents do not act on them yet
-- [ ] **Partial:** Baselines and change detection on the agent. The deployment engine finds changed files, compares them
-  with their baseline, and restores them with a backup. The agent does not call it yet
+  policies, their combination, and their management through the API and CLI work, agents apply the drift actions, and the
+  control plane decides about what agents report. The dashboard lists policies but cannot create or edit them
+- [x] Baselines and change detection on the agent, with restoration that backs up the live file first
 - [x] Inbound application of published configuration without a restart
-- [ ] **Partial:** Live edits returned as scoped patches with provenance. The control plane accepts observations and
-  publishes or proposes them as patches that keep inheritance. Agents do not send observations yet
+- [ ] **Partial:** Live edits returned as scoped patches with provenance. Agents report them, and the control plane
+  publishes or proposes them as patches that keep inheritance. No test covers both together yet
 - [ ] **Partial:** Protected substitutions restored before publication. References are restored from recorded positions,
   and secrets are withheld. The control plane examines what it receives once more. Agents send nothing yet
 - [ ] **Partial:** Ownership when several instances edit one resource. Equal edits count once and different ones are a

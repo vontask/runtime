@@ -274,7 +274,7 @@ func (ends *assetEnds) Discard(current protocol.Transfer) error {
 
 	defer supplies.mutex.Unlock()
 
-	if entry := supplies.files[identify(current)]; entry != nil {
+	if entry := supplies.files[pinpoint(current)]; entry != nil {
 		entry.due = agent.clock.Now().Add(offerRenewal)
 
 		select {
@@ -286,8 +286,8 @@ func (ends *assetEnds) Discard(current protocol.Transfer) error {
 	return nil
 }
 
-// identify returns the wanted file that a transfer describes, which matches none unless the transfer is of a live file.
-func identify(current protocol.Transfer) wanted {
+// pinpoint returns the wanted file that a transfer describes, which matches none unless the transfer is of a live file.
+func pinpoint(current protocol.Transfer) wanted {
 	file := current.File
 	key := wanted{instance: file.InstanceID, placement: file.Placement}
 
@@ -309,7 +309,7 @@ func (supplies *supplies) recognise(current protocol.Transfer) (wanted, error) {
 
 	defer supplies.mutex.Unlock()
 
-	key := identify(current)
+	key := pinpoint(current)
 
 	if supplies.files[key] == nil {
 		return wanted{}, errors.New("no mandate in use asks for this file")

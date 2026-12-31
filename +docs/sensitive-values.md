@@ -107,7 +107,9 @@ withheld and needs a review. Values are requested by exact path, digest, and key
 sends them to `/agent/v1/secrets` only if its rule allows it, the file still matches, and the request is current.
 
 - **Structured files.** The value becomes a secret and a variable that refers to it. The patch or file receives
-  `${name}`, and other text that looks like a reference is escaped.
+  `${name}`, and other text that looks like a reference is escaped. The file becomes a template if it was none. A value
+  that is not text, such as a number, is replaced in YAML only. An operation whose place in the live file cannot be
+  named exactly, for example in a list without identities, is left out and reported as withheld.
 - **Dedicated files.** A text file that consists of credentials becomes a template that contains nothing but one
   reference. The secret holds the whole text, up to 64 KiB. Binary key stores are listed and need a person.
 - **Names.** The variable is named after the file and key, for example `plugins.essentials.config.database.password`, in

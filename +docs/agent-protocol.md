@@ -171,6 +171,15 @@ that the agent holds, and a higher one asks it to read `GET /agent/v1/policies`.
 or that the server could not tell. It confirms nothing and discards nothing. `disconnected-operation.md` defines the
 bundle.
 
+The capability `loop` says that the agent acts on `loop` policies. It sends the live changes that it finds to
+`POST /agent/v1/observations`, in bounded requests:
+
+- An observation concerns one instance and one release. Edits that an operation replaced before they were sent follow in
+  an observation of their own, which names the release they were made against.
+- The agent keeps a change until the answer acknowledges its path and digest. Anything else is sent again.
+- The agent answers a `secrets` request in its bundle with `POST /agent/v1/secrets`. If it cannot deliver the value, it
+  reads the file again after a minute and never stores the value. A refusal by the server ends the request.
+
 A report also carries the latest measurement of the machine and of each instance, with its age instead of its time for
 the same reason. A provider that can measure its instances implements `Metered`. Anything it cannot measure is left out,
 never sent as zero. The optional field `metrics` holds the numbers that applications publish about themselves, with
@@ -191,7 +200,7 @@ may also report the most instances it can hold.
 | `pterodactyl`, `pelican` | Yes | Runs one server of an existing panel for each instance, as `panel-providers.md` describes |
 | `files` | No | Maintains files for an application that something else runs |
 
-The contract is the `Provider` interface in `internal/agent/provider.go`. Every method may be repeated. Seven
+The contract is the `Provider` interface in `internal/agent/provider.go`. Every method may be repeated. Eight
 capabilities add an interface of their own:
 
 | Capability | Interface | Meaning |
@@ -203,6 +212,7 @@ capabilities add an interface of their own:
 | `output` | `Teller` | The provider follows what the application writes, which the agent records for sessions |
 | `crashes` | `Overseer` | The provider reports exits and leaves the restart to the agent if the release has a crash policy |
 | `procedures` | `Performer` | The provider runs installation and upgrade procedures in containers of their own |
+| `quarantine` | `Isolator` | The provider withdraws the published ports of a running application, and returns them later |
 
 The other capabilities need no interface of their own. They are `volumes`, `volumes.files` for sessions in volumes,
 `volumes.takeover`, `stop.requests`, `readiness.console`, `settings`, and those that begin with `limits.`. `protocol.ListNeeds`

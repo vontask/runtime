@@ -72,6 +72,10 @@ Both processes also export the usual Go runtime and process metrics.
 | `runtime_agent_operations_total` | Finished operations by `kind` and `status` |
 | `runtime_agent_instances` | Instances by the `state` last observed |
 | `runtime_agent_provider_available` | Whether each `provider` answered the latest report |
+| `runtime_agent_policy_age_seconds` | Time since the control plane last confirmed the policy bundle |
+| `runtime_agent_live_changes` | Managed files that differ from their release where policy detects it |
+| `runtime_agent_restorations_total` | Restorations of live files by `status` |
+| `runtime_agent_noncompliant_instances` | Instances that lacked policy or evidence beyond their grace period |
 | `runtime_agent_machine_cpu_cores` | Processor cores in use |
 | `runtime_agent_machine_memory_bytes`, `runtime_agent_machine_disk_bytes` | By `kind`, used and total |
 | `runtime_agent_machine_network_bytes_per_second` | By `direction` |

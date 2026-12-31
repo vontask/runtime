@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -121,6 +122,18 @@ type plane struct {
 	lost    int
 	owner   string
 	onRenew func()
+	// bundle is served as it is, and key is what enrolment pins. announced is the version that verdicts name.
+	bundle    *protocol.SignedBundle
+	key       string
+	announced int64
+	observed  []protocol.ObservationBatch
+	// bodies holds every observation as it was sent.
+	bodies []byte
+	// delivered lists credentials, which the plane answers with the status in vault.
+	delivered []protocol.SecretDelivery
+	vault     int
+	// forgotten lists paths that receipts leave out.
+	forgotten []string
 	// gone names the runs of the agent that have ended. A request of theirs can still arrive.
 	gone map[string]bool
 }
@@ -180,7 +193,7 @@ func (fake *plane) ServeHTTP(writer http.ResponseWriter, request *http.Request) 
 
 			return
 		}
-		_ = json.NewEncoder(writer).Encode(protocol.Identity{AgentID: identity, Name: "host"})
+		_ = json.NewEncoder(writer).Encode(protocol.Identity{AgentID: identity, Name: "host", Key: fake.key})
 
 		return
 	}
@@ -208,7 +221,33 @@ func (fake *plane) ServeHTTP(writer http.ResponseWriter, request *http.Request) 
 		var report protocol.Report
 		_ = json.NewDecoder(request.Body).Decode(&report)
 		fake.reports = append(fake.reports, report)
-		_ = json.NewEncoder(writer).Encode(protocol.Verdict{Fenced: fake.fences})
+		_ = json.NewEncoder(writer).Encode(protocol.Verdict{Fenced: fake.fences, Policy: fake.announced})
+	case request.URL.Path == protocol.PathPolicies:
+		if fake.bundle == nil {
+			writer.WriteHeader(http.StatusNoContent)
+
+			return
+		}
+		_ = json.NewEncoder(writer).Encode(fake.bundle)
+	case request.URL.Path == protocol.PathObservations:
+		var batch protocol.ObservationBatch
+		body, _ := io.ReadAll(request.Body)
+		_ = json.Unmarshal(body, &batch)
+		fake.observed, fake.bodies = append(fake.observed, batch), append(fake.bodies, body...)
+		_ = json.NewEncoder(writer).Encode(fake.accept(batch))
+	case request.URL.Path == protocol.PathSecrets:
+		var delivery protocol.SecretDelivery
+		_ = json.NewDecoder(request.Body).Decode(&delivery)
+		fake.delivered = append(fake.delivered, delivery)
+		writer.WriteHeader(cmp.Or(fake.vault, http.StatusNoContent))
+	case strings.HasPrefix(request.URL.Path, protocol.PathAssets+"/"):
+		digest, content := strings.CutSuffix(strings.TrimPrefix(request.URL.Path, protocol.PathAssets+"/"), "/content")
+		if !content {
+			_ = json.NewEncoder(writer).Encode(protocol.Location{})
+
+			return
+		}
+		_, _ = writer.Write(fake.blobs[digest])
 	case request.URL.Path == protocol.PathClaims:
 		if len(fake.queue) == 0 {
 			writer.WriteHeader(http.StatusNoContent)
@@ -256,6 +295,25 @@ func (fake *plane) ServeHTTP(writer http.ResponseWriter, request *http.Request) 
 	}
 }
 
+func (fake *plane) accept(batch protocol.ObservationBatch) protocol.ObservationReceipt {
+	receipt := protocol.ObservationReceipt{Accepted: []protocol.AcceptedChange{}}
+	add := func(item protocol.AcceptedChange) {
+		if !slices.Contains(fake.forgotten, item.Path) {
+			receipt.Accepted = append(receipt.Accepted, item)
+		}
+	}
+	for _, item := range batch.Observations {
+		for _, change := range item.Changes {
+			add(protocol.AcceptedChange{InstanceID: item.InstanceID, Path: change.Path, Digest: change.Digest, Form: change.Form})
+		}
+		for _, path := range item.Settled {
+			add(protocol.AcceptedChange{InstanceID: item.InstanceID, Path: path})
+		}
+	}
+
+	return receipt
+}
+
 type process struct {
 	spec    Spec
 	digest  string
@@ -263,6 +321,8 @@ type process struct {
 	running bool
 	number  int
 	started time.Time
+	// withdrawn is true while the ports are not published, which a start undoes.
+	withdrawn bool
 }
 
 // engine is a provider held in memory. Hooks run without its lock so they can block.
@@ -405,7 +465,7 @@ func (fake *engine) Start(ctx context.Context, instance string) error {
 		}
 		if !item.running {
 			fake.counter++
-			item.running, item.number, item.started = true, fake.counter, fake.clock.Now()
+			item.running, item.number, item.started, item.withdrawn = true, fake.counter, fake.clock.Now(), false
 			fake.log = append(fake.log, "start "+item.spec.Workload.Image)
 		}
 	})
@@ -469,6 +529,28 @@ func (fake *engine) history() []string {
 	defer fake.mutex.Unlock()
 
 	return slices.Clone(fake.log)
+}
+
+func (fake *engine) Quarantine(_ context.Context, instance string) error {
+	fake.with(func() {
+		if item := fake.processes[instance]; item != nil && item.running && !item.withdrawn {
+			item.withdrawn = true
+			fake.log = append(fake.log, "withdraw "+item.spec.Workload.Image)
+		}
+	})
+
+	return nil
+}
+
+func (fake *engine) Readmit(_ context.Context, instance string) error {
+	fake.with(func() {
+		if item := fake.processes[instance]; item != nil && item.withdrawn {
+			item.withdrawn = false
+			fake.log = append(fake.log, "publish "+item.spec.Workload.Image)
+		}
+	})
+
+	return nil
 }
 
 type rig struct {

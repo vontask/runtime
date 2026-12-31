@@ -115,6 +115,7 @@ func (docker *Docker) Capabilities() []protocol.Capability {
 		protocol.CapabilityRequests,
 		protocol.CapabilityPatterns,
 		protocol.CapabilitySettings,
+		protocol.CapabilityQuarantine,
 	}
 }
 

@@ -96,7 +96,11 @@ Files that a panel provider holds are compared in the regular audit instead, bec
 
 A change is compared by meaning in formats with semantic patches. A file that was only reformatted, or in which only
 volatile keys changed, is not a change. Volatile keys are excluded one by one with a reason, never a whole file. A rule
-that matches nothing in the file is reported as a diagnostic.
+that matches nothing in the file is reported as the diagnostic `volatile_unmatched`.
+
+An application may write its own content back whenever the agent restores a file. If a file changes again within ten
+minutes of its restoration, the agent waits before it restores the file again: 30 seconds at first, then twice as long
+each time, up to an hour. The diagnostic `restore_contested` names the file meanwhile.
 
 If the stored state of an instance is damaged, the agent reports `state_invalid` and restores nothing until it has
 rebuilt the state from the active release. A changed release or policy also discards what was captured and compares
@@ -141,7 +145,12 @@ it, credentials reach the vault on the separate path in `sensitive-values.md`, a
 
 Content that is not text, exceeds 256 KiB, or belongs to an asset is withheld as `binary`, `too_large`, or `asset`. A
 baseline or template above 1 MiB is `too_large` as well. A release that was prepared before positions were recorded has
-no usable source for its rendered files, so their changes stay on the machine until the next release.
+no usable source for its rendered files, so their changes stay on the machine until the next release. The
+diagnostic `source_missing` names them.
+
+The digest of a live file is keyed, as `sensitive-values.md` describes, if the file contains a secret value or a
+credential, or if the agent could not examine its content. The same applies to the digest of its baseline. Such digests
+can be compared with each other on one machine only.
 
 ## Observations
 
