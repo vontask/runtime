@@ -2200,6 +2200,87 @@ func (e ProposalState) Valid() bool {
 	}
 }
 
+// Defines values for QuotaPrincipalKind.
+const (
+	QuotaPrincipalKindToken QuotaPrincipalKind = "token"
+	QuotaPrincipalKindUser  QuotaPrincipalKind = "user"
+)
+
+// Valid indicates whether the value is a known member of the QuotaPrincipalKind enum.
+func (e QuotaPrincipalKind) Valid() bool {
+	switch e {
+	case QuotaPrincipalKindToken:
+		return true
+	case QuotaPrincipalKindUser:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for QuotaResource.
+const (
+	QuotaResourceApplications QuotaResource = "applications"
+	QuotaResourceAssetBytes   QuotaResource = "asset_bytes"
+	QuotaResourceAssets       QuotaResource = "assets"
+	QuotaResourceBackupBytes  QuotaResource = "backup_bytes"
+	QuotaResourceBackups      QuotaResource = "backups"
+	QuotaResourceDatastores   QuotaResource = "datastores"
+	QuotaResourceEnvironments QuotaResource = "environments"
+	QuotaResourceGroups       QuotaResource = "groups"
+	QuotaResourceInstances    QuotaResource = "instances"
+	QuotaResourceTemplates    QuotaResource = "templates"
+	QuotaResourceWorkflows    QuotaResource = "workflows"
+)
+
+// Valid indicates whether the value is a known member of the QuotaResource enum.
+func (e QuotaResource) Valid() bool {
+	switch e {
+	case QuotaResourceApplications:
+		return true
+	case QuotaResourceAssetBytes:
+		return true
+	case QuotaResourceAssets:
+		return true
+	case QuotaResourceBackupBytes:
+		return true
+	case QuotaResourceBackups:
+		return true
+	case QuotaResourceDatastores:
+		return true
+	case QuotaResourceEnvironments:
+		return true
+	case QuotaResourceGroups:
+		return true
+	case QuotaResourceInstances:
+		return true
+	case QuotaResourceTemplates:
+		return true
+	case QuotaResourceWorkflows:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for QuotaUnit.
+const (
+	QuotaUnitBytes QuotaUnit = "bytes"
+	QuotaUnitCount QuotaUnit = "count"
+)
+
+// Valid indicates whether the value is a known member of the QuotaUnit enum.
+func (e QuotaUnit) Valid() bool {
+	switch e {
+	case QuotaUnitBytes:
+		return true
+	case QuotaUnitCount:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ReadinessKind.
 const (
 	ReadinessKindConsole ReadinessKind = "console"
@@ -7169,6 +7250,113 @@ type ProviderSignIn struct {
 	ProviderID openapi_types.UUID `json:"providerId"`
 }
 
+// Quota defines model for Quota.
+type Quota struct {
+	// Author Who performed an action. The name is the one recorded at the time.
+	Author    Actor              `json:"author"`
+	CreatedAt time.Time          `json:"createdAt"`
+	ID        openapi_types.UUID `json:"id"`
+	Limit     int64              `json:"limit"`
+
+	// PrincipalID The user or token the quota is limited to. Absent when it applies to everyone.
+	PrincipalID *openapi_types.UUID `json:"principalId,omitempty"`
+
+	// PrincipalKind The kind of principal a quota is limited to. An absent principal applies to everyone.
+	PrincipalKind *QuotaPrincipalKind `json:"principalKind,omitempty"`
+
+	// PrincipalName The name of the user or token the quota is limited to. Absent when it applies to everyone.
+	PrincipalName *string `json:"principalName,omitempty"`
+
+	// Resource The resource a quota limits. Count resources use the unit `count`; backup and asset storage resources use the unit `bytes`. Archived records count until they are deleted.
+	Resource QuotaResource `json:"resource"`
+
+	// ScopeID The scope that holds the quota.
+	ScopeID openapi_types.UUID `json:"scopeId"`
+
+	// ScopePath The readable path of that scope.
+	ScopePath string    `json:"scopePath"`
+	Unit      QuotaUnit `json:"unit"`
+	UpdatedAt time.Time `json:"updatedAt"`
+}
+
+// QuotaCreate defines model for QuotaCreate.
+type QuotaCreate struct {
+	Limit int64 `json:"limit"`
+
+	// PrincipalID The user or token the quota is limited to. Both principal fields are required together.
+	PrincipalID *openapi_types.UUID `json:"principalId,omitempty"`
+
+	// PrincipalKind The kind of principal a quota is limited to. An absent principal applies to everyone.
+	PrincipalKind *QuotaPrincipalKind `json:"principalKind,omitempty"`
+
+	// Resource The resource a quota limits. Count resources use the unit `count`; backup and asset storage resources use the unit `bytes`. Archived records count until they are deleted.
+	Resource QuotaResource `json:"resource"`
+
+	// ScopeID The workspace root, group, or application that holds the quota.
+	ScopeID openapi_types.UUID `json:"scopeId"`
+}
+
+// QuotaLimit defines model for QuotaLimit.
+type QuotaLimit struct {
+	Limit       int64               `json:"limit"`
+	PrincipalID *openapi_types.UUID `json:"principalId,omitempty"`
+
+	// PrincipalKind The kind of principal a quota is limited to. An absent principal applies to everyone.
+	PrincipalKind *QuotaPrincipalKind `json:"principalKind,omitempty"`
+	PrincipalName *string             `json:"principalName,omitempty"`
+	QuotaID       openapi_types.UUID  `json:"quotaId"`
+	Remaining     int64               `json:"remaining"`
+
+	// ScopeID The scope that set this limit.
+	ScopeID   openapi_types.UUID `json:"scopeId"`
+	ScopePath string             `json:"scopePath"`
+	Used      int64              `json:"used"`
+}
+
+// QuotaPage defines model for QuotaPage.
+type QuotaPage struct {
+	Items      []Quota `json:"items"`
+	NextCursor *string `json:"nextCursor,omitempty"`
+}
+
+// QuotaPreview defines model for QuotaPreview.
+type QuotaPreview struct {
+	PrincipalID *openapi_types.UUID `json:"principalId,omitempty"`
+
+	// PrincipalKind The kind of principal a quota is limited to. An absent principal applies to everyone.
+	PrincipalKind QuotaPrincipalKind   `json:"principalKind"`
+	PrincipalName *string              `json:"principalName,omitempty"`
+	Resources     []QuotaResourceUsage `json:"resources"`
+
+	// ScopeID The scope whose limits and use were previewed.
+	ScopeID   openapi_types.UUID `json:"scopeId"`
+	ScopePath string             `json:"scopePath"`
+}
+
+// QuotaPrincipalKind The kind of principal a quota is limited to. An absent principal applies to everyone.
+type QuotaPrincipalKind string
+
+// QuotaResource The resource a quota limits. Count resources use the unit `count`; backup and asset storage resources use the unit `bytes`. Archived records count until they are deleted.
+type QuotaResource string
+
+// QuotaResourceUsage defines model for QuotaResourceUsage.
+type QuotaResourceUsage struct {
+	// Limits Every applicable limit that the caller may manage, ordered with the tightest remaining room first.
+	Limits []QuotaLimit `json:"limits"`
+
+	// Resource The resource a quota limits. Count resources use the unit `count`; backup and asset storage resources use the unit `bytes`. Archived records count until they are deleted.
+	Resource QuotaResource `json:"resource"`
+	Unit     QuotaUnit     `json:"unit"`
+}
+
+// QuotaUnit defines model for QuotaUnit.
+type QuotaUnit string
+
+// QuotaUpdate defines model for QuotaUpdate.
+type QuotaUpdate struct {
+	Limit int64 `json:"limit"`
+}
+
 // Readiness defines model for Readiness.
 type Readiness struct {
 	Kind *ReadinessKind `json:"kind,omitempty"`
@@ -9887,6 +10075,25 @@ type ListProposalDecisionsParams struct {
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
+// ListQuotasParams defines parameters for ListQuotas.
+type ListQuotasParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor        *Cursor             `form:"cursor,omitempty" json:"cursor,omitempty"`
+	ScopeID       *openapi_types.UUID `form:"scopeId,omitempty" json:"scopeId,omitempty"`
+	PrincipalKind *QuotaPrincipalKind `form:"principalKind,omitempty" json:"principalKind,omitempty"`
+	PrincipalID   *openapi_types.UUID `form:"principalId,omitempty" json:"principalId,omitempty"`
+	Resource      *QuotaResource      `form:"resource,omitempty" json:"resource,omitempty"`
+}
+
+// PreviewQuotasParams defines parameters for PreviewQuotas.
+type PreviewQuotasParams struct {
+	ScopeID       *openapi_types.UUID `form:"scopeId,omitempty" json:"scopeId,omitempty"`
+	PrincipalKind *QuotaPrincipalKind `form:"principalKind,omitempty" json:"principalKind,omitempty"`
+	PrincipalID   *openapi_types.UUID `form:"principalId,omitempty" json:"principalId,omitempty"`
+}
+
 // ListReleasesParams defines parameters for ListReleases.
 type ListReleasesParams struct {
 	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
@@ -10505,6 +10712,12 @@ type OverrideProposalJSONRequestBody = OverrideCreate
 
 // RejectProposalJSONRequestBody defines body for RejectProposal for application/json ContentType.
 type RejectProposalJSONRequestBody = CommentCreate
+
+// CreateQuotaJSONRequestBody defines body for CreateQuota for application/json ContentType.
+type CreateQuotaJSONRequestBody = QuotaCreate
+
+// UpdateQuotaJSONRequestBody defines body for UpdateQuota for application/json ContentType.
+type UpdateQuotaJSONRequestBody = QuotaUpdate
 
 // PutRegistryJSONRequestBody defines body for PutRegistry for application/json ContentType.
 type PutRegistryJSONRequestBody = RegistryPut
@@ -11369,6 +11582,21 @@ type ServerInterface interface {
 	// RejectProposal Reject a proposal and return its draft to its author.
 	// (POST /workspaces/{workspaceId}/proposals/{proposalId}/reject)
 	RejectProposal(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, proposalID ProposalPath)
+	// ListQuotas List delegated quotas, newest first.
+	// (GET /workspaces/{workspaceId}/quotas)
+	ListQuotas(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, params ListQuotasParams)
+	// CreateQuota Create a quota at a scope, optionally for one principal.
+	// (POST /workspaces/{workspaceId}/quotas)
+	CreateQuota(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID)
+	// PreviewQuotas Show effective limits, current use, and each limit's source.
+	// (GET /workspaces/{workspaceId}/quotas/preview)
+	PreviewQuotas(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, params PreviewQuotasParams)
+	// DeleteQuota Remove a quota.
+	// (DELETE /workspaces/{workspaceId}/quotas/{quotaId})
+	DeleteQuota(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, quotaID openapi_types.UUID)
+	// UpdateQuota Change a quota's limit.
+	// (PUT /workspaces/{workspaceId}/quotas/{quotaId})
+	UpdateQuota(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, quotaID openapi_types.UUID)
 	// ListRegistries List the image registries that the workspace has access to.
 	// (GET /workspaces/{workspaceId}/registries)
 	ListRegistries(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID)
@@ -23210,6 +23438,277 @@ func (siw *ServerInterfaceWrapper) RejectProposal(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
+// ListQuotas operation middleware
+func (siw *ServerInterfaceWrapper) ListQuotas(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListQuotasParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "scopeId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "scopeId", r.URL.Query(), &params.ScopeID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "scopeId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "scopeId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "principalKind" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "principalKind", r.URL.Query(), &params.PrincipalKind, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "principalKind"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "principalKind", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "principalId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "principalId", r.URL.Query(), &params.PrincipalID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "principalId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "principalId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "resource" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "resource", r.URL.Query(), &params.Resource, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "resource"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "resource", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListQuotas(w, r, workspaceID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateQuota operation middleware
+func (siw *ServerInterfaceWrapper) CreateQuota(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateQuota(w, r, workspaceID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PreviewQuotas operation middleware
+func (siw *ServerInterfaceWrapper) PreviewQuotas(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params PreviewQuotasParams
+
+	// ------------- Optional query parameter "scopeId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "scopeId", r.URL.Query(), &params.ScopeID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "scopeId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "scopeId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "principalKind" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "principalKind", r.URL.Query(), &params.PrincipalKind, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "principalKind"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "principalKind", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "principalId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "principalId", r.URL.Query(), &params.PrincipalID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "principalId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "principalId", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PreviewQuotas(w, r, workspaceID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteQuota operation middleware
+func (siw *ServerInterfaceWrapper) DeleteQuota(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "quotaId" -------------
+	var quotaID openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "quotaId", r.PathValue("quotaId"), &quotaID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "quotaId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteQuota(w, r, workspaceID, quotaID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateQuota operation middleware
+func (siw *ServerInterfaceWrapper) UpdateQuota(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "quotaId" -------------
+	var quotaID openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "quotaId", r.PathValue("quotaId"), &quotaID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "quotaId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateQuota(w, r, workspaceID, quotaID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListRegistries operation middleware
 func (siw *ServerInterfaceWrapper) ListRegistries(w http.ResponseWriter, r *http.Request) {
 
@@ -28444,6 +28943,11 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/holds", wrapper.ListHolds)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/holds", wrapper.CreateHold)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/holds/{holdId}/release", wrapper.ReleaseHold)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/quotas", wrapper.ListQuotas)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/quotas", wrapper.CreateQuota)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/quotas/preview", wrapper.PreviewQuotas)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/workspaces/{workspaceId}/quotas/{quotaId}", wrapper.DeleteQuota)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/workspaces/{workspaceId}/quotas/{quotaId}", wrapper.UpdateQuota)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/instances", wrapper.ListInstances)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/instances/commands", wrapper.CommandInstances)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/instances/{instanceId}", wrapper.GetInstance)

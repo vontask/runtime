@@ -15,6 +15,7 @@ import (
 	"github.com/vontask/runtime/internal/control/database"
 	"github.com/vontask/runtime/internal/control/fault"
 	"github.com/vontask/runtime/internal/control/fleet"
+	"github.com/vontask/runtime/internal/control/quotas"
 	"github.com/vontask/runtime/internal/control/transfers"
 	"github.com/vontask/runtime/internal/protocol"
 )
@@ -173,6 +174,18 @@ func (handler *Handler) createBackup(
 		}
 
 		if err := fleet.CheckHeld(ctx, tx, workspace, instanceID, handler.now()); err != nil {
+			return err
+		}
+
+		if err := quotas.Check(ctx, tx, quotas.Request{
+			Workspace: workspace, Resource: quotas.ResourceBackups, Scope: info.Application, Amount: 1,
+		}); err != nil {
+			return err
+		}
+
+		if err := quotas.Check(ctx, tx, quotas.Request{
+			Workspace: workspace, Resource: quotas.ResourceBackupBytes, Scope: info.Application, Amount: 1,
+		}); err != nil {
 			return err
 		}
 
@@ -736,15 +749,22 @@ func (handler *Handler) createRestore(
 			return fault.Conflict("restore_in_progress", "This instance already has a restore in progress.")
 		}
 
+		size := value(backup.ArchiveSize)
+		digest := value(backup.ArchiveDigest)
+		env := info.Environment
+
+		if err := quotas.Check(ctx, tx, quotas.Request{
+			Workspace: workspace, Resource: quotas.ResourceBackupBytes, Scope: info.Application,
+			Amount: size + value(backup.ManifestSize),
+		}); err != nil {
+			return err
+		}
+
 		id, err := uuid.NewV7()
 
 		if err != nil {
 			return err
 		}
-
-		size := value(backup.ArchiveSize)
-		digest := value(backup.ArchiveDigest)
-		env := info.Environment
 
 		begun, err := handler.core.Begin(ctx, tx, transfers.Draft{
 			Workspace: workspace, Purpose: "restore", Class: 3, Size: &size, Digest: digest,

@@ -2201,6 +2201,87 @@ func (e ProposalState) Valid() bool {
 	}
 }
 
+// Defines values for QuotaPrincipalKind.
+const (
+	QuotaPrincipalKindToken QuotaPrincipalKind = "token"
+	QuotaPrincipalKindUser  QuotaPrincipalKind = "user"
+)
+
+// Valid indicates whether the value is a known member of the QuotaPrincipalKind enum.
+func (e QuotaPrincipalKind) Valid() bool {
+	switch e {
+	case QuotaPrincipalKindToken:
+		return true
+	case QuotaPrincipalKindUser:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for QuotaResource.
+const (
+	QuotaResourceApplications QuotaResource = "applications"
+	QuotaResourceAssetBytes   QuotaResource = "asset_bytes"
+	QuotaResourceAssets       QuotaResource = "assets"
+	QuotaResourceBackupBytes  QuotaResource = "backup_bytes"
+	QuotaResourceBackups      QuotaResource = "backups"
+	QuotaResourceDatastores   QuotaResource = "datastores"
+	QuotaResourceEnvironments QuotaResource = "environments"
+	QuotaResourceGroups       QuotaResource = "groups"
+	QuotaResourceInstances    QuotaResource = "instances"
+	QuotaResourceTemplates    QuotaResource = "templates"
+	QuotaResourceWorkflows    QuotaResource = "workflows"
+)
+
+// Valid indicates whether the value is a known member of the QuotaResource enum.
+func (e QuotaResource) Valid() bool {
+	switch e {
+	case QuotaResourceApplications:
+		return true
+	case QuotaResourceAssetBytes:
+		return true
+	case QuotaResourceAssets:
+		return true
+	case QuotaResourceBackupBytes:
+		return true
+	case QuotaResourceBackups:
+		return true
+	case QuotaResourceDatastores:
+		return true
+	case QuotaResourceEnvironments:
+		return true
+	case QuotaResourceGroups:
+		return true
+	case QuotaResourceInstances:
+		return true
+	case QuotaResourceTemplates:
+		return true
+	case QuotaResourceWorkflows:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for QuotaUnit.
+const (
+	QuotaUnitBytes QuotaUnit = "bytes"
+	QuotaUnitCount QuotaUnit = "count"
+)
+
+// Valid indicates whether the value is a known member of the QuotaUnit enum.
+func (e QuotaUnit) Valid() bool {
+	switch e {
+	case QuotaUnitBytes:
+		return true
+	case QuotaUnitCount:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ReadinessKind.
 const (
 	ReadinessKindConsole ReadinessKind = "console"
@@ -7170,6 +7251,113 @@ type ProviderSignIn struct {
 	ProviderID openapi_types.UUID `json:"providerId"`
 }
 
+// Quota defines model for Quota.
+type Quota struct {
+	// Author Who performed an action. The name is the one recorded at the time.
+	Author    Actor              `json:"author"`
+	CreatedAt time.Time          `json:"createdAt"`
+	ID        openapi_types.UUID `json:"id"`
+	Limit     int64              `json:"limit"`
+
+	// PrincipalID The user or token the quota is limited to. Absent when it applies to everyone.
+	PrincipalID *openapi_types.UUID `json:"principalId,omitempty"`
+
+	// PrincipalKind The kind of principal a quota is limited to. An absent principal applies to everyone.
+	PrincipalKind *QuotaPrincipalKind `json:"principalKind,omitempty"`
+
+	// PrincipalName The name of the user or token the quota is limited to. Absent when it applies to everyone.
+	PrincipalName *string `json:"principalName,omitempty"`
+
+	// Resource The resource a quota limits. Count resources use the unit `count`; backup and asset storage resources use the unit `bytes`. Archived records count until they are deleted.
+	Resource QuotaResource `json:"resource"`
+
+	// ScopeID The scope that holds the quota.
+	ScopeID openapi_types.UUID `json:"scopeId"`
+
+	// ScopePath The readable path of that scope.
+	ScopePath string    `json:"scopePath"`
+	Unit      QuotaUnit `json:"unit"`
+	UpdatedAt time.Time `json:"updatedAt"`
+}
+
+// QuotaCreate defines model for QuotaCreate.
+type QuotaCreate struct {
+	Limit int64 `json:"limit"`
+
+	// PrincipalID The user or token the quota is limited to. Both principal fields are required together.
+	PrincipalID *openapi_types.UUID `json:"principalId,omitempty"`
+
+	// PrincipalKind The kind of principal a quota is limited to. An absent principal applies to everyone.
+	PrincipalKind *QuotaPrincipalKind `json:"principalKind,omitempty"`
+
+	// Resource The resource a quota limits. Count resources use the unit `count`; backup and asset storage resources use the unit `bytes`. Archived records count until they are deleted.
+	Resource QuotaResource `json:"resource"`
+
+	// ScopeID The workspace root, group, or application that holds the quota.
+	ScopeID openapi_types.UUID `json:"scopeId"`
+}
+
+// QuotaLimit defines model for QuotaLimit.
+type QuotaLimit struct {
+	Limit       int64               `json:"limit"`
+	PrincipalID *openapi_types.UUID `json:"principalId,omitempty"`
+
+	// PrincipalKind The kind of principal a quota is limited to. An absent principal applies to everyone.
+	PrincipalKind *QuotaPrincipalKind `json:"principalKind,omitempty"`
+	PrincipalName *string             `json:"principalName,omitempty"`
+	QuotaID       openapi_types.UUID  `json:"quotaId"`
+	Remaining     int64               `json:"remaining"`
+
+	// ScopeID The scope that set this limit.
+	ScopeID   openapi_types.UUID `json:"scopeId"`
+	ScopePath string             `json:"scopePath"`
+	Used      int64              `json:"used"`
+}
+
+// QuotaPage defines model for QuotaPage.
+type QuotaPage struct {
+	Items      []Quota `json:"items"`
+	NextCursor *string `json:"nextCursor,omitempty"`
+}
+
+// QuotaPreview defines model for QuotaPreview.
+type QuotaPreview struct {
+	PrincipalID *openapi_types.UUID `json:"principalId,omitempty"`
+
+	// PrincipalKind The kind of principal a quota is limited to. An absent principal applies to everyone.
+	PrincipalKind QuotaPrincipalKind   `json:"principalKind"`
+	PrincipalName *string              `json:"principalName,omitempty"`
+	Resources     []QuotaResourceUsage `json:"resources"`
+
+	// ScopeID The scope whose limits and use were previewed.
+	ScopeID   openapi_types.UUID `json:"scopeId"`
+	ScopePath string             `json:"scopePath"`
+}
+
+// QuotaPrincipalKind The kind of principal a quota is limited to. An absent principal applies to everyone.
+type QuotaPrincipalKind string
+
+// QuotaResource The resource a quota limits. Count resources use the unit `count`; backup and asset storage resources use the unit `bytes`. Archived records count until they are deleted.
+type QuotaResource string
+
+// QuotaResourceUsage defines model for QuotaResourceUsage.
+type QuotaResourceUsage struct {
+	// Limits Every applicable limit that the caller may manage, ordered with the tightest remaining room first.
+	Limits []QuotaLimit `json:"limits"`
+
+	// Resource The resource a quota limits. Count resources use the unit `count`; backup and asset storage resources use the unit `bytes`. Archived records count until they are deleted.
+	Resource QuotaResource `json:"resource"`
+	Unit     QuotaUnit     `json:"unit"`
+}
+
+// QuotaUnit defines model for QuotaUnit.
+type QuotaUnit string
+
+// QuotaUpdate defines model for QuotaUpdate.
+type QuotaUpdate struct {
+	Limit int64 `json:"limit"`
+}
+
 // Readiness defines model for Readiness.
 type Readiness struct {
 	Kind *ReadinessKind `json:"kind,omitempty"`
@@ -9888,6 +10076,25 @@ type ListProposalDecisionsParams struct {
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
+// ListQuotasParams defines parameters for ListQuotas.
+type ListQuotasParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor        *Cursor             `form:"cursor,omitempty" json:"cursor,omitempty"`
+	ScopeID       *openapi_types.UUID `form:"scopeId,omitempty" json:"scopeId,omitempty"`
+	PrincipalKind *QuotaPrincipalKind `form:"principalKind,omitempty" json:"principalKind,omitempty"`
+	PrincipalID   *openapi_types.UUID `form:"principalId,omitempty" json:"principalId,omitempty"`
+	Resource      *QuotaResource      `form:"resource,omitempty" json:"resource,omitempty"`
+}
+
+// PreviewQuotasParams defines parameters for PreviewQuotas.
+type PreviewQuotasParams struct {
+	ScopeID       *openapi_types.UUID `form:"scopeId,omitempty" json:"scopeId,omitempty"`
+	PrincipalKind *QuotaPrincipalKind `form:"principalKind,omitempty" json:"principalKind,omitempty"`
+	PrincipalID   *openapi_types.UUID `form:"principalId,omitempty" json:"principalId,omitempty"`
+}
+
 // ListReleasesParams defines parameters for ListReleases.
 type ListReleasesParams struct {
 	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
@@ -10506,6 +10713,12 @@ type OverrideProposalJSONRequestBody = OverrideCreate
 
 // RejectProposalJSONRequestBody defines body for RejectProposal for application/json ContentType.
 type RejectProposalJSONRequestBody = CommentCreate
+
+// CreateQuotaJSONRequestBody defines body for CreateQuota for application/json ContentType.
+type CreateQuotaJSONRequestBody = QuotaCreate
+
+// UpdateQuotaJSONRequestBody defines body for UpdateQuota for application/json ContentType.
+type UpdateQuotaJSONRequestBody = QuotaUpdate
 
 // PutRegistryJSONRequestBody defines body for PutRegistry for application/json ContentType.
 type PutRegistryJSONRequestBody = RegistryPut
@@ -13273,6 +13486,63 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /workspaces/{workspaceId}/proposals/{proposalId}/reject (the `RejectProposal` operationId).
 	RejectProposal(ctx context.Context, workspaceID WorkspaceID, proposalID ProposalPath, body RejectProposalJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListQuotas List delegated quotas, newest first.
+	//
+	// Needs `policy.manage` somewhere in the workspace. Lists only quotas at scopes where the caller holds `policy.manage`. Optional filters select a scope, a principal, or a resource.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/quotas (the `ListQuotas` operationId).
+	ListQuotas(ctx context.Context, workspaceID WorkspaceID, params *ListQuotasParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateQuotaWithBody Create a quota at a scope, optionally for one principal.
+	//
+	// Needs `policy.manage` at `scopeId`. The principal, when named, must be a member or token of the workspace; otherwise it fails with `principal_invalid`. A duplicate fails with `quota_exists`.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/quotas (the `CreateQuota` operationId).
+	CreateQuotaWithBody(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateQuota Create a quota at a scope, optionally for one principal.
+	//
+	// Needs `policy.manage` at `scopeId`. The principal, when named, must be a member or token of the workspace; otherwise it fails with `principal_invalid`. A duplicate fails with `quota_exists`.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/quotas (the `CreateQuota` operationId).
+	CreateQuota(ctx context.Context, workspaceID WorkspaceID, body CreateQuotaJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PreviewQuotas Show effective limits, current use, and each limit's source.
+	//
+	// Needs `policy.manage` at `scopeId`, which defaults to the workspace root. The principal defaults to the caller. Limits at scopes where the caller lacks `policy.manage` are omitted and do not leak their usage.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/quotas/preview (the `PreviewQuotas` operationId).
+	PreviewQuotas(ctx context.Context, workspaceID WorkspaceID, params *PreviewQuotasParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteQuota Remove a quota.
+	//
+	// Needs `policy.manage` at the quota's scope. Existing resources remain; only future enforcement stops.
+	//
+	// Corresponds with DELETE /workspaces/{workspaceId}/quotas/{quotaId} (the `DeleteQuota` operationId).
+	DeleteQuota(ctx context.Context, workspaceID WorkspaceID, quotaID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateQuotaWithBody Change a quota's limit.
+	//
+	// Needs `policy.manage` at the quota's scope.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /workspaces/{workspaceId}/quotas/{quotaId} (the `UpdateQuota` operationId).
+	UpdateQuotaWithBody(ctx context.Context, workspaceID WorkspaceID, quotaID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateQuota Change a quota's limit.
+	//
+	// Needs `policy.manage` at the quota's scope.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /workspaces/{workspaceId}/quotas/{quotaId} (the `UpdateQuota` operationId).
+	UpdateQuota(ctx context.Context, workspaceID WorkspaceID, quotaID openapi_types.UUID, body UpdateQuotaJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListRegistries List the image registries that the workspace has access to.
 	//
@@ -20365,6 +20635,133 @@ func (c *Client) RejectProposalWithBody(ctx context.Context, workspaceID Workspa
 // Corresponds with POST /workspaces/{workspaceId}/proposals/{proposalId}/reject (the `RejectProposal` operationId).
 func (c *Client) RejectProposal(ctx context.Context, workspaceID WorkspaceID, proposalID ProposalPath, body RejectProposalJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewRejectProposalRequest(c.Server, workspaceID, proposalID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListQuotas List delegated quotas, newest first.
+//
+// Needs `policy.manage` somewhere in the workspace. Lists only quotas at scopes where the caller holds `policy.manage`. Optional filters select a scope, a principal, or a resource.
+//
+// Corresponds with GET /workspaces/{workspaceId}/quotas (the `ListQuotas` operationId).
+func (c *Client) ListQuotas(ctx context.Context, workspaceID WorkspaceID, params *ListQuotasParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListQuotasRequest(c.Server, workspaceID, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateQuotaWithBody Create a quota at a scope, optionally for one principal.
+//
+// Needs `policy.manage` at `scopeId`. The principal, when named, must be a member or token of the workspace; otherwise it fails with `principal_invalid`. A duplicate fails with `quota_exists`.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/quotas (the `CreateQuota` operationId).
+func (c *Client) CreateQuotaWithBody(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateQuotaRequestWithBody(c.Server, workspaceID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateQuota Create a quota at a scope, optionally for one principal.
+//
+// Needs `policy.manage` at `scopeId`. The principal, when named, must be a member or token of the workspace; otherwise it fails with `principal_invalid`. A duplicate fails with `quota_exists`.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/quotas (the `CreateQuota` operationId).
+func (c *Client) CreateQuota(ctx context.Context, workspaceID WorkspaceID, body CreateQuotaJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateQuotaRequest(c.Server, workspaceID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PreviewQuotas Show effective limits, current use, and each limit's source.
+//
+// Needs `policy.manage` at `scopeId`, which defaults to the workspace root. The principal defaults to the caller. Limits at scopes where the caller lacks `policy.manage` are omitted and do not leak their usage.
+//
+// Corresponds with GET /workspaces/{workspaceId}/quotas/preview (the `PreviewQuotas` operationId).
+func (c *Client) PreviewQuotas(ctx context.Context, workspaceID WorkspaceID, params *PreviewQuotasParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPreviewQuotasRequest(c.Server, workspaceID, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteQuota Remove a quota.
+//
+// Needs `policy.manage` at the quota's scope. Existing resources remain; only future enforcement stops.
+//
+// Corresponds with DELETE /workspaces/{workspaceId}/quotas/{quotaId} (the `DeleteQuota` operationId).
+func (c *Client) DeleteQuota(ctx context.Context, workspaceID WorkspaceID, quotaID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteQuotaRequest(c.Server, workspaceID, quotaID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateQuotaWithBody Change a quota's limit.
+//
+// Needs `policy.manage` at the quota's scope.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /workspaces/{workspaceId}/quotas/{quotaId} (the `UpdateQuota` operationId).
+func (c *Client) UpdateQuotaWithBody(ctx context.Context, workspaceID WorkspaceID, quotaID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateQuotaRequestWithBody(c.Server, workspaceID, quotaID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateQuota Change a quota's limit.
+//
+// Needs `policy.manage` at the quota's scope.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /workspaces/{workspaceId}/quotas/{quotaId} (the `UpdateQuota` operationId).
+func (c *Client) UpdateQuota(ctx context.Context, workspaceID WorkspaceID, quotaID openapi_types.UUID, body UpdateQuotaJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateQuotaRequest(c.Server, workspaceID, quotaID, body)
 	if err != nil {
 		return nil, err
 	}
@@ -37817,6 +38214,354 @@ func NewRejectProposalRequestWithBody(server string, workspaceID WorkspaceID, pr
 	return req, nil
 }
 
+// NewListQuotasRequest constructs an http.Request for the ListQuotas method
+func NewListQuotasRequest(server string, workspaceID WorkspaceID, params *ListQuotasParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/quotas"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ScopeID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "scopeId", *params.ScopeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.PrincipalKind != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "principalKind", *params.PrincipalKind, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.PrincipalID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "principalId", *params.PrincipalID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Resource != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "resource", *params.Resource, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreateQuotaRequest calls the generic CreateQuota builder with application/json body
+func NewCreateQuotaRequest(server string, workspaceID WorkspaceID, body CreateQuotaJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateQuotaRequestWithBody(server, workspaceID, "application/json", bodyReader)
+}
+
+// NewCreateQuotaRequestWithBody constructs an http.Request for the CreateQuota method, with any body, and a specified content type
+func NewCreateQuotaRequestWithBody(server string, workspaceID WorkspaceID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/quotas"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewPreviewQuotasRequest constructs an http.Request for the PreviewQuotas method
+func NewPreviewQuotasRequest(server string, workspaceID WorkspaceID, params *PreviewQuotasParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/quotas/preview"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.ScopeID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "scopeId", *params.ScopeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.PrincipalKind != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "principalKind", *params.PrincipalKind, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.PrincipalID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "principalId", *params.PrincipalID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewDeleteQuotaRequest constructs an http.Request for the DeleteQuota method
+func NewDeleteQuotaRequest(server string, workspaceID WorkspaceID, quotaID openapi_types.UUID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "quotaId", quotaID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/quotas/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewUpdateQuotaRequest calls the generic UpdateQuota builder with application/json body
+func NewUpdateQuotaRequest(server string, workspaceID WorkspaceID, quotaID openapi_types.UUID, body UpdateQuotaJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewUpdateQuotaRequestWithBody(server, workspaceID, quotaID, "application/json", bodyReader)
+}
+
+// NewUpdateQuotaRequestWithBody constructs an http.Request for the UpdateQuota method, with any body, and a specified content type
+func NewUpdateQuotaRequestWithBody(server string, workspaceID WorkspaceID, quotaID openapi_types.UUID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "quotaId", quotaID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/quotas/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewListRegistriesRequest constructs an http.Request for the ListRegistries method
 func NewListRegistriesRequest(server string, workspaceID WorkspaceID) (*http.Request, error) {
 	var err error
@@ -46945,6 +47690,69 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /workspaces/{workspaceId}/proposals/{proposalId}/reject (the `RejectProposal` operationId).
 	RejectProposalWithResponse(ctx context.Context, workspaceID WorkspaceID, proposalID ProposalPath, body RejectProposalJSONRequestBody, reqEditors ...RequestEditorFn) (*RejectProposalResponse, error)
+
+	// ListQuotasWithResponse List delegated quotas, newest first.
+	//
+	// Needs `policy.manage` somewhere in the workspace. Lists only quotas at scopes where the caller holds `policy.manage`. Optional filters select a scope, a principal, or a resource.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/quotas (the `ListQuotas` operationId).
+	ListQuotasWithResponse(ctx context.Context, workspaceID WorkspaceID, params *ListQuotasParams, reqEditors ...RequestEditorFn) (*ListQuotasResponse, error)
+
+	// CreateQuotaWithBodyWithResponse Create a quota at a scope, optionally for one principal.
+	//
+	// Needs `policy.manage` at `scopeId`. The principal, when named, must be a member or token of the workspace; otherwise it fails with `principal_invalid`. A duplicate fails with `quota_exists`.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/quotas (the `CreateQuota` operationId).
+	CreateQuotaWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateQuotaResponse, error)
+
+	// CreateQuotaWithResponse Create a quota at a scope, optionally for one principal.
+	//
+	// Needs `policy.manage` at `scopeId`. The principal, when named, must be a member or token of the workspace; otherwise it fails with `principal_invalid`. A duplicate fails with `quota_exists`.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/quotas (the `CreateQuota` operationId).
+	CreateQuotaWithResponse(ctx context.Context, workspaceID WorkspaceID, body CreateQuotaJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateQuotaResponse, error)
+
+	// PreviewQuotasWithResponse Show effective limits, current use, and each limit's source.
+	//
+	// Needs `policy.manage` at `scopeId`, which defaults to the workspace root. The principal defaults to the caller. Limits at scopes where the caller lacks `policy.manage` are omitted and do not leak their usage.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/quotas/preview (the `PreviewQuotas` operationId).
+	PreviewQuotasWithResponse(ctx context.Context, workspaceID WorkspaceID, params *PreviewQuotasParams, reqEditors ...RequestEditorFn) (*PreviewQuotasResponse, error)
+
+	// DeleteQuotaWithResponse Remove a quota.
+	//
+	// Needs `policy.manage` at the quota's scope. Existing resources remain; only future enforcement stops.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /workspaces/{workspaceId}/quotas/{quotaId} (the `DeleteQuota` operationId).
+	DeleteQuotaWithResponse(ctx context.Context, workspaceID WorkspaceID, quotaID openapi_types.UUID, reqEditors ...RequestEditorFn) (*DeleteQuotaResponse, error)
+
+	// UpdateQuotaWithBodyWithResponse Change a quota's limit.
+	//
+	// Needs `policy.manage` at the quota's scope.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /workspaces/{workspaceId}/quotas/{quotaId} (the `UpdateQuota` operationId).
+	UpdateQuotaWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, quotaID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateQuotaResponse, error)
+
+	// UpdateQuotaWithResponse Change a quota's limit.
+	//
+	// Needs `policy.manage` at the quota's scope.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /workspaces/{workspaceId}/quotas/{quotaId} (the `UpdateQuota` operationId).
+	UpdateQuotaWithResponse(ctx context.Context, workspaceID WorkspaceID, quotaID openapi_types.UUID, body UpdateQuotaJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateQuotaResponse, error)
 
 	// ListRegistriesWithResponse List the image registries that the workspace has access to.
 	//
@@ -60237,6 +61045,239 @@ func (r RejectProposalResponse) ContentType() string {
 	return ""
 }
 
+type ListQuotasResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *QuotaPage
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListQuotasResponse) GetJSON200() *QuotaPage {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListQuotasResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListQuotasResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListQuotasResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListQuotasResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListQuotasResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CreateQuotaResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *Quota
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CreateQuotaResponse) GetJSON201() *Quota {
+	return r.JSON201
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r CreateQuotaResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateQuotaResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateQuotaResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateQuotaResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateQuotaResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PreviewQuotasResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *QuotaPreview
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PreviewQuotasResponse) GetJSON200() *QuotaPreview {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r PreviewQuotasResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r PreviewQuotasResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PreviewQuotasResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PreviewQuotasResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PreviewQuotasResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeleteQuotaResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r DeleteQuotaResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteQuotaResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteQuotaResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteQuotaResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteQuotaResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type UpdateQuotaResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Quota
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r UpdateQuotaResponse) GetJSON200() *Quota {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r UpdateQuotaResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r UpdateQuotaResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UpdateQuotaResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UpdateQuotaResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UpdateQuotaResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListRegistriesResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -70243,6 +71284,111 @@ func (c *ClientWithResponses) RejectProposalWithResponse(ctx context.Context, wo
 		return nil, err
 	}
 	return ParseRejectProposalResponse(rsp)
+}
+
+// ListQuotasWithResponse List delegated quotas, newest first.
+//
+// Needs `policy.manage` somewhere in the workspace. Lists only quotas at scopes where the caller holds `policy.manage`. Optional filters select a scope, a principal, or a resource.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/quotas (the `ListQuotas` operationId).
+func (c *ClientWithResponses) ListQuotasWithResponse(ctx context.Context, workspaceID WorkspaceID, params *ListQuotasParams, reqEditors ...RequestEditorFn) (*ListQuotasResponse, error) {
+	rsp, err := c.ListQuotas(ctx, workspaceID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListQuotasResponse(rsp)
+}
+
+// CreateQuotaWithBodyWithResponse Create a quota at a scope, optionally for one principal.
+//
+// Needs `policy.manage` at `scopeId`. The principal, when named, must be a member or token of the workspace; otherwise it fails with `principal_invalid`. A duplicate fails with `quota_exists`.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/quotas (the `CreateQuota` operationId).
+func (c *ClientWithResponses) CreateQuotaWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateQuotaResponse, error) {
+	rsp, err := c.CreateQuotaWithBody(ctx, workspaceID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateQuotaResponse(rsp)
+}
+
+// CreateQuotaWithResponse Create a quota at a scope, optionally for one principal.
+//
+// Needs `policy.manage` at `scopeId`. The principal, when named, must be a member or token of the workspace; otherwise it fails with `principal_invalid`. A duplicate fails with `quota_exists`.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/quotas (the `CreateQuota` operationId).
+func (c *ClientWithResponses) CreateQuotaWithResponse(ctx context.Context, workspaceID WorkspaceID, body CreateQuotaJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateQuotaResponse, error) {
+	rsp, err := c.CreateQuota(ctx, workspaceID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateQuotaResponse(rsp)
+}
+
+// PreviewQuotasWithResponse Show effective limits, current use, and each limit's source.
+//
+// Needs `policy.manage` at `scopeId`, which defaults to the workspace root. The principal defaults to the caller. Limits at scopes where the caller lacks `policy.manage` are omitted and do not leak their usage.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/quotas/preview (the `PreviewQuotas` operationId).
+func (c *ClientWithResponses) PreviewQuotasWithResponse(ctx context.Context, workspaceID WorkspaceID, params *PreviewQuotasParams, reqEditors ...RequestEditorFn) (*PreviewQuotasResponse, error) {
+	rsp, err := c.PreviewQuotas(ctx, workspaceID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePreviewQuotasResponse(rsp)
+}
+
+// DeleteQuotaWithResponse Remove a quota.
+//
+// Needs `policy.manage` at the quota's scope. Existing resources remain; only future enforcement stops.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /workspaces/{workspaceId}/quotas/{quotaId} (the `DeleteQuota` operationId).
+func (c *ClientWithResponses) DeleteQuotaWithResponse(ctx context.Context, workspaceID WorkspaceID, quotaID openapi_types.UUID, reqEditors ...RequestEditorFn) (*DeleteQuotaResponse, error) {
+	rsp, err := c.DeleteQuota(ctx, workspaceID, quotaID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteQuotaResponse(rsp)
+}
+
+// UpdateQuotaWithBodyWithResponse Change a quota's limit.
+//
+// Needs `policy.manage` at the quota's scope.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /workspaces/{workspaceId}/quotas/{quotaId} (the `UpdateQuota` operationId).
+func (c *ClientWithResponses) UpdateQuotaWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, quotaID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateQuotaResponse, error) {
+	rsp, err := c.UpdateQuotaWithBody(ctx, workspaceID, quotaID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateQuotaResponse(rsp)
+}
+
+// UpdateQuotaWithResponse Change a quota's limit.
+//
+// Needs `policy.manage` at the quota's scope.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /workspaces/{workspaceId}/quotas/{quotaId} (the `UpdateQuota` operationId).
+func (c *ClientWithResponses) UpdateQuotaWithResponse(ctx context.Context, workspaceID WorkspaceID, quotaID openapi_types.UUID, body UpdateQuotaJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateQuotaResponse, error) {
+	rsp, err := c.UpdateQuota(ctx, workspaceID, quotaID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateQuotaResponse(rsp)
 }
 
 // ListRegistriesWithResponse List the image registries that the workspace has access to.
@@ -80611,6 +81757,167 @@ func ParseRejectProposalResponse(rsp *http.Response) (*RejectProposalResponse, e
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest Proposal
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListQuotasResponse parses an HTTP response from a ListQuotasWithResponse call
+func ParseListQuotasResponse(rsp *http.Response) (*ListQuotasResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListQuotasResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest QuotaPage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreateQuotaResponse parses an HTTP response from a CreateQuotaWithResponse call
+func ParseCreateQuotaResponse(rsp *http.Response) (*CreateQuotaResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateQuotaResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest Quota
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePreviewQuotasResponse parses an HTTP response from a PreviewQuotasWithResponse call
+func ParsePreviewQuotasResponse(rsp *http.Response) (*PreviewQuotasResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PreviewQuotasResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest QuotaPreview
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteQuotaResponse parses an HTTP response from a DeleteQuotaWithResponse call
+func ParseDeleteQuotaResponse(rsp *http.Response) (*DeleteQuotaResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteQuotaResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseUpdateQuotaResponse parses an HTTP response from a UpdateQuotaWithResponse call
+func ParseUpdateQuotaResponse(rsp *http.Response) (*UpdateQuotaResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UpdateQuotaResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Quota
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

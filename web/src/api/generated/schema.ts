@@ -3629,6 +3629,81 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/workspaces/{workspaceId}/quotas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List delegated quotas, newest first.
+         * @description Needs `policy.manage` somewhere in the workspace. Lists only quotas at scopes where the caller holds `policy.manage`. Optional filters select a scope, a principal, or a resource.
+         */
+        get: operations["listQuotas"];
+        put?: never;
+        /**
+         * Create a quota at a scope, optionally for one principal.
+         * @description Needs `policy.manage` at `scopeId`. The principal, when named, must be a member or token of the workspace; otherwise it fails with `principal_invalid`. A duplicate fails with `quota_exists`.
+         */
+        post: operations["createQuota"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/quotas/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Show effective limits, current use, and each limit's source.
+         * @description Needs `policy.manage` at `scopeId`, which defaults to the workspace root. The principal defaults to the caller. Limits at scopes where the caller lacks `policy.manage` are omitted and do not leak their usage.
+         */
+        get: operations["previewQuotas"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/quotas/{quotaId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                quotaId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change a quota's limit.
+         * @description Needs `policy.manage` at the quota's scope.
+         */
+        put: operations["updateQuota"];
+        post?: never;
+        /**
+         * Remove a quota.
+         * @description Needs `policy.manage` at the quota's scope. Existing resources remain; only future enforcement stops.
+         */
+        delete: operations["deleteQuota"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/workspaces/{workspaceId}/instances": {
         parameters: {
             query?: never;
@@ -8255,6 +8330,109 @@ export interface components {
         };
         HoldRelease: {
             reason?: string;
+        };
+        /**
+         * @description The resource a quota limits. Count resources use the unit `count`; backup and asset storage resources use the unit `bytes`. Archived records count until they are deleted.
+         * @enum {string}
+         */
+        QuotaResource: "instances" | "backups" | "backup_bytes" | "applications" | "environments" | "groups" | "templates" | "assets" | "asset_bytes" | "datastores" | "workflows";
+        /** @enum {string} */
+        QuotaUnit: "count" | "bytes";
+        /**
+         * @description The kind of principal a quota is limited to. An absent principal applies to everyone.
+         * @enum {string}
+         */
+        QuotaPrincipalKind: "user" | "token";
+        Quota: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: uuid
+             * @description The scope that holds the quota.
+             */
+            scopeId: string;
+            /** @description The readable path of that scope. */
+            scopePath: string;
+            principalKind?: components["schemas"]["QuotaPrincipalKind"];
+            /**
+             * Format: uuid
+             * @description The user or token the quota is limited to. Absent when it applies to everyone.
+             */
+            principalId?: string;
+            /** @description The name of the user or token the quota is limited to. Absent when it applies to everyone. */
+            principalName?: string;
+            resource: components["schemas"]["QuotaResource"];
+            unit: components["schemas"]["QuotaUnit"];
+            /** Format: int64 */
+            limit: number;
+            author: components["schemas"]["Actor"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        QuotaPage: {
+            items: components["schemas"]["Quota"][];
+            nextCursor?: string;
+        };
+        QuotaCreate: {
+            /**
+             * Format: uuid
+             * @description The workspace root, group, or application that holds the quota.
+             */
+            scopeId: string;
+            principalKind?: components["schemas"]["QuotaPrincipalKind"];
+            /**
+             * Format: uuid
+             * @description The user or token the quota is limited to. Both principal fields are required together.
+             */
+            principalId?: string;
+            resource: components["schemas"]["QuotaResource"];
+            /** Format: int64 */
+            limit: number;
+        };
+        QuotaUpdate: {
+            /** Format: int64 */
+            limit: number;
+        };
+        QuotaPreview: {
+            /**
+             * Format: uuid
+             * @description The scope whose limits and use were previewed.
+             */
+            scopeId: string;
+            scopePath: string;
+            principalKind: components["schemas"]["QuotaPrincipalKind"];
+            /** Format: uuid */
+            principalId?: string;
+            principalName?: string;
+            resources: components["schemas"]["QuotaResourceUsage"][];
+        };
+        QuotaResourceUsage: {
+            resource: components["schemas"]["QuotaResource"];
+            unit: components["schemas"]["QuotaUnit"];
+            /** @description Every applicable limit that the caller may manage, ordered with the tightest remaining room first. */
+            limits: components["schemas"]["QuotaLimit"][];
+        };
+        QuotaLimit: {
+            /** Format: uuid */
+            quotaId: string;
+            /**
+             * Format: uuid
+             * @description The scope that set this limit.
+             */
+            scopeId: string;
+            scopePath: string;
+            principalKind?: components["schemas"]["QuotaPrincipalKind"];
+            /** Format: uuid */
+            principalId?: string;
+            principalName?: string;
+            /** Format: int64 */
+            limit: number;
+            /** Format: int64 */
+            used: number;
+            /** Format: int64 */
+            remaining: number;
         };
         InstanceDesired: {
             running: boolean;
@@ -17191,6 +17369,141 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Hold"];
                 };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listQuotas: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                scopeId?: string;
+                principalKind?: components["schemas"]["QuotaPrincipalKind"];
+                principalId?: string;
+                resource?: components["schemas"]["QuotaResource"];
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Quotas */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuotaPage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    createQuota: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuotaCreate"];
+            };
+        };
+        responses: {
+            /** @description Quota created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Quota"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    previewQuotas: {
+        parameters: {
+            query?: {
+                scopeId?: string;
+                principalKind?: components["schemas"]["QuotaPrincipalKind"];
+                principalId?: string;
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Effective quotas */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QuotaPreview"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    updateQuota: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                quotaId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuotaUpdate"];
+            };
+        };
+        responses: {
+            /** @description Quota changed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Quota"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    deleteQuota: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                quotaId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Quota removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             default: components["responses"]["Error"];
         };

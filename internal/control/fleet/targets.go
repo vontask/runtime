@@ -15,6 +15,7 @@ import (
 	"github.com/vontask/runtime/internal/control/fault"
 	"github.com/vontask/runtime/internal/control/httpapi"
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
+	"github.com/vontask/runtime/internal/control/quotas"
 )
 
 // describeTargets selects targets with their instance counts. The first parameter is the result of freshAfter.
@@ -204,7 +205,9 @@ func (handler *Handler) storeTarget(
 
 	const update = `
 		UPDATE targets SET replicas = $2, provider = $3, labels = $4, max_unavailable = $5,
-			updated_at = $6
+			updated_at = $6,
+			replicas_author_kind = CASE WHEN replicas <> $2 THEN $7 ELSE replicas_author_kind END,
+			replicas_author_id = CASE WHEN replicas <> $2 THEN $8 ELSE replicas_author_id END
 		WHERE id = $1`
 
 	request := access.Request{
@@ -291,7 +294,30 @@ func (handler *Handler) storeTarget(
 		allowance = *body.MaxUnavailable
 	}
 
-	err = runStatement(ctx, tx, "update target", update, id, body.Replicas, body.Provider, *body.Labels, allowance, now)
+	var present int
+	if err := tx.QueryRow(ctx, `
+		SELECT count(*) FROM instances
+		WHERE workspace_id = $1 AND application_id = $2 AND environment_id = $3 AND removed_at IS NULL`,
+		workspace, application, environment,
+	).Scan(&present); err != nil {
+		return uuid.Nil, fmt.Errorf("read target instances: %w", err)
+	}
+
+	currentCount := max(current.replicas, present)
+	if body.Replicas > currentCount {
+		if err := quotas.Check(ctx, tx, quotas.Request{
+			Workspace: workspace, Resource: quotas.ResourceInstances, Scope: application,
+			Amount: int64(body.Replicas - currentCount),
+		}); err != nil {
+			return uuid.Nil, err
+		}
+	}
+
+	author := access.Current(ctx)
+	err = runStatement(
+		ctx, tx, "update target", update, id, body.Replicas, body.Provider, *body.Labels, allowance, now,
+		author.Kind, author.Identifier(),
+	)
 
 	if err != nil {
 		return uuid.Nil, err

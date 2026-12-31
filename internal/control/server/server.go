@@ -41,6 +41,7 @@ import (
 	"github.com/vontask/runtime/internal/control/membership"
 	"github.com/vontask/runtime/internal/control/metrics"
 	"github.com/vontask/runtime/internal/control/panelimports"
+	"github.com/vontask/runtime/internal/control/quotas"
 	"github.com/vontask/runtime/internal/control/registries"
 	"github.com/vontask/runtime/internal/control/releases"
 	"github.com/vontask/runtime/internal/control/secrets"
@@ -272,7 +273,7 @@ func New(
 		bulkHandler:         batches,
 		workflowsHandler:    workflowHandler,
 		panelImportsHandler: panelImports,
-	}
+		quotasHandler:       quotas.NewHandler(pool)}
 
 	rules, err := newContract(ctx, pool, identities, journal)
 

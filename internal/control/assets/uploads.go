@@ -17,6 +17,7 @@ import (
 	"github.com/vontask/runtime/internal/control/fault"
 	"github.com/vontask/runtime/internal/control/httpapi"
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
+	"github.com/vontask/runtime/internal/control/quotas"
 	"github.com/vontask/runtime/internal/control/storage"
 	"github.com/vontask/runtime/internal/control/transfers"
 	"github.com/vontask/runtime/internal/protocol"
@@ -220,6 +221,10 @@ func (handler *Handler) createUpload(
 
 	if len(resumed) > 0 {
 		return resumed[0], nil
+	}
+
+	if err := checkAssetReservations(ctx, tx, workspace, body.ScopeID, body.Name, body.Size, uuid.Nil); err != nil {
+		return openedUpload{}, err
 	}
 
 	begun, err := handler.core.Begin(ctx, tx, transfers.Draft{
@@ -612,6 +617,71 @@ func (handler *Handler) Reject(ctx context.Context, tx pgx.Tx, transfer *transfe
 	return audit.Write(ctx, tx, record)
 }
 
+// checkAssetReservations enforces the asset count for a new name, unless another open upload already reserves it, and
+// reserves the declared bytes. A zero transfer excludes that transfer from open same-name reservations.
+func checkAssetReservations(
+	ctx context.Context,
+	tx pgx.Tx,
+	workspace uuid.UUID,
+	scope uuid.UUID,
+	name string,
+	size int64,
+	transfer uuid.UUID,
+) error {
+	if err := checkAssetName(ctx, tx, workspace, scope, name, transfer); err != nil {
+		return err
+	}
+
+	return quotas.Check(ctx, tx, quotas.Request{
+		Workspace: workspace, Resource: quotas.ResourceAssetBytes, Scope: scope, Amount: size,
+	})
+}
+
+// checkAssetName reserves one asset slot for a name that does not exist, unless another open upload already holds it.
+func checkAssetName(
+	ctx context.Context,
+	tx pgx.Tx,
+	workspace uuid.UUID,
+	scope uuid.UUID,
+	name string,
+	transfer uuid.UUID,
+) error {
+	var existing bool
+
+	if err := tx.QueryRow(ctx, `
+		SELECT EXISTS (
+			SELECT 1 FROM assets
+			WHERE workspace_id = $1 AND scope_id = $2 AND name = $3 AND archived_at IS NULL)`,
+		workspace, scope, name,
+	).Scan(&existing); err != nil {
+		return fmt.Errorf("read asset name: %w", err)
+	}
+
+	if existing {
+		return nil
+	}
+
+	var reserved bool
+
+	if err := tx.QueryRow(ctx, `
+		SELECT EXISTS (
+			SELECT 1 FROM transfers t JOIN asset_uploads u ON u.id = t.id
+			WHERE t.workspace_id = $1 AND t.finished_at IS NULL AND t.purpose = 'asset'
+				AND u.scope_id = $2 AND u.name = $3 AND t.id <> $4::uuid)`,
+		workspace, scope, name, transfer,
+	).Scan(&reserved); err != nil {
+		return fmt.Errorf("read asset reservation: %w", err)
+	}
+
+	if reserved {
+		return nil
+	}
+
+	return quotas.Check(ctx, tx, quotas.Request{
+		Workspace: workspace, Resource: quotas.ResourceAssets, Scope: scope, Amount: 1,
+	})
+}
+
 func lockVersion(ctx context.Context, tx pgx.Tx, found upload) error {
 	const statement = "SELECT 1 FROM asset_versions WHERE asset_id = $1 AND version = $2 FOR UPDATE"
 
@@ -630,7 +700,8 @@ func appendVersion(
 	content *uuid.UUID,
 ) (uuid.UUID, int, bool, error) {
 	const name = `
-		INSERT INTO assets AS a (id, workspace_id, scope_id, name) VALUES ($1, $2, $3, $4)
+		INSERT INTO assets AS a (id, workspace_id, scope_id, name, creator_kind, creator_id)
+		VALUES ($1, $2, $3, $4, $5, $6)
 		ON CONFLICT (scope_id, name) WHERE archived_at IS NULL DO UPDATE SET updated_at = now()
 		RETURNING a.id, a.latest_version`
 
@@ -644,6 +715,8 @@ func appendVersion(
 
 	const advance = "UPDATE assets SET latest_version = $2 WHERE id = $1"
 
+	author := access.Current(ctx)
+
 	id, err := uuid.NewV7()
 
 	if err != nil {
@@ -652,7 +725,9 @@ func appendVersion(
 
 	var latest int
 
-	err = tx.QueryRow(ctx, name, id, found.workspace, found.scope, found.name).Scan(&id, &latest)
+	err = tx.QueryRow(
+		ctx, name, id, found.workspace, found.scope, found.name, author.Kind, author.Identifier(),
+	).Scan(&id, &latest)
 
 	if err != nil {
 		return uuid.Nil, 0, false, fmt.Errorf("name asset: %w", err)
@@ -667,8 +742,6 @@ func appendVersion(
 	if repeated {
 		return id, latest, false, nil
 	}
-
-	author := access.Current(ctx)
 
 	_, err = tx.Exec(
 		ctx, insert, found.workspace, id, latest+1, found.digest, found.size, found.label, content, author.Kind,

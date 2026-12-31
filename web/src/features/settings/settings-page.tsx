@@ -3,6 +3,7 @@ import type {ReactElement} from "react";
 
 import {useWorkspace, type Workspace} from "@/app/workspace";
 import {PolicyPanel} from "@/features/governance/policy-panel";
+import {QuotaPage} from "@/features/quotas/quota-page";
 import {ViewTabs} from "@/ui/view-tabs";
 import {Page} from "@/ui/page";
 
@@ -36,6 +37,7 @@ const PANELS: readonly Panel[] = [
     {key: "roles", label: "Roles", view: RolePanel, allowed: ({holds}) => holds("access.manage")},
     {key: "tokens", label: "API tokens", view: TokenPanel, allowed: ({can}) => can("token.manage")},
     {key: "policies", label: "Policies", view: PolicyPanel, allowed: ({holds}) => holds("config.read")},
+    {key: "quotas", label: "Quotas", view: QuotaPage, allowed: ({holds}) => holds("policy.manage")},
     {key: "registries", label: "Image registries", view: RegistryPanel, allowed: ({can}) => can("secret.read")},
     {key: "retention", label: "Retention", view: RetentionPanel, allowed: ({can}) => can("config.read")},
     {key: "workspace", label: "Workspace", view: GeneralPanel, allowed: ({can}) => can("workspace.manage")},

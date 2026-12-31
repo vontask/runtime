@@ -24,6 +24,7 @@ import (
 	"github.com/vontask/runtime/internal/control/database"
 	"github.com/vontask/runtime/internal/control/events"
 	"github.com/vontask/runtime/internal/control/fault"
+	"github.com/vontask/runtime/internal/control/quotas"
 	"github.com/vontask/runtime/internal/control/storage"
 	"github.com/vontask/runtime/internal/control/transfers"
 	"github.com/vontask/runtime/internal/protocol"
@@ -214,7 +215,8 @@ func (handler *Handler) Publish(
 		UPDATE backups SET manifest_digest = $2, manifest_size = $3, state = 'available', completed_at = now(),
 			updated_at = now()
 		WHERE workspace_id = $4 AND manifest_transfer_id = $1 AND state NOT IN ('available', 'failed')
-		RETURNING id, instance_id, application_id, environment_id, archive_size, manifest_size, protected`
+		RETURNING id, instance_id, application_id, environment_id, archive_size, manifest_size, protected,
+			author_kind, author_id, author_name`
 
 	ctx = access.Attach(ctx, access.System)
 
@@ -228,36 +230,16 @@ func (handler *Handler) Publish(
 		return false, nil
 	}
 
-	var id, instance, app, env uuid.UUID
-	var archiveSize, manifestSize *int64
-	var protected bool
-
-	err = tx.QueryRow(ctx, manifest, transfer.ID, value(transfer.Digest), value(transfer.Size), transfer.Workspace).Scan(
-		&id, &instance, &app, &env, &archiveSize, &manifestSize, &protected,
-	)
-
-	if errors.Is(err, pgx.ErrNoRows) {
-		return false, nil
-	}
-
-	if err != nil {
+	item, found, err := readCompletion(ctx, tx, manifest, transfer)
+	if err != nil || !found {
 		return false, err
 	}
 
-	if err := audit.Write(ctx, tx, audit.Record{
-		Workspace: transfer.Workspace, Action: "backup.completed", Kind: "backup", Resource: id,
-		Scope: app, Environment: &env,
-		Details: map[string]any{
-			"instanceId": instance, "size": value(archiveSize) + value(manifestSize), "protected": protected,
-			"digest": value(transfer.Digest),
-		},
-	}); err != nil {
+	if err := recordBackupCompletion(ctx, tx, item); err != nil {
 		return false, err
 	}
 
-	return false, events.Append(ctx, tx, events.Event{
-		Workspace: transfer.Workspace, Type: "backup.changed", Resource: id, Scope: app, Environment: &env,
-	})
+	return false, nil
 }
 
 // Offers reports that clients never upload backup objects directly to storage.
@@ -280,7 +262,8 @@ func (handler *Handler) Confirm(ctx context.Context, tx pgx.Tx, transfer *transf
 		UPDATE backups SET manifest_digest = $2, manifest_size = $3, state = 'available', completed_at = now(),
 			updated_at = now()
 		WHERE manifest_transfer_id = $1 AND workspace_id = $4 AND state <> 'available'
-		RETURNING id, instance_id, application_id, environment_id, archive_size, manifest_size, protected`
+		RETURNING id, instance_id, application_id, environment_id, archive_size, manifest_size, protected,
+			author_kind, author_id, author_name`
 
 	ctx = access.Attach(ctx, access.System)
 
@@ -294,35 +277,118 @@ func (handler *Handler) Confirm(ctx context.Context, tx pgx.Tx, transfer *transf
 		return false, nil
 	}
 
-	var id, instance, app, env uuid.UUID
-	var archiveSize, manifestSize *int64
-	var protected bool
+	item, found, err := readCompletion(ctx, tx, manifest, transfer)
+	if err != nil || !found {
+		return false, err
+	}
 
-	err = tx.QueryRow(ctx, manifest, transfer.ID, value(transfer.Digest), value(transfer.Size), transfer.Workspace).Scan(
-		&id, &instance, &app, &env, &archiveSize, &manifestSize, &protected,
+	if err := recordBackupCompletion(ctx, tx, item); err != nil {
+		return false, err
+	}
+
+	return true, nil
+}
+
+type backupCompletion struct {
+	workspace uuid.UUID
+
+	id uuid.UUID
+
+	instance uuid.UUID
+
+	application uuid.UUID
+
+	environment uuid.UUID
+
+	archiveSize *int64
+
+	manifestSize *int64
+
+	protected bool
+
+	digest string
+
+	author access.Principal
+}
+
+func readCompletion(
+	ctx context.Context,
+	source database.Source,
+	statement string,
+	transfer *transfers.Transfer,
+) (backupCompletion, bool, error) {
+	item := backupCompletion{workspace: transfer.Workspace, digest: value(transfer.Digest)}
+	var authorKind string
+	var authorID uuid.UUID
+	var authorName string
+
+	err := source.QueryRow(
+		ctx, statement, transfer.ID, value(transfer.Digest), value(transfer.Size), transfer.Workspace,
+	).Scan(
+		&item.id, &item.instance, &item.application, &item.environment, &item.archiveSize, &item.manifestSize,
+		&item.protected, &authorKind, &authorID, &authorName,
 	)
-
 	if errors.Is(err, pgx.ErrNoRows) {
-		return false, nil
+		return backupCompletion{}, false, nil
 	}
 
 	if err != nil {
-		return false, err
+		return backupCompletion{}, false, err
+	}
+
+	item.author = access.Principal{
+		Kind: authorKind, ID: authorID, Name: authorName, Workspace: transfer.Workspace,
+	}
+
+	return item, true, nil
+}
+
+func recordBackupCompletion(ctx context.Context, tx pgx.Tx, item backupCompletion) error {
+	err := quotas.Check(ctx, tx, quotas.Request{
+		Workspace: item.workspace, Resource: quotas.ResourceBackupBytes, Scope: item.application, Amount: 0,
+		Principal: &item.author,
+	})
+
+	if quotas.IsExceeded(err) {
+		_, err := tx.Exec(ctx, `
+			UPDATE backups SET state = 'failed', code = 'quota_exceeded', updated_at = now()
+			WHERE workspace_id = $1 AND id = $2`, item.workspace, item.id)
+		if err != nil {
+			return err
+		}
+
+		if err := audit.Write(ctx, tx, audit.Record{
+			Workspace: item.workspace, Action: "backup.failed", Kind: "backup", Resource: item.id,
+			Scope: item.application, Environment: &item.environment, Outcome: audit.Failed, Code: "quota_exceeded",
+			Details: map[string]any{"instanceId": item.instance},
+		}); err != nil {
+			return err
+		}
+
+		return events.Append(ctx, tx, events.Event{
+			Workspace: item.workspace, Type: "backup.changed", Resource: item.id,
+			Scope: item.application, Environment: &item.environment,
+		})
+	}
+
+	if err != nil {
+		return err
 	}
 
 	if err := audit.Write(ctx, tx, audit.Record{
-		Workspace: transfer.Workspace, Action: "backup.completed", Kind: "backup", Resource: id,
-		Scope: app, Environment: &env,
+		Workspace: item.workspace, Action: "backup.completed", Kind: "backup", Resource: item.id,
+		Scope: item.application, Environment: &item.environment,
 		Details: map[string]any{
-			"instanceId": instance, "size": value(archiveSize) + value(manifestSize), "protected": protected,
-			"digest": value(transfer.Digest),
+			"instanceId": item.instance, "size": value(item.archiveSize) + value(item.manifestSize),
+			"protected": item.protected, "digest": item.digest,
 		},
 	}); err != nil {
-		return false, err
+		return err
 	}
 
-	return true, events.Append(ctx, tx, events.Event{
-		Workspace: transfer.Workspace, Type: "backup.changed", Resource: id, Scope: app, Environment: &env,
+	return events.Append(ctx, tx, events.Event{
+		Workspace: item.workspace, Type: "backup.changed", Resource: item.id,
+		Scope: item.application, Environment: &item.environment,
 	})
 }
 

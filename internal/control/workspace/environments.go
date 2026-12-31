@@ -15,6 +15,7 @@ import (
 	"github.com/vontask/runtime/internal/control/fault"
 	"github.com/vontask/runtime/internal/control/httpapi"
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
+	"github.com/vontask/runtime/internal/control/quotas"
 )
 
 const environmentColumns = "e.id, e.slug, e.name, e.created_at, e.archived_at"
@@ -81,7 +82,8 @@ func (handler *Handler) ListEnvironments(
 
 func (handler *Handler) CreateEnvironment(w http.ResponseWriter, r *http.Request, workspaceID generated.WorkspaceID) {
 	const statement = `
-		INSERT INTO environments AS e (id, workspace_id, slug, name) VALUES ($1, $2, $3, $4)
+		INSERT INTO environments AS e (id, workspace_id, slug, name, creator_kind, creator_id)
+		VALUES ($1, $2, $3, $4, $5, $6)
 		RETURNING ` + environmentColumns
 
 	ctx := r.Context()
@@ -111,7 +113,23 @@ func (handler *Handler) CreateEnvironment(w http.ResponseWriter, r *http.Request
 			return err
 		}
 
-		rows, err := tx.Query(ctx, statement, environmentID, workspaceID, body.Slug, body.Name)
+		var root uuid.UUID
+		if err := tx.QueryRow(ctx,
+			"SELECT id FROM scopes WHERE workspace_id = $1 AND kind = 'root'", workspaceID,
+		).Scan(&root); err != nil {
+			return fmt.Errorf("read root scope: %w", err)
+		}
+
+		if err := quotas.Check(ctx, tx, quotas.Request{
+			Workspace: workspaceID, Resource: quotas.ResourceEnvironments, Scope: root, Amount: 1,
+		}); err != nil {
+			return err
+		}
+
+		author := access.Current(ctx)
+		rows, err := tx.Query(
+			ctx, statement, environmentID, workspaceID, body.Slug, body.Name, author.Kind, author.Identifier(),
+		)
 
 		if err != nil {
 			return fmt.Errorf("create environment: %w", err)

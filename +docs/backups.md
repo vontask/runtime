@@ -98,6 +98,10 @@ agent through the relay, stores parts in the profile, reads the object back to v
 archive available. The list is verified the same way. Until both are available the backup is `creating`, `uploading`, or
 `verifying`. Failure records `failed` with a stable code and removes the unfinished object.
 
+- **Delegated quotas.** A backup counts against the applicable quotas described in
+  [administrative-holds.md](administrative-holds.md#delegated-quotas). If the finished archive and list would exceed
+  a `backup_bytes` limit, the backup fails with `quota_exceeded` instead of becoming available, releasing its count
+  and bytes, and the refusal is audited.
 - **Running versus stopped.** A backup taken while the application runs is marked `running`. Files that changed during
   packing are flagged or, when the archive cannot continue with a consistent version, fail with `source_changed`. A
   stopped backup uses the normal operation machinery to stop the instance, packs, and starts it again if it was running.

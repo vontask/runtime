@@ -32,6 +32,7 @@ tags:
   - name: fleet
   - name: sessions
   - name: governance
+  - name: quotas
   - name: history
   - name: datastores
   - name: imports
@@ -3313,6 +3314,85 @@ paths:
         content: {application/json: {schema: {$ref: '#/components/schemas/HoldRelease'}}}
       responses:
         '200': {description: Hold released, content: {application/json: {schema: {$ref: '#/components/schemas/Hold'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/quotas:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: listQuotas
+      tags: [quotas]
+      summary: List delegated quotas, newest first.
+      description: >-
+        Needs `policy.manage` somewhere in the workspace. Lists only quotas at scopes where the caller holds
+        `policy.manage`. Optional filters select a scope, a principal, or a resource.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - {name: scopeId, in: query, schema: {type: string, format: uuid}}
+        - {name: principalKind, in: query, schema: {$ref: '#/components/schemas/QuotaPrincipalKind'}}
+        - {name: principalId, in: query, schema: {type: string, format: uuid}}
+        - {name: resource, in: query, schema: {$ref: '#/components/schemas/QuotaResource'}}
+      responses:
+        '200': {description: Quotas, content: {application/json: {schema: {$ref: '#/components/schemas/QuotaPage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: createQuota
+      x-audit: quota.created
+      tags: [quotas]
+      summary: Create a quota at a scope, optionally for one principal.
+      description: >-
+        Needs `policy.manage` at `scopeId`. The principal, when named, must be a member or token of the workspace;
+        otherwise it fails with `principal_invalid`. A duplicate fails with `quota_exists`.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/QuotaCreate'}}}
+      responses:
+        '201': {description: Quota created, content: {application/json: {schema: {$ref: '#/components/schemas/Quota'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/quotas/preview:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: previewQuotas
+      tags: [quotas]
+      summary: Show effective limits, current use, and each limit's source.
+      description: >-
+        Needs `policy.manage` at `scopeId`, which defaults to the workspace root. The principal defaults to the caller.
+        Limits at scopes where the caller lacks `policy.manage` are omitted and do not leak their usage.
+      parameters:
+        - {name: scopeId, in: query, schema: {type: string, format: uuid}}
+        - {name: principalKind, in: query, schema: {$ref: '#/components/schemas/QuotaPrincipalKind'}}
+        - {name: principalId, in: query, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: Effective quotas, content: {application/json: {schema: {$ref: '#/components/schemas/QuotaPreview'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/quotas/{quotaId}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - {name: quotaId, in: path, required: true, schema: {type: string, format: uuid}}
+    put:
+      operationId: updateQuota
+      x-audit: quota.updated
+      tags: [quotas]
+      summary: Change a quota's limit.
+      description: Needs `policy.manage` at the quota's scope.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/QuotaUpdate'}}}
+      responses:
+        '200': {description: Quota changed, content: {application/json: {schema: {$ref: '#/components/schemas/Quota'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    delete:
+      operationId: deleteQuota
+      x-audit: quota.deleted
+      tags: [quotas]
+      summary: Remove a quota.
+      description: Needs `policy.manage` at the quota's scope. Existing resources remain; only future enforcement stops.
+      responses:
+        '204': {description: Quota removed}
         default: {$ref: '#/components/responses/Error'}
 
   /workspaces/{workspaceId}/instances:
@@ -7855,6 +7935,94 @@ components:
       type: object
       properties:
         reason: {type: string, minLength: 1, maxLength: 500}
+    QuotaResource:
+      type: string
+      description: >-
+        The resource a quota limits. Count resources use the unit `count`; backup and asset storage resources use
+        the unit `bytes`. Archived records count until they are deleted.
+      enum: [instances, backups, backup_bytes, applications, environments, groups, templates, assets, asset_bytes,
+        datastores, workflows]
+      x-enum-varnames: [QuotaResourceInstances, QuotaResourceBackups, QuotaResourceBackupBytes,
+        QuotaResourceApplications, QuotaResourceEnvironments, QuotaResourceGroups, QuotaResourceTemplates,
+        QuotaResourceAssets, QuotaResourceAssetBytes, QuotaResourceDatastores, QuotaResourceWorkflows]
+    QuotaUnit:
+      type: string
+      enum: [count, bytes]
+      x-enum-varnames: [QuotaUnitCount, QuotaUnitBytes]
+    QuotaPrincipalKind:
+      type: string
+      description: The kind of principal a quota is limited to. An absent principal applies to everyone.
+      enum: [user, token]
+      x-enum-varnames: [QuotaPrincipalKindUser, QuotaPrincipalKindToken]
+    Quota:
+      type: object
+      required: [id, scopeId, scopePath, resource, unit, limit, author, createdAt, updatedAt]
+      properties:
+        id: {type: string, format: uuid}
+        scopeId: {type: string, format: uuid, description: The scope that holds the quota.}
+        scopePath: {type: string, description: The readable path of that scope.}
+        principalKind: {$ref: '#/components/schemas/QuotaPrincipalKind'}
+        principalId: {type: string, format: uuid, description: The user or token the quota is limited to. Absent when it applies to everyone.}
+        principalName: {type: string, description: The name of the user or token the quota is limited to. Absent when it applies to everyone.}
+        resource: {$ref: '#/components/schemas/QuotaResource'}
+        unit: {$ref: '#/components/schemas/QuotaUnit'}
+        limit: {type: integer, format: int64, minimum: 0}
+        author: {$ref: '#/components/schemas/Actor'}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+    QuotaPage:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Quota'}}
+        nextCursor: {type: string}
+    QuotaCreate:
+      type: object
+      required: [scopeId, resource, limit]
+      properties:
+        scopeId: {type: string, format: uuid, description: 'The workspace root, group, or application that holds the quota.'}
+        principalKind: {$ref: '#/components/schemas/QuotaPrincipalKind'}
+        principalId: {type: string, format: uuid, description: 'The user or token the quota is limited to. Both principal fields are required together.'}
+        resource: {$ref: '#/components/schemas/QuotaResource'}
+        limit: {type: integer, format: int64, minimum: 0}
+    QuotaUpdate:
+      type: object
+      required: [limit]
+      properties:
+        limit: {type: integer, format: int64, minimum: 0}
+    QuotaPreview:
+      type: object
+      required: [scopeId, scopePath, principalKind, resources]
+      properties:
+        scopeId: {type: string, format: uuid, description: The scope whose limits and use were previewed.}
+        scopePath: {type: string}
+        principalKind: {$ref: '#/components/schemas/QuotaPrincipalKind'}
+        principalId: {type: string, format: uuid}
+        principalName: {type: string}
+        resources: {type: array, items: {$ref: '#/components/schemas/QuotaResourceUsage'}}
+    QuotaResourceUsage:
+      type: object
+      required: [resource, unit, limits]
+      properties:
+        resource: {$ref: '#/components/schemas/QuotaResource'}
+        unit: {$ref: '#/components/schemas/QuotaUnit'}
+        limits:
+          type: array
+          description: Every applicable limit that the caller may manage, ordered with the tightest remaining room first.
+          items: {$ref: '#/components/schemas/QuotaLimit'}
+    QuotaLimit:
+      type: object
+      required: [quotaId, scopeId, scopePath, limit, used, remaining]
+      properties:
+        quotaId: {type: string, format: uuid}
+        scopeId: {type: string, format: uuid, description: The scope that set this limit.}
+        scopePath: {type: string}
+        principalKind: {$ref: '#/components/schemas/QuotaPrincipalKind'}
+        principalId: {type: string, format: uuid}
+        principalName: {type: string}
+        limit: {type: integer, format: int64}
+        used: {type: integer, format: int64}
+        remaining: {type: integer, format: int64}
     InstanceDesired:
       type: object
       required: [running, removed]

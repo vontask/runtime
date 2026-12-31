@@ -23,6 +23,7 @@ import (
 	"github.com/vontask/runtime/internal/control/httpapi"
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
 	"github.com/vontask/runtime/internal/control/identity"
+	"github.com/vontask/runtime/internal/control/quotas"
 	"github.com/vontask/runtime/internal/control/secrets"
 	"github.com/vontask/runtime/internal/release"
 )
@@ -285,6 +286,13 @@ func (handler *Handler) create(
 	}
 
 	author := access.Current(ctx)
+
+	if err := quotas.Check(ctx, tx, quotas.Request{
+		Workspace: workspace, Resource: quotas.ResourceDatastores, Scope: body.ScopeID, Amount: 1,
+	}); err != nil {
+		return generated.Datastore{}, err
+	}
+
 	encoded, err := json.Marshal(options)
 
 	if err != nil {
@@ -293,10 +301,11 @@ func (handler *Handler) create(
 
 	_, err = tx.Exec(ctx, `
 		INSERT INTO datastores (id, workspace_id, scope_id, owner_id, owner_name, name, description, engine,
-			endpoint_host, endpoint_port, endpoint_database, endpoint_options, driver)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
+			endpoint_host, endpoint_port, endpoint_database, endpoint_options, driver, creator_kind, creator_id)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)`,
 		id, workspace, body.ScopeID, author.Identifier(), author.Name, name, description, body.Engine,
-		valueOf(endpoint.Host), endpoint.Port, valueOf(endpoint.Database), encoded, driver,
+		valueOf(endpoint.Host), endpoint.Port, valueOf(endpoint.Database), encoded, driver, author.Kind,
+		author.Identifier(),
 	)
 
 	if err != nil {

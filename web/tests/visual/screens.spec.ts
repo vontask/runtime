@@ -1353,6 +1353,15 @@ const SCREENS: readonly Screen[] = [
         overrides: {audit: refuse(403, "forbidden", "Not allowed.")},
     },
     {name: "environments", path: `${base}/settings/environments`},
+    {name: "quotas", path: `${base}/settings/quotas`},
+    {
+        name: "quota-new",
+        path: `${base}/settings/quotas`,
+        act: async page => {
+            await page.getByRole("button", {name: "New quota"}).click();
+            await expect(page.getByRole("dialog")).toBeVisible();
+        },
+    },
     {name: "members", path: `${base}/settings/members`},
     {name: "tokens", path: `${base}/settings/tokens`},
     {name: "workspace", path: `${base}/settings/workspace`},

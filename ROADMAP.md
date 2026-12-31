@@ -534,9 +534,13 @@ The API document and the ledger of audit actions are shared. The first workstrea
 - [x] Backups use a storage profile of their own, tested with the local store and with an S3-compatible fake for
   creation, verification, restoration, and deletion
 - [ ] Settings for one instance, and delegated access to console, files, backups, or schedules alone
-- [ ] Quotas on what a delegated user can create. The planned contract for counts, storage limits, inheritance,
-  previews, and enforcement is in [Administrative Holds and Delegated Quotas](+docs/administrative-holds.md); no tables,
-  endpoints, or enforcement exist yet
+- [x] Quotas on what a delegated user can create, covering instances, backups and backup storage, applications,
+  environments, groups, templates, assets and asset storage, datastores, and workflows, at workspace, group, and
+  application scopes and optionally for one user or token, with inheritance, tightest-room combination, concurrent
+  reservations, previews with sources, audited management, CLI, and dashboard. **Verified:** package, server,
+  backup-completion, CLI contract, and dashboard tests cover inheritance and principal kinds, concurrent last slots,
+  asset and backup byte reservations and release, refusals and audit, permissions and workspace isolation, system
+  exemption, and scaling reconciliation
 - [x] Administrative hold that keeps an instance stopped until it is released, at workspace, group, application, and
   instance levels with optional expiry, bulk hold and release, and enforcement on starts, restarts, deployments,
   sessions, backups, schedules, and workflows. **Verified:** fleet, server, backup, CLI contract, and web unit tests

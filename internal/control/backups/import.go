@@ -14,6 +14,7 @@ import (
 	"github.com/vontask/runtime/internal/control/audit"
 	"github.com/vontask/runtime/internal/control/database"
 	"github.com/vontask/runtime/internal/control/fault"
+	"github.com/vontask/runtime/internal/control/quotas"
 	"github.com/vontask/runtime/internal/control/storage"
 )
 
@@ -298,6 +299,19 @@ func (handler *Handler) importBackup(
 				return err
 			}
 		} else {
+			if err := quotas.Check(ctx, tx, quotas.Request{
+				Workspace: workspace, Resource: quotas.ResourceBackups, Scope: info.Application, Amount: 1,
+			}); err != nil {
+				return err
+			}
+
+			if err := quotas.Check(ctx, tx, quotas.Request{
+				Workspace: workspace, Resource: quotas.ResourceBackupBytes, Scope: info.Application,
+				Amount: value(archiveSize) + value(manifestSize),
+			}); err != nil {
+				return err
+			}
+
 			id, err := uuid.NewV7()
 
 			if err != nil {

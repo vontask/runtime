@@ -17,6 +17,7 @@ import (
 	"github.com/vontask/runtime/internal/control/httpapi"
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
 	"github.com/vontask/runtime/internal/control/idempotency"
+	"github.com/vontask/runtime/internal/control/quotas"
 )
 
 func readNow(ctx context.Context, source database.Source) (time.Time, error) {
@@ -257,6 +258,12 @@ func (handler *Handler) CreateWorkflow(
 			created = existing
 
 			return nil
+		}
+
+		if err := quotas.Check(ctx, tx, quotas.Request{
+			Workspace: workspaceID, Resource: quotas.ResourceWorkflows, Scope: body.ScopeID, Amount: 1,
+		}); err != nil {
+			return err
 		}
 
 		now, err := readNow(ctx, tx)

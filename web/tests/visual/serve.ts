@@ -5,6 +5,7 @@ import * as data from "./fixtures";
 import {uuid} from "./fixtures";
 import {panelConnection, panelConnections, panelImport, panelImportItems, panelImports} from "./panel-fixtures";
 import {bulkOperations, bulkPreview, contents} from "./group-fixtures";
+import {quotaPreview, quotas} from "./quota-fixtures";
 import {
     archivedTemplate,
     conversion,
@@ -113,6 +114,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
 
         return part === "items" ? page(panelImportItems) : find([panelImport], id);
     },
+    quotas: (_, [, id]) => id === "preview" ? quotaPreview : page(quotas),
     "instance-access-requests": () => page([]),
     "instance-grants": () => page([]),
     environments: () => page(data.environments),

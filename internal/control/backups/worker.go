@@ -254,18 +254,14 @@ func (handler *Handler) finishBackup(ctx context.Context, workspace, backupID uu
 			return err
 		}
 
-		if err := audit.Write(ctx, tx, audit.Record{
-			Workspace: workspace, Action: "backup.completed", Kind: "backup", Resource: backupID,
-			Scope: backup.Application, Environment: &backup.Environment,
-			Details: map[string]any{
-				"instanceId": backup.Instance, "digest": value(manifest.Digest), "size": value(manifest.Size),
-				"protected": backup.Protected,
+		return recordBackupCompletion(ctx, tx, backupCompletion{
+			workspace: workspace, id: backupID, instance: backup.Instance, application: backup.Application,
+			environment: backup.Environment, archiveSize: backup.ArchiveSize, manifestSize: manifest.Size,
+			protected: backup.Protected, digest: value(manifest.Digest),
+			author: access.Principal{
+				Kind: backup.AuthorKind, ID: backup.AuthorID, Name: backup.AuthorName, Workspace: workspace,
 			},
-		}); err != nil {
-			return err
-		}
-
-		return handler.appendChanged(ctx, tx, workspace, "backup.changed", backupID, backup.Application, &backup.Environment)
+		})
 	})
 }
 

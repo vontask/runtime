@@ -17,6 +17,7 @@ import (
 	"github.com/vontask/runtime/internal/control/httpapi"
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
 	"github.com/vontask/runtime/internal/control/idempotency"
+	"github.com/vontask/runtime/internal/control/quotas"
 	"github.com/vontask/runtime/internal/protocol"
 )
 
@@ -361,7 +362,17 @@ func (handler *Handler) CreateInstanceMigration(
 				return fmt.Errorf("choose clone ordinal: %w", err)
 			}
 
-			if _, err := tx.Exec(ctx, "UPDATE targets SET replicas = replicas + 1 WHERE id = $1", found.target); err != nil {
+			author := access.Current(ctx)
+			if err := quotas.Check(ctx, tx, quotas.Request{
+				Workspace: workspaceID, Resource: quotas.ResourceInstances, Scope: found.application, Amount: 1,
+			}); err != nil {
+				return err
+			}
+
+			if _, err := tx.Exec(ctx,
+				`UPDATE targets SET replicas = replicas + 1, replicas_author_kind = $2, replicas_author_id = $3
+				WHERE id = $1`, found.target, author.Kind, author.Identifier(),
+			); err != nil {
 				return fmt.Errorf("make room for clone: %w", err)
 			}
 

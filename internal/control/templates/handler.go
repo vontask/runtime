@@ -22,6 +22,7 @@ import (
 	"github.com/vontask/runtime/internal/control/fault"
 	"github.com/vontask/runtime/internal/control/httpapi"
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
+	"github.com/vontask/runtime/internal/control/quotas"
 	"github.com/vontask/runtime/internal/release"
 	"github.com/vontask/runtime/internal/resolve"
 	"github.com/vontask/runtime/internal/template"
@@ -446,7 +447,8 @@ func create(
 	wanted generated.Template,
 ) (generated.Template, error) {
 	const statement = `
-		INSERT INTO templates AS t (id, workspace_id, scope_id, name, description) VALUES ($1, $2, $3, $4, $5)
+		INSERT INTO templates AS t (id, workspace_id, scope_id, name, description, creator_kind, creator_id)
+		VALUES ($1, $2, $3, $4, $5, $6, $7)
 		RETURNING ` + templateColumns
 
 	if err := admit(ctx, tx, workspace, wanted.ScopeID); err != nil {
@@ -461,14 +463,22 @@ func create(
 		return wanted, fault.Invalid("A template needs a name.")
 	}
 
+	if err := quotas.Check(ctx, tx, quotas.Request{
+		Workspace: workspace, Resource: quotas.ResourceTemplates, Scope: wanted.ScopeID, Amount: 1,
+	}); err != nil {
+		return wanted, err
+	}
+
 	id, err := uuid.NewV7()
 
 	if err != nil {
 		return wanted, fmt.Errorf("create template ID: %w", err)
 	}
 
+	author := access.Current(ctx)
 	found, err := collect(
 		ctx, tx, scanTemplate, statement, id, workspace, wanted.ScopeID, wanted.Name, wanted.Description,
+		author.Kind, author.Identifier(),
 	)
 
 	if err != nil {
