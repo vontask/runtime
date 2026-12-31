@@ -36,6 +36,10 @@ const (
 	// MachineAddress is the reserved name of the address where other machines reach the instance's host ports.
 	MachineAddress = "runtime.machine.address"
 
+	// MemoryLimit is the reserved name of the most memory the application may use, in whole mebibytes. It has no value
+	// when the workload sets neither a limit nor a reservation.
+	MemoryLimit = "runtime.memory.limit"
+
 	// PortPrefix precedes the name of a workload port. The value is its port on the machine.
 	PortPrefix = "runtime.port."
 )
@@ -70,7 +74,7 @@ type Undefined struct {
 }
 
 // ReservedVariableNames returns every name the agent supplies for any workload, in sorted order. It also supplies one
-// below PortPrefix for each port the workload declares.
+// below PortPrefix for each port the workload declares, and MemoryLimit when the workload limits memory.
 func ReservedVariableNames() []string {
 	return []string{AgentID, AgentName, InstanceID, InstanceName, InstanceOrdinal, MachineAddress}
 }

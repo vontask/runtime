@@ -18,7 +18,6 @@ import (
 	"github.com/moby/moby/client"
 
 	"github.com/vontask/runtime/internal/protocol"
-	"github.com/vontask/runtime/internal/release"
 )
 
 // Curator is implemented by a provider that pulls images and can remove those again.
@@ -54,8 +53,7 @@ func (docker *Docker) Catalogue(path string) {
 
 // acquire pulls the image when it is absent. The record is written after the pull, so an interruption in between leaves
 // an image that is never removed instead of one that might not be Runtime's.
-func (docker *Docker) acquire(ctx context.Context, spec Spec) error {
-	image := spec.Workload.Image
+func (docker *Docker) acquire(ctx context.Context, spec Spec, image string) error {
 	present, err := docker.touch(ctx, image)
 
 	if err != nil || present {
@@ -64,7 +62,7 @@ func (docker *Docker) acquire(ctx context.Context, spec Spec) error {
 
 	options := client.ImagePullOptions{}
 
-	if entry := spec.Registry; entry != nil && entry.Host == release.ImageHost(image) {
+	if entry := spec.access(image); entry != nil {
 		options.RegistryAuth, err = encodeAccess(*entry)
 
 		if err != nil {

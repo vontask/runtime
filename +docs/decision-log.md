@@ -116,6 +116,17 @@ up to a minute late.
 network, but would have to be replaced on every machine and could not be restricted to a workspace. They travel with the
 operation that needs them, as secrets of a release do.
 
+**A template is pinned by configuration, not copied into it.** Copying its content into entries would hide the template
+behind the first edit, and an upgrade could no longer tell a deliberate change from an old default. A pin keeps the
+resolver as the only path to a release. The cost is that a template version can never be deleted.
+
+**An installation starts empty and is promoted whole.** Installing over live files, as the panels do, needs no
+additional space and keeps what a script leaves alone, but an interruption leaves a mixture that nobody can name. The
+cost is space for a second copy, and scripts that expect to find earlier files.
+
+**Taking over a volume exchanges two volumes.** Overwriting or refusing were the alternatives. An exchange never deletes
+data, and the same request reverses it.
+
 **The agent applies crash policies.** The engine can count restarts but neither forgets old ones nor explains them, and
 it would start an application that an operation has just stopped on purpose. A crash policy therefore turns the engine's
 own restarts off. The cost is that a crashed application waits for the agent if the agent is not running.

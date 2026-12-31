@@ -25,6 +25,12 @@ type Journal struct {
 	Restored []Adoption `json:"restored,omitempty"`
 
 	Before State `json:"before"`
+
+	// Force writes installed files again that do not differ between the installations.
+	Force bool `json:"force,omitempty"`
+
+	// Back is true for a rollback.
+	Back bool `json:"back,omitempty"`
 }
 
 // Promotion reports what changed in the live files.
@@ -57,6 +63,18 @@ type transition struct {
 
 	files []Entry
 
+	// source is the installation that supplies the installed files.
+	source string
+
+	installed []Entry
+
+	// spared marks installed files that are written only where the application has nothing of its own.
+	spared map[string]bool
+
+	withdrawn []Entry
+
+	folders []string
+
 	restored []Adoption
 
 	// kept holds every path that must exist afterwards, and parents every directory above one.
@@ -67,18 +85,27 @@ type transition struct {
 	// expected holds the digests either release may have left at a path.
 	expected map[string][]string
 
+	// former holds the digests that earlier installations left at a path.
+	former map[string][]string
+
 	promotion Promotion
 }
 
-// Check reports whether tree could be promoted over the live files. It changes nothing.
-func (engine *Engine) Check(tree Tree) error {
-	before, _, err := engine.prior()
+// Check reports whether a release could be promoted over the live files. It changes nothing.
+func (engine *Engine) Check(incoming Pointer) error {
+	before, restored, err := engine.prior()
 
 	if err != nil {
 		return err
 	}
 
-	_, err = engine.survey("", tree.Files, before)
+	change, err := engine.plan(Journal{Incoming: incoming, Before: before, Restored: restored})
+
+	if err != nil {
+		return err
+	}
+
+	_, err = engine.survey("", change, before)
 
 	return err
 }
@@ -93,7 +120,13 @@ func (engine *Engine) Pending() (bool, error) {
 // Promote makes tree the active release under the given release ID. A failure restores the previous release before
 // returning. When that is impossible too, the journal remains for Recover or a later Promote and Pending reports it.
 func (engine *Engine) Promote(tree Tree, label string) (Promotion, error) {
-	return engine.shift(Pointer{Tree: tree.ID, Release: label}, false)
+	return engine.Replace(Pointer{Tree: tree.ID, Release: label}, false)
+}
+
+// Replace does the same for a release that may have an installation. Force also returns installed files that the
+// application has changed or deleted since to what the procedure produced.
+func (engine *Engine) Replace(incoming Pointer, force bool) (Promotion, error) {
+	return engine.shift(incoming, false, force)
 }
 
 // Rollback promotes the last known good release and returns the files that later releases took over.
@@ -108,7 +141,7 @@ func (engine *Engine) Rollback() (Promotion, error) {
 		return Promotion{}, fmt.Errorf("%w: no release has been confirmed", ErrUnavailable)
 	}
 
-	return engine.shift(state.Good, true)
+	return engine.shift(state.Good, true, false)
 }
 
 // Recover finishes or reverts an interrupted promotion and removes unfinished trees. After a restart it must run before
@@ -174,7 +207,7 @@ func (engine *Engine) prior() (State, []Adoption, error) {
 	return state, nil, err
 }
 
-func (engine *Engine) shift(incoming Pointer, rollback bool) (Promotion, error) {
+func (engine *Engine) shift(incoming Pointer, rollback, force bool) (Promotion, error) {
 	tree, err := engine.read(incoming.Tree)
 
 	if err != nil {
@@ -197,24 +230,35 @@ func (engine *Engine) shift(incoming Pointer, rollback bool) (Promotion, error) 
 		return Promotion{}, err
 	}
 
-	adopted, err := engine.survey(id, tree.Files, before)
+	journal := Journal{
+		ID:       id,
+		Incoming: incoming,
+		Files:    tree.Files,
+		Restored: restored,
+		Before:   before,
+		Force:    force,
+		Back:     rollback,
+	}
+
+	change, err := engine.plan(journal)
 
 	if err != nil {
 		return Promotion{}, err
 	}
 
-	// Checked here as well as in finish, because a tree that does not verify must not reach the journal.
+	journal.Adopted, err = engine.survey(id, change, before)
+
+	if err != nil {
+		return Promotion{}, err
+	}
+
+	// Checked here as well as in finish, because content that does not verify must not reach the journal.
 	if err := engine.verify(tree); err != nil {
 		return Promotion{}, err
 	}
 
-	journal := Journal{
-		ID:       id,
-		Incoming: incoming,
-		Files:    tree.Files,
-		Adopted:  adopted,
-		Restored: restored,
-		Before:   before,
+	if err := engine.prove(change.source, change.installed); err != nil {
+		return Promotion{}, err
 	}
 
 	if err := engine.scrub(journal); err != nil {
@@ -243,6 +287,7 @@ func (journal Journal) combine() State {
 	before := journal.Before
 	before.Files = slices.Clone(before.Files)
 	before.Adopted = slices.Concat(before.Adopted, journal.Adopted)
+	before.Residue = append(slices.Clone(before.Residue), journal.Incoming.Install)
 
 	known := make(map[string]bool, len(before.Files)+len(journal.Adopted))
 
@@ -271,7 +316,11 @@ func (engine *Engine) finish(journal Journal) (Promotion, error) {
 		return Promotion{}, err
 	}
 
-	change := newTransition(journal.ID, tree, journal.Before.Files, journal.Restored)
+	change, err := engine.plan(journal)
+
+	if err != nil {
+		return Promotion{}, err
+	}
 
 	if err := engine.apply(change, journal.Before.Files); err != nil {
 		return Promotion{}, err
@@ -286,6 +335,7 @@ func (engine *Engine) finish(journal Journal) (Promotion, error) {
 	state := journal.Before
 	state.Active = journal.Incoming
 	state.Files = tree.Files
+	state.Residue = nil
 	state.Rendered = mergePaths(state.Rendered, renderedPaths(tree.Files))
 
 	if journal.Before.Active.Tree != tree.ID {
@@ -315,12 +365,22 @@ func (engine *Engine) revert(journal Journal) (Promotion, error) {
 	}
 
 	change := newTransition(journal.ID, tree, journal.Files, journal.Adopted)
+	former := append([]string{journal.Incoming.Install}, before.Residue...)
+
+	target, earlier, err := engine.sources(before.Active.Install, former)
+
+	if err != nil {
+		return Promotion{}, err
+	}
+
+	change.install(target, earlier, journal.Files, false, true)
 
 	if err := engine.apply(change, journal.Files); err != nil {
 		return Promotion{}, err
 	}
 
 	before.Files = tree.Files
+	before.Residue = nil
 	before.Rendered = mergePaths(before.Rendered, renderedPaths(journal.Files))
 
 	return change.promotion, engine.settle(before)
@@ -341,7 +401,22 @@ func (engine *Engine) settle(state State) error {
 
 // scrub removes partly written files that an interruption left beside their destinations.
 func (engine *Engine) scrub(journal Journal) error {
-	for _, entry := range slices.Concat(journal.Files, journal.Before.Files) {
+	entries := slices.Concat(journal.Files, journal.Before.Files)
+	installs := append(journal.Before.placed(), journal.Incoming.Install)
+
+	for _, id := range installs {
+		// Promoting the installation that is in place writes none of its files.
+		if id == "" || (id == journal.Before.Active.Install && id == journal.Incoming.Install && !journal.Force) {
+			continue
+		}
+
+		// One that cannot be read is reported where its content is needed.
+		if source, err := engine.installation(id); err == nil {
+			entries = append(entries, source.Files...)
+		}
+	}
+
+	for _, entry := range entries {
 		clear, err := engine.files.reachable(entry.Path)
 
 		if err != nil {
@@ -362,11 +437,11 @@ func (engine *Engine) scrub(journal Journal) error {
 
 // survey refuses a promotion that would have to follow a link or destroy unmanaged content, and records the unmanaged
 // files it would replace.
-func (engine *Engine) survey(id string, files []Entry, before State) ([]Adoption, error) {
-	retired := make(map[string]bool, len(before.Files))
+func (engine *Engine) survey(id string, change *transition, before State) ([]Adoption, error) {
+	retired := make(map[string]bool, len(before.Files)+len(change.withdrawn))
 	parents := make(map[string]bool)
 
-	for _, entry := range before.Files {
+	for _, entry := range slices.Concat(before.Files, change.withdrawn) {
 		retired[entry.Path] = true
 
 		addParents(parents, entry.Path)
@@ -380,7 +455,7 @@ func (engine *Engine) survey(id string, files []Entry, before State) ([]Adoption
 
 	var adopted []Adoption
 
-	for _, entry := range files {
+	for _, entry := range slices.Concat(change.files, change.installed) {
 		replaced, err := engine.approach(entry.Path, retired)
 
 		if err != nil {
@@ -406,6 +481,11 @@ func (engine *Engine) survey(id string, files []Entry, before State) ([]Adoption
 		}
 
 		if current.kind == absent || retired[entry.Path] || known[entry.Path] {
+			continue
+		}
+
+		// The file is still as an installation left it, or stays in place.
+		if slices.Contains(change.former[entry.Path], current.digest) || change.spared[entry.Path] {
 			continue
 		}
 
@@ -474,6 +554,26 @@ func (engine *Engine) vacate(target string, retired, parents map[string]bool) er
 	})
 }
 
+// plan works out what the journal's promotion changes. One journal always gives the same plan.
+func (engine *Engine) plan(journal Journal) (*transition, error) {
+	tree, err := engine.read(journal.Incoming.Tree)
+
+	if err != nil {
+		return nil, err
+	}
+
+	target, former, err := engine.sources(journal.Incoming.Install, journal.Before.placed())
+
+	if err != nil {
+		return nil, err
+	}
+
+	change := newTransition(journal.ID, tree, journal.Before.Files, journal.Restored)
+	change.install(target, former, journal.Before.Files, journal.Force, journal.Back)
+
+	return change, nil
+}
+
 func newTransition(id string, tree Tree, retired []Entry, restored []Adoption) *transition {
 	change := &transition{
 		id:       id,
@@ -482,6 +582,8 @@ func newTransition(id string, tree Tree, retired []Entry, restored []Adoption) *
 		kept:     make(map[string]bool, len(tree.Files)+len(restored)),
 		parents:  make(map[string]bool),
 		expected: make(map[string][]string, len(tree.Files)+len(retired)),
+		former:   make(map[string][]string),
+		spared:   make(map[string]bool),
 	}
 
 	for _, entry := range tree.Files {
@@ -540,19 +642,34 @@ func (engine *Engine) apply(change *transition, retired []Entry) error {
 		}
 	}
 
+	for _, entry := range change.withdrawn {
+		if err := engine.withdraw(change, entry); err != nil {
+			return fmt.Errorf("remove %q: %w", entry.Path, err)
+		}
+	}
+
 	for _, adoption := range change.restored {
 		if err := engine.reinstate(change, adoption); err != nil {
 			return fmt.Errorf("restore %q: %w", adoption.Path, err)
 		}
 	}
 
-	for _, entry := range change.files {
-		if err := engine.place(change, entry); err != nil {
-			return fmt.Errorf("write %q: %w", entry.Path, err)
+	for _, layer := range []struct {
+		origin string
+
+		files []Entry
+	}{
+		{path.Join(installsPath, change.source, contentName), change.installed},
+		{path.Join(treesPath, change.tree, contentName), change.files},
+	} {
+		for _, entry := range layer.files {
+			if err := engine.place(change, layer.origin, entry); err != nil {
+				return fmt.Errorf("write %q: %w", entry.Path, err)
+			}
 		}
 	}
 
-	return nil
+	return engine.furnish(change)
 }
 
 func (engine *Engine) retire(change *transition, target string) error {
@@ -677,7 +794,7 @@ func (engine *Engine) reinstate(change *transition, adoption Adoption) error {
 	return nil
 }
 
-func (engine *Engine) place(change *transition, entry Entry) error {
+func (engine *Engine) place(change *transition, origin string, entry Entry) error {
 	target := entry.Path
 	clear, err := engine.files.reachable(target)
 
@@ -699,6 +816,10 @@ func (engine *Engine) place(change *transition, entry Entry) error {
 		return nil
 	}
 
+	if change.spared[target] && current.kind != absent && !slices.Contains(change.expected[target], current.digest) {
+		return nil
+	}
+
 	if current.kind == other {
 		return fmt.Errorf("%w: a directory is in the way", ErrObstructed)
 	}
@@ -711,7 +832,13 @@ func (engine *Engine) place(change *transition, entry Entry) error {
 		return err
 	}
 
-	source, err := engine.state.root.Open(path.Join(treesPath, change.tree, contentName, target))
+	if entry.Link != "" {
+		change.promotion.Written++
+
+		return engine.files.link(target, entry.Link)
+	}
+
+	source, err := engine.state.root.Open(path.Join(origin, target))
 
 	if err != nil {
 		return err

@@ -31,6 +31,16 @@ func (task *errand) screen() error {
 func (task *errand) qualify(workload release.Workload) error {
 	offered := task.provider.Capabilities()
 
+	// Whatever runs the application would otherwise start it without its files.
+	if (workload.Install != nil || workload.Upgrade != nil) &&
+		!hasCapability(task.provider, protocol.CapabilityProcedures) {
+		return fail(codeUnsupported, fmt.Errorf("%w: this provider runs no procedures", ErrUnsupported))
+	}
+
+	if len(workload.Settings) > 0 && !hasCapability(task.provider, protocol.CapabilitySettings) {
+		return fail(codeUnsupported, fmt.Errorf("%w: this provider changes no settings", ErrUnsupported))
+	}
+
 	if !task.controlled() {
 		return nil
 	}

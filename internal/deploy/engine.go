@@ -107,6 +107,14 @@ type Pointer struct {
 	Tree string `json:"tree"`
 
 	Release string `json:"release"`
+
+	// Install is the installation whose files belong to the release, or empty when it has none.
+	Install string `json:"install,omitempty"`
+}
+
+// Equals reports whether both name the same files. The releases may differ.
+func (pointer Pointer) Equals(other Pointer) bool {
+	return pointer.Tree == other.Tree && pointer.Install == other.Install
 }
 
 // Entry is one rendered file.
@@ -121,6 +129,9 @@ type Entry struct {
 
 	// Rendered is true when variables were substituted into the file, so it may contain secrets.
 	Rendered bool `json:"rendered,omitempty"`
+
+	// Link is the destination of a symbolic link, which only an installation may contain. Digest then covers it.
+	Link string `json:"link,omitempty"`
 }
 
 // Adoption records an unmanaged file that an unconfirmed release took over, so a rollback can return it.
@@ -148,6 +159,9 @@ type State struct {
 
 	// Rendered lists every path a template was ever written to. Backups of those paths may outlast the release.
 	Rendered []string `json:"rendered,omitempty"`
+
+	// Residue names installations that an unfinished promotion may have placed in part.
+	Residue []string `json:"residue,omitempty"`
 }
 
 // Open prepares the directory layout. The caller must close the engine.
@@ -190,7 +204,7 @@ func Open(settings Settings) (*Engine, error) {
 
 	engine := &Engine{files: files, state: state, settings: settings}
 
-	for _, directory := range []string{treesPath, backupsPath} {
+	for _, directory := range []string{treesPath, backupsPath, installsPath} {
 		if err := state.mkdir(directory); err != nil {
 			_ = engine.Close()
 
@@ -365,6 +379,10 @@ func (engine *Engine) Prune() error {
 		if err := engine.state.erase(path.Join(treesPath, name)); err != nil {
 			return fmt.Errorf("prune tree: %w", err)
 		}
+	}
+
+	if err := engine.dispose(state); err != nil {
+		return err
 	}
 
 	return engine.trim(state)

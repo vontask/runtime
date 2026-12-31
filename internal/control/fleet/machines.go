@@ -167,7 +167,14 @@ func (wanted demand) needs(running bool) []protocol.Capability {
 	}
 
 	if running {
-		needed = append(needed, wanted.native...)
+		return append(needed, wanted.native...)
+	}
+
+	// Without these the application would lack files or settings, even where Runtime does not start it.
+	for _, need := range []protocol.Capability{protocol.CapabilityProcedures, protocol.CapabilitySettings} {
+		if slices.Contains(wanted.native, need) {
+			needed = append(needed, need)
+		}
 	}
 
 	return needed

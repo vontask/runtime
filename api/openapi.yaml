@@ -22,6 +22,7 @@ tags:
   - name: workspaces
   - name: access
   - name: configuration
+  - name: templates
   - name: assets
   - name: secrets
   - name: releases
@@ -895,6 +896,26 @@ paths:
         '200': {description: Change, content: {application/json: {schema: {$ref: '#/components/schemas/Change'}}}}
         default: {$ref: '#/components/responses/Error'}
 
+  /workspaces/{workspaceId}/drafts/{draftId}/template:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/DraftPath'
+    put:
+      operationId: applyTemplate
+      x-audit: draft.updated
+      tags: [templates]
+      summary: Pin a template version in a draft, and set variables it needs.
+      description: >-
+        Writes ordinary changes: the workload entry at the scope keeps everything else it says, and each variable
+        becomes a variable entry. Applications resolve with the version as soon as the draft is published, so its
+        preview and difference show the effect of a first use and of an upgrade.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/TemplateApply'}}}
+      responses:
+        '200': {description: The changes, content: {application/json: {schema: {$ref: '#/components/schemas/ChangeList'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
   /workspaces/{workspaceId}/drafts/{draftId}/changes/{changeId}:
     parameters:
       - $ref: '#/components/parameters/WorkspaceId'
@@ -1064,6 +1085,140 @@ paths:
         - $ref: '#/components/parameters/DraftFilter'
       responses:
         '200': {$ref: '#/components/responses/Content'}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/templates:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: listTemplates
+      tags: [templates]
+      summary: List the templates of every scope that the caller can read, or that contains one.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/ScopeFilter'
+        - {name: archived, in: query, description: Include archived templates., schema: {type: boolean, default: false}}
+      responses:
+        '200': {description: Templates, content: {application/json: {schema: {$ref: '#/components/schemas/TemplatePage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: createTemplate
+      x-audit: template.created
+      tags: [templates]
+      summary: Create a template with its first version.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/TemplateCreate'}}}
+      responses:
+        '201': {description: Template, content: {application/json: {schema: {$ref: '#/components/schemas/Template'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/templates/import:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    post:
+      operationId: importTemplate
+      x-audit: template.imported
+      tags: [templates]
+      summary: Convert a Pterodactyl or Pelican Egg into a template version.
+      description: >-
+        Accepts the export versions PTDL_v1, PTDL_v2, PLCN_v1, PLCN_v2, and PLCN_v3, as JSON or YAML. Converting an Egg
+        runs none of its scripts and opens none of its addresses. With `preview`, nothing is stored.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/TemplateImport'}}}
+      responses:
+        '200': {description: 'The conversion, with the stored version unless this was a preview', content: {application/json: {schema: {$ref: '#/components/schemas/TemplateConversion'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/templates/{templateId}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/TemplatePath'
+    get:
+      operationId: getTemplate
+      tags: [templates]
+      summary: Read a template.
+      responses:
+        '200': {description: Template, content: {application/json: {schema: {$ref: '#/components/schemas/Template'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    patch:
+      operationId: updateTemplate
+      x-audit: template.updated
+      tags: [templates]
+      summary: Change a template's name or description.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/TemplateUpdate'}}}
+      responses:
+        '200': {description: Template, content: {application/json: {schema: {$ref: '#/components/schemas/Template'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    delete:
+      operationId: archiveTemplate
+      x-audit: template.archived
+      tags: [templates]
+      summary: Archive a template.
+      description: Frees its name. Applications that pin one of its versions keep it, and no other can start to use it.
+      responses:
+        '204': {description: Archived}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/templates/{templateId}/versions:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/TemplatePath'
+    get:
+      operationId: listTemplateVersions
+      tags: [templates]
+      summary: List a template's versions, newest first, without their definitions.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200': {description: Versions, content: {application/json: {schema: {$ref: '#/components/schemas/TemplateVersionPage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: createTemplateVersion
+      x-audit: template.version_created
+      tags: [templates]
+      summary: Add a version.
+      description: >-
+        A version never changes. Applications keep the version they pin until a published draft pins another. Repeating
+        the newest definition returns the existing version.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/TemplateVersionCreate'}}}
+      responses:
+        '201': {description: Version, content: {application/json: {schema: {$ref: '#/components/schemas/TemplateVersion'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/templates/{templateId}/versions/{version}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/TemplatePath'
+      - {name: version, in: path, required: true, schema: {type: integer, minimum: 1}}
+    get:
+      operationId: getTemplateVersion
+      tags: [templates]
+      summary: Read a version with its definition and import report.
+      responses:
+        '200': {description: Version, content: {application/json: {schema: {$ref: '#/components/schemas/TemplateVersion'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/templates/{templateId}/uses:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/TemplatePath'
+    get:
+      operationId: listTemplateUses
+      tags: [templates]
+      summary: List the published workload entries that pin the template.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200': {description: Uses, content: {application/json: {schema: {$ref: '#/components/schemas/TemplateUsePage'}}}}
         default: {$ref: '#/components/responses/Error'}
 
   /workspaces/{workspaceId}/assets:
@@ -1928,7 +2083,7 @@ paths:
       operationId: commandInstances
       x-audit: instance.commanded
       tags: [fleet]
-      summary: Start, stop, or restart several instances at once.
+      summary: Start, stop, restart, or reinstall several instances at once.
       description: >-
         Commands each instance on its own, so some can be refused while others are queued. `maxUnavailable` does not
         apply. Restart the target instead to keep it available.
@@ -1961,7 +2116,11 @@ paths:
       operationId: commandInstance
       x-audit: instance.commanded
       tags: [fleet]
-      summary: Start, stop, or restart an instance.
+      summary: Start, stop, restart, or reinstall an instance.
+      description: >-
+        `reinstall` runs the installation procedure of the active release again and replaces the files that it produced
+        before. Volumes and files that nothing manages stay. The instance keeps its previous files when the procedure
+        fails, and returns to the state it was wanted in.
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
@@ -1984,6 +2143,29 @@ paths:
         `console.read`.
       responses:
         '200': {description: Crashes, content: {application/json: {schema: {$ref: '#/components/schemas/CrashList'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/instances/{instanceId}/volumes/{volume}/takeover:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/InstancePath'
+      - $ref: '#/components/parameters/VolumePath'
+    post:
+      operationId: takeVolume
+      x-audit: instance.volume_taken
+      tags: [fleet]
+      summary: Give an instance a volume that a removed instance left.
+      description: >-
+        Needs `instance.control` and `file.write` for both instances. The instance must be stopped and on the agent that
+        keeps the volume. What it held in its own volume takes the other place and is retained, so nothing is deleted.
+        Fails with `volume_occupied` when there is such data and `replace` is not set.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/VolumeTakeover'}}}
+      responses:
+        '202': {description: Operation queued, content: {application/json: {schema: {$ref: '#/components/schemas/Operation'}}}}
         default: {$ref: '#/components/responses/Error'}
 
   /workspaces/{workspaceId}/retained-data:
@@ -2252,6 +2434,7 @@ paths:
     parameters:
       - $ref: '#/components/parameters/WorkspaceId'
       - $ref: '#/components/parameters/InstancePath'
+      - $ref: '#/components/parameters/VolumeFilter'
     get:
       operationId: listFiles
       x-audit: file.listed
@@ -2270,6 +2453,7 @@ paths:
     parameters:
       - $ref: '#/components/parameters/WorkspaceId'
       - $ref: '#/components/parameters/InstancePath'
+      - $ref: '#/components/parameters/VolumeFilter'
     get:
       operationId: readFile
       x-audit: file.read
@@ -2300,6 +2484,7 @@ paths:
     parameters:
       - $ref: '#/components/parameters/WorkspaceId'
       - $ref: '#/components/parameters/InstancePath'
+      - $ref: '#/components/parameters/VolumeFilter'
     get:
       operationId: downloadFile
       x-audit: file.downloaded
@@ -2339,6 +2524,7 @@ paths:
     parameters:
       - $ref: '#/components/parameters/WorkspaceId'
       - $ref: '#/components/parameters/InstancePath'
+      - $ref: '#/components/parameters/VolumeFilter'
     post:
       operationId: createFolder
       x-audit: file.folder_created
@@ -2355,6 +2541,7 @@ paths:
     parameters:
       - $ref: '#/components/parameters/WorkspaceId'
       - $ref: '#/components/parameters/InstancePath'
+      - $ref: '#/components/parameters/VolumeFilter'
     post:
       operationId: moveFile
       x-audit: file.moved
@@ -2371,6 +2558,7 @@ paths:
     parameters:
       - $ref: '#/components/parameters/WorkspaceId'
       - $ref: '#/components/parameters/InstancePath'
+      - $ref: '#/components/parameters/VolumeFilter'
     post:
       operationId: deleteFiles
       x-audit: file.deleted
@@ -2387,6 +2575,7 @@ paths:
     parameters:
       - $ref: '#/components/parameters/WorkspaceId'
       - $ref: '#/components/parameters/InstancePath'
+      - $ref: '#/components/parameters/VolumeFilter'
     post:
       operationId: compressFiles
       x-audit: file.compressed
@@ -2407,6 +2596,7 @@ paths:
     parameters:
       - $ref: '#/components/parameters/WorkspaceId'
       - $ref: '#/components/parameters/InstancePath'
+      - $ref: '#/components/parameters/VolumeFilter'
     post:
       operationId: extractFile
       x-audit: file.extracted
@@ -3045,6 +3235,7 @@ components:
       required: true
       description: The host that image references begin with, with its port if it has one, or `docker.io`.
       schema: {type: string, minLength: 1, maxLength: 255, example: registry.example.com}
+    TemplatePath: {name: templateId, in: path, required: true, schema: {type: string, format: uuid}}
     AssetPath: {name: assetId, in: path, required: true, schema: {type: string, format: uuid}}
     UploadPath: {name: uploadId, in: path, required: true, schema: {type: string, format: uuid}}
     WebhookPath: {name: webhookId, in: path, required: true, schema: {type: string, format: uuid}}
@@ -3060,6 +3251,14 @@ components:
     AgentFilter: {name: agentId, in: query, schema: {type: string, format: uuid}}
     DraftFilter: {name: draftId, in: query, description: Apply this draft over the revision., schema: {type: string, format: uuid}}
     RevisionFilter: {name: revision, in: query, description: Defaults to the latest revision., schema: {type: integer, format: int64, minimum: 0}}
+    VolumeFilter:
+      name: volume
+      in: query
+      description: >-
+        Work in this volume instead of the live directory. Nothing in a volume belongs to a release, so `managed` has no
+        effect there.
+      schema: {type: string, maxLength: 63}
+    VolumePath: {name: volume, in: path, required: true, schema: {type: string, maxLength: 63}}
     FilePath: {name: path, in: query, required: true, schema: {type: string, minLength: 1, maxLength: 1024}}
     AuditPrincipalFilter: {name: principalId, in: query, description: Return what this user or their tokens did., schema: {type: string, format: uuid}}
     AuditResourceFilter: {name: resourceId, in: query, schema: {type: string, format: uuid}}
@@ -3799,6 +3998,179 @@ components:
         id: {type: string, format: uuid}
         name: {type: string, readOnly: true}
         version: {type: integer, minimum: 1, description: A release uses the latest version when this is absent.}
+    TemplateDefinition:
+      type: object
+      description: >-
+        What a template version contains. The resolver places it beneath every configuration entry, so an application
+        can replace any part of it. A definition must not contain a secret value.
+      x-go-type: json.RawMessage
+      additionalProperties: false
+      properties:
+        workload:
+          type: object
+          description: >-
+            How the application runs, in the form of a workload entry. It covers the image, command, ports, resources,
+            limits, volumes, readiness, hooks, installation, upgrades, stop requests, and settings.
+          additionalProperties: true
+        files:
+          type: array
+          maxItems: 200
+          items:
+            type: object
+            required: [path]
+            description: A file of the release. Exactly one of `text` and `base64` is set.
+            properties:
+              path: {type: string}
+              text: {type: string}
+              base64: {type: string}
+              executable: {type: boolean}
+              template: {type: boolean, description: 'Replace references such as `${name}`.'}
+        variables: {type: array, maxItems: 200, items: {$ref: '#/components/schemas/TemplateVariable'}}
+    TemplateVariable:
+      type: object
+      description: >-
+        A configuration variable that the template needs. An effective value that breaks these rules prevents
+        publication.
+      required: [name, type]
+      properties:
+        name: {type: string}
+        title: {type: string}
+        description: {type: string}
+        type:
+          type: string
+          description: A `secret` accepts only a reference to a stored secret. A `boolean` accepts true, false, 1, and 0.
+          enum: [text, integer, number, boolean, choice, secret]
+        default: {type: string, description: A secret has none.}
+        required: {type: boolean, description: Refuse an empty value.}
+        minimum: {type: number}
+        maximum: {type: number}
+        minLength: {type: integer}
+        maxLength: {type: integer}
+        pattern: {type: string, description: An RE2 expression that has to match somewhere in the value.}
+        choices: {type: array, items: {type: string}}
+    Template:
+      type: object
+      required: [id, scopeId, name, description, latestVersion, createdAt, updatedAt]
+      properties:
+        id: {type: string, format: uuid}
+        scopeId: {type: string, format: uuid}
+        name: {type: string}
+        description: {type: string}
+        latestVersion: {type: integer}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+        archivedAt: {type: string, format: date-time}
+    TemplatePage:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Template'}}
+        nextCursor: {type: string}
+    TemplateCreate:
+      type: object
+      required: [scopeId, name, definition]
+      properties:
+        scopeId: {type: string, format: uuid, description: The template can be used at this scope and beneath it.}
+        name: {type: string, minLength: 1, maxLength: 100}
+        description: {type: string, maxLength: 2000}
+        note: {type: string, maxLength: 500, description: What changed.}
+        definition: {$ref: '#/components/schemas/TemplateDefinition'}
+    TemplateUpdate:
+      type: object
+      properties:
+        name: {type: string, minLength: 1, maxLength: 100}
+        description: {type: string, maxLength: 2000}
+    TemplateVersionCreate:
+      type: object
+      required: [definition]
+      properties:
+        note: {type: string, maxLength: 500, description: What changed.}
+        definition: {$ref: '#/components/schemas/TemplateDefinition'}
+    TemplateVersion:
+      type: object
+      required: [templateId, version, digest, author, createdAt]
+      properties:
+        templateId: {type: string, format: uuid}
+        version: {type: integer}
+        digest: {type: string, description: SHA-256 of the definition.}
+        note: {type: string}
+        origin: {type: string, description: 'The export version of the Egg it was made from, such as `PTDL_v2`.'}
+        author: {$ref: '#/components/schemas/Actor'}
+        createdAt: {type: string, format: date-time}
+        definition: {$ref: '#/components/schemas/TemplateDefinition'}
+        report: {type: array, items: {$ref: '#/components/schemas/TemplateFinding'}}
+    TemplateVersionPage:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/TemplateVersion'}}
+        nextCursor: {type: string}
+    TemplateUse:
+      type: object
+      required: [entryId, scopeId, scopePath, version]
+      properties:
+        entryId: {type: string, format: uuid}
+        scopeId: {type: string, format: uuid}
+        scopePath: {type: string}
+        environmentId: {type: string, format: uuid}
+        version: {type: integer}
+    TemplateUsePage:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/TemplateUse'}}
+        nextCursor: {type: string}
+    TemplateFinding:
+      type: object
+      description: What became of one part of an imported Egg.
+      required: [outcome, field, message]
+      properties:
+        outcome:
+          type: string
+          description: >-
+            A `converted` part behaves as before. A `changed` one behaves differently or needs a decision. An
+            `unsupported` one has no effect.
+          enum: [converted, changed, unsupported]
+        field: {type: string, description: The part's place in the Egg.}
+        message: {type: string}
+    TemplateImport:
+      type: object
+      required: [scopeId, content]
+      properties:
+        scopeId: {type: string, format: uuid}
+        content: {type: string, minLength: 1, maxLength: 1048576, description: The exported Egg.}
+        name: {type: string, minLength: 1, maxLength: 100, description: Defaults to the Egg's name.}
+        templateId: {type: string, format: uuid, description: Add a version to this template instead of creating one.}
+        port: {type: integer, minimum: 1, maximum: 65535, default: 25565, description: 'The port the application listens on, which an Egg does not say.'}
+        preview: {type: boolean, default: false, description: Convert without storing anything.}
+    TemplateConversion:
+      type: object
+      required: [name, description, origin, definition, report]
+      properties:
+        name: {type: string}
+        description: {type: string}
+        origin: {type: string}
+        definition: {$ref: '#/components/schemas/TemplateDefinition'}
+        report: {type: array, items: {$ref: '#/components/schemas/TemplateFinding'}}
+        template: {$ref: '#/components/schemas/Template'}
+    TemplateApply:
+      type: object
+      required: [scopeId, templateId]
+      properties:
+        scopeId: {type: string, format: uuid, description: Usually an application.}
+        environmentId: {type: string, format: uuid, description: Omit to apply to every environment.}
+        templateId: {type: string, format: uuid}
+        version: {type: integer, minimum: 1, description: The newest version is pinned when this is absent.}
+        variables:
+          type: array
+          maxItems: 200
+          items: {$ref: '#/components/schemas/TemplateValue'}
+    TemplateValue:
+      type: object
+      required: [name, source]
+      properties:
+        name: {type: string}
+        source: {$ref: '#/components/schemas/VariableSource'}
     AssetReference:
       type: object
       description: One exact version of an asset. The caller must be able to read that version.
@@ -3900,7 +4272,8 @@ components:
       type: object
       description: >-
         A partial workload combined with inherited layers by JSON Merge Patch. A null property removes the inherited
-        value.
+        value. The property `template`, an object with an `id` and a `version`, pins the template version that lies
+        beneath every layer.
       x-go-type: json.RawMessage
       additionalProperties: true
 
@@ -3962,6 +4335,11 @@ components:
       properties:
         items: {type: array, items: {$ref: '#/components/schemas/Change'}}
         nextCursor: {type: string}
+    ChangeList:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Change'}}
     ChangePut:
       type: object
       description: >-
@@ -4254,6 +4632,33 @@ components:
         limits: {$ref: '#/components/schemas/Limits'}
         volumes: {type: array, maxItems: 16, items: {$ref: '#/components/schemas/Volume'}}
         crash: {$ref: '#/components/schemas/CrashPolicy'}
+        install: {$ref: '#/components/schemas/Procedure'}
+        upgrade: {$ref: '#/components/schemas/Procedure'}
+        stop: {$ref: '#/components/schemas/StopRequest'}
+    Procedure:
+      type: object
+      description: >-
+        A program that runs to its end in a container of its own. `install` fills an empty directory, whose content
+        becomes part of the live files only as a whole. `upgrade` changes the live files and volumes once, while the
+        application is stopped and before the release that defines it first starts.
+      properties:
+        image: {type: string, description: The image of the workload when absent.}
+        command: {type: array, items: {type: string}, description: 'With `script`, the shell and its options. The default is `/bin/sh`.'}
+        script:
+          type: string
+          description: Passed to the shell as it is. References to variables are replaced only in `environment`.
+        user: {type: string}
+        environment: {type: object, additionalProperties: {type: string}}
+        mount: {type: string, description: Where an installation writes. The default is the mount of the workload.}
+        limits: {$ref: '#/components/schemas/Limits'}
+        timeoutSeconds: {type: integer, description: The default is 1800.}
+        repeatable: {type: boolean, description: Whether running an upgrade again after an unknown outcome does no harm.}
+    StopRequest:
+      type: object
+      description: How the application is asked to stop. The default is the stop signal of its image.
+      properties:
+        input: {type: string, description: One console line.}
+        signal: {type: string, example: SIGINT}
     Limits:
       type: object
       description: >-
@@ -4338,9 +4743,12 @@ components:
     Readiness:
       type: object
       properties:
-        kind: {type: string, enum: [running, tcp, http]}
+        kind: {type: string, enum: [running, tcp, http, console]}
         port: {type: string}
         path: {type: string}
+        pattern:
+          type: string
+          description: A regular expression that one line of the output has to match. Only for the kind `console`.
         timeoutSeconds: {type: integer}
 
     Target:
@@ -4780,12 +5188,12 @@ components:
       type: object
       required: [action]
       properties:
-        action: {type: string, enum: [start, stop, restart]}
+        action: {type: string, enum: [start, stop, restart, reinstall]}
     InstanceBatch:
       type: object
       required: [action, instanceIds]
       properties:
-        action: {type: string, enum: [start, stop, restart]}
+        action: {type: string, enum: [start, stop, restart, reinstall]}
         instanceIds: {type: array, minItems: 1, maxItems: 100, uniqueItems: true, items: {type: string, format: uuid}}
     InstanceBatchResult:
       type: object
@@ -4872,7 +5280,7 @@ components:
         enrolment: {$ref: '#/components/schemas/Enrolment'}
         token: {type: string}
 
-    OperationKind: {type: string, enum: [deploy, start, stop, restart, remove, erase]}
+    OperationKind: {type: string, enum: [deploy, start, stop, restart, reinstall, takeover, remove, erase]}
     Crash:
       type: object
       required: [id, at, exitCode, memoryExhausted, restarted]
@@ -4909,6 +5317,13 @@ components:
       properties:
         name: {type: string}
         bytes: {type: integer, format: int64, description: Left out until the agent has measured the volume.}
+    VolumeTakeover:
+      type: object
+      required: [sourceInstanceId]
+      properties:
+        sourceInstanceId: {type: string, format: uuid, description: The removed instance.}
+        sourceVolume: {type: string, maxLength: 63, description: The volume's name there. The default is the same name.}
+        replace: {type: boolean, default: false, description: Exchange the volumes even if the instance's own holds data.}
     RetainedDataList:
       type: object
       required: [items]

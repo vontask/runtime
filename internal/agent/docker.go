@@ -34,6 +34,10 @@ const (
 
 	// labelSupervised marks a container that only the agent restarts, because its workload has a crash policy.
 	labelSupervised = "com.vontask.runtime.supervised"
+
+	// labelStop holds the line that asks the application to stop. The container has to know it, because it is stopped
+	// for releases that no longer say it.
+	labelStop = "com.vontask.runtime.stop"
 )
 
 var unsafeName = regexp.MustCompile(`[^a-zA-Z0-9_.-]+`)
@@ -56,6 +60,8 @@ type Docker struct {
 	shelf shelf
 
 	bounds bounds
+
+	hearing hearing
 }
 
 // NewDocker reads the standard Docker environment variables and does not contact the engine. Instance networks come
@@ -102,7 +108,13 @@ func (docker *Docker) Capabilities() []protocol.Capability {
 		protocol.CapabilityConsole,
 		protocol.CapabilityOutput,
 		protocol.CapabilityVolumes,
+		protocol.CapabilityBrowsing,
+		protocol.CapabilityTakeover,
 		protocol.CapabilityCrashes,
+		protocol.CapabilityProcedures,
+		protocol.CapabilityRequests,
+		protocol.CapabilityPatterns,
+		protocol.CapabilitySettings,
 	}
 }
 
@@ -182,7 +194,7 @@ func (docker *Docker) Prepare(ctx context.Context, spec Spec) error {
 		return err
 	}
 
-	if err := docker.acquire(ctx, spec); err != nil {
+	if err := docker.acquire(ctx, spec, spec.Workload.Image); err != nil {
 		return err
 	}
 
@@ -220,7 +232,7 @@ func (docker *Docker) Ensure(ctx context.Context, spec Spec) error {
 			continue
 		}
 
-		if err := docker.halt(ctx, item.ID); err != nil {
+		if err := docker.halt(ctx, item); err != nil {
 			return err
 		}
 
@@ -266,6 +278,12 @@ func (docker *Docker) Ensure(ctx context.Context, spec Spec) error {
 
 	if workload.StopSeconds > 0 {
 		settings.StopTimeout = &workload.StopSeconds
+	}
+
+	settings.StopSignal = workload.Stop.Signal
+
+	if workload.Stop.Input != "" {
+		settings.Labels[labelStop] = workload.Stop.Input
 	}
 
 	host := &container.HostConfig{
@@ -339,7 +357,7 @@ func (docker *Docker) Start(ctx context.Context, instance string) error {
 }
 
 // Stop disables restarts first. The engine would otherwise restart a crashing container, or one that was still running
-// when the machine lost power.
+// when the machine lost power. A procedure that is still running for the instance ends too.
 func (docker *Docker) Stop(ctx context.Context, instance string) error {
 	items, err := docker.mine(ctx, instance)
 
@@ -348,16 +366,20 @@ func (docker *Docker) Stop(ctx context.Context, instance string) error {
 	}
 
 	for _, item := range items {
-		if err := docker.halt(ctx, item.ID); err != nil {
+		if err := docker.halt(ctx, item); err != nil {
 			return err
 		}
 	}
 
-	return nil
+	return docker.Discard(ctx, instance, "")
 }
 
-// Ready checks the published port from outside the container.
+// Ready checks the published port from outside the container, or what the application has written since it started.
 func (docker *Docker) Ready(ctx context.Context, spec Spec, observation Observation) error {
+	if spec.Workload.Readiness.Kind == release.ReadyConsole {
+		return docker.hear(ctx, spec, observation)
+	}
+
 	return docker.prober.check(ctx, spec.Workload, observation, "")
 }
 
@@ -370,7 +392,7 @@ func (docker *Docker) Remove(ctx context.Context, instance string) error {
 	}
 
 	for _, item := range items {
-		if err := docker.halt(ctx, item.ID); err != nil {
+		if err := docker.halt(ctx, item); err != nil {
 			return err
 		}
 
@@ -378,6 +400,12 @@ func (docker *Docker) Remove(ctx context.Context, instance string) error {
 			return err
 		}
 	}
+
+	if err := docker.Discard(ctx, instance, ""); err != nil {
+		return err
+	}
+
+	docker.hearing.forget(instance)
 
 	return docker.disconnect(ctx, instance)
 }
@@ -463,12 +491,16 @@ func (docker *Docker) collect(ctx context.Context, filters client.Filters) (map[
 	return observations, nil
 }
 
-func (docker *Docker) halt(ctx context.Context, id string) error {
-	if err := docker.restrict(ctx, id, container.RestartPolicyDisabled); err != nil {
+func (docker *Docker) halt(ctx context.Context, item container.Summary) error {
+	if err := docker.restrict(ctx, item.ID, container.RestartPolicyDisabled); err != nil {
 		return err
 	}
 
-	_, err := docker.engine.ContainerStop(ctx, id, client.ContainerStopOptions{})
+	if err := docker.request(ctx, item); err != nil {
+		return err
+	}
+
+	_, err := docker.engine.ContainerStop(ctx, item.ID, client.ContainerStopOptions{})
 
 	if err != nil && !errdefs.IsNotFound(err) {
 		return fmt.Errorf("stop container: %w", err)

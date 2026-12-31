@@ -13,6 +13,7 @@ import (
 
 	"github.com/vontask/runtime/internal/patch"
 	"github.com/vontask/runtime/internal/release"
+	"github.com/vontask/runtime/internal/template"
 )
 
 // Version changes when the same input could resolve to a different result. Key any cached result by it.
@@ -61,6 +62,14 @@ const (
 	CodeWorkload = "invalid_workload"
 
 	CodeAsset = "patch_on_asset"
+
+	CodeTemplate = "template_unavailable"
+
+	CodeRequired = "variable_required"
+
+	CodeValue = "variable_invalid"
+
+	CodeSecret = "secret_in_setting"
 )
 
 // Input describes one target. Resolution does not modify it.
@@ -70,6 +79,9 @@ type Input struct {
 
 	// Layers follow Chain. At each scope the general layer precedes the environment layer. Empty layers may be omitted.
 	Layers []Layer
+
+	// Templates holds every template version that a workload entry of the layers pins.
+	Templates map[template.Reference]template.Definition
 }
 
 // Layer holds the entries of one scope, either general or for the target's environment.
@@ -224,6 +236,9 @@ type resolver struct {
 
 	origins []Origin
 
+	// declared lists the variables of the pinned template.
+	declared []template.Variable
+
 	// guards maps each protected key to the first mandatory entry that protects it.
 	guards map[string]Origin
 
@@ -232,15 +247,10 @@ type resolver struct {
 
 // Resolve applies every layer and returns all violations in a stable order.
 func Resolve(input Input) (Result, []Violation) {
-	resolver := &resolver{
-		chain:     input.Chain,
-		files:     map[string]*file{},
-		variables: map[string]Definition{},
-		workload:  jsontext.Value("{}"),
-		guards:    map[string]Origin{},
-	}
-
+	resolver := newResolver(input.Chain)
 	previous := -1
+
+	resolver.found(input)
 
 	for _, layer := range input.Layers {
 		position := 2 * slices.Index(input.Chain, layer.ScopeID)
@@ -269,6 +279,16 @@ func Resolve(input Input) (Result, []Violation) {
 	slices.SortStableFunc(resolver.violations, compareViolationOrder)
 
 	return result, resolver.violations
+}
+
+func newResolver(chain []string) *resolver {
+	return &resolver{
+		chain:     chain,
+		files:     map[string]*file{},
+		variables: map[string]Definition{},
+		workload:  jsontext.Value("{}"),
+		guards:    map[string]Origin{},
+	}
 }
 
 func compareViolationOrder(left Violation, right Violation) int {
@@ -536,6 +556,8 @@ func (resolver *resolver) finish() Result {
 	paths := slices.Sorted(maps.Keys(resolver.files))
 
 	resolver.compare(paths)
+	resolver.verify()
+	resolver.strip()
 
 	result := Result{
 		Manifest: release.Manifest{
@@ -598,13 +620,26 @@ func (resolver *resolver) finish() Result {
 		result.Manifest.Format = release.FormatNative
 	}
 
+	if workload.UsesOperating() {
+		result.Manifest.Format = release.FormatOperating
+
+		collectProcedureReferences(references, workload)
+	}
+
+	resolver.adjust(paths, workload, references)
+
+	// An agent that does not supply this value would refuse the release only after its content was downloaded.
+	if len(references[MemoryLimit]) > 0 {
+		result.Manifest.Format = release.FormatOperating
+	}
+
 	if path, volume := result.Manifest.FindHidden(); path != "" {
 		message := "The volume " + volume + " is mounted over this file, so the application could never see it."
 
 		resolver.report(Violation{Code: CodeCollision, Path: path, Paths: []string{path}, Message: message})
 	}
 
-	result.Manifest.Variables = resolver.bind(references, workload.Ports)
+	result.Manifest.Variables = resolver.bind(references, workload)
 
 	return result
 }
@@ -690,7 +725,7 @@ func (resolver *resolver) validate() release.Workload {
 
 // bind returns the referenced variables in name order and reports references that nothing defines. The agent supplies
 // reserved names, so the manifest omits them.
-func (resolver *resolver) bind(references map[string][]string, ports []release.Port) []release.Variable {
+func (resolver *resolver) bind(references map[string][]string, workload release.Workload) []release.Variable {
 	defined := make(map[string]bool, len(resolver.variables))
 	variables := []release.Variable{}
 
@@ -698,8 +733,12 @@ func (resolver *resolver) bind(references map[string][]string, ports []release.P
 		defined[name] = true
 	}
 
-	for _, port := range ports {
+	for _, port := range workload.Ports {
 		defined[PortPrefix+port.Name] = true
+	}
+
+	if workload.MemoryLimit() > 0 {
+		defined[MemoryLimit] = true
 	}
 
 	for _, missing := range selectUndefinedNames(references, defined) {
@@ -711,6 +750,10 @@ func (resolver *resolver) bind(references map[string][]string, ports []release.P
 
 		if strings.HasPrefix(missing.Name, PortPrefix) {
 			message = "The workload declares no port with this name."
+		}
+
+		if missing.Name == MemoryLimit {
+			message = "The workload sets no memory limit."
 		}
 
 		resolver.report(Violation{Code: CodeUndefined, Path: missing.Name, Paths: missing.Paths, Message: message})

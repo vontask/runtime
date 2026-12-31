@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"context"
 	"errors"
 	"net"
 	"os"
@@ -8,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/vontask/runtime/internal/protocol"
 	"github.com/vontask/runtime/internal/release"
@@ -131,5 +133,48 @@ func TestDamagedRecordKeepsItsPorts(t *testing.T) {
 	succeed(t, r.deploy("o2", r.serving("r2", "now ${runtime.port.web}", "web")))
 	if got := r.live("i1", "app.yml"); got != "now "+before {
 		t.Fatalf("rendered = %q, want %s", got, before)
+	}
+}
+
+// The engine can hold a port for a moment after the container that used it has stopped.
+func TestInstanceWaitsForItsOwnPort(t *testing.T) {
+	looks := 0
+	ports := newRegistry(Range{100, 104})
+	ports.taken = func(port release.Port) bool { looks++; return port.Host == 101 && looks < 4 }
+	ports.held["a"] = map[string]int{"web": 101}
+	ports.fixed["a"] = []release.Port{{Name: "voice", Host: 300}}
+	clock := &fakeClock{now: time.Unix(1_800_000_000, 0)}
+	agent := &Agent{clock: clock, ports: ports}
+	wait := func(limit time.Duration, wanted, published []release.Port) {
+		t.Helper()
+		done := make(chan struct{})
+		go func() { defer close(done); agent.vacate(context.Background(), "a", wanted, published) }()
+		for {
+			select {
+			case <-done:
+				return
+			case <-time.After(time.Millisecond):
+				clock.advance(glancing)
+			}
+			if clock.Elapsed() > limit {
+				t.Fatal("the wait has no end")
+			}
+		}
+	}
+	web := []release.Port{{Name: "web"}, {Name: "new", Host: 102}}
+	wait(time.Minute, web, nil)
+	if held, err := ports.assign("a", web[:1], nil); err != nil || held["web"] != 101 {
+		t.Fatalf("held = %v, %v", held, err)
+	}
+
+	// Nobody waits for a port that the container publishes, or for one that never was the instance's own.
+	ports.taken = func(release.Port) bool { t.Error("looked at a port of no concern"); return false }
+	wait(time.Minute, web, []release.Port{{Name: "web", Host: 101}})
+
+	// Something else keeps it, so the instance moves on.
+	ports.taken = func(port release.Port) bool { return port.Host == 101 }
+	wait(time.Hour, web, nil)
+	if held, err := ports.assign("a", web[:1], nil); err != nil || held["web"] == 101 {
+		t.Fatalf("held = %v, %v", held, err)
 	}
 }

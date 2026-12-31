@@ -85,6 +85,9 @@ type deed struct {
 	// Hooks lists the hooks that have run or may have run.
 	Hooks []rite `json:"hooks,omitempty"`
 
+	// Installation is what a reinstallation has produced, so that a later attempt does not run the procedure again.
+	Installation string `json:"installation,omitempty"`
+
 	// Failure is why a deployed release was given up, recorded before it is rolled back.
 	Failure *failure `json:"failure,omitempty"`
 

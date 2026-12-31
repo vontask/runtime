@@ -249,6 +249,12 @@ type Operation struct {
 
 	// Registry is set when the workspace has stored access to the registry of the operation's image.
 	Registry *Registry `json:"registry,omitempty"`
+
+	// Registries does the same for the images of procedures.
+	Registries []Registry `json:"registries,omitempty"`
+
+	// Takeover is present only for KindTakeover.
+	Takeover *Takeover `json:"takeover,omitempty"`
 }
 
 type Release struct {

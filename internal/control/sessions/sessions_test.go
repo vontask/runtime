@@ -88,6 +88,7 @@ func build(t *testing.T, options ...func(*settings.Settings)) *estate {
 		object{"kind": "file", "path": "secret.txt", "file": object{"text": "password=${password}\n", "template": true}},
 		object{"kind": "workload", "path": "workload", "workload": object{
 			"image": "busybox:1.37.0", "command": []string{"sh", "-c", application}, "mount": "/data", "stopSeconds": 12,
+			"volumes": []object{{"name": "world", "mount": "/world"}},
 		}},
 	)
 	controltest.Expect[any](t, e.root, 200, put, fmt.Sprintf("%s/applications/%s/targets/%s", e.prefix, e.app, e.stage),
@@ -166,7 +167,8 @@ func (e *estate) settle(deployment string) {
 	e.until("the deployment succeeds", 2*time.Minute, func() bool {
 		found := controltest.Expect[generated.Deployment](e, e.root, 200, get, deployment, nil)
 		if found.State == generated.DeploymentStateFailed {
-			e.Fatalf("the deployment failed: %+v", found)
+			operation := controltest.Expect[generated.OperationPage](e, e.root, 200, get, e.prefix+"/operations?deploymentId="+found.ID.String(), nil).Items[0]
+			e.Fatalf("the deployment failed: %s", e.root.Send(e, get, e.prefix+"/operations/"+operation.ID.String(), nil).Body)
 		}
 		return found.State == generated.DeploymentStateSucceeded
 	})
@@ -375,6 +377,13 @@ func TestConsoleAcrossServers(t *testing.T) {
 	// A flood reaches somebody who reads it completely as numbers that only increase, and what is missing was counted.
 	e.command(operator, "flood")
 	number, dropped, missing, others := int64(0), int64(0), int64(0), int64(0)
+	var account []string
+	balance := func(place string) {
+		if difference := missing - dropped; difference != 0 {
+			account = append(account, fmt.Sprintf("%s: %+d", place, difference))
+		}
+	}
+	var refused []string
 	calm := make(chan struct{})
 	probes := make(chan struct{})
 	go func() {
@@ -384,7 +393,10 @@ func TestConsoleAcrossServers(t *testing.T) {
 			case <-calm:
 				return
 			case <-time.After(3 * time.Second):
-				operator.Send(t, post, e.instance+"/console/commands", object{"command": fmt.Sprintf("calm %d", index)})
+				response := operator.Send(t, post, e.instance+"/console/commands", object{"command": fmt.Sprintf("calm %d", index)})
+				if response.Status >= 300 {
+					refused = append(refused, fmt.Sprintf("calm %d: %d %s", index, response.Status, response.Body))
+				}
 			}
 		}
 	}()
@@ -396,6 +408,7 @@ func TestConsoleAcrossServers(t *testing.T) {
 			}
 			missing += value - number - 1
 			number = value
+			balance(line.Text)
 			return false
 		}
 		if line.Dropped > 0 {
@@ -406,6 +419,7 @@ func TestConsoleAcrossServers(t *testing.T) {
 		if index, found := strings.CutPrefix(line.Text, "heard calm "); found && number > 0 {
 			questions, _ := strconv.ParseInt(index, 10, 64)
 			missing += 1500000 - number + 1 + questions - others
+			balance(fmt.Sprintf("end after %d, with %d questions and %d others", number, questions, others))
 			return true
 		}
 		return false
@@ -417,7 +431,8 @@ func TestConsoleAcrossServers(t *testing.T) {
 	}
 	t.Logf("flood: %d of about 1500000 lines dropped and counted", dropped)
 	if missing != dropped {
-		t.Errorf("%d lines are missing, but %d were counted", missing, dropped)
+		t.Errorf("%d lines are missing, but %d were counted. Refused: %q. First differences: %q. Last: %q", missing, dropped,
+			refused, account[:min(5, len(account))], account[max(0, len(account)-3):])
 	}
 
 	// Losing the grant ends the stream, and so does signing out.
@@ -508,6 +523,24 @@ func TestFilesAcrossServers(t *testing.T) {
 		t.Errorf("extracted: %+v", text)
 	}
 
+	// The files of a volume are apart from the live directory.
+	stored := object{"path": "level.txt", "content": "seed"}
+	controltest.Expect[any](t, operator, 200, put, files+"/text?volume=world", stored)
+	controltest.Refuse(t, operator, "file_not_found", get, files+"/text?path=level.txt", nil)
+	if text = controltest.Expect[generated.FileText](t, operator, 200, get, files+"/text?path=level.txt&volume=world", nil); text.Content != "seed" {
+		t.Errorf("volume: %+v", text)
+	}
+	if output, err := exec.Command("docker", "exec", e.container(), "cat", "/world/level.txt").CombinedOutput(); err != nil || string(output) != "seed" {
+		t.Errorf("the application sees %q: %v", output, err)
+	}
+	response := operator.Send(t, get, files+"?volume=absent", nil)
+	if response.Status < 400 {
+		t.Errorf("a missing volume was listed: %s", response.Body)
+	}
+	if audits := string(e.root.Send(t, get, e.prefix+"/audit?action=file.written&outcome=succeeded", nil).Body); !strings.Contains(audits, `"volume":"world"`) {
+		t.Errorf("audit: %s", audits)
+	}
+
 	var hostile bytes.Buffer
 	archive := zip.NewWriter(&hostile)
 	member, _ := archive.Create("../../escaped.txt")
@@ -538,13 +571,14 @@ func TestFilesAcrossServers(t *testing.T) {
 	var requested, succeeded int
 	const count = `SELECT count(*) FILTER (WHERE action = 'file.change_requested'), count(*) FILTER (WHERE action = 'file.written'
 		AND outcome = 'succeeded') FROM audits WHERE action LIKE 'file.%'`
-	if err := e.near.Pool.QueryRow(t.Context(), count).Scan(&requested, &succeeded); err != nil || requested < 10 || succeeded != 4 {
+	if err := e.near.Pool.QueryRow(t.Context(), count).Scan(&requested, &succeeded); err != nil || requested < 10 || succeeded != 5 {
 		t.Errorf("audited %d requests and %d writes: %v", requested, succeeded, err)
 	}
 
 	// The application ignores the signal to stop, so its deployment holds the instance for seconds.
 	e.publish("two", object{"kind": "variable", "path": "password", "variable": object{"secret": object{"id": e.secret, "version": 1}}}, object{"kind": "workload", "path": "workload", "workload": object{
 		"image": "busybox:1.37.0", "command": []string{"sh", "-c", application}, "mount": "/data", "stopSeconds": 13,
+		"volumes": []object{{"name": "world", "mount": "/world"}},
 	}})
 	deployment := e.deploy()
 	busy := 0
@@ -650,6 +684,17 @@ func TestReplicaEndpointNeedsSignature(t *testing.T) {
 }
 
 // remove deletes what the agent leaves in Docker when it stops.
+// container returns the ID of the instance's container.
+func (e *estate) container() string {
+	e.Helper()
+	id := e.instance[strings.LastIndex(e.instance, "/")+1:]
+	output, err := exec.Command("docker", "ps", "-q", "--filter", "label=com.vontask.runtime.instance="+id).Output()
+	if err != nil {
+		e.Fatal(err)
+	}
+	return strings.TrimSpace(string(output))
+}
+
 func (e *estate) remove() {
 	var id string
 	if err := e.near.Pool.QueryRow(context.Background(), "SELECT id FROM agents").Scan(&id); err != nil {

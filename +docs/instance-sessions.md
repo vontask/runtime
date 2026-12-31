@@ -69,6 +69,11 @@ A listing holds at most 5,000 entries. It marks each entry as `managed` when the
 Runtime wrote variables into it, and `drifted` when it differed from the release at the last comparison. A folder is
 managed or rendered if anything inside it is.
 
+- **Volumes.** The `volume` parameter of every file request selects one of the instance's volumes instead of the live
+  directory, and paths are then relative to it. The live directory and a volume are separate places: nothing can be
+  moved between them, and a listing of the live directory does not show what a volume holds. No release owns anything
+  in a volume, so `managed` has no meaning there. Audit records name the volume. The agent needs the `volumes.files`
+  capability.
 - **Text.** Reading and writing text is limited to 1 MiB of UTF-8. Writing accepts the digest of the version that was
   read as `expected`, and fails with `file_changed` if somebody else has changed the file since.
 - **Transfers.** An upload may be 16 GiB. The content is written under a temporary name and takes its real one only

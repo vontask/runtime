@@ -57,9 +57,9 @@ commits and replace the source table in the same change.
 | --- | --- | --- | --- |
 | Start, stop, and restart | `W:server/power.go` | **Implemented** | Recorded operations with a result. `internal/agent/agent_test.go::TestLifecycleOperations`, `internal/control/fleet/rollout_test.go::TestLifecycleCommands` |
 | Kill at once | `W:server/power.go` | **Partial** | A stop kills after its grace period. An immediate kill belongs to stop behaviour in [17B](../ROADMAP.md#phase-b-native-execution-parity) |
-| Stop by console command or signal | `W:environment/docker/power.go` | **Planned** | Docker's stop signal only. [17B](../ROADMAP.md#phase-b-native-execution-parity) stop commands |
-| Readiness from console text | `W:server/listeners.go` | **Partial** | TCP and HTTP checks work: `internal/agent/docker_test.go::TestDockerDeploysAndRollsBack`. Text matching is in [17B](../ROADMAP.md#phase-b-native-execution-parity) |
-| Restart after a crash | `W:server/crash.go` | **Implemented** | With a limit within a period, also across agent restarts. `internal/agent/docker_native_test.go::TestDockerStopsACrashLoop`, `test/e2e/native_test.go`. See [design choices](#design-choices) |
+| Stop by console command or signal | `W:environment/docker/power.go` | **Implemented** | The workload's `stop`, with a time limit. `internal/agent/docker_procedures_test.go::TestDockerSpeaksTheApplicationsLanguage`, `internal/control/sessions/template_test.go` |
+| Readiness from console text | `W:server/listeners.go` | **Implemented** | A regular expression with a time limit, besides TCP and HTTP. Same tests |
+| Restart after a crash | `W:server/crash.go` | **Implemented** | With a limit within a period, also across agent restarts. A restart of the engine does not count. `internal/agent/docker_native_test.go::TestDockerStopsACrashLoop`, `internal/agent/docker_procedures_test.go::TestDockerDistinguishesAnEngineRestart`, `test/e2e/native_test.go`. See [design choices](#design-choices) |
 | Crash record with recent output | `LW:server/crash.go` | **Implemented** | Pelican only. `internal/control/fleet/remains_test.go::TestCrashesAreKeptAndBounded`, `internal/agent/docker_native_test.go::TestDockerReportsMemoryExhaustion` |
 | Same state after a machine restart | `W:cmd/root.go` | **Implemented** | `internal/agent/offline_test.go::TestMachineRestartDuringOutageStartsApplications` |
 | Start while the control plane is down | None. `W:server/power.go` needs the panel | **Implemented** | Neither panel offers it. Same test |
@@ -82,11 +82,11 @@ commits and replace the source table in the same change.
 | Compress and extract | `W:server/filesystem/compress.go` | **Implemented** | ZIP and gzip-compressed TAR. `internal/agent/files/files_test.go::TestHostileArchivesAreRefusedWhole` |
 | Fetch a remote URL into a server | `W:router/downloader/downloader.go` | **Required** | Needs protection against internal addresses |
 | Search files | `LW:router/router_server_files.go` | **Planned** | Pelican only. Part of browsing in [17C](../ROADMAP.md#phase-c-operational-management) |
-| Paths hidden from users | `W:server/filesystem/ignore.go` | **Required** | An egg's file denylist. Ownership covers managed paths, but nothing protects chosen data paths |
+| Paths hidden from users | `W:server/filesystem/ignore.go` | **Required** | An egg's file denylist, which an import reports as unsupported. Ownership covers managed paths, but nothing protects chosen data paths |
 | SFTP with panel identities | `W:sftp/server.go`, `W:sftp/handler.go` | **Planned** | [17C](../ROADMAP.md#phase-c-operational-management) |
 | SSH keys for SFTP | `P2:routes/api-client.php` | **Required** | The SFTP entry does not say how a person authenticates |
 | Read-only SFTP for a machine | `W:config/config.go` | **Excluded** | Permissions decide who writes. A machine-wide switch would be a second rule |
-| Configuration files rewritten at every start | `W:server/config_parser.go`, `W:parser/parser.go` | **Implemented** | Replaced by patches and templates applied at deployment. `internal/deploy/engine_test.go` |
+| Configuration files rewritten at every start | `W:server/config_parser.go`, `W:parser/parser.go` | **Implemented** | Patches and templates for files of a release, and `settings` for files the application owns. `internal/deploy/engine_test.go`, `internal/deploy/adjust_test.go`, `internal/control/sessions/template_test.go` |
 | Atomic file deployment with rollback | None. `W:server/filesystem/filesystem.go` writes in place | **Implemented** | Neither panel offers it. `internal/agent/agent_test.go::TestFailedReadinessRestoresFilesAndWorkload` |
 
 ## Design choices
@@ -112,22 +112,34 @@ neither fits, these are the choices for the console, files, and hosting:
 | Crash policy | Both let a server opt out and share one period for each machine, 60 seconds by default, in which a second crash leaves the server stopped. The daemon forgets it on restart | **Their rule, extended.** The release sets how many restarts are allowed in which period, and whether a clean exit counts. The count survives a restart of the agent |
 | Crash record | Only Pelican reports a crash to the panel, with its exit code, memory exhaustion, and output. The crash after which it gives up is missing | **Pelican's record, for every crash,** with secret values replaced in the output |
 | Data of a deleted server | Both delete it with the server | **Neither.** It is kept and listed until somebody with permission deletes it, which the audit log records |
+| Where an installation writes | Both run the script over the server's live files and start the server whatever its exit code was | **Neither.** It fills an empty directory while the application keeps running, and the result is used only as a whole |
+| Limits of an installation | Both apply the server's limits or a minimum of the machine, whichever is higher, without a time limit | **Their separate container,** with limits and a time limit that belong to the definition |
+| Repeating an installation | Both stop the server and run the script over its files again, so old files remain beside new ones | **Neither.** `reinstall` replaces exactly what the last installation produced and keeps volumes and every other file |
+| Changing an installed version | Both need a changed variable and a reinstallation by hand | **Neither.** An installation is identified by its procedure and values, so a deployment with a new version installs it |
+| Recognising a start | Both wait for text or an expression in the console, without a limit | **Their text matching,** as one RE2 expression with a time limit, after which the previous release returns |
+| Configuration files at start | Both rewrite chosen values and start the server even if that failed | **Their behaviour for files the application owns,** with semantic patches. A failure prevents the start, and a secret is refused |
+| Changing a definition | An edited or imported egg applies to every server that uses it at once | **Neither.** Versions are immutable, and an application changes its version in a draft that shows the effect |
+| Rules of a variable | Both store validation rules of their web framework, which only the panel can evaluate. Pelican allows several rules as a list | **Typed variables** with a small set of rules, which are checked wherever configuration is published |
+| Who sees a variable | Both have a visible and an editable flag for each variable, for every user of the server alike | **Neither.** Permissions at the scope apply, and a secret is a type of its own that nobody reads back |
+| Names of supplied variables | Pelican reserves more names than Pterodactyl and renames a colliding variable on import | **Neither.** An imported variable that Runtime supplies itself is left out, and the report says so |
+| Format of an egg | Pterodactyl exports JSON. Pelican reads both and exports YAML or JSON | **Pelican's breadth,** for import only |
+| Data of a replaced server | Neither can give it to another server | An explicit exchange of volumes, audited, with one writer at all times |
 | Finding files | Only Pelican has a search | **Pelican's search** is the stronger design and remains to be built in [17C](../ROADMAP.md#phase-c-operational-management) |
 
 ## Definitions and installation
 
 | Capability | Evidence | Status | Runtime |
 | --- | --- | --- | --- |
-| Eggs as reusable definitions | `P2:app/Models/Egg.php` | **Planned** | Versioned templates in [17B](../ROADMAP.md#phase-b-native-execution-parity) |
-| Egg import and export | `P2:app/Actions/Eggs/Sharing/ImportEgg.php`, `LP:app/Enums/EggFormat.php` | **Planned** | Import only, in [17B](../ROADMAP.md#phase-b-native-execution-parity). `PTDL_v2` in Pterodactyl, and JSON or YAML in Pelican |
+| Eggs as reusable definitions | `P2:app/Models/Egg.php` | **Implemented** | Versioned [templates](application-templates.md). `internal/control/templates/templates_test.go::TestApplicationsPinTemplateVersions`, `internal/control/sessions/template_test.go::TestShippedTemplatesInstallAndRun` |
+| Egg import and export | `P2:app/Actions/Eggs/Sharing/ImportEgg.php`, `LP:app/Enums/EggFormat.php` | **Partial** | Every export version of both panels can be imported, with a report. `internal/egg/egg_test.go`, `internal/control/templates/templates_test.go::TestImportConvertsAnEgg`, `internal/control/sessions/template_test.go::TestImportedEggInstallsAndRuns`. Nothing is exported as an Egg, because it cannot express volumes, limits, or layers |
 | Egg catalogue and updates | `P2:app/Actions/Eggs/Sharing/ImportCatalogEgg.php` | **Excluded** | Requires a central service. Imports come from a file or URL that the operator chooses |
-| Typed variables with rules and user access | `P2:app/Services/Servers/VariableValidatorService.php` | **Partial** | Layered variables and secrets work: `internal/control/secrets/vault_test.go`. Types and rules are in [17B](../ROADMAP.md#phase-b-native-execution-parity) |
+| Typed variables with rules and user access | `P2:app/Services/Servers/VariableValidatorService.php` | **Implemented** | Templates declare types and rules. Permissions at the scope decide who sees and edits a value, not a flag of each variable. `internal/template/template_test.go`, `internal/control/templates/templates_test.go` |
 | Encrypted secret variables | None. `P2:app/Models/ServerVariable.php` holds plain values | **Implemented** | Neither panel offers it. `internal/control/secrets/vault_test.go` |
 | Startup command and image selection | `P2:routes/api-application.php` | **Implemented** | Workload `command` and `image`. `internal/agent/docker_test.go::TestDockerDeploysAndRollsBack` |
 | Allocated port in configuration | `P2:app/Services/Servers/EnvironmentService.php` | **Implemented** | `${runtime.port.<name>}` in templates and environment. `test/e2e/native_test.go` |
-| Installation script in its own container | `W:server/install.go` | **Planned** | [17B](../ROADMAP.md#phase-b-native-execution-parity). Wings ignores the script's exit code. Runtime must not |
-| Reinstall | `P2:routes/api-application.php` | **Planned** | Repeatable installation in [17B](../ROADMAP.md#phase-b-native-execution-parity) |
-| Installation log | `W:server/install.go`, `LW:router/router.go` | **Planned** | Recorded with the installation in [17B](../ROADMAP.md#phase-b-native-execution-parity), without environment values |
+| Installation script in its own container | `W:server/install.go` | **Implemented** | Wings ignores the script's exit code. Runtime does not. `internal/agent/docker_procedures_test.go::TestDockerInstallsAsAWhole`, `internal/agent/procedure_test.go::TestInstallationNeverStartsHalfFinished` |
+| Reinstall | `P2:routes/api-application.php` | **Implemented** | `internal/control/fleet/procedure_test.go::TestProceduresArePlacedAndCarryTheirAccess`, `internal/deploy/install_test.go::TestReplacingAnInstallationSurvivesInterruptionAtEveryStep` |
+| Installation log | `W:server/install.go`, `LW:router/router.go` | **Implemented** | Recorded with the operation, without secret values. `internal/agent/procedure_test.go::TestTranscriptKeepsTheEnd` |
 | Private image registries | `W:config/config_docker.go` | **Implemented** | `internal/agent/docker_native_test.go::TestDockerPullsFromAPrivateRegistryAndCleansUp`, `internal/control/registries/handler_test.go` |
 | Pull the image at every start | `W:environment/docker/container.go` | **Excluded** | The image would change without a release. `internal/agent/docker.go` pulls only what is missing |
 | Create a server | `P2:app/Actions/Servers/CreateServer.php` | **Implemented** | A target's replica count creates each instance once. `internal/agent/agent_test.go::TestLostStateIsRediscoveredWithoutDuplicate` |

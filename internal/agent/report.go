@@ -286,6 +286,11 @@ func (agent *Agent) maintain(ctx context.Context) {
 			})
 		}
 
+		// Events can arrive a little late.
+		if err := agent.vigil.advance(agent.clock.Now().Add(-interval)); err != nil {
+			agent.logger.Error("Recording which exits are known failed.", "error", err)
+		}
+
 		if agent.clock.Elapsed() >= next {
 			next = agent.clock.Elapsed() + sweeping
 

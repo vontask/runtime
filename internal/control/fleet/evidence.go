@@ -424,7 +424,7 @@ func knownAction(action string) bool {
 	if kind, found := strings.CutPrefix(action, protocol.ActionOperation); found {
 		return slices.Contains([]protocol.Kind{
 			protocol.KindDeploy, protocol.KindStart, protocol.KindStop, protocol.KindRestart, protocol.KindRemove,
-			protocol.KindErase,
+			protocol.KindErase, protocol.KindReinstall, protocol.KindTakeover,
 		}, protocol.Kind(kind))
 	}
 
@@ -432,12 +432,16 @@ func knownAction(action string) bool {
 		return slices.Contains(release.ListPhases(), phase)
 	}
 
+	if name, found := strings.CutPrefix(action, protocol.ActionProcedure); found {
+		return slices.Contains(release.ListProcedures(), name)
+	}
+
 	return slices.Contains([]string{
 		protocol.ActionPromote, protocol.ActionRollback, protocol.ActionRecover, protocol.ActionResume,
 		protocol.ActionDrift, protocol.ActionLost, protocol.ActionRegained, protocol.ActionPressure,
 		protocol.ActionAltered, protocol.ActionFence, protocol.ActionErase, protocol.ActionExpire,
 		protocol.ActionRebuild, protocol.ActionAdopt, protocol.ActionFile,
-		protocol.ActionCrash, protocol.ActionExceed, protocol.ActionImage,
+		protocol.ActionCrash, protocol.ActionExceed, protocol.ActionImage, protocol.ActionExchange,
 	}, action)
 }
 

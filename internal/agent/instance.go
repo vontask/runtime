@@ -56,8 +56,23 @@ type settlement struct {
 	// Condemned is the tree of a release that failed and has yet to be rolled back.
 	Condemned string `json:"condemned,omitempty"`
 
+	// Doomed is the installation that was promoted with it.
+	Doomed string `json:"doomed,omitempty"`
+
 	// Absence is set while hooks may have left the application without traffic. It outlives the operation.
 	Absence absence `json:"absence,omitzero"`
+
+	// Upgrading is the key of an upgrade procedure that has begun, until its outcome is known.
+	Upgrading string `json:"upgrading,omitempty"`
+
+	// Upgraded lists the keys of those that finished.
+	Upgraded []string `json:"upgraded,omitempty"`
+
+	// Exchange is an unfinished takeover of a volume. The application must not run meanwhile.
+	Exchange exchange `json:"exchange,omitzero"`
+
+	// Exchanged is the operation whose takeover finished last.
+	Exchanged string `json:"exchanged,omitempty"`
 
 	// Crashes holds the times of exits that still count against the crash policy.
 	Crashes []time.Time `json:"crashes,omitempty"`
@@ -73,6 +88,7 @@ func (settled settlement) conclude() settlement {
 	settled.Interrupted = false
 	settled.Incoming = deploy.Pointer{}
 	settled.Condemned = ""
+	settled.Doomed = ""
 	settled.Crashes = nil
 	settled.Halted = ""
 
@@ -103,6 +119,7 @@ type instance struct {
 	lost      bool
 	recovered bool
 	starting  bool
+	owing     bool
 	damage    string
 	release   string
 	ready     string
@@ -243,6 +260,10 @@ func (item *instance) describe() protocol.Instance {
 		if item.settled.Halted == haltStorage {
 			described.Message = "The application was stopped because the instance stores more than its workload allows."
 		}
+	}
+
+	if item.owing && !observed.running() {
+		described.Message = "The upgrade procedure of the release has not finished, so the application stays stopped."
 	}
 
 	if item.settled.Fenced > 0 {
@@ -600,6 +621,25 @@ func (agent *Agent) repair(ctx context.Context, item *instance) error {
 		return err
 	}
 
+	// Recovery deletes unfinished installations, which nothing may still write to.
+	if err := agent.clear(ctx, item, provider); err != nil {
+		return err
+	}
+
+	if settled.Exchange != (exchange{}) {
+		if controlled {
+			if err := quiesce(ctx, provider, item.id); err != nil {
+				return err
+			}
+		}
+
+		if err := agent.transplant(item); err != nil {
+			return fmt.Errorf("finish the takeover of a volume: %w", err)
+		}
+
+		settled = item.settlement()
+	}
+
 	if pending && controlled {
 		// The provider may have started the application on a half-written release before this process ran.
 		if err := quiesce(ctx, provider, item.id); err != nil {
@@ -724,7 +764,7 @@ func (agent *Agent) advance(ctx context.Context, item *instance, engine *deploy.
 	record := protocol.Record{Action: protocol.ActionPromote, InstanceID: item.id, ReleaseID: incoming.Release}
 
 	err = agent.witness(record, codePromote, func() error {
-		_, err := engine.Promote(deploy.Tree{ID: incoming.Tree}, incoming.Release)
+		_, err := engine.Replace(incoming, false)
 
 		return err
 	})
@@ -755,7 +795,7 @@ func (agent *Agent) retreat(
 	settled := item.settlement()
 	state, err := engine.State()
 
-	if err != nil || state.Active.Tree != settled.Condemned {
+	if err != nil || !state.Active.Equals(deploy.Pointer{Tree: settled.Condemned, Install: settled.Doomed}) {
 		return settled, err
 	}
 
@@ -795,8 +835,23 @@ func (agent *Agent) damage(item *instance, err error) {
 	})
 }
 
-// resume starts the active release without waiting for it to become ready.
+// resume starts the active release without waiting for it to become ready. One whose upgrade procedure has not finished
+// stays stopped, because only an operation may run that.
 func (agent *Agent) resume(ctx context.Context, item *instance, engine *deploy.Engine, provider Provider) error {
+	owed, err := item.overdue(engine)
+
+	if err != nil {
+		return err
+	}
+
+	item.update(func() { item.owing = owed != "" })
+
+	if owed != "" {
+		agent.logger.Warn("An instance stays stopped until its upgrade procedure has finished.", "instance", item.id)
+
+		return nil
+	}
+
 	spec, err := agent.specify(item, engine)
 
 	if err != nil {
@@ -815,6 +870,10 @@ func (agent *Agent) resume(ctx context.Context, item *instance, engine *deploy.E
 
 	return agent.witness(record, codeStart, func() error {
 		if err := agent.furnish(spec); err != nil {
+			return err
+		}
+
+		if _, err := engine.Adjust(spec.Workload.Settings); err != nil {
 			return err
 		}
 

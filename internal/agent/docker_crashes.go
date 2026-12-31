@@ -22,19 +22,37 @@ const (
 
 	// draught bounds what is held of them before secrets are replaced, which can make the text longer or shorter.
 	draught = 4 * protocol.OutputLimit
+
+	// reminiscence is how many events the engine keeps until it stops.
+	reminiscence = 256
 )
 
 // Watch follows the engine's events. They come in order, so a container's start and its use of too much memory are known
-// before its exit.
-func (docker *Docker) Watch(ctx context.Context, tell func(exit Exit)) error {
+// before its exit. Before new events, the engine repeats those since the given time that it still remembers.
+func (docker *Docker) Watch(ctx context.Context, since time.Time, tell func(exit Exit)) error {
 	scope, cancel := context.WithCancel(ctx)
 
 	defer cancel()
 
 	filters := client.Filters{}.Add("type", string(events.ContainerEventType)).Add("label", labelInstance)
-	stream := docker.engine.Events(scope, client.EventsListOptions{Filters: filters})
+	options := client.EventsListOptions{Filters: filters}
+
+	var began time.Time
+
+	if !since.IsZero() {
+		var err error
+
+		if began, err = docker.now(ctx); err != nil {
+			return err
+		}
+
+		options.Since = formatInstant(since)
+	}
+
+	stream := docker.engine.Events(scope, options)
 	started := make(map[string]time.Time)
 	exhausted := make(map[string]bool)
+	signalled := make(map[string]bool)
 
 	for {
 		select {
@@ -49,13 +67,20 @@ func (docker *Docker) Watch(ctx context.Context, tell func(exit Exit)) error {
 			switch message.Action {
 			case events.ActionStart:
 				started[id] = at
+				delete(signalled, id)
+			case events.ActionKill:
+				signalled[id] = true
 			case events.ActionOOM:
 				exhausted[id] = true
 			case events.ActionDestroy:
 				delete(started, id)
 				delete(exhausted, id)
+				delete(signalled, id)
 			case events.ActionDie:
-				if !docker.foreign(message.Actor.Attributes) {
+				// Which operation asked for an earlier exit is no longer known, but somebody did.
+				asked := signalled[id] && at.Before(began)
+
+				if !asked && !docker.foreign(message.Actor.Attributes) {
 					code, _ := strconv.Atoi(message.Actor.Attributes["exitCode"])
 
 					tell(Exit{
@@ -70,6 +95,63 @@ func (docker *Docker) Watch(ctx context.Context, tell func(exit Exit)) error {
 
 				delete(started, id)
 				delete(exhausted, id)
+				delete(signalled, id)
+			}
+		}
+	}
+}
+
+// now returns the engine's own time, which stamps its events.
+func (docker *Docker) now(ctx context.Context) (time.Time, error) {
+	result, err := docker.engine.Info(ctx, client.InfoOptions{})
+
+	if err != nil {
+		return time.Time{}, fmt.Errorf("reach docker engine: %w", err)
+	}
+
+	at, err := time.Parse(time.RFC3339Nano, result.Info.SystemTime)
+
+	if err != nil {
+		return time.Time{}, fmt.Errorf("read the engine's time: %w", err)
+	}
+
+	return at, nil
+}
+
+// severed reports whether the engine has restarted since a container exited. It then no longer remembers the exit. An
+// engine that has forgotten it for the number of events since cannot tell, and the exit counts as the application's own.
+func (docker *Docker) severed(ctx context.Context, id string, at time.Time) (bool, error) {
+	now, err := docker.now(ctx)
+
+	if err != nil {
+		return false, err
+	}
+
+	scope, cancel := context.WithCancel(ctx)
+
+	defer cancel()
+
+	// The engine ends the stream at once, because the time has passed.
+	stream := docker.engine.Events(scope, client.EventsListOptions{
+		Since: formatInstant(time.Unix(1, 0)), Until: formatInstant(now),
+	})
+
+	count := 0
+
+	for {
+		select {
+		case err := <-stream.Err:
+			if errors.Is(err, io.EOF) {
+				return count < reminiscence, nil
+			}
+
+			return false, fmt.Errorf("read engine events: %w", err)
+		case message := <-stream.Messages:
+			count++
+
+			if message.Actor.ID == id && message.Action == events.ActionDie &&
+				!time.Unix(0, message.TimeNano).Before(at.Add(-time.Second)) {
+				return false, nil
 			}
 		}
 	}
@@ -112,7 +194,14 @@ func (docker *Docker) Examine(ctx context.Context, instance string) (*Exit, erro
 		return nil, fmt.Errorf("read when the container exited: %w", err)
 	}
 
+	severed, err := docker.severed(ctx, items[0].ID, finished)
+
+	if err != nil {
+		return nil, err
+	}
+
 	return &Exit{
+		Severed:   severed,
 		Instance:  instance,
 		Process:   items[0].ID + "@" + state.StartedAt,
 		Started:   started,

@@ -309,12 +309,12 @@ func (focus focus) publicEffective() (generated.Effective, error) {
 	}
 
 	for _, name := range slices.Sorted(maps.Keys(result.Variables)) {
-		origin := result.Variables[name].Origin
+		definition := result.Variables[name]
 
 		effective.Variables = append(effective.Variables, generated.EffectiveVariable{
 			Name:       name,
-			Source:     *focus.snapshot.origins[origin.EntryID].variableSource(),
-			Provenance: focus.snapshot.publicOrigins([]resolve.Origin{origin})[0],
+			Source:     *focus.snapshot.definedSource(definition),
+			Provenance: focus.snapshot.publicOrigins([]resolve.Origin{definition.Origin})[0],
 		})
 	}
 
@@ -362,18 +362,18 @@ func (focus focus) publicDiff() (generated.Diff, error) {
 	}
 
 	for _, name := range changedVariables(before.Variables, after.Variables) {
-		variable := generated.DiffVariable{Name: name, Status: generated.Changed}
+		variable := generated.DiffVariable{Name: name, Status: generated.DiffStatusChanged}
 
 		if definition, ok := before.Variables[name]; ok {
-			variable.Before = focus.snapshot.origins[definition.Origin.EntryID].variableSource()
+			variable.Before = focus.snapshot.definedSource(definition)
 		} else {
-			variable.Status = generated.Added
+			variable.Status = generated.DiffStatusAdded
 		}
 
 		if definition, ok := after.Variables[name]; ok {
-			variable.After = focus.snapshot.origins[definition.Origin.EntryID].variableSource()
+			variable.After = focus.snapshot.definedSource(definition)
 		} else {
-			variable.Status = generated.Removed
+			variable.Status = generated.DiffStatusRemoved
 		}
 
 		difference.Variables = append(difference.Variables, variable)
@@ -481,12 +481,12 @@ func describeFile(
 	after map[string][]byte,
 	remaining *int,
 ) generated.DiffFile {
-	described := generated.DiffFile{Status: generated.Changed}
+	described := generated.DiffFile{Status: generated.DiffStatusChanged}
 
 	var first, second []byte
 
 	if pair.before == nil {
-		described.Status = generated.Added
+		described.Status = generated.DiffStatusAdded
 	} else {
 		first = before[pair.before.Digest]
 		described.Path = pair.before.Path
@@ -494,7 +494,7 @@ func describeFile(
 	}
 
 	if pair.after == nil {
-		described.Status = generated.Removed
+		described.Status = generated.DiffStatusRemoved
 	} else {
 		second = after[pair.after.Digest]
 		described.Path = pair.after.Path

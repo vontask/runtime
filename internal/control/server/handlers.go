@@ -15,6 +15,7 @@ import (
 	"github.com/vontask/runtime/internal/control/releases"
 	"github.com/vontask/runtime/internal/control/secrets"
 	"github.com/vontask/runtime/internal/control/sessions"
+	"github.com/vontask/runtime/internal/control/templates"
 	"github.com/vontask/runtime/internal/control/webhooks"
 	"github.com/vontask/runtime/internal/control/workspace"
 )
@@ -35,6 +36,7 @@ type (
 	assetsHandler     = assets.Handler
 	webhooksHandler   = webhooks.Handler
 	registriesHandler = registries.Handler
+	templatesHandler  = templates.Handler
 	sessionsHandler   = sessions.Handler
 )
 
@@ -54,6 +56,7 @@ type handlers struct {
 	*assetsHandler
 	*webhooksHandler
 	*registriesHandler
+	*templatesHandler
 	*sessionsHandler
 }
 

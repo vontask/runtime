@@ -39,7 +39,7 @@ var fileChanges = view[client.FileChange]{
 type located func(ctx context.Context, reference string) (*client.Client, uuid.UUID, uuid.UUID, error)
 
 func (cli *console) files() *cobra.Command {
-	var app, env string
+	var app, env, volume string
 
 	find := func(ctx context.Context, reference string) (*client.Client, uuid.UUID, uuid.UUID, error) {
 		api, space, err := cli.scoped(ctx)
@@ -53,9 +53,11 @@ func (cli *console) files() *cobra.Command {
 		return api, space, found, err
 	}
 
-	parent := group("file", "Work with the files in an instance's live directory.",
-		cli.fileList(find), cli.fileRead(find), cli.fileWrite(find), cli.fileDownload(find), cli.fileUpload(find),
-		cli.fileFolder(find), cli.fileMove(find), cli.fileDelete(find), cli.fileCompress(find), cli.fileExtract(find),
+	parent := group("file", "Work with the files in an instance's live directory or volumes.",
+		cli.fileList(find, &volume), cli.fileRead(find, &volume), cli.fileWrite(find, &volume),
+		cli.fileDownload(find, &volume), cli.fileUpload(find, &volume), cli.fileFolder(find, &volume),
+		cli.fileMove(find, &volume), cli.fileDelete(find, &volume), cli.fileCompress(find, &volume),
+		cli.fileExtract(find, &volume),
 	)
 
 	parent.Long = "Work with the files in an instance's live directory.\n\n" +
@@ -64,11 +66,12 @@ func (cli *console) files() *cobra.Command {
 
 	parent.PersistentFlags().StringVar(&app, "app", "", "look the instance's name up in this application")
 	parent.PersistentFlags().StringVar(&env, "env", "", "look the instance's name up in this environment")
+	parent.PersistentFlags().StringVar(&volume, "volume", "", "work in this volume (default the live directory)")
 
 	return parent
 }
 
-func (cli *console) fileList(find located) *cobra.Command {
+func (cli *console) fileList(find located, volume *string) *cobra.Command {
 	var folder string
 
 	cmd := leaf("list <instance>", "List a folder.", 1, func(ctx context.Context, arguments []string) error {
@@ -78,7 +81,9 @@ func (cli *console) fileList(find located) *cobra.Command {
 			return err
 		}
 
-		result, err := fetch[client.FileListing](api.ListFiles(ctx, space, found, &client.ListFilesParams{Path: &folder}))
+		params := &client.ListFilesParams{Volume: volume, Path: &folder}
+
+		result, err := fetch[client.FileListing](api.ListFiles(ctx, space, found, params))
 
 		if err != nil {
 			return err
@@ -106,7 +111,7 @@ func (cli *console) fileList(find located) *cobra.Command {
 	return cmd
 }
 
-func (cli *console) fileRead(find located) *cobra.Command {
+func (cli *console) fileRead(find located, volume *string) *cobra.Command {
 	return leaf("read <instance> <path>", "Print a text file of at most 1 MiB.", 2,
 		func(ctx context.Context, arguments []string) error {
 			api, space, found, err := find(ctx, arguments[0])
@@ -115,7 +120,7 @@ func (cli *console) fileRead(find located) *cobra.Command {
 				return err
 			}
 
-			params := &client.ReadFileParams{Path: arguments[1]}
+			params := &client.ReadFileParams{Volume: volume, Path: arguments[1]}
 
 			result, err := fetch[client.FileText](api.ReadFile(ctx, space, found, params))
 
@@ -139,7 +144,7 @@ func (cli *console) fileRead(find located) *cobra.Command {
 		})
 }
 
-func (cli *console) fileWrite(find located) *cobra.Command {
+func (cli *console) fileWrite(find located, volume *string) *cobra.Command {
 	var input, expected string
 	var replace, managed bool
 
@@ -159,7 +164,7 @@ func (cli *console) fileWrite(find located) *cobra.Command {
 				return nil, err
 			}
 
-			return api.WriteFile(ctx, space, found, client.FileWrite{
+			return api.WriteFile(ctx, space, found, &client.WriteFileParams{Volume: volume}, client.FileWrite{
 				Path: arguments[1], Content: string(content), Expected: changed(cmd, "expected", &expected),
 				Replace: &replace, Managed: &managed,
 			})
@@ -174,7 +179,7 @@ func (cli *console) fileWrite(find located) *cobra.Command {
 	return cmd
 }
 
-func (cli *console) fileDownload(find located) *cobra.Command {
+func (cli *console) fileDownload(find located, volume *string) *cobra.Command {
 	var target string
 
 	cmd := leaf("download <instance> <path>", "Download a file.", 2,
@@ -185,7 +190,9 @@ func (cli *console) fileDownload(find located) *cobra.Command {
 				return err
 			}
 
-			response, err := api.DownloadFile(ctx, space, found, &client.DownloadFileParams{Path: arguments[1]})
+			params := &client.DownloadFileParams{Volume: volume, Path: arguments[1]}
+
+			response, err := api.DownloadFile(ctx, space, found, params)
 
 			if err != nil {
 				return err
@@ -213,7 +220,7 @@ func (cli *console) fileDownload(find located) *cobra.Command {
 	return cmd
 }
 
-func (cli *console) fileUpload(find located) *cobra.Command {
+func (cli *console) fileUpload(find located, volume *string) *cobra.Command {
 	var replace, managed bool
 
 	cmd := shown(cli, "upload <instance> <file> <path>", "Upload a local file.", 3, fileChanges,
@@ -246,7 +253,7 @@ func (cli *console) fileUpload(find located) *cobra.Command {
 			digest := hex.EncodeToString(hash.Sum(nil))
 
 			params := &client.UploadFileParams{
-				Path: arguments[2], Digest: &digest, Replace: &replace, Managed: &managed,
+				Volume: volume, Path: arguments[2], Digest: &digest, Replace: &replace, Managed: &managed,
 			}
 
 			return api.UploadFileWithBody(
@@ -265,7 +272,7 @@ func (cli *console) fileUpload(find located) *cobra.Command {
 	return cmd
 }
 
-func (cli *console) fileFolder(find located) *cobra.Command {
+func (cli *console) fileFolder(find located, volume *string) *cobra.Command {
 	return shown(cli, "mkdir <instance> <path>", "Create a folder in an existing one.", 2, fileChanges,
 		func(ctx context.Context, arguments []string) (*http.Response, error) {
 			api, space, found, err := find(ctx, arguments[0])
@@ -274,11 +281,13 @@ func (cli *console) fileFolder(find located) *cobra.Command {
 				return nil, err
 			}
 
-			return api.CreateFolder(ctx, space, found, client.FolderCreate{Path: arguments[1]})
+			params := &client.CreateFolderParams{Volume: volume}
+
+			return api.CreateFolder(ctx, space, found, params, client.FolderCreate{Path: arguments[1]})
 		})
 }
 
-func (cli *console) fileMove(find located) *cobra.Command {
+func (cli *console) fileMove(find located, volume *string) *cobra.Command {
 	var replace, managed bool
 
 	cmd := shown(cli, "move <instance> <path> <target>", "Move or rename a file or folder.", 3, fileChanges,
@@ -289,7 +298,7 @@ func (cli *console) fileMove(find located) *cobra.Command {
 				return nil, err
 			}
 
-			return api.MoveFile(ctx, space, found, client.FileMove{
+			return api.MoveFile(ctx, space, found, &client.MoveFileParams{Volume: volume}, client.FileMove{
 				Path: arguments[1], Target: arguments[2], Replace: &replace, Managed: &managed,
 			})
 		})
@@ -301,7 +310,7 @@ func (cli *console) fileMove(find located) *cobra.Command {
 	return cmd
 }
 
-func (cli *console) fileDelete(find located) *cobra.Command {
+func (cli *console) fileDelete(find located, volume *string) *cobra.Command {
 	var managed bool
 
 	cmd := shown(cli, "delete <instance> <path>...", "Delete files and folders with everything in them.", 2, fileChanges,
@@ -312,7 +321,11 @@ func (cli *console) fileDelete(find located) *cobra.Command {
 				return nil, err
 			}
 
-			return api.DeleteFiles(ctx, space, found, client.FileDelete{Paths: arguments[1:], Managed: &managed})
+			params := &client.DeleteFilesParams{Volume: volume}
+
+			return api.DeleteFiles(ctx, space, found, params, client.FileDelete{
+				Paths: arguments[1:], Managed: &managed,
+			})
 		})
 
 	cmd.Args = acceptMore(2)
@@ -324,7 +337,7 @@ func (cli *console) fileDelete(find located) *cobra.Command {
 	return cmd
 }
 
-func (cli *console) fileCompress(find located) *cobra.Command {
+func (cli *console) fileCompress(find located, volume *string) *cobra.Command {
 	var replace bool
 
 	cmd := shown(cli, "compress <instance> <archive> <path>...", "Pack files and folders into a new archive.", 3,
@@ -335,7 +348,7 @@ func (cli *console) fileCompress(find located) *cobra.Command {
 				return nil, err
 			}
 
-			return api.CompressFiles(ctx, space, found, client.FileCompress{
+			return api.CompressFiles(ctx, space, found, &client.CompressFilesParams{Volume: volume}, client.FileCompress{
 				Target: arguments[1], Paths: arguments[2:], Replace: &replace,
 			})
 		})
@@ -351,7 +364,7 @@ func (cli *console) fileCompress(find located) *cobra.Command {
 	return cmd
 }
 
-func (cli *console) fileExtract(find located) *cobra.Command {
+func (cli *console) fileExtract(find located, volume *string) *cobra.Command {
 	var target string
 	var replace, managed bool
 
@@ -363,7 +376,7 @@ func (cli *console) fileExtract(find located) *cobra.Command {
 				return nil, err
 			}
 
-			return api.ExtractFile(ctx, space, found, client.FileExtract{
+			return api.ExtractFile(ctx, space, found, &client.ExtractFileParams{Volume: volume}, client.FileExtract{
 				Path: arguments[1], Target: &target, Replace: &replace, Managed: &managed,
 			})
 		})

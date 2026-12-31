@@ -239,6 +239,17 @@ func (estate *estate) populate(t *testing.T, environment uuid.UUID) {
 	estate.hide("assetId", stored.AssetID)
 	estate.hide("uploadId", pending.ID)
 
+	outline := object{"workload": object{"image": "example/hidden:1"}}
+	designed := create[generated.Template](t, root, prefix+"/templates", object{
+		"scopeId": estate.near, "name": "hidden-template", "definition": outline,
+	})
+
+	estate.hide("templateId", designed.ID)
+	estate.bodies["createTemplate"] = []any{object{"scopeId": estate.near, "name": "stolen", "definition": outline}}
+	estate.bodies["importTemplate"] = []any{object{"scopeId": estate.near, "content": "{}"}}
+	estate.bodies["createTemplateVersion"] = []any{object{"definition": outline}}
+	estate.bodies["applyTemplate"] = []any{object{"scopeId": estate.near, "templateId": designed.ID}}
+
 	// This policy covers only the first application, so its publications need an approval.
 	policy := create[generated.Policy](t, root, prefix+"/policies", object{
 		"kind": "publication", "scopeId": estate.near,
@@ -415,6 +426,15 @@ func (estate *estate) roll(t *testing.T, environment uuid.UUID) {
 		)
 		INSERT INTO retained_data (instance_id, workspace_id, agent_id, volumes, files, reported_at)
 		SELECT id, workspace_id, agent_id, '[{"name": "hidden-world"}]', false, now() FROM gone`, instance)
+
+	var gone uuid.UUID
+
+	if err := estate.control.Pool.QueryRow(t.Context(), "SELECT instance_id FROM retained_data").Scan(&gone); err != nil {
+		t.Fatal(err)
+	}
+
+	estate.hide("sourceInstanceId", gone)
+	estate.values["volume"] = "world"
 
 	// A request names its host and the response repeats it, so only the account is marked as hidden.
 	succeed(t, root, 200, put, prefix+"/registries/registry.example.com", object{

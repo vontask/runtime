@@ -106,6 +106,16 @@ type Workload struct {
 	Volumes []Volume `json:"volumes,omitempty"`
 
 	Crash *Crash `json:"crash,omitempty"`
+
+	// Install fills an empty directory, whose content then becomes part of the live files.
+	Install *Procedure `json:"install,omitempty"`
+
+	// Upgrade changes the live files and volumes once before the release that defines it first starts.
+	Upgrade *Procedure `json:"upgrade,omitempty"`
+
+	Stop Halt `json:"stop,omitzero"`
+
+	Settings []Setting `json:"settings,omitempty"`
 }
 
 // Port publishes an application port. A zero Host asks the provider to choose one.
@@ -127,7 +137,7 @@ type Resources struct {
 	CPUMillis int64 `json:"cpuMillis,omitempty"`
 }
 
-// Readiness decides when a started application counts as ready. Kind is running, tcp, or http.
+// Readiness decides when a started application counts as ready. Kind is running, tcp, http, or console.
 // An empty kind means running.
 type Readiness struct {
 	Kind string `json:"kind,omitempty"`
@@ -135,6 +145,9 @@ type Readiness struct {
 	Port string `json:"port,omitempty"`
 
 	Path string `json:"path,omitempty"`
+
+	// Pattern is a regular expression that one line of the console output has to match.
+	Pattern string `json:"pattern,omitempty"`
 
 	TimeoutSeconds int `json:"timeoutSeconds,omitempty"`
 }

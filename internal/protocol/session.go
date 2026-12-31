@@ -122,9 +122,12 @@ const (
 	FileExtract FileAction = "extract"
 )
 
-// FileRequest is one action below an instance's live directory. An empty path is that directory.
+// FileRequest is one action below an instance's live directory or one of its volumes. An empty path is that directory.
 type FileRequest struct {
 	Action FileAction `json:"action"`
+
+	// Volume selects a volume instead of the live directory.
+	Volume string `json:"volume,omitempty"`
 
 	Path string `json:"path"`
 

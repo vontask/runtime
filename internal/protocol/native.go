@@ -1,12 +1,25 @@
 package protocol
 
 import (
+	"slices"
 	"time"
 
 	"github.com/vontask/runtime/internal/release"
 )
 
 const (
+	// KindReinstall runs the installation procedure of the active release again and replaces what it produced before.
+	KindReinstall Kind = "reinstall"
+
+	// KindTakeover gives a stopped instance a volume that a removed one left on the same agent.
+	KindTakeover Kind = "takeover"
+
+	// ActionExchange reports that an instance took over the volume of a removed one.
+	ActionExchange = "instance.volume_exchanged"
+
+	// ActionProcedure is followed by the name of a procedure that ran.
+	ActionProcedure = "procedure."
+
 	// KindErase deletes the data that a removed instance left on its agent.
 	KindErase Kind = "erase"
 
@@ -24,8 +37,26 @@ const (
 	// CapabilityVolumes keeps directories that belong to an instance and not to a release, and deletes them on request.
 	CapabilityVolumes Capability = "volumes"
 
+	// CapabilityBrowsing opens file sessions in volumes. An agent without it would use the live directory instead.
+	CapabilityBrowsing Capability = "volumes.files"
+
+	// CapabilityTakeover moves a retained volume to another instance.
+	CapabilityTakeover Capability = "volumes.takeover"
+
 	// CapabilityCrashes restarts applications as their crash policy says and records every crash.
 	CapabilityCrashes Capability = "crashes"
+
+	// CapabilityProcedures runs installation and upgrade procedures in containers of their own.
+	CapabilityProcedures Capability = "procedures"
+
+	// CapabilityRequests asks an application to stop with a line for its console or with a signal of its own.
+	CapabilityRequests Capability = "stop.requests"
+
+	// CapabilityPatterns waits for a line of an application's output before it counts as ready.
+	CapabilityPatterns Capability = "readiness.console"
+
+	// CapabilitySettings changes values in an application's own files before every start.
+	CapabilitySettings Capability = "settings"
 
 	// The capabilities below depend on the machine as well as on the provider. One that is missing means that the limit
 	// would have no effect there.
@@ -103,13 +134,35 @@ type Storage struct {
 	Bytes *int64 `json:"bytes,omitempty"`
 }
 
-// ListNeeds returns the capabilities that a workload's limits, volumes, and crash policy need. A provider without one of
-// them has to refuse the workload.
+// Takeover names a retained volume and the one it becomes.
+type Takeover struct {
+	// InstanceID is the removed instance.
+	InstanceID string `json:"instanceId"`
+
+	// Volume is its volume, and Name the volume of the operation's own instance.
+	Volume string `json:"volume"`
+
+	Name string `json:"name"`
+
+	// Replace allows an exchange with a volume that holds data.
+	Replace bool `json:"replace,omitempty"`
+}
+
+// ListNeeds returns the capabilities that a workload needs beyond files, ports, and probes. A provider without one
+// of them has to refuse the workload.
 func ListNeeds(workload release.Workload) []Capability {
 	var needed []Capability
 
-	limits := workload.Limits
+	limits := []release.Limits{workload.Limits}
 	sized := false
+
+	for _, procedure := range []*release.Procedure{workload.Install, workload.Upgrade} {
+		if procedure != nil {
+			limits = append(limits, procedure.Limits)
+		}
+	}
+
+	limited := func(uses func(limits release.Limits) bool) bool { return slices.ContainsFunc(limits, uses) }
 
 	for _, volume := range workload.Volumes {
 		sized = sized || volume.SizeBytes > 0
@@ -120,13 +173,17 @@ func ListNeeds(workload release.Workload) []Capability {
 
 		applies bool
 	}{
-		{CapabilityMemoryLimit, limits.MemoryBytes > 0},
-		{CapabilityProcessorLimit, limits.CPUMillis > 0},
-		{CapabilityProcessLimit, limits.Processes > 0},
-		{CapabilityTrafficLimit, limits.IOWeight > 0},
-		{CapabilityDiskLimit, limits.DiskBytes > 0 || sized},
+		{CapabilityMemoryLimit, limited(func(limits release.Limits) bool { return limits.MemoryBytes > 0 })},
+		{CapabilityProcessorLimit, limited(func(limits release.Limits) bool { return limits.CPUMillis > 0 })},
+		{CapabilityProcessLimit, limited(func(limits release.Limits) bool { return limits.Processes > 0 })},
+		{CapabilityTrafficLimit, limited(func(limits release.Limits) bool { return limits.IOWeight > 0 })},
+		{CapabilityDiskLimit, sized || limited(func(limits release.Limits) bool { return limits.DiskBytes > 0 })},
 		{CapabilityVolumes, len(workload.Volumes) > 0},
 		{CapabilityCrashes, workload.Crash != nil},
+		{CapabilityProcedures, workload.Install != nil || workload.Upgrade != nil},
+		{CapabilityRequests, workload.Stop != (release.Halt{})},
+		{CapabilityPatterns, workload.Readiness.Kind == release.ReadyConsole},
+		{CapabilitySettings, len(workload.Settings) > 0},
 	} {
 		if need.applies {
 			needed = append(needed, need.capability)

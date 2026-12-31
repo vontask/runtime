@@ -14,6 +14,7 @@ import (
 	"github.com/vontask/runtime/internal/deploy"
 	"github.com/vontask/runtime/internal/protocol"
 	"github.com/vontask/runtime/internal/protocol/channel"
+	"github.com/vontask/runtime/internal/release"
 )
 
 // heaviest is the most that one change may write in bytes, whatever the control plane asks for.
@@ -26,6 +27,8 @@ type attempted struct {
 	Instance string `json:"instance"`
 
 	Path string `json:"path"`
+
+	Volume string `json:"volume,omitempty"`
 }
 
 // change is one request in progress. Content is prepared first, without holding the instance. Only commit excludes
@@ -34,6 +37,9 @@ type change struct {
 	tree    *files.Tree
 	request protocol.FileRequest
 	reply   protocol.FileReply
+
+	// place identifies the volume the tree was opened in, which another one can replace.
+	place os.FileInfo
 
 	// touched lists the paths that evidence names.
 	touched []string
@@ -44,8 +50,16 @@ type change struct {
 	clean func()
 }
 
-// location returns the directory of the live files. It changes nothing, unlike opening an engine.
-func (agent *Agent) location(item *instance) (string, error) {
+// location returns the directory of the live files or of a volume. It changes nothing, unlike opening an engine.
+func (agent *Agent) location(item *instance, volume string) (string, error) {
+	if volume != "" {
+		if !release.ValidVolume(volume) {
+			return "", &files.Refusal{Code: codeInvalid, Message: "The volume's name is invalid."}
+		}
+
+		return filepath.Join(agent.storage(item.id), volume), nil
+	}
+
 	supplied, err := agent.house(item)
 
 	if err != nil || supplied != "" {
@@ -56,10 +70,15 @@ func (agent *Agent) location(item *instance) (string, error) {
 }
 
 func (agent *Agent) inside(item *instance, session protocol.Session) (*files.Tree, error) {
-	location, err := agent.location(item)
+	volume := session.File.Volume
+	location, err := agent.location(item, volume)
 
 	if err == nil {
 		_, err = os.Stat(location)
+	}
+
+	if volume != "" && errors.Is(err, os.ErrNotExist) {
+		return nil, &files.Refusal{Code: codeAbsent, Message: "The instance has no such volume yet."}
 	}
 
 	if errors.Is(err, ErrAbsent) || errors.Is(err, os.ErrNotExist) {
@@ -68,6 +87,17 @@ func (agent *Agent) inside(item *instance, session protocol.Session) (*files.Tre
 
 	if err != nil {
 		return nil, err
+	}
+
+	mark := func(path string) (func(), error) { return agent.remember(item.id, volume, path) }
+
+	// No release owns anything in a volume.
+	if volume != "" {
+		return files.Open(location, files.Options{
+			Claims: func() (map[string]bool, error) { return nil, nil },
+			Reveal: session.Reveal,
+			Mark:   mark,
+		})
 	}
 
 	item.mutex.Lock()
@@ -81,15 +111,15 @@ func (agent *Agent) inside(item *instance, session protocol.Session) (*files.Tre
 		Drifted: drifted,
 		Reveal:  session.Reveal,
 		Managed: session.Managed,
-		Mark:    func(path string) (func(), error) { return agent.remember(item.id, path) },
+		Mark:    mark,
 	})
 }
 
 // remember records an unfinished file until the returned function forgets it.
-func (agent *Agent) remember(instance string, path string) (func(), error) {
+func (agent *Agent) remember(instance, volume, path string) (func(), error) {
 	target := filepath.Join(agent.settings.Directory, "sessions", uuid.NewString()+".json")
 
-	if err := writeRecord(target, attempted{Instance: instance, Path: path}); err != nil {
+	if err := writeRecord(target, attempted{Instance: instance, Path: path, Volume: volume}); err != nil {
 		return nil, err
 	}
 
@@ -143,7 +173,7 @@ func (agent *Agent) abandon(record attempted) error {
 		return nil
 	}
 
-	location, err := agent.location(item)
+	location, err := agent.location(item, record.Volume)
 
 	if errors.Is(err, ErrAbsent) {
 		return nil
@@ -247,6 +277,14 @@ func (agent *Agent) alter(
 	defer tree.Close()
 
 	change := &change{tree: tree, request: *session.File, clean: func() {}}
+
+	if session.File.Volume != "" {
+		change.place, err = tree.Root()
+
+		if err != nil {
+			return err
+		}
+	}
 
 	if err := change.prepare(ctx, stream); err != nil {
 		return err
@@ -400,7 +438,7 @@ func (agent *Agent) occupy(ctx context.Context, item *instance, session protocol
 
 	item.mutex.Unlock()
 
-	if !sound || current != item {
+	if !sound || current != item || !agent.unmoved(item, change) {
 		return busy
 	}
 
@@ -409,13 +447,39 @@ func (agent *Agent) occupy(ctx context.Context, item *instance, session protocol
 		Paths: change.touched,
 	}
 
+	// The same path in the live directory may belong to the release.
+	if volume := change.request.Volume; volume != "" {
+		record.Paths = make([]string, len(change.touched))
+
+		for index, path := range change.touched {
+			record.Paths[index] = "volume:" + volume + "/" + path
+		}
+	}
+
 	err = agent.witness(record, "file_change_failed", change.commit)
 
-	if session.Managed {
+	if session.Managed && change.request.Volume == "" {
 		agent.compare(item)
 	}
 
 	return err
+}
+
+// unmoved reports whether the change still concerns the volume that the instance has now. The caller must hold busy.
+func (agent *Agent) unmoved(item *instance, change *change) bool {
+	if change.place == nil {
+		return true
+	}
+
+	location, err := agent.location(item, change.request.Volume)
+
+	if err != nil {
+		return false
+	}
+
+	info, err := os.Lstat(location)
+
+	return err == nil && os.SameFile(change.place, info)
 }
 
 // compare reports a change to an owned file as drift at once. The caller must hold busy.

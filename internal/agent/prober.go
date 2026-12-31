@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -220,6 +221,14 @@ func checkReadiness(workload release.Workload) error {
 
 	switch readiness.Kind {
 	case "", "running":
+		return nil
+	case release.ReadyConsole:
+		_, err := regexp.Compile(readiness.Pattern)
+
+		if err != nil || readiness.Pattern == "" {
+			return fmt.Errorf("%w: readiness needs a valid pattern", ErrWorkload)
+		}
+
 		return nil
 	case "tcp", "http":
 		for _, port := range workload.Ports {

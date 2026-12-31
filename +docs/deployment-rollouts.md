@@ -131,7 +131,9 @@ when no instance is running. A release deployment that starts replaces an unfini
 
 ## Commands
 
-`start`, `stop`, and `restart` record whether the instance should run and queue an operation behind any update. A later
+`start`, `stop`, and `restart` record whether the instance should run and queue an operation behind any update.
+`reinstall` keeps that record and runs the installation again. It is refused with `nothing_to_install` when the active
+release has no installation procedure. A later
 command replaces one that is still queued. A command is refused while the instance is being removed, has no agent, or
 has no release, and with `provider_unsupported` when its provider lacks `lifecycle`.
 

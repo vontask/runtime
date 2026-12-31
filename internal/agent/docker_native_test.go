@@ -29,6 +29,7 @@ type site struct {
 	docker   *Docker
 	instance string
 	stop     func()
+	grace    time.Duration
 }
 
 func newSite(t *testing.T) *site {
@@ -66,7 +67,7 @@ func newSite(t *testing.T) *site {
 func (s *site) launch() {
 	s.t.Helper()
 	agent, err := New(Settings{
-		Address: s.plane.server.URL, Token: "token", Directory: s.directory, Providers: []Provider{s.docker}, Substitute: resolve.Substitute, fault: s.fault,
+		Address: s.plane.server.URL, Token: "token", Directory: s.directory, Providers: []Provider{s.docker}, Substitute: resolve.Substitute, fault: s.fault, Grace: s.grace,
 	})
 	if err != nil {
 		s.t.Fatal(err)

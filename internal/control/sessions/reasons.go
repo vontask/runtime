@@ -26,6 +26,7 @@ var statuses = map[string]int{
 	"instance_stopped": http.StatusConflict,
 	"not_deployed":     http.StatusConflict,
 	"unsupported":      http.StatusConflict,
+	"volume_missing":   http.StatusNotFound,
 
 	"file_not_found":  http.StatusNotFound,
 	"file_changed":    http.StatusConflict,

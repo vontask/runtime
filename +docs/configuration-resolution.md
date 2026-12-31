@@ -10,6 +10,7 @@ environment. It is a pure function. The same revision and target always produce 
 - [Selection and protection](#selection-and-protection) - **Mandatory:** Selectors and mandatory entries.
 - [Semantic patches](#semantic-patches) - **Mandatory:** Operations, list handling, and conflicts.
 - [Format support](#format-support) - **Mandatory:** What each format preserves.
+- [Settings](#settings) - **Mandatory:** Values that are kept in files the application owns.
 - [Variables](#variables) - **Mandatory:** Precedence, secret references, and substitution.
 - [Provenance](#provenance) - **Mandatory:** What is recorded for every result.
 
@@ -20,6 +21,9 @@ same pair for each group on the path, and finally the application's. A later lay
 entries in one layer from claiming one path, so order never depends on time or filenames.
 
 An environment layer at a shared scope is weaker than a general entry at a more specific scope.
+
+A workload entry can pin a version of a template, whose content then lies beneath every layer.
+`application-templates.md` defines how.
 
 ## Entry kinds
 
@@ -105,10 +109,31 @@ YAML keys are identified by their text, so `1` and `"1"` are the same key. YAML 
 Resolution removes a leading UTF-8 byte order mark from files with a supported format. A patch that changes nothing
 returns the original bytes.
 
+## Settings
+
+Some applications write their own configuration files and expect a few values in them, such as the port. A file entry
+would replace the whole file at every deployment. The workload's `settings` instead apply a patch to the live file each
+time Runtime is about to start the application, and leave the rest as the application wrote it:
+
+```json
+{"settings": [{"path": "server.properties", "patch": {
+  "operations": [{"op": "set", "path": ["max-players"], "value": "${max-players}"}]
+}}]}
+```
+
+- The file belongs to the application, so it is never reported as drifted and is not restored by a rollback. A missing
+  file is created. `format` is needed only when the extension does not reveal it.
+- A setting cannot use `expect`, name a file of the release, or lie beneath the mount of a volume.
+- Text in the values may refer to variables. A secret is refused with `secret_in_setting`, because it would remain in a
+  file that Runtime does not manage. Use a template file or an environment value for it.
+- If a file cannot be changed, the application is not started and the operation fails with `settings_failed`. An
+  application that is already running, or that its engine restarts, keeps the file as it is.
+
 ## Variables
 
-Substitution replaces `${name}` only in files marked as templates, in workload environment values, and in the command
-arguments, URL, headers, body, and console input of hooks. Names use
+Substitution replaces `${name}` only in files marked as templates, in workload environment values, in the environment
+values of procedures, in the values of settings, and in the command arguments, URL, headers, body, and console input of
+hooks. The script and command of a procedure are never changed, because a value could then alter the program. Names use
 lowercase segments of letters, digits, and hyphens joined by dots, such as `database.password`. `$${` produces a literal
 `${`. An undefined name fails with `variable_undefined` and lists every affected file. Text that does not form a
 valid reference is left alone, so shell expansions such as `${HOME}` survive.

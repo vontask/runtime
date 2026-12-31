@@ -233,6 +233,10 @@ func admitDraft(
 		return err
 	}
 
+	if err := checkTemplates(ctx, source, workspace, changes); err != nil {
+		return err
+	}
+
 	return checkSecrets(ctx, source, workspace, changes)
 }
 

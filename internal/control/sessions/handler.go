@@ -21,6 +21,7 @@ import (
 	"github.com/vontask/runtime/internal/control/fault"
 	"github.com/vontask/runtime/internal/protocol"
 	"github.com/vontask/runtime/internal/protocol/channel"
+	"github.com/vontask/runtime/internal/release"
 )
 
 const (
@@ -146,6 +147,36 @@ func (handler *Handler) admit(
 	admitted.reveal = slices.Contains(held, access.SecretReveal)
 
 	return admitted, nil
+}
+
+// checkVolume refuses a volume that the agent would not recognise. It would use the live directory instead.
+func (handler *Handler) checkVolume(ctx context.Context, admitted visit, volume string) error {
+	const find = `
+		SELECT EXISTS (SELECT 1 FROM instances i
+			JOIN agent_providers p ON p.agent_id = i.agent_id AND p.name = i.provider
+			WHERE i.id = $1 AND i.agent_id = $2 AND $3 = ANY (p.capabilities))`
+
+	if volume == "" {
+		return nil
+	}
+
+	if !release.ValidVolume(volume) {
+		return fault.Invalid("The volume's name is invalid.")
+	}
+
+	var able bool
+
+	capability := string(protocol.CapabilityBrowsing)
+
+	if err := handler.pool.QueryRow(ctx, find, admitted.instance, admitted.agent, capability).Scan(&able); err != nil {
+		return fmt.Errorf("read capabilities: %w", err)
+	}
+
+	if !able {
+		return fault.Unprocessable("provider_unsupported", "The instance's agent cannot open volumes. Update it first.")
+	}
+
+	return nil
 }
 
 func (handler *Handler) authorise(ctx context.Context, admitted visit) error {

@@ -329,6 +329,10 @@ func (task *errand) erase() error {
 		return fail(codePresent, errors.New("the instance still exists on this machine, so its data was left alone"))
 	}
 
+	if task.agent.claimed(task.item.id) {
+		return fail(codePresent, errors.New("another instance is taking over a volume of this one, so its data was left alone"))
+	}
+
 	if err := task.begin(); err != nil {
 		return err
 	}

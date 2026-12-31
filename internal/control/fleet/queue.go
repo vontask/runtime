@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/google/uuid"
@@ -580,7 +581,7 @@ func (handler *Handler) buildPayload(ctx context.Context, caller agentIdentity, 
 		if held.release == nil {
 			return nil
 		}
-	case protocol.KindStart, protocol.KindRestart:
+	case protocol.KindStart, protocol.KindRestart, protocol.KindReinstall:
 		return handler.attachRegistry(ctx, caller, held)
 	default:
 		return nil
@@ -628,7 +629,7 @@ func (handler *Handler) buildPayload(ctx context.Context, caller agentIdentity, 
 		}
 	}
 
-	registry, err := handler.openRegistry(ctx, caller, manifest)
+	registries, err := handler.openRegistries(ctx, caller, manifest)
 
 	if err != nil {
 		return err
@@ -640,7 +641,8 @@ func (handler *Handler) buildPayload(ctx context.Context, caller agentIdentity, 
 	}
 
 	held.message.Release = payload
-	held.message.Registry = registry
+	held.message.Registry = registries.workload
+	held.message.Registries = registries.procedures
 
 	return nil
 }
@@ -669,9 +671,9 @@ func (handler *Handler) attachRegistry(ctx context.Context, caller agentIdentity
 		return fmt.Errorf("load release: %w", err)
 	}
 
-	registry, err := handler.openRegistry(ctx, caller, manifest)
+	registries, err := handler.openRegistries(ctx, caller, manifest)
 
-	if err != nil || registry == nil {
+	if err != nil || (registries.workload == nil && len(registries.procedures) == 0) {
 		return err
 	}
 
@@ -679,21 +681,58 @@ func (handler *Handler) attachRegistry(ctx context.Context, caller agentIdentity
 		return err
 	}
 
-	held.message.Registry = registry
+	held.message.Registry = registries.workload
+	held.message.Registries = registries.procedures
 
 	return nil
 }
 
-func (handler *Handler) openRegistry(
+// credentials is the registry access that one operation needs.
+type credentials struct {
+	workload *protocol.Registry
+
+	procedures []protocol.Registry
+}
+
+func (handler *Handler) openRegistries(
 	ctx context.Context,
 	caller agentIdentity,
 	manifest release.Manifest,
-) (*protocol.Registry, error) {
-	if handler.registries == nil || manifest.Workload.Image == "" {
-		return nil, nil
+) (credentials, error) {
+	var opened credentials
+
+	if handler.registries == nil {
+		return opened, nil
 	}
 
-	return handler.registries.Open(ctx, handler.pool, caller.workspace, manifest.Workload.Image)
+	workload := manifest.Workload
+	images := []string{workload.Image}
+
+	for _, name := range release.ListProcedures() {
+		if procedure := workload.SelectProcedure(name); procedure != nil && !slices.Contains(images, procedure.Image) {
+			images = append(images, procedure.Image)
+		}
+	}
+
+	for index, image := range images {
+		if image == "" {
+			continue
+		}
+
+		registry, err := handler.registries.Open(ctx, handler.pool, caller.workspace, image)
+
+		if err != nil {
+			return credentials{}, err
+		}
+
+		if index == 0 {
+			opened.workload = registry
+		} else if registry != nil {
+			opened.procedures = append(opened.procedures, *registry)
+		}
+	}
+
+	return opened, nil
 }
 
 // checkLease fails unless the agent still holds the attempt it is about to be sent.

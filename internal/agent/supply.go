@@ -25,6 +25,15 @@ var (
 	errConflict = errors.New("a host port is not free")
 )
 
+const (
+	// vacating is how long an instance waits for its own port, which the engine may hold for a moment after the
+	// container has stopped.
+	vacating = 5 * time.Second
+
+	// glancing separates looks at such a port.
+	glancing = 100 * time.Millisecond
+)
+
 // Range is the host ports an agent may give to instances, including both ends.
 type Range struct {
 	First int
@@ -135,6 +144,43 @@ func (registry *registry) assign(id string, ports, published []release.Port) (ma
 	registry.fixed[id] = reserved
 
 	return maps.Clone(allocation), nil
+}
+
+// owned returns the ports that already belong to the instance and that its container does not publish now.
+func (registry *registry) owned(id string, ports, published []release.Port) []release.Port {
+	registry.mutex.Lock()
+
+	defer registry.mutex.Unlock()
+
+	var owned []release.Port
+
+	for _, port := range ports {
+		if port.Host == 0 {
+			port.Host = registry.held[id][port.Name]
+		} else if !overlaps(registry.fixed[id], port) {
+			continue
+		}
+
+		if port.Host != 0 && !overlaps(published, port) {
+			owned = append(owned, port)
+		}
+	}
+
+	return owned
+}
+
+// vacate waits until the instance's own ports are free. One that stays in use belongs to something else by now, which
+// assign settles.
+func (agent *Agent) vacate(ctx context.Context, id string, ports, published []release.Port) {
+	limit := agent.clock.Elapsed() + vacating
+
+	for _, port := range agent.ports.owned(id, ports, published) {
+		for agent.ports.taken(port) && agent.clock.Elapsed() < limit {
+			if !pause(ctx, agent.clock, glancing) {
+				return
+			}
+		}
+	}
 }
 
 // reserved returns the fixed ports of an instance, including those of the release that it is replacing.
@@ -265,6 +311,8 @@ func (task *errand) supply(source release.Workload) (map[string]string, map[stri
 			published = observation.Ports
 		}
 
+		task.agent.vacate(task.soft, task.item.id, source.Ports, published)
+
 		allocation, err = task.agent.ports.assign(task.item.id, source.Ports, published)
 
 		if errors.Is(err, errConflict) {
@@ -287,6 +335,10 @@ func (task *errand) supply(source release.Workload) (map[string]string, map[stri
 
 	if address := agent.locate(task.soft); address != "" {
 		values[resolve.MachineAddress] = address
+	}
+
+	if limit := source.MemoryLimit(); limit > 0 {
+		values[resolve.MemoryLimit] = strconv.FormatInt(limit>>20, 10)
 	}
 
 	for _, port := range source.Ports {

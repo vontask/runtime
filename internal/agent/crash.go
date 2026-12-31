@@ -50,12 +50,16 @@ type Exit struct {
 
 	// Exhausted is true when the process was killed because it reached its memory limit.
 	Exhausted bool
+
+	// Severed is true when the engine itself stopped or restarted since, which takes applications down with it.
+	Severed bool
 }
 
 // Overseer is implemented by a provider that declares the crashes capability.
 type Overseer interface {
-	// Watch reports every exit until ctx ends or the provider can no longer be followed.
-	Watch(ctx context.Context, tell func(exit Exit)) error
+	// Watch reports every exit until ctx ends or the provider can no longer be followed. It begins with those since the
+	// given time that nobody asked for, as far as the provider still knows them. An exit may be reported again.
+	Watch(ctx context.Context, since time.Time, tell func(exit Exit)) error
 
 	// Examine returns the last exit of an application that has a crash policy and is not running, or nil.
 	Examine(ctx context.Context, instance string) (*Exit, error)
@@ -76,8 +80,71 @@ func (held engagement) covers(at time.Time) bool {
 	return !held.start.IsZero() && at.After(held.start) && (held.end.IsZero() || at.Before(held.end))
 }
 
+// vigil remembers until when the exits at each provider are known, so that those in between are found after a gap.
+type vigil struct {
+	path string
+
+	// mutex guards the times and which providers are being followed.
+	mutex    sync.Mutex
+	reached  map[string]time.Time
+	followed map[string]bool
+}
+
+func (vigil *vigil) load(path string) error {
+	vigil.path = path
+	vigil.reached = make(map[string]time.Time)
+	vigil.followed = make(map[string]bool)
+
+	err := readRecord(path, &vigil.reached)
+
+	// Without a record, exits of the past are unknown and nothing else is lost.
+	if errors.Is(err, errCorrupt) {
+		vigil.reached = make(map[string]time.Time)
+
+		return quarantine(path, path)
+	}
+
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+
+	return err
+}
+
+func (vigil *vigil) follow(name string, active bool) time.Time {
+	vigil.mutex.Lock()
+
+	defer vigil.mutex.Unlock()
+
+	vigil.followed[name] = active
+
+	return vigil.reached[name]
+}
+
+// advance records that every exit up to the given time was heard, for the providers that are being followed.
+func (vigil *vigil) advance(at time.Time) error {
+	vigil.mutex.Lock()
+
+	defer vigil.mutex.Unlock()
+
+	changed := false
+
+	for name, active := range vigil.followed {
+		if active && at.Sub(vigil.reached[name]) >= time.Minute {
+			vigil.reached[name] = at
+			changed = true
+		}
+	}
+
+	if !changed {
+		return nil
+	}
+
+	return writeRecord(vigil.path, vigil.reached)
+}
+
 // oversee acts on exits as soon as a provider reports them. Maintenance finds those that were missed.
-func (agent *Agent) oversee(ctx context.Context, provider Overseer) {
+func (agent *Agent) oversee(ctx context.Context, name string, provider Overseer) {
 	var pending sync.WaitGroup
 
 	defer pending.Wait()
@@ -86,10 +153,13 @@ func (agent *Agent) oversee(ctx context.Context, provider Overseer) {
 
 	for {
 		began := agent.clock.Elapsed()
+		since := agent.vigil.follow(name, true)
 
-		err := provider.Watch(ctx, func(exit Exit) {
+		err := provider.Watch(ctx, since, func(exit Exit) {
 			pending.Go(func() { agent.answer(ctx, exit) })
 		})
+
+		agent.vigil.follow(name, false)
 
 		if ctx.Err() != nil {
 			return
@@ -235,8 +305,8 @@ func (agent *Agent) tend(
 
 	settled.Handled = exit.Process
 
-	// The machine took the application down with it.
-	if exit.Started.Before(agent.booted(ctx)) {
+	// The machine or the engine took the application down with it.
+	if exit.Started.Before(agent.booted(ctx)) || (exit.Severed && !exit.Exhausted) {
 		if err := item.persist(settled); err != nil {
 			return err
 		}

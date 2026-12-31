@@ -51,9 +51,9 @@ None of these blocks present work. Each must be settled in its owning guide befo
 | The reconciler never moves an instance | Migration, draining, and evacuation | A recorded move that copies data and issues a new placement generation once the old agent has stopped the instance |
 | Published ports are open on every address of the machine | Private backends behind a proxy | Ports limited to chosen addresses, and networks that chosen instances share |
 | Storage limits are counted by the agent and act afterwards | Tenants who would fill a disk on purpose | None for limits and overcommitment, which `agent-protocol.md` defines. Exact limits need quotas of the filesystem as a further capability |
-| Volumes belong to one instance on one machine | Replacing or moving an instance with its data, shared storage, and file sessions on volumes | None for volumes themselves, which `agent-protocol.md` defines. Moving one needs the recorded move above, and sessions need a way to name a volume |
+| Volumes belong to one instance on one machine | Moving an instance with its data, and shared storage | None on one machine, where `agent-protocol.md` defines how a replacement takes over a volume. Moving one needs the recorded move above |
 | Resources are part of a release | Resizing one instance without a deployment | Decide which settings belong to the target, and keep releases reproducible |
-| A workload has one image and command | Installation, upgrades, and one-off jobs | Installation steps as recorded, repeatable operations with their own image, limits, and output, which reuse registry access and image cleanup |
+| Procedures belong to a release | One-off jobs | None for installations and upgrades, which `deployment-integrity.md` defines. A job needs an operation of its own that runs a procedure on request |
 | Grants stop at an application and environment | Access to one instance | None. `domain-model.md` makes a delegated instance a separate application |
 | `operator` covers every lifecycle action | Delegating only the console, or only files | None for the console and files. Backup and schedule routes check the permissions that `domain-model.md` reserves |
 | An agent belongs to one workspace | Several tenants sharing a machine | Close the gaps that `agent-protocol.md` lists under container isolation. Tenants on one machine share a workspace until then |
@@ -65,9 +65,8 @@ never contain the command or the output.
 
 ## Decisions that already fit
 
-- **Capabilities.** Providers already declare what they can do. Console, crashes, volumes, and limits are
-  capabilities already. Backups and installation become further ones, so an external panel can offer some and lack
-  others honestly.
+- **Capabilities.** Providers already declare what they can do, such as console, crashes, volumes, procedures, and
+  limits. Backups become a further one, so an external panel can offer some and lack others honestly.
 - **Leases and the ledger.** Backup, restore, installation, and migration are operations. They reuse the same fencing,
   replay protection, and recovery.
 - **The gate.** A schedule is another origin. It gets no permission of its own and passes the same policies as the
@@ -79,13 +78,13 @@ never contain the command or the output.
 
 ## Templates
 
-A template is a versioned definition with typed inputs. Applying one creates ordinary entries, variables, a workload,
-and target settings, and records the template version. The result has the same revisions, inheritance, and policies as
-anything written by hand. Updating to a newer template version is a draft with a visible difference, never a silent
-change.
+A template is a versioned definition with typed inputs, which an application pins through its workload entry.
+`application-templates.md` defines templates and the import of Eggs. The result has the same revisions, inheritance, and
+policies as anything written by hand, and updating to a newer version is a draft with a visible difference, never a
+silent change. Target settings, such as the number of replicas, are not part of a template.
 
-Behaviour that depends on the application belongs in its template: how to stop it, how to recognise readiness, which
-paths are data, and which commands save state before a backup.
+Behaviour that depends on the application belongs in its template: how to stop it, how to recognise readiness, and
+which paths are data, which it declares as volumes. Commands that save state before a backup are still to be added.
 
 ## External panels
 

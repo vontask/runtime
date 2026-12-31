@@ -1,0 +1,18 @@
+{
+  "meta": {"version": "PLCN_v1", "update_url": null},
+  "exported_at": "2024-06-01T00:00:00+00:00",
+  "name": "Chat Bot",
+  "author": "tests@example.com",
+  "uuid": "5f1d3f3e-3a49-4a0a-9a6c-0d5a3a7d1f11",
+  "description": "A bot that keeps running.",
+  "features": [],
+  "docker_images": {"Node 22": "registry.example.com/node:22"},
+  "file_denylist": [],
+  "startup": "node {{MAIN_FILE}}",
+  "config": {"files": "{}", "startup": "{\"done\": \"\"}", "logs": "{}", "stop": "^^SIGTERM"},
+  "scripts": {"installation": {"script": "", "container": "alpine:3.22", "entrypoint": "ash"}},
+  "variables": [
+    {"name": "Main file", "description": "", "env_variable": "MAIN_FILE", "default_value": "index.js", "user_viewable": true, "user_editable": true, "rules": ["required", "string", "max:16"], "sort": 1},
+    {"name": "Bot token", "description": "", "env_variable": "BOT_TOKEN", "default_value": "", "user_viewable": true, "user_editable": true, "rules": ["required", "string"], "sort": 2}
+  ]
+}

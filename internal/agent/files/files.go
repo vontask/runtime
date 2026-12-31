@@ -119,6 +119,11 @@ func Open(location string, options Options) (*Tree, error) {
 	return &Tree{root: root, options: options}, nil
 }
 
+// Root describes the open directory, which may have been moved since.
+func (tree *Tree) Root() (fs.FileInfo, error) {
+	return tree.root.Stat(".")
+}
+
 // Close releases the directory.
 func (tree *Tree) Close() error {
 	return tree.root.Close()

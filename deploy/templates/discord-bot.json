@@ -1,0 +1,88 @@
+{
+  "workload": {
+    "image": "node:22-bookworm-slim",
+    "command": [
+      "/bin/sh",
+      "-c",
+      "cd /app && exec node \"$START_FILE\""
+    ],
+    "mount": "/app",
+    "environment": {
+      "DISCORD_TOKEN": "${discord-token}",
+      "DATA_DIRECTORY": "/data",
+      "NODE_ENV": "production",
+      "START_FILE": "${start-file}"
+    },
+    "resources": {
+      "memoryBytes": 268435456,
+      "cpuMillis": 250
+    },
+    "limits": {
+      "memoryBytes": 536870912,
+      "processes": 256
+    },
+    "volumes": [
+      {
+        "name": "data",
+        "mount": "/data"
+      }
+    ],
+    "stop": {
+      "signal": "SIGTERM"
+    },
+    "stopSeconds": 15,
+    "crash": {
+      "restarts": 5,
+      "periodSeconds": 600
+    },
+    "install": {
+      "image": "node:22-bookworm",
+      "script": "set -eu\ngit clone --quiet --depth 1 --branch \"$REFERENCE\" -- \"$REPOSITORY\" /app\ncd /app\necho \"Installing commit $(git rev-parse HEAD).\"\nrm -rf .git\nif [ -f package-lock.json ]; then\n    npm ci --omit=dev --no-audit --no-fund\nelif [ -f package.json ]; then\n    npm install --omit=dev --no-audit --no-fund\nfi\n",
+      "environment": {
+        "REPOSITORY": "${repository}",
+        "REFERENCE": "${reference}",
+        "npm_config_cache": "/tmp/npm"
+      },
+      "limits": {
+        "memoryBytes": 1073741824,
+        "processes": 512,
+        "diskBytes": 2147483648
+      },
+      "timeoutSeconds": 900
+    }
+  },
+  "variables": [
+    {
+      "name": "discord-token",
+      "title": "Bot token",
+      "description": "The secret that holds the token from the Discord developer portal.",
+      "type": "secret",
+      "required": true
+    },
+    {
+      "name": "repository",
+      "title": "Repository",
+      "description": "The HTTPS address of a public Git repository with the bot's source.",
+      "type": "text",
+      "required": true,
+      "pattern": "^https://[^@]+$"
+    },
+    {
+      "name": "reference",
+      "title": "Branch or tag",
+      "description": "Changing it runs the installation again.",
+      "type": "text",
+      "default": "main",
+      "required": true,
+      "pattern": "^[0-9A-Za-z][0-9A-Za-z._/-]*$"
+    },
+    {
+      "name": "start-file",
+      "title": "Start file",
+      "type": "text",
+      "default": "index.js",
+      "required": true,
+      "pattern": "^[0-9A-Za-z_][0-9A-Za-z._/-]*$"
+    }
+  ]
+}

@@ -501,7 +501,7 @@ func TestPromotionRefusesObstructions(t *testing.T) {
 	w.write("config/users.db", "unmanaged")
 	tree, err := engine.Prepare(context.Background(), w.pack(map[string]string{"a": "x", "config": "file"}))
 	check(t, err)
-	if err := engine.Check(tree); !errors.Is(err, ErrObstructed) {
+	if err := engine.Check(Pointer{Tree: tree.ID}); !errors.Is(err, ErrObstructed) {
 		t.Fatalf("err = %v", err)
 	}
 	if _, err := engine.Promote(tree, "one"); !errors.Is(err, ErrObstructed) {

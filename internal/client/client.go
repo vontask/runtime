@@ -334,19 +334,19 @@ func (e DestinationState) Valid() bool {
 
 // Defines values for DiffStatus.
 const (
-	Added   DiffStatus = "added"
-	Changed DiffStatus = "changed"
-	Removed DiffStatus = "removed"
+	DiffStatusAdded   DiffStatus = "added"
+	DiffStatusChanged DiffStatus = "changed"
+	DiffStatusRemoved DiffStatus = "removed"
 )
 
 // Valid indicates whether the value is a known member of the DiffStatus enum.
 func (e DiffStatus) Valid() bool {
 	switch e {
-	case Added:
+	case DiffStatusAdded:
 		return true
-	case Changed:
+	case DiffStatusChanged:
 		return true
-	case Removed:
+	case DiffStatusRemoved:
 		return true
 	default:
 		return false
@@ -511,14 +511,17 @@ func (e HookPhase) Valid() bool {
 
 // Defines values for InstanceBatchAction.
 const (
-	InstanceBatchActionRestart InstanceBatchAction = "restart"
-	InstanceBatchActionStart   InstanceBatchAction = "start"
-	InstanceBatchActionStop    InstanceBatchAction = "stop"
+	InstanceBatchActionReinstall InstanceBatchAction = "reinstall"
+	InstanceBatchActionRestart   InstanceBatchAction = "restart"
+	InstanceBatchActionStart     InstanceBatchAction = "start"
+	InstanceBatchActionStop      InstanceBatchAction = "stop"
 )
 
 // Valid indicates whether the value is a known member of the InstanceBatchAction enum.
 func (e InstanceBatchAction) Valid() bool {
 	switch e {
+	case InstanceBatchActionReinstall:
+		return true
 	case InstanceBatchActionRestart:
 		return true
 	case InstanceBatchActionStart:
@@ -532,14 +535,17 @@ func (e InstanceBatchAction) Valid() bool {
 
 // Defines values for InstanceCommandAction.
 const (
-	InstanceCommandActionRestart InstanceCommandAction = "restart"
-	InstanceCommandActionStart   InstanceCommandAction = "start"
-	InstanceCommandActionStop    InstanceCommandAction = "stop"
+	InstanceCommandActionReinstall InstanceCommandAction = "reinstall"
+	InstanceCommandActionRestart   InstanceCommandAction = "restart"
+	InstanceCommandActionStart     InstanceCommandAction = "start"
+	InstanceCommandActionStop      InstanceCommandAction = "stop"
 )
 
 // Valid indicates whether the value is a known member of the InstanceCommandAction enum.
 func (e InstanceCommandAction) Valid() bool {
 	switch e {
+	case InstanceCommandActionReinstall:
+		return true
 	case InstanceCommandActionRestart:
 		return true
 	case InstanceCommandActionStart:
@@ -643,12 +649,14 @@ func (e OperationAttemptState) Valid() bool {
 
 // Defines values for OperationKind.
 const (
-	OperationKindDeploy  OperationKind = "deploy"
-	OperationKindErase   OperationKind = "erase"
-	OperationKindRemove  OperationKind = "remove"
-	OperationKindRestart OperationKind = "restart"
-	OperationKindStart   OperationKind = "start"
-	OperationKindStop    OperationKind = "stop"
+	OperationKindDeploy    OperationKind = "deploy"
+	OperationKindErase     OperationKind = "erase"
+	OperationKindReinstall OperationKind = "reinstall"
+	OperationKindRemove    OperationKind = "remove"
+	OperationKindRestart   OperationKind = "restart"
+	OperationKindStart     OperationKind = "start"
+	OperationKindStop      OperationKind = "stop"
+	OperationKindTakeover  OperationKind = "takeover"
 )
 
 // Valid indicates whether the value is a known member of the OperationKind enum.
@@ -658,6 +666,8 @@ func (e OperationKind) Valid() bool {
 		return true
 	case OperationKindErase:
 		return true
+	case OperationKindReinstall:
+		return true
 	case OperationKindRemove:
 		return true
 	case OperationKindRestart:
@@ -665,6 +675,8 @@ func (e OperationKind) Valid() bool {
 	case OperationKindStart:
 		return true
 	case OperationKindStop:
+		return true
+	case OperationKindTakeover:
 		return true
 	default:
 		return false
@@ -958,6 +970,7 @@ func (e ProposalState) Valid() bool {
 
 // Defines values for ReadinessKind.
 const (
+	ReadinessKindConsole ReadinessKind = "console"
 	ReadinessKindHTTP    ReadinessKind = "http"
 	ReadinessKindRunning ReadinessKind = "running"
 	ReadinessKindTCP     ReadinessKind = "tcp"
@@ -966,6 +979,8 @@ const (
 // Valid indicates whether the value is a known member of the ReadinessKind enum.
 func (e ReadinessKind) Valid() bool {
 	switch e {
+	case ReadinessKindConsole:
+		return true
 	case ReadinessKindHTTP:
 		return true
 	case ReadinessKindRunning:
@@ -1100,6 +1115,57 @@ func (e SubjectKind) Valid() bool {
 	case SubjectKindToken:
 		return true
 	case SubjectKindUser:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TemplateFindingOutcome.
+const (
+	TemplateFindingOutcomeChanged     TemplateFindingOutcome = "changed"
+	TemplateFindingOutcomeConverted   TemplateFindingOutcome = "converted"
+	TemplateFindingOutcomeUnsupported TemplateFindingOutcome = "unsupported"
+)
+
+// Valid indicates whether the value is a known member of the TemplateFindingOutcome enum.
+func (e TemplateFindingOutcome) Valid() bool {
+	switch e {
+	case TemplateFindingOutcomeChanged:
+		return true
+	case TemplateFindingOutcomeConverted:
+		return true
+	case TemplateFindingOutcomeUnsupported:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TemplateVariableType.
+const (
+	TemplateVariableTypeBoolean TemplateVariableType = "boolean"
+	TemplateVariableTypeChoice  TemplateVariableType = "choice"
+	TemplateVariableTypeInteger TemplateVariableType = "integer"
+	TemplateVariableTypeNumber  TemplateVariableType = "number"
+	TemplateVariableTypeSecret  TemplateVariableType = "secret"
+	TemplateVariableTypeText    TemplateVariableType = "text"
+)
+
+// Valid indicates whether the value is a known member of the TemplateVariableType enum.
+func (e TemplateVariableType) Valid() bool {
+	switch e {
+	case TemplateVariableTypeBoolean:
+		return true
+	case TemplateVariableTypeChoice:
+		return true
+	case TemplateVariableTypeInteger:
+		return true
+	case TemplateVariableTypeNumber:
+		return true
+	case TemplateVariableTypeSecret:
+		return true
+	case TemplateVariableTypeText:
 		return true
 	default:
 		return false
@@ -1666,8 +1732,13 @@ type Change struct {
 	// Variable Exactly one of `literal` and `secret` is set.
 	Variable *VariableSource `json:"variable,omitempty"`
 
-	// Workload A partial workload combined with inherited layers by JSON Merge Patch. A null property removes the inherited value.
+	// Workload A partial workload combined with inherited layers by JSON Merge Patch. A null property removes the inherited value. The property `template`, an object with an `id` and a `version`, pins the template version that lies beneath every layer.
 	Workload *WorkloadDocument `json:"workload,omitempty"`
+}
+
+// ChangeList defines model for ChangeList.
+type ChangeList struct {
+	Items []Change `json:"items"`
 }
 
 // ChangePage defines model for ChangePage.
@@ -1698,7 +1769,7 @@ type ChangePut struct {
 	// Variable Exactly one of `literal` and `secret` is set.
 	Variable *VariableSource `json:"variable,omitempty"`
 
-	// Workload A partial workload combined with inherited layers by JSON Merge Patch. A null property removes the inherited value.
+	// Workload A partial workload combined with inherited layers by JSON Merge Patch. A null property removes the inherited value. The property `template`, an object with an `id` and a `version`, pins the template version that lies beneath every layer.
 	Workload *WorkloadDocument `json:"workload,omitempty"`
 }
 
@@ -1987,11 +2058,11 @@ type DestinationUpdate struct {
 
 // Diff defines model for Diff.
 type Diff struct {
-	// AfterWorkload A partial workload combined with inherited layers by JSON Merge Patch. A null property removes the inherited value.
+	// AfterWorkload A partial workload combined with inherited layers by JSON Merge Patch. A null property removes the inherited value. The property `template`, an object with an `id` and a `version`, pins the template version that lies beneath every layer.
 	AfterWorkload *WorkloadDocument  `json:"afterWorkload,omitempty"`
 	ApplicationID openapi_types.UUID `json:"applicationId"`
 
-	// BeforeWorkload A partial workload combined with inherited layers by JSON Merge Patch. A null property removes the inherited value.
+	// BeforeWorkload A partial workload combined with inherited layers by JSON Merge Patch. A null property removes the inherited value. The property `template`, an object with an `id` and a `version`, pins the template version that lies beneath every layer.
 	BeforeWorkload  *WorkloadDocument  `json:"beforeWorkload,omitempty"`
 	EnvironmentID   openapi_types.UUID `json:"environmentId"`
 	Files           []DiffFile         `json:"files"`
@@ -2079,7 +2150,7 @@ type Effective struct {
 	Revision      int64               `json:"revision"`
 	Variables     []EffectiveVariable `json:"variables"`
 
-	// Workload A partial workload combined with inherited layers by JSON Merge Patch. A null property removes the inherited value.
+	// Workload A partial workload combined with inherited layers by JSON Merge Patch. A null property removes the inherited value. The property `template`, an object with an `id` and a `version`, pins the template version that lies beneath every layer.
 	Workload           WorkloadDocument `json:"workload"`
 	WorkloadProvenance []Provenance     `json:"workloadProvenance"`
 }
@@ -2167,7 +2238,7 @@ type Entry struct {
 	// Variable Exactly one of `literal` and `secret` is set.
 	Variable *VariableSource `json:"variable,omitempty"`
 
-	// Workload A partial workload combined with inherited layers by JSON Merge Patch. A null property removes the inherited value.
+	// Workload A partial workload combined with inherited layers by JSON Merge Patch. A null property removes the inherited value. The property `template`, an object with an `id` and a `version`, pins the template version that lies beneath every layer.
 	Workload *WorkloadDocument `json:"workload,omitempty"`
 }
 
@@ -3104,6 +3175,32 @@ type PrincipalGrant struct {
 	ScopeID  openapi_types.UUID `json:"scopeId"`
 }
 
+// Procedure A program that runs to its end in a container of its own. `install` fills an empty directory, whose content becomes part of the live files only as a whole. `upgrade` changes the live files and volumes once, while the application is stopped and before the release that defines it first starts.
+type Procedure struct {
+	// Command With `script`, the shell and its options. The default is `/bin/sh`.
+	Command     *[]string          `json:"command,omitempty"`
+	Environment *map[string]string `json:"environment,omitempty"`
+
+	// Image The image of the workload when absent.
+	Image *string `json:"image,omitempty"`
+
+	// Limits What the machine enforces while the application runs. Placement uses `resources` instead. An agent that cannot enforce a limit refuses the release.
+	Limits *Limits `json:"limits,omitempty"`
+
+	// Mount Where an installation writes. The default is the mount of the workload.
+	Mount *string `json:"mount,omitempty"`
+
+	// Repeatable Whether running an upgrade again after an unknown outcome does no harm.
+	Repeatable *bool `json:"repeatable,omitempty"`
+
+	// Script Passed to the shell as it is. References to variables are replaced only in `environment`.
+	Script *string `json:"script,omitempty"`
+
+	// TimeoutSeconds The default is 1800.
+	TimeoutSeconds *int    `json:"timeoutSeconds,omitempty"`
+	User           *string `json:"user,omitempty"`
+}
+
 // Proposal A listing includes the readiness only on request.
 type Proposal struct {
 	// Change One administrative request, with the properties its own endpoint takes.
@@ -3216,10 +3313,13 @@ type ProviderSignIn struct {
 
 // Readiness defines model for Readiness.
 type Readiness struct {
-	Kind           *ReadinessKind `json:"kind,omitempty"`
-	Path           *string        `json:"path,omitempty"`
-	Port           *string        `json:"port,omitempty"`
-	TimeoutSeconds *int           `json:"timeoutSeconds,omitempty"`
+	Kind *ReadinessKind `json:"kind,omitempty"`
+	Path *string        `json:"path,omitempty"`
+
+	// Pattern A regular expression that one line of the output has to match. Only for the kind `console`.
+	Pattern        *string `json:"pattern,omitempty"`
+	Port           *string `json:"port,omitempty"`
+	TimeoutSeconds *int    `json:"timeoutSeconds,omitempty"`
 }
 
 // ReadinessKind defines model for Readiness.Kind.
@@ -3668,6 +3768,15 @@ type SignInMethods struct {
 // Slug Lowercase letters, digits, and single hyphens between them.
 type Slug = string
 
+// StopRequest How the application is asked to stop. The default is the stop signal of its image.
+type StopRequest struct {
+	// Input One console line.
+	Input *string `json:"input,omitempty"`
+
+	// Signal Example: SIGINT
+	Signal *string `json:"signal,omitempty"`
+}
+
 // Subject defines model for Subject.
 type Subject struct {
 	ID   openapi_types.UUID `json:"id"`
@@ -3718,6 +3827,189 @@ type TargetStatus struct {
 	Ready   int `json:"ready"`
 	Running int `json:"running"`
 	Unknown int `json:"unknown"`
+}
+
+// Template defines model for Template.
+type Template struct {
+	ArchivedAt    *time.Time         `json:"archivedAt,omitempty"`
+	CreatedAt     time.Time          `json:"createdAt"`
+	Description   string             `json:"description"`
+	ID            openapi_types.UUID `json:"id"`
+	LatestVersion int                `json:"latestVersion"`
+	Name          string             `json:"name"`
+	ScopeID       openapi_types.UUID `json:"scopeId"`
+	UpdatedAt     time.Time          `json:"updatedAt"`
+}
+
+// TemplateApply defines model for TemplateApply.
+type TemplateApply struct {
+	// EnvironmentID Omit to apply to every environment.
+	EnvironmentID *openapi_types.UUID `json:"environmentId,omitempty"`
+
+	// ScopeID Usually an application.
+	ScopeID    openapi_types.UUID `json:"scopeId"`
+	TemplateID openapi_types.UUID `json:"templateId"`
+	Variables  *[]TemplateValue   `json:"variables,omitempty"`
+
+	// Version The newest version is pinned when this is absent.
+	Version *int `json:"version,omitempty"`
+}
+
+// TemplateConversion defines model for TemplateConversion.
+type TemplateConversion struct {
+	// Definition What a template version contains. The resolver places it beneath every configuration entry, so an application can replace any part of it. A definition must not contain a secret value.
+	Definition  TemplateDefinition `json:"definition"`
+	Description string             `json:"description"`
+	Name        string             `json:"name"`
+	Origin      string             `json:"origin"`
+	Report      []TemplateFinding  `json:"report"`
+	Template    *Template          `json:"template,omitempty"`
+}
+
+// TemplateCreate defines model for TemplateCreate.
+type TemplateCreate struct {
+	// Definition What a template version contains. The resolver places it beneath every configuration entry, so an application can replace any part of it. A definition must not contain a secret value.
+	Definition  TemplateDefinition `json:"definition"`
+	Description *string            `json:"description,omitempty"`
+	Name        string             `json:"name"`
+
+	// Note What changed.
+	Note *string `json:"note,omitempty"`
+
+	// ScopeID The template can be used at this scope and beneath it.
+	ScopeID openapi_types.UUID `json:"scopeId"`
+}
+
+// TemplateDefinition What a template version contains. The resolver places it beneath every configuration entry, so an application can replace any part of it. A definition must not contain a secret value.
+type TemplateDefinition = json.RawMessage
+
+// TemplateFinding What became of one part of an imported Egg.
+type TemplateFinding struct {
+	// Field The part's place in the Egg.
+	Field   string `json:"field"`
+	Message string `json:"message"`
+
+	// Outcome A `converted` part behaves as before. A `changed` one behaves differently or needs a decision. An `unsupported` one has no effect.
+	Outcome TemplateFindingOutcome `json:"outcome"`
+}
+
+// TemplateFindingOutcome A `converted` part behaves as before. A `changed` one behaves differently or needs a decision. An `unsupported` one has no effect.
+type TemplateFindingOutcome string
+
+// TemplateImport defines model for TemplateImport.
+type TemplateImport struct {
+	// Content The exported Egg.
+	Content string `json:"content"`
+
+	// Name Defaults to the Egg's name.
+	Name *string `json:"name,omitempty"`
+
+	// Port The port the application listens on, which an Egg does not say.
+	Port *int `json:"port,omitempty"`
+
+	// Preview Convert without storing anything.
+	Preview *bool              `json:"preview,omitempty"`
+	ScopeID openapi_types.UUID `json:"scopeId"`
+
+	// TemplateID Add a version to this template instead of creating one.
+	TemplateID *openapi_types.UUID `json:"templateId,omitempty"`
+}
+
+// TemplatePage defines model for TemplatePage.
+type TemplatePage struct {
+	Items      []Template `json:"items"`
+	NextCursor *string    `json:"nextCursor,omitempty"`
+}
+
+// TemplateUpdate defines model for TemplateUpdate.
+type TemplateUpdate struct {
+	Description *string `json:"description,omitempty"`
+	Name        *string `json:"name,omitempty"`
+}
+
+// TemplateUse defines model for TemplateUse.
+type TemplateUse struct {
+	EntryID       openapi_types.UUID  `json:"entryId"`
+	EnvironmentID *openapi_types.UUID `json:"environmentId,omitempty"`
+	ScopeID       openapi_types.UUID  `json:"scopeId"`
+	ScopePath     string              `json:"scopePath"`
+	Version       int                 `json:"version"`
+}
+
+// TemplateUsePage defines model for TemplateUsePage.
+type TemplateUsePage struct {
+	Items      []TemplateUse `json:"items"`
+	NextCursor *string       `json:"nextCursor,omitempty"`
+}
+
+// TemplateValue defines model for TemplateValue.
+type TemplateValue struct {
+	Name string `json:"name"`
+
+	// Source Exactly one of `literal` and `secret` is set.
+	Source VariableSource `json:"source"`
+}
+
+// TemplateVariable A configuration variable that the template needs. An effective value that breaks these rules prevents publication.
+type TemplateVariable struct {
+	Choices *[]string `json:"choices,omitempty"`
+
+	// Default A secret has none.
+	Default     *string  `json:"default,omitempty"`
+	Description *string  `json:"description,omitempty"`
+	MaxLength   *int     `json:"maxLength,omitempty"`
+	Maximum     *float32 `json:"maximum,omitempty"`
+	MinLength   *int     `json:"minLength,omitempty"`
+	Minimum     *float32 `json:"minimum,omitempty"`
+	Name        string   `json:"name"`
+
+	// Pattern An RE2 expression that has to match somewhere in the value.
+	Pattern *string `json:"pattern,omitempty"`
+
+	// Required Refuse an empty value.
+	Required *bool   `json:"required,omitempty"`
+	Title    *string `json:"title,omitempty"`
+
+	// Type A `secret` accepts only a reference to a stored secret. A `boolean` accepts true, false, 1, and 0.
+	Type TemplateVariableType `json:"type"`
+}
+
+// TemplateVariableType A `secret` accepts only a reference to a stored secret. A `boolean` accepts true, false, 1, and 0.
+type TemplateVariableType string
+
+// TemplateVersion defines model for TemplateVersion.
+type TemplateVersion struct {
+	// Author Who performed an action. The name is the one recorded at the time.
+	Author    Actor     `json:"author"`
+	CreatedAt time.Time `json:"createdAt"`
+
+	// Definition What a template version contains. The resolver places it beneath every configuration entry, so an application can replace any part of it. A definition must not contain a secret value.
+	Definition *TemplateDefinition `json:"definition,omitempty"`
+
+	// Digest SHA-256 of the definition.
+	Digest string  `json:"digest"`
+	Note   *string `json:"note,omitempty"`
+
+	// Origin The export version of the Egg it was made from, such as `PTDL_v2`.
+	Origin     *string            `json:"origin,omitempty"`
+	Report     *[]TemplateFinding `json:"report,omitempty"`
+	TemplateID openapi_types.UUID `json:"templateId"`
+	Version    int                `json:"version"`
+}
+
+// TemplateVersionCreate defines model for TemplateVersionCreate.
+type TemplateVersionCreate struct {
+	// Definition What a template version contains. The resolver places it beneath every configuration entry, so an application can replace any part of it. A definition must not contain a secret value.
+	Definition TemplateDefinition `json:"definition"`
+
+	// Note What changed.
+	Note *string `json:"note,omitempty"`
+}
+
+// TemplateVersionPage defines model for TemplateVersionPage.
+type TemplateVersionPage struct {
+	Items      []TemplateVersion `json:"items"`
+	NextCursor *string           `json:"nextCursor,omitempty"`
 }
 
 // Token defines model for Token.
@@ -3915,6 +4207,18 @@ type Volume struct {
 	SizeBytes *int64 `json:"sizeBytes,omitempty"`
 }
 
+// VolumeTakeover defines model for VolumeTakeover.
+type VolumeTakeover struct {
+	// Replace Exchange the volumes even if the instance's own holds data.
+	Replace *bool `json:"replace,omitempty"`
+
+	// SourceInstanceID The removed instance.
+	SourceInstanceID openapi_types.UUID `json:"sourceInstanceId"`
+
+	// SourceVolume The volume's name there. The default is the same name.
+	SourceVolume *string `json:"sourceVolume,omitempty"`
+}
+
 // Webhook defines model for Webhook.
 type Webhook struct {
 	// Code Why the latest attempt failed.
@@ -4049,22 +4353,31 @@ type Workload struct {
 	Hooks *Hooks  `json:"hooks,omitempty"`
 	Image *string `json:"image,omitempty"`
 
+	// Install A program that runs to its end in a container of its own. `install` fills an empty directory, whose content becomes part of the live files only as a whole. `upgrade` changes the live files and volumes once, while the application is stopped and before the release that defines it first starts.
+	Install *Procedure `json:"install,omitempty"`
+
 	// Limits What the machine enforces while the application runs. Placement uses `resources` instead. An agent that cannot enforce a limit refuses the release.
-	Limits      *Limits    `json:"limits,omitempty"`
-	Live        *bool      `json:"live,omitempty"`
-	Mount       *string    `json:"mount,omitempty"`
-	Ports       *[]Port    `json:"ports,omitempty"`
-	Readiness   *Readiness `json:"readiness,omitempty"`
-	Resources   *Resources `json:"resources,omitempty"`
-	Rollout     *Rollout   `json:"rollout,omitempty"`
-	StopSeconds *int       `json:"stopSeconds,omitempty"`
+	Limits    *Limits    `json:"limits,omitempty"`
+	Live      *bool      `json:"live,omitempty"`
+	Mount     *string    `json:"mount,omitempty"`
+	Ports     *[]Port    `json:"ports,omitempty"`
+	Readiness *Readiness `json:"readiness,omitempty"`
+	Resources *Resources `json:"resources,omitempty"`
+	Rollout   *Rollout   `json:"rollout,omitempty"`
+
+	// Stop How the application is asked to stop. The default is the stop signal of its image.
+	Stop        *StopRequest `json:"stop,omitempty"`
+	StopSeconds *int         `json:"stopSeconds,omitempty"`
+
+	// Upgrade A program that runs to its end in a container of its own. `install` fills an empty directory, whose content becomes part of the live files only as a whole. `upgrade` changes the live files and volumes once, while the application is stopped and before the release that defines it first starts.
+	Upgrade *Procedure `json:"upgrade,omitempty"`
 
 	// User A numeric user, or user and group joined by a colon.
 	User    *string   `json:"user,omitempty"`
 	Volumes *[]Volume `json:"volumes,omitempty"`
 }
 
-// WorkloadDocument A partial workload combined with inherited layers by JSON Merge Patch. A null property removes the inherited value.
+// WorkloadDocument A partial workload combined with inherited layers by JSON Merge Patch. A null property removes the inherited value. The property `template`, an object with an `id` and a `version`, pins the template version that lies beneath every layer.
 type WorkloadDocument = json.RawMessage
 
 // Workspace defines model for Workspace.
@@ -4194,8 +4507,17 @@ type ScopeID = openapi_types.UUID
 // SecretID defines model for SecretId.
 type SecretID = openapi_types.UUID
 
+// TemplatePath defines model for TemplatePath.
+type TemplatePath = openapi_types.UUID
+
 // UploadPath defines model for UploadPath.
 type UploadPath = openapi_types.UUID
+
+// VolumeFilter defines model for VolumeFilter.
+type VolumeFilter = string
+
+// VolumePath defines model for VolumePath.
+type VolumePath = string
 
 // WebhookDeliveryPath defines model for WebhookDeliveryPath.
 type WebhookDeliveryPath = openapi_types.UUID
@@ -4576,11 +4898,23 @@ type StreamConsoleParams struct {
 type ListFilesParams struct {
 	// Path The live directory itself when absent.
 	Path *string `form:"path,omitempty" json:"path,omitempty"`
+
+	// Volume Work in this volume instead of the live directory. Nothing in a volume belongs to a release, so `managed` has no effect there.
+	Volume *VolumeFilter `form:"volume,omitempty" json:"volume,omitempty"`
+}
+
+// CompressFilesParams defines parameters for CompressFiles.
+type CompressFilesParams struct {
+	// Volume Work in this volume instead of the live directory. Nothing in a volume belongs to a release, so `managed` has no effect there.
+	Volume *VolumeFilter `form:"volume,omitempty" json:"volume,omitempty"`
 }
 
 // DownloadFileParams defines parameters for DownloadFile.
 type DownloadFileParams struct {
 	Path FilePath `form:"path" json:"path"`
+
+	// Volume Work in this volume instead of the live directory. Nothing in a volume belongs to a release, so `managed` has no effect there.
+	Volume *VolumeFilter `form:"volume,omitempty" json:"volume,omitempty"`
 }
 
 // UploadFileParams defines parameters for UploadFile.
@@ -4595,11 +4929,53 @@ type UploadFileParams struct {
 
 	// Managed Allow a change to a file that the active release owns.
 	Managed *bool `form:"managed,omitempty" json:"managed,omitempty"`
+
+	// Volume Work in this volume instead of the live directory. Nothing in a volume belongs to a release, so `managed` has no effect there.
+	Volume *VolumeFilter `form:"volume,omitempty" json:"volume,omitempty"`
+}
+
+// DeleteFilesParams defines parameters for DeleteFiles.
+type DeleteFilesParams struct {
+	// Volume Work in this volume instead of the live directory. Nothing in a volume belongs to a release, so `managed` has no effect there.
+	Volume *VolumeFilter `form:"volume,omitempty" json:"volume,omitempty"`
+}
+
+// ExtractFileParams defines parameters for ExtractFile.
+type ExtractFileParams struct {
+	// Volume Work in this volume instead of the live directory. Nothing in a volume belongs to a release, so `managed` has no effect there.
+	Volume *VolumeFilter `form:"volume,omitempty" json:"volume,omitempty"`
+}
+
+// CreateFolderParams defines parameters for CreateFolder.
+type CreateFolderParams struct {
+	// Volume Work in this volume instead of the live directory. Nothing in a volume belongs to a release, so `managed` has no effect there.
+	Volume *VolumeFilter `form:"volume,omitempty" json:"volume,omitempty"`
+}
+
+// MoveFileParams defines parameters for MoveFile.
+type MoveFileParams struct {
+	// Volume Work in this volume instead of the live directory. Nothing in a volume belongs to a release, so `managed` has no effect there.
+	Volume *VolumeFilter `form:"volume,omitempty" json:"volume,omitempty"`
 }
 
 // ReadFileParams defines parameters for ReadFile.
 type ReadFileParams struct {
 	Path FilePath `form:"path" json:"path"`
+
+	// Volume Work in this volume instead of the live directory. Nothing in a volume belongs to a release, so `managed` has no effect there.
+	Volume *VolumeFilter `form:"volume,omitempty" json:"volume,omitempty"`
+}
+
+// WriteFileParams defines parameters for WriteFile.
+type WriteFileParams struct {
+	// Volume Work in this volume instead of the live directory. Nothing in a volume belongs to a release, so `managed` has no effect there.
+	Volume *VolumeFilter `form:"volume,omitempty" json:"volume,omitempty"`
+}
+
+// TakeVolumeParams defines parameters for TakeVolume.
+type TakeVolumeParams struct {
+	// IdempotencyKey Repeating a key returns the original result. Reusing one with a different request fails with `idempotency_mismatch`.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
 }
 
 // ListMembersParams defines parameters for ListMembers.
@@ -4777,6 +5153,34 @@ type ListTargetsParams struct {
 	EnvironmentID *EnvironmentFilter `form:"environmentId,omitempty" json:"environmentId,omitempty"`
 }
 
+// ListTemplatesParams defines parameters for ListTemplates.
+type ListTemplatesParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor  *Cursor      `form:"cursor,omitempty" json:"cursor,omitempty"`
+	ScopeID *ScopeFilter `form:"scopeId,omitempty" json:"scopeId,omitempty"`
+
+	// Archived Include archived templates.
+	Archived *bool `form:"archived,omitempty" json:"archived,omitempty"`
+}
+
+// ListTemplateUsesParams defines parameters for ListTemplateUses.
+type ListTemplateUsesParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// ListTemplateVersionsParams defines parameters for ListTemplateVersions.
+type ListTemplateVersionsParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
 // ListTokensParams defines parameters for ListTokens.
 type ListTokensParams struct {
 	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
@@ -4903,6 +5307,9 @@ type PutChangeJSONRequestBody = ChangePut
 // PublishDraftJSONRequestBody defines body for PublishDraft for application/json ContentType.
 type PublishDraftJSONRequestBody = DraftPublish
 
+// ApplyTemplateJSONRequestBody defines body for ApplyTemplate for application/json ContentType.
+type ApplyTemplateJSONRequestBody = TemplateApply
+
 // CreateEnrolmentJSONRequestBody defines body for CreateEnrolment for application/json ContentType.
 type CreateEnrolmentJSONRequestBody = EnrolmentCreate
 
@@ -4944,6 +5351,9 @@ type MoveFileJSONRequestBody = FileMove
 
 // WriteFileJSONRequestBody defines body for WriteFile for application/json ContentType.
 type WriteFileJSONRequestBody = FileWrite
+
+// TakeVolumeJSONRequestBody defines body for TakeVolume for application/json ContentType.
+type TakeVolumeJSONRequestBody = VolumeTakeover
 
 // CreateMemberJSONRequestBody defines body for CreateMember for application/json ContentType.
 type CreateMemberJSONRequestBody = MemberCreate
@@ -4995,6 +5405,18 @@ type CreateSecretJSONRequestBody = SecretCreate
 
 // CreateVersionJSONRequestBody defines body for CreateVersion for application/json ContentType.
 type CreateVersionJSONRequestBody = VersionCreate
+
+// CreateTemplateJSONRequestBody defines body for CreateTemplate for application/json ContentType.
+type CreateTemplateJSONRequestBody = TemplateCreate
+
+// ImportTemplateJSONRequestBody defines body for ImportTemplate for application/json ContentType.
+type ImportTemplateJSONRequestBody = TemplateImport
+
+// UpdateTemplateJSONRequestBody defines body for UpdateTemplate for application/json ContentType.
+type UpdateTemplateJSONRequestBody = TemplateUpdate
+
+// CreateTemplateVersionJSONRequestBody defines body for CreateTemplateVersion for application/json ContentType.
+type CreateTemplateVersionJSONRequestBody = TemplateVersionCreate
 
 // CreateTokenJSONRequestBody defines body for CreateToken for application/json ContentType.
 type CreateTokenJSONRequestBody = TokenCreate
@@ -6022,6 +6444,24 @@ type ClientInterface interface {
 	// Corresponds with GET /workspaces/{workspaceId}/drafts/{draftId}/readiness (the `GetDraftReadiness` operationId).
 	GetDraftReadiness(ctx context.Context, workspaceID WorkspaceID, draftID DraftPath, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ApplyTemplateWithBody Pin a template version in a draft, and set variables it needs.
+	//
+	// Writes ordinary changes: the workload entry at the scope keeps everything else it says, and each variable becomes a variable entry. Applications resolve with the version as soon as the draft is published, so its preview and difference show the effect of a first use and of an upgrade.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /workspaces/{workspaceId}/drafts/{draftId}/template (the `ApplyTemplate` operationId).
+	ApplyTemplateWithBody(ctx context.Context, workspaceID WorkspaceID, draftID DraftPath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ApplyTemplate Pin a template version in a draft, and set variables it needs.
+	//
+	// Writes ordinary changes: the workload entry at the scope keeps everything else it says, and each variable becomes a variable entry. Applications resolve with the version as soon as the draft is published, so its preview and difference show the effect of a first use and of an upgrade.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /workspaces/{workspaceId}/drafts/{draftId}/template (the `ApplyTemplate` operationId).
+	ApplyTemplate(ctx context.Context, workspaceID WorkspaceID, draftID DraftPath, body ApplyTemplateJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetEffectivePolicy Explain which policies decide a change at one place.
 	//
 	// A real change takes the combined requirements of every place it touches and every application it affects.
@@ -6172,7 +6612,7 @@ type ClientInterface interface {
 	// Corresponds with GET /workspaces/{workspaceId}/instances (the `ListInstances` operationId).
 	ListInstances(ctx context.Context, workspaceID WorkspaceID, params *ListInstancesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// CommandInstancesWithBody Start, stop, or restart several instances at once.
+	// CommandInstancesWithBody Start, stop, restart, or reinstall several instances at once.
 	//
 	// Commands each instance on its own, so some can be refused while others are queued. `maxUnavailable` does not apply. Restart the target instead to keep it available.
 	//
@@ -6181,7 +6621,7 @@ type ClientInterface interface {
 	// Corresponds with POST /workspaces/{workspaceId}/instances/commands (the `CommandInstances` operationId).
 	CommandInstancesWithBody(ctx context.Context, workspaceID WorkspaceID, params *CommandInstancesParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// CommandInstances Start, stop, or restart several instances at once.
+	// CommandInstances Start, stop, restart, or reinstall several instances at once.
 	//
 	// Commands each instance on its own, so some can be refused while others are queued. `maxUnavailable` does not apply. Restart the target instead to keep it available.
 	//
@@ -6195,14 +6635,18 @@ type ClientInterface interface {
 	// Corresponds with GET /workspaces/{workspaceId}/instances/{instanceId} (the `GetInstance` operationId).
 	GetInstance(ctx context.Context, workspaceID WorkspaceID, instanceID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// CommandInstanceWithBody Start, stop, or restart an instance.
+	// CommandInstanceWithBody Start, stop, restart, or reinstall an instance.
+	//
+	// `reinstall` runs the installation procedure of the active release again and replaces the files that it produced before. Volumes and files that nothing manages stay. The instance keeps its previous files when the procedure fails, and returns to the state it was wanted in.
 	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/commands (the `CommandInstance` operationId).
 	CommandInstanceWithBody(ctx context.Context, workspaceID WorkspaceID, instanceID openapi_types.UUID, params *CommandInstanceParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// CommandInstance Start, stop, or restart an instance.
+	// CommandInstance Start, stop, restart, or reinstall an instance.
+	//
+	// `reinstall` runs the installation procedure of the active release again and replaces the files that it produced before. Volumes and files that nothing manages stay. The instance keeps its previous files when the procedure fails, and returns to the state it was wanted in.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -6262,7 +6706,7 @@ type ClientInterface interface {
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/compress (the `CompressFiles` operationId).
-	CompressFilesWithBody(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+	CompressFilesWithBody(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *CompressFilesParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CompressFiles Pack files and folders into a new archive.
 	//
@@ -6271,7 +6715,7 @@ type ClientInterface interface {
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/compress (the `CompressFiles` operationId).
-	CompressFiles(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, body CompressFilesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+	CompressFiles(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *CompressFilesParams, body CompressFilesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DownloadFile Download a file.
 	//
@@ -6294,14 +6738,14 @@ type ClientInterface interface {
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/delete (the `DeleteFiles` operationId).
-	DeleteFilesWithBody(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+	DeleteFilesWithBody(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *DeleteFilesParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DeleteFiles Delete files and folders with everything in them.
 	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/delete (the `DeleteFiles` operationId).
-	DeleteFiles(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, body DeleteFilesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+	DeleteFiles(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *DeleteFilesParams, body DeleteFilesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ExtractFileWithBody Unpack an archive into a folder.
 	//
@@ -6310,7 +6754,7 @@ type ClientInterface interface {
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/extract (the `ExtractFile` operationId).
-	ExtractFileWithBody(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+	ExtractFileWithBody(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *ExtractFileParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ExtractFile Unpack an archive into a folder.
 	//
@@ -6319,35 +6763,35 @@ type ClientInterface interface {
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/extract (the `ExtractFile` operationId).
-	ExtractFile(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, body ExtractFileJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+	ExtractFile(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *ExtractFileParams, body ExtractFileJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CreateFolderWithBody Create a folder in an existing one.
 	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/folders (the `CreateFolder` operationId).
-	CreateFolderWithBody(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+	CreateFolderWithBody(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *CreateFolderParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CreateFolder Create a folder in an existing one.
 	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/folders (the `CreateFolder` operationId).
-	CreateFolder(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, body CreateFolderJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+	CreateFolder(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *CreateFolderParams, body CreateFolderJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// MoveFileWithBody Move or rename a file or folder.
 	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/move (the `MoveFile` operationId).
-	MoveFileWithBody(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+	MoveFileWithBody(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *MoveFileParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// MoveFile Move or rename a file or folder.
 	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/move (the `MoveFile` operationId).
-	MoveFile(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, body MoveFileJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+	MoveFile(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *MoveFileParams, body MoveFileJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ReadFile Read a text file of at most 1 MiB.
 	//
@@ -6363,7 +6807,7 @@ type ClientInterface interface {
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with PUT /workspaces/{workspaceId}/instances/{instanceId}/files/text (the `WriteFile` operationId).
-	WriteFileWithBody(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+	WriteFileWithBody(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *WriteFileParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// WriteFile Create or replace a text file of at most 1 MiB.
 	//
@@ -6372,12 +6816,30 @@ type ClientInterface interface {
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with PUT /workspaces/{workspaceId}/instances/{instanceId}/files/text (the `WriteFile` operationId).
-	WriteFile(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, body WriteFileJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+	WriteFile(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *WriteFileParams, body WriteFileJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetInstanceUsage Report what an instance uses now and used in the last day.
 	//
 	// Corresponds with GET /workspaces/{workspaceId}/instances/{instanceId}/usage (the `GetInstanceUsage` operationId).
 	GetInstanceUsage(ctx context.Context, workspaceID WorkspaceID, instanceID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// TakeVolumeWithBody Give an instance a volume that a removed instance left.
+	//
+	// Needs `instance.control` and `file.write` for both instances. The instance must be stopped and on the agent that keeps the volume. What it held in its own volume takes the other place and is retained, so nothing is deleted. Fails with `volume_occupied` when there is such data and `replace` is not set.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/volumes/{volume}/takeover (the `TakeVolume` operationId).
+	TakeVolumeWithBody(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, volume VolumePath, params *TakeVolumeParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// TakeVolume Give an instance a volume that a removed instance left.
+	//
+	// Needs `instance.control` and `file.write` for both instances. The instance must be stopped and on the agent that keeps the volume. What it held in its own volume takes the other place and is retained, so nothing is deleted. Fails with `volume_occupied` when there is such data and `replace` is not set.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/volumes/{volume}/takeover (the `TakeVolume` operationId).
+	TakeVolume(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, volume VolumePath, params *TakeVolumeParams, body TakeVolumeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListMembers List members.
 	//
@@ -6876,6 +7338,102 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /workspaces/{workspaceId}/targets (the `ListTargets` operationId).
 	ListTargets(ctx context.Context, workspaceID WorkspaceID, params *ListTargetsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListTemplates List the templates of every scope that the caller can read, or that contains one.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/templates (the `ListTemplates` operationId).
+	ListTemplates(ctx context.Context, workspaceID WorkspaceID, params *ListTemplatesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateTemplateWithBody Create a template with its first version.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/templates (the `CreateTemplate` operationId).
+	CreateTemplateWithBody(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateTemplate Create a template with its first version.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/templates (the `CreateTemplate` operationId).
+	CreateTemplate(ctx context.Context, workspaceID WorkspaceID, body CreateTemplateJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ImportTemplateWithBody Convert a Pterodactyl or Pelican Egg into a template version.
+	//
+	// Accepts the export versions PTDL_v1, PTDL_v2, PLCN_v1, PLCN_v2, and PLCN_v3, as JSON or YAML. Converting an Egg runs none of its scripts and opens none of its addresses. With `preview`, nothing is stored.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/templates/import (the `ImportTemplate` operationId).
+	ImportTemplateWithBody(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ImportTemplate Convert a Pterodactyl or Pelican Egg into a template version.
+	//
+	// Accepts the export versions PTDL_v1, PTDL_v2, PLCN_v1, PLCN_v2, and PLCN_v3, as JSON or YAML. Converting an Egg runs none of its scripts and opens none of its addresses. With `preview`, nothing is stored.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/templates/import (the `ImportTemplate` operationId).
+	ImportTemplate(ctx context.Context, workspaceID WorkspaceID, body ImportTemplateJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ArchiveTemplate Archive a template.
+	//
+	// Frees its name. Applications that pin one of its versions keep it, and no other can start to use it.
+	//
+	// Corresponds with DELETE /workspaces/{workspaceId}/templates/{templateId} (the `ArchiveTemplate` operationId).
+	ArchiveTemplate(ctx context.Context, workspaceID WorkspaceID, templateID TemplatePath, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetTemplate Read a template.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/templates/{templateId} (the `GetTemplate` operationId).
+	GetTemplate(ctx context.Context, workspaceID WorkspaceID, templateID TemplatePath, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateTemplateWithBody Change a template's name or description.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PATCH /workspaces/{workspaceId}/templates/{templateId} (the `UpdateTemplate` operationId).
+	UpdateTemplateWithBody(ctx context.Context, workspaceID WorkspaceID, templateID TemplatePath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateTemplate Change a template's name or description.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PATCH /workspaces/{workspaceId}/templates/{templateId} (the `UpdateTemplate` operationId).
+	UpdateTemplate(ctx context.Context, workspaceID WorkspaceID, templateID TemplatePath, body UpdateTemplateJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListTemplateUses List the published workload entries that pin the template.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/templates/{templateId}/uses (the `ListTemplateUses` operationId).
+	ListTemplateUses(ctx context.Context, workspaceID WorkspaceID, templateID TemplatePath, params *ListTemplateUsesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListTemplateVersions List a template's versions, newest first, without their definitions.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/templates/{templateId}/versions (the `ListTemplateVersions` operationId).
+	ListTemplateVersions(ctx context.Context, workspaceID WorkspaceID, templateID TemplatePath, params *ListTemplateVersionsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateTemplateVersionWithBody Add a version.
+	//
+	// A version never changes. Applications keep the version they pin until a published draft pins another. Repeating the newest definition returns the existing version.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/templates/{templateId}/versions (the `CreateTemplateVersion` operationId).
+	CreateTemplateVersionWithBody(ctx context.Context, workspaceID WorkspaceID, templateID TemplatePath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateTemplateVersion Add a version.
+	//
+	// A version never changes. Applications keep the version they pin until a published draft pins another. Repeating the newest definition returns the existing version.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/templates/{templateId}/versions (the `CreateTemplateVersion` operationId).
+	CreateTemplateVersion(ctx context.Context, workspaceID WorkspaceID, templateID TemplatePath, body CreateTemplateVersionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetTemplateVersion Read a version with its definition and import report.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/templates/{templateId}/versions/{version} (the `GetTemplateVersion` operationId).
+	GetTemplateVersion(ctx context.Context, workspaceID WorkspaceID, templateID TemplatePath, version int, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListTokens List API tokens.
 	//
@@ -9251,6 +9809,44 @@ func (c *Client) GetDraftReadiness(ctx context.Context, workspaceID WorkspaceID,
 	return c.Client.Do(req)
 }
 
+// ApplyTemplateWithBody Pin a template version in a draft, and set variables it needs.
+//
+// Writes ordinary changes: the workload entry at the scope keeps everything else it says, and each variable becomes a variable entry. Applications resolve with the version as soon as the draft is published, so its preview and difference show the effect of a first use and of an upgrade.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /workspaces/{workspaceId}/drafts/{draftId}/template (the `ApplyTemplate` operationId).
+func (c *Client) ApplyTemplateWithBody(ctx context.Context, workspaceID WorkspaceID, draftID DraftPath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewApplyTemplateRequestWithBody(c.Server, workspaceID, draftID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ApplyTemplate Pin a template version in a draft, and set variables it needs.
+//
+// Writes ordinary changes: the workload entry at the scope keeps everything else it says, and each variable becomes a variable entry. Applications resolve with the version as soon as the draft is published, so its preview and difference show the effect of a first use and of an upgrade.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /workspaces/{workspaceId}/drafts/{draftId}/template (the `ApplyTemplate` operationId).
+func (c *Client) ApplyTemplate(ctx context.Context, workspaceID WorkspaceID, draftID DraftPath, body ApplyTemplateJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewApplyTemplateRequest(c.Server, workspaceID, draftID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetEffectivePolicy Explain which policies decide a change at one place.
 //
 // A real change takes the combined requirements of every place it touches and every application it affects.
@@ -9621,7 +10217,7 @@ func (c *Client) ListInstances(ctx context.Context, workspaceID WorkspaceID, par
 	return c.Client.Do(req)
 }
 
-// CommandInstancesWithBody Start, stop, or restart several instances at once.
+// CommandInstancesWithBody Start, stop, restart, or reinstall several instances at once.
 //
 // Commands each instance on its own, so some can be refused while others are queued. `maxUnavailable` does not apply. Restart the target instead to keep it available.
 //
@@ -9640,7 +10236,7 @@ func (c *Client) CommandInstancesWithBody(ctx context.Context, workspaceID Works
 	return c.Client.Do(req)
 }
 
-// CommandInstances Start, stop, or restart several instances at once.
+// CommandInstances Start, stop, restart, or reinstall several instances at once.
 //
 // Commands each instance on its own, so some can be refused while others are queued. `maxUnavailable` does not apply. Restart the target instead to keep it available.
 //
@@ -9674,7 +10270,9 @@ func (c *Client) GetInstance(ctx context.Context, workspaceID WorkspaceID, insta
 	return c.Client.Do(req)
 }
 
-// CommandInstanceWithBody Start, stop, or restart an instance.
+// CommandInstanceWithBody Start, stop, restart, or reinstall an instance.
+//
+// `reinstall` runs the installation procedure of the active release again and replaces the files that it produced before. Volumes and files that nothing manages stay. The instance keeps its previous files when the procedure fails, and returns to the state it was wanted in.
 //
 // Takes any type of body and a specified content type.
 //
@@ -9691,7 +10289,9 @@ func (c *Client) CommandInstanceWithBody(ctx context.Context, workspaceID Worksp
 	return c.Client.Do(req)
 }
 
-// CommandInstance Start, stop, or restart an instance.
+// CommandInstance Start, stop, restart, or reinstall an instance.
+//
+// `reinstall` runs the installation procedure of the active release again and replaces the files that it produced before. Volumes and files that nothing manages stay. The instance keeps its previous files when the procedure fails, and returns to the state it was wanted in.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -9821,8 +10421,8 @@ func (c *Client) ListFiles(ctx context.Context, workspaceID WorkspaceID, instanc
 // Takes any type of body and a specified content type.
 //
 // Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/compress (the `CompressFiles` operationId).
-func (c *Client) CompressFilesWithBody(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewCompressFilesRequestWithBody(c.Server, workspaceID, instanceID, contentType, body)
+func (c *Client) CompressFilesWithBody(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *CompressFilesParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCompressFilesRequestWithBody(c.Server, workspaceID, instanceID, params, contentType, body)
 	if err != nil {
 		return nil, err
 	}
@@ -9840,8 +10440,8 @@ func (c *Client) CompressFilesWithBody(ctx context.Context, workspaceID Workspac
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/compress (the `CompressFiles` operationId).
-func (c *Client) CompressFiles(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, body CompressFilesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewCompressFilesRequest(c.Server, workspaceID, instanceID, body)
+func (c *Client) CompressFiles(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *CompressFilesParams, body CompressFilesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCompressFilesRequest(c.Server, workspaceID, instanceID, params, body)
 	if err != nil {
 		return nil, err
 	}
@@ -9893,8 +10493,8 @@ func (c *Client) UploadFileWithBody(ctx context.Context, workspaceID WorkspaceID
 // Takes any type of body and a specified content type.
 //
 // Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/delete (the `DeleteFiles` operationId).
-func (c *Client) DeleteFilesWithBody(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewDeleteFilesRequestWithBody(c.Server, workspaceID, instanceID, contentType, body)
+func (c *Client) DeleteFilesWithBody(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *DeleteFilesParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteFilesRequestWithBody(c.Server, workspaceID, instanceID, params, contentType, body)
 	if err != nil {
 		return nil, err
 	}
@@ -9910,8 +10510,8 @@ func (c *Client) DeleteFilesWithBody(ctx context.Context, workspaceID WorkspaceI
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/delete (the `DeleteFiles` operationId).
-func (c *Client) DeleteFiles(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, body DeleteFilesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewDeleteFilesRequest(c.Server, workspaceID, instanceID, body)
+func (c *Client) DeleteFiles(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *DeleteFilesParams, body DeleteFilesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteFilesRequest(c.Server, workspaceID, instanceID, params, body)
 	if err != nil {
 		return nil, err
 	}
@@ -9929,8 +10529,8 @@ func (c *Client) DeleteFiles(ctx context.Context, workspaceID WorkspaceID, insta
 // Takes any type of body and a specified content type.
 //
 // Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/extract (the `ExtractFile` operationId).
-func (c *Client) ExtractFileWithBody(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewExtractFileRequestWithBody(c.Server, workspaceID, instanceID, contentType, body)
+func (c *Client) ExtractFileWithBody(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *ExtractFileParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewExtractFileRequestWithBody(c.Server, workspaceID, instanceID, params, contentType, body)
 	if err != nil {
 		return nil, err
 	}
@@ -9948,8 +10548,8 @@ func (c *Client) ExtractFileWithBody(ctx context.Context, workspaceID WorkspaceI
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/extract (the `ExtractFile` operationId).
-func (c *Client) ExtractFile(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, body ExtractFileJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewExtractFileRequest(c.Server, workspaceID, instanceID, body)
+func (c *Client) ExtractFile(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *ExtractFileParams, body ExtractFileJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewExtractFileRequest(c.Server, workspaceID, instanceID, params, body)
 	if err != nil {
 		return nil, err
 	}
@@ -9965,8 +10565,8 @@ func (c *Client) ExtractFile(ctx context.Context, workspaceID WorkspaceID, insta
 // Takes any type of body and a specified content type.
 //
 // Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/folders (the `CreateFolder` operationId).
-func (c *Client) CreateFolderWithBody(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewCreateFolderRequestWithBody(c.Server, workspaceID, instanceID, contentType, body)
+func (c *Client) CreateFolderWithBody(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *CreateFolderParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateFolderRequestWithBody(c.Server, workspaceID, instanceID, params, contentType, body)
 	if err != nil {
 		return nil, err
 	}
@@ -9982,8 +10582,8 @@ func (c *Client) CreateFolderWithBody(ctx context.Context, workspaceID Workspace
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/folders (the `CreateFolder` operationId).
-func (c *Client) CreateFolder(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, body CreateFolderJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewCreateFolderRequest(c.Server, workspaceID, instanceID, body)
+func (c *Client) CreateFolder(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *CreateFolderParams, body CreateFolderJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateFolderRequest(c.Server, workspaceID, instanceID, params, body)
 	if err != nil {
 		return nil, err
 	}
@@ -9999,8 +10599,8 @@ func (c *Client) CreateFolder(ctx context.Context, workspaceID WorkspaceID, inst
 // Takes any type of body and a specified content type.
 //
 // Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/move (the `MoveFile` operationId).
-func (c *Client) MoveFileWithBody(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewMoveFileRequestWithBody(c.Server, workspaceID, instanceID, contentType, body)
+func (c *Client) MoveFileWithBody(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *MoveFileParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewMoveFileRequestWithBody(c.Server, workspaceID, instanceID, params, contentType, body)
 	if err != nil {
 		return nil, err
 	}
@@ -10016,8 +10616,8 @@ func (c *Client) MoveFileWithBody(ctx context.Context, workspaceID WorkspaceID, 
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/move (the `MoveFile` operationId).
-func (c *Client) MoveFile(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, body MoveFileJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewMoveFileRequest(c.Server, workspaceID, instanceID, body)
+func (c *Client) MoveFile(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *MoveFileParams, body MoveFileJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewMoveFileRequest(c.Server, workspaceID, instanceID, params, body)
 	if err != nil {
 		return nil, err
 	}
@@ -10052,8 +10652,8 @@ func (c *Client) ReadFile(ctx context.Context, workspaceID WorkspaceID, instance
 // Takes any type of body and a specified content type.
 //
 // Corresponds with PUT /workspaces/{workspaceId}/instances/{instanceId}/files/text (the `WriteFile` operationId).
-func (c *Client) WriteFileWithBody(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewWriteFileRequestWithBody(c.Server, workspaceID, instanceID, contentType, body)
+func (c *Client) WriteFileWithBody(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *WriteFileParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewWriteFileRequestWithBody(c.Server, workspaceID, instanceID, params, contentType, body)
 	if err != nil {
 		return nil, err
 	}
@@ -10071,8 +10671,8 @@ func (c *Client) WriteFileWithBody(ctx context.Context, workspaceID WorkspaceID,
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with PUT /workspaces/{workspaceId}/instances/{instanceId}/files/text (the `WriteFile` operationId).
-func (c *Client) WriteFile(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, body WriteFileJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewWriteFileRequest(c.Server, workspaceID, instanceID, body)
+func (c *Client) WriteFile(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *WriteFileParams, body WriteFileJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewWriteFileRequest(c.Server, workspaceID, instanceID, params, body)
 	if err != nil {
 		return nil, err
 	}
@@ -10088,6 +10688,44 @@ func (c *Client) WriteFile(ctx context.Context, workspaceID WorkspaceID, instanc
 // Corresponds with GET /workspaces/{workspaceId}/instances/{instanceId}/usage (the `GetInstanceUsage` operationId).
 func (c *Client) GetInstanceUsage(ctx context.Context, workspaceID WorkspaceID, instanceID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetInstanceUsageRequest(c.Server, workspaceID, instanceID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// TakeVolumeWithBody Give an instance a volume that a removed instance left.
+//
+// Needs `instance.control` and `file.write` for both instances. The instance must be stopped and on the agent that keeps the volume. What it held in its own volume takes the other place and is retained, so nothing is deleted. Fails with `volume_occupied` when there is such data and `replace` is not set.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/volumes/{volume}/takeover (the `TakeVolume` operationId).
+func (c *Client) TakeVolumeWithBody(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, volume VolumePath, params *TakeVolumeParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewTakeVolumeRequestWithBody(c.Server, workspaceID, instanceID, volume, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// TakeVolume Give an instance a volume that a removed instance left.
+//
+// Needs `instance.control` and `file.write` for both instances. The instance must be stopped and on the agent that keeps the volume. What it held in its own volume takes the other place and is retained, so nothing is deleted. Fails with `volume_occupied` when there is such data and `replace` is not set.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/volumes/{volume}/takeover (the `TakeVolume` operationId).
+func (c *Client) TakeVolume(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, volume VolumePath, params *TakeVolumeParams, body TakeVolumeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewTakeVolumeRequest(c.Server, workspaceID, instanceID, volume, params, body)
 	if err != nil {
 		return nil, err
 	}
@@ -11306,6 +11944,242 @@ func (c *Client) RevealVersion(ctx context.Context, workspaceID WorkspaceID, sec
 // Corresponds with GET /workspaces/{workspaceId}/targets (the `ListTargets` operationId).
 func (c *Client) ListTargets(ctx context.Context, workspaceID WorkspaceID, params *ListTargetsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListTargetsRequest(c.Server, workspaceID, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListTemplates List the templates of every scope that the caller can read, or that contains one.
+//
+// Corresponds with GET /workspaces/{workspaceId}/templates (the `ListTemplates` operationId).
+func (c *Client) ListTemplates(ctx context.Context, workspaceID WorkspaceID, params *ListTemplatesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListTemplatesRequest(c.Server, workspaceID, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateTemplateWithBody Create a template with its first version.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/templates (the `CreateTemplate` operationId).
+func (c *Client) CreateTemplateWithBody(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateTemplateRequestWithBody(c.Server, workspaceID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateTemplate Create a template with its first version.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/templates (the `CreateTemplate` operationId).
+func (c *Client) CreateTemplate(ctx context.Context, workspaceID WorkspaceID, body CreateTemplateJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateTemplateRequest(c.Server, workspaceID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ImportTemplateWithBody Convert a Pterodactyl or Pelican Egg into a template version.
+//
+// Accepts the export versions PTDL_v1, PTDL_v2, PLCN_v1, PLCN_v2, and PLCN_v3, as JSON or YAML. Converting an Egg runs none of its scripts and opens none of its addresses. With `preview`, nothing is stored.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/templates/import (the `ImportTemplate` operationId).
+func (c *Client) ImportTemplateWithBody(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewImportTemplateRequestWithBody(c.Server, workspaceID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ImportTemplate Convert a Pterodactyl or Pelican Egg into a template version.
+//
+// Accepts the export versions PTDL_v1, PTDL_v2, PLCN_v1, PLCN_v2, and PLCN_v3, as JSON or YAML. Converting an Egg runs none of its scripts and opens none of its addresses. With `preview`, nothing is stored.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/templates/import (the `ImportTemplate` operationId).
+func (c *Client) ImportTemplate(ctx context.Context, workspaceID WorkspaceID, body ImportTemplateJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewImportTemplateRequest(c.Server, workspaceID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ArchiveTemplate Archive a template.
+//
+// Frees its name. Applications that pin one of its versions keep it, and no other can start to use it.
+//
+// Corresponds with DELETE /workspaces/{workspaceId}/templates/{templateId} (the `ArchiveTemplate` operationId).
+func (c *Client) ArchiveTemplate(ctx context.Context, workspaceID WorkspaceID, templateID TemplatePath, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewArchiveTemplateRequest(c.Server, workspaceID, templateID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetTemplate Read a template.
+//
+// Corresponds with GET /workspaces/{workspaceId}/templates/{templateId} (the `GetTemplate` operationId).
+func (c *Client) GetTemplate(ctx context.Context, workspaceID WorkspaceID, templateID TemplatePath, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetTemplateRequest(c.Server, workspaceID, templateID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateTemplateWithBody Change a template's name or description.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PATCH /workspaces/{workspaceId}/templates/{templateId} (the `UpdateTemplate` operationId).
+func (c *Client) UpdateTemplateWithBody(ctx context.Context, workspaceID WorkspaceID, templateID TemplatePath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateTemplateRequestWithBody(c.Server, workspaceID, templateID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateTemplate Change a template's name or description.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PATCH /workspaces/{workspaceId}/templates/{templateId} (the `UpdateTemplate` operationId).
+func (c *Client) UpdateTemplate(ctx context.Context, workspaceID WorkspaceID, templateID TemplatePath, body UpdateTemplateJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateTemplateRequest(c.Server, workspaceID, templateID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListTemplateUses List the published workload entries that pin the template.
+//
+// Corresponds with GET /workspaces/{workspaceId}/templates/{templateId}/uses (the `ListTemplateUses` operationId).
+func (c *Client) ListTemplateUses(ctx context.Context, workspaceID WorkspaceID, templateID TemplatePath, params *ListTemplateUsesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListTemplateUsesRequest(c.Server, workspaceID, templateID, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListTemplateVersions List a template's versions, newest first, without their definitions.
+//
+// Corresponds with GET /workspaces/{workspaceId}/templates/{templateId}/versions (the `ListTemplateVersions` operationId).
+func (c *Client) ListTemplateVersions(ctx context.Context, workspaceID WorkspaceID, templateID TemplatePath, params *ListTemplateVersionsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListTemplateVersionsRequest(c.Server, workspaceID, templateID, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateTemplateVersionWithBody Add a version.
+//
+// A version never changes. Applications keep the version they pin until a published draft pins another. Repeating the newest definition returns the existing version.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/templates/{templateId}/versions (the `CreateTemplateVersion` operationId).
+func (c *Client) CreateTemplateVersionWithBody(ctx context.Context, workspaceID WorkspaceID, templateID TemplatePath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateTemplateVersionRequestWithBody(c.Server, workspaceID, templateID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateTemplateVersion Add a version.
+//
+// A version never changes. Applications keep the version they pin until a published draft pins another. Repeating the newest definition returns the existing version.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/templates/{templateId}/versions (the `CreateTemplateVersion` operationId).
+func (c *Client) CreateTemplateVersion(ctx context.Context, workspaceID WorkspaceID, templateID TemplatePath, body CreateTemplateVersionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateTemplateVersionRequest(c.Server, workspaceID, templateID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetTemplateVersion Read a version with its definition and import report.
+//
+// Corresponds with GET /workspaces/{workspaceId}/templates/{templateId}/versions/{version} (the `GetTemplateVersion` operationId).
+func (c *Client) GetTemplateVersion(ctx context.Context, workspaceID WorkspaceID, templateID TemplatePath, version int, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetTemplateVersionRequest(c.Server, workspaceID, templateID, version)
 	if err != nil {
 		return nil, err
 	}
@@ -16698,6 +17572,60 @@ func NewGetDraftReadinessRequest(server string, workspaceID WorkspaceID, draftID
 	return req, nil
 }
 
+// NewApplyTemplateRequest calls the generic ApplyTemplate builder with application/json body
+func NewApplyTemplateRequest(server string, workspaceID WorkspaceID, draftID DraftPath, body ApplyTemplateJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewApplyTemplateRequestWithBody(server, workspaceID, draftID, "application/json", bodyReader)
+}
+
+// NewApplyTemplateRequestWithBody constructs an http.Request for the ApplyTemplate method, with any body, and a specified content type
+func NewApplyTemplateRequestWithBody(server string, workspaceID WorkspaceID, draftID DraftPath, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "draftId", draftID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/drafts/" + pathParam1 + "/template"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewGetEffectivePolicyRequest constructs an http.Request for the GetEffectivePolicy method
 func NewGetEffectivePolicyRequest(server string, workspaceID WorkspaceID, params *GetEffectivePolicyParams) (*http.Request, error) {
 	var err error
@@ -18270,6 +19198,18 @@ func NewListFilesRequest(server string, workspaceID WorkspaceID, instanceID Inst
 
 		}
 
+		if params.Volume != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "volume", *params.Volume, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
 		if encoded := queryValues.Encode(); encoded != "" {
 			rawQueryFragments = append(rawQueryFragments, encoded)
 		}
@@ -18285,18 +19225,18 @@ func NewListFilesRequest(server string, workspaceID WorkspaceID, instanceID Inst
 }
 
 // NewCompressFilesRequest calls the generic CompressFiles builder with application/json body
-func NewCompressFilesRequest(server string, workspaceID WorkspaceID, instanceID InstancePath, body CompressFilesJSONRequestBody) (*http.Request, error) {
+func NewCompressFilesRequest(server string, workspaceID WorkspaceID, instanceID InstancePath, params *CompressFilesParams, body CompressFilesJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
 	buf, err := runtime.JSONMarshal(body)
 	if err != nil {
 		return nil, err
 	}
 	bodyReader = bytes.NewReader(buf)
-	return NewCompressFilesRequestWithBody(server, workspaceID, instanceID, "application/json", bodyReader)
+	return NewCompressFilesRequestWithBody(server, workspaceID, instanceID, params, "application/json", bodyReader)
 }
 
 // NewCompressFilesRequestWithBody constructs an http.Request for the CompressFiles method, with any body, and a specified content type
-func NewCompressFilesRequestWithBody(server string, workspaceID WorkspaceID, instanceID InstancePath, contentType string, body io.Reader) (*http.Request, error) {
+func NewCompressFilesRequestWithBody(server string, workspaceID WorkspaceID, instanceID InstancePath, params *CompressFilesParams, contentType string, body io.Reader) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -18326,6 +19266,33 @@ func NewCompressFilesRequestWithBody(server string, workspaceID WorkspaceID, ins
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Volume != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "volume", *params.Volume, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
 	}
 
 	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
@@ -18386,6 +19353,18 @@ func NewDownloadFileRequest(server string, workspaceID WorkspaceID, instanceID I
 			for _, qp := range strings.Split(queryFrag, "&") {
 				rawQueryFragments = append(rawQueryFragments, qp)
 			}
+		}
+
+		if params.Volume != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "volume", *params.Volume, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
 		}
 
 		if encoded := queryValues.Encode(); encoded != "" {
@@ -18488,6 +19467,18 @@ func NewUploadFileRequestWithBody(server string, workspaceID WorkspaceID, instan
 
 		}
 
+		if params.Volume != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "volume", *params.Volume, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
 		if encoded := queryValues.Encode(); encoded != "" {
 			rawQueryFragments = append(rawQueryFragments, encoded)
 		}
@@ -18505,18 +19496,18 @@ func NewUploadFileRequestWithBody(server string, workspaceID WorkspaceID, instan
 }
 
 // NewDeleteFilesRequest calls the generic DeleteFiles builder with application/json body
-func NewDeleteFilesRequest(server string, workspaceID WorkspaceID, instanceID InstancePath, body DeleteFilesJSONRequestBody) (*http.Request, error) {
+func NewDeleteFilesRequest(server string, workspaceID WorkspaceID, instanceID InstancePath, params *DeleteFilesParams, body DeleteFilesJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
 	buf, err := runtime.JSONMarshal(body)
 	if err != nil {
 		return nil, err
 	}
 	bodyReader = bytes.NewReader(buf)
-	return NewDeleteFilesRequestWithBody(server, workspaceID, instanceID, "application/json", bodyReader)
+	return NewDeleteFilesRequestWithBody(server, workspaceID, instanceID, params, "application/json", bodyReader)
 }
 
 // NewDeleteFilesRequestWithBody constructs an http.Request for the DeleteFiles method, with any body, and a specified content type
-func NewDeleteFilesRequestWithBody(server string, workspaceID WorkspaceID, instanceID InstancePath, contentType string, body io.Reader) (*http.Request, error) {
+func NewDeleteFilesRequestWithBody(server string, workspaceID WorkspaceID, instanceID InstancePath, params *DeleteFilesParams, contentType string, body io.Reader) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -18548,6 +19539,33 @@ func NewDeleteFilesRequestWithBody(server string, workspaceID WorkspaceID, insta
 		return nil, err
 	}
 
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Volume != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "volume", *params.Volume, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
 	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
 	if err != nil {
 		return nil, err
@@ -18559,18 +19577,18 @@ func NewDeleteFilesRequestWithBody(server string, workspaceID WorkspaceID, insta
 }
 
 // NewExtractFileRequest calls the generic ExtractFile builder with application/json body
-func NewExtractFileRequest(server string, workspaceID WorkspaceID, instanceID InstancePath, body ExtractFileJSONRequestBody) (*http.Request, error) {
+func NewExtractFileRequest(server string, workspaceID WorkspaceID, instanceID InstancePath, params *ExtractFileParams, body ExtractFileJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
 	buf, err := runtime.JSONMarshal(body)
 	if err != nil {
 		return nil, err
 	}
 	bodyReader = bytes.NewReader(buf)
-	return NewExtractFileRequestWithBody(server, workspaceID, instanceID, "application/json", bodyReader)
+	return NewExtractFileRequestWithBody(server, workspaceID, instanceID, params, "application/json", bodyReader)
 }
 
 // NewExtractFileRequestWithBody constructs an http.Request for the ExtractFile method, with any body, and a specified content type
-func NewExtractFileRequestWithBody(server string, workspaceID WorkspaceID, instanceID InstancePath, contentType string, body io.Reader) (*http.Request, error) {
+func NewExtractFileRequestWithBody(server string, workspaceID WorkspaceID, instanceID InstancePath, params *ExtractFileParams, contentType string, body io.Reader) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -18602,6 +19620,33 @@ func NewExtractFileRequestWithBody(server string, workspaceID WorkspaceID, insta
 		return nil, err
 	}
 
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Volume != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "volume", *params.Volume, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
 	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
 	if err != nil {
 		return nil, err
@@ -18613,18 +19658,18 @@ func NewExtractFileRequestWithBody(server string, workspaceID WorkspaceID, insta
 }
 
 // NewCreateFolderRequest calls the generic CreateFolder builder with application/json body
-func NewCreateFolderRequest(server string, workspaceID WorkspaceID, instanceID InstancePath, body CreateFolderJSONRequestBody) (*http.Request, error) {
+func NewCreateFolderRequest(server string, workspaceID WorkspaceID, instanceID InstancePath, params *CreateFolderParams, body CreateFolderJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
 	buf, err := runtime.JSONMarshal(body)
 	if err != nil {
 		return nil, err
 	}
 	bodyReader = bytes.NewReader(buf)
-	return NewCreateFolderRequestWithBody(server, workspaceID, instanceID, "application/json", bodyReader)
+	return NewCreateFolderRequestWithBody(server, workspaceID, instanceID, params, "application/json", bodyReader)
 }
 
 // NewCreateFolderRequestWithBody constructs an http.Request for the CreateFolder method, with any body, and a specified content type
-func NewCreateFolderRequestWithBody(server string, workspaceID WorkspaceID, instanceID InstancePath, contentType string, body io.Reader) (*http.Request, error) {
+func NewCreateFolderRequestWithBody(server string, workspaceID WorkspaceID, instanceID InstancePath, params *CreateFolderParams, contentType string, body io.Reader) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -18656,6 +19701,33 @@ func NewCreateFolderRequestWithBody(server string, workspaceID WorkspaceID, inst
 		return nil, err
 	}
 
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Volume != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "volume", *params.Volume, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
 	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
 	if err != nil {
 		return nil, err
@@ -18667,18 +19739,18 @@ func NewCreateFolderRequestWithBody(server string, workspaceID WorkspaceID, inst
 }
 
 // NewMoveFileRequest calls the generic MoveFile builder with application/json body
-func NewMoveFileRequest(server string, workspaceID WorkspaceID, instanceID InstancePath, body MoveFileJSONRequestBody) (*http.Request, error) {
+func NewMoveFileRequest(server string, workspaceID WorkspaceID, instanceID InstancePath, params *MoveFileParams, body MoveFileJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
 	buf, err := runtime.JSONMarshal(body)
 	if err != nil {
 		return nil, err
 	}
 	bodyReader = bytes.NewReader(buf)
-	return NewMoveFileRequestWithBody(server, workspaceID, instanceID, "application/json", bodyReader)
+	return NewMoveFileRequestWithBody(server, workspaceID, instanceID, params, "application/json", bodyReader)
 }
 
 // NewMoveFileRequestWithBody constructs an http.Request for the MoveFile method, with any body, and a specified content type
-func NewMoveFileRequestWithBody(server string, workspaceID WorkspaceID, instanceID InstancePath, contentType string, body io.Reader) (*http.Request, error) {
+func NewMoveFileRequestWithBody(server string, workspaceID WorkspaceID, instanceID InstancePath, params *MoveFileParams, contentType string, body io.Reader) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -18708,6 +19780,33 @@ func NewMoveFileRequestWithBody(server string, workspaceID WorkspaceID, instance
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Volume != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "volume", *params.Volume, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
 	}
 
 	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
@@ -18770,6 +19869,18 @@ func NewReadFileRequest(server string, workspaceID WorkspaceID, instanceID Insta
 			}
 		}
 
+		if params.Volume != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "volume", *params.Volume, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
 		if encoded := queryValues.Encode(); encoded != "" {
 			rawQueryFragments = append(rawQueryFragments, encoded)
 		}
@@ -18785,18 +19896,18 @@ func NewReadFileRequest(server string, workspaceID WorkspaceID, instanceID Insta
 }
 
 // NewWriteFileRequest calls the generic WriteFile builder with application/json body
-func NewWriteFileRequest(server string, workspaceID WorkspaceID, instanceID InstancePath, body WriteFileJSONRequestBody) (*http.Request, error) {
+func NewWriteFileRequest(server string, workspaceID WorkspaceID, instanceID InstancePath, params *WriteFileParams, body WriteFileJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
 	buf, err := runtime.JSONMarshal(body)
 	if err != nil {
 		return nil, err
 	}
 	bodyReader = bytes.NewReader(buf)
-	return NewWriteFileRequestWithBody(server, workspaceID, instanceID, "application/json", bodyReader)
+	return NewWriteFileRequestWithBody(server, workspaceID, instanceID, params, "application/json", bodyReader)
 }
 
 // NewWriteFileRequestWithBody constructs an http.Request for the WriteFile method, with any body, and a specified content type
-func NewWriteFileRequestWithBody(server string, workspaceID WorkspaceID, instanceID InstancePath, contentType string, body io.Reader) (*http.Request, error) {
+func NewWriteFileRequestWithBody(server string, workspaceID WorkspaceID, instanceID InstancePath, params *WriteFileParams, contentType string, body io.Reader) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -18826,6 +19937,33 @@ func NewWriteFileRequestWithBody(server string, workspaceID WorkspaceID, instanc
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Volume != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "volume", *params.Volume, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
 	}
 
 	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
@@ -18874,6 +20012,82 @@ func NewGetInstanceUsageRequest(server string, workspaceID WorkspaceID, instance
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewTakeVolumeRequest calls the generic TakeVolume builder with application/json body
+func NewTakeVolumeRequest(server string, workspaceID WorkspaceID, instanceID InstancePath, volume VolumePath, params *TakeVolumeParams, body TakeVolumeJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewTakeVolumeRequestWithBody(server, workspaceID, instanceID, volume, params, "application/json", bodyReader)
+}
+
+// NewTakeVolumeRequestWithBody constructs an http.Request for the TakeVolume method, with any body, and a specified content type
+func NewTakeVolumeRequestWithBody(server string, workspaceID WorkspaceID, instanceID InstancePath, volume VolumePath, params *TakeVolumeParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "instanceId", instanceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "volume", volume, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/instances/" + pathParam1 + "/volumes/" + pathParam2 + "/takeover"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	if params != nil {
+
+		if params.IdempotencyKey != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "Idempotency-Key", *params.IdempotencyKey, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("Idempotency-Key", headerParam0)
+		}
+
 	}
 
 	return req, nil
@@ -22196,6 +23410,595 @@ func NewListTargetsRequest(server string, workspaceID WorkspaceID, params *ListT
 	return req, nil
 }
 
+// NewListTemplatesRequest constructs an http.Request for the ListTemplates method
+func NewListTemplatesRequest(server string, workspaceID WorkspaceID, params *ListTemplatesParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/templates"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ScopeID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "scopeId", *params.ScopeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Archived != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "archived", *params.Archived, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreateTemplateRequest calls the generic CreateTemplate builder with application/json body
+func NewCreateTemplateRequest(server string, workspaceID WorkspaceID, body CreateTemplateJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateTemplateRequestWithBody(server, workspaceID, "application/json", bodyReader)
+}
+
+// NewCreateTemplateRequestWithBody constructs an http.Request for the CreateTemplate method, with any body, and a specified content type
+func NewCreateTemplateRequestWithBody(server string, workspaceID WorkspaceID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/templates"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewImportTemplateRequest calls the generic ImportTemplate builder with application/json body
+func NewImportTemplateRequest(server string, workspaceID WorkspaceID, body ImportTemplateJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewImportTemplateRequestWithBody(server, workspaceID, "application/json", bodyReader)
+}
+
+// NewImportTemplateRequestWithBody constructs an http.Request for the ImportTemplate method, with any body, and a specified content type
+func NewImportTemplateRequestWithBody(server string, workspaceID WorkspaceID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/templates/import"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewArchiveTemplateRequest constructs an http.Request for the ArchiveTemplate method
+func NewArchiveTemplateRequest(server string, workspaceID WorkspaceID, templateID TemplatePath) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "templateId", templateID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/templates/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetTemplateRequest constructs an http.Request for the GetTemplate method
+func NewGetTemplateRequest(server string, workspaceID WorkspaceID, templateID TemplatePath) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "templateId", templateID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/templates/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewUpdateTemplateRequest calls the generic UpdateTemplate builder with application/json body
+func NewUpdateTemplateRequest(server string, workspaceID WorkspaceID, templateID TemplatePath, body UpdateTemplateJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewUpdateTemplateRequestWithBody(server, workspaceID, templateID, "application/json", bodyReader)
+}
+
+// NewUpdateTemplateRequestWithBody constructs an http.Request for the UpdateTemplate method, with any body, and a specified content type
+func NewUpdateTemplateRequestWithBody(server string, workspaceID WorkspaceID, templateID TemplatePath, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "templateId", templateID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/templates/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPatch, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewListTemplateUsesRequest constructs an http.Request for the ListTemplateUses method
+func NewListTemplateUsesRequest(server string, workspaceID WorkspaceID, templateID TemplatePath, params *ListTemplateUsesParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "templateId", templateID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/templates/" + pathParam1 + "/uses"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListTemplateVersionsRequest constructs an http.Request for the ListTemplateVersions method
+func NewListTemplateVersionsRequest(server string, workspaceID WorkspaceID, templateID TemplatePath, params *ListTemplateVersionsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "templateId", templateID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/templates/" + pathParam1 + "/versions"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreateTemplateVersionRequest calls the generic CreateTemplateVersion builder with application/json body
+func NewCreateTemplateVersionRequest(server string, workspaceID WorkspaceID, templateID TemplatePath, body CreateTemplateVersionJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateTemplateVersionRequestWithBody(server, workspaceID, templateID, "application/json", bodyReader)
+}
+
+// NewCreateTemplateVersionRequestWithBody constructs an http.Request for the CreateTemplateVersion method, with any body, and a specified content type
+func NewCreateTemplateVersionRequestWithBody(server string, workspaceID WorkspaceID, templateID TemplatePath, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "templateId", templateID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/templates/" + pathParam1 + "/versions"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetTemplateVersionRequest constructs an http.Request for the GetTemplateVersion method
+func NewGetTemplateVersionRequest(server string, workspaceID WorkspaceID, templateID TemplatePath, version int) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "templateId", templateID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "version", version, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/templates/" + pathParam1 + "/versions/" + pathParam2
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewListTokensRequest constructs an http.Request for the ListTokens method
 func NewListTokensRequest(server string, workspaceID WorkspaceID, params *ListTokensParams) (*http.Request, error) {
 	var err error
@@ -24184,6 +25987,24 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /workspaces/{workspaceId}/drafts/{draftId}/readiness (the `GetDraftReadiness` operationId).
 	GetDraftReadinessWithResponse(ctx context.Context, workspaceID WorkspaceID, draftID DraftPath, reqEditors ...RequestEditorFn) (*GetDraftReadinessResponse, error)
 
+	// ApplyTemplateWithBodyWithResponse Pin a template version in a draft, and set variables it needs.
+	//
+	// Writes ordinary changes: the workload entry at the scope keeps everything else it says, and each variable becomes a variable entry. Applications resolve with the version as soon as the draft is published, so its preview and difference show the effect of a first use and of an upgrade.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /workspaces/{workspaceId}/drafts/{draftId}/template (the `ApplyTemplate` operationId).
+	ApplyTemplateWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, draftID DraftPath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ApplyTemplateResponse, error)
+
+	// ApplyTemplateWithResponse Pin a template version in a draft, and set variables it needs.
+	//
+	// Writes ordinary changes: the workload entry at the scope keeps everything else it says, and each variable becomes a variable entry. Applications resolve with the version as soon as the draft is published, so its preview and difference show the effect of a first use and of an upgrade.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /workspaces/{workspaceId}/drafts/{draftId}/template (the `ApplyTemplate` operationId).
+	ApplyTemplateWithResponse(ctx context.Context, workspaceID WorkspaceID, draftID DraftPath, body ApplyTemplateJSONRequestBody, reqEditors ...RequestEditorFn) (*ApplyTemplateResponse, error)
+
 	// GetEffectivePolicyWithResponse Explain which policies decide a change at one place.
 	//
 	// A real change takes the combined requirements of every place it touches and every application it affects.
@@ -24358,7 +26179,7 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /workspaces/{workspaceId}/instances (the `ListInstances` operationId).
 	ListInstancesWithResponse(ctx context.Context, workspaceID WorkspaceID, params *ListInstancesParams, reqEditors ...RequestEditorFn) (*ListInstancesResponse, error)
 
-	// CommandInstancesWithBodyWithResponse Start, stop, or restart several instances at once.
+	// CommandInstancesWithBodyWithResponse Start, stop, restart, or reinstall several instances at once.
 	//
 	// Commands each instance on its own, so some can be refused while others are queued. `maxUnavailable` does not apply. Restart the target instead to keep it available.
 	//
@@ -24367,7 +26188,7 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /workspaces/{workspaceId}/instances/commands (the `CommandInstances` operationId).
 	CommandInstancesWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, params *CommandInstancesParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CommandInstancesResponse, error)
 
-	// CommandInstancesWithResponse Start, stop, or restart several instances at once.
+	// CommandInstancesWithResponse Start, stop, restart, or reinstall several instances at once.
 	//
 	// Commands each instance on its own, so some can be refused while others are queued. `maxUnavailable` does not apply. Restart the target instead to keep it available.
 	//
@@ -24383,14 +26204,18 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /workspaces/{workspaceId}/instances/{instanceId} (the `GetInstance` operationId).
 	GetInstanceWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetInstanceResponse, error)
 
-	// CommandInstanceWithBodyWithResponse Start, stop, or restart an instance.
+	// CommandInstanceWithBodyWithResponse Start, stop, restart, or reinstall an instance.
+	//
+	// `reinstall` runs the installation procedure of the active release again and replaces the files that it produced before. Volumes and files that nothing manages stay. The instance keeps its previous files when the procedure fails, and returns to the state it was wanted in.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/commands (the `CommandInstance` operationId).
 	CommandInstanceWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID openapi_types.UUID, params *CommandInstanceParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CommandInstanceResponse, error)
 
-	// CommandInstanceWithResponse Start, stop, or restart an instance.
+	// CommandInstanceWithResponse Start, stop, restart, or reinstall an instance.
+	//
+	// `reinstall` runs the installation procedure of the active release again and replaces the files that it produced before. Volumes and files that nothing manages stay. The instance keeps its previous files when the procedure fails, and returns to the state it was wanted in.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -24458,7 +26283,7 @@ type ClientWithResponsesInterface interface {
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/compress (the `CompressFiles` operationId).
-	CompressFilesWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CompressFilesResponse, error)
+	CompressFilesWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *CompressFilesParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CompressFilesResponse, error)
 
 	// CompressFilesWithResponse Pack files and folders into a new archive.
 	//
@@ -24467,7 +26292,7 @@ type ClientWithResponsesInterface interface {
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/compress (the `CompressFiles` operationId).
-	CompressFilesWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, body CompressFilesJSONRequestBody, reqEditors ...RequestEditorFn) (*CompressFilesResponse, error)
+	CompressFilesWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *CompressFilesParams, body CompressFilesJSONRequestBody, reqEditors ...RequestEditorFn) (*CompressFilesResponse, error)
 
 	// DownloadFileWithResponse Download a file.
 	//
@@ -24492,14 +26317,14 @@ type ClientWithResponsesInterface interface {
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/delete (the `DeleteFiles` operationId).
-	DeleteFilesWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DeleteFilesResponse, error)
+	DeleteFilesWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *DeleteFilesParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DeleteFilesResponse, error)
 
 	// DeleteFilesWithResponse Delete files and folders with everything in them.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/delete (the `DeleteFiles` operationId).
-	DeleteFilesWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, body DeleteFilesJSONRequestBody, reqEditors ...RequestEditorFn) (*DeleteFilesResponse, error)
+	DeleteFilesWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *DeleteFilesParams, body DeleteFilesJSONRequestBody, reqEditors ...RequestEditorFn) (*DeleteFilesResponse, error)
 
 	// ExtractFileWithBodyWithResponse Unpack an archive into a folder.
 	//
@@ -24508,7 +26333,7 @@ type ClientWithResponsesInterface interface {
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/extract (the `ExtractFile` operationId).
-	ExtractFileWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ExtractFileResponse, error)
+	ExtractFileWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *ExtractFileParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ExtractFileResponse, error)
 
 	// ExtractFileWithResponse Unpack an archive into a folder.
 	//
@@ -24517,35 +26342,35 @@ type ClientWithResponsesInterface interface {
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/extract (the `ExtractFile` operationId).
-	ExtractFileWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, body ExtractFileJSONRequestBody, reqEditors ...RequestEditorFn) (*ExtractFileResponse, error)
+	ExtractFileWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *ExtractFileParams, body ExtractFileJSONRequestBody, reqEditors ...RequestEditorFn) (*ExtractFileResponse, error)
 
 	// CreateFolderWithBodyWithResponse Create a folder in an existing one.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/folders (the `CreateFolder` operationId).
-	CreateFolderWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateFolderResponse, error)
+	CreateFolderWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *CreateFolderParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateFolderResponse, error)
 
 	// CreateFolderWithResponse Create a folder in an existing one.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/folders (the `CreateFolder` operationId).
-	CreateFolderWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, body CreateFolderJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateFolderResponse, error)
+	CreateFolderWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *CreateFolderParams, body CreateFolderJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateFolderResponse, error)
 
 	// MoveFileWithBodyWithResponse Move or rename a file or folder.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/move (the `MoveFile` operationId).
-	MoveFileWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*MoveFileResponse, error)
+	MoveFileWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *MoveFileParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*MoveFileResponse, error)
 
 	// MoveFileWithResponse Move or rename a file or folder.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/move (the `MoveFile` operationId).
-	MoveFileWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, body MoveFileJSONRequestBody, reqEditors ...RequestEditorFn) (*MoveFileResponse, error)
+	MoveFileWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *MoveFileParams, body MoveFileJSONRequestBody, reqEditors ...RequestEditorFn) (*MoveFileResponse, error)
 
 	// ReadFileWithResponse Read a text file of at most 1 MiB.
 	//
@@ -24563,7 +26388,7 @@ type ClientWithResponsesInterface interface {
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with PUT /workspaces/{workspaceId}/instances/{instanceId}/files/text (the `WriteFile` operationId).
-	WriteFileWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*WriteFileResponse, error)
+	WriteFileWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *WriteFileParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*WriteFileResponse, error)
 
 	// WriteFileWithResponse Create or replace a text file of at most 1 MiB.
 	//
@@ -24572,7 +26397,7 @@ type ClientWithResponsesInterface interface {
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with PUT /workspaces/{workspaceId}/instances/{instanceId}/files/text (the `WriteFile` operationId).
-	WriteFileWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, body WriteFileJSONRequestBody, reqEditors ...RequestEditorFn) (*WriteFileResponse, error)
+	WriteFileWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *WriteFileParams, body WriteFileJSONRequestBody, reqEditors ...RequestEditorFn) (*WriteFileResponse, error)
 
 	// GetInstanceUsageWithResponse Report what an instance uses now and used in the last day.
 	//
@@ -24580,6 +26405,24 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /workspaces/{workspaceId}/instances/{instanceId}/usage (the `GetInstanceUsage` operationId).
 	GetInstanceUsageWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetInstanceUsageResponse, error)
+
+	// TakeVolumeWithBodyWithResponse Give an instance a volume that a removed instance left.
+	//
+	// Needs `instance.control` and `file.write` for both instances. The instance must be stopped and on the agent that keeps the volume. What it held in its own volume takes the other place and is retained, so nothing is deleted. Fails with `volume_occupied` when there is such data and `replace` is not set.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/volumes/{volume}/takeover (the `TakeVolume` operationId).
+	TakeVolumeWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, volume VolumePath, params *TakeVolumeParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*TakeVolumeResponse, error)
+
+	// TakeVolumeWithResponse Give an instance a volume that a removed instance left.
+	//
+	// Needs `instance.control` and `file.write` for both instances. The instance must be stopped and on the agent that keeps the volume. What it held in its own volume takes the other place and is retained, so nothing is deleted. Fails with `volume_occupied` when there is such data and `replace` is not set.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/volumes/{volume}/takeover (the `TakeVolume` operationId).
+	TakeVolumeWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, volume VolumePath, params *TakeVolumeParams, body TakeVolumeJSONRequestBody, reqEditors ...RequestEditorFn) (*TakeVolumeResponse, error)
 
 	// ListMembersWithResponse List members.
 	//
@@ -25154,6 +26997,114 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /workspaces/{workspaceId}/targets (the `ListTargets` operationId).
 	ListTargetsWithResponse(ctx context.Context, workspaceID WorkspaceID, params *ListTargetsParams, reqEditors ...RequestEditorFn) (*ListTargetsResponse, error)
+
+	// ListTemplatesWithResponse List the templates of every scope that the caller can read, or that contains one.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/templates (the `ListTemplates` operationId).
+	ListTemplatesWithResponse(ctx context.Context, workspaceID WorkspaceID, params *ListTemplatesParams, reqEditors ...RequestEditorFn) (*ListTemplatesResponse, error)
+
+	// CreateTemplateWithBodyWithResponse Create a template with its first version.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/templates (the `CreateTemplate` operationId).
+	CreateTemplateWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateTemplateResponse, error)
+
+	// CreateTemplateWithResponse Create a template with its first version.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/templates (the `CreateTemplate` operationId).
+	CreateTemplateWithResponse(ctx context.Context, workspaceID WorkspaceID, body CreateTemplateJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateTemplateResponse, error)
+
+	// ImportTemplateWithBodyWithResponse Convert a Pterodactyl or Pelican Egg into a template version.
+	//
+	// Accepts the export versions PTDL_v1, PTDL_v2, PLCN_v1, PLCN_v2, and PLCN_v3, as JSON or YAML. Converting an Egg runs none of its scripts and opens none of its addresses. With `preview`, nothing is stored.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/templates/import (the `ImportTemplate` operationId).
+	ImportTemplateWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ImportTemplateResponse, error)
+
+	// ImportTemplateWithResponse Convert a Pterodactyl or Pelican Egg into a template version.
+	//
+	// Accepts the export versions PTDL_v1, PTDL_v2, PLCN_v1, PLCN_v2, and PLCN_v3, as JSON or YAML. Converting an Egg runs none of its scripts and opens none of its addresses. With `preview`, nothing is stored.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/templates/import (the `ImportTemplate` operationId).
+	ImportTemplateWithResponse(ctx context.Context, workspaceID WorkspaceID, body ImportTemplateJSONRequestBody, reqEditors ...RequestEditorFn) (*ImportTemplateResponse, error)
+
+	// ArchiveTemplateWithResponse Archive a template.
+	//
+	// Frees its name. Applications that pin one of its versions keep it, and no other can start to use it.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /workspaces/{workspaceId}/templates/{templateId} (the `ArchiveTemplate` operationId).
+	ArchiveTemplateWithResponse(ctx context.Context, workspaceID WorkspaceID, templateID TemplatePath, reqEditors ...RequestEditorFn) (*ArchiveTemplateResponse, error)
+
+	// GetTemplateWithResponse Read a template.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/templates/{templateId} (the `GetTemplate` operationId).
+	GetTemplateWithResponse(ctx context.Context, workspaceID WorkspaceID, templateID TemplatePath, reqEditors ...RequestEditorFn) (*GetTemplateResponse, error)
+
+	// UpdateTemplateWithBodyWithResponse Change a template's name or description.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /workspaces/{workspaceId}/templates/{templateId} (the `UpdateTemplate` operationId).
+	UpdateTemplateWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, templateID TemplatePath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateTemplateResponse, error)
+
+	// UpdateTemplateWithResponse Change a template's name or description.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /workspaces/{workspaceId}/templates/{templateId} (the `UpdateTemplate` operationId).
+	UpdateTemplateWithResponse(ctx context.Context, workspaceID WorkspaceID, templateID TemplatePath, body UpdateTemplateJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateTemplateResponse, error)
+
+	// ListTemplateUsesWithResponse List the published workload entries that pin the template.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/templates/{templateId}/uses (the `ListTemplateUses` operationId).
+	ListTemplateUsesWithResponse(ctx context.Context, workspaceID WorkspaceID, templateID TemplatePath, params *ListTemplateUsesParams, reqEditors ...RequestEditorFn) (*ListTemplateUsesResponse, error)
+
+	// ListTemplateVersionsWithResponse List a template's versions, newest first, without their definitions.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/templates/{templateId}/versions (the `ListTemplateVersions` operationId).
+	ListTemplateVersionsWithResponse(ctx context.Context, workspaceID WorkspaceID, templateID TemplatePath, params *ListTemplateVersionsParams, reqEditors ...RequestEditorFn) (*ListTemplateVersionsResponse, error)
+
+	// CreateTemplateVersionWithBodyWithResponse Add a version.
+	//
+	// A version never changes. Applications keep the version they pin until a published draft pins another. Repeating the newest definition returns the existing version.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/templates/{templateId}/versions (the `CreateTemplateVersion` operationId).
+	CreateTemplateVersionWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, templateID TemplatePath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateTemplateVersionResponse, error)
+
+	// CreateTemplateVersionWithResponse Add a version.
+	//
+	// A version never changes. Applications keep the version they pin until a published draft pins another. Repeating the newest definition returns the existing version.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/templates/{templateId}/versions (the `CreateTemplateVersion` operationId).
+	CreateTemplateVersionWithResponse(ctx context.Context, workspaceID WorkspaceID, templateID TemplatePath, body CreateTemplateVersionJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateTemplateVersionResponse, error)
+
+	// GetTemplateVersionWithResponse Read a version with its definition and import report.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/templates/{templateId}/versions/{version} (the `GetTemplateVersion` operationId).
+	GetTemplateVersionWithResponse(ctx context.Context, workspaceID WorkspaceID, templateID TemplatePath, version int, reqEditors ...RequestEditorFn) (*GetTemplateVersionResponse, error)
 
 	// ListTokensWithResponse List API tokens.
 	//
@@ -29841,6 +31792,54 @@ func (r GetDraftReadinessResponse) ContentType() string {
 	return ""
 }
 
+type ApplyTemplateResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ChangeList
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ApplyTemplateResponse) GetJSON200() *ChangeList {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ApplyTemplateResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ApplyTemplateResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ApplyTemplateResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ApplyTemplateResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ApplyTemplateResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetEffectivePolicyResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -31466,6 +33465,54 @@ func (r GetInstanceUsageResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetInstanceUsageResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type TakeVolumeResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON202 the response for an HTTP 202 `application/json` response
+	JSON202 *Operation
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON202 returns the response for an HTTP 202 `application/json` response
+func (r TakeVolumeResponse) GetJSON202() *Operation {
+	return r.JSON202
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r TakeVolumeResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r TakeVolumeResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r TakeVolumeResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r TakeVolumeResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r TakeVolumeResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -34078,6 +36125,479 @@ func (r ListTargetsResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ListTargetsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListTemplatesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *TemplatePage
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListTemplatesResponse) GetJSON200() *TemplatePage {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListTemplatesResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListTemplatesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListTemplatesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListTemplatesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListTemplatesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CreateTemplateResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *Template
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CreateTemplateResponse) GetJSON201() *Template {
+	return r.JSON201
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r CreateTemplateResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateTemplateResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateTemplateResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateTemplateResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateTemplateResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ImportTemplateResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *TemplateConversion
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ImportTemplateResponse) GetJSON200() *TemplateConversion {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ImportTemplateResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ImportTemplateResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ImportTemplateResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ImportTemplateResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ImportTemplateResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ArchiveTemplateResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ArchiveTemplateResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ArchiveTemplateResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ArchiveTemplateResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ArchiveTemplateResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ArchiveTemplateResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetTemplateResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Template
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetTemplateResponse) GetJSON200() *Template {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetTemplateResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetTemplateResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetTemplateResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetTemplateResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetTemplateResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type UpdateTemplateResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Template
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r UpdateTemplateResponse) GetJSON200() *Template {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r UpdateTemplateResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r UpdateTemplateResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UpdateTemplateResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UpdateTemplateResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UpdateTemplateResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListTemplateUsesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *TemplateUsePage
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListTemplateUsesResponse) GetJSON200() *TemplateUsePage {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListTemplateUsesResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListTemplateUsesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListTemplateUsesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListTemplateUsesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListTemplateUsesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListTemplateVersionsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *TemplateVersionPage
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListTemplateVersionsResponse) GetJSON200() *TemplateVersionPage {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListTemplateVersionsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListTemplateVersionsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListTemplateVersionsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListTemplateVersionsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListTemplateVersionsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CreateTemplateVersionResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *TemplateVersion
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CreateTemplateVersionResponse) GetJSON201() *TemplateVersion {
+	return r.JSON201
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r CreateTemplateVersionResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateTemplateVersionResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateTemplateVersionResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateTemplateVersionResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateTemplateVersionResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetTemplateVersionResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *TemplateVersion
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetTemplateVersionResponse) GetJSON200() *TemplateVersion {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetTemplateVersionResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetTemplateVersionResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetTemplateVersionResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetTemplateVersionResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetTemplateVersionResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -36697,6 +39217,36 @@ func (c *ClientWithResponses) GetDraftReadinessWithResponse(ctx context.Context,
 	return ParseGetDraftReadinessResponse(rsp)
 }
 
+// ApplyTemplateWithBodyWithResponse Pin a template version in a draft, and set variables it needs.
+//
+// Writes ordinary changes: the workload entry at the scope keeps everything else it says, and each variable becomes a variable entry. Applications resolve with the version as soon as the draft is published, so its preview and difference show the effect of a first use and of an upgrade.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /workspaces/{workspaceId}/drafts/{draftId}/template (the `ApplyTemplate` operationId).
+func (c *ClientWithResponses) ApplyTemplateWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, draftID DraftPath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ApplyTemplateResponse, error) {
+	rsp, err := c.ApplyTemplateWithBody(ctx, workspaceID, draftID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseApplyTemplateResponse(rsp)
+}
+
+// ApplyTemplateWithResponse Pin a template version in a draft, and set variables it needs.
+//
+// Writes ordinary changes: the workload entry at the scope keeps everything else it says, and each variable becomes a variable entry. Applications resolve with the version as soon as the draft is published, so its preview and difference show the effect of a first use and of an upgrade.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /workspaces/{workspaceId}/drafts/{draftId}/template (the `ApplyTemplate` operationId).
+func (c *ClientWithResponses) ApplyTemplateWithResponse(ctx context.Context, workspaceID WorkspaceID, draftID DraftPath, body ApplyTemplateJSONRequestBody, reqEditors ...RequestEditorFn) (*ApplyTemplateResponse, error) {
+	rsp, err := c.ApplyTemplate(ctx, workspaceID, draftID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseApplyTemplateResponse(rsp)
+}
+
 // GetEffectivePolicyWithResponse Explain which policies decide a change at one place.
 //
 // A real change takes the combined requirements of every place it touches and every application it affects.
@@ -37003,7 +39553,7 @@ func (c *ClientWithResponses) ListInstancesWithResponse(ctx context.Context, wor
 	return ParseListInstancesResponse(rsp)
 }
 
-// CommandInstancesWithBodyWithResponse Start, stop, or restart several instances at once.
+// CommandInstancesWithBodyWithResponse Start, stop, restart, or reinstall several instances at once.
 //
 // Commands each instance on its own, so some can be refused while others are queued. `maxUnavailable` does not apply. Restart the target instead to keep it available.
 //
@@ -37018,7 +39568,7 @@ func (c *ClientWithResponses) CommandInstancesWithBodyWithResponse(ctx context.C
 	return ParseCommandInstancesResponse(rsp)
 }
 
-// CommandInstancesWithResponse Start, stop, or restart several instances at once.
+// CommandInstancesWithResponse Start, stop, restart, or reinstall several instances at once.
 //
 // Commands each instance on its own, so some can be refused while others are queued. `maxUnavailable` does not apply. Restart the target instead to keep it available.
 //
@@ -37046,7 +39596,9 @@ func (c *ClientWithResponses) GetInstanceWithResponse(ctx context.Context, works
 	return ParseGetInstanceResponse(rsp)
 }
 
-// CommandInstanceWithBodyWithResponse Start, stop, or restart an instance.
+// CommandInstanceWithBodyWithResponse Start, stop, restart, or reinstall an instance.
+//
+// `reinstall` runs the installation procedure of the active release again and replaces the files that it produced before. Volumes and files that nothing manages stay. The instance keeps its previous files when the procedure fails, and returns to the state it was wanted in.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -37059,7 +39611,9 @@ func (c *ClientWithResponses) CommandInstanceWithBodyWithResponse(ctx context.Co
 	return ParseCommandInstanceResponse(rsp)
 }
 
-// CommandInstanceWithResponse Start, stop, or restart an instance.
+// CommandInstanceWithResponse Start, stop, restart, or reinstall an instance.
+//
+// `reinstall` runs the installation procedure of the active release again and replaces the files that it produced before. Volumes and files that nothing manages stay. The instance keeps its previous files when the procedure fails, and returns to the state it was wanted in.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -37169,8 +39723,8 @@ func (c *ClientWithResponses) ListFilesWithResponse(ctx context.Context, workspa
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/compress (the `CompressFiles` operationId).
-func (c *ClientWithResponses) CompressFilesWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CompressFilesResponse, error) {
-	rsp, err := c.CompressFilesWithBody(ctx, workspaceID, instanceID, contentType, body, reqEditors...)
+func (c *ClientWithResponses) CompressFilesWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *CompressFilesParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CompressFilesResponse, error) {
+	rsp, err := c.CompressFilesWithBody(ctx, workspaceID, instanceID, params, contentType, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -37184,8 +39738,8 @@ func (c *ClientWithResponses) CompressFilesWithBodyWithResponse(ctx context.Cont
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/compress (the `CompressFiles` operationId).
-func (c *ClientWithResponses) CompressFilesWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, body CompressFilesJSONRequestBody, reqEditors ...RequestEditorFn) (*CompressFilesResponse, error) {
-	rsp, err := c.CompressFiles(ctx, workspaceID, instanceID, body, reqEditors...)
+func (c *ClientWithResponses) CompressFilesWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *CompressFilesParams, body CompressFilesJSONRequestBody, reqEditors ...RequestEditorFn) (*CompressFilesResponse, error) {
+	rsp, err := c.CompressFiles(ctx, workspaceID, instanceID, params, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -37227,8 +39781,8 @@ func (c *ClientWithResponses) UploadFileWithBodyWithResponse(ctx context.Context
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/delete (the `DeleteFiles` operationId).
-func (c *ClientWithResponses) DeleteFilesWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DeleteFilesResponse, error) {
-	rsp, err := c.DeleteFilesWithBody(ctx, workspaceID, instanceID, contentType, body, reqEditors...)
+func (c *ClientWithResponses) DeleteFilesWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *DeleteFilesParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*DeleteFilesResponse, error) {
+	rsp, err := c.DeleteFilesWithBody(ctx, workspaceID, instanceID, params, contentType, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -37240,8 +39794,8 @@ func (c *ClientWithResponses) DeleteFilesWithBodyWithResponse(ctx context.Contex
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/delete (the `DeleteFiles` operationId).
-func (c *ClientWithResponses) DeleteFilesWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, body DeleteFilesJSONRequestBody, reqEditors ...RequestEditorFn) (*DeleteFilesResponse, error) {
-	rsp, err := c.DeleteFiles(ctx, workspaceID, instanceID, body, reqEditors...)
+func (c *ClientWithResponses) DeleteFilesWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *DeleteFilesParams, body DeleteFilesJSONRequestBody, reqEditors ...RequestEditorFn) (*DeleteFilesResponse, error) {
+	rsp, err := c.DeleteFiles(ctx, workspaceID, instanceID, params, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -37255,8 +39809,8 @@ func (c *ClientWithResponses) DeleteFilesWithResponse(ctx context.Context, works
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/extract (the `ExtractFile` operationId).
-func (c *ClientWithResponses) ExtractFileWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ExtractFileResponse, error) {
-	rsp, err := c.ExtractFileWithBody(ctx, workspaceID, instanceID, contentType, body, reqEditors...)
+func (c *ClientWithResponses) ExtractFileWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *ExtractFileParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ExtractFileResponse, error) {
+	rsp, err := c.ExtractFileWithBody(ctx, workspaceID, instanceID, params, contentType, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -37270,8 +39824,8 @@ func (c *ClientWithResponses) ExtractFileWithBodyWithResponse(ctx context.Contex
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/extract (the `ExtractFile` operationId).
-func (c *ClientWithResponses) ExtractFileWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, body ExtractFileJSONRequestBody, reqEditors ...RequestEditorFn) (*ExtractFileResponse, error) {
-	rsp, err := c.ExtractFile(ctx, workspaceID, instanceID, body, reqEditors...)
+func (c *ClientWithResponses) ExtractFileWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *ExtractFileParams, body ExtractFileJSONRequestBody, reqEditors ...RequestEditorFn) (*ExtractFileResponse, error) {
+	rsp, err := c.ExtractFile(ctx, workspaceID, instanceID, params, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -37283,8 +39837,8 @@ func (c *ClientWithResponses) ExtractFileWithResponse(ctx context.Context, works
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/folders (the `CreateFolder` operationId).
-func (c *ClientWithResponses) CreateFolderWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateFolderResponse, error) {
-	rsp, err := c.CreateFolderWithBody(ctx, workspaceID, instanceID, contentType, body, reqEditors...)
+func (c *ClientWithResponses) CreateFolderWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *CreateFolderParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateFolderResponse, error) {
+	rsp, err := c.CreateFolderWithBody(ctx, workspaceID, instanceID, params, contentType, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -37296,8 +39850,8 @@ func (c *ClientWithResponses) CreateFolderWithBodyWithResponse(ctx context.Conte
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/folders (the `CreateFolder` operationId).
-func (c *ClientWithResponses) CreateFolderWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, body CreateFolderJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateFolderResponse, error) {
-	rsp, err := c.CreateFolder(ctx, workspaceID, instanceID, body, reqEditors...)
+func (c *ClientWithResponses) CreateFolderWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *CreateFolderParams, body CreateFolderJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateFolderResponse, error) {
+	rsp, err := c.CreateFolder(ctx, workspaceID, instanceID, params, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -37309,8 +39863,8 @@ func (c *ClientWithResponses) CreateFolderWithResponse(ctx context.Context, work
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/move (the `MoveFile` operationId).
-func (c *ClientWithResponses) MoveFileWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*MoveFileResponse, error) {
-	rsp, err := c.MoveFileWithBody(ctx, workspaceID, instanceID, contentType, body, reqEditors...)
+func (c *ClientWithResponses) MoveFileWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *MoveFileParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*MoveFileResponse, error) {
+	rsp, err := c.MoveFileWithBody(ctx, workspaceID, instanceID, params, contentType, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -37322,8 +39876,8 @@ func (c *ClientWithResponses) MoveFileWithBodyWithResponse(ctx context.Context, 
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/move (the `MoveFile` operationId).
-func (c *ClientWithResponses) MoveFileWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, body MoveFileJSONRequestBody, reqEditors ...RequestEditorFn) (*MoveFileResponse, error) {
-	rsp, err := c.MoveFile(ctx, workspaceID, instanceID, body, reqEditors...)
+func (c *ClientWithResponses) MoveFileWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *MoveFileParams, body MoveFileJSONRequestBody, reqEditors ...RequestEditorFn) (*MoveFileResponse, error) {
+	rsp, err := c.MoveFile(ctx, workspaceID, instanceID, params, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -37352,8 +39906,8 @@ func (c *ClientWithResponses) ReadFileWithResponse(ctx context.Context, workspac
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with PUT /workspaces/{workspaceId}/instances/{instanceId}/files/text (the `WriteFile` operationId).
-func (c *ClientWithResponses) WriteFileWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*WriteFileResponse, error) {
-	rsp, err := c.WriteFileWithBody(ctx, workspaceID, instanceID, contentType, body, reqEditors...)
+func (c *ClientWithResponses) WriteFileWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *WriteFileParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*WriteFileResponse, error) {
+	rsp, err := c.WriteFileWithBody(ctx, workspaceID, instanceID, params, contentType, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -37367,8 +39921,8 @@ func (c *ClientWithResponses) WriteFileWithBodyWithResponse(ctx context.Context,
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with PUT /workspaces/{workspaceId}/instances/{instanceId}/files/text (the `WriteFile` operationId).
-func (c *ClientWithResponses) WriteFileWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, body WriteFileJSONRequestBody, reqEditors ...RequestEditorFn) (*WriteFileResponse, error) {
-	rsp, err := c.WriteFile(ctx, workspaceID, instanceID, body, reqEditors...)
+func (c *ClientWithResponses) WriteFileWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *WriteFileParams, body WriteFileJSONRequestBody, reqEditors ...RequestEditorFn) (*WriteFileResponse, error) {
+	rsp, err := c.WriteFile(ctx, workspaceID, instanceID, params, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -37386,6 +39940,36 @@ func (c *ClientWithResponses) GetInstanceUsageWithResponse(ctx context.Context, 
 		return nil, err
 	}
 	return ParseGetInstanceUsageResponse(rsp)
+}
+
+// TakeVolumeWithBodyWithResponse Give an instance a volume that a removed instance left.
+//
+// Needs `instance.control` and `file.write` for both instances. The instance must be stopped and on the agent that keeps the volume. What it held in its own volume takes the other place and is retained, so nothing is deleted. Fails with `volume_occupied` when there is such data and `replace` is not set.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/volumes/{volume}/takeover (the `TakeVolume` operationId).
+func (c *ClientWithResponses) TakeVolumeWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, volume VolumePath, params *TakeVolumeParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*TakeVolumeResponse, error) {
+	rsp, err := c.TakeVolumeWithBody(ctx, workspaceID, instanceID, volume, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseTakeVolumeResponse(rsp)
+}
+
+// TakeVolumeWithResponse Give an instance a volume that a removed instance left.
+//
+// Needs `instance.control` and `file.write` for both instances. The instance must be stopped and on the agent that keeps the volume. What it held in its own volume takes the other place and is retained, so nothing is deleted. Fails with `volume_occupied` when there is such data and `replace` is not set.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/volumes/{volume}/takeover (the `TakeVolume` operationId).
+func (c *ClientWithResponses) TakeVolumeWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, volume VolumePath, params *TakeVolumeParams, body TakeVolumeJSONRequestBody, reqEditors ...RequestEditorFn) (*TakeVolumeResponse, error) {
+	rsp, err := c.TakeVolume(ctx, workspaceID, instanceID, volume, params, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseTakeVolumeResponse(rsp)
 }
 
 // ListMembersWithResponse List members.
@@ -38392,6 +40976,198 @@ func (c *ClientWithResponses) ListTargetsWithResponse(ctx context.Context, works
 		return nil, err
 	}
 	return ParseListTargetsResponse(rsp)
+}
+
+// ListTemplatesWithResponse List the templates of every scope that the caller can read, or that contains one.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/templates (the `ListTemplates` operationId).
+func (c *ClientWithResponses) ListTemplatesWithResponse(ctx context.Context, workspaceID WorkspaceID, params *ListTemplatesParams, reqEditors ...RequestEditorFn) (*ListTemplatesResponse, error) {
+	rsp, err := c.ListTemplates(ctx, workspaceID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListTemplatesResponse(rsp)
+}
+
+// CreateTemplateWithBodyWithResponse Create a template with its first version.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/templates (the `CreateTemplate` operationId).
+func (c *ClientWithResponses) CreateTemplateWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateTemplateResponse, error) {
+	rsp, err := c.CreateTemplateWithBody(ctx, workspaceID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateTemplateResponse(rsp)
+}
+
+// CreateTemplateWithResponse Create a template with its first version.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/templates (the `CreateTemplate` operationId).
+func (c *ClientWithResponses) CreateTemplateWithResponse(ctx context.Context, workspaceID WorkspaceID, body CreateTemplateJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateTemplateResponse, error) {
+	rsp, err := c.CreateTemplate(ctx, workspaceID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateTemplateResponse(rsp)
+}
+
+// ImportTemplateWithBodyWithResponse Convert a Pterodactyl or Pelican Egg into a template version.
+//
+// Accepts the export versions PTDL_v1, PTDL_v2, PLCN_v1, PLCN_v2, and PLCN_v3, as JSON or YAML. Converting an Egg runs none of its scripts and opens none of its addresses. With `preview`, nothing is stored.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/templates/import (the `ImportTemplate` operationId).
+func (c *ClientWithResponses) ImportTemplateWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ImportTemplateResponse, error) {
+	rsp, err := c.ImportTemplateWithBody(ctx, workspaceID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseImportTemplateResponse(rsp)
+}
+
+// ImportTemplateWithResponse Convert a Pterodactyl or Pelican Egg into a template version.
+//
+// Accepts the export versions PTDL_v1, PTDL_v2, PLCN_v1, PLCN_v2, and PLCN_v3, as JSON or YAML. Converting an Egg runs none of its scripts and opens none of its addresses. With `preview`, nothing is stored.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/templates/import (the `ImportTemplate` operationId).
+func (c *ClientWithResponses) ImportTemplateWithResponse(ctx context.Context, workspaceID WorkspaceID, body ImportTemplateJSONRequestBody, reqEditors ...RequestEditorFn) (*ImportTemplateResponse, error) {
+	rsp, err := c.ImportTemplate(ctx, workspaceID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseImportTemplateResponse(rsp)
+}
+
+// ArchiveTemplateWithResponse Archive a template.
+//
+// Frees its name. Applications that pin one of its versions keep it, and no other can start to use it.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /workspaces/{workspaceId}/templates/{templateId} (the `ArchiveTemplate` operationId).
+func (c *ClientWithResponses) ArchiveTemplateWithResponse(ctx context.Context, workspaceID WorkspaceID, templateID TemplatePath, reqEditors ...RequestEditorFn) (*ArchiveTemplateResponse, error) {
+	rsp, err := c.ArchiveTemplate(ctx, workspaceID, templateID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseArchiveTemplateResponse(rsp)
+}
+
+// GetTemplateWithResponse Read a template.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/templates/{templateId} (the `GetTemplate` operationId).
+func (c *ClientWithResponses) GetTemplateWithResponse(ctx context.Context, workspaceID WorkspaceID, templateID TemplatePath, reqEditors ...RequestEditorFn) (*GetTemplateResponse, error) {
+	rsp, err := c.GetTemplate(ctx, workspaceID, templateID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetTemplateResponse(rsp)
+}
+
+// UpdateTemplateWithBodyWithResponse Change a template's name or description.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /workspaces/{workspaceId}/templates/{templateId} (the `UpdateTemplate` operationId).
+func (c *ClientWithResponses) UpdateTemplateWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, templateID TemplatePath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateTemplateResponse, error) {
+	rsp, err := c.UpdateTemplateWithBody(ctx, workspaceID, templateID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateTemplateResponse(rsp)
+}
+
+// UpdateTemplateWithResponse Change a template's name or description.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /workspaces/{workspaceId}/templates/{templateId} (the `UpdateTemplate` operationId).
+func (c *ClientWithResponses) UpdateTemplateWithResponse(ctx context.Context, workspaceID WorkspaceID, templateID TemplatePath, body UpdateTemplateJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateTemplateResponse, error) {
+	rsp, err := c.UpdateTemplate(ctx, workspaceID, templateID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateTemplateResponse(rsp)
+}
+
+// ListTemplateUsesWithResponse List the published workload entries that pin the template.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/templates/{templateId}/uses (the `ListTemplateUses` operationId).
+func (c *ClientWithResponses) ListTemplateUsesWithResponse(ctx context.Context, workspaceID WorkspaceID, templateID TemplatePath, params *ListTemplateUsesParams, reqEditors ...RequestEditorFn) (*ListTemplateUsesResponse, error) {
+	rsp, err := c.ListTemplateUses(ctx, workspaceID, templateID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListTemplateUsesResponse(rsp)
+}
+
+// ListTemplateVersionsWithResponse List a template's versions, newest first, without their definitions.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/templates/{templateId}/versions (the `ListTemplateVersions` operationId).
+func (c *ClientWithResponses) ListTemplateVersionsWithResponse(ctx context.Context, workspaceID WorkspaceID, templateID TemplatePath, params *ListTemplateVersionsParams, reqEditors ...RequestEditorFn) (*ListTemplateVersionsResponse, error) {
+	rsp, err := c.ListTemplateVersions(ctx, workspaceID, templateID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListTemplateVersionsResponse(rsp)
+}
+
+// CreateTemplateVersionWithBodyWithResponse Add a version.
+//
+// A version never changes. Applications keep the version they pin until a published draft pins another. Repeating the newest definition returns the existing version.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/templates/{templateId}/versions (the `CreateTemplateVersion` operationId).
+func (c *ClientWithResponses) CreateTemplateVersionWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, templateID TemplatePath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateTemplateVersionResponse, error) {
+	rsp, err := c.CreateTemplateVersionWithBody(ctx, workspaceID, templateID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateTemplateVersionResponse(rsp)
+}
+
+// CreateTemplateVersionWithResponse Add a version.
+//
+// A version never changes. Applications keep the version they pin until a published draft pins another. Repeating the newest definition returns the existing version.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/templates/{templateId}/versions (the `CreateTemplateVersion` operationId).
+func (c *ClientWithResponses) CreateTemplateVersionWithResponse(ctx context.Context, workspaceID WorkspaceID, templateID TemplatePath, body CreateTemplateVersionJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateTemplateVersionResponse, error) {
+	rsp, err := c.CreateTemplateVersion(ctx, workspaceID, templateID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateTemplateVersionResponse(rsp)
+}
+
+// GetTemplateVersionWithResponse Read a version with its definition and import report.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/templates/{templateId}/versions/{version} (the `GetTemplateVersion` operationId).
+func (c *ClientWithResponses) GetTemplateVersionWithResponse(ctx context.Context, workspaceID WorkspaceID, templateID TemplatePath, version int, reqEditors ...RequestEditorFn) (*GetTemplateVersionResponse, error) {
+	rsp, err := c.GetTemplateVersion(ctx, workspaceID, templateID, version, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetTemplateVersionResponse(rsp)
 }
 
 // ListTokensWithResponse List API tokens.
@@ -41885,6 +44661,39 @@ func ParseGetDraftReadinessResponse(rsp *http.Response) (*GetDraftReadinessRespo
 	return response, nil
 }
 
+// ParseApplyTemplateResponse parses an HTTP response from a ApplyTemplateWithResponse call
+func ParseApplyTemplateResponse(rsp *http.Response) (*ApplyTemplateResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ApplyTemplateResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ChangeList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetEffectivePolicyResponse parses an HTTP response from a GetEffectivePolicyWithResponse call
 func ParseGetEffectivePolicyResponse(rsp *http.Response) (*GetEffectivePolicyResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -42996,6 +45805,39 @@ func ParseGetInstanceUsageResponse(rsp *http.Response) (*GetInstanceUsageRespons
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseTakeVolumeResponse parses an HTTP response from a TakeVolumeWithResponse call
+func ParseTakeVolumeResponse(rsp *http.Response) (*TakeVolumeResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &TakeVolumeResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 202:
+		var dest Operation
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON202 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
 		var dest Error
@@ -44797,6 +47639,332 @@ func ParseListTargetsResponse(rsp *http.Response) (*ListTargetsResponse, error) 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest TargetPage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListTemplatesResponse parses an HTTP response from a ListTemplatesWithResponse call
+func ParseListTemplatesResponse(rsp *http.Response) (*ListTemplatesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListTemplatesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest TemplatePage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreateTemplateResponse parses an HTTP response from a CreateTemplateWithResponse call
+func ParseCreateTemplateResponse(rsp *http.Response) (*CreateTemplateResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateTemplateResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest Template
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseImportTemplateResponse parses an HTTP response from a ImportTemplateWithResponse call
+func ParseImportTemplateResponse(rsp *http.Response) (*ImportTemplateResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ImportTemplateResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest TemplateConversion
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseArchiveTemplateResponse parses an HTTP response from a ArchiveTemplateWithResponse call
+func ParseArchiveTemplateResponse(rsp *http.Response) (*ArchiveTemplateResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ArchiveTemplateResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetTemplateResponse parses an HTTP response from a GetTemplateWithResponse call
+func ParseGetTemplateResponse(rsp *http.Response) (*GetTemplateResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetTemplateResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Template
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseUpdateTemplateResponse parses an HTTP response from a UpdateTemplateWithResponse call
+func ParseUpdateTemplateResponse(rsp *http.Response) (*UpdateTemplateResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UpdateTemplateResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Template
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListTemplateUsesResponse parses an HTTP response from a ListTemplateUsesWithResponse call
+func ParseListTemplateUsesResponse(rsp *http.Response) (*ListTemplateUsesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListTemplateUsesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest TemplateUsePage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListTemplateVersionsResponse parses an HTTP response from a ListTemplateVersionsWithResponse call
+func ParseListTemplateVersionsResponse(rsp *http.Response) (*ListTemplateVersionsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListTemplateVersionsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest TemplateVersionPage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreateTemplateVersionResponse parses an HTTP response from a CreateTemplateVersionWithResponse call
+func ParseCreateTemplateVersionResponse(rsp *http.Response) (*CreateTemplateVersionResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateTemplateVersionResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest TemplateVersion
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetTemplateVersionResponse parses an HTTP response from a GetTemplateVersionWithResponse call
+func ParseGetTemplateVersionResponse(rsp *http.Response) (*GetTemplateVersionResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetTemplateVersionResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest TemplateVersion
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

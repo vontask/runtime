@@ -1,0 +1,142 @@
+{
+  "workload": {
+    "image": "eclipse-temurin:21-jre",
+    "command": [
+      "/bin/sh",
+      "-c",
+      "cd /data && exec java -XX:MaxRAMPercentage=75.0 -Dterminal.jline=false -jar server.jar --nogui --world-container /worlds"
+    ],
+    "mount": "/data",
+    "ports": [
+      {
+        "name": "minecraft",
+        "container": 25565
+      }
+    ],
+    "resources": {
+      "memoryBytes": 2147483648,
+      "cpuMillis": 1000
+    },
+    "limits": {
+      "memoryBytes": 3221225472,
+      "processes": 2048
+    },
+    "volumes": [
+      {
+        "name": "worlds",
+        "mount": "/worlds"
+      }
+    ],
+    "readiness": {
+      "kind": "console",
+      "pattern": "Done \\([0-9.]+s\\)! For help",
+      "timeoutSeconds": 600
+    },
+    "stop": {
+      "input": "stop"
+    },
+    "stopSeconds": 90,
+    "crash": {
+      "restarts": 3,
+      "periodSeconds": 600
+    },
+    "install": {
+      "image": "alpine:3.22",
+      "script": "set -eu\napk add --no-cache curl jq > /dev/null\nbase=\"https://fill.papermc.io/v3/projects/paper/versions/${MINECRAFT_VERSION}/builds/${PAPER_BUILD}\"\ncurl -fsSL --retry 3 -A runtime-template/1 -o /tmp/build.json \"$base\"\naddress=$(jq -er '.downloads[\"server:default\"].url' /tmp/build.json)\ndigest=$(jq -er '.downloads[\"server:default\"].checksums.sha256' /tmp/build.json)\necho \"Downloading $(jq -er '.downloads[\"server:default\"].name' /tmp/build.json).\"\ncurl -fsSL --retry 3 -A runtime-template/1 -o /data/server.jar \"$address\"\necho \"$digest  /data/server.jar\" | sha256sum -c -\n",
+      "environment": {
+        "MINECRAFT_VERSION": "${minecraft-version}",
+        "PAPER_BUILD": "${paper-build}"
+      },
+      "limits": {
+        "memoryBytes": 268435456,
+        "processes": 128,
+        "diskBytes": 1073741824
+      },
+      "timeoutSeconds": 900
+    },
+    "settings": [
+      {
+        "path": "server.properties",
+        "patch": {
+          "operations": [
+            {
+              "op": "set",
+              "path": [
+                "server-port"
+              ],
+              "value": "25565"
+            },
+            {
+              "op": "set",
+              "path": [
+                "motd"
+              ],
+              "value": "${motd}"
+            },
+            {
+              "op": "set",
+              "path": [
+                "max-players"
+              ],
+              "value": "${max-players}"
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "files": [
+    {
+      "path": "eula.txt",
+      "text": "eula=${accept-eula}\n",
+      "template": true
+    }
+  ],
+  "variables": [
+    {
+      "name": "accept-eula",
+      "title": "Accept the Minecraft EULA",
+      "description": "Set this to true to accept https://aka.ms/MinecraftEULA. The server does not start otherwise.",
+      "type": "choice",
+      "choices": [
+        "true"
+      ],
+      "required": true
+    },
+    {
+      "name": "minecraft-version",
+      "title": "Minecraft version",
+      "description": "A version that Paper supports. Changing it runs the installation again. Versions after 1.21 need an image with Java 25.",
+      "type": "text",
+      "default": "1.21.11",
+      "required": true,
+      "maxLength": 30,
+      "pattern": "^[0-9][0-9A-Za-z.-]*$"
+    },
+    {
+      "name": "paper-build",
+      "title": "Paper build",
+      "description": "A build number, or latest for the newest build at the time of the installation.",
+      "type": "text",
+      "default": "latest",
+      "required": true,
+      "pattern": "^(latest|[0-9]+)$"
+    },
+    {
+      "name": "motd",
+      "title": "Message of the day",
+      "type": "text",
+      "default": "A Minecraft server",
+      "maxLength": 200
+    },
+    {
+      "name": "max-players",
+      "title": "Player limit",
+      "type": "integer",
+      "default": "20",
+      "required": true,
+      "minimum": 1,
+      "maximum": 10000
+    }
+  ]
+}

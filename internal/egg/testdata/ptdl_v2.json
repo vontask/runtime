@@ -1,0 +1,28 @@
+{
+  "_comment": "Written for tests.",
+  "meta": {"version": "PTDL_v2", "update_url": "https://example.com/egg.json"},
+  "exported_at": "2025-01-01T00:00:00+00:00",
+  "name": "Block Server",
+  "author": "tests@example.com",
+  "description": "A game server that uses everything an Egg can say.",
+  "features": ["eula"],
+  "docker_images": {"Zulu 21": "registry.example.com/java:21", "Alpha 17": "registry.example.com/java:17"},
+  "file_denylist": ["secret.txt"],
+  "startup": "java -Xms128M -jar {{SERVER_JARFILE}} ${lower} {{server.unknown}}",
+  "config": {
+    "files": "{\"server.properties\": {\"parser\": \"properties\", \"find\": {\"server-ip\": \"0.0.0.0\", \"server-port\": \"{{server.build.default.port}}\", \"rcon.password\": \"{{server.build.env.RCON_PASSWORD}}\"}}, \"config.yml\": {\"parser\": \"yaml\", \"find\": {\"listeners[0].host\": \"x\", \"servers.*.address\": \"x\", \"a.b~1c\": \"25565\", \"flag\": true, \"address\": {\"127.0.0.1\": \"{{config.docker.interface}}\"}, \"proxy\": \"{{config.docker.interface}}\"}}, \"game.cfg\": {\"parser\": \"file\", \"find\": {\"port=\": \"port=1\"}}, \"../../etc/passwd.json\": {\"parser\": \"json\", \"find\": {\"a\": \"b\"}}}",
+    "startup": "{\"done\": [\")! For help, type \", \"regex:^Done [0-9]+\"]}",
+    "logs": "{}",
+    "stop": "stop"
+  },
+  "scripts": {"installation": {"script": "cd /mnt/server\ncurl -o ${SERVER_JARFILE} https://example.com/${GAME_VERSION}\nexit 0", "container": "alpine:3.22", "entrypoint": "/bin/ash"}},
+  "variables": [
+    {"name": "Jar", "description": "The file to run.", "env_variable": "SERVER_JARFILE", "default_value": "server.jar", "user_viewable": true, "user_editable": true, "rules": "required|regex:/^([\\w\\d._-]+)(\\.jar|\\.zip)$/", "field_type": "text"},
+    {"name": "Version", "description": "", "env_variable": "GAME_VERSION", "default_value": "latest", "user_viewable": true, "user_editable": false, "rules": "required|string|max:20", "field_type": "text"},
+    {"name": "Remote password", "description": "", "env_variable": "RCON_PASSWORD", "default_value": "changeme-hunter", "user_viewable": true, "user_editable": true, "rules": "required|string", "field_type": "text"},
+    {"name": "Mode", "description": "", "env_variable": "MODE", "default_value": "easy", "user_viewable": true, "user_editable": true, "rules": "required|in:easy,hard", "field_type": "text"},
+    {"name": "Backwards", "description": "", "env_variable": "BACKWARDS", "default_value": "aa", "user_viewable": true, "user_editable": true, "rules": "nullable|regex:/^(?=a)a+$/|starts_with:a", "field_type": "text"},
+    {"name": "Query", "description": "", "env_variable": "QUERY", "default_value": "perhaps", "user_viewable": true, "user_editable": true, "rules": "boolean", "field_type": "text"},
+    {"name": "Port", "description": "", "env_variable": "SERVER_PORT", "default_value": "1", "user_viewable": true, "user_editable": true, "rules": "string", "field_type": "text"}
+  ]
+}

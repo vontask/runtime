@@ -98,7 +98,58 @@ func (cli *console) retained() *cobra.Command {
 
 	remove.Flags().BoolVar(&wait, "wait", false, "wait, and exit 7 if the operation fails")
 
-	return group("data", "Inspect and delete what removed instances left behind.", list, remove)
+	return group("data", "Inspect, reuse, and delete what removed instances left behind.", list, cli.takeover(), remove)
+}
+
+func (cli *console) takeover() *cobra.Command {
+	var app, env, key, name string
+	var replace, wait bool
+
+	const short = "Give a stopped instance the volume of a removed one."
+
+	cmd := leaf("take <instance> <volume> <removed-instance-id>", short, 3,
+		func(ctx context.Context, arguments []string) error {
+			api, space, source, err := cli.located(ctx, arguments[2])
+
+			if err != nil {
+				return err
+			}
+
+			found, err := cli.instance(ctx, space, arguments[0], app, env)
+
+			if err != nil {
+				return err
+			}
+
+			token := keyed(key)
+			params := &client.TakeVolumeParams{IdempotencyKey: &token}
+			body := client.VolumeTakeover{SourceInstanceID: source, Replace: &replace}
+
+			if name != "" {
+				body.SourceVolume = &name
+			}
+
+			queued, err := fetch[client.Operation](api.TakeVolume(ctx, space, found, arguments[1], params, body))
+
+			if err != nil {
+				return err
+			}
+
+			if !wait {
+				return show(cli, operations, queued)
+			}
+
+			return cli.watch(ctx, space, queued.value.ID)
+		})
+
+	cmd.Flags().StringVar(&app, "app", "", "look the instance's name up in this application")
+	cmd.Flags().StringVar(&env, "env", "", "look the instance's name up in this environment")
+	cmd.Flags().StringVar(&name, "source-volume", "", "the volume's former name (default the same name)")
+	cmd.Flags().BoolVar(&replace, "replace", false, "retain what the instance's own volume holds in exchange")
+	cmd.Flags().StringVar(&key, "idempotency-key", "", "repeat safely across invocations")
+	cmd.Flags().BoolVar(&wait, "wait", false, "wait, and exit 7 if the operation fails")
+
+	return cmd
 }
 
 // crashList takes the instance command's own filters, which its caller declares.

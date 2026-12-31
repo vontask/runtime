@@ -1,0 +1,22 @@
+{
+  "meta": {"version": "PTDL_v1", "update_url": null},
+  "exported_at": "2020-01-01T00:00:00+00:00",
+  "name": "Quiet Worker",
+  "author": "tests@example.com",
+  "description": "A worker with one image and the oldest format.",
+  "features": null,
+  "images": ["registry.example.com/worker:one", "registry.example.com/worker:two"],
+  "file_denylist": [],
+  "startup": "worker --level {{WORK_LEVEL}} --memory {{SERVER_MEMORY}}",
+  "config": {
+    "files": "{\"settings.json\": {\"parser\": \"json\", \"find\": {\"server.port\": \"{{server.build.default.port}}\", \"server.name\": \"{{server.build.env.WORKER_NAME}}\"}}}",
+    "startup": "{\"done\": \"ready (\", \"userInteraction\": []}",
+    "logs": "{\"custom\": false, \"location\": \"latest.log\"}",
+    "stop": "^C"
+  },
+  "scripts": {"installation": {"script": "#!/bin/ash\r\necho install > /mnt/server/installed.txt\r\n", "container": "alpine:3.22", "entrypoint": "ash"}},
+  "variables": [
+    {"name": "Level", "description": "How much to do.", "env_variable": "WORK_LEVEL", "default_value": "3", "user_viewable": 1, "user_editable": 1, "rules": "required|integer|between:1,9"},
+    {"name": "Name", "description": "", "env_variable": "WORKER_NAME", "default_value": "", "user_viewable": true, "user_editable": true, "rules": "nullable|string|max:20"}
+  ]
+}

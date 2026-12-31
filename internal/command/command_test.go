@@ -68,6 +68,7 @@ func TestEveryOperationMatchesContract(test *testing.T) {
 		{"deployment", "list", "--state", "failed"}, {"deployment", "get", id}, {"deployment", "cancel", id},
 		{"instance", "list", "--agent", id}, {"instance", "get", id}, {"instance", "start", id},
 		{"instance", "stop", id}, {"instance", "restart", id}, {"instance", "restart", id, otherID},
+		{"instance", "reinstall", id}, {"instance", "reinstall", id, otherID},
 		{"restart", id, "--env", id},
 		{"agent", "list", "--revoked"}, {"agent", "get", id}, {"agent", "update", id, "--cordon"},
 		{"agent", "revoke", id},
@@ -119,9 +120,17 @@ func TestEveryOperationMatchesContract(test *testing.T) {
 		{"file", "upload", id, "command_test.go", "a.txt", "--replace"},
 		{"file", "mkdir", id, "logs"}, {"file", "move", id, "a.txt", "b.txt"}, {"file", "delete", id, "a", "b"},
 		{"file", "compress", id, "a.zip", "a", "b"}, {"file", "extract", id, "a.zip", "--target", "logs"},
+		{"template", "list", "--archived"}, {"template", "get", id}, {"template", "versions", id},
+		{"template", "version", id, "2"}, {"template", "uses", id}, {"template", "archive", id},
+		{"template", "create", "paper", "--scope", id, "-f", "-"}, {"template", "add", id, "-f", "-", "--note", "Newer"},
+		{"template", "update", id, "--name", "paper", "--description", "Minecraft"},
+		{"template", "import", "-", "--scope", id, "--port", "7777"},
+		{"template", "import", "-", "--scope", id, "--template", id, "--preview"},
+		{"template", "use", id, id, id, "--env", id, "--version", "2", "--set", "motd=a=b", "--secret", "token=" + id},
 		{"registry", "list"}, {"registry", "delete", "registry.example.com:5000"},
 		{"registry", "set", "registry.example.com", "--username", "deploy"},
-		{"data", "list", "--agent", id}, {"data", "delete", id}, {"instance", "crashes", id},
+		{"data", "list", "--agent", id}, {"data", "delete", id},
+		{"data", "take", id, "world", id, "--replace", "--source-volume", "old"}, {"file", "read", id, "a.txt", "--volume", "world"}, {"instance", "crashes", id},
 		{"webhook", "retry", id, id}, {"agent", "usage", id}, {"instance", "usage", id},
 		{"audit", "retention", "set", "90"}, {"audit", "retention", "set", "forever", "--installation"},
 	}
@@ -129,6 +138,10 @@ func TestEveryOperationMatchesContract(test *testing.T) {
 	for _, format := range []string{"table", "json", "yaml", "name"} {
 		for _, arguments := range commands {
 			run.input = "{\"operations\":[{\"op\":\"remove\",\"path\":[\"a\"]}]}\n"
+
+			if arguments[0] == "template" {
+				run.input = "{\"workload\":{\"image\":\"example/app:1\"}}"
+			}
 
 			result := run.exec(append(arguments, "-o", format)...)
 

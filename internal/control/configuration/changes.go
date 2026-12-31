@@ -157,36 +157,12 @@ func (handler *Handler) PutChange(
 		return
 	}
 
-	change, content, err := parseChange(body)
+	var change record
 
-	if err != nil {
-		httpapi.Fail(w, r, err)
+	err := database.Transact(ctx, handler.pool, func(tx pgx.Tx) (err error) {
+		change, err = putChange(ctx, tx, workspace, draft, body)
 
-		return
-	}
-
-	err = database.Transact(ctx, handler.pool, func(tx pgx.Tx) error {
-		return editDraft(ctx, tx, workspace, draft, func() (_ record, err error) {
-			if err := admitChange(ctx, tx, workspace, change); err != nil {
-				return record{}, err
-			}
-
-			change, err = pinAsset(ctx, tx, workspace, change)
-
-			if err != nil {
-				return record{}, err
-			}
-
-			if change.digest != nil {
-				if _, err := StoreBlob(ctx, tx, workspace, content); err != nil {
-					return record{}, err
-				}
-			}
-
-			change, err = saveChange(ctx, tx, workspace, draft, change)
-
-			return change, err
-		})
+		return err
 	})
 
 	if err != nil {
@@ -196,6 +172,45 @@ func (handler *Handler) PutChange(
 	}
 
 	httpapi.Respond(w, r, http.StatusOK, change.publicChange())
+}
+
+// putChange is the only way a change enters a draft.
+func putChange(
+	ctx context.Context,
+	tx pgx.Tx,
+	workspace uuid.UUID,
+	draft uuid.UUID,
+	body generated.ChangePut,
+) (record, error) {
+	change, content, err := parseChange(body)
+
+	if err != nil {
+		return record{}, err
+	}
+
+	err = editDraft(ctx, tx, workspace, draft, func() (_ record, err error) {
+		if err := admitChange(ctx, tx, workspace, change); err != nil {
+			return record{}, err
+		}
+
+		change, err = pinAsset(ctx, tx, workspace, change)
+
+		if err != nil {
+			return record{}, err
+		}
+
+		if change.digest != nil {
+			if _, err := StoreBlob(ctx, tx, workspace, content); err != nil {
+				return record{}, err
+			}
+		}
+
+		change, err = saveChange(ctx, tx, workspace, draft, change)
+
+		return change, err
+	})
+
+	return change, err
 }
 
 // parseChange checks everything that needs no database and returns a file's bytes separately.
@@ -387,6 +402,10 @@ func checkWorkload(content []byte) error {
 		return fault.Unprocessable(resolve.CodeWorkload, "A workload must be a JSON object.")
 	}
 
+	if _, err := resolve.ReadTemplate(content); err != nil {
+		return fault.Unprocessable(resolve.CodeWorkload, "Invalid workload: "+err.Error()+".")
+	}
+
 	return nil
 }
 
@@ -479,6 +498,10 @@ func admitChange(ctx context.Context, tx pgx.Tx, workspace uuid.UUID, change rec
 
 	if !holds {
 		return fault.Unprocessable("invalid_selector", "Every selected scope must be the entry's scope or beneath it.")
+	}
+
+	if err := checkTemplates(ctx, tx, workspace, []record{change}); err != nil {
+		return err
 	}
 
 	if change.secret == nil {

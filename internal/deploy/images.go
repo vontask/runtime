@@ -3,6 +3,8 @@ package deploy
 import (
 	"errors"
 	"slices"
+
+	"github.com/vontask/runtime/internal/release"
 )
 
 // Images lists the container images of the releases that this instance runs or can return to by itself.
@@ -37,8 +39,18 @@ func (engine *Engine) Images() ([]string, error) {
 			return nil, err
 		}
 
-		if workload.Image != "" && !slices.Contains(images, workload.Image) {
-			images = append(images, workload.Image)
+		wanted := []string{workload.Image}
+
+		for _, name := range release.ListProcedures() {
+			if procedure := workload.SelectProcedure(name); procedure != nil {
+				wanted = append(wanted, procedure.Image)
+			}
+		}
+
+		for _, image := range wanted {
+			if image != "" && !slices.Contains(images, image) {
+				images = append(images, image)
+			}
 		}
 	}
 

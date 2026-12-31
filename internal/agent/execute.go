@@ -51,6 +51,8 @@ const (
 
 	codeStart = "start_failed"
 
+	codeSettings = "settings_failed"
+
 	codeProvider = "provider_failed"
 
 	codePorts = "ports_exhausted"
@@ -82,6 +84,12 @@ const (
 	codeExceeded = "limit_exceeded"
 
 	codePresent = "instance_present"
+
+	codeOccupied = "volume_occupied"
+
+	codeAbsent = "volume_missing"
+
+	codeRunning = "instance_running"
 
 	codeInternal = "internal"
 )
@@ -183,6 +191,10 @@ func (agent *Agent) execute(ctx, work context.Context, operation protocol.Operat
 
 	if operation.Registry != nil {
 		masks = append(masks, operation.Registry.Password)
+	}
+
+	for _, registry := range operation.Registries {
+		masks = append(masks, registry.Password)
 	}
 
 	hold := newLease(ctx, work, agent.clock, sent)
@@ -535,6 +547,10 @@ func (task *errand) perform() error {
 		return task.start(engine, true)
 	case protocol.KindStop:
 		return task.stop(engine)
+	case protocol.KindReinstall:
+		return task.reinstall(engine)
+	case protocol.KindTakeover:
+		return task.takeover(engine)
 	default:
 		return fail(codeUnsupported, fmt.Errorf("unknown operation kind %q", task.operation.Kind))
 	}
@@ -616,6 +632,35 @@ func (task *errand) deploy(engine *deploy.Engine) error {
 		return task.interpret(codePrepare, err)
 	}
 
+	settled := settlement{
+		Provider:  task.operation.Provider,
+		Name:      task.operation.Name,
+		Placement: task.operation.Placement,
+		Ports:     ports,
+		Reserved:  task.agent.ports.reserved(task.item.id),
+		Handled:   task.item.settlement().Handled,
+	}
+
+	return task.replace(engine, candidate{tree: tree, workload: workload, release: source.ID, settled: settled})
+}
+
+// candidate is a prepared release that is about to become the active one.
+type candidate struct {
+	tree     deploy.Tree
+	workload release.Workload
+	release  string
+	settled  settlement
+
+	// renew demands a new run of the installation procedure, whose files replace those that the application changed.
+	renew bool
+}
+
+// replace makes the candidate the active release. Until the operation begins, nothing affects the running application.
+func (task *errand) replace(engine *deploy.Engine, next candidate) error {
+	tree := next.tree
+	workload := next.workload
+	settled := next.settled
+
 	plan, err := task.agent.read(task.provider, engine, tree)
 
 	if err != nil {
@@ -626,15 +671,6 @@ func (task *errand) deploy(engine *deploy.Engine) error {
 		return err
 	}
 
-	settled := settlement{
-		Provider:  task.operation.Provider,
-		Name:      task.operation.Name,
-		Placement: task.operation.Placement,
-		Ports:     ports,
-		Reserved:  task.agent.ports.reserved(task.item.id),
-		Handled:   task.item.settlement().Handled,
-	}
-
 	spec := Spec{
 		Instance:  task.item.id,
 		Owner:     task.agent.id,
@@ -642,7 +678,9 @@ func (task *errand) deploy(engine *deploy.Engine) error {
 		Directory: engine.Location(),
 		Storage:   task.agent.storage(task.item.id),
 		Workload:  workload,
-		Registry:  task.operation.Registry,
+
+		Registry:   task.operation.Registry,
+		Registries: task.operation.Registries,
 	}
 
 	if err := task.provider.Prepare(task.soft, spec); err != nil {
@@ -653,8 +691,30 @@ func (task *errand) deploy(engine *deploy.Engine) error {
 		return err
 	}
 
-	if err := engine.Check(tree); err != nil {
+	install, err := task.install(engine, spec, plan.masks, next.renew)
+
+	if err != nil {
+		return err
+	}
+
+	incoming := deploy.Pointer{Tree: tree.ID, Release: next.release, Install: install}
+
+	if err := engine.Check(incoming); err != nil {
 		return task.interpret(codePromote, err)
+	}
+
+	owed, err := task.item.owed(workload, tree, install)
+
+	if err != nil {
+		return fail(codeInternal, err)
+	}
+
+	if owed != "" {
+		procedure := workload.SelectProcedure(release.ProcedureUpgrade)
+
+		if err := task.provider.(Performer).Equip(task.soft, spec, *procedure); err != nil {
+			return task.interpret(codeProvider, err)
+		}
 	}
 
 	before, err := task.provider.Observe(task.soft, task.item.id)
@@ -669,7 +729,7 @@ func (task *errand) deploy(engine *deploy.Engine) error {
 		return err
 	}
 
-	unchanged, err := task.matches(engine, tree)
+	unchanged, err := task.matches(engine, incoming)
 
 	if err != nil {
 		return task.interpret(codePromote, err)
@@ -680,8 +740,14 @@ func (task *errand) deploy(engine *deploy.Engine) error {
 	}
 
 	// The same process may keep running only when neither its files nor its definition would change under it.
-	steadfast := before.running() && before.Digest == digest && (unchanged || workload.Live)
-	replaced := task.controlled() && before.Exists && (!steadfast || !task.operation.Running)
+	steadfast := before.running() && before.Digest == digest && (unchanged || workload.Live) && owed == "" &&
+		!next.renew
+
+	// An earlier attempt has begun to upgrade the data for this very release, and its procedure may still be running.
+	resumed := task.operation.Running && !before.running() && owed != "" &&
+		task.item.settlement().Upgrading == owed && task.placed(engine, incoming)
+
+	replaced := task.controlled() && before.Exists && !resumed && (!steadfast || !task.operation.Running)
 
 	// The new release's hooks do this, so that a release can repair a broken drain hook.
 	if replaced {
@@ -693,7 +759,7 @@ func (task *errand) deploy(engine *deploy.Engine) error {
 	task.desired = task.item.settlement().Running
 	settled.Interrupted = true
 	settled.Running = task.operation.Running
-	settled.Incoming = deploy.Pointer{Tree: tree.ID, Release: source.ID}
+	settled.Incoming = incoming
 
 	if err := task.keep(settled); err != nil {
 		return fail(codeInternal, err)
@@ -713,36 +779,14 @@ func (task *errand) deploy(engine *deploy.Engine) error {
 		}
 	}
 
-	task.journey.record("promote", "Replacing managed files.")
-
-	var promotion deploy.Promotion
-
-	err = task.witness(protocol.ActionPromote, source.ID, codePromote, func() error {
-		var err error
-
-		promotion, err = engine.Promote(tree, source.ID)
-
-		return err
-	})
-
-	if err != nil {
-		return task.restore(engine, settled, before, task.interpret(codePromote, err))
+	if !resumed {
+		if err := task.promote(engine, incoming, next.renew); err != nil {
+			return task.restore(engine, settled, before, err)
+		}
 	}
 
-	task.agent.drift(task.item, task.item.active(), promotion.Drifted)
-
-	task.item.update(func() {
-		task.item.release = source.ID
-		task.item.drifted = nil
-		task.item.damage = ""
-		task.item.audited = task.agent.clock.Elapsed()
-	})
-
-	task.journey.record("promote", fmt.Sprintf("Wrote %d files and removed %d.", promotion.Written, promotion.Removed))
-	task.warn(promotion)
-
 	if task.controlled() {
-		err := task.launch(spec, task.operation.Running)
+		err := task.launch(engine, spec, task.operation.Running)
 
 		if err == nil && task.operation.Running {
 			err = task.welcome(engine, plan)
@@ -769,9 +813,58 @@ func (task *errand) deploy(engine *deploy.Engine) error {
 	return task.settle(settled)
 }
 
+// placed reports whether the release is active and no promotion is pending.
+func (task *errand) placed(engine *deploy.Engine, incoming deploy.Pointer) bool {
+	state, err := engine.State()
+
+	if err != nil || state.Active != incoming {
+		return false
+	}
+
+	pending, err := engine.Pending()
+
+	return err == nil && !pending
+}
+
+// promote replaces the live files and records what that changed.
+func (task *errand) promote(engine *deploy.Engine, incoming deploy.Pointer, force bool) error {
+	task.journey.record("promote", "Replacing managed files.")
+
+	var promotion deploy.Promotion
+
+	err := task.witness(protocol.ActionPromote, incoming.Release, codePromote, func() error {
+		var err error
+
+		promotion, err = engine.Replace(incoming, force)
+
+		return err
+	})
+
+	if err != nil {
+		return task.interpret(codePromote, err)
+	}
+
+	task.agent.drift(task.item, task.item.active(), promotion.Drifted)
+
+	task.item.update(func() {
+		task.item.release = incoming.Release
+		task.item.drifted = nil
+		task.item.damage = ""
+		task.item.owing = false
+		task.item.audited = task.agent.clock.Elapsed()
+	})
+
+	task.journey.record("promote", fmt.Sprintf("Wrote %d files and removed %d.", promotion.Written, promotion.Removed))
+	task.warn(promotion)
+
+	return nil
+}
+
 // weigh refuses to start an application that would be stopped again because of what it stores.
 func (task *errand) weigh(spec Spec) error {
-	if !task.controlled() || !task.operation.Running && task.operation.Kind == protocol.KindDeploy {
+	idle := task.operation.Kind == protocol.KindDeploy || task.operation.Kind == protocol.KindReinstall
+
+	if !task.controlled() || (idle && !task.operation.Running) {
 		return nil
 	}
 
@@ -788,10 +881,10 @@ func (task *errand) weigh(spec Spec) error {
 	return nil
 }
 
-func (task *errand) matches(engine *deploy.Engine, tree deploy.Tree) (bool, error) {
+func (task *errand) matches(engine *deploy.Engine, incoming deploy.Pointer) (bool, error) {
 	state, err := engine.State()
 
-	if err != nil || state.Active.Tree != tree.ID {
+	if err != nil || !state.Active.Equals(incoming) {
 		return false, err
 	}
 
@@ -823,9 +916,21 @@ func (task *errand) warn(promotion deploy.Promotion) {
 }
 
 // launch makes the provider run the definition and waits until it is ready.
-func (task *errand) launch(spec Spec, running bool) error {
+func (task *errand) launch(engine *deploy.Engine, spec Spec, running bool) error {
 	if err := task.agent.furnish(spec); err != nil {
 		return fail(codeStart, err)
+	}
+
+	if running {
+		if err := task.upgrade(engine, spec); err != nil {
+			return err
+		}
+	}
+
+	if running {
+		if err := task.adjust(engine, spec); err != nil {
+			return err
+		}
 	}
 
 	if err := task.provider.Ensure(task.hard, spec); err != nil {
@@ -849,6 +954,36 @@ func (task *errand) launch(spec Spec, running bool) error {
 	}
 
 	task.journey.record("ready", "The application is ready.")
+
+	return nil
+}
+
+// adjust applies the settings to the application's own files. One that is already running keeps them as they are, because
+// it may be writing to them.
+func (task *errand) adjust(engine *deploy.Engine, spec Spec) error {
+	if len(spec.Workload.Settings) == 0 {
+		return nil
+	}
+
+	observation, err := task.provider.Observe(task.hard, spec.Instance)
+
+	if err != nil {
+		return task.interpret(codeProvider, err)
+	}
+
+	if observation.running() {
+		return nil
+	}
+
+	changed, err := engine.Adjust(spec.Workload.Settings)
+
+	if err != nil {
+		return fail(codeSettings, err)
+	}
+
+	if len(changed) > 0 {
+		task.journey.record("settings", "Changed settings in "+strings.Join(changed, ", ")+".")
+	}
 
 	return nil
 }
@@ -931,7 +1066,7 @@ func (task *errand) rollback(engine *deploy.Engine, settled settlement, plan scr
 		return cause
 	}
 
-	if state.Good.Tree == plan.tree {
+	if state.Good.Equals(state.Active) {
 		return task.abort(settled, cause, "it was left in place because it is also the last known good release")
 	}
 
@@ -948,7 +1083,8 @@ func (task *errand) rollback(engine *deploy.Engine, settled settlement, plan scr
 		task.agent.logger.Error("Recording a failed release failed.", "instance", task.item.id, "error", err)
 	}
 
-	settled.Condemned = plan.tree
+	settled.Condemned = state.Active.Tree
+	settled.Doomed = state.Active.Install
 
 	if err := task.keep(settled); err != nil {
 		task.agent.logger.Error("Recording a failed release failed.", "instance", task.item.id, "error", err)
@@ -1009,7 +1145,7 @@ func (task *errand) renounce(engine *deploy.Engine) error {
 		return fail(codeInternal, err)
 	}
 
-	if state.Good.Tree != "" && state.Active.Tree == state.Good.Tree {
+	if state.Good.Tree != "" && state.Active.Equals(state.Good) {
 		return task.revive(engine, settled, cause, task.operation.Running)
 	}
 
@@ -1078,7 +1214,7 @@ func (task *errand) revive(engine *deploy.Engine, settled settlement, cause erro
 	plan, spec, err := task.restage(engine)
 
 	if err == nil {
-		err = task.launch(spec, running)
+		err = task.launch(engine, spec, running)
 	}
 
 	if err != nil {
@@ -1130,6 +1266,7 @@ func (task *errand) restage(engine *deploy.Engine) (script, Spec, error) {
 	}
 
 	spec.Registry = task.operation.Registry
+	spec.Registries = task.operation.Registries
 
 	tree, err := engine.Active()
 
@@ -1210,6 +1347,7 @@ func (task *errand) start(engine *deploy.Engine, restart bool) error {
 	}
 
 	spec.Registry = task.operation.Registry
+	spec.Registries = task.operation.Registries
 
 	if err := task.provider.Prepare(task.soft, spec); err != nil {
 		return task.interpret(codeProvider, err)
@@ -1273,7 +1411,7 @@ func (task *errand) start(engine *deploy.Engine, restart bool) error {
 		}
 	}
 
-	err = task.launch(spec, true)
+	err = task.launch(engine, spec, true)
 
 	if err == nil {
 		err = task.welcome(engine, plan)
@@ -1355,6 +1493,13 @@ func (task *errand) remove() error {
 
 	if err := task.evacuate(); err != nil {
 		return err
+	}
+
+	// A volume between two owners would be lost.
+	if task.item.settlement().Exchange != (exchange{}) {
+		if err := task.agent.transplant(task.item); err != nil {
+			return fail(codeInternal, err)
+		}
 	}
 
 	if err := task.item.rest(); err != nil {

@@ -7,6 +7,7 @@ interruption at any point leaves either the previous release or a promotion that
 
 - [Instance layout](#instance-layout) - **Mandatory:** Where live files and Runtime's own state are kept.
 - [Preparation](#preparation) - **Mandatory:** Everything that must be true before promotion.
+- [Procedures](#procedures) - **Mandatory:** How installations and upgrades run, repeat, and fail.
 - [Promotion](#promotion) - **Mandatory:** The journalled order of live changes.
 - [Supplied directories](#supplied-directories) - **Mandatory:** Live files whose location a provider chooses.
 - [Ownership](#ownership) - **Mandatory:** Which files Runtime may replace or delete.
@@ -39,6 +40,38 @@ A tree without a valid `READY` marker is never promoted and is deleted on recove
 release, variable inputs, host ports, and renderer version match and all of its files still match the manifest. Of the
 values the agent supplies, only those the content refers to count. Timestamps are never evidence that a file is
 unchanged.
+
+## Procedures
+
+A workload can define two programs that run to their end in containers of their own, with their own image, user,
+environment, limits, and `timeoutSeconds`, which is 1,800 by default. Such a container has the same isolation as the
+application and is removed afterwards. Anything it does not set comes from the workload.
+
+**`install`** produces the application's own files, such as a server's JAR, in a new and empty directory.
+
+- It runs during preparation, while the previous release keeps running.
+- Only when it has exited with code zero, within its time and disk limits, is the result sealed with the digest of every
+  file. A failed, interrupted, or cancelled run is deleted as a whole and never promoted, so an instance cannot start
+  half installed.
+- The result is reused while the procedure and its values stay the same. A change to its image, script, or environment
+  leads to a new run. The `reinstall` command asks for one with an unchanged procedure.
+- Installed files are promoted before those of the release, which win where both have a path. The application may change
+  its installed files afterwards. They are not reported as drifted, and are replaced only by another installation.
+
+**`upgrade`** changes live data, such as a database schema. It runs once for each content of a release, after promotion
+and before the first start, with the application stopped and its volumes mounted. If the agent restarts meanwhile, the
+container keeps running and the next attempt waits for it. If its outcome cannot be determined, the operation fails
+unless the procedure is marked `repeatable`. A failed upgrade restores the previous files like a failed start, but
+Runtime cannot undo what the program did to data.
+
+The output of both is recorded with the operation while they run, with secret values replaced. The first 60 parts of up
+to 2,000 bytes are kept, then only the end.
+
+| Code | Meaning |
+| --- | --- |
+| `install_failed`, `upgrade_failed` | The program exited with another code, or reached its memory limit |
+| `procedure_timed_out` | It did not finish in time |
+| `limit_exceeded` | An installation wrote more than `diskBytes` allows |
 
 ## Promotion
 

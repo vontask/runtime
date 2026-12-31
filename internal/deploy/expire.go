@@ -8,8 +8,8 @@ import (
 )
 
 // Stale lists rendered content made before the given time that neither the active nor the last known good release
-// needs: whole trees, and backups of files that values were substituted into. It lists nothing while a promotion is
-// unfinished.
+// needs: whole trees and installations, and backups of files that values were substituted into. It lists nothing while a
+// promotion is unfinished.
 func (engine *Engine) Stale(before time.Time) ([]string, error) {
 	pending, err := engine.Pending()
 
@@ -34,6 +34,19 @@ func (engine *Engine) Stale(before time.Time) ([]string, error) {
 	for _, name := range names {
 		if name != state.Active.Tree && name != state.Good.Tree && created(name).Before(before) {
 			stale = append(stale, path.Join(treesPath, name))
+		}
+	}
+
+	names, err = engine.list(installsPath)
+
+	if err != nil {
+		return nil, err
+	}
+
+	// A procedure receives secrets too, and may have written them anywhere.
+	for _, name := range names {
+		if name != state.Active.Install && name != state.Good.Install && created(name).Before(before) {
+			stale = append(stale, path.Join(installsPath, name))
 		}
 	}
 

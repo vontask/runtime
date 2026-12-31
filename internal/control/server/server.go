@@ -36,6 +36,7 @@ import (
 	"github.com/vontask/runtime/internal/control/secrets"
 	"github.com/vontask/runtime/internal/control/sessions"
 	"github.com/vontask/runtime/internal/control/settings"
+	"github.com/vontask/runtime/internal/control/templates"
 	"github.com/vontask/runtime/internal/control/webhooks"
 	"github.com/vontask/runtime/internal/control/workspace"
 	"github.com/vontask/runtime/internal/release"
@@ -179,6 +180,7 @@ func New(
 		assetsHandler:     content,
 		webhooksHandler:   listeners,
 		registriesHandler: shelves,
+		templatesHandler:  templates.NewHandler(pool),
 		sessionsHandler: sessions.NewHandler(pool, exchange, sessions.Options{
 			Gate: gate, Hub: hub, Verify: verify, Closing: closing, Logger: logger,
 		}),

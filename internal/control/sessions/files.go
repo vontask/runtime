@@ -48,7 +48,9 @@ func (handler *Handler) ListFiles(
 	instance generated.InstancePath,
 	params generated.ListFilesParams,
 ) {
-	request := protocol.FileRequest{Action: protocol.FileList, Path: optional(params.Path, "")}
+	request := protocol.FileRequest{
+		Action: protocol.FileList, Volume: optional(params.Volume, ""), Path: optional(params.Path, ""),
+	}
 	reply, opened, err := handler.inspect(r, workspace, instance, request)
 
 	if err != nil {
@@ -86,6 +88,10 @@ func (handler *Handler) inspect(
 	var reply protocol.FileReply
 
 	admitted, err := handler.admit(r.Context(), workspace, instance, access.FileRead)
+
+	if err == nil {
+		err = handler.checkVolume(r.Context(), admitted, request.Volume)
+	}
 
 	if err != nil {
 		return reply, nil, err
@@ -130,13 +136,17 @@ func (handler *Handler) inspect(
 func (handler *Handler) disclose(
 	ctx context.Context,
 	action string,
-	name string,
+	request protocol.FileRequest,
 	opened *inspection,
 	entry protocol.FileEntry,
 ) error {
-	return handler.record(ctx, opened.admitted, audit.Record{Action: action, Kind: "file", Details: map[string]any{
-		"path": name, "size": entry.Size, "rendered": entry.Rendered,
-	}})
+	details := map[string]any{"path": request.Path, "size": entry.Size, "rendered": entry.Rendered}
+
+	if request.Volume != "" {
+		details["volume"] = request.Volume
+	}
+
+	return handler.record(ctx, opened.admitted, audit.Record{Action: action, Kind: "file", Details: details})
 }
 
 // ReadFile returns text that a person can edit.
@@ -147,7 +157,7 @@ func (handler *Handler) ReadFile(
 	instance generated.InstancePath,
 	params generated.ReadFileParams,
 ) {
-	text, err := handler.readText(r, workspace, instance, params.Path)
+	text, err := handler.readText(r, workspace, instance, params)
 
 	if err != nil {
 		httpapi.Fail(w, r, err)
@@ -164,9 +174,12 @@ func (handler *Handler) readText(
 	r *http.Request,
 	workspace uuid.UUID,
 	instance uuid.UUID,
-	name string,
+	params generated.ReadFileParams,
 ) (generated.FileText, error) {
-	request := protocol.FileRequest{Action: protocol.FileRead, Path: name, Limit: textLimit}
+	request := protocol.FileRequest{
+		Action: protocol.FileRead, Volume: optional(params.Volume, ""), Path: params.Path, Limit: textLimit,
+	}
+
 	reply, opened, err := handler.inspect(r, workspace, instance, request)
 
 	if err != nil {
@@ -193,14 +206,14 @@ func (handler *Handler) readText(
 		)
 	}
 
-	if err := handler.disclose(r.Context(), "file.read", name, opened, entry); err != nil {
+	if err := handler.disclose(r.Context(), "file.read", request, opened, entry); err != nil {
 		return generated.FileText{}, err
 	}
 
 	digest := sha256.Sum256(content)
 
 	return generated.FileText{
-		Path: name, Content: string(content), Digest: hex.EncodeToString(digest[:]), Entry: describeEntry(entry),
+		Path: request.Path, Content: string(content), Digest: hex.EncodeToString(digest[:]), Entry: describeEntry(entry),
 	}, nil
 }
 
@@ -217,7 +230,10 @@ func (handler *Handler) DownloadFile(
 	// The server's own deadlines suit small requests. A connection without deadlines needs none.
 	_ = control.SetReadDeadline(time.Time{})
 
-	request := protocol.FileRequest{Action: protocol.FileRead, Path: params.Path}
+	request := protocol.FileRequest{
+		Action: protocol.FileRead, Volume: optional(params.Volume, ""), Path: params.Path,
+	}
+
 	reply, opened, err := handler.inspect(r, workspace, instance, request)
 
 	if err != nil {
@@ -228,7 +244,7 @@ func (handler *Handler) DownloadFile(
 
 	defer opened.Close()
 
-	if err := handler.disclose(r.Context(), "file.downloaded", params.Path, opened, *reply.Entry); err != nil {
+	if err := handler.disclose(r.Context(), "file.downloaded", request, opened, *reply.Entry); err != nil {
 		httpapi.Fail(w, r, err)
 
 		return

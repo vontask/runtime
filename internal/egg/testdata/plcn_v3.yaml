@@ -1,0 +1,48 @@
+_comment: 'Written for tests.'
+meta:
+  version: PLCN_v3
+  update_url: null
+exported_at: '2026-01-01T00:00:00+00:00'
+name: 'Modern Proxy'
+author: tests@example.com
+uuid: 7f0d7b2e-6b1a-4e56-8a43-7d5a9d0c1c33
+description: 'The newest format, with several startup commands.'
+tags:
+  - proxy
+features: {  }
+docker_images:
+  'Java 21': 'registry.example.com/proxy:21'
+file_denylist: {  }
+startup_commands:
+  Default: 'java -jar {{JAR}}'
+  Debug: 'java -verbose -jar {{JAR}}'
+config:
+  files:
+    config.yml:
+      parser: yaml
+      find:
+        'listener.port': '{{server.allocations.default.port}}'
+        'listener.name': '{{server.environment.JAR}}'
+  startup:
+    done: 'Listening on '
+  logs: {  }
+  stop: end
+scripts:
+  installation:
+    script: |-
+      #!/bin/ash
+      echo installed
+    container: 'alpine:3.22'
+    entrypoint: ash
+variables:
+  -
+    name: Jar
+    description: 'The file to run.'
+    env_variable: JAR
+    default_value: proxy.jar
+    user_viewable: true
+    user_editable: true
+    rules:
+      - required
+      - 'regex:/^[a-z]+\.jar$/i'
+    sort: 1

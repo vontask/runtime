@@ -26,7 +26,7 @@ func document(path string, content string) Entry {
 	return Entry{ID: path + "=" + content, Kind: KindFile, Path: path, Content: []byte(content)}
 }
 
-func template(path string, content string) Entry {
+func templated(path string, content string) Entry {
 	entry := document(path, content)
 	entry.Template = true
 
@@ -228,7 +228,7 @@ func TestResolveVariables(t *testing.T) {
 	result, violations := Resolve(Input{Chain: chain, Layers: []Layer{
 		layer("root",
 			literal("database.password", "plain"), literal("motd", "${nested}"), literal("unused", "x"), literal("port", "00123"),
-			template("a.conf", "${database.password} $${motd} ${HOME} ${runtime.instance.id}"), document("b.conf", "${ignored}"),
+			templated("a.conf", "${database.password} $${motd} ${HOME} ${runtime.instance.id}"), document("b.conf", "${ignored}"),
 		),
 		layer("app", secret, workload(`{"environment":{"MOTD":"${motd}","NAME":"${runtime.instance.name}","PORT":"${port}"}}`)),
 	}})
@@ -270,7 +270,7 @@ func TestResolveReportsVariableProblems(t *testing.T) {
 		layer("root",
 			both, floating, literal("Upper", "x"), literal("runtime.instance.id", "x"), Entry{Kind: KindVariable, Path: "neither"},
 			mandatory(literal("fixed", "1")),
-			template("b", "${missing} ${missing}"), template("a", "${missing} ${runtime.instance.port}"),
+			templated("b", "${missing} ${missing}"), templated("a", "${missing} ${runtime.instance.port}"),
 			workload(`{"environment":{"X":"${missing}"}}`),
 		),
 		layer("app", literal("fixed", "2")),
@@ -407,7 +407,7 @@ func TestResolveIgnoresEntryOrder(t *testing.T) {
 	build := func() Input {
 		return Input{Chain: chain, Layers: []Layer{
 			layer("root",
-				document("a.yml", "a: 1\n"), template("b", "${x} ${y} ${gone}"), document("B", ""), literal("x", "1"), literal("y", "2"),
+				document("a.yml", "a: 1\n"), templated("b", "${x} ${y} ${gone}"), document("B", ""), literal("x", "1"), literal("y", "2"),
 				workload(`{"environment":{"P":"${x}","Q":"${gone}"},"bad":1}`), document("../x", ""), document("dup", "1"), exclusion("dup"),
 				mandatory(document("m", "1")),
 			),

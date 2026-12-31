@@ -7,7 +7,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"regexp"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/moby/moby/api/types/container"
@@ -55,6 +57,10 @@ func (docker *Docker) Send(ctx context.Context, instance string, line string) er
 		}
 	}
 
+	return docker.write(ctx, id, line)
+}
+
+func (docker *Docker) write(ctx context.Context, id, line string) error {
 	attached, err := docker.engine.ContainerAttach(ctx, id, client.ContainerAttachOptions{Stream: true, Stdin: true})
 
 	if err != nil {
@@ -158,4 +164,120 @@ func separateLog(output io.Reader, tell func(line protocol.Line) error) error {
 			return err
 		}
 	}
+}
+
+// escapes matches the codes with which consoles colour their output, which would otherwise come between a line and its
+// pattern.
+var escapes = regexp.MustCompile(`\x1b\[[0-9;?]*[ -/]*[@-~]`)
+
+// hearing remembers how far the output of each application was compared with its readiness pattern.
+type hearing struct {
+	mutex sync.Mutex
+
+	known map[string]heard
+}
+
+type heard struct {
+	process string
+
+	pattern string
+
+	// until is the time of the last line that was compared.
+	until time.Time
+
+	matched bool
+}
+
+func (hearing *hearing) recall(instance, process, pattern string) heard {
+	hearing.mutex.Lock()
+
+	defer hearing.mutex.Unlock()
+
+	if known := hearing.known[instance]; known.process == process && known.pattern == pattern {
+		return known
+	}
+
+	return heard{process: process, pattern: pattern}
+}
+
+func (hearing *hearing) keep(instance string, known heard) {
+	hearing.mutex.Lock()
+
+	defer hearing.mutex.Unlock()
+
+	if hearing.known == nil {
+		hearing.known = make(map[string]heard)
+	}
+
+	hearing.known[instance] = known
+}
+
+func (hearing *hearing) forget(instance string) {
+	hearing.mutex.Lock()
+
+	defer hearing.mutex.Unlock()
+
+	delete(hearing.known, instance)
+}
+
+// hear succeeds once the current process has written a line that matches the readiness pattern. Every attempt reads
+// only what was written since the one before.
+func (docker *Docker) hear(ctx context.Context, spec Spec, observation Observation) error {
+	if !observation.running() || observation.Started == nil {
+		return errors.New("the container is not running")
+	}
+
+	expression, err := regexp.Compile(spec.Workload.Readiness.Pattern)
+
+	if err != nil {
+		return fmt.Errorf("%w: readiness needs a valid pattern", ErrWorkload)
+	}
+
+	known := docker.hearing.recall(spec.Instance, observation.Process, spec.Workload.Readiness.Pattern)
+
+	if known.matched {
+		return nil
+	}
+
+	since := *observation.Started
+
+	if !known.until.IsZero() {
+		since = known.until
+	}
+
+	id, _, _ := strings.Cut(observation.Process, "@")
+
+	output, err := docker.engine.ContainerLogs(ctx, id, client.ContainerLogsOptions{
+		ShowStdout: true, ShowStderr: true, Timestamps: true, Since: formatInstant(since),
+	})
+
+	if err != nil {
+		return fmt.Errorf("read container log: %w", err)
+	}
+
+	defer output.Close()
+
+	err = separateLog(output, func(line protocol.Line) error {
+		known.until = line.At
+
+		if expression.MatchString(strings.TrimRight(escapes.ReplaceAllString(line.Text, ""), "\r")) {
+			known.matched = true
+
+			return io.EOF
+		}
+
+		return nil
+	})
+
+	docker.hearing.keep(spec.Instance, known)
+
+	if known.matched {
+		return nil
+	}
+
+	if err != nil {
+		return err
+	}
+
+	return errors.New("the application has not written the expected line yet")
 }

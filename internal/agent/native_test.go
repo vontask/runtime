@@ -26,6 +26,7 @@ type warden struct {
 	enforced []protocol.Capability
 	exits    map[string]*Exit
 	stream   chan Exit
+	past     []Exit
 	output   string
 	layer    int64
 }
@@ -43,7 +44,15 @@ func (fake *warden) Enforce(context.Context) ([]protocol.Capability, error) {
 
 func (fake *warden) Weigh(context.Context, string) (int64, error) { return fake.layer, nil }
 
-func (fake *warden) Watch(ctx context.Context, tell func(Exit)) error {
+func (fake *warden) Watch(ctx context.Context, since time.Time, tell func(Exit)) error {
+	fake.with(func() {
+		for _, exit := range fake.past {
+			if exit.At.After(since) {
+				fake.stream <- exit
+			}
+		}
+		fake.past = nil
+	})
 	for {
 		select {
 		case <-ctx.Done():
@@ -189,10 +198,14 @@ func TestCrashPolicyDistinguishesOtherExits(t *testing.T) {
 	r.until("the application runs after the reboot", func() bool { return count(r.engine.history(), "start r1") == 2 })
 	stop()
 	r.booted = func() time.Time { return time.Time{} }
+	// Neither is an exit that the engine caused by restarting.
+	provider.crash(r, "i1", 137, false)
+	provider.with(func() { provider.exits["i1"].Severed = true })
 	r.start()
+	r.until("the application runs after the engine's restart", func() bool { return count(r.engine.history(), "start r1") == 3 })
 	provider.crash(r, "i1", 0, true)
 	r.until("a clean exit is accepted", func() bool { settled := r.settled("i1"); return !settled.Running && settled.Halted == "" })
-	if len(r.crashes()) != 0 || count(r.engine.history(), "start r1") != 2 {
+	if len(r.crashes()) != 0 || count(r.engine.history(), "start r1") != 3 {
 		t.Fatalf("crashes = %v, history = %v", r.crashes(), r.engine.history())
 	}
 	// Without a policy, the provider restarts the application and the agent only records the exit.

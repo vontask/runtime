@@ -16,6 +16,7 @@ import (
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
 	"github.com/vontask/runtime/internal/release"
 	"github.com/vontask/runtime/internal/resolve"
+	"github.com/vontask/runtime/internal/template"
 )
 
 // batchLimit bounds the file bytes held while resolving many targets. One target may exceed it alone.
@@ -70,6 +71,9 @@ type snapshot struct {
 	drafted map[layerKey][]record
 
 	origins map[string]record
+
+	// templates holds the pinned template versions. It is nil until the first resolution needs them.
+	templates map[template.Reference]template.Definition
 }
 
 // resolution is what one target resolves to.
@@ -247,6 +251,10 @@ func (snapshot *snapshot) resolveTargets(
 	targets []target,
 	visit func(index int, before resolution, after resolution),
 ) error {
+	if err := snapshot.loadTemplates(ctx, source); err != nil {
+		return err
+	}
+
 	content := map[string][]byte{}
 
 	for start := 0; start < len(targets); {
@@ -422,7 +430,9 @@ func (snapshot *snapshot) buildLayers(
 }
 
 func (snapshot *snapshot) resolveTarget(target target, layers map[layerKey]resolve.Layer) resolution {
-	input := resolve.Input{Chain: renderIDs(snapshot.tree[target.scope].lineage)}
+	input := resolve.Input{
+		Chain: renderIDs(snapshot.tree[target.scope].lineage), Templates: snapshot.templates,
+	}
 
 	for _, key := range snapshot.layerKeys(target) {
 		if layer, ok := layers[key]; ok {

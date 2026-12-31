@@ -84,6 +84,10 @@ Every open operation of the instance ends first.
 - `remove` deletes the provider's instance and moves its files to a dated retention directory. Before the move it erases
   everything that may hold a secret: files rendered from templates, backups of them, and stored release trees. Other
   application data is erased when its retention ends, as `deployment-integrity.md` describes. Volumes stay in place.
+- `reinstall` runs the installation procedure of the active release again and replaces what the last one produced, as
+  `deployment-integrity.md` defines. The instance keeps its files if the procedure fails, and returns to the state it
+  was wanted in.
+- `takeover` gives a stopped instance a volume that a removed one left on the same machine.
 - `erase` deletes the volumes and retained files of a removed instance. It fails with `instance_present` while the
   instance still exists on the machine. Only a person's request creates one.
 
@@ -105,16 +109,19 @@ environment value, refers to them like any variable, for example `${runtime.port
 | `runtime.agent.id`, `runtime.agent.name` | The agent that runs it, with the name it enrolled under |
 | `runtime.machine.address` | The configured address of the machine, or the one it uses to reach the control plane |
 | `runtime.port.<name>` | The port on the machine for the workload port with that name |
+| `runtime.memory.limit` | The memory the application may use, in whole MiB. It is defined only if the workload limits or reserves memory |
 
 The release holds only the reference, so its digest is the same for every instance. More names may be added below
 `runtime.`, which no user variable may use. `configuration-resolution.md` defines the errors.
 
 A workload port that names no host port gets one from the agent's range. The instance keeps it until it is removed, also
 across releases and restarts, unless something else on the machine has taken it while the application is stopped. The
-port is fixed when a release is staged, so a rollback finds the port its files name. Fixed host ports should lie outside
-the range. Before anything is stopped, a deployment that names a host port already given to another instance of the
-agent fails with `port_conflict`, and one that finds no free port fails with `ports_exhausted`. A value that cannot be determined fails a
-deployment that refers to it with `variable_undefined`.
+port is fixed when a release is staged, so a rollback finds the port its files name. The engine can hold a port for a
+moment after its container has stopped, so a deployment waits up to five seconds for the instance's own ports before it
+treats them as taken. Fixed host ports should lie outside the range. Before anything is stopped, a deployment that names
+a host port already given to another instance of the agent fails with `port_conflict`, and one that finds no free port
+fails with `ports_exhausted`. A value that cannot be determined fails a deployment that refers to it with
+`variable_undefined`.
 
 A change in one of these values affects a running application only when a deployment renders its files again, and only
 if the release refers to the value.
@@ -159,7 +166,7 @@ may also report the most instances it can hold.
 | `pterodactyl`, `pelican` | Yes | Runs one server of an existing panel for each instance, as `panel-providers.md` describes |
 | `files` | No | Maintains files for an application that something else runs |
 
-The contract is the `Provider` interface in `internal/agent/provider.go`. Every method may be repeated. Six
+The contract is the `Provider` interface in `internal/agent/provider.go`. Every method may be repeated. Seven
 capabilities add an interface of their own:
 
 | Capability | Interface | Meaning |
@@ -170,8 +177,10 @@ capabilities add an interface of their own:
 | `console` | `Console` | The provider sends a line to the application, which console hooks and sessions need |
 | `output` | `Teller` | The provider follows what the application writes, which the agent records for sessions |
 | `crashes` | `Overseer` | The provider reports exits and leaves the restart to the agent if the release has a crash policy |
+| `procedures` | `Performer` | The provider runs installation and upgrade procedures in containers of their own |
 
-The `volumes` capability and those that begin with `limits.` need no interface of their own. `protocol.ListNeeds`
+The other capabilities need no interface of their own. They are `volumes`, `volumes.files` for sessions in volumes,
+`volumes.takeover`, `stop.requests`, `readiness.console`, `settings`, and those that begin with `limits.`. `protocol.ListNeeds`
 derives them from a workload, and both the server and the agent use it.
 
 **Refusal.** A provider checks a release before the agent downloads, creates, or stops anything. A setting it cannot
@@ -183,7 +192,13 @@ agent. When such an object already exists for the instance, a deployment fails w
 `runtime-agent orphans` lists these objects and `runtime-agent adopt` takes one over. No operation from the control
 plane can do that. The agent journals the adoption as `instance.adopted`.
 
-**Readiness.** The agent checks readiness through the provider, which knows where a port is published. An agent in a
+**Stopping.** Without a `stop` in the workload, an application gets the stop signal of its image. `stop.input` sends a
+line to its console instead, and `stop.signal` another signal. An application that has not exited after `stopSeconds` is
+killed.
+
+**Readiness.** With the kind `console`, an application is ready once a line of its output since this start matches
+`pattern`, an RE2 expression. For ports, the agent checks readiness through the provider, which knows where one is
+published. An agent in a
 container reaches the machine through the gateway of its own network. With a remote engine it uses the engine's host.
 `RUNTIME_PROBE_ADDRESS` replaces that choice.
 
@@ -216,6 +231,17 @@ the workload only stops mounting it. A mount may lie inside the `files` director
 game's world out of the release. A release that has a file at the same place is invalid.
 
 Volumes outlive their instance without a time limit. A replacement is a new instance and starts with empty volumes.
+Somebody can give it the old one: `POST /instances/{instanceId}/volumes/{volume}/takeover` names the removed instance,
+needs `instance.control` and `file.write` for both, and is audited as `instance.volume_taken`.
+
+- The receiving instance must be stopped, belong to the same agent, and mount the volume in its active release. While
+  the exchange lasts, the agent holds both instances, so a volume always has exactly one possible writer.
+- The two volumes change places. What the instance had in its own is retained under the removed instance and can be
+  taken back or deleted. If there is such data, the operation fails with `volume_occupied` unless the request set
+  `replace`.
+- Each step is a rename on one filesystem and is recorded first. An interrupted takeover is finished before anything
+  else happens to the instance.
+
 `GET /retained-data` lists what removed instances left, and `DELETE /retained-data/{instanceId}` queues the `erase`
 operation. The request needs both `instance.control` and `file.write`, and names the volumes in the audit log.
 
@@ -239,13 +265,18 @@ An exit that no operation asked for is a crash. The workload's `crash` policy de
   The next crash leaves it stopped until somebody starts it or deploys. Either begins a new count.
 - **Clean exits.** With `ignoreClean`, an exit with code zero is accepted as intended. The application stays stopped, and
   no crash is recorded.
-- **Machine restarts.** An application that ended with its machine is started again and nothing is counted.
+- **Machine and engine restarts.** An application that ended because its machine or the container engine stopped is
+  started again, and nothing is counted or recorded.
 
 The agent applies the policy itself, so it also works while the control plane is unreachable. It also finds
 an exit that happened while the agent itself was not running, and records every crash before the application starts
-again. A restart of the container engine cannot be told from a crash and counts as one.
+again.
 
-Without a policy the engine restarts the application every time, and crashes are recorded only while the agent runs.
+Without a policy the engine restarts the application every time. The agent notes until when it has followed the engine
+and asks for later exits when it returns, so crashes during its absence are recorded as well. Docker remembers only its
+last 256 events and forgets them when it restarts. On a busy machine, or after such a restart, some of those crashes
+may be missing, and an application that ended with the engine may be counted as crashed if it can no longer be told
+apart.
 
 A crash record holds the time, the exit code, whether memory was exhausted, whether the application was started again,
 and up to 16 KiB from the end of its output. Values of the release's secrets are replaced before the output leaves the

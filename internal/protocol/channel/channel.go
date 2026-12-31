@@ -347,6 +347,11 @@ func (link *Link) transmit(content []byte) error {
 
 	defer link.writing.Unlock()
 
+	// The socket may still accept a write now, and the peer would take the loss of the link for an ordinary end.
+	if link.ctx.Err() != nil {
+		return ErrClosed
+	}
+
 	// A context that ends during a write also closes the socket, so no stream's own context may be used here.
 	limited, cancel := context.WithTimeout(link.ctx, patience)
 

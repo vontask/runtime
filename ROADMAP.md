@@ -356,15 +356,20 @@ Depends on phase A and milestones 5, 9, 10, and 11.
 - [x] Automatic port allocation, with allocated values available to the application
 - [ ] Private networks and address configuration
 - [x] Persistent volumes with size limits, retention, and cleanup on request
-- [ ] File access to volumes through sessions, and volumes that a replacement instance can take over
+- [x] File access to volumes through sessions, and volumes that a replacement instance can take over
 - [ ] Directories a machine's administrator shares with chosen instances
 - [x] Crash policy with a restart limit, and a record of each crash with recent output
 - [x] Dashboard screens for limits, volumes, crash policies and history, image registries, and data kept after removal
-- [ ] Installation and upgrade procedures in their own container, safe to repeat
+- [x] Installation and upgrade procedures in their own container, safe to repeat
 - [ ] Isolation suited to tenants who do not trust each other
-- [ ] Versioned templates for images, startup, typed variables, resources, networks, storage, health, and hooks
-- [ ] Template operating behaviour: stop commands, readiness signals, data paths, and steps before a backup
-- [ ] Pterodactyl and Pelican Egg import, with a report of what could not be converted
+- [x] Versioned templates for images, startup, typed variables, resources, ports, storage, health, and hooks
+- [ ] Private networks in templates
+- [x] Template operating behaviour: stop commands, readiness signals, and data paths
+- [ ] Steps in a template that save data before a backup
+- [x] Pterodactyl and Pelican Egg import, with a report of what could not be converted
+- [x] Templates for a Minecraft Paper server and a Discord bot, verified with stand-ins for their downloads
+- [ ] Dashboard screens for templates, Egg import, procedures, and taking over a volume
+- [ ] Files that Egg configuration changes in formats without semantic patches, and wildcards in the others
 - [ ] Placement constraints, affinity, and dynamic scaling
 - [ ] Instance cloning, and migration between machines with one writer at all times
 - [ ] Machine maintenance, draining, and evacuation

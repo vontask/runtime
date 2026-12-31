@@ -1,0 +1,377 @@
+package templates
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+
+	"github.com/vontask/runtime/internal/control/access"
+	"github.com/vontask/runtime/internal/control/configuration"
+	"github.com/vontask/runtime/internal/control/database"
+	"github.com/vontask/runtime/internal/control/fault"
+	"github.com/vontask/runtime/internal/control/httpapi"
+	"github.com/vontask/runtime/internal/control/httpapi/generated"
+	"github.com/vontask/runtime/internal/egg"
+)
+
+func (handler *Handler) ListTemplateVersions(
+	w http.ResponseWriter,
+	r *http.Request,
+	workspace generated.WorkspaceID,
+	id generated.TemplatePath,
+	params generated.ListTemplateVersionsParams,
+) {
+	const statement = `
+		SELECT ` + versionColumns + ` FROM template_versions v
+		WHERE v.workspace_id = $1 AND v.template_id = $2 AND ($3::int IS NULL OR v.version < $3)
+		ORDER BY v.version DESC LIMIT $4`
+
+	ctx := r.Context()
+
+	if _, err := find(ctx, handler.pool, workspace, id); err != nil {
+		httpapi.Fail(w, r, err)
+
+		return
+	}
+
+	before, err := httpapi.Position[int](params.Cursor)
+
+	if err != nil {
+		httpapi.Fail(w, r, err)
+
+		return
+	}
+
+	limit := httpapi.Limit(params.Limit)
+	found, err := collect(ctx, handler.pool, scanVersion, statement, workspace, id, before, limit+1)
+
+	if err != nil {
+		httpapi.Fail(w, r, err)
+
+		return
+	}
+
+	items, next, err := httpapi.Paginate(found, limit, func(item generated.TemplateVersion) int {
+		return item.Version
+	})
+
+	if err != nil {
+		httpapi.Fail(w, r, err)
+
+		return
+	}
+
+	httpapi.Respond(w, r, http.StatusOK, generated.TemplateVersionPage{Items: items, NextCursor: next})
+}
+
+func (handler *Handler) GetTemplateVersion(
+	w http.ResponseWriter,
+	r *http.Request,
+	workspace generated.WorkspaceID,
+	id generated.TemplatePath,
+	number int,
+) {
+	statement := `
+		SELECT ` + versionColumns + `, v.definition, v.report
+		FROM template_versions v JOIN templates t ON t.id = v.template_id
+		WHERE v.workspace_id = $1 AND v.template_id = $2 AND v.version = $3 AND ` + configuration.ReadableTemplate(4)
+
+	ctx := r.Context()
+	subject, roles := access.Current(ctx).ID, access.Roles(access.ConfigRead)
+
+	scan := func(row pgx.CollectableRow) (generated.TemplateVersion, error) {
+		var found generated.TemplateVersion
+		var definition, report []byte
+
+		if err := row.Scan(append(versionFields(&found), &definition, &report)...); err != nil {
+			return found, err
+		}
+
+		found.Definition = (*generated.TemplateDefinition)(&definition)
+
+		if report == nil {
+			return found, nil
+		}
+
+		return found, json.Unmarshal(report, &found.Report)
+	}
+
+	found, err := collect(ctx, handler.pool, scan, statement, workspace, id, number, subject, roles)
+
+	if err == nil && len(found) == 0 {
+		err = fault.Missing("template version")
+	}
+
+	if err != nil {
+		httpapi.Fail(w, r, err)
+
+		return
+	}
+
+	httpapi.Respond(w, r, http.StatusOK, found[0])
+}
+
+func (handler *Handler) CreateTemplateVersion(
+	w http.ResponseWriter,
+	r *http.Request,
+	workspace generated.WorkspaceID,
+	id generated.TemplatePath,
+) {
+	ctx := r.Context()
+
+	var body generated.TemplateVersionCreate
+	var stored generated.TemplateVersion
+
+	if err := httpapi.Decode(r, &body); err != nil {
+		httpapi.Fail(w, r, err)
+
+		return
+	}
+
+	fresh, err := prepare(body.Definition, body.Note)
+
+	if err != nil {
+		httpapi.Fail(w, r, err)
+
+		return
+	}
+
+	err = database.Transact(ctx, handler.pool, func(tx pgx.Tx) error {
+		found, err := hold(ctx, tx, workspace, id)
+
+		if err != nil {
+			return err
+		}
+
+		stored, err = add(ctx, tx, workspace, found, fresh)
+
+		// The newest version already has this definition.
+		if err != nil || stored.Version == found.LatestVersion {
+			return err
+		}
+
+		found.LatestVersion = stored.Version
+
+		return record(ctx, tx, workspace, found, "template.version_created", map[string]any{"digest": fresh.digest})
+	})
+
+	if err != nil {
+		httpapi.Fail(w, r, err)
+
+		return
+	}
+
+	httpapi.Respond(w, r, http.StatusCreated, stored)
+}
+
+// add stores the next version. When the newest has the same definition, it returns that one instead.
+func add(
+	ctx context.Context,
+	tx pgx.Tx,
+	workspace uuid.UUID,
+	found generated.Template,
+	fresh version,
+) (generated.TemplateVersion, error) {
+	const newest = "SELECT " + versionColumns + " FROM template_versions v WHERE v.template_id = $1 AND v.version = $2"
+
+	const insert = `
+		INSERT INTO template_versions AS v (workspace_id, template_id, version, digest, definition, note, origin, report,
+			author_kind, author_id, author_name)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING ` + versionColumns
+
+	const advance = "UPDATE templates SET latest_version = $2, updated_at = now() WHERE id = $1"
+
+	existing, err := collect(ctx, tx, scanVersion, newest, found.ID, found.LatestVersion)
+
+	if err != nil {
+		return generated.TemplateVersion{}, err
+	}
+
+	if len(existing) == 1 && existing[0].Digest == fresh.digest {
+		return existing[0], nil
+	}
+
+	var report []byte
+
+	if fresh.report != nil {
+		if report, err = json.Marshal(fresh.report); err != nil {
+			return generated.TemplateVersion{}, fmt.Errorf("encode report: %w", err)
+		}
+	}
+
+	author := access.Current(ctx)
+	number := found.LatestVersion + 1
+
+	stored, err := collect(
+		ctx, tx, scanVersion, insert, workspace, found.ID, number, fresh.digest, fresh.content, fresh.note, fresh.origin,
+		report, author.Kind, author.Identifier(), author.Name,
+	)
+
+	if err != nil {
+		return generated.TemplateVersion{}, err
+	}
+
+	if _, err := tx.Exec(ctx, advance, found.ID, number); err != nil {
+		return generated.TemplateVersion{}, fmt.Errorf("advance template: %w", err)
+	}
+
+	return stored[0], nil
+}
+
+// ImportTemplate converts an Egg. The Egg is untrusted, and nothing in it runs here.
+func (handler *Handler) ImportTemplate(w http.ResponseWriter, r *http.Request, workspace generated.WorkspaceID) {
+	ctx := r.Context()
+
+	var body generated.TemplateImport
+
+	if err := httpapi.Decode(r, &body); err != nil {
+		httpapi.Fail(w, r, err)
+
+		return
+	}
+
+	// Converting costs time, so it is not done for callers who could not store the result.
+	if err := admit(ctx, handler.pool, workspace, body.ScopeID); err != nil {
+		httpapi.Fail(w, r, err)
+
+		return
+	}
+
+	port := egg.DefaultPort
+
+	if body.Port != nil {
+		port = *body.Port
+	}
+
+	converted, err := egg.Convert([]byte(body.Content), port)
+
+	if errors.Is(err, egg.ErrInvalid) {
+		err = fault.Unprocessable("egg_invalid", "The Egg cannot be imported: "+err.Error()+".")
+	}
+
+	if err != nil {
+		httpapi.Fail(w, r, err)
+
+		return
+	}
+
+	result, fresh, err := describe(converted)
+
+	if err != nil {
+		httpapi.Fail(w, r, err)
+
+		return
+	}
+
+	if body.Name != nil {
+		result.Name = *body.Name
+	}
+
+	if body.Preview != nil && *body.Preview {
+		httpapi.Respond(w, r, http.StatusOK, result)
+
+		return
+	}
+
+	err = database.Transact(ctx, handler.pool, func(tx pgx.Tx) error {
+		stored, err := place(ctx, tx, workspace, body, result)
+
+		if err != nil {
+			return err
+		}
+
+		added, err := add(ctx, tx, workspace, stored, fresh)
+
+		if err != nil {
+			return err
+		}
+
+		stored.LatestVersion = added.Version
+		result.Template = &stored
+
+		details := map[string]any{"digest": fresh.digest, "origin": converted.Version}
+
+		for _, finding := range converted.Findings {
+			count, _ := details[string(finding.Outcome)].(int)
+			details[string(finding.Outcome)] = count + 1
+		}
+
+		return record(ctx, tx, workspace, stored, "template.imported", details)
+	})
+
+	if err != nil {
+		httpapi.Fail(w, r, err)
+
+		return
+	}
+
+	httpapi.Respond(w, r, http.StatusOK, result)
+}
+
+// place returns the template that receives an imported version.
+func place(
+	ctx context.Context,
+	tx pgx.Tx,
+	workspace uuid.UUID,
+	body generated.TemplateImport,
+	result generated.TemplateConversion,
+) (generated.Template, error) {
+	if body.TemplateID != nil {
+		return hold(ctx, tx, workspace, *body.TemplateID)
+	}
+
+	return create(ctx, tx, workspace, generated.Template{
+		ScopeID: body.ScopeID, Name: result.Name, Description: result.Description,
+	})
+}
+
+func describe(converted egg.Conversion) (generated.TemplateConversion, version, error) {
+	content, err := json.Marshal(converted.Definition)
+
+	if err != nil {
+		return generated.TemplateConversion{}, version{}, fmt.Errorf("encode template: %w", err)
+	}
+
+	fresh, err := prepare(content, nil)
+
+	if err != nil {
+		return generated.TemplateConversion{}, version{}, err
+	}
+
+	fresh.origin = &converted.Version
+	fresh.report = make([]generated.TemplateFinding, len(converted.Findings))
+
+	for index, finding := range converted.Findings {
+		fresh.report[index] = generated.TemplateFinding{
+			Outcome: generated.TemplateFindingOutcome(finding.Outcome), Field: finding.Field, Message: finding.Message,
+		}
+	}
+
+	return generated.TemplateConversion{
+		Name:        converted.Name,
+		Description: converted.Description,
+		Origin:      converted.Version,
+		Definition:  fresh.content,
+		Report:      fresh.report,
+	}, fresh, nil
+}
+
+func versionFields(found *generated.TemplateVersion) []any {
+	return []any{
+		&found.TemplateID, &found.Version, &found.Digest, &found.Note, &found.Origin, &found.Author.Kind,
+		&found.Author.ID, &found.Author.Name, &found.CreatedAt,
+	}
+}
+
+func scanVersion(row pgx.CollectableRow) (generated.TemplateVersion, error) {
+	var found generated.TemplateVersion
+
+	err := row.Scan(versionFields(&found)...)
+
+	return found, err
+}

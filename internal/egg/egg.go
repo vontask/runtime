@@ -1,0 +1,459 @@
+// Package egg converts Eggs, which describe applications for Pterodactyl and Pelican, into templates. An Egg is
+// untrusted input. Converting one runs nothing, downloads nothing, and follows none of its addresses.
+package egg
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"maps"
+	"regexp"
+	"slices"
+	"strings"
+	"unicode/utf8"
+
+	"github.com/vontask/runtime/internal/release"
+	"github.com/vontask/runtime/internal/resolve"
+	"github.com/vontask/runtime/internal/template"
+)
+
+// ErrInvalid reports input that is not an Egg of a known version.
+var ErrInvalid = errors.New("invalid Egg")
+
+const (
+	// SizeLimit bounds an Egg in bytes.
+	SizeLimit = 1 << 20
+
+	// DefaultPort is the port of the application when the caller names none.
+	DefaultPort = 25565
+
+	// home and staging are where both panels show the files to the application and to the installation.
+	home = "/home/container"
+
+	staging = "/mnt/server"
+
+	portName = "primary"
+
+	// patience replaces the default readiness timeout, because neither panel has one.
+	patience = 900
+
+	// allotment is the memory in bytes until the application sets its own.
+	allotment = 1 << 30
+
+	textLimit = 2000
+)
+
+// Outcome says what became of one part of an Egg.
+type Outcome string
+
+const (
+	// Converted means that the template behaves as the Egg did.
+	Converted Outcome = "converted"
+
+	// Changed means that something behaves differently or needs a decision.
+	Changed Outcome = "changed"
+
+	// Unsupported means that this part has no effect.
+	Unsupported Outcome = "unsupported"
+)
+
+// Finding reports one part of an Egg. Field is its place in the Egg.
+type Finding struct {
+	Outcome Outcome `json:"outcome"`
+
+	Field string `json:"field"`
+
+	Message string `json:"message"`
+}
+
+// Conversion is a template made from an Egg.
+type Conversion struct {
+	// Version is the export version, such as PTDL_v2.
+	Version string
+
+	Name string
+
+	Description string
+
+	Definition template.Definition
+
+	Findings []Finding
+}
+
+// converter collects the parts of a template.
+type converter struct {
+	source *object
+
+	port int
+
+	workload release.Workload
+
+	// variables maps the name in the environment to its declaration.
+	variables map[string]template.Variable
+
+	order []string
+
+	findings []Finding
+}
+
+// versions lists every export version of both panels. Pelican reads those of Pterodactyl as well.
+var versions = []string{"PTDL_v1", "PTDL_v2", "PLCN_v1", "PLCN_v2", "PLCN_v3"}
+
+var placeholder = regexp.MustCompile(`\{\{\s*([\w.-]+)\s*\}\}`)
+
+// Convert turns an Egg into a template definition. Port is the one the application listens on, or zero for the default.
+func Convert(content []byte, port int) (Conversion, error) {
+	if len(content) > SizeLimit {
+		return Conversion{}, fmt.Errorf("%w: it is larger than 1 MiB", ErrInvalid)
+	}
+
+	if !utf8.Valid(content) {
+		return Conversion{}, fmt.Errorf("%w: it is not valid UTF-8", ErrInvalid)
+	}
+
+	source, err := readDocument(content)
+
+	if err != nil {
+		return Conversion{}, err
+	}
+
+	version := asText(source.find("meta", "version"))
+
+	if !slices.Contains(versions, version) {
+		return Conversion{}, fmt.Errorf(
+			"%w: meta.version must be one of %s", ErrInvalid, strings.Join(versions, ", "),
+		)
+	}
+
+	name := clip(asText(source.find("name")), 100)
+
+	if name == "" {
+		return Conversion{}, fmt.Errorf("%w: it has no name", ErrInvalid)
+	}
+
+	if port == 0 {
+		port = DefaultPort
+	}
+
+	converter := &converter{source: source, port: port, variables: map[string]template.Variable{}}
+
+	converter.declare()
+	converter.furnish()
+
+	if err := converter.choose(); err != nil {
+		return Conversion{}, err
+	}
+
+	converter.launch()
+	converter.install()
+	converter.watch()
+	converter.halt()
+	converter.configure()
+	converter.dismiss()
+
+	definition, err := converter.build()
+
+	return Conversion{
+		Version:     version,
+		Name:        name,
+		Description: clip(asText(source.find("description")), textLimit),
+		Definition:  definition,
+		Findings:    converter.findings,
+	}, err
+}
+
+func (converter *converter) report(outcome Outcome, field string, format string, values ...any) {
+	message := fmt.Sprintf(format, values...)
+
+	converter.findings = append(converter.findings, Finding{Outcome: outcome, Field: clip(field, 200), Message: message})
+}
+
+// build checks the result as if somebody had written it, so that no Egg can produce what the API would refuse.
+func (converter *converter) build() (template.Definition, error) {
+	var definition template.Definition
+
+	workload, err := json.Marshal(converter.workload)
+
+	if err != nil {
+		return definition, fmt.Errorf("encode workload: %w", err)
+	}
+
+	definition.Workload = workload
+
+	for _, name := range converter.order {
+		definition.Variables = append(definition.Variables, converter.variables[name])
+	}
+
+	content, err := json.Marshal(definition)
+
+	if err != nil {
+		return definition, fmt.Errorf("encode definition: %w", err)
+	}
+
+	if definition, err = template.Parse(content); err != nil {
+		return definition, fmt.Errorf("%w: %w", ErrInvalid, err)
+	}
+
+	for _, violation := range resolve.CheckTemplate(definition) {
+		return definition, fmt.Errorf("%w: %s: %s", ErrInvalid, violation.Path, violation.Message)
+	}
+
+	return definition, nil
+}
+
+// accepts reports whether a part of a workload would be valid on its own.
+func accepts(part release.Workload) bool {
+	content, err := json.Marshal(part)
+
+	return err == nil && len(resolve.CheckTemplate(template.Definition{Workload: content})) == 0
+}
+
+// furnish sets what both panels supply to every application.
+func (converter *converter) furnish() {
+	converter.workload.Mount = home
+	converter.workload.Resources.MemoryBytes = allotment
+
+	converter.workload.Ports = []release.Port{
+		{Name: portName, Container: converter.port, Protocol: "tcp"},
+		{Name: portName + "-udp", Container: converter.port, Protocol: "udp"},
+	}
+
+	converter.workload.Environment = map[string]string{
+		"TZ":            "UTC",
+		"SERVER_IP":     "0.0.0.0",
+		"SERVER_PORT":   fmt.Sprint(converter.port),
+		"SERVER_MEMORY": "${" + resolve.MemoryLimit + "}",
+		"P_SERVER_UUID": "${" + resolve.InstanceID + "}",
+	}
+
+	for _, name := range converter.order {
+		converter.workload.Environment[name] = "${" + converter.variables[name].Name + "}"
+	}
+
+	converter.report(
+		Changed, "ports",
+		"An Egg does not say which ports it uses. The application listens on port %d for TCP and UDP. Each instance "+
+			"gets its own port on the machine, so a server that announces its port needs a fixed host port.",
+		converter.port,
+	)
+
+	converter.report(
+		Changed, "resources",
+		"An Egg does not say how much memory it needs. The template sets 1 GiB, which each application can replace.",
+	)
+}
+
+func (converter *converter) choose() error {
+	var names, images []string
+
+	for _, name := range asObject(converter.source.find("docker_images")).names {
+		names = append(names, name)
+		images = append(images, asText(converter.source.find("docker_images", name)))
+	}
+
+	field := "docker_images"
+
+	// The older form has either one image or a list without names.
+	if listed := asList(converter.source.find("images")); len(images) == 0 && len(listed) > 0 {
+		field = "images"
+
+		for _, image := range listed {
+			names = append(names, asText(image))
+			images = append(images, asText(image))
+		}
+	}
+
+	if image := asText(converter.source.find("image")); len(images) == 0 && !strings.HasPrefix(image, "data:") {
+		field = "image"
+		names = append(names, image)
+		images = append(images, image)
+	}
+
+	if len(images) == 0 || images[0] == "" || !accepts(release.Workload{Image: images[0]}) {
+		return fmt.Errorf("%w: it names no usable image", ErrInvalid)
+	}
+
+	converter.workload.Image = images[0]
+
+	converter.report(Converted, field, "The application uses %s.", clip(images[0], 200))
+
+	for index := 1; index < len(images); index++ {
+		converter.report(
+			Changed, field+"."+names[index],
+			"A template has one image. Set image in the workload of an application to use %s.", clip(images[index], 200),
+		)
+	}
+
+	return nil
+}
+
+func (converter *converter) launch() {
+	field := "startup"
+	startup := asText(converter.source.find(field))
+	commands := asObject(converter.source.find("startup_commands"))
+
+	if len(commands.names) > 0 {
+		field = "startup_commands." + commands.names[0]
+		startup = asText(commands.fields[commands.names[0]])
+
+		for _, name := range commands.names[1:] {
+			converter.report(
+				Unsupported, "startup_commands."+name,
+				"A template has one startup command. Set STARTUP in the environment of an application to use this one.",
+			)
+		}
+	}
+
+	if strings.TrimSpace(startup) == "" || strings.ContainsRune(startup, 0) {
+		converter.report(Changed, field, "There is no startup command, so the image decides what runs.")
+
+		return
+	}
+
+	startup = placeholder.ReplaceAllStringFunc(startup, func(found string) string {
+		key := placeholder.FindStringSubmatch(found)[1]
+		name, known := converter.translate(key)
+
+		if !known {
+			converter.report(Unsupported, field, "Runtime has no value for {{%s}}, which stays empty.", key)
+
+			return ""
+		}
+
+		return "{{" + name + "}}"
+	})
+
+	// What is written like a reference is meant for the shell of the image.
+	converter.workload.Environment["STARTUP"] = strings.ReplaceAll(startup, "${", "$${")
+
+	converter.report(
+		Converted, field,
+		"The image receives the command in STARTUP, as it does from both panels. An image that does not read STARTUP "+
+			"needs a command in the workload.",
+	)
+}
+
+// translate returns the name in the environment that a placeholder stands for.
+func (converter *converter) translate(key string) (string, bool) {
+	switch key {
+	case "server.build.default.port", "server.allocations.default.port":
+		return "SERVER_PORT", true
+	case "server.build.default.ip", "server.allocations.default.ip":
+		return "SERVER_IP", true
+	case "server.build.memory", "server.build.memory_limit":
+		return "SERVER_MEMORY", true
+	case "server.uuid":
+		return "P_SERVER_UUID", true
+	}
+
+	for _, prefix := range []string{"server.build.environment.", "server.build.env.", "server.environment.", "env."} {
+		if name, found := strings.CutPrefix(key, prefix); found {
+			key = name
+
+			break
+		}
+	}
+
+	_, known := converter.workload.Environment[key]
+
+	return key, known
+}
+
+func (converter *converter) install() {
+	const field = "scripts.installation"
+
+	section := asObject(converter.source.find("scripts", "installation"))
+	script := strings.ReplaceAll(asText(section.find("script")), "\r\n", "\n")
+
+	if strings.TrimSpace(script) == "" {
+		converter.report(Converted, field, "There is no installation script, so nothing is installed.")
+
+		return
+	}
+
+	procedure := release.Procedure{
+		Image:       asText(section.find("container")),
+		Command:     strings.Fields(asText(section.find("entrypoint"))),
+		Script:      script,
+		User:        "0:0",
+		Mount:       staging,
+		Environment: map[string]string{},
+	}
+
+	if len(procedure.Command) == 0 {
+		procedure.Command = []string{"ash"}
+	}
+
+	usable := accepts(release.Workload{Install: &procedure})
+
+	// The variables that these refer to are checked with the finished template.
+	maps.Copy(procedure.Environment, converter.workload.Environment)
+
+	if !usable {
+		converter.report(
+			Unsupported, field, "The script is longer than 64 KiB, or its image or entry point cannot be used. "+
+				"The template installs nothing.",
+		)
+
+		return
+	}
+
+	converter.workload.Install = &procedure
+
+	converter.report(
+		Converted, field,
+		"The script was not run. It runs in a container of its own when the first release is deployed. Read it first.",
+	)
+
+	converter.report(
+		Changed, field,
+		"The script always starts with an empty directory, must finish within %d minutes, and has failed when it ends "+
+			"with an error. Both panels ignore how it ends.", release.ProcedureTimeout/60,
+	)
+}
+
+func (converter *converter) dismiss() {
+	for _, part := range []struct {
+		names []string
+
+		message string
+	}{
+		{[]string{"features"}, "Dialogs of the panels for these features do not exist."},
+		{[]string{"file_denylist"}, "Everybody who may use the files of an instance sees all of them."},
+		{[]string{"config", "logs"}, "The console shows what the application writes to its output, not its log files."},
+		{[]string{"meta", "update_url"}, "Runtime never fetches a newer Egg. Import it to create the next version."},
+		{[]string{"tags"}, "Templates have no tags."},
+		{[]string{"icon"}, "Templates have no icon."},
+	} {
+		value := converter.source.find(part.names...)
+
+		if text, ok := value.(string); ok && strings.HasPrefix(strings.TrimSpace(text), "{") {
+			value, _ = readJSON([]byte(text))
+		}
+
+		if asText(value) == "" && len(asList(value)) == 0 && len(asObject(value).names) == 0 {
+			continue
+		}
+
+		converter.report(Unsupported, strings.Join(part.names, "."), "%s", part.message)
+	}
+}
+
+// clip shortens text and removes control characters, which the interface could not show.
+func clip(text string, limit int) string {
+	text = strings.Map(func(letter rune) rune {
+		if letter < ' ' && letter != '\n' && letter != '\t' || letter == 0x7f {
+			return -1
+		}
+
+		return letter
+	}, text)
+
+	letters := []rune(strings.TrimSpace(text))
+
+	if len(letters) > limit {
+		letters = append(letters[:limit-1], '…')
+	}
+
+	return string(letters)
+}

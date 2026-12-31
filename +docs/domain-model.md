@@ -34,6 +34,7 @@ Every concept below has a stable UUID. Names and slugs may change without affect
 | Grant | A role held by a user or token at a scope, optionally for one environment |
 | Volume | A directory that belongs to one instance, which no release changes and which outlives the instance |
 | Registry | A workspace's access to the image registry at one host |
+| Template | A reusable description of an application with immutable versions, which configuration pins, as `application-templates.md` defines |
 | Secret | A named, encrypted value held at a scope, optionally for one environment. Its versions are immutable |
 
 An environment is not a machine: one agent may host several environments. A deployment is an attempt to change state,

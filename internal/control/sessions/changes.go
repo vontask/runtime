@@ -59,6 +59,7 @@ func (handler *Handler) WriteFile(
 	r *http.Request,
 	workspace generated.WorkspaceID,
 	instance generated.InstancePath,
+	params generated.WriteFileParams,
 ) {
 	var body generated.FileWrite
 
@@ -76,7 +77,7 @@ func (handler *Handler) WriteFile(
 
 	handler.change(w, r, workspace, instance, change{
 		FileRequest: protocol.FileRequest{
-			Action: protocol.FileWrite, Path: body.Path, Expected: body.Expected, Limit: textLimit,
+			Action: protocol.FileWrite, Volume: optional(params.Volume, ""), Path: body.Path, Expected: body.Expected, Limit: textLimit,
 			Replace: optional(body.Replace, false) || body.Expected != nil,
 		},
 		action: "file.written", managed: optional(body.Managed, false), lifetime: requestLifetime,
@@ -94,7 +95,7 @@ func (handler *Handler) UploadFile(
 ) {
 	handler.change(w, r, workspace, instance, change{
 		FileRequest: protocol.FileRequest{
-			Action: protocol.FileWrite, Path: params.Path, Digest: optional(params.Digest, ""), Limit: TransferLimit,
+			Action: protocol.FileWrite, Volume: optional(params.Volume, ""), Path: params.Path, Digest: optional(params.Digest, ""), Limit: TransferLimit,
 			Replace: optional(params.Replace, false),
 		},
 		action: "file.uploaded", managed: optional(params.Managed, false), lifetime: transferLifetime, body: r.Body,
@@ -107,6 +108,7 @@ func (handler *Handler) CreateFolder(
 	r *http.Request,
 	workspace generated.WorkspaceID,
 	instance generated.InstancePath,
+	params generated.CreateFolderParams,
 ) {
 	var body generated.FolderCreate
 
@@ -117,8 +119,10 @@ func (handler *Handler) CreateFolder(
 	}
 
 	handler.change(w, r, workspace, instance, change{
-		FileRequest: protocol.FileRequest{Action: protocol.FileFolder, Path: body.Path},
-		action:      "file.folder_created", lifetime: requestLifetime,
+		FileRequest: protocol.FileRequest{
+			Action: protocol.FileFolder, Volume: optional(params.Volume, ""), Path: body.Path,
+		},
+		action: "file.folder_created", lifetime: requestLifetime,
 	})
 }
 
@@ -128,6 +132,7 @@ func (handler *Handler) MoveFile(
 	r *http.Request,
 	workspace generated.WorkspaceID,
 	instance generated.InstancePath,
+	params generated.MoveFileParams,
 ) {
 	var body generated.FileMove
 
@@ -139,7 +144,7 @@ func (handler *Handler) MoveFile(
 
 	handler.change(w, r, workspace, instance, change{
 		FileRequest: protocol.FileRequest{
-			Action: protocol.FileMove, Path: body.Path, Target: body.Target, Replace: optional(body.Replace, false),
+			Action: protocol.FileMove, Volume: optional(params.Volume, ""), Path: body.Path, Target: body.Target, Replace: optional(body.Replace, false),
 		},
 		action: "file.moved", managed: optional(body.Managed, false), whole: true, lifetime: requestLifetime,
 	})
@@ -151,6 +156,7 @@ func (handler *Handler) DeleteFiles(
 	r *http.Request,
 	workspace generated.WorkspaceID,
 	instance generated.InstancePath,
+	params generated.DeleteFilesParams,
 ) {
 	var body generated.FileDelete
 
@@ -161,8 +167,10 @@ func (handler *Handler) DeleteFiles(
 	}
 
 	handler.change(w, r, workspace, instance, change{
-		FileRequest: protocol.FileRequest{Action: protocol.FileDelete, Paths: body.Paths},
-		action:      "file.deleted", managed: optional(body.Managed, false), whole: true, lifetime: transferLifetime,
+		FileRequest: protocol.FileRequest{
+			Action: protocol.FileDelete, Volume: optional(params.Volume, ""), Paths: body.Paths,
+		},
+		action: "file.deleted", managed: optional(body.Managed, false), whole: true, lifetime: transferLifetime,
 	})
 }
 
@@ -172,6 +180,7 @@ func (handler *Handler) CompressFiles(
 	r *http.Request,
 	workspace generated.WorkspaceID,
 	instance generated.InstancePath,
+	params generated.CompressFilesParams,
 ) {
 	var body generated.FileCompress
 
@@ -183,7 +192,7 @@ func (handler *Handler) CompressFiles(
 
 	handler.change(w, r, workspace, instance, change{
 		FileRequest: protocol.FileRequest{
-			Action: protocol.FileCompress, Paths: body.Paths, Target: body.Target, Replace: optional(body.Replace, false),
+			Action: protocol.FileCompress, Volume: optional(params.Volume, ""), Paths: body.Paths, Target: body.Target, Replace: optional(body.Replace, false),
 		},
 		action: "file.compressed", lifetime: transferLifetime,
 	})
@@ -195,6 +204,7 @@ func (handler *Handler) ExtractFile(
 	r *http.Request,
 	workspace generated.WorkspaceID,
 	instance generated.InstancePath,
+	params generated.ExtractFileParams,
 ) {
 	var body generated.FileExtract
 
@@ -206,7 +216,7 @@ func (handler *Handler) ExtractFile(
 
 	handler.change(w, r, workspace, instance, change{
 		FileRequest: protocol.FileRequest{
-			Action: protocol.FileExtract, Path: body.Path, Target: optional(body.Target, ""),
+			Action: protocol.FileExtract, Volume: optional(params.Volume, ""), Path: body.Path, Target: optional(body.Target, ""),
 			Replace: optional(body.Replace, false),
 		},
 		action: "file.extracted", managed: optional(body.Managed, false), whole: true, lifetime: transferLifetime,
@@ -252,6 +262,9 @@ func (handler *Handler) perform(
 		return generated.FileChange{}, fault.Invalid("The paths are too long together. Name fewer of them at once.")
 	}
 
+	// No release owns anything in a volume.
+	change.managed = change.managed && change.Volume == ""
+
 	permissions := []access.Permission{access.FileWrite}
 
 	// Changing what a release owns is a change to configuration, even though it lasts only until the next deployment.
@@ -260,6 +273,10 @@ func (handler *Handler) perform(
 	}
 
 	admitted, err := handler.admit(ctx, workspace, instance, permissions...)
+
+	if err == nil {
+		err = handler.checkVolume(ctx, admitted, change.Volume)
+	}
 
 	if err != nil {
 		return generated.FileChange{}, err
@@ -272,7 +289,13 @@ func (handler *Handler) perform(
 	}
 
 	details := func() map[string]any {
-		return map[string]any{"action": change.Action, "paths": change.paths(), "managed": change.managed}
+		listed := map[string]any{"action": change.Action, "paths": change.paths(), "managed": change.managed}
+
+		if change.Volume != "" {
+			listed["volume"] = change.Volume
+		}
+
+		return listed
 	}
 
 	// The record comes first, so no change reaches an agent without one.

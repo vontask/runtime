@@ -1,0 +1,17 @@
+{
+  "meta": {"version": "PLCN_v2", "update_url": null},
+  "exported_at": "2025-06-01T00:00:00+00:00",
+  "name": "Tagged Service",
+  "author": "tests@example.com",
+  "uuid": "0c3a7c51-2d11-4a57-a0f1-2f1f33d1b0a2",
+  "description": null,
+  "image": "data:image/png;base64,AAAA",
+  "tags": ["service"],
+  "features": [],
+  "docker_images": {"Debian": "registry.example.com/service:1"},
+  "file_denylist": [],
+  "startup": "service",
+  "config": {"files": {}, "startup": {"done": "listening"}, "logs": [], "stop": "quit"},
+  "scripts": {"installation": {"script": "true", "container": "alpine:3.22", "entrypoint": "ash"}},
+  "variables": []
+}

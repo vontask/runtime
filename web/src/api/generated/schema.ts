@@ -927,6 +927,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/workspaces/{workspaceId}/drafts/{draftId}/template": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                draftId: components["parameters"]["DraftPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Pin a template version in a draft, and set variables it needs.
+         * @description Writes ordinary changes: the workload entry at the scope keeps everything else it says, and each variable becomes a variable entry. Applications resolve with the version as soon as the draft is published, so its preview and difference show the effect of a first use and of an upgrade.
+         */
+        put: operations["applyTemplate"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/workspaces/{workspaceId}/drafts/{draftId}/changes/{changeId}": {
         parameters: {
             query?: never;
@@ -1149,6 +1172,138 @@ export interface paths {
         };
         /** Read one effective file before variable substitution. */
         get: operations["readEffective"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /** List the templates of every scope that the caller can read, or that contains one. */
+        get: operations["listTemplates"];
+        put?: never;
+        /** Create a template with its first version. */
+        post: operations["createTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/templates/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Convert a Pterodactyl or Pelican Egg into a template version.
+         * @description Accepts the export versions PTDL_v1, PTDL_v2, PLCN_v1, PLCN_v2, and PLCN_v3, as JSON or YAML. Converting an Egg runs none of its scripts and opens none of its addresses. With `preview`, nothing is stored.
+         */
+        post: operations["importTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/templates/{templateId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                templateId: components["parameters"]["TemplatePath"];
+            };
+            cookie?: never;
+        };
+        /** Read a template. */
+        get: operations["getTemplate"];
+        put?: never;
+        post?: never;
+        /**
+         * Archive a template.
+         * @description Frees its name. Applications that pin one of its versions keep it, and no other can start to use it.
+         */
+        delete: operations["archiveTemplate"];
+        options?: never;
+        head?: never;
+        /** Change a template's name or description. */
+        patch: operations["updateTemplate"];
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/templates/{templateId}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                templateId: components["parameters"]["TemplatePath"];
+            };
+            cookie?: never;
+        };
+        /** List a template's versions, newest first, without their definitions. */
+        get: operations["listTemplateVersions"];
+        put?: never;
+        /**
+         * Add a version.
+         * @description A version never changes. Applications keep the version they pin until a published draft pins another. Repeating the newest definition returns the existing version.
+         */
+        post: operations["createTemplateVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/templates/{templateId}/versions/{version}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                templateId: components["parameters"]["TemplatePath"];
+                version: number;
+            };
+            cookie?: never;
+        };
+        /** Read a version with its definition and import report. */
+        get: operations["getTemplateVersion"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/templates/{templateId}/uses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                templateId: components["parameters"]["TemplatePath"];
+            };
+            cookie?: never;
+        };
+        /** List the published workload entries that pin the template. */
+        get: operations["listTemplateUses"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2152,7 +2307,7 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Start, stop, or restart several instances at once.
+         * Start, stop, restart, or reinstall several instances at once.
          * @description Commands each instance on its own, so some can be refused while others are queued. `maxUnavailable` does not apply. Restart the target instead to keep it available.
          */
         post: operations["commandInstances"];
@@ -2194,7 +2349,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Start, stop, or restart an instance. */
+        /**
+         * Start, stop, restart, or reinstall an instance.
+         * @description `reinstall` runs the installation procedure of the active release again and replaces the files that it produced before. Volumes and files that nothing manages stay. The instance keeps its previous files when the procedure fails, and returns to the state it was wanted in.
+         */
         post: operations["commandInstance"];
         delete?: never;
         options?: never;
@@ -2219,6 +2377,30 @@ export interface paths {
         get: operations["listCrashes"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/instances/{instanceId}/volumes/{volume}/takeover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                instanceId: components["parameters"]["InstancePath"];
+                volume: components["parameters"]["VolumePath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Give an instance a volume that a removed instance left.
+         * @description Needs `instance.control` and `file.write` for both instances. The instance must be stopped and on the agent that keeps the volume. What it held in its own volume takes the other place and is retained, so nothing is deleted. Fails with `volume_occupied` when there is such data and `replace` is not set.
+         */
+        post: operations["takeVolume"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2534,7 +2716,10 @@ export interface paths {
     };
     "/workspaces/{workspaceId}/instances/{instanceId}/files": {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Work in this volume instead of the live directory. Nothing in a volume belongs to a release, so `managed` has no effect there. */
+                volume?: components["parameters"]["VolumeFilter"];
+            };
             header?: never;
             path: {
                 workspaceId: components["parameters"]["WorkspaceId"];
@@ -2557,7 +2742,10 @@ export interface paths {
     };
     "/workspaces/{workspaceId}/instances/{instanceId}/files/text": {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Work in this volume instead of the live directory. Nothing in a volume belongs to a release, so `managed` has no effect there. */
+                volume?: components["parameters"]["VolumeFilter"];
+            };
             header?: never;
             path: {
                 workspaceId: components["parameters"]["WorkspaceId"];
@@ -2584,7 +2772,10 @@ export interface paths {
     };
     "/workspaces/{workspaceId}/instances/{instanceId}/files/content": {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Work in this volume instead of the live directory. Nothing in a volume belongs to a release, so `managed` has no effect there. */
+                volume?: components["parameters"]["VolumeFilter"];
+            };
             header?: never;
             path: {
                 workspaceId: components["parameters"]["WorkspaceId"];
@@ -2611,7 +2802,10 @@ export interface paths {
     };
     "/workspaces/{workspaceId}/instances/{instanceId}/files/folders": {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Work in this volume instead of the live directory. Nothing in a volume belongs to a release, so `managed` has no effect there. */
+                volume?: components["parameters"]["VolumeFilter"];
+            };
             header?: never;
             path: {
                 workspaceId: components["parameters"]["WorkspaceId"];
@@ -2631,7 +2825,10 @@ export interface paths {
     };
     "/workspaces/{workspaceId}/instances/{instanceId}/files/move": {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Work in this volume instead of the live directory. Nothing in a volume belongs to a release, so `managed` has no effect there. */
+                volume?: components["parameters"]["VolumeFilter"];
+            };
             header?: never;
             path: {
                 workspaceId: components["parameters"]["WorkspaceId"];
@@ -2651,7 +2848,10 @@ export interface paths {
     };
     "/workspaces/{workspaceId}/instances/{instanceId}/files/delete": {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Work in this volume instead of the live directory. Nothing in a volume belongs to a release, so `managed` has no effect there. */
+                volume?: components["parameters"]["VolumeFilter"];
+            };
             header?: never;
             path: {
                 workspaceId: components["parameters"]["WorkspaceId"];
@@ -2671,7 +2871,10 @@ export interface paths {
     };
     "/workspaces/{workspaceId}/instances/{instanceId}/files/compress": {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Work in this volume instead of the live directory. Nothing in a volume belongs to a release, so `managed` has no effect there. */
+                volume?: components["parameters"]["VolumeFilter"];
+            };
             header?: never;
             path: {
                 workspaceId: components["parameters"]["WorkspaceId"];
@@ -2694,7 +2897,10 @@ export interface paths {
     };
     "/workspaces/{workspaceId}/instances/{instanceId}/files/extract": {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Work in this volume instead of the live directory. Nothing in a volume belongs to a release, so `managed` has no effect there. */
+                volume?: components["parameters"]["VolumeFilter"];
+            };
             header?: never;
             path: {
                 workspaceId: components["parameters"]["WorkspaceId"];
@@ -3975,6 +4181,180 @@ export interface components {
             /** @description A release uses the latest version when this is absent. */
             version?: number;
         };
+        /** @description What a template version contains. The resolver places it beneath every configuration entry, so an application can replace any part of it. A definition must not contain a secret value. */
+        TemplateDefinition: {
+            /** @description How the application runs, in the form of a workload entry. It covers the image, command, ports, resources, limits, volumes, readiness, hooks, installation, upgrades, stop requests, and settings. */
+            workload?: {
+                [key: string]: unknown;
+            };
+            files?: {
+                path: string;
+                text?: string;
+                base64?: string;
+                executable?: boolean;
+                /** @description Replace references such as `${name}`. */
+                template?: boolean;
+            }[];
+            variables?: components["schemas"]["TemplateVariable"][];
+        };
+        /** @description A configuration variable that the template needs. An effective value that breaks these rules prevents publication. */
+        TemplateVariable: {
+            name: string;
+            title?: string;
+            description?: string;
+            /**
+             * @description A `secret` accepts only a reference to a stored secret. A `boolean` accepts true, false, 1, and 0.
+             * @enum {string}
+             */
+            type: "text" | "integer" | "number" | "boolean" | "choice" | "secret";
+            /** @description A secret has none. */
+            default?: string;
+            /** @description Refuse an empty value. */
+            required?: boolean;
+            minimum?: number;
+            maximum?: number;
+            minLength?: number;
+            maxLength?: number;
+            /** @description An RE2 expression that has to match somewhere in the value. */
+            pattern?: string;
+            choices?: string[];
+        };
+        Template: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            scopeId: string;
+            name: string;
+            description: string;
+            latestVersion: number;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            /** Format: date-time */
+            archivedAt?: string;
+        };
+        TemplatePage: {
+            items: components["schemas"]["Template"][];
+            nextCursor?: string;
+        };
+        TemplateCreate: {
+            /**
+             * Format: uuid
+             * @description The template can be used at this scope and beneath it.
+             */
+            scopeId: string;
+            name: string;
+            description?: string;
+            /** @description What changed. */
+            note?: string;
+            definition: components["schemas"]["TemplateDefinition"];
+        };
+        TemplateUpdate: {
+            name?: string;
+            description?: string;
+        };
+        TemplateVersionCreate: {
+            /** @description What changed. */
+            note?: string;
+            definition: components["schemas"]["TemplateDefinition"];
+        };
+        TemplateVersion: {
+            /** Format: uuid */
+            templateId: string;
+            version: number;
+            /** @description SHA-256 of the definition. */
+            digest: string;
+            note?: string;
+            /** @description The export version of the Egg it was made from, such as `PTDL_v2`. */
+            origin?: string;
+            author: components["schemas"]["Actor"];
+            /** Format: date-time */
+            createdAt: string;
+            definition?: components["schemas"]["TemplateDefinition"];
+            report?: components["schemas"]["TemplateFinding"][];
+        };
+        TemplateVersionPage: {
+            items: components["schemas"]["TemplateVersion"][];
+            nextCursor?: string;
+        };
+        TemplateUse: {
+            /** Format: uuid */
+            entryId: string;
+            /** Format: uuid */
+            scopeId: string;
+            scopePath: string;
+            /** Format: uuid */
+            environmentId?: string;
+            version: number;
+        };
+        TemplateUsePage: {
+            items: components["schemas"]["TemplateUse"][];
+            nextCursor?: string;
+        };
+        /** @description What became of one part of an imported Egg. */
+        TemplateFinding: {
+            /**
+             * @description A `converted` part behaves as before. A `changed` one behaves differently or needs a decision. An `unsupported` one has no effect.
+             * @enum {string}
+             */
+            outcome: "converted" | "changed" | "unsupported";
+            /** @description The part's place in the Egg. */
+            field: string;
+            message: string;
+        };
+        TemplateImport: {
+            /** Format: uuid */
+            scopeId: string;
+            /** @description The exported Egg. */
+            content: string;
+            /** @description Defaults to the Egg's name. */
+            name?: string;
+            /**
+             * Format: uuid
+             * @description Add a version to this template instead of creating one.
+             */
+            templateId?: string;
+            /**
+             * @description The port the application listens on, which an Egg does not say.
+             * @default 25565
+             */
+            port?: number;
+            /**
+             * @description Convert without storing anything.
+             * @default false
+             */
+            preview?: boolean;
+        };
+        TemplateConversion: {
+            name: string;
+            description: string;
+            origin: string;
+            definition: components["schemas"]["TemplateDefinition"];
+            report: components["schemas"]["TemplateFinding"][];
+            template?: components["schemas"]["Template"];
+        };
+        TemplateApply: {
+            /**
+             * Format: uuid
+             * @description Usually an application.
+             */
+            scopeId: string;
+            /**
+             * Format: uuid
+             * @description Omit to apply to every environment.
+             */
+            environmentId?: string;
+            /** Format: uuid */
+            templateId: string;
+            /** @description The newest version is pinned when this is absent. */
+            version?: number;
+            variables?: components["schemas"]["TemplateValue"][];
+        };
+        TemplateValue: {
+            name: string;
+            source: components["schemas"]["VariableSource"];
+        };
         /** @description One exact version of an asset. The caller must be able to read that version. */
         AssetReference: {
             /** Format: uuid */
@@ -4088,7 +4468,7 @@ export interface components {
              */
             size: number;
         };
-        /** @description A partial workload combined with inherited layers by JSON Merge Patch. A null property removes the inherited value. */
+        /** @description A partial workload combined with inherited layers by JSON Merge Patch. A null property removes the inherited value. The property `template`, an object with an `id` and a `version`, pins the template version that lies beneath every layer. */
         WorkloadDocument: {
             [key: string]: unknown;
         };
@@ -4156,6 +4536,9 @@ export interface components {
         ChangePage: {
             items: components["schemas"]["Change"][];
             nextCursor?: string;
+        };
+        ChangeList: {
+            items: components["schemas"]["Change"][];
         };
         /** @description Unless `delete` is true, the property named by `kind` is required. An exclusion has no payload. `include` and `exclude` cannot be combined. */
         ChangePut: {
@@ -4452,6 +4835,36 @@ export interface components {
             limits?: components["schemas"]["Limits"];
             volumes?: components["schemas"]["Volume"][];
             crash?: components["schemas"]["CrashPolicy"];
+            install?: components["schemas"]["Procedure"];
+            upgrade?: components["schemas"]["Procedure"];
+            stop?: components["schemas"]["StopRequest"];
+        };
+        /** @description A program that runs to its end in a container of its own. `install` fills an empty directory, whose content becomes part of the live files only as a whole. `upgrade` changes the live files and volumes once, while the application is stopped and before the release that defines it first starts. */
+        Procedure: {
+            /** @description The image of the workload when absent. */
+            image?: string;
+            /** @description With `script`, the shell and its options. The default is `/bin/sh`. */
+            command?: string[];
+            /** @description Passed to the shell as it is. References to variables are replaced only in `environment`. */
+            script?: string;
+            user?: string;
+            environment?: {
+                [key: string]: string;
+            };
+            /** @description Where an installation writes. The default is the mount of the workload. */
+            mount?: string;
+            limits?: components["schemas"]["Limits"];
+            /** @description The default is 1800. */
+            timeoutSeconds?: number;
+            /** @description Whether running an upgrade again after an unknown outcome does no harm. */
+            repeatable?: boolean;
+        };
+        /** @description How the application is asked to stop. The default is the stop signal of its image. */
+        StopRequest: {
+            /** @description One console line. */
+            input?: string;
+            /** @example SIGINT */
+            signal?: string;
         };
         /** @description What the machine enforces while the application runs. Placement uses `resources` instead. An agent that cannot enforce a limit refuses the release. */
         Limits: {
@@ -4554,9 +4967,11 @@ export interface components {
         };
         Readiness: {
             /** @enum {string} */
-            kind?: "running" | "tcp" | "http";
+            kind?: "running" | "tcp" | "http" | "console";
             port?: string;
             path?: string;
+            /** @description A regular expression that one line of the output has to match. Only for the kind `console`. */
+            pattern?: string;
             timeoutSeconds?: number;
         };
         Target: {
@@ -4958,11 +5373,11 @@ export interface components {
         };
         InstanceCommand: {
             /** @enum {string} */
-            action: "start" | "stop" | "restart";
+            action: "start" | "stop" | "restart" | "reinstall";
         };
         InstanceBatch: {
             /** @enum {string} */
-            action: "start" | "stop" | "restart";
+            action: "start" | "stop" | "restart" | "reinstall";
             instanceIds: string[];
         };
         InstanceBatchResult: {
@@ -5041,7 +5456,7 @@ export interface components {
             token: string;
         };
         /** @enum {string} */
-        OperationKind: "deploy" | "start" | "stop" | "restart" | "remove" | "erase";
+        OperationKind: "deploy" | "start" | "stop" | "restart" | "reinstall" | "takeover" | "remove" | "erase";
         Crash: {
             id: string;
             /** Format: uuid */
@@ -5086,6 +5501,20 @@ export interface components {
              * @description Left out until the agent has measured the volume.
              */
             bytes?: number;
+        };
+        VolumeTakeover: {
+            /**
+             * Format: uuid
+             * @description The removed instance.
+             */
+            sourceInstanceId: string;
+            /** @description The volume's name there. The default is the same name. */
+            sourceVolume?: string;
+            /**
+             * @description Exchange the volumes even if the instance's own holds data.
+             * @default false
+             */
+            replace?: boolean;
         };
         RetainedDataList: {
             items: components["schemas"]["RetainedData"][];
@@ -6019,6 +6448,7 @@ export interface components {
         InstancePath: string;
         /** @description The host that image references begin with, with its port if it has one, or `docker.io`. */
         RegistryHost: string;
+        TemplatePath: string;
         AssetPath: string;
         UploadPath: string;
         WebhookPath: string;
@@ -6037,6 +6467,9 @@ export interface components {
         DraftFilter: string;
         /** @description Defaults to the latest revision. */
         RevisionFilter: number;
+        /** @description Work in this volume instead of the live directory. Nothing in a volume belongs to a release, so `managed` has no effect there. */
+        VolumeFilter: string;
+        VolumePath: string;
         FilePath: string;
         /** @description Return what this user or their tokens did. */
         AuditPrincipalFilter: string;
@@ -7620,6 +8053,34 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    applyTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                draftId: components["parameters"]["DraftPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TemplateApply"];
+            };
+        };
+        responses: {
+            /** @description The changes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChangeList"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
     removeChange: {
         parameters: {
             query?: never;
@@ -7896,6 +8357,273 @@ export interface operations {
         requestBody?: never;
         responses: {
             200: components["responses"]["Content"];
+            default: components["responses"]["Error"];
+        };
+    };
+    listTemplates: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                scopeId?: components["parameters"]["ScopeFilter"];
+                /** @description Include archived templates. */
+                archived?: boolean;
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Templates */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplatePage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    createTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TemplateCreate"];
+            };
+        };
+        responses: {
+            /** @description Template */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Template"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    importTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TemplateImport"];
+            };
+        };
+        responses: {
+            /** @description The conversion, with the stored version unless this was a preview */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateConversion"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                templateId: components["parameters"]["TemplatePath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Template */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Template"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    archiveTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                templateId: components["parameters"]["TemplatePath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Archived */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    updateTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                templateId: components["parameters"]["TemplatePath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TemplateUpdate"];
+            };
+        };
+        responses: {
+            /** @description Template */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Template"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listTemplateVersions: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                templateId: components["parameters"]["TemplatePath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Versions */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateVersionPage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    createTemplateVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                templateId: components["parameters"]["TemplatePath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TemplateVersionCreate"];
+            };
+        };
+        responses: {
+            /** @description Version */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateVersion"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getTemplateVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                templateId: components["parameters"]["TemplatePath"];
+                version: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateVersion"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listTemplateUses: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                templateId: components["parameters"]["TemplatePath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Uses */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TemplateUsePage"];
+                };
+            };
             default: components["responses"]["Error"];
         };
     };
@@ -9549,6 +10277,38 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    takeVolume: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Repeating a key returns the original result. Reusing one with a different request fails with `idempotency_mismatch`. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                instanceId: components["parameters"]["InstancePath"];
+                volume: components["parameters"]["VolumePath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VolumeTakeover"];
+            };
+        };
+        responses: {
+            /** @description Operation queued */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Operation"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
     listRetainedData: {
         parameters: {
             query?: {
@@ -10022,6 +10782,8 @@ export interface operations {
     listFiles: {
         parameters: {
             query?: {
+                /** @description Work in this volume instead of the live directory. Nothing in a volume belongs to a release, so `managed` has no effect there. */
+                volume?: components["parameters"]["VolumeFilter"];
                 /** @description The live directory itself when absent. */
                 path?: string;
             };
@@ -10049,6 +10811,8 @@ export interface operations {
     readFile: {
         parameters: {
             query: {
+                /** @description Work in this volume instead of the live directory. Nothing in a volume belongs to a release, so `managed` has no effect there. */
+                volume?: components["parameters"]["VolumeFilter"];
                 path: components["parameters"]["FilePath"];
             };
             header?: never;
@@ -10074,7 +10838,10 @@ export interface operations {
     };
     writeFile: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Work in this volume instead of the live directory. Nothing in a volume belongs to a release, so `managed` has no effect there. */
+                volume?: components["parameters"]["VolumeFilter"];
+            };
             header?: never;
             path: {
                 workspaceId: components["parameters"]["WorkspaceId"];
@@ -10103,6 +10870,8 @@ export interface operations {
     downloadFile: {
         parameters: {
             query: {
+                /** @description Work in this volume instead of the live directory. Nothing in a volume belongs to a release, so `managed` has no effect there. */
+                volume?: components["parameters"]["VolumeFilter"];
                 path: components["parameters"]["FilePath"];
             };
             header?: never;
@@ -10129,6 +10898,8 @@ export interface operations {
     uploadFile: {
         parameters: {
             query: {
+                /** @description Work in this volume instead of the live directory. Nothing in a volume belongs to a release, so `managed` has no effect there. */
+                volume?: components["parameters"]["VolumeFilter"];
                 path: components["parameters"]["FilePath"];
                 /** @description The SHA-256 digest that the content must have. */
                 digest?: components["schemas"]["ContentDigest"];
@@ -10164,7 +10935,10 @@ export interface operations {
     };
     createFolder: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Work in this volume instead of the live directory. Nothing in a volume belongs to a release, so `managed` has no effect there. */
+                volume?: components["parameters"]["VolumeFilter"];
+            };
             header?: never;
             path: {
                 workspaceId: components["parameters"]["WorkspaceId"];
@@ -10192,7 +10966,10 @@ export interface operations {
     };
     moveFile: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Work in this volume instead of the live directory. Nothing in a volume belongs to a release, so `managed` has no effect there. */
+                volume?: components["parameters"]["VolumeFilter"];
+            };
             header?: never;
             path: {
                 workspaceId: components["parameters"]["WorkspaceId"];
@@ -10220,7 +10997,10 @@ export interface operations {
     };
     deleteFiles: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Work in this volume instead of the live directory. Nothing in a volume belongs to a release, so `managed` has no effect there. */
+                volume?: components["parameters"]["VolumeFilter"];
+            };
             header?: never;
             path: {
                 workspaceId: components["parameters"]["WorkspaceId"];
@@ -10248,7 +11028,10 @@ export interface operations {
     };
     compressFiles: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Work in this volume instead of the live directory. Nothing in a volume belongs to a release, so `managed` has no effect there. */
+                volume?: components["parameters"]["VolumeFilter"];
+            };
             header?: never;
             path: {
                 workspaceId: components["parameters"]["WorkspaceId"];
@@ -10276,7 +11059,10 @@ export interface operations {
     };
     extractFile: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Work in this volume instead of the live directory. Nothing in a volume belongs to a release, so `managed` has no effect there. */
+                volume?: components["parameters"]["VolumeFilter"];
+            };
             header?: never;
             path: {
                 workspaceId: components["parameters"]["WorkspaceId"];

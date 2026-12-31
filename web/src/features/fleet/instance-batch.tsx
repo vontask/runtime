@@ -15,7 +15,9 @@ type Action = Schema<"InstanceBatch">["action"];
 /** The most instances the server accepts in one command. */
 const LIMIT = 100;
 
-const VERBS: Readonly<Record<Action, string>> = {start: "Start", stop: "Stop", restart: "Restart"};
+const VERBS: Readonly<Record<Action, string>> = {
+    start: "Start", stop: "Stop", restart: "Restart", reinstall: "Reinstall",
+};
 
 function countInstances(count: number): string {
     return count === 1 ? "1 instance" : `${count} instances`;
@@ -159,5 +161,8 @@ function describeEffect(action: Action): string {
         case "restart":
             return "They all restart now, regardless of how many instances their applications can spare. "
                 + "To keep an application available, restart it from its own page.";
+        case "reinstall":
+            return "Each instance runs its installation again, which replaces the files that it produced before. "
+                + "Volumes and other files stay.";
     }
 }

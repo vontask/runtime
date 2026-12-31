@@ -291,6 +291,8 @@ const VERBS: Readonly<Record<Schema<"OperationKind">, string>> = {
     start: "Start",
     stop: "Stop",
     restart: "Restart",
+    reinstall: "Reinstall",
+    takeover: "Take over a volume for",
     remove: "Remove",
     erase: "Erase data of",
 };

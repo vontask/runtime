@@ -37,6 +37,10 @@ func (engine *Engine) Purge() error {
 		return fmt.Errorf("erase trees: %w", err)
 	}
 
+	if err := engine.state.erase(installsPath); err != nil {
+		return fmt.Errorf("erase installations: %w", err)
+	}
+
 	// The records go last, because they are what lets an interrupted purge find the files again.
 	for _, target := range []string{journalPath, statePath} {
 		if err := engine.state.remove(target); err != nil {

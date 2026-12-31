@@ -220,14 +220,17 @@ func (cli *console) instances() *cobra.Command {
 	stop := control(client.InstanceCommandActionStop, "Stop one or more instances.")
 	restart := control(client.InstanceCommandActionRestart, "Restart one or more instances at once, whatever that leaves available.")
 
+	reinstall := control(client.InstanceCommandActionReinstall, "Run the installation procedure again and replace what it produced.")
+
 	crashed := cli.crashList(&app, &env)
 
-	for _, cmd := range []*cobra.Command{list, get, start, stop, restart, crashed} {
+	for _, cmd := range []*cobra.Command{list, get, start, stop, restart, reinstall, crashed} {
 		cmd.Flags().StringVar(&app, "app", "", "only instances of this application")
 		cmd.Flags().StringVar(&env, "env", "", "only instances in this environment")
 	}
 
-	return group("instance", "Inspect and control instances.", list, get, start, stop, restart, crashed,
+	return group("instance", "Inspect and control instances.", list, get, start, stop, restart, reinstall,
+		crashed,
 		cli.usageReport("instance", "Show what an instance uses now.",
 			func(ctx context.Context, api *client.Client, space, found uuid.UUID) (*http.Response, error) {
 				return api.GetInstanceUsage(ctx, space, found)

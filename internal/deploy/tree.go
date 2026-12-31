@@ -212,14 +212,37 @@ func (engine *Engine) build(
 		port.Host = cmp.Or(port.Host, source.Ports[port.Name])
 	}
 
-	for _, name := range slices.Sorted(maps.Keys(workload.Environment)) {
-		content, err := engine.settings.Substitute(known.mix([]byte(workload.Environment[name])))
+	if err := engine.fill(workload.Environment, known); err != nil {
+		return Tree{}, err
+	}
 
-		if err != nil {
-			return Tree{}, fmt.Errorf("%w: environment variable %s: %w", ErrInvalid, name, err)
+	for _, slot := range []**release.Procedure{&workload.Install, &workload.Upgrade} {
+		if *slot == nil {
+			continue
 		}
 
-		workload.Environment[name] = string(content)
+		procedure := **slot
+		procedure.Environment = maps.Clone(procedure.Environment)
+
+		if err := engine.fill(procedure.Environment, known); err != nil {
+			return Tree{}, err
+		}
+
+		*slot = &procedure
+	}
+
+	workload.Settings = slices.Clone(workload.Settings)
+
+	for index, setting := range workload.Settings {
+		workload.Settings[index], err = setting.Expand(func(text string) (string, error) {
+			content, err := engine.settings.Substitute(known.mix([]byte(text)))
+
+			return string(content), err
+		})
+
+		if err != nil {
+			return Tree{}, fmt.Errorf("%w: setting for %q: %w", ErrInvalid, setting.Path, err)
+		}
 	}
 
 	stored := rendition{Workload: workload, Masks: slices.AppendSeq([]string{}, maps.Values(source.Secrets))}
@@ -258,6 +281,21 @@ func (engine *Engine) build(
 	_, err = engine.state.replace(path.Join(directory, readyName), strings.NewReader(digest), 0o600, "")
 
 	return tree, err
+}
+
+// fill substitutes variables in the values of an environment.
+func (engine *Engine) fill(environment map[string]string, known *valueSet) error {
+	for _, name := range slices.Sorted(maps.Keys(environment)) {
+		content, err := engine.settings.Substitute(known.mix([]byte(environment[name])))
+
+		if err != nil {
+			return fmt.Errorf("%w: environment variable %s: %w", ErrInvalid, name, err)
+		}
+
+		environment[name] = string(content)
+	}
+
+	return nil
 }
 
 func (engine *Engine) stage(
@@ -479,27 +517,29 @@ func (engine *Engine) verify(tree Tree) error {
 	return nil
 }
 
-// sweep removes trees that were never finished.
+// sweep removes trees and installations that were never finished.
 func (engine *Engine) sweep() error {
-	names, err := engine.list(treesPath)
+	for _, directory := range []string{treesPath, installsPath} {
+		names, err := engine.list(directory)
 
-	if err != nil {
-		return err
-	}
-
-	for _, name := range names {
-		_, err := engine.state.root.Lstat(path.Join(treesPath, name, readyName))
-
-		if err == nil {
-			continue
-		}
-
-		if !errors.Is(err, fs.ErrNotExist) {
+		if err != nil {
 			return err
 		}
 
-		if err := engine.state.erase(path.Join(treesPath, name)); err != nil {
-			return fmt.Errorf("remove unfinished tree: %w", err)
+		for _, name := range names {
+			_, err := engine.state.root.Lstat(path.Join(directory, name, readyName))
+
+			if err == nil {
+				continue
+			}
+
+			if !errors.Is(err, fs.ErrNotExist) {
+				return err
+			}
+
+			if err := engine.state.erase(path.Join(directory, name)); err != nil {
+				return fmt.Errorf("remove unfinished %s: %w", directory, err)
+			}
 		}
 	}
 
@@ -522,7 +562,7 @@ func (engine *Engine) name() (string, error) {
 func (source Package) resolve() (*valueSet, string, error) {
 	manifest := source.Manifest
 
-	if manifest.Format < release.Format || manifest.Format > release.FormatNative {
+	if manifest.Format < release.Format || manifest.Format > release.FormatOperating {
 		return nil, "", fmt.Errorf("%w: unsupported manifest format %d", ErrInvalid, manifest.Format)
 	}
 
@@ -612,6 +652,10 @@ func checkFiles(files []release.File) error {
 }
 
 func (current finding) matches(entry Entry) bool {
+	if entry.Link != "" {
+		return current.kind == link && current.digest == entry.Digest
+	}
+
 	if current.kind != regular || current.digest != entry.Digest {
 		return false
 	}

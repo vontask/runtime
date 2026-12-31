@@ -104,6 +104,50 @@ type Layered interface {
 	Weigh(ctx context.Context, instance string) (int64, error)
 }
 
+// Performer is implemented by a provider that declares the procedures capability. A procedure runs beside the
+// application's own object and is never observed as the application.
+type Performer interface {
+	// Equip acquires what a procedure needs, before anything is stopped for it.
+	Equip(ctx context.Context, spec Spec, procedure release.Procedure) error
+
+	// Perform runs a procedure to its end and passes its output on, which may contain secrets. What is left of the run
+	// stays until Discard, so that a restarted agent finds its outcome. That is also the case after ctx has ended.
+	Perform(ctx context.Context, spec Spec, run Run, tell func(line protocol.Line) error) (Ending, error)
+
+	// Discard ends and removes the runs of one procedure, or of all when name is empty.
+	Discard(ctx context.Context, instance, name string) error
+}
+
+// Run is one use of a procedure.
+type Run struct {
+	// Name is the procedure's name.
+	Name string
+
+	// Key is the same whenever the same run is meant.
+	Key string
+
+	// Resume forbids a new run. Without anything left of an earlier one, Perform returns errVanished.
+	Resume bool
+
+	Procedure release.Procedure
+
+	// Directory is the absolute path of what appears at the procedure's mount.
+	Directory string
+
+	Volumes []release.Volume
+}
+
+// Ending is how a procedure ended.
+type Ending struct {
+	Code int
+
+	// Exhausted is true when the procedure reached its memory limit.
+	Exhausted bool
+
+	// Resumed is true when an earlier attempt had started the run.
+	Resumed bool
+}
+
 // Spec describes one instance to a provider. Its workload may contain secrets.
 type Spec struct {
 	Instance string
@@ -124,6 +168,26 @@ type Spec struct {
 
 	// Registry is a secret. It is nil when the image needs none, or when no operation supplied one.
 	Registry *protocol.Registry
+
+	// Registries are the same for the images of procedures.
+	Registries []protocol.Registry
+}
+
+// access returns the access to an image's registry, or nil when there is none.
+func (spec Spec) access(image string) *protocol.Registry {
+	host := release.ImageHost(image)
+
+	if spec.Registry != nil && spec.Registry.Host == host {
+		return spec.Registry
+	}
+
+	for index := range spec.Registries {
+		if spec.Registries[index].Host == host {
+			return &spec.Registries[index]
+		}
+	}
+
+	return nil
 }
 
 // Observation is what a provider found for one instance.
@@ -157,13 +221,16 @@ func (observation Observation) running() bool {
 // isolation changes whenever a provider creates instances in a new way, which existing ones must then adopt.
 const isolation = 2
 
-// Digest covers only what requires the instance to be recreated. Readiness, hooks, and names may change in place.
+// Digest covers only what requires the instance to be recreated. Readiness, hooks, procedures, and names may change in
+// place.
 func (spec Spec) Digest() (string, error) {
 	workload := spec.Workload
 	workload.Readiness = release.Readiness{}
 	workload.Live = false
 	workload.Hooks = release.Hooks{}
 	workload.Rollout = release.Rollout{}
+	workload.Install = nil
+	workload.Upgrade = nil
 	workload.Limits.DiskBytes = 0
 	workload.Volumes = slices.Clone(workload.Volumes)
 

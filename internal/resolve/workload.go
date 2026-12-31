@@ -203,6 +203,9 @@ func checkWorkloadRules(workload release.Workload) []string {
 	problems = append(problems, checkLimitRules(workload)...)
 	problems = append(problems, checkVolumeRules(workload)...)
 	problems = append(problems, checkCrashRules(workload.Crash)...)
+	problems = append(problems, checkProcedureRules(workload)...)
+	problems = append(problems, checkStopRules(workload.Stop)...)
+	problems = append(problems, checkSettingRules(workload.Settings)...)
 
 	if threshold := workload.Rollout.FailureThreshold; threshold < 0 || threshold > maxThreshold {
 		problems = append(problems, fmt.Sprintf("rollout.failureThreshold must be between 0 and %d", maxThreshold))
@@ -319,8 +322,10 @@ func checkReadinessRules(workload release.Workload) []string {
 
 	readiness := workload.Readiness
 
+	problems = append(problems, checkPatternRules(readiness)...)
+
 	switch readiness.Kind {
-	case "", "running":
+	case "", "running", release.ReadyConsole:
 		if readiness.Port != "" || readiness.Path != "" {
 			problems = append(problems, "readiness.port and readiness.path need the kind tcp or http")
 		}
@@ -339,7 +344,7 @@ func checkReadinessRules(workload release.Workload) []string {
 			problems = append(problems, "readiness.path needs the kind http and a valid path that begins with a slash")
 		}
 	default:
-		problems = append(problems, "readiness.kind must be running, tcp, or http")
+		problems = append(problems, "readiness.kind must be running, tcp, http, or console")
 	}
 
 	if !withinTimeRange(readiness.TimeoutSeconds) {

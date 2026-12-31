@@ -416,10 +416,16 @@ func (task *errand) usher() *usher {
 	}
 }
 
-// keep stores the settlement. What is known about traffic changes only through withhold, so an older copy of the rest
-// cannot undo it.
+// keep stores the settlement. What is known about traffic and upgrades changes only through withhold and progress, so an
+// older copy of the rest cannot undo it.
 func (task *errand) keep(settled settlement) error {
-	settled.Absence = task.item.settlement().Absence
+	current := task.item.settlement()
+
+	settled.Absence = current.Absence
+	settled.Upgrading = current.Upgrading
+	settled.Upgraded = current.Upgraded
+	settled.Exchange = current.Exchange
+	settled.Exchanged = current.Exchanged
 
 	return task.item.persist(settled)
 }

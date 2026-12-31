@@ -127,6 +127,7 @@ type Agent struct {
 	ports     *registry
 	meter     *meter
 	tally     *tally
+	vigil     vigil
 	admission admission
 	audience  audience
 
@@ -276,6 +277,10 @@ func (agent *Agent) Run(ctx context.Context) error {
 		return err
 	}
 
+	if err := agent.vigil.load(filepath.Join(agent.settings.Directory, "exits.json")); err != nil {
+		return fmt.Errorf("read which exits are known: %w", err)
+	}
+
 	agent.record()
 
 	defer agent.journal.Close()
@@ -326,9 +331,9 @@ func (agent *Agent) Run(ctx context.Context) error {
 	background.Go(func() { agent.listen(work) })
 	background.Go(func() { agent.patrol(work) })
 
-	for _, provider := range agent.providers {
+	for name, provider := range agent.providers {
 		if overseer, able := provider.(Overseer); able {
-			background.Go(func() { agent.oversee(work, overseer) })
+			background.Go(func() { agent.oversee(work, name, overseer) })
 		}
 	}
 

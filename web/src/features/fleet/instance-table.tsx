@@ -212,7 +212,9 @@ function InstanceName({instance: {id, name}}: {readonly instance: Instance}): Re
     );
 }
 
-const DONE: Readonly<Record<Action, string>> = {start: "Start", stop: "Stop", restart: "Restart"};
+const DONE: Readonly<Record<Action, string>> = {
+    start: "Start", stop: "Stop", restart: "Restart", reinstall: "Reinstall",
+};
 
 interface MenuProps {
     readonly instance: Instance;

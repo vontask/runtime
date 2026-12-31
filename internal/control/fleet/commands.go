@@ -26,7 +26,9 @@ type subject struct {
 
 	agent *uuid.UUID
 
-	released bool
+	release *uuid.UUID
+
+	running bool
 
 	removed bool
 
@@ -47,13 +49,14 @@ func (handler *Handler) queueCommand(
 	// A queued restart that belongs to a deployment is that deployment's to end.
 	const supersede = `
 		SELECT id FROM operations
-		WHERE instance_id = $1 AND state = 'queued' AND kind IN ('start', 'stop', 'restart') AND deployment_id IS NULL`
+		WHERE instance_id = $1 AND state = 'queued' AND kind = ANY ($2) AND deployment_id IS NULL`
 
 	const desire = "UPDATE instances SET desired_running = $2 WHERE id = $1"
 
-	// A deployment that has not begun should finish in the state that is now wanted.
+	// A deployment or an installation that has not begun should finish in the state that is now wanted.
 	const redirect = `
-		UPDATE operations SET running = $2 WHERE instance_id = $1 AND state = 'queued' AND kind = 'deploy'`
+		UPDATE operations SET running = $2
+		WHERE instance_id = $1 AND state = 'queued' AND kind IN ('deploy', 'reinstall')`
 
 	found, err := findSubject(ctx, tx, workspace, instance)
 
@@ -109,13 +112,28 @@ func (handler *Handler) queueCommand(
 		return generated.Operation{}, err
 	}
 
+	reinstalls := action == generated.InstanceCommandActionReinstall
+
+	if reinstalls {
+		if err := handler.checkInstallation(ctx, tx, workspace, found); err != nil {
+			return generated.Operation{}, err
+		}
+	}
+
 	now, err := handler.clock(ctx, tx)
 
 	if err != nil {
 		return generated.Operation{}, err
 	}
 
-	queued, err := collectRows(ctx, tx, pgx.RowTo[uuid.UUID], "find queued commands", supersede, instance)
+	// An installation changes files and the other commands only the running state, so neither replaces the other.
+	replaced := []string{string(protocol.KindStart), string(protocol.KindStop), string(protocol.KindRestart)}
+
+	if reinstalls {
+		replaced = []string{string(protocol.KindReinstall)}
+	}
+
+	queued, err := collectRows(ctx, tx, pgx.RowTo[uuid.UUID], "find queued commands", supersede, instance, replaced)
 
 	if err != nil {
 		return generated.Operation{}, err
@@ -129,14 +147,18 @@ func (handler *Handler) queueCommand(
 		return generated.Operation{}, err
 	}
 
-	running := action != generated.InstanceCommandActionStop
+	running := found.running
 
-	if err := runStatement(ctx, tx, "update desired state", desire, instance, running); err != nil {
-		return generated.Operation{}, err
-	}
+	if !reinstalls {
+		running = action != generated.InstanceCommandActionStop
 
-	if err := runStatement(ctx, tx, "update queued deployment", redirect, instance, running); err != nil {
-		return generated.Operation{}, err
+		if err := runStatement(ctx, tx, "update desired state", desire, instance, running); err != nil {
+			return generated.Operation{}, err
+		}
+
+		if err := runStatement(ctx, tx, "update queued operations", redirect, instance, running); err != nil {
+			return generated.Operation{}, err
+		}
 	}
 
 	author := access.Current(ctx)
@@ -183,11 +205,30 @@ func checkCommand(found subject) error {
 		return fault.Conflict("agent_revoked", "The instance's agent was revoked, so nothing can reach the instance.")
 	case !offered.offers(protocol.CapabilityLifecycle):
 		return fault.Unprocessable("provider_unsupported", "The instance's provider cannot start or stop applications.")
-	case !found.released:
+	case found.release == nil:
 		return fault.Conflict("not_deployed", "Deploy a release to the instance first.")
 	default:
 		return nil
 	}
+}
+
+// checkInstallation refuses a new installation of a release that has none.
+func (handler *Handler) checkInstallation(ctx context.Context, tx pgx.Tx, workspace uuid.UUID, found subject) error {
+	manifest, _, err := handler.loader(ctx, tx, workspace, *found.release)
+
+	if err != nil {
+		return fmt.Errorf("load release: %w", err)
+	}
+
+	if manifest.Workload.Install == nil {
+		return fault.Conflict("nothing_to_install", "The instance's release has no installation procedure.")
+	}
+
+	if !(provider{Capabilities: found.capabilities}).offers(protocol.CapabilityProcedures) {
+		return fault.Unprocessable("provider_unsupported", "The instance's provider cannot run procedures.")
+	}
+
+	return nil
 }
 
 func findSubject(
@@ -197,7 +238,7 @@ func findSubject(
 	instance uuid.UUID,
 ) (subject, error) {
 	const statement = `
-		SELECT t.id, i.application_id, i.environment_id, i.agent_id, i.desired_release_id IS NOT NULL,
+		SELECT t.id, i.application_id, i.environment_id, i.agent_id, i.desired_release_id, i.desired_running,
 			i.desired_removed, a.revoked_at IS NOT NULL, coalesce(p.capabilities, '{}')
 		FROM instances i
 		JOIN targets t ON t.application_id = i.application_id AND t.environment_id = i.environment_id
@@ -211,7 +252,8 @@ func findSubject(
 			&found.application,
 			&found.environment,
 			&found.agent,
-			&found.released,
+			&found.release,
+			&found.running,
 			&found.removed,
 			&found.severed,
 			&found.capabilities,

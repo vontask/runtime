@@ -377,6 +377,10 @@ func (handler *Handler) queueErasure(
 		return readOperation(ctx, tx, workspace, open[0])
 	}
 
+	if err := checkTakeovers(ctx, tx, instance); err != nil {
+		return generated.Operation{}, err
+	}
+
 	volumes, err := collectOne(ctx, tx, pgx.RowTo[[]protocol.Storage], "retained data", read, instance)
 
 	if err != nil {
