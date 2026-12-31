@@ -93,3 +93,6 @@ Creating a revision or a deployment passes the policy gate in `change-governance
 Runtime places instances on enrolled agents. When no eligible agent has room, the instance stays `pending` and the
 capacity endpoint reports the unsatisfied demand and why each agent was ineligible. An external provisioner reads that
 report, creates a machine, and enrols an agent. Runtime never buys or creates machines.
+
+Within enrolled machines Runtime owns provisioning, placement, execution, and lifecycle. `native-execution.md` describes
+how that grows into complete operational management without a second model of applications.

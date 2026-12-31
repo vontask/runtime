@@ -46,12 +46,14 @@ Milestones are ordered by what later work relies on. Work may overlap where the 
 | 14. [Oceanias migration and dogfooding](#14-oceanias-migration-and-dogfooding) | 9 to 13 |
 | 15. [Release readiness](#15-release-readiness) | Gates listed per stage |
 | 16. [Managed cloud readiness](#16-managed-cloud-readiness) | 15 |
+| 17. [Native execution and operations](#17-native-execution-and-operations) | Listed per phase |
 
 ## 1. Foundation and tooling
 
 - [ ] Architecture guides, domain vocabulary, and decision log
 - [ ] Regression catalogue drawn from the reference implementation
-- [ ] One command starts the complete development environment on Windows, macOS, and Linux
+- [ ] One command starts the complete development environment on Windows, macOS, and Linux. **Implemented:** not yet
+  verified on macOS or Linux
 - [ ] Separate fast, integration, and end-to-end suites with isolated, cleaned-up resources
 - [ ] Continuous integration for Go, web, generated code, and container builds
 - [ ] Distinguishable development build versions
@@ -83,7 +85,6 @@ revoked principal, and none of them can read or change protected data.
 - [x] Instances with separate desired and observed state
 - [ ] Archival and deletion with retained history
 - [ ] Configurable promotion paths between environments, including branches
-- [ ] Reusable application templates
 
 **Complete when** a workspace with hundreds of applications can be created, reorganised, and operated without losing
 history or changing permissions unexpectedly.
@@ -149,9 +150,9 @@ each operation end in a complete release with unmanaged files unchanged.
   server
 - [ ] Configuration workspace with origin, overrides, drafts, impact, and history. **Implemented:** not yet verified
   against the real server
-- [ ] Deployment and operation progress with live updates. **Implemented:** not yet verified against the real server
+- [x] Deployment and operation progress with live updates
 - [ ] Members, grants, tokens, and audit activity. **Implemented:** not yet verified against the real server
-- [ ] CLI with structured output, stable exit codes, and non-interactive authentication
+- [x] CLI with structured output, stable exit codes, and non-interactive authentication
 - [ ] CLI parity with every public API operation
 - [ ] MCP server using the caller's own Runtime permissions
 - [ ] Accessibility audit against WCAG 2.2 AA
@@ -203,7 +204,7 @@ concurrent publication never removes a reachable object.
 ## 10. Providers and provisioning
 
 - [ ] Provider contract with declared capabilities
-- [ ] Docker instances created, replaced, and removed by Runtime
+- [x] Docker instances created, replaced, and removed by Runtime
 - [x] File-only provider for externally managed applications
 - [x] Placement by labels and reserved resources
 - [x] Desired replica counts reconciled automatically
@@ -222,7 +223,7 @@ an instance, and unsupported capabilities are refused before work begins.
 ## 11. Rolling deployments and hooks
 
 - [x] Rollouts limited by a target's maximum unavailable instances
-- [ ] Readiness gates and a stop on failure. **Implemented:** not yet verified with a real agent
+- [x] Readiness gates and a stop on failure
 - [ ] Rolling restarts
 - [ ] Failure thresholds and automatic rollout rollback
 - [ ] Lifecycle hooks for drain, validation, and traffic restoration
@@ -236,7 +237,7 @@ release that never becomes ready stops within its configured limits.
 
 - [ ] Documented OpenAPI contract with structured errors and pagination
 - [x] Resumable event stream
-- [ ] Capacity and demand report for external machine provisioners
+- [ ] Capacity, reservations, pending demand, constraints, and machine health for external provisioners
 - [ ] Signed webhooks with event identity and retry
 - [ ] Prometheus metrics for the control plane and agents
 - [ ] CPU, memory, disk, and network use per instance and machine
@@ -311,6 +312,94 @@ and Loop use, and the reference implementation is no longer needed for them.
 
 **Complete when** a workspace can move between self-hosted and managed installations of the same version without losing
 history, and one workspace's load cannot stop another's operations.
+
+## 17. Native execution and operations
+
+Runtime becomes able to replace Pterodactyl v2 and Pelican completely, for any kind of application and without a separate
+game server subsystem. [Native Execution](+docs/native-execution.md) holds the rules and the contracts that must change
+first. The phases are ordered. This milestone is not part of any release stage until it is scheduled.
+
+### Phase A: Comparative audit and contracts
+
+Depends on milestones 6 and 10. Finish it before designing the later phases.
+
+- [ ] Audit of current source and documentation for Pterodactyl v2 Panel and Wings, and Pelican Panel and Wings
+- [ ] Capability matrix: implemented, partial, planned, required, or excluded with a reason, and linked to this roadmap
+- [ ] Review of reusable MIT-licensed code, particularly Wings, with licence notices and a decision for each part
+- [ ] Every constraint in the native execution guide settled in the guide that owns it
+
+**Complete when** every capability of the four codebases, at recorded commits, has a classification and evidence, and
+each one marked required has an entry below.
+
+### Phase B: Native execution parity
+
+Depends on phase A and milestones 5, 9, 10, and 11.
+
+- [ ] Instances provisioned, inspected, and removed with images, private registries, and image cleanup
+- [ ] Enforced CPU, memory, disk, process, and input and output limits, separate from placement reservations
+- [ ] Automatic port allocation, with allocated values available to the application
+- [ ] Private networks and address configuration
+- [ ] Persistent volumes with quotas, retention, and cleanup
+- [ ] Installation and upgrade procedures in their own container, safe to repeat
+- [ ] Isolation suited to tenants who do not trust each other
+- [ ] Versioned templates for images, startup, typed variables, resources, networks, storage, health, and hooks
+- [ ] Template operating behaviour: stop commands, readiness signals, data paths, and steps before a backup
+- [ ] Pterodactyl and Pelican Egg import, with a report of what could not be converted
+- [ ] Placement constraints, affinity, and dynamic scaling
+- [ ] Instance cloning, and migration between machines with one writer at all times
+- [ ] Machine maintenance, draining, and evacuation
+
+**Complete when** templates for a Minecraft server, a Discord bot, a database, a website, and a background worker
+install and run without a panel, isolation tests find no access between instances, and an instance moved between
+machines under injected failures never runs twice or loses data.
+
+### Phase C: Operational management
+
+Depends on phase B and milestones 7, 8, 12, and 13.
+
+- [ ] Live console, commands, and searchable history with retention
+- [ ] Live and historical resource use for each instance
+- [ ] File browsing and editing that shows which paths Runtime manages
+- [ ] Uploads, downloads, transfers, compression, and extraction
+- [ ] SFTP or an equivalent, using Runtime identities and permissions
+- [ ] Live file changes subject to ownership, permissions, Loop, and governance
+- [ ] Scheduled operations with time zones, missed-run rules, and recorded results
+- [ ] Backups with schedules, retention, verification, and restoration
+- [ ] External backup storage
+- [ ] Database provisioning through integrations, with credentials held as secrets
+- [ ] Settings for one instance, and delegated access to console, files, backups, or schedules alone
+- [ ] Every operation available through the dashboard, API, and CLI, and through MCP where it is suitable
+
+**Complete when** someone with delegated access can run an application day to day without a panel or machine login, tests
+prove that no console, file, or schedule route bypasses permissions, policies, or auditing, and a backup restored on
+another machine passes verification.
+
+### Phase D: Migration compatibility
+
+Depends on phases B and C and on the Pterodactyl and Pelican providers in milestone 10, which stay supported.
+
+- [ ] Import of nodes, instances, templates, startup settings, limits, and port allocations
+- [ ] Import of variables and secrets without exposing their values
+- [ ] Transfer of files and volumes with integrity checks and a short final stop
+- [ ] Import of compatible backups, permissions, schedules, and databases
+- [ ] Dry run that lists differences and everything with no equivalent
+- [ ] Controlled cutover for one instance at a time, and a tested return to the panel
+
+**Complete when** test installations of Pterodactyl v2 and Pelican migrate with verified data, and a migration
+interrupted at any step can be resumed or returned to the source without data loss.
+
+### Phase E: Production verification
+
+Depends on phase D and milestone 14.
+
+- [ ] Oceanias workloads moved from Pterodactyl to native execution as the reference migration
+- [ ] Machine failure, evacuation, restoration, and agent upgrades rehearsed on production-like load
+- [ ] Load results for consoles, transfers, metrics, and instance density published with their workload
+- [ ] Independent security review of isolation, sessions, and file access
+- [ ] Capability matrix repeated against the current panel releases
+
+**Complete when** the reference workloads have run natively through deployment, restoration, machine maintenance, and
+machine failure without the panel, and no capability in the matrix is unresolved.
 
 ## Next workstreams
 

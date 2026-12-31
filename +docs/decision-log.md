@@ -57,8 +57,15 @@ outage.
 applications would turn a logging fault into an outage. Organisations that prefer the outage can choose quarantine or
 shutdown explicitly.
 
+**Native operations extend the existing model.** A separate subsystem for game servers would duplicate identity,
+permissions, and state. Consoles, files, schedules, and backups therefore attach to instances and use the same
+operations, grants, policies, and audit log. External panels stay supported as providers.
+
 ## Open questions
 
+- How an outbound session channel for consoles and files is authorised, relayed between servers, and limited.
+- Which per-instance values Runtime supplies, such as allocated ports, and how they stay outside the release digest.
+- How moving an instance between agents is fenced while the old machine is unreachable.
 - How an operator recovers the journal of a revoked or lost agent, and how that evidence is labelled.
 - How a rendered tree records substitution positions so Loop can restore `${name}` without searching for secret values.
 - How a file entry refers to content in asset storage. Migrating applications with managed binaries depends on this.
