@@ -80,11 +80,14 @@ bundle names its agent and workspace, carries an increasing version and issue ti
 key, which the agent pins during enrolment. The agent verifies all of these, writes the bundle durably, and only then
 uses it. A lower version or invalid signature is refused and recorded, and the agent keeps the bundle it had.
 
-The server compares what a bundle depends on at each report, so a changed policy, placement, position of an application,
-or ruling reaches the agent without announcing itself. A new version is issued only when the content differs, or when a
-quarter of the shortest freshness limit in it has passed. Versions follow the clock, so a database restored from a
-backup soon issues higher ones than agents already hold. An agent receives mandates only for its own instances that a
-`loop` policy covers. It has no bundle before the first one, and an empty bundle after the last one ends.
+The server compares what a bundle depends on at each report, so a changed policy, placement, or position of an
+application needs no announcement to reach the agent. A domain that decides about an instance, for example with a ruling,
+refreshes the bundle in the same transaction. A full comparison every five minutes covers whatever was missed. A new
+version is issued only when the content differs, or when a quarter of the shortest freshness limit in it has passed.
+Versions follow the clock, so a database restored from a backup issues higher ones than agents already hold.
+
+An agent receives mandates only for its own instances that a `loop` policy covers. It has no bundle before the first
+mandate, and an empty bundle after the last one ends.
 
 The signature is made when the agent reads the bundle, with the master key that is active then. After a change of the
 master key, the answer carries the statements by which each earlier key names its successor. The agent accepts the new
