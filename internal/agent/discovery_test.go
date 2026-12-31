@@ -197,10 +197,16 @@ func TestSearchRepeatsOnlyWithAReason(t *testing.T) {
 		t.Fatalf("%d searches without a reason", count)
 	}
 
-	var first searched
-	if err := readRecord(filepath.Join(r.directory, "discovery", "i1.json"), &first); err != nil {
-		t.Fatal(err)
+	// Reading the record would keep Windows from replacing it.
+	recorded := func() time.Time {
+		info, err := os.Stat(filepath.Join(r.directory, "discovery", "i1.json"))
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		return info.ModTime()
 	}
+	first := recorded()
 
 	// Somebody asks for another one.
 	policy.Store(&protocol.Mandate{Discovery: &protocol.Discovery{
@@ -211,12 +217,7 @@ func TestSearchRepeatsOnlyWithAReason(t *testing.T) {
 	}
 
 	// A restart is no reason once the search was recorded, which happens after its delivery.
-	r.until("the search is recorded", func() bool {
-		var record searched
-		err := readRecord(filepath.Join(r.directory, "discovery", "i1.json"), &record)
-
-		return err == nil && record.Key != first.Key
-	})
+	r.until("the search is recorded", func() bool { return !recorded().Equal(first) })
 	stop()
 	stop = r.start()
 	r.idle(time.Hour)
