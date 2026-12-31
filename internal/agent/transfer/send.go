@@ -474,7 +474,10 @@ func (sender *sender) dispatch(ctx context.Context, offset int64) error {
 
 	defer watched.stop()
 
-	content := &paced{watched: watched, runner: sender.runner, content: io.NewSectionReader(sender.source, offset, size)}
+	content := &paced{
+		watched: watched, runner: sender.runner, content: io.NewSectionReader(sender.source, offset, size), remaining: size,
+	}
+
 	part := Part{Offset: offset, Size: size, Digest: hex.EncodeToString(calculated.Sum(nil))}
 	err = sender.runner.settings.Plane.Send(watched.ctx, sender.transfer.ID, sender.transfer.Attempt, part, content)
 
@@ -535,13 +538,15 @@ func shortened() error {
 	return &Fault{Code: CodeChanged, Cause: errors.New("the source became shorter while it was being read")}
 }
 
-// paced reads no faster than the limit of the agent allows.
+// paced reads no faster than the limit of the agent allows, and fails if the content ends early.
 type paced struct {
 	watched *watched
 
 	runner *Runner
 
 	content io.Reader
+
+	remaining int64
 }
 
 func (paced *paced) Read(buffer []byte) (int, error) {
@@ -553,6 +558,14 @@ func (paced *paced) Read(buffer []byte) (int, error) {
 		if err := paced.runner.throttle(paced.watched.ctx, count); err != nil {
 			return 0, err
 		}
+	}
+
+	paced.remaining -= int64(count)
+
+	// The file can be longer again a moment later. The HTTP client then takes what follows for the missing bytes without
+	// sending them, and the receiver waits for them until the request is given up.
+	if errors.Is(err, io.EOF) && paced.remaining > 0 {
+		return count, shortened()
 	}
 
 	return count, err

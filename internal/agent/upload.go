@@ -26,6 +26,10 @@ const (
 
 	offerLongest = 10 * time.Minute
 
+	// offerRenewal gives the server time to settle a request whose transfer has ended. If the file is still wanted, or
+	// again, it is offered then.
+	offerRenewal = 10 * time.Second
+
 	searchSize = 1 << 20
 
 	// shortestSecret leaves out values that occur in almost every binary by chance.
@@ -260,9 +264,38 @@ func (ends *assetEnds) Placed(context.Context, protocol.Transfer, string) (bool,
 	return false, refuseTarget()
 }
 
-// Discard has nothing to delete, because the live file itself is read.
-func (ends *assetEnds) Discard(protocol.Transfer) error {
+// Discard has nothing to delete, because the live file itself is read. The file no longer has a transfer, so it is
+// offered again soon if a mandate still asks for it.
+func (ends *assetEnds) Discard(current protocol.Transfer) error {
+	agent := ends.files.agent
+	supplies := agent.supplies
+
+	supplies.mutex.Lock()
+
+	defer supplies.mutex.Unlock()
+
+	if entry := supplies.files[identify(current)]; entry != nil {
+		entry.due = agent.clock.Now().Add(offerRenewal)
+
+		select {
+		case supplies.asked <- struct{}{}:
+		default:
+		}
+	}
+
 	return nil
+}
+
+// identify returns the wanted file that a transfer describes, which matches none unless the transfer is of a live file.
+func identify(current protocol.Transfer) wanted {
+	file := current.File
+	key := wanted{instance: file.InstanceID, placement: file.Placement}
+
+	if file.Expected != nil && current.Size != nil && file.Volume == "" && !file.Archive {
+		key.file = protocol.WantedFile{Path: file.Path, Digest: *file.Expected, Size: *current.Size}
+	}
+
+	return key
 }
 
 func refuseTarget() error {
@@ -276,19 +309,13 @@ func (supplies *supplies) recognise(current protocol.Transfer) (wanted, error) {
 
 	defer supplies.mutex.Unlock()
 
-	file := current.File
-	mandate, known := supplies.mandates[file.InstanceID]
-	key := wanted{instance: file.InstanceID, placement: file.Placement}
-
-	if known && file.Expected != nil && current.Size != nil && file.Volume == "" && !file.Archive {
-		key.file = protocol.WantedFile{Path: file.Path, Digest: *file.Expected, Size: *current.Size}
-	}
+	key := identify(current)
 
 	if supplies.files[key] == nil {
 		return wanted{}, errors.New("no mandate in use asks for this file")
 	}
 
-	if !consents(mandate, file.Path) {
+	if !consents(supplies.mandates[key.instance], key.file.Path) {
 		return wanted{}, &transfer.Fault{Code: codeExcluded, Cause: errors.New("the policy does not include this file")}
 	}
 
