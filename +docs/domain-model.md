@@ -112,6 +112,33 @@ A mapped grant follows a group of an identity provider. `account-access.md` defi
 
 Removing a member removes their grants and revokes the tokens they own in the workspace.
 
+### Instance and set grants
+
+This part is a contract for planned work. A role can also be granted on one instance or on an
+[instance set](instance-sets.md#access). Only the permissions that concern an instance take effect there. A grant on a
+set includes its nested sets, and says whether later members are included automatically or wait for approval.
+
+### Access overview
+
+This part is a contract for planned work. Workspace administrators manage all access in one place, from both directions:
+
+- **From a person or token:** every instance, set, and scope they can reach, with their effective permissions.
+- **From an instance, set, or scope:** every person and token that can reach it, with theirs.
+
+Both answer why. Each effective permission lists the grants it comes from. For each grant they show its role, whether it
+was made directly or mapped from an identity provider, its target, any limit to an environment, how it treats new
+members, and the [reasons for the instance's membership](instance-sets.md#provenance). A grant that waits for approval
+or has no effect is shown as such.
+
+The overview also lists people without any access, unused roles, grants that include future members, and requests
+waiting for approval. It can be filtered by person, role, permission, target, origin, and environment, and exported.
+Grants can be added, changed, and removed for many people and targets at once, with a preview of what everyone gains and
+loses.
+
+The answer comes from the rules that authorise requests, never from a second implementation of them. Reading the
+overview of others needs `access.manage` or the `auditor` role, and is limited to the scopes where the reader holds it.
+People can always see their own access and its reasons, but only names of sets that they can read.
+
 ### Rules
 
 - Publishing requires `config.publish` at the scope of every entry in the draft. A shared entry can only be

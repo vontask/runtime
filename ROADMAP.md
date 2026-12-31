@@ -3,6 +3,10 @@
 What Vontask Runtime does today, what comes next, and how each milestone is judged complete. Runtime is pre-release
 software. This roadmap contains no release dates.
 
+Runtime manages fleets. Every capability is designed for a workspace, an instance set, and a single instance alike, so
+that nobody has to repeat the same action for each of a thousand instances.
+[fleet-management.md](+docs/fleet-management.md) defines what this requires.
+
 ## Reading the status
 
 | Mark | Status | Meaning |
@@ -77,6 +81,10 @@ tasks, and CI runs every suite on `main`.
 - [x] API tokens limited to chosen network addresses
 - [x] Rate limits for authentication and expensive requests
 - [x] Dashboard screens for identity providers, account resets, group mappings, audit delivery, and master key state
+- [ ] Grants on single instances and on [instance sets](#instance-sets)
+- [ ] An overview of all people, tokens, roles, and grants in a workspace, with effective permissions
+- [ ] Inspection from both directions, what somebody can reach and who can reach something, with the reasons
+- [ ] Adding, changing, and removing grants for many people and targets at once, with a preview
 
 **Complete when** tests exercise every public endpoint as another workspace's member, an out-of-scope member, and a
 revoked principal, and none of them can read or change protected data.
@@ -476,6 +484,22 @@ The API document and the ledger of audit actions are shared. The first workstrea
 - [ ] Administrative hold that keeps an instance stopped until it is released
 - [ ] Every operation available through the dashboard, API, and CLI, and through MCP where it is suitable
 
+#### Fleet management
+
+[fleet-management.md](+docs/fleet-management.md) defines the levels, shared policies, bulk operations, and interface.
+
+- [ ] A workspace overview that begins with what needs attention, and counts unknown instances separately
+- [ ] Filtering, searching, and sorting of instances on the server, with filters that can be shared and saved
+- [ ] Selection of every match, not only of those on a page, which can be turned into an instance set
+- [ ] One bulk operation with a fixed list of targets, batches, a failure limit, a result for each instance, and a retry
+  of those that failed
+- [ ] Policies shared by many instances, with a preview, a visible origin, and recorded exemptions
+- [ ] Backups for a workspace or set: shared policies, coverage, storage used, and bulk backup and restoration
+- [ ] Monitoring for a workspace or set: combined health and use, comparison of members, and alert policies
+- [ ] Transfers for a workspace or set, and one file sent to many instances
+- [ ] Commands sent to many instances, with the answer of each
+- [ ] Lists and overviews tested with 5,000 instances, 500 sets, and 1,000 people
+
 #### Instance sets
 
 [instance-sets.md](+docs/instance-sets.md) defines membership, nesting, and access.
@@ -485,8 +509,9 @@ The API document and the ledger of audit actions are shared. The first workstrea
   changes happen at the same time
 - [ ] Each instance resolved once, with every reason for its membership
 - [ ] A preview of what a change adds or removes in a set and its ancestors
-- [ ] Access granted to a set and its descendants, where a new member waits for approval before anyone's access grows,
-  also when it arrives with a nested set
+- [ ] Access granted to a set and its descendants, where each grant includes new members automatically or after approval
+- [ ] Changes to a set that would open an existing instance to others limited to people who may grant that access
+- [ ] A page for each set with its state, members, access, and activity, and with every capability as it arrives
 - [ ] Workflows and bulk operations that include all descendants and act on each instance once
 - [ ] Workflows that include a new member at once, unless their author requires approval
 - [ ] An expandable tree in the dashboard that marks shared sets and members waiting for approval
@@ -562,5 +587,6 @@ machine failure without the panel, and no capability in the matrix is unresolved
 2. Native execution (milestone 17, phase B), together with the live console and file management from phase C, which also
    serve the existing Docker provider. The [transfer core](#large-file-transfers) comes before instances move between
    machines.
-3. Backups, then instance sets, workflows, and datastores, in that order.
+3. Backups, then instance sets, workflows, and datastores, in that order. Each is built for the whole fleet from the
+   start, and access management for a workspace follows instance sets.
 4. Signed policy bundles and drift observation, in preparation for Loop.

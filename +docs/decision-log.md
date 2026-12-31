@@ -222,9 +222,19 @@ fixed set of operations.
 copied, and the copies would drift apart. References avoid that. The costs are a check for circular references, and
 counts that do not add up from children to parent, because each instance counts once.
 
-**A new member of an instance set gets no access by itself.** A rule that matches labels would otherwise let whoever
-sets a label decide who can use an instance. Workflows include it at once, because a server missing from its nightly
-restart or backup is the more likely mistake.
+**Each grant on an instance set decides how it treats new members.** Approval for every new instance would make people
+approve the same thing each time something is provisioned, until nobody reads the request. Automatic inheritance alone
+would open existing instances to whoever can edit a label. Automatic grants therefore include every new instance, while
+an edit that widens access to an existing one needs the right to grant it. Workflows include new members at once,
+because a server missing from its nightly restart or backup is the more likely mistake.
+
+**A capability is designed for the fleet first.** Adding bulk actions later leads to many requests from the browser,
+partial results that nobody records, and overviews that disagree with details. The cost is more design before the first
+version of each capability.
+
+**Policies of several instance sets add up instead of competing.** In a graph no set is nearer to an instance than
+another, so any order would be arbitrary and hard to explain. A setting with a single value therefore cannot come from a
+set.
 
 ## Open questions
 
