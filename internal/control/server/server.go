@@ -31,6 +31,7 @@ import (
 	"github.com/vontask/runtime/internal/control/keyring"
 	"github.com/vontask/runtime/internal/control/membership"
 	"github.com/vontask/runtime/internal/control/metrics"
+	"github.com/vontask/runtime/internal/control/registries"
 	"github.com/vontask/runtime/internal/control/releases"
 	"github.com/vontask/runtime/internal/control/secrets"
 	"github.com/vontask/runtime/internal/control/sessions"
@@ -111,6 +112,7 @@ func New(
 		vault.Holding(pool, secrets.Versions, logger),
 		vault.Holding(pool, delivery.Credentials, logger),
 		vault.Holding(pool, webhooks.Secrets, logger),
+		vault.Holding(pool, registries.Passwords, logger),
 		vault.Holding(pool, identity.ClientSecrets, logger),
 		vault.Holding(pool, identity.AuthenticatorKeys, logger),
 		sealer.Holding(),
@@ -132,6 +134,8 @@ func New(
 
 	exchange := sessions.NewExchange(pool, settings.Replica, settings.Masters, settings.Roots, logger)
 
+	shelves := registries.NewHandler(pool, vault)
+
 	agents := fleet.NewHandler(pool, fleet.Options{
 		Loader: func(
 			ctx context.Context,
@@ -143,13 +147,14 @@ func New(
 
 			return stored.Manifest, stored.Digest, err
 		},
-		Reader:   configuration.ReadBlob,
-		Assets:   content,
-		Vault:    vault,
-		Refuse:   journal.Refuse,
-		Closing:  closing,
-		Gate:     gate,
-		Sessions: exchange,
+		Reader:     configuration.ReadBlob,
+		Assets:     content,
+		Vault:      vault,
+		Registries: shelves,
+		Refuse:     journal.Refuse,
+		Closing:    closing,
+		Gate:       gate,
+		Sessions:   exchange,
 	})
 
 	members := membership.NewHandler(pool, gate)
@@ -170,9 +175,10 @@ func New(
 			Drafts: drafts, Rollouts: agents, Members: members, Scopes: scopes, Records: records,
 			Destinations: destinations, Webhooks: listeners, Content: content,
 		}),
-		deliveryHandler: destinations,
-		assetsHandler:   content,
-		webhooksHandler: listeners,
+		deliveryHandler:   destinations,
+		assetsHandler:     content,
+		webhooksHandler:   listeners,
+		registriesHandler: shelves,
 		sessionsHandler: sessions.NewHandler(pool, exchange, sessions.Options{
 			Gate: gate, Hub: hub, Verify: verify, Closing: closing, Logger: logger,
 		}),

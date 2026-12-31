@@ -74,8 +74,8 @@ They come from the agent itself and stay available while the control plane is no
 
 ## Measured use
 
-An agent measures its machine and its running instances every 30 seconds, and the size of an instance's files every five
-minutes. It sends the latest values with its reports. `GET /agents/{agentId}/usage` and
+An agent measures its machine and its running instances every 30 seconds, and the size of an instance's files and volumes
+every five minutes. It sends the latest values with its reports. `GET /agents/{agentId}/usage` and
 `GET /instances/{instanceId}/usage` return them to anybody who may read the agent or instance, and capacity includes
 the current use of every machine.
 
@@ -83,7 +83,7 @@ the current use of every machine.
 | --- | --- | --- |
 | Processor | Thousandths of a core in use, averaged since the previous measurement | The same |
 | Memory | In use and total | In use, without caches that the system can drop |
-| Disk | In use and total on the disk that holds the agent's data | Size of the instance's files |
+| Disk | In use and total on the disk that holds the agent's data | Size of the instance's files and volumes |
 | Network | Bytes per second over physical interfaces | Bytes per second of its own network |
 
 - **Source and time.** A measurement names what measured it, which is `machine` or a provider, and when. The time comes

@@ -103,6 +103,23 @@ a preview cannot show the final value.
 **An unknown outcome is reported, not repeated.** After a record is damaged, repeating would restore progress in most
 cases and take a healthy application down in the rest. A person can tell them apart, and the agent cannot.
 
+**Volumes are directories of the agent, not volumes of the engine.** Engine volumes would hide their size and location
+behind the engine and disappear with a cleanup command that somebody runs on the machine. Directories can be measured,
+listed after the instance is gone, and backed up like any other files. The cost is that the agent must create them with
+permissions that suit every user a container may run as.
+
+**Disk limits are counted, not enforced by the filesystem.** Quotas of ext4 and XFS stop a write at the limit, but need
+a mount option that most machines lack, and would leave the others without a limit. Counting works everywhere and acts
+up to a minute late.
+
+**Registry access belongs to the workspace.** Credentials in each machine's own configuration would never cross the
+network, but would have to be replaced on every machine and could not be restricted to a workspace. They travel with the
+operation that needs them, as secrets of a release do.
+
+**The agent applies crash policies.** The engine can count restarts but neither forgets old ones nor explains them, and
+it would start an application that an operation has just stopped on purpose. A crash policy therefore turns the engine's
+own restarts off. The cost is that a crashed application waits for the agent if the agent is not running.
+
 **The agent creates its own credential.** A credential issued by the server is lost with the response, and issuing
 another for the same token would let a thief use it. A digest chosen before the request makes repetition safe.
 

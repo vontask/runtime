@@ -11,6 +11,7 @@ import (
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
 	"github.com/vontask/runtime/internal/control/identity"
 	"github.com/vontask/runtime/internal/control/membership"
+	"github.com/vontask/runtime/internal/control/registries"
 	"github.com/vontask/runtime/internal/control/releases"
 	"github.com/vontask/runtime/internal/control/secrets"
 	"github.com/vontask/runtime/internal/control/sessions"
@@ -33,6 +34,7 @@ type (
 	deliveryHandler   = delivery.Handler
 	assetsHandler     = assets.Handler
 	webhooksHandler   = webhooks.Handler
+	registriesHandler = registries.Handler
 	sessionsHandler   = sessions.Handler
 )
 
@@ -51,6 +53,7 @@ type handlers struct {
 	*deliveryHandler
 	*assetsHandler
 	*webhooksHandler
+	*registriesHandler
 	*sessionsHandler
 }
 

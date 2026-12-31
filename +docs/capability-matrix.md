@@ -10,7 +10,7 @@ compiled from source code and also records which of their code may be reused. Ho
 - [Classification](#classification) - **Mandatory:** What each status means and when it may be used.
 - [Lifecycle and console](#lifecycle-and-console) - **Reference:** Power, readiness, crashes, console, and statistics.
 - [Files and SFTP](#files-and-sftp) - **Reference:** File management, transfers, and remote access.
-- [Design choices](#design-choices) - **Reference:** Which panel's design Runtime follows for the console and files.
+- [Design choices](#design-choices) - **Reference:** Which panel's design Runtime follows for the console, files, and hosting.
 - [Definitions and installation](#definitions-and-installation) - **Reference:** Eggs, variables, images, and
   installers.
 - [Machines and limits](#machines-and-limits) - **Reference:** Nodes, allocations, limits, networks, and mounts.
@@ -59,8 +59,8 @@ commits and replace the source table in the same change.
 | Kill at once | `W:server/power.go` | **Partial** | A stop kills after its grace period. An immediate kill belongs to stop behaviour in [17B](../ROADMAP.md#phase-b-native-execution-parity) |
 | Stop by console command or signal | `W:environment/docker/power.go` | **Planned** | Docker's stop signal only. [17B](../ROADMAP.md#phase-b-native-execution-parity) stop commands |
 | Readiness from console text | `W:server/listeners.go` | **Partial** | TCP and HTTP checks work: `internal/agent/docker_test.go::TestDockerDeploysAndRollsBack`. Text matching is in [17B](../ROADMAP.md#phase-b-native-execution-parity) |
-| Restart after a crash | `W:server/crash.go` | **Partial** | Docker's `unless-stopped` policy in `internal/agent/docker.go`, with no limit or crash record. See [required additions](#required-additions) |
-| Crash record with recent output | `LW:server/crash.go` | **Required** | Pelican only. Part of the crash policy addition |
+| Restart after a crash | `W:server/crash.go` | **Implemented** | With a limit within a period, also across agent restarts. `internal/agent/docker_native_test.go::TestDockerStopsACrashLoop`, `test/e2e/native_test.go`. See [design choices](#design-choices) |
+| Crash record with recent output | `LW:server/crash.go` | **Implemented** | Pelican only. `internal/control/fleet/remains_test.go::TestCrashesAreKeptAndBounded`, `internal/agent/docker_native_test.go::TestDockerReportsMemoryExhaustion` |
 | Same state after a machine restart | `W:cmd/root.go` | **Implemented** | `internal/agent/offline_test.go::TestMachineRestartDuringOutageStartsApplications` |
 | Start while the control plane is down | None. `W:server/power.go` needs the panel | **Implemented** | Neither panel offers it. Same test |
 | Live console and history | `W:router/websocket/websocket.go` | **Implemented** | Docker provider, through the API and CLI. History is searchable and survives restarts and crashes. `internal/control/sessions/sessions_test.go::TestConsoleAcrossServers`. See [design choices](#design-choices) |
@@ -92,7 +92,7 @@ commits and replace the source table in the same change.
 ## Design choices
 
 The two panels share most of this design, because Pelican's daemon began as a copy of Wings. Where they differ, or where
-neither fits, these are the choices for the console and files:
+neither fits, these are the choices for the console, files, and hosting:
 
 | Question | Panels | Runtime |
 | --- | --- | --- |
@@ -103,6 +103,15 @@ neither fits, these are the choices for the console and files:
 | Replacing a file | Pterodactyl truncates it in place. Pelican writes a new one only if the size is unknown | **Pelican's replacement, for every write.** An interrupted upload never leaves half a file |
 | Two people editing one file | Neither detects it | A digest of the version that was read, checked when the file is replaced |
 | Unpacking an archive | Both write each entry over the live files as they read it and skip special files. Pelican stops at an entry that leaves the folder, after earlier ones were written | **Pelican's refusal, before anything is written.** The archive is checked and unpacked completely first, and refused as a whole. Links are refused too |
+| Memory limit | Both add an allowance to the configured limit, 5 to 15 per cent by default, so the application may use more than anybody sees | **Neither.** The limit is exact. Whoever runs a Java application sets its heap below it, and a crash record says when memory was exhausted |
+| Limits a machine cannot apply | Both pass them to the engine and ignore its warning that it discarded one | **Neither.** The machine declares what it can enforce, and a release that needs more is placed elsewhere or refused |
+| Disk limit | Both count files periodically and stop the server. Pelican can use ext4 and XFS quotas instead | **The counting of both,** for files, volumes, and the container's own layer, because it works on every filesystem. Pelican's quotas are exact and remain possible as a further capability |
+| Private registries | Both read the credentials from a file on each machine | **Neither.** They are encrypted in the control plane, belong to a workspace, and travel only with an operation that may pull |
+| Unused images | Pterodactyl leaves them. Pelican removes images without a tag when an administrator asks, whoever pulled them | **Pelican's idea, limited to Runtime's own.** Every unused image that the agent pulled is removed after a period, and no other |
+| Ports | Both keep a list of allocations for each machine, which an administrator fills in | **Neither.** The agent chooses from a range and checks what the machine uses. An instance keeps its port across releases |
+| Crash policy | Both let a server opt out and share one period for each machine, 60 seconds by default, in which a second crash leaves the server stopped. The daemon forgets it on restart | **Their rule, extended.** The release sets how many restarts are allowed in which period, and whether a clean exit counts. The count survives a restart of the agent |
+| Crash record | Only Pelican reports a crash to the panel, with its exit code, memory exhaustion, and output. The crash after which it gives up is missing | **Pelican's record, for every crash,** with secret values replaced in the output |
+| Data of a deleted server | Both delete it with the server | **Neither.** It is kept and listed until somebody with permission deletes it, which the audit log records |
 | Finding files | Only Pelican has a search | **Pelican's search** is the stronger design and remains to be built in [17C](../ROADMAP.md#phase-c-operational-management) |
 
 ## Definitions and installation
@@ -115,14 +124,14 @@ neither fits, these are the choices for the console and files:
 | Typed variables with rules and user access | `P2:app/Services/Servers/VariableValidatorService.php` | **Partial** | Layered variables and secrets work: `internal/control/secrets/vault_test.go`. Types and rules are in [17B](../ROADMAP.md#phase-b-native-execution-parity) |
 | Encrypted secret variables | None. `P2:app/Models/ServerVariable.php` holds plain values | **Implemented** | Neither panel offers it. `internal/control/secrets/vault_test.go` |
 | Startup command and image selection | `P2:routes/api-application.php` | **Implemented** | Workload `command` and `image`. `internal/agent/docker_test.go::TestDockerDeploysAndRollsBack` |
-| Allocated port in configuration | `P2:app/Services/Servers/EnvironmentService.php` | **Planned** | Automatic ports in [17B](../ROADMAP.md#phase-b-native-execution-parity) |
+| Allocated port in configuration | `P2:app/Services/Servers/EnvironmentService.php` | **Implemented** | `${runtime.port.<name>}` in templates and environment. `test/e2e/native_test.go` |
 | Installation script in its own container | `W:server/install.go` | **Planned** | [17B](../ROADMAP.md#phase-b-native-execution-parity). Wings ignores the script's exit code. Runtime must not |
 | Reinstall | `P2:routes/api-application.php` | **Planned** | Repeatable installation in [17B](../ROADMAP.md#phase-b-native-execution-parity) |
 | Installation log | `W:server/install.go`, `LW:router/router.go` | **Planned** | Recorded with the installation in [17B](../ROADMAP.md#phase-b-native-execution-parity), without environment values |
-| Private image registries | `W:config/config_docker.go` | **Planned** | [10](../ROADMAP.md#10-providers-and-provisioning) |
+| Private image registries | `W:config/config_docker.go` | **Implemented** | `internal/agent/docker_native_test.go::TestDockerPullsFromAPrivateRegistryAndCleansUp`, `internal/control/registries/handler_test.go` |
 | Pull the image at every start | `W:environment/docker/container.go` | **Excluded** | The image would change without a release. `internal/agent/docker.go` pulls only what is missing |
 | Create a server | `P2:app/Actions/Servers/CreateServer.php` | **Implemented** | A target's replica count creates each instance once. `internal/agent/agent_test.go::TestLostStateIsRediscoveredWithoutDuplicate` |
-| Delete a server | `P2:app/Actions/Servers/DeleteServer.php` | **Partial** | Data is retained: `internal/agent/offline_test.go::TestRemovalErasesSecretsAndRetainsData`. Nothing removes retained data later |
+| Delete a server | `P2:app/Actions/Servers/DeleteServer.php` | **Implemented** | Data is retained and deleted only on request. `internal/agent/offline_test.go::TestRemovalErasesSecretsAndRetainsData`, `internal/control/fleet/remains_test.go::TestDataOfRemovedInstancesIsDeletedOnlyOnRequest` |
 
 ## Machines and limits
 
@@ -131,15 +140,15 @@ neither fits, these are the choices for the console and files:
 | Register a machine | `W:cmd/configure.go` | **Implemented** | Single-use enrolment and outbound connections only. `internal/control/fleet/queue_test.go::TestEnrolmentTokensWorkOnce` |
 | Group machines by location or tag | `P2:app/Models/Location.php` | **Implemented** | Labels. `internal/control/fleet/rollout_test.go::TestPlacementSpreadsAndRespectsLabelsAndCordons` |
 | Choose a machine automatically | `P2:app/Actions/Servers/CreateServer.php` | **Implemented** | Same test |
-| Allocate more memory or disk than exists | `P2:app/Models/Node.php` | **Planned** | [17B](../ROADMAP.md#phase-b-native-execution-parity) separates limits from reservations |
+| Allocate more memory or disk than exists | `P2:app/Models/Node.php` | **Partial** | Placement counts only reservations, so memory and CPU limits may add up to more. Disk space is not reserved. `internal/agent/docker_native_test.go::TestDockerEnforcesLimitsAndKeepsVolumes` |
 | Maintenance mode | `P2:app/Models/Node.php` | **Partial** | A cordon stops new placement, tested as above. Draining is in [17B](../ROADMAP.md#phase-b-native-execution-parity) |
 | Machine use and versions | `W:router/router_system.go` | **Implemented** | `internal/control/fleet/usage_test.go::TestUsageIsStoredWithSourceTimeAndFreshness`. Agents report their version |
 | Diagnostics report | `W:cmd/diagnostics.go` | **Excluded** | Collecting daemon logs remotely can expose secrets. The agent reports structured faults instead |
-| Remove unused images | `LW:router/router_system.go` | **Planned** | Pelican only. Image cleanup in [17B](../ROADMAP.md#phase-b-native-execution-parity) |
-| Address and port allocations | `P2:app/Models/Allocation.php`, `W:environment/allocations.go` | **Partial** | Fixed or engine-chosen ports: `internal/agent/docker_test.go::TestDockerDeploysAndRollsBack`. Allocation and addresses are in [17B](../ROADMAP.md#phase-b-native-execution-parity) |
-| Memory and processor limits | `W:environment/settings.go` | **Partial** | Set on the container by `internal/agent/docker.go`, with no enforcement test. [17B](../ROADMAP.md#phase-b-native-execution-parity) |
-| Disk limit | `W:server/filesystem/disk_space.go`, `LW:server/filesystem/quotas` | **Planned** | [17B](../ROADMAP.md#phase-b-native-execution-parity). Pterodactyl counts files periodically. Pelican can also use ext4 and XFS quotas |
-| Swap, input and output weight, and process limits | `W:environment/settings.go` | **Planned** | [17B](../ROADMAP.md#phase-b-native-execution-parity) |
+| Remove unused images | `LW:router/router_system.go` | **Implemented** | Only images that the agent pulled. `internal/agent/docker_native_test.go::TestDockerPullsFromAPrivateRegistryAndCleansUp` |
+| Address and port allocations | `P2:app/Models/Allocation.php`, `W:environment/allocations.go` | **Partial** | Fixed and automatic ports without conflicts: `internal/agent/native_test.go::TestConcurrentInstancesGetDifferentPorts`, `internal/control/fleet/remains_test.go::TestNewInstancesAvoidAllocatedPorts`. Addresses are in [17B](../ROADMAP.md#phase-b-native-execution-parity) |
+| Memory and processor limits | `W:environment/settings.go` | **Implemented** | `internal/agent/docker_native_test.go::TestDockerEnforcesLimitsAndKeepsVolumes` and `::TestDockerReportsMemoryExhaustion` |
+| Disk limit | `W:server/filesystem/disk_space.go`, `LW:server/filesystem/quotas` | **Implemented** | Counted, for the whole instance and for each volume. `internal/agent/native_test.go::TestStorageLimitStopsAnApplication` |
+| Swap, input and output weight, and process limits | `W:environment/settings.go` | **Partial** | Swap and processes are enforced: `internal/agent/docker_native_test.go::TestDockerEnforcesLimitsAndKeepsVolumes`. The weight is refused where the kernel lacks it, and its effect has not been tested on one that has it |
 | Pin a server to processor threads | `W:environment/settings.go` | **Excluded** | Ties a definition to one machine's hardware. Processor limits cover the need until measurements show otherwise |
 | Reduced container privileges | `W:environment/docker/container.go` | **Planned** | [17B](../ROADMAP.md#phase-b-native-execution-parity) isolation. Runtime's containers use engine defaults today |
 | Separate networks for servers | None. `W:config/config_docker.go` shares one bridge | **Planned** | [17B](../ROADMAP.md#phase-b-native-execution-parity) private networks |
@@ -207,7 +216,6 @@ Each of these needs a roadmap entry before the phase that owns it is designed.
 | Addition | Milestone | What it must provide |
 | --- | --- | --- |
 | Notices to people | 12 | Chosen events by email, separate from webhooks, and without secret values |
-| Crash policy | 17B | Attempts within a period, whether a clean exit counts, and a record with the exit code and memory exhaustion |
 | Shared host directories | 17B | An allow list held by the agent, read-only by default, and checked after links are resolved |
 | Administrative hold | 17C | Stops an instance and refuses starts, sessions, and schedules until released. Data is kept |
 | Quotas for delegated access | 17C | Counts of databases, backups, ports, and schedules, plus total backup size |

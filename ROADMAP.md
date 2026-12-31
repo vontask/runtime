@@ -217,7 +217,7 @@ concurrent publication never removes a reachable object.
 - [x] Desired replica counts reconciled automatically
 - [x] Unsatisfied demand with a reason for each ineligible agent
 - [x] Orphan detection and safe adoption
-- [ ] Private registry authentication through Runtime secrets
+- [x] Private registry authentication with encrypted credentials
 - [x] Readiness probes addressed through the provider, including when the agent runs in a container
 - [x] Contract support for external panels: a data directory supplied by the provider, waiting for installation, an
   exclusive hold during promotion, and refusal of workload settings the provider cannot apply
@@ -349,13 +349,16 @@ each one marked required has an entry below.
 
 Depends on phase A and milestones 5, 9, 10, and 11.
 
-- [ ] Instances provisioned, inspected, and removed with images, private registries, and image cleanup
-- [ ] Enforced CPU, memory, disk, process, and input and output limits, separate from placement reservations
-- [ ] Automatic port allocation, with allocated values available to the application
+- [x] Instances provisioned, inspected, and removed with images, private registries, and image cleanup
+- [x] Enforced CPU, memory, disk, and process limits, separate from placement reservations
+- [ ] Input and output weight verified on a kernel that applies it. Other kernels refuse it already
+- [ ] Disk limits enforced exactly by filesystem quotas, where a machine has them. Today they are counted
+- [x] Automatic port allocation, with allocated values available to the application
 - [ ] Private networks and address configuration
-- [ ] Persistent volumes with quotas, retention, and cleanup
+- [x] Persistent volumes with size limits, retention, and cleanup on request
+- [ ] File access to volumes through sessions, and volumes that a replacement instance can take over
 - [ ] Directories a machine's administrator shares with chosen instances
-- [ ] Crash policy with a restart limit, and a record of each crash with recent output
+- [x] Crash policy with a restart limit, and a record of each crash with recent output
 - [ ] Installation and upgrade procedures in their own container, safe to repeat
 - [ ] Isolation suited to tenants who do not trust each other
 - [ ] Versioned templates for images, startup, typed variables, resources, networks, storage, health, and hooks

@@ -19,6 +19,7 @@ interruption at any point leaves either the previous release or a promotion that
 ```text
 <data>/instances/<instance-id>/files     live files, mounted into the application
 <data>/instances/<instance-id>/state     trees, journal, and state, never visible to the application
+<data>/volumes/<instance-id>/<name>      volumes, which no deployment or removal changes
 ```
 
 `state` sits beside `files` so an application cannot alter the evidence used to recover it. Both share one filesystem
@@ -100,12 +101,15 @@ Pruning by count keeps the active, previous, and last known good trees.
 
 ## Retention
 
-Both periods are agent settings, and either may be `never`.
+Both periods in this table are agent settings, and either may be `never`.
 
 | What | Default | Counted from |
 | --- | --- | --- |
 | Files of a removed instance | 30 days | Its removal |
 | Release trees, and backups of rendered files, that no rollback needs | 7 days | Their creation |
+
+Volumes are not on this list. They are kept until somebody asks for their deletion, as `agent-protocol.md` describes.
+That request also deletes the files of the removed instance before their period ends.
 
 The second period limits how long a replaced secret stays on the machine. The trees of the active and the last known
 good release are always kept, and so are files an unconfirmed release took over. Nothing is erased while a promotion is

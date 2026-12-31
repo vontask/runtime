@@ -87,15 +87,15 @@ func TestSumFilesDoesNotFollowLinks(t *testing.T) {
 	// Windows needs a privilege for links.
 	_ = os.Symlink(outside, filepath.Join(directory, "link"))
 
-	if total, err := sumFiles(context.Background(), directory); err != nil || total != 15 {
+	if total, err := sumFiles(context.Background(), directory, weightLimit); err != nil || total != 15 {
 		t.Fatalf("got %d and %v", total, err)
 	}
-	if _, err := sumFiles(context.Background(), filepath.Join(directory, "missing")); err == nil {
+	if _, err := sumFiles(context.Background(), filepath.Join(directory, "missing"), weightLimit); err == nil {
 		t.Fatal("a missing directory has no size")
 	}
 	stopped, cancel := context.WithCancel(context.Background())
 	cancel()
-	if _, err := sumFiles(stopped, directory); err == nil {
+	if _, err := sumFiles(stopped, directory, weightLimit); err == nil {
 		t.Fatal("an interrupted walk has no size")
 	}
 }

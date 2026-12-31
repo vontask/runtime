@@ -594,6 +594,16 @@ func (resolver *resolver) finish() Result {
 		collectHookReferences(references, workload.Hooks)
 	}
 
+	if workload.UsesNative() {
+		result.Manifest.Format = release.FormatNative
+	}
+
+	if path, volume := result.Manifest.FindHidden(); path != "" {
+		message := "The volume " + volume + " is mounted over this file, so the application could never see it."
+
+		resolver.report(Violation{Code: CodeCollision, Path: path, Paths: []string{path}, Message: message})
+	}
+
 	result.Manifest.Variables = resolver.bind(references, workload.Ports)
 
 	return result

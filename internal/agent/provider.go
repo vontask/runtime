@@ -92,6 +92,18 @@ type Holder interface {
 	Release(ctx context.Context, instance string) error
 }
 
+// Enforcer is implemented by a provider that limits what an application uses while it runs.
+type Enforcer interface {
+	// Enforce returns the limits that have an effect on this machine. They depend on its kernel and engine.
+	Enforce(ctx context.Context) ([]protocol.Capability, error)
+}
+
+// Layered is implemented by a provider whose applications can write outside their files and volumes.
+type Layered interface {
+	// Weigh returns how many bytes such files take up.
+	Weigh(ctx context.Context, instance string) (int64, error)
+}
+
 // Spec describes one instance to a provider. Its workload may contain secrets.
 type Spec struct {
 	Instance string
@@ -105,7 +117,13 @@ type Spec struct {
 	// Directory is the absolute path of the instance's live files.
 	Directory string
 
+	// Storage is the absolute path of the directory that holds one directory for each volume.
+	Storage string
+
 	Workload release.Workload
+
+	// Registry is a secret. It is nil when the image needs none, or when no operation supplied one.
+	Registry *protocol.Registry
 }
 
 // Observation is what a provider found for one instance.
@@ -146,6 +164,17 @@ func (spec Spec) Digest() (string, error) {
 	workload.Live = false
 	workload.Hooks = release.Hooks{}
 	workload.Rollout = release.Rollout{}
+	workload.Limits.DiskBytes = 0
+	workload.Volumes = slices.Clone(workload.Volumes)
+
+	for index := range workload.Volumes {
+		workload.Volumes[index].SizeBytes = 0
+	}
+
+	// Whether the engine or the agent restarts the application is part of the object. How often is not.
+	if workload.Crash != nil {
+		workload.Crash = &release.Crash{}
+	}
 
 	content, err := json.Marshal(struct {
 		Isolation int

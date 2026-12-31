@@ -67,7 +67,7 @@ func TestAgentSuppliesInstanceValues(t *testing.T) {
 
 func TestPortsAreAllocatedOnceAndExhaust(t *testing.T) {
 	busy := map[int]bool{101: true}
-	ports := &registry{limits: Range{100, 104}, held: map[string]map[string]int{}, taken: func(port release.Port) bool { return busy[port.Host] }}
+	ports := &registry{limits: Range{100, 104}, held: map[string]map[string]int{}, fixed: map[string][]release.Port{}, taken: func(port release.Port) bool { return busy[port.Host] }}
 	web, fixed := release.Port{Name: "web"}, release.Port{Name: "fixed", Host: 103}
 	first, err := ports.assign("a", []release.Port{web, fixed}, nil)
 	if err != nil || len(first) != 1 || first["web"] == 101 || first["web"] == 103 {

@@ -424,6 +424,7 @@ func knownAction(action string) bool {
 	if kind, found := strings.CutPrefix(action, protocol.ActionOperation); found {
 		return slices.Contains([]protocol.Kind{
 			protocol.KindDeploy, protocol.KindStart, protocol.KindStop, protocol.KindRestart, protocol.KindRemove,
+			protocol.KindErase,
 		}, protocol.Kind(kind))
 	}
 
@@ -436,6 +437,7 @@ func knownAction(action string) bool {
 		protocol.ActionDrift, protocol.ActionLost, protocol.ActionRegained, protocol.ActionPressure,
 		protocol.ActionAltered, protocol.ActionFence, protocol.ActionErase, protocol.ActionExpire,
 		protocol.ActionRebuild, protocol.ActionAdopt, protocol.ActionFile,
+		protocol.ActionCrash, protocol.ActionExceed, protocol.ActionImage,
 	}, action)
 }
 

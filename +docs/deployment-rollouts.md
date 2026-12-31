@@ -25,8 +25,12 @@ missed notification only adds delay.
 
 An instance goes to an agent that reports, is not cordoned, has every label the target asks for, and has an available
 provider with the capabilities the release needs. The agent must also have enough unreserved memory, CPU, and host
-ports, and its provider must have room for another instance. Among those, the agent with the fewest instances of the
-target wins, then the one with the fewest instances overall.
+ports, and its provider must have room for another instance. A host port counts as taken if an instance reserves it or
+was given it by the agent. Among those, the agent with the fewest instances of the target wins, then the one with the
+fewest instances overall.
+
+Placement uses the workload's `resources` and ignores its `limits`, so limits may add up to more than a machine has.
+`agent-protocol.md` describes how limits are enforced.
 
 Reservations are made under one lock for each workspace, so concurrent placement cannot promise the same capacity twice.
 During an update an instance reserves the larger of its old and new needs until the agent confirms the release. A

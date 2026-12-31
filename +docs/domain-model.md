@@ -32,6 +32,8 @@ Every concept below has a stable UUID. Names and slugs may change without affect
 | Policy | A versioned rule on approval or live changes, inherited through scopes |
 | Role | A built-in or workspace-defined set of permissions |
 | Grant | A role held by a user or token at a scope, optionally for one environment |
+| Volume | A directory that belongs to one instance, which no release changes and which outlives the instance |
+| Registry | A workspace's access to the image registry at one host |
 | Secret | A named, encrypted value held at a scope, optionally for one environment. Its versions are immutable |
 
 An environment is not a machine: one agent may host several environments. A deployment is an attempt to change state,

@@ -200,6 +200,9 @@ func checkWorkloadRules(workload release.Workload) []string {
 
 	problems = append(problems, checkReadinessRules(workload)...)
 	problems = append(problems, checkHookRules(workload.Hooks)...)
+	problems = append(problems, checkLimitRules(workload)...)
+	problems = append(problems, checkVolumeRules(workload)...)
+	problems = append(problems, checkCrashRules(workload.Crash)...)
 
 	if threshold := workload.Rollout.FailureThreshold; threshold < 0 || threshold > maxThreshold {
 		problems = append(problems, fmt.Sprintf("rollout.failureThreshold must be between 0 and %d", maxThreshold))

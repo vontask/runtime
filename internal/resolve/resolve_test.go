@@ -345,6 +345,11 @@ func TestResolveValidatesWorkloads(t *testing.T) {
 		"duplicate name":      {`{"image":"a","image":"b"}`, []string{"must be a JSON object"}},
 		"nested duplicate":    {`{"environment":{"A":"a","A":"b"}}`, []string{"must be a JSON object"}},
 		"excessive nesting":   {strings.Repeat(`{"a":`, 9000) + "1" + strings.Repeat("}", 9000), []string{"must be a JSON object"}},
+		"limits":              {`{"resources":{"memoryBytes":9000000,"cpuMillis":50},"limits":{"memoryBytes":8000000,"cpuMillis":40,"ioWeight":5,"processes":9000000}}`, []string{"limits.memoryBytes", "limits.cpuMillis", "limits.processes", "limits.ioWeight"}},
+		"swap alone":          {`{"limits":{"swapBytes":1}}`, []string{"limits.swapBytes needs"}},
+		"negative limits":     {`{"limits":{"diskBytes":-1}}`, []string{"limits must not"}},
+		"volumes":             {`{"mount":"/data/files","volumes":[{"name":"a","mount":"/a"},{"name":"a","mount":"/a/b"},{"name":"../x","mount":"data"},{"name":"c","mount":"/data","sizeBytes":-1}]}`, []string{"volumes.1 repeats", "volumes.1 must not be mounted inside", "volumes.2 needs a name", "volumes.2 needs an absolute", "volumes.3 must not be mounted around", "volumes.3 must not have"}},
+		"crash policy":        {`{"crash":{"restarts":-1,"periodSeconds":90000}}`, []string{"crash.restarts", "crash.periodSeconds"}},
 		"nothing after value": {`{} {}`, []string{"must be a JSON object"}},
 	}
 

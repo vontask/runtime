@@ -1971,6 +1971,90 @@ paths:
         '202': {description: Operation queued, content: {application/json: {schema: {$ref: '#/components/schemas/Operation'}}}}
         default: {$ref: '#/components/responses/Error'}
 
+  /workspaces/{workspaceId}/instances/{instanceId}/crashes:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/InstancePath'
+    get:
+      operationId: listCrashes
+      tags: [fleet]
+      summary: List the crashes of an instance, newest first.
+      description: >-
+        The newest 50 are kept until the instance is removed. `output` is left out unless the caller also has
+        `console.read`.
+      responses:
+        '200': {description: Crashes, content: {application/json: {schema: {$ref: '#/components/schemas/CrashList'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/retained-data:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: listRetainedData
+      tags: [fleet]
+      summary: List the data that removed instances left on their machines.
+      description: Volumes stay until they are deleted here. An agent deletes retained files by itself after a time.
+      parameters:
+        - $ref: '#/components/parameters/AgentFilter'
+      responses:
+        '200': {description: Retained data, content: {application/json: {schema: {$ref: '#/components/schemas/RetainedDataList'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/retained-data/{instanceId}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/InstancePath'
+    delete:
+      operationId: deleteRetainedData
+      x-audit: instance.data_erased
+      tags: [fleet]
+      summary: Delete the data of a removed instance for good.
+      description: >-
+        Deletes the instance's volumes and retained files on its machine. Needs `file.write` and `instance.control`.
+        Repeating the request while the deletion is queued or running returns the same operation.
+      responses:
+        '202': {description: Operation queued, content: {application/json: {schema: {$ref: '#/components/schemas/Operation'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/registries:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: listRegistries
+      tags: [fleet]
+      summary: List the image registries that the workspace has access to.
+      description: Passwords are never returned.
+      responses:
+        '200': {description: Registries, content: {application/json: {schema: {$ref: '#/components/schemas/RegistryList'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/registries/{host}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/RegistryHost'
+    put:
+      operationId: putRegistry
+      x-audit: registry.stored
+      tags: [fleet]
+      summary: Store the access to an image registry, or replace it.
+      description: >-
+        Every application in the workspace can then pull images from the registry. An agent receives the access only
+        with an operation that may have to pull, and never stores it.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/RegistryPut'}}}
+      responses:
+        '200': {description: Registry, content: {application/json: {schema: {$ref: '#/components/schemas/Registry'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    delete:
+      operationId: deleteRegistry
+      x-audit: registry.deleted
+      tags: [fleet]
+      summary: Delete the access to an image registry.
+      responses:
+        '204': {description: Deleted}
+        default: {$ref: '#/components/responses/Error'}
+
   /workspaces/{workspaceId}/agents:
     parameters:
       - $ref: '#/components/parameters/WorkspaceId'
@@ -2955,6 +3039,12 @@ components:
     PolicyPath: {name: policyId, in: path, required: true, schema: {type: string, format: uuid}}
     ProposalPath: {name: proposalId, in: path, required: true, schema: {type: string, format: uuid}}
     InstancePath: {name: instanceId, in: path, required: true, schema: {type: string, format: uuid}}
+    RegistryHost:
+      name: host
+      in: path
+      required: true
+      description: The host that image references begin with, with its port if it has one, or `docker.io`.
+      schema: {type: string, minLength: 1, maxLength: 255, example: registry.example.com}
     AssetPath: {name: assetId, in: path, required: true, schema: {type: string, format: uuid}}
     UploadPath: {name: uploadId, in: path, required: true, schema: {type: string, format: uuid}}
     WebhookPath: {name: webhookId, in: path, required: true, schema: {type: string, format: uuid}}
@@ -4161,6 +4251,44 @@ components:
         live: {type: boolean}
         hooks: {$ref: '#/components/schemas/Hooks'}
         rollout: {$ref: '#/components/schemas/Rollout'}
+        limits: {$ref: '#/components/schemas/Limits'}
+        volumes: {type: array, maxItems: 16, items: {$ref: '#/components/schemas/Volume'}}
+        crash: {$ref: '#/components/schemas/CrashPolicy'}
+    Limits:
+      type: object
+      description: >-
+        What the machine enforces while the application runs. Placement uses `resources` instead. An agent that cannot
+        enforce a limit refuses the release.
+      properties:
+        memoryBytes: {type: integer, format: int64, description: Defaults to the memory in `resources`.}
+        swapBytes: {type: integer, format: int64, description: Swap in addition to `memoryBytes`. The default is none.}
+        cpuMillis: {type: integer, format: int64, description: Defaults to the CPU in `resources`.}
+        processes: {type: integer, format: int64, description: Processes and threads. The default is 2048.}
+        ioWeight: {type: integer, description: 'The share of disk time under contention, from 10 to 1000.'}
+        diskBytes:
+          type: integer
+          format: int64
+          description: >-
+            Files, volumes, and everything else the application writes. The agent counts them regularly and stops an
+            application that exceeds the limit.
+    Volume:
+      type: object
+      required: [name, mount]
+      description: A directory that belongs to one instance, that no release changes, and that outlives the instance.
+      properties:
+        name: {type: string}
+        mount: {type: string, description: An absolute path inside the application.}
+        sizeBytes: {type: integer, format: int64, description: Counted in the same way as `limits.diskBytes`.}
+    CrashPolicy:
+      type: object
+      required: [restarts]
+      description: What happens after the application exits by itself. Without a policy it is always restarted.
+      properties:
+        restarts:
+          type: integer
+          description: Restarts allowed within the period. The next crash leaves the application stopped.
+        periodSeconds: {type: integer, description: The default is 600.}
+        ignoreClean: {type: boolean, description: Accept an exit with code zero as intended and leave the application stopped.}
     Hooks:
       type: object
       description: Steps around an application's stop and start.
@@ -4744,7 +4872,66 @@ components:
         enrolment: {$ref: '#/components/schemas/Enrolment'}
         token: {type: string}
 
-    OperationKind: {type: string, enum: [deploy, start, stop, restart, remove]}
+    OperationKind: {type: string, enum: [deploy, start, stop, restart, remove, erase]}
+    Crash:
+      type: object
+      required: [id, at, exitCode, memoryExhausted, restarted]
+      properties:
+        id: {type: string}
+        releaseId: {type: string, format: uuid}
+        startedAt: {type: string, format: date-time}
+        at: {type: string, format: date-time}
+        exitCode: {type: integer}
+        memoryExhausted: {type: boolean, description: Whether the application was killed at its memory limit.}
+        restarted: {type: boolean, description: Whether the application was started again.}
+        output: {type: string, description: 'The end of its output, up to 16 KiB. Values of the release''s secrets are replaced.'}
+    CrashList:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Crash'}}
+    RetainedData:
+      type: object
+      required: [instanceId, instanceName, applicationId, environmentId, agentId, removedAt, files, volumes, reportedAt]
+      properties:
+        instanceId: {type: string, format: uuid}
+        instanceName: {type: string}
+        applicationId: {type: string, format: uuid}
+        environmentId: {type: string, format: uuid}
+        agentId: {type: string, format: uuid}
+        removedAt: {type: string, format: date-time}
+        files: {type: boolean, description: Whether the instance's files are still kept as well.}
+        volumes: {type: array, items: {$ref: '#/components/schemas/RetainedVolume'}}
+        reportedAt: {type: string, format: date-time}
+    RetainedVolume:
+      type: object
+      required: [name]
+      properties:
+        name: {type: string}
+        bytes: {type: integer, format: int64, description: Left out until the agent has measured the volume.}
+    RetainedDataList:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/RetainedData'}}
+    Registry:
+      type: object
+      required: [host, username, updatedAt]
+      properties:
+        host: {type: string}
+        username: {type: string}
+        updatedAt: {type: string, format: date-time}
+    RegistryPut:
+      type: object
+      required: [username, password]
+      properties:
+        username: {type: string, minLength: 1, maxLength: 255}
+        password: {type: string, minLength: 1, maxLength: 16384, description: A password or an access token. It is never returned.}
+    RegistryList:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Registry'}}
     OperationState: {type: string, enum: [queued, leased, succeeded, failed, cancelled]}
     Operation:
       type: object
@@ -5314,7 +5501,7 @@ components:
       required: [secretVersions, credentials, signInSecrets, auditChains]
       properties:
         secretVersions: {type: integer, format: int64}
-        credentials: {type: integer, format: int64, description: Credentials of audit destinations and signing secrets of webhooks.}
+        credentials: {type: integer, format: int64, description: "Credentials of audit destinations and image registries, and signing secrets of webhooks."}
         signInSecrets: {type: integer, format: int64, description: Client secrets of identity providers and keys of authenticator apps.}
         auditChains: {type: integer, format: int64, description: Audit logs whose newest signatures need the key.}
     MasterKey:

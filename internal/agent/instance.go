@@ -15,6 +15,7 @@ import (
 
 	"github.com/vontask/runtime/internal/deploy"
 	"github.com/vontask/runtime/internal/protocol"
+	"github.com/vontask/runtime/internal/release"
 )
 
 // auditing is how often managed files are hashed to find drift. Hashing on every report would read whole releases.
@@ -40,6 +41,9 @@ type settlement struct {
 	// Ports holds the host port allocated for each named port, including those of earlier releases.
 	Ports map[string]int `json:"ports,omitempty"`
 
+	// Reserved holds the host ports that releases of the instance name themselves.
+	Reserved []release.Port `json:"reserved,omitempty"`
+
 	// Interrupted is true from the moment an operation may stop the application until it ends.
 	Interrupted bool `json:"interrupted,omitempty"`
 
@@ -54,12 +58,23 @@ type settlement struct {
 
 	// Absence is set while hooks may have left the application without traffic. It outlives the operation.
 	Absence absence `json:"absence,omitzero"`
+
+	// Crashes holds the times of exits that still count against the crash policy.
+	Crashes []time.Time `json:"crashes,omitempty"`
+
+	// Handled is the process whose exit was judged last.
+	Handled string `json:"handled,omitempty"`
+
+	// Halted says why the agent itself has stopped the application.
+	Halted string `json:"halted,omitempty"`
 }
 
 func (settled settlement) conclude() settlement {
 	settled.Interrupted = false
 	settled.Incoming = deploy.Pointer{}
 	settled.Condemned = ""
+	settled.Crashes = nil
+	settled.Halted = ""
 
 	return settled
 }
@@ -93,6 +108,7 @@ type instance struct {
 	ready     string
 	drifted   []string
 	observed  Observation
+	engaged   engagement
 
 	// audited and retry are readings of Clock.Elapsed.
 	audited  time.Duration
@@ -181,6 +197,8 @@ func (item *instance) rest() error {
 
 	settled := item.settlement()
 	settled.Running = false
+	settled.Crashes = nil
+	settled.Halted = ""
 
 	return item.persist(settled)
 }
@@ -216,6 +234,15 @@ func (item *instance) describe() protocol.Instance {
 
 	if absent && !item.starting {
 		described.Message = "Traffic has not been returned to this instance."
+	}
+
+	if item.settled.Halted != "" && !observed.running() {
+		described.State = protocol.StateFailed
+		described.Message = "The application crashed more often than its crash policy allows and stays stopped."
+
+		if item.settled.Halted == haltStorage {
+			described.Message = "The application was stopped because the instance stores more than its workload allows."
+		}
 	}
 
 	if item.settled.Fenced > 0 {
@@ -375,7 +402,7 @@ func (agent *Agent) discover(ctx context.Context) error {
 			item.lost = err != nil && !errors.Is(err, fs.ErrNotExist)
 		})
 
-		agent.ports.restore(item.id, settled.Ports)
+		agent.ports.restore(item.id, settled)
 
 		if err := agent.recover(ctx, item); err != nil {
 			agent.logger.Error("Recovering an instance failed and will be retried.", "instance", item.id, "error", err)
@@ -490,6 +517,8 @@ func (agent *Agent) rebuild(ctx context.Context, item *instance) error {
 			for _, port := range observation.Ports {
 				if port.Host >= agent.settings.Ports.First && port.Host <= agent.settings.Ports.Last {
 					settled.Ports[port.Name] = port.Host
+				} else if port.Host != 0 {
+					settled.Reserved = append(settled.Reserved, port)
 				}
 			}
 		}
@@ -509,7 +538,7 @@ func (agent *Agent) rebuild(ctx context.Context, item *instance) error {
 
 	item.update(func() { item.lost = false })
 
-	agent.ports.restore(item.id, settled.Ports)
+	agent.ports.restore(item.id, settled)
 
 	return nil
 }
@@ -623,6 +652,18 @@ func (agent *Agent) repair(ctx context.Context, item *instance) error {
 		}
 	}
 
+	supervised := false
+
+	if controlled && !settled.Interrupted {
+		supervised, err = agent.supervise(ctx, item, engine, provider)
+
+		if err != nil && !errors.Is(err, deploy.ErrUnavailable) {
+			return err
+		}
+
+		settled = item.settlement()
+	}
+
 	if controlled && settled.Running {
 		observation, err := provider.Observe(ctx, item.id)
 
@@ -632,7 +673,8 @@ func (agent *Agent) repair(ctx context.Context, item *instance) error {
 
 		// The machine may have restarted. Nothing here needs the control plane, because the release and the wish to run
 		// it were authorised earlier.
-		if settled.Interrupted || observation.State == protocol.StateStopped {
+		// An application with a crash policy that has exited since is left to the next judgement.
+		if settled.Interrupted || (observation.State == protocol.StateStopped && (!supervised || !observation.Exists)) {
 			err = agent.resume(ctx, item, engine, provider)
 		}
 
@@ -772,6 +814,10 @@ func (agent *Agent) resume(ctx context.Context, item *instance, engine *deploy.E
 	record := protocol.Record{Action: protocol.ActionResume, InstanceID: item.id, ReleaseID: item.active()}
 
 	return agent.witness(record, codeStart, func() error {
+		if err := agent.furnish(spec); err != nil {
+			return err
+		}
+
 		if err := provider.Ensure(ctx, spec); err != nil {
 			return err
 		}
@@ -795,6 +841,7 @@ func (agent *Agent) specify(item *instance, engine *deploy.Engine) (Spec, error)
 		Owner:     agent.id,
 		Name:      item.settlement().Name,
 		Directory: engine.Location(),
+		Storage:   agent.storage(item.id),
 		Workload:  workload,
 	}, err
 }

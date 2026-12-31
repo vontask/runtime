@@ -14,6 +14,9 @@ requests to the control plane, so managed machines need no inbound access. The w
 - [Damaged records](#damaged-records) - **Mandatory:** Recovery without repeating an effect of unknown outcome.
 - [Reports](#reports) - **Mandatory:** How observed state is replaced.
 - [Providers](#providers) - **Mandatory:** Capabilities instead of assumed uniformity.
+- [Limits and storage](#limits-and-storage) - **Mandatory:** What a machine enforces, and what each volume keeps.
+- [Images and registries](#images-and-registries) - **Mandatory:** Access to private images, and which are removed.
+- [Crashes](#crashes) - **Mandatory:** When an application is started again, and what is recorded.
 - [Container isolation](#container-isolation) - **Mandatory:** What containers may do, and what is not isolated.
 - [Session channel](#session-channel) - **Mandatory:** Concurrent console and file sessions.
 
@@ -80,7 +83,9 @@ Every open operation of the instance ends first.
   failed hook left without it.
 - `remove` deletes the provider's instance and moves its files to a dated retention directory. Before the move it erases
   everything that may hold a secret: files rendered from templates, backups of them, and stored release trees. Other
-  application data is erased when its retention ends, as `deployment-integrity.md` describes.
+  application data is erased when its retention ends, as `deployment-integrity.md` describes. Volumes stay in place.
+- `erase` deletes the volumes and retained files of a removed instance. It fails with `instance_present` while the
+  instance still exists on the machine. Only a person's request creates one.
 
 An agent runs operations for different instances concurrently up to its configured limit. One instance never has two,
 because an operation holds the instance for as long as it runs.
@@ -107,7 +112,8 @@ The release holds only the reference, so its digest is the same for every instan
 A workload port that names no host port gets one from the agent's range. The instance keeps it until it is removed, also
 across releases and restarts, unless something else on the machine has taken it while the application is stopped. The
 port is fixed when a release is staged, so a rollback finds the port its files name. Fixed host ports should lie outside
-the range. A deployment fails with `ports_exhausted` when no port is free. A value that cannot be determined fails a
+the range. Before anything is stopped, a deployment that names a host port already given to another instance of the
+agent fails with `port_conflict`, and one that finds no free port fails with `ports_exhausted`. A value that cannot be determined fails a
 deployment that refers to it with `variable_undefined`.
 
 A change in one of these values affects a running application only when a deployment renders its files again, and only
@@ -138,6 +144,10 @@ A report also carries the latest measurement of the machine and of each instance
 the same reason. A provider that can measure its instances implements `Metered`. Anything it cannot measure is left out,
 never sent as zero. `telemetry-metrics.md` defines the values.
 
+It lists what removed instances left on the machine, which replaces the previous list, and up to 10 crashes. The agent
+repeats a crash until a report that holds it is accepted, and the server recognises it by its ID. A crash that the
+server cannot attribute to an instance of that agent is ignored without refusing the report.
+
 ## Providers
 
 A provider declares its capabilities, and the server refuses an operation or placement the provider cannot perform. It
@@ -149,7 +159,7 @@ may also report the most instances it can hold.
 | `pterodactyl`, `pelican` | Yes | Runs one server of an existing panel for each instance, as `panel-providers.md` describes |
 | `files` | No | Maintains files for an application that something else runs |
 
-The contract is the `Provider` interface in `internal/agent/provider.go`. Every method may be repeated. Five
+The contract is the `Provider` interface in `internal/agent/provider.go`. Every method may be repeated. Six
 capabilities add an interface of their own:
 
 | Capability | Interface | Meaning |
@@ -159,6 +169,10 @@ capabilities add an interface of their own:
 | `adoption` | `Adopter` | The provider lists what other agents left behind, and an operator can take it over |
 | `console` | `Console` | The provider sends a line to the application, which console hooks and sessions need |
 | `output` | `Teller` | The provider follows what the application writes, which the agent records for sessions |
+| `crashes` | `Overseer` | The provider reports exits and leaves the restart to the agent if the release has a crash policy |
+
+The `volumes` capability and those that begin with `limits.` need no interface of their own. `protocol.ListNeeds`
+derives them from a workload, and both the server and the agent use it.
 
 **Refusal.** A provider checks a release before the agent downloads, creates, or stops anything. A setting it cannot
 apply fails the deployment with `invalid_release`, and is never ignored.
@@ -173,6 +187,72 @@ plane can do that. The agent journals the adoption as `instance.adopted`.
 container reaches the machine through the gateway of its own network. With a remote engine it uses the engine's host.
 `RUNTIME_PROBE_ADDRESS` replaces that choice.
 
+## Limits and storage
+
+A workload's `resources` are what placement reserves. Its `limits` are what the machine enforces, and may be higher than
+the reservation. Without `limits`, the reserved memory and CPU are also the limits.
+
+| Limit | Enforced by | Effect |
+| --- | --- | --- |
+| `memoryBytes`, `swapBytes` | The kernel | The application is killed at the limit. It cannot swap unless `swapBytes` allows it |
+| `cpuMillis` | The kernel | The application is slowed down |
+| `processes` | The kernel | No further process or thread starts. The default is 2,048 |
+| `ioWeight` | The kernel | A share of disk time while several instances compete. It is not a maximum |
+| `diskBytes`, and `sizeBytes` of a volume | The agent | The application is stopped |
+
+Each one is a capability, which the agent offers only if the machine can apply it. Placement therefore passes over a
+machine that cannot. If a release still reaches one, the agent refuses it with `unsupported` before it downloads or
+stops anything. Some kernels accept an `ioWeight` and then fail to start the container, so the agent tries the first one
+on a container that runs nothing.
+
+Storage is counted about once a minute, because this works on every filesystem. An application can therefore exceed its
+limit for a short time, and a machine still needs free space of its own. An application above the limit stays stopped,
+and starting it fails with `limit_exceeded` until enough has been deleted or the limit has been raised. `diskBytes`
+covers the files, the volumes, and whatever else the application writes in its container.
+
+A volume is a directory at `<data>/volumes/<instance-id>/<name>`. It belongs to one instance and appears in the
+application at the volume's `mount`. Deployments and rollbacks never change its contents, and removing the volume from
+the workload only stops mounting it. A mount may lie inside the `files` directory, which takes a directory such as a
+game's world out of the release. A release that has a file at the same place is invalid.
+
+Volumes outlive their instance without a time limit. A replacement is a new instance and starts with empty volumes.
+`GET /retained-data` lists what removed instances left, and `DELETE /retained-data/{instanceId}` queues the `erase`
+operation. The request needs both `instance.control` and `file.write`, and names the volumes in the audit log.
+
+## Images and registries
+
+A workspace holds the access to a private registry under the host with which its image references begin, or `docker.io`.
+The server attaches it only to a `deploy`, `start`, or `restart` whose image comes from that host. The agent hands it to
+the engine for the pull and never stores or logs it. A manifest names only the image. Changing the access needs
+`secret.write` at the root and no new release.
+
+The agent remembers which images it pulled itself. Every hour it removes those that no container on the machine uses,
+that no kept release needs, and that nothing has asked for within `RUNTIME_IMAGE_RETENTION`, which is 7 days by default
+and may be `never`. An image that was present before, or whose reference somebody has pointed elsewhere, is never
+removed. Without a readable record the agent removes nothing.
+
+## Crashes
+
+An exit that no operation asked for is a crash. The workload's `crash` policy decides what follows:
+
+- **Restarts.** The application is started again up to `restarts` times within `periodSeconds`, which is 600 by default.
+  The next crash leaves it stopped until somebody starts it or deploys. Either begins a new count.
+- **Clean exits.** With `ignoreClean`, an exit with code zero is accepted as intended. The application stays stopped, and
+  no crash is recorded.
+- **Machine restarts.** An application that ended with its machine is started again and nothing is counted.
+
+The agent applies the policy itself, so it also works while the control plane is unreachable. It also finds
+an exit that happened while the agent itself was not running, and records every crash before the application starts
+again. A restart of the container engine cannot be told from a crash and counts as one.
+
+Without a policy the engine restarts the application every time, and crashes are recorded only while the agent runs.
+
+A crash record holds the time, the exit code, whether memory was exhausted, whether the application was started again,
+and up to 16 KiB from the end of its output. Values of the release's secrets are replaced before the output leaves the
+machine. If the agent cannot tell which values those are, it sends no output. The server keeps the newest 50 crashes of
+an instance until it is removed. Reading them needs `instance.read`, and reading the output `console.read` as well. The
+audit log records that a crash happened, never the output.
+
 ## Container isolation
 
 Every container starts with these restrictions, which a workload cannot lift:
@@ -183,8 +263,8 @@ Every container starts with these restrictions, which a workload cannot lift:
 - It runs as the image's user, or as the numeric `user` of the workload. Set one whenever an image starts as root
   without needing to.
 - It has a network of its own. Another instance reaches only its published ports.
-- It is limited to 2,048 processes and threads.
-- The instance's `files` directory is the only host path it sees.
+- It is limited to 2,048 processes and threads, unless the workload sets another limit.
+- The instance's `files` directory and its volumes are the only host paths it sees.
 
 ### Instance networks
 
@@ -211,8 +291,8 @@ This contains faults and ordinary compromise. **It is not enough for tenants who
 
 - Containers share the machine's kernel, and root in a container is root to the kernel unless Docker remaps users.
 - A published port is open on every address of the machine, to other instances as well.
-- Disk space, disk throughput, and network throughput have no limit. Docker keeps at most 200 MB of each container's
-  output.
+- Disk throughput and network throughput have no maximum, and disk space is limited only after it was used. Docker keeps
+  at most 200 MB of each container's output.
 - Outbound traffic is unrestricted, including to the machine itself and to services on its private networks.
 - An agent controls Docker, so whoever controls the agent controls the machine.
 

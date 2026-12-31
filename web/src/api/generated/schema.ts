@@ -2202,6 +2202,121 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/workspaces/{workspaceId}/instances/{instanceId}/crashes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                instanceId: components["parameters"]["InstancePath"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List the crashes of an instance, newest first.
+         * @description The newest 50 are kept until the instance is removed. `output` is left out unless the caller also has `console.read`.
+         */
+        get: operations["listCrashes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/retained-data": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List the data that removed instances left on their machines.
+         * @description Volumes stay until they are deleted here. An agent deletes retained files by itself after a time.
+         */
+        get: operations["listRetainedData"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/retained-data/{instanceId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                instanceId: components["parameters"]["InstancePath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete the data of a removed instance for good.
+         * @description Deletes the instance's volumes and retained files on its machine. Needs `file.write` and `instance.control`. Repeating the request while the deletion is queued or running returns the same operation.
+         */
+        delete: operations["deleteRetainedData"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/registries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List the image registries that the workspace has access to.
+         * @description Passwords are never returned.
+         */
+        get: operations["listRegistries"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/registries/{host}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                /** @description The host that image references begin with, with its port if it has one, or `docker.io`. */
+                host: components["parameters"]["RegistryHost"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Store the access to an image registry, or replace it.
+         * @description Every application in the workspace can then pull images from the registry. An agent receives the access only with an operation that may have to pull, and never stores it.
+         */
+        put: operations["putRegistry"];
+        post?: never;
+        /** Delete the access to an image registry. */
+        delete: operations["deleteRegistry"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/workspaces/{workspaceId}/agents": {
         parameters: {
             query?: never;
@@ -4334,6 +4449,59 @@ export interface components {
             live?: boolean;
             hooks?: components["schemas"]["Hooks"];
             rollout?: components["schemas"]["Rollout"];
+            limits?: components["schemas"]["Limits"];
+            volumes?: components["schemas"]["Volume"][];
+            crash?: components["schemas"]["CrashPolicy"];
+        };
+        /** @description What the machine enforces while the application runs. Placement uses `resources` instead. An agent that cannot enforce a limit refuses the release. */
+        Limits: {
+            /**
+             * Format: int64
+             * @description Defaults to the memory in `resources`.
+             */
+            memoryBytes?: number;
+            /**
+             * Format: int64
+             * @description Swap in addition to `memoryBytes`. The default is none.
+             */
+            swapBytes?: number;
+            /**
+             * Format: int64
+             * @description Defaults to the CPU in `resources`.
+             */
+            cpuMillis?: number;
+            /**
+             * Format: int64
+             * @description Processes and threads. The default is 2048.
+             */
+            processes?: number;
+            /** @description The share of disk time under contention, from 10 to 1000. */
+            ioWeight?: number;
+            /**
+             * Format: int64
+             * @description Files, volumes, and everything else the application writes. The agent counts them regularly and stops an application that exceeds the limit.
+             */
+            diskBytes?: number;
+        };
+        /** @description A directory that belongs to one instance, that no release changes, and that outlives the instance. */
+        Volume: {
+            name: string;
+            /** @description An absolute path inside the application. */
+            mount: string;
+            /**
+             * Format: int64
+             * @description Counted in the same way as `limits.diskBytes`.
+             */
+            sizeBytes?: number;
+        };
+        /** @description What happens after the application exits by itself. Without a policy it is always restarted. */
+        CrashPolicy: {
+            /** @description Restarts allowed within the period. The next crash leaves the application stopped. */
+            restarts: number;
+            /** @description The default is 600. */
+            periodSeconds?: number;
+            /** @description Accept an exit with code zero as intended and leave the application stopped. */
+            ignoreClean?: boolean;
         };
         /** @description Steps around an application's stop and start. */
         Hooks: {
@@ -4873,7 +5041,69 @@ export interface components {
             token: string;
         };
         /** @enum {string} */
-        OperationKind: "deploy" | "start" | "stop" | "restart" | "remove";
+        OperationKind: "deploy" | "start" | "stop" | "restart" | "remove" | "erase";
+        Crash: {
+            id: string;
+            /** Format: uuid */
+            releaseId?: string;
+            /** Format: date-time */
+            startedAt?: string;
+            /** Format: date-time */
+            at: string;
+            exitCode: number;
+            /** @description Whether the application was killed at its memory limit. */
+            memoryExhausted: boolean;
+            /** @description Whether the application was started again. */
+            restarted: boolean;
+            /** @description The end of its output, up to 16 KiB. Values of the release's secrets are replaced. */
+            output?: string;
+        };
+        CrashList: {
+            items: components["schemas"]["Crash"][];
+        };
+        RetainedData: {
+            /** Format: uuid */
+            instanceId: string;
+            instanceName: string;
+            /** Format: uuid */
+            applicationId: string;
+            /** Format: uuid */
+            environmentId: string;
+            /** Format: uuid */
+            agentId: string;
+            /** Format: date-time */
+            removedAt: string;
+            /** @description Whether the instance's files are still kept as well. */
+            files: boolean;
+            volumes: components["schemas"]["RetainedVolume"][];
+            /** Format: date-time */
+            reportedAt: string;
+        };
+        RetainedVolume: {
+            name: string;
+            /**
+             * Format: int64
+             * @description Left out until the agent has measured the volume.
+             */
+            bytes?: number;
+        };
+        RetainedDataList: {
+            items: components["schemas"]["RetainedData"][];
+        };
+        Registry: {
+            host: string;
+            username: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        RegistryPut: {
+            username: string;
+            /** @description A password or an access token. It is never returned. */
+            password: string;
+        };
+        RegistryList: {
+            items: components["schemas"]["Registry"][];
+        };
         /** @enum {string} */
         OperationState: "queued" | "leased" | "succeeded" | "failed" | "cancelled";
         Operation: {
@@ -5604,7 +5834,7 @@ export interface components {
             secretVersions: number;
             /**
              * Format: int64
-             * @description Credentials of audit destinations and signing secrets of webhooks.
+             * @description Credentials of audit destinations and image registries, and signing secrets of webhooks.
              */
             credentials: number;
             /**
@@ -5787,6 +6017,8 @@ export interface components {
         PolicyPath: string;
         ProposalPath: string;
         InstancePath: string;
+        /** @description The host that image references begin with, with its port if it has one, or `docker.io`. */
+        RegistryHost: string;
         AssetPath: string;
         UploadPath: string;
         WebhookPath: string;
@@ -9289,6 +9521,154 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Operation"];
                 };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listCrashes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                instanceId: components["parameters"]["InstancePath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Crashes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CrashList"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listRetainedData: {
+        parameters: {
+            query?: {
+                agentId?: components["parameters"]["AgentFilter"];
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Retained data */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RetainedDataList"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    deleteRetainedData: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                instanceId: components["parameters"]["InstancePath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Operation queued */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Operation"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listRegistries: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Registries */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegistryList"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    putRegistry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                /** @description The host that image references begin with, with its port if it has one, or `docker.io`. */
+                host: components["parameters"]["RegistryHost"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegistryPut"];
+            };
+        };
+        responses: {
+            /** @description Registry */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Registry"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    deleteRegistry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                /** @description The host that image references begin with, with its port if it has one, or `docker.io`. */
+                host: components["parameters"]["RegistryHost"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             default: components["responses"]["Error"];
         };

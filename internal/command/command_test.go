@@ -119,6 +119,9 @@ func TestEveryOperationMatchesContract(test *testing.T) {
 		{"file", "upload", id, "command_test.go", "a.txt", "--replace"},
 		{"file", "mkdir", id, "logs"}, {"file", "move", id, "a.txt", "b.txt"}, {"file", "delete", id, "a", "b"},
 		{"file", "compress", id, "a.zip", "a", "b"}, {"file", "extract", id, "a.zip", "--target", "logs"},
+		{"registry", "list"}, {"registry", "delete", "registry.example.com:5000"},
+		{"registry", "set", "registry.example.com", "--username", "deploy"},
+		{"data", "list", "--agent", id}, {"data", "delete", id}, {"instance", "crashes", id},
 		{"webhook", "retry", id, id}, {"agent", "usage", id}, {"instance", "usage", id},
 		{"audit", "retention", "set", "90"}, {"audit", "retention", "set", "forever", "--installation"},
 	}

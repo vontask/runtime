@@ -453,6 +453,7 @@ type rig struct {
 	commands     map[string]string
 	destinations []Destination
 	metrics      string
+	booted       func() time.Time
 
 	// step is what the clock advances for each real millisecond, and patience ends a wait. Both have defaults.
 	step     time.Duration

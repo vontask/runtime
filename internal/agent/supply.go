@@ -9,6 +9,7 @@ import (
 	"maps"
 	"net"
 	"net/url"
+	"slices"
 	"strconv"
 	"sync"
 	"time"
@@ -18,7 +19,11 @@ import (
 	"github.com/vontask/runtime/internal/resolve"
 )
 
-var errPorts = errors.New("no host port is free in the agent's range")
+var (
+	errPorts = errors.New("no host port is free in the agent's range")
+
+	errConflict = errors.New("a host port is not free")
+)
 
 // Range is the host ports an agent may give to instances, including both ends.
 type Range struct {
@@ -35,11 +40,23 @@ type registry struct {
 	// taken reports whether something else on the machine uses a port.
 	taken func(port release.Port) bool
 
+	// fixed holds the ports that releases name themselves, and held the ones allocated for each name.
 	mutex sync.Mutex
 	held  map[string]map[string]int
+	fixed map[string][]release.Port
 }
 
-// assign gives every port without a fixed host port one of its own. A port already published for the instance stays.
+func newRegistry(limits Range) *registry {
+	return &registry{
+		limits: limits,
+		taken:  occupied,
+		held:   make(map[string]map[string]int),
+		fixed:  make(map[string][]release.Port),
+	}
+}
+
+// assign gives every port without a fixed host port one of its own. A port already published for the instance stays. A
+// fixed port that something else has is refused here, because the application would otherwise be stopped for nothing.
 func (registry *registry) assign(id string, ports, published []release.Port) (map[string]int, error) {
 	registry.mutex.Lock()
 
@@ -47,14 +64,46 @@ func (registry *registry) assign(id string, ports, published []release.Port) (ma
 
 	used := make(map[int]bool)
 
-	for _, allocation := range registry.held {
+	for owner, allocation := range registry.held {
 		for _, number := range allocation {
 			used[number] = true
 		}
+
+		if owner != id {
+			for _, port := range ports {
+				if port.Host != 0 && slices.Contains(slices.Collect(maps.Values(allocation)), port.Host) {
+					return nil, fmt.Errorf("%w: %d is allocated to another instance", errConflict, port.Host)
+				}
+			}
+		}
 	}
 
+	for owner, reserved := range registry.fixed {
+		for _, port := range reserved {
+			used[port.Host] = true
+
+			if owner != id && overlaps(ports, port) {
+				return nil, fmt.Errorf("%w: %d belongs to another instance", errConflict, port.Host)
+			}
+		}
+	}
+
+	reserved := slices.Clone(registry.fixed[id])
+
 	for _, port := range ports {
+		if port.Host == 0 {
+			continue
+		}
+
 		used[port.Host] = true
+
+		if !overlaps(published, port) && registry.taken(port) {
+			return nil, fmt.Errorf("%w: something else on this machine uses %d", errConflict, port.Host)
+		}
+
+		if !overlaps(reserved, port) {
+			reserved = append(reserved, port)
+		}
 	}
 
 	allocation := maps.Clone(registry.held[id])
@@ -83,8 +132,33 @@ func (registry *registry) assign(id string, ports, published []release.Port) (ma
 	}
 
 	registry.held[id] = allocation
+	registry.fixed[id] = reserved
 
 	return maps.Clone(allocation), nil
+}
+
+// reserved returns the fixed ports of an instance, including those of the release that it is replacing.
+func (registry *registry) reserved(id string) []release.Port {
+	registry.mutex.Lock()
+
+	defer registry.mutex.Unlock()
+
+	return slices.Clone(registry.fixed[id])
+}
+
+// settle gives up the fixed ports that the accepted release no longer names.
+func (registry *registry) settle(id string, ports []release.Port) []release.Port {
+	registry.mutex.Lock()
+
+	defer registry.mutex.Unlock()
+
+	kept := slices.DeleteFunc(slices.Clone(registry.fixed[id]), func(port release.Port) bool {
+		return !overlaps(ports, port)
+	})
+
+	registry.fixed[id] = kept
+
+	return slices.Clone(kept)
 }
 
 // choose begins at a place that depends on the instance, so a port is rarely reused soon after its instance is gone.
@@ -107,12 +181,13 @@ func (registry *registry) choose(id string, port *release.Port, used map[int]boo
 	return false
 }
 
-func (registry *registry) restore(id string, allocation map[string]int) {
+func (registry *registry) restore(id string, settled settlement) {
 	registry.mutex.Lock()
 
 	defer registry.mutex.Unlock()
 
-	registry.held[id] = maps.Clone(allocation)
+	registry.held[id] = maps.Clone(settled.Ports)
+	registry.fixed[id] = slices.Clone(settled.Reserved)
 }
 
 func (registry *registry) release(id string) {
@@ -121,6 +196,14 @@ func (registry *registry) release(id string) {
 	defer registry.mutex.Unlock()
 
 	delete(registry.held, id)
+	delete(registry.fixed, id)
+}
+
+// overlaps reports whether one of the ports listens where port does.
+func overlaps(ports []release.Port, port release.Port) bool {
+	return slices.ContainsFunc(ports, func(candidate release.Port) bool {
+		return candidate.Host == port.Host && cmp.Or(candidate.Protocol, "tcp") == cmp.Or(port.Protocol, "tcp")
+	})
 }
 
 func publishes(published []release.Port, port release.Port) bool {
@@ -183,6 +266,10 @@ func (task *errand) supply(source release.Workload) (map[string]string, map[stri
 		}
 
 		allocation, err = task.agent.ports.assign(task.item.id, source.Ports, published)
+
+		if errors.Is(err, errConflict) {
+			return nil, nil, fail(codeConflict, err)
+		}
 
 		if err != nil {
 			return nil, nil, fail(codePorts, err)

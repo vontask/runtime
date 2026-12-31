@@ -168,7 +168,7 @@ func parse(arguments []string, lookup func(string) string) (agent.Settings, choi
 		flags.Int64Var(target, name, fallback, description+" ($"+variable+")")
 	}
 
-	var labels, providers, grace, retention, exposure, ports, networks string
+	var labels, providers, grace, retention, exposure, idle, ports, networks string
 	var commands, destinations string
 	var chosen choice
 	var concurrency int64
@@ -188,6 +188,8 @@ func parse(arguments []string, lookup func(string) string) (agent.Settings, choi
 	text(&retention, "retention", "RUNTIME_RETENTION", "720h", "Time to keep a removed instance's files, or never")
 	text(&exposure, "secret-retention", "RUNTIME_SECRET_RETENTION", "168h",
 		"Time to keep rendered files of superseded releases, or never")
+	text(&idle, "image-retention", "RUNTIME_IMAGE_RETENTION", "168h",
+		"Time to keep an unused image that this agent pulled, or never")
 	text(&commands, "hook-commands", "RUNTIME_HOOK_COMMANDS", "",
 		"Programs that release hooks may run, such as drain=/usr/local/bin/drain")
 	text(&destinations, "hook-destinations", "RUNTIME_HOOK_DESTINATIONS", "",
@@ -234,6 +236,10 @@ func parse(arguments []string, lookup func(string) string) (agent.Settings, choi
 
 	if settings.Exposure, err = parsePeriod(exposure); err != nil {
 		failures = append(failures, fmt.Errorf("the secret retention %w", err))
+	}
+
+	if settings.Idle, err = parsePeriod(idle); err != nil {
+		failures = append(failures, fmt.Errorf("the image retention %w", err))
 	}
 
 	if settings.Ports, err = parseRange(ports); err != nil {

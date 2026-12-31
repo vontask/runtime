@@ -55,6 +55,9 @@ func (agent *Agent) report(ctx context.Context) {
 
 func (agent *Agent) publish(ctx context.Context) error {
 	report := agent.compile(ctx)
+	crashes, forget := agent.confess()
+
+	report.Crashes = crashes
 
 	var err error
 
@@ -65,6 +68,10 @@ func (agent *Agent) publish(ctx context.Context) error {
 	}
 
 	verdict, err := agent.client.Report(ctx, report)
+
+	if err == nil {
+		forget()
+	}
 
 	for _, fence := range verdict.Fenced {
 		if !identifier.MatchString(fence.InstanceID) {
@@ -109,6 +116,16 @@ func (agent *Agent) compile(ctx context.Context) protocol.Report {
 			described.Limit = agent.measure(ctx, limited)
 		}
 
+		if enforcer, exists := provider.(Enforcer); exists && err == nil {
+			limits, failure := enforcer.Enforce(ctx)
+
+			if failure != nil {
+				agent.logger.Warn("The limits of a provider are not known.", "provider", name, "error", failure)
+			}
+
+			described.Capabilities = append(described.Capabilities, limits...)
+		}
+
 		agent.tally.mark(name, described.Available)
 
 		detected.MemoryBytes = max(detected.MemoryBytes, resources.MemoryBytes)
@@ -135,6 +152,14 @@ func (agent *Agent) compile(ctx context.Context) protocol.Report {
 
 	report.Capacity = detected
 	report.Usage = agent.readings()
+
+	retained, err := agent.leftovers()
+
+	if err != nil {
+		agent.logger.Error("Looking for retained data failed.", "error", err)
+	}
+
+	report.Retained = retained
 
 	return report
 }
@@ -327,15 +352,23 @@ func (agent *Agent) inspect(ctx context.Context, item *instance) {
 
 	defer engine.Close()
 
+	provider := agent.providers[item.settlement().Provider]
+
+	if provider == nil {
+		return
+	}
+
+	if _, err := agent.supervise(ctx, item, engine, provider); err != nil {
+		agent.logger.Error("Handling a crash failed and will be retried.", "instance", item.id, "error", err)
+	}
+
 	if agent.clock.Elapsed()-audited >= auditing {
 		if err := agent.refresh(item, engine); err != nil {
 			agent.logger.Error("Checking for drift failed.", "instance", item.id, "error", err)
 		}
 	}
 
-	provider := agent.providers[item.settlement().Provider]
-
-	if provider == nil || !hasCapability(provider, protocol.CapabilityReadiness) {
+	if !hasCapability(provider, protocol.CapabilityReadiness) {
 		return
 	}
 

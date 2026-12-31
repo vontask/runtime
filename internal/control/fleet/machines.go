@@ -27,6 +27,9 @@ type demand struct {
 
 	// console is whether a hook sends a line to the application.
 	console bool
+
+	// native lists what its limits, volumes, and crash policy need.
+	native []protocol.Capability
 }
 
 // reservation is what an instance holds on its agent.
@@ -73,6 +76,9 @@ type machine struct {
 
 	used reservation
 
+	// bound holds the fixed host ports the agent sees in use, including ports it chose itself.
+	bound []string
+
 	// load counts every instance on the agent.
 	load int
 
@@ -96,6 +102,7 @@ func measureManifest(manifest release.Manifest) demand {
 		reservation: reservation{memory: workload.Resources.MemoryBytes, cpu: workload.Resources.CPUMillis},
 		files:       len(manifest.Files) > 0,
 		probed:      workload.Readiness.Kind == "tcp" || workload.Readiness.Kind == "http",
+		native:      protocol.ListNeeds(workload),
 	}
 
 	for _, phase := range release.ListPhases() {
@@ -159,6 +166,10 @@ func (wanted demand) needs(running bool) []protocol.Capability {
 		}
 	}
 
+	if running {
+		needed = append(needed, wanted.native...)
+	}
+
 	return needed
 }
 
@@ -216,7 +227,18 @@ func (host *machine) admits(name string, labels map[string]string, wanted demand
 		return &reason{generated.CapacityReasonCodeInstanceLimit, message}
 	}
 
-	return host.fits(reservation{}, wanted.within(offered))
+	asked := wanted.within(offered)
+
+	// A reservation says nothing about ports the agent allocated. It keeps those for the instances that have them.
+	for _, port := range asked.ports {
+		if slices.Contains(host.bound, port) {
+			return &reason{
+				generated.CapacityReasonCodePortConflict, "Another instance was given host port " + port + ".",
+			}
+		}
+	}
+
+	return host.fits(reservation{}, asked)
 }
 
 func (host *machine) differs(labels map[string]string) *reason {
@@ -326,7 +348,10 @@ func loadMachines(
 			ARRAY(SELECT unnest(i.reserved_ports) FROM instances i WHERE i.agent_id = a.id AND i.removed_at IS NULL),
 			coalesce((SELECT jsonb_object_agg(counted.provider, counted.number) FROM (
 				SELECT i.provider, count(*) AS number FROM instances i
-				WHERE i.agent_id = a.id AND i.removed_at IS NULL GROUP BY i.provider) counted), '{}')
+				WHERE i.agent_id = a.id AND i.removed_at IS NULL GROUP BY i.provider) counted), '{}'),
+			ARRAY(SELECT coalesce(nullif(port ->> 'protocol', ''), 'tcp') || '/' || (port ->> 'host')
+				FROM instance_observations o CROSS JOIN LATERAL jsonb_array_elements(o.ports) port
+				WHERE o.agent_id = a.id AND coalesce(port ->> 'host', '0') <> '0')
 		FROM agents a
 		CROSS JOIN LATERAL (
 			SELECT coalesce(sum(i.reserved_memory_bytes), 0)::bigint AS memory,
@@ -355,6 +380,7 @@ func loadMachines(
 			&host.load,
 			&host.used.ports,
 			&host.held,
+			&host.bound,
 		)
 
 		host.compatible = version != nil && *version == protocol.Version

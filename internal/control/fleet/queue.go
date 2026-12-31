@@ -424,7 +424,11 @@ func concludeOperation(ctx context.Context, tx pgx.Tx, operation uuid.UUID, ende
 	const steps = `
 		UPDATE deployment_steps SET state = $2, message = $3 WHERE operation_id = $1 AND state = 'running'`
 
-	const forget = "DELETE FROM instance_observations WHERE instance_id = $1"
+	const forget = `
+		WITH crashes AS (DELETE FROM instance_crashes WHERE instance_id = $1)
+		DELETE FROM instance_observations WHERE instance_id = $1`
+
+	const erase = "DELETE FROM retained_data WHERE instance_id = $1"
 
 	var about ending
 
@@ -477,6 +481,12 @@ func concludeOperation(ctx context.Context, tx pgx.Tx, operation uuid.UUID, ende
 		}
 
 		if err := runStatement(ctx, tx, "forget observation", forget, about.instance); err != nil {
+			return err
+		}
+	}
+
+	if about.kind == protocol.KindErase && succeeded {
+		if err := runStatement(ctx, tx, "forget retained data", erase, about.instance); err != nil {
 			return err
 		}
 	}
@@ -563,9 +573,16 @@ func announceOperation(ctx context.Context, tx pgx.Tx, operation uuid.UUID) erro
 	return events.Append(ctx, tx, event)
 }
 
-// buildPayload adds the release and its secrets to a leased operation. The result must not be logged.
+// buildPayload adds what a leased operation needs, including secrets. The result must not be logged.
 func (handler *Handler) buildPayload(ctx context.Context, caller agentIdentity, held *lease) error {
-	if held.message.Kind != protocol.KindDeploy || held.release == nil {
+	switch held.message.Kind {
+	case protocol.KindDeploy:
+		if held.release == nil {
+			return nil
+		}
+	case protocol.KindStart, protocol.KindRestart:
+		return handler.attachRegistry(ctx, caller, held)
+	default:
 		return nil
 	}
 
@@ -611,14 +628,72 @@ func (handler *Handler) buildPayload(ctx context.Context, caller agentIdentity, 
 		}
 	}
 
+	registry, err := handler.openRegistry(ctx, caller, manifest)
+
+	if err != nil {
+		return err
+	}
+
 	// Reading the release and its secrets takes time in which the attempt may have ended.
 	if err := handler.checkLease(ctx, caller, held); err != nil {
 		return err
 	}
 
 	held.message.Release = payload
+	held.message.Registry = registry
 
 	return nil
+}
+
+// attachRegistry lets the agent pull the image of a release that it has already, in case the machine lost it.
+func (handler *Handler) attachRegistry(ctx context.Context, caller agentIdentity, held *lease) error {
+	const statement = "SELECT desired_release_id FROM instances WHERE id = $1"
+
+	if handler.registries == nil {
+		return nil
+	}
+
+	var wanted *uuid.UUID
+
+	if err := handler.pool.QueryRow(ctx, statement, held.message.InstanceID).Scan(&wanted); err != nil {
+		return fmt.Errorf("read desired release: %w", err)
+	}
+
+	if wanted == nil {
+		return nil
+	}
+
+	manifest, _, err := handler.loader(ctx, handler.pool, caller.workspace, *wanted)
+
+	if err != nil {
+		return fmt.Errorf("load release: %w", err)
+	}
+
+	registry, err := handler.openRegistry(ctx, caller, manifest)
+
+	if err != nil || registry == nil {
+		return err
+	}
+
+	if err := handler.checkLease(ctx, caller, held); err != nil {
+		return err
+	}
+
+	held.message.Registry = registry
+
+	return nil
+}
+
+func (handler *Handler) openRegistry(
+	ctx context.Context,
+	caller agentIdentity,
+	manifest release.Manifest,
+) (*protocol.Registry, error) {
+	if handler.registries == nil || manifest.Workload.Image == "" {
+		return nil, nil
+	}
+
+	return handler.registries.Open(ctx, handler.pool, caller.workspace, manifest.Workload.Image)
 }
 
 // checkLease fails unless the agent still holds the attempt it is about to be sent.

@@ -143,9 +143,10 @@ func (engine *Engine) Prepare(ctx context.Context, source Package) (Tree, error)
 type rendition struct {
 	release.Workload
 
-	// Masks holds the release's secret values, so that a hook's output can be redacted in a later operation, which does
-	// not receive them again. Every one is already in the tree, because a release only names variables it uses.
-	Masks []string `json:"masks,omitempty"`
+	// Masks holds the release's secret values, so that output of a hook or of the application can be redacted later, when
+	// nobody sends them again. Every one is already in the tree, because a release only names variables it uses. It is nil
+	// in trees written before this was recorded for every release.
+	Masks []string `json:"masks"`
 }
 
 // Workload returns the tree's workload with its variables substituted. It may contain secrets.
@@ -155,7 +156,8 @@ func (engine *Engine) Workload(tree Tree) (release.Workload, error) {
 	return stored.Workload, err
 }
 
-// Masks returns the secret values a hook of this tree could print. They must not be logged.
+// Masks returns the secret values a hook or the application of this tree could print. They must not be logged. The result
+// is nil when nobody recorded them, and empty when there are none.
 func (engine *Engine) Masks(tree Tree) ([]string, error) {
 	stored, err := engine.rendition(tree)
 
@@ -220,7 +222,9 @@ func (engine *Engine) build(
 		workload.Environment[name] = string(content)
 	}
 
-	stored := rendition{Workload: workload}
+	stored := rendition{Workload: workload, Masks: slices.AppendSeq([]string{}, maps.Values(source.Secrets))}
+
+	slices.Sort(stored.Masks)
 
 	if workload.Hooks != (release.Hooks{}) {
 		stored.Hooks, err = workload.Hooks.ExpandText(func(place string, text string) (string, error) {
@@ -236,8 +240,6 @@ func (engine *Engine) build(
 		if err != nil {
 			return Tree{}, err
 		}
-
-		stored.Masks = slices.Sorted(maps.Values(source.Secrets))
 	}
 
 	tree := Tree{ID: id, Inputs: inputs, Builtins: known.used, Files: files}
@@ -520,7 +522,7 @@ func (engine *Engine) name() (string, error) {
 func (source Package) resolve() (*valueSet, string, error) {
 	manifest := source.Manifest
 
-	if manifest.Format < release.Format || manifest.Format > release.FormatHooks {
+	if manifest.Format < release.Format || manifest.Format > release.FormatNative {
 		return nil, "", fmt.Errorf("%w: unsupported manifest format %d", ErrInvalid, manifest.Format)
 	}
 

@@ -181,7 +181,8 @@ An `administration` policy covers these changes at its scope, beneath it, and ab
 Without such a policy they are made directly, except that a scope move always takes every policy of any kind above the
 scope, beneath it, and at its destination. A move could otherwise leave a requirement behind.
 
-Renames, new members without grants, tokens, and archiving an environment are not covered. A new token has no permission
+Renames, new members without grants, tokens, and archiving an environment are not covered. Neither are secret values and
+the access to image registries, which decide how an approved release is fetched and not what it contains. A new token has no permission
 until it receives a grant. Creating or deleting an unused role changes nobody's access and is not covered either. The
 access that a provider's groups give at sign-in is not asked about again, because the mapping was.
 

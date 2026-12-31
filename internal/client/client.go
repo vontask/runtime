@@ -644,6 +644,7 @@ func (e OperationAttemptState) Valid() bool {
 // Defines values for OperationKind.
 const (
 	OperationKindDeploy  OperationKind = "deploy"
+	OperationKindErase   OperationKind = "erase"
 	OperationKindRemove  OperationKind = "remove"
 	OperationKindRestart OperationKind = "restart"
 	OperationKindStart   OperationKind = "start"
@@ -654,6 +655,8 @@ const (
 func (e OperationKind) Valid() bool {
 	switch e {
 	case OperationKindDeploy:
+		return true
+	case OperationKindErase:
 		return true
 	case OperationKindRemove:
 		return true
@@ -1773,6 +1776,41 @@ type ContentRetention struct {
 	RevisionDays  *int `json:"revisionDays,omitempty"`
 }
 
+// Crash defines model for Crash.
+type Crash struct {
+	At       time.Time `json:"at"`
+	ExitCode int       `json:"exitCode"`
+	ID       string    `json:"id"`
+
+	// MemoryExhausted Whether the application was killed at its memory limit.
+	MemoryExhausted bool `json:"memoryExhausted"`
+
+	// Output The end of its output, up to 16 KiB. Values of the release's secrets are replaced.
+	Output    *string             `json:"output,omitempty"`
+	ReleaseID *openapi_types.UUID `json:"releaseId,omitempty"`
+
+	// Restarted Whether the application was started again.
+	Restarted bool       `json:"restarted"`
+	StartedAt *time.Time `json:"startedAt,omitempty"`
+}
+
+// CrashList defines model for CrashList.
+type CrashList struct {
+	Items []Crash `json:"items"`
+}
+
+// CrashPolicy What happens after the application exits by itself. Without a policy it is always restarted.
+type CrashPolicy struct {
+	// IgnoreClean Accept an exit with code zero as intended and leave the application stopped.
+	IgnoreClean *bool `json:"ignoreClean,omitempty"`
+
+	// PeriodSeconds The default is 600.
+	PeriodSeconds *int `json:"periodSeconds,omitempty"`
+
+	// Restarts Restarts allowed within the period. The next crash leaves the application stopped.
+	Restarts int `json:"restarts"`
+}
+
 // Decision defines model for Decision.
 type Decision struct {
 	Action DecisionAction `json:"action"`
@@ -2668,6 +2706,27 @@ type InstanceState string
 // Labels defines model for Labels.
 type Labels map[string]string
 
+// Limits What the machine enforces while the application runs. Placement uses `resources` instead. An agent that cannot enforce a limit refuses the release.
+type Limits struct {
+	// CPUMillis Defaults to the CPU in `resources`.
+	CPUMillis *int64 `json:"cpuMillis,omitempty"`
+
+	// DiskBytes Files, volumes, and everything else the application writes. The agent counts them regularly and stops an application that exceeds the limit.
+	DiskBytes *int64 `json:"diskBytes,omitempty"`
+
+	// IoWeight The share of disk time under contention, from 10 to 1000.
+	IoWeight *int `json:"ioWeight,omitempty"`
+
+	// MemoryBytes Defaults to the memory in `resources`.
+	MemoryBytes *int64 `json:"memoryBytes,omitempty"`
+
+	// Processes Processes and threads. The default is 2048.
+	Processes *int64 `json:"processes,omitempty"`
+
+	// SwapBytes Swap in addition to `memoryBytes`. The default is none.
+	SwapBytes *int64 `json:"swapBytes,omitempty"`
+}
+
 // LinkedIdentity defines model for LinkedIdentity.
 type LinkedIdentity struct {
 	CreatedAt time.Time `json:"createdAt"`
@@ -2757,7 +2816,7 @@ type MasterKeyUsage struct {
 	// AuditChains Audit logs whose newest signatures need the key.
 	AuditChains int64 `json:"auditChains"`
 
-	// Credentials Credentials of audit destinations and signing secrets of webhooks.
+	// Credentials Credentials of audit destinations and image registries, and signing secrets of webhooks.
 	Credentials    int64 `json:"credentials"`
 	SecretVersions int64 `json:"secretVersions"`
 
@@ -3172,6 +3231,25 @@ type RecoveryCodes struct {
 	Codes []string `json:"codes"`
 }
 
+// Registry defines model for Registry.
+type Registry struct {
+	Host      string    `json:"host"`
+	UpdatedAt time.Time `json:"updatedAt"`
+	Username  string    `json:"username"`
+}
+
+// RegistryList defines model for RegistryList.
+type RegistryList struct {
+	Items []Registry `json:"items"`
+}
+
+// RegistryPut defines model for RegistryPut.
+type RegistryPut struct {
+	// Password A password or an access token. It is never returned.
+	Password string `json:"password"`
+	Username string `json:"username"`
+}
+
 // Release defines model for Release.
 type Release struct {
 	ApplicationID openapi_types.UUID `json:"applicationId"`
@@ -3239,6 +3317,33 @@ type RequirementReference struct {
 type Resources struct {
 	CPUMillis   *int64 `json:"cpuMillis,omitempty"`
 	MemoryBytes *int64 `json:"memoryBytes,omitempty"`
+}
+
+// RetainedData defines model for RetainedData.
+type RetainedData struct {
+	AgentID       openapi_types.UUID `json:"agentId"`
+	ApplicationID openapi_types.UUID `json:"applicationId"`
+	EnvironmentID openapi_types.UUID `json:"environmentId"`
+
+	// Files Whether the instance's files are still kept as well.
+	Files        bool               `json:"files"`
+	InstanceID   openapi_types.UUID `json:"instanceId"`
+	InstanceName string             `json:"instanceName"`
+	RemovedAt    time.Time          `json:"removedAt"`
+	ReportedAt   time.Time          `json:"reportedAt"`
+	Volumes      []RetainedVolume   `json:"volumes"`
+}
+
+// RetainedDataList defines model for RetainedDataList.
+type RetainedDataList struct {
+	Items []RetainedData `json:"items"`
+}
+
+// RetainedVolume defines model for RetainedVolume.
+type RetainedVolume struct {
+	// Bytes Left out until the agent has measured the volume.
+	Bytes *int64 `json:"bytes,omitempty"`
+	Name  string `json:"name"`
 }
 
 // RetentionPreview What a rule would remove at this moment, including content that is unreferenced already.
@@ -3800,6 +3905,16 @@ type Violation struct {
 	Path          *string             `json:"path,omitempty"`
 }
 
+// Volume A directory that belongs to one instance, that no release changes, and that outlives the instance.
+type Volume struct {
+	// Mount An absolute path inside the application.
+	Mount string `json:"mount"`
+	Name  string `json:"name"`
+
+	// SizeBytes Counted in the same way as `limits.diskBytes`.
+	SizeBytes *int64 `json:"sizeBytes,omitempty"`
+}
+
 // Webhook defines model for Webhook.
 type Webhook struct {
 	// Code Why the latest attempt failed.
@@ -3924,12 +4039,18 @@ type WebhookUpdate struct {
 
 // Workload defines model for Workload.
 type Workload struct {
-	Command     *[]string          `json:"command,omitempty"`
+	Command *[]string `json:"command,omitempty"`
+
+	// Crash What happens after the application exits by itself. Without a policy it is always restarted.
+	Crash       *CrashPolicy       `json:"crash,omitempty"`
 	Environment *map[string]string `json:"environment,omitempty"`
 
 	// Hooks Steps around an application's stop and start.
-	Hooks       *Hooks     `json:"hooks,omitempty"`
-	Image       *string    `json:"image,omitempty"`
+	Hooks *Hooks  `json:"hooks,omitempty"`
+	Image *string `json:"image,omitempty"`
+
+	// Limits What the machine enforces while the application runs. Placement uses `resources` instead. An agent that cannot enforce a limit refuses the release.
+	Limits      *Limits    `json:"limits,omitempty"`
 	Live        *bool      `json:"live,omitempty"`
 	Mount       *string    `json:"mount,omitempty"`
 	Ports       *[]Port    `json:"ports,omitempty"`
@@ -3939,7 +4060,8 @@ type Workload struct {
 	StopSeconds *int       `json:"stopSeconds,omitempty"`
 
 	// User A numeric user, or user and group joined by a colon.
-	User *string `json:"user,omitempty"`
+	User    *string   `json:"user,omitempty"`
+	Volumes *[]Volume `json:"volumes,omitempty"`
 }
 
 // WorkloadDocument A partial workload combined with inherited layers by JSON Merge Patch. A null property removes the inherited value.
@@ -4053,6 +4175,9 @@ type PolicyPath = openapi_types.UUID
 
 // ProposalPath defines model for ProposalPath.
 type ProposalPath = openapi_types.UUID
+
+// RegistryHost Example: registry.example.com
+type RegistryHost = string
 
 // ReleaseID defines model for ReleaseId.
 type ReleaseID = openapi_types.UUID
@@ -4560,6 +4685,11 @@ type ReadReleaseParams struct {
 	Path FilePath `form:"path" json:"path"`
 }
 
+// ListRetainedDataParams defines parameters for ListRetainedData.
+type ListRetainedDataParams struct {
+	AgentID *AgentFilter `form:"agentId,omitempty" json:"agentId,omitempty"`
+}
+
 // PreviewContentRetentionParams defines parameters for PreviewContentRetention.
 type PreviewContentRetentionParams struct {
 	ReleaseCount  *int `form:"releaseCount,omitempty" json:"releaseCount,omitempty"`
@@ -4838,6 +4968,9 @@ type OverrideProposalJSONRequestBody = OverrideCreate
 
 // RejectProposalJSONRequestBody defines body for RejectProposal for application/json ContentType.
 type RejectProposalJSONRequestBody = CommentCreate
+
+// PutRegistryJSONRequestBody defines body for PutRegistry for application/json ContentType.
+type PutRegistryJSONRequestBody = RegistryPut
 
 // CreateReleaseJSONRequestBody defines body for CreateRelease for application/json ContentType.
 type CreateReleaseJSONRequestBody = ReleaseCreate
@@ -6108,6 +6241,13 @@ type ClientInterface interface {
 	// Corresponds with GET /workspaces/{workspaceId}/instances/{instanceId}/console/stream (the `StreamConsole` operationId).
 	StreamConsole(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *StreamConsoleParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListCrashes List the crashes of an instance, newest first.
+	//
+	// The newest 50 are kept until the instance is removed. `output` is left out unless the caller also has `console.read`.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/instances/{instanceId}/crashes (the `ListCrashes` operationId).
+	ListCrashes(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListFiles List a folder in the instance's live directory.
 	//
 	// Needs `file.read`. `managed` marks what the active release owns. A folder with more than 5,000 entries is cut short.
@@ -6446,6 +6586,36 @@ type ClientInterface interface {
 	// Corresponds with POST /workspaces/{workspaceId}/proposals/{proposalId}/reject (the `RejectProposal` operationId).
 	RejectProposal(ctx context.Context, workspaceID WorkspaceID, proposalID ProposalPath, body RejectProposalJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListRegistries List the image registries that the workspace has access to.
+	//
+	// Passwords are never returned.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/registries (the `ListRegistries` operationId).
+	ListRegistries(ctx context.Context, workspaceID WorkspaceID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteRegistry Delete the access to an image registry.
+	//
+	// Corresponds with DELETE /workspaces/{workspaceId}/registries/{host} (the `DeleteRegistry` operationId).
+	DeleteRegistry(ctx context.Context, workspaceID WorkspaceID, host RegistryHost, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutRegistryWithBody Store the access to an image registry, or replace it.
+	//
+	// Every application in the workspace can then pull images from the registry. An agent receives the access only with an operation that may have to pull, and never stores it.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /workspaces/{workspaceId}/registries/{host} (the `PutRegistry` operationId).
+	PutRegistryWithBody(ctx context.Context, workspaceID WorkspaceID, host RegistryHost, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutRegistry Store the access to an image registry, or replace it.
+	//
+	// Every application in the workspace can then pull images from the registry. An agent receives the access only with an operation that may have to pull, and never stores it.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /workspaces/{workspaceId}/registries/{host} (the `PutRegistry` operationId).
+	PutRegistry(ctx context.Context, workspaceID WorkspaceID, host RegistryHost, body PutRegistryJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListReleases List releases, newest first.
 	//
 	// Corresponds with GET /workspaces/{workspaceId}/releases (the `ListReleases` operationId).
@@ -6479,6 +6649,20 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /workspaces/{workspaceId}/releases/{releaseId}/manifest (the `GetManifest` operationId).
 	GetManifest(ctx context.Context, workspaceID WorkspaceID, releaseID ReleaseID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListRetainedData List the data that removed instances left on their machines.
+	//
+	// Volumes stay until they are deleted here. An agent deletes retained files by itself after a time.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/retained-data (the `ListRetainedData` operationId).
+	ListRetainedData(ctx context.Context, workspaceID WorkspaceID, params *ListRetainedDataParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteRetainedData Delete the data of a removed instance for good.
+	//
+	// Deletes the instance's volumes and retained files on its machine. Needs `file.write` and `instance.control`. Repeating the request while the deletion is queued or running returns the same operation.
+	//
+	// Corresponds with DELETE /workspaces/{workspaceId}/retained-data/{instanceId} (the `DeleteRetainedData` operationId).
+	DeleteRetainedData(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetContentRetention Read how long releases and revisions keep the assets they use.
 	//
@@ -9596,6 +9780,23 @@ func (c *Client) StreamConsole(ctx context.Context, workspaceID WorkspaceID, ins
 	return c.Client.Do(req)
 }
 
+// ListCrashes List the crashes of an instance, newest first.
+//
+// The newest 50 are kept until the instance is removed. `output` is left out unless the caller also has `console.read`.
+//
+// Corresponds with GET /workspaces/{workspaceId}/instances/{instanceId}/crashes (the `ListCrashes` operationId).
+func (c *Client) ListCrashes(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListCrashesRequest(c.Server, workspaceID, instanceID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ListFiles List a folder in the instance's live directory.
 //
 // Needs `file.read`. `managed` marks what the active release owns. A folder with more than 5,000 entries is cut short.
@@ -10394,6 +10595,76 @@ func (c *Client) RejectProposal(ctx context.Context, workspaceID WorkspaceID, pr
 	return c.Client.Do(req)
 }
 
+// ListRegistries List the image registries that the workspace has access to.
+//
+// Passwords are never returned.
+//
+// Corresponds with GET /workspaces/{workspaceId}/registries (the `ListRegistries` operationId).
+func (c *Client) ListRegistries(ctx context.Context, workspaceID WorkspaceID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListRegistriesRequest(c.Server, workspaceID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteRegistry Delete the access to an image registry.
+//
+// Corresponds with DELETE /workspaces/{workspaceId}/registries/{host} (the `DeleteRegistry` operationId).
+func (c *Client) DeleteRegistry(ctx context.Context, workspaceID WorkspaceID, host RegistryHost, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteRegistryRequest(c.Server, workspaceID, host)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutRegistryWithBody Store the access to an image registry, or replace it.
+//
+// Every application in the workspace can then pull images from the registry. An agent receives the access only with an operation that may have to pull, and never stores it.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /workspaces/{workspaceId}/registries/{host} (the `PutRegistry` operationId).
+func (c *Client) PutRegistryWithBody(ctx context.Context, workspaceID WorkspaceID, host RegistryHost, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutRegistryRequestWithBody(c.Server, workspaceID, host, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutRegistry Store the access to an image registry, or replace it.
+//
+// Every application in the workspace can then pull images from the registry. An agent receives the access only with an operation that may have to pull, and never stores it.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /workspaces/{workspaceId}/registries/{host} (the `PutRegistry` operationId).
+func (c *Client) PutRegistry(ctx context.Context, workspaceID WorkspaceID, host RegistryHost, body PutRegistryJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutRegistryRequest(c.Server, workspaceID, host, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ListReleases List releases, newest first.
 //
 // Corresponds with GET /workspaces/{workspaceId}/releases (the `ListReleases` operationId).
@@ -10478,6 +10749,40 @@ func (c *Client) ReadRelease(ctx context.Context, workspaceID WorkspaceID, relea
 // Corresponds with GET /workspaces/{workspaceId}/releases/{releaseId}/manifest (the `GetManifest` operationId).
 func (c *Client) GetManifest(ctx context.Context, workspaceID WorkspaceID, releaseID ReleaseID, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetManifestRequest(c.Server, workspaceID, releaseID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListRetainedData List the data that removed instances left on their machines.
+//
+// Volumes stay until they are deleted here. An agent deletes retained files by itself after a time.
+//
+// Corresponds with GET /workspaces/{workspaceId}/retained-data (the `ListRetainedData` operationId).
+func (c *Client) ListRetainedData(ctx context.Context, workspaceID WorkspaceID, params *ListRetainedDataParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListRetainedDataRequest(c.Server, workspaceID, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteRetainedData Delete the data of a removed instance for good.
+//
+// Deletes the instance's volumes and retained files on its machine. Needs `file.write` and `instance.control`. Repeating the request while the deletion is queued or running returns the same operation.
+//
+// Corresponds with DELETE /workspaces/{workspaceId}/retained-data/{instanceId} (the `DeleteRetainedData` operationId).
+func (c *Client) DeleteRetainedData(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteRetainedDataRequest(c.Server, workspaceID, instanceID)
 	if err != nil {
 		return nil, err
 	}
@@ -17870,6 +18175,47 @@ func NewStreamConsoleRequest(server string, workspaceID WorkspaceID, instanceID 
 	return req, nil
 }
 
+// NewListCrashesRequest constructs an http.Request for the ListCrashes method
+func NewListCrashesRequest(server string, workspaceID WorkspaceID, instanceID InstancePath) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "instanceId", instanceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/instances/" + pathParam1 + "/crashes"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewListFilesRequest constructs an http.Request for the ListFiles method
 func NewListFilesRequest(server string, workspaceID WorkspaceID, instanceID InstancePath, params *ListFilesParams) (*http.Request, error) {
 	var err error
@@ -19827,6 +20173,135 @@ func NewRejectProposalRequestWithBody(server string, workspaceID WorkspaceID, pr
 	return req, nil
 }
 
+// NewListRegistriesRequest constructs an http.Request for the ListRegistries method
+func NewListRegistriesRequest(server string, workspaceID WorkspaceID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/registries"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewDeleteRegistryRequest constructs an http.Request for the DeleteRegistry method
+func NewDeleteRegistryRequest(server string, workspaceID WorkspaceID, host RegistryHost) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "host", host, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/registries/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewPutRegistryRequest calls the generic PutRegistry builder with application/json body
+func NewPutRegistryRequest(server string, workspaceID WorkspaceID, host RegistryHost, body PutRegistryJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPutRegistryRequestWithBody(server, workspaceID, host, "application/json", bodyReader)
+}
+
+// NewPutRegistryRequestWithBody constructs an http.Request for the PutRegistry method, with any body, and a specified content type
+func NewPutRegistryRequestWithBody(server string, workspaceID WorkspaceID, host RegistryHost, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "host", host, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/registries/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewListReleasesRequest constructs an http.Request for the ListReleases method
 func NewListReleasesRequest(server string, workspaceID WorkspaceID, params *ListReleasesParams) (*http.Request, error) {
 	var err error
@@ -20125,6 +20600,108 @@ func NewGetManifestRequest(server string, workspaceID WorkspaceID, releaseID Rel
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListRetainedDataRequest constructs an http.Request for the ListRetainedData method
+func NewListRetainedDataRequest(server string, workspaceID WorkspaceID, params *ListRetainedDataParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/retained-data"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.AgentID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "agentId", *params.AgentID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewDeleteRetainedDataRequest constructs an http.Request for the DeleteRetainedData method
+func NewDeleteRetainedDataRequest(server string, workspaceID WorkspaceID, instanceID InstancePath) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "instanceId", instanceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/retained-data/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -23856,6 +24433,15 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /workspaces/{workspaceId}/instances/{instanceId}/console/stream (the `StreamConsole` operationId).
 	StreamConsoleWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *StreamConsoleParams, reqEditors ...RequestEditorFn) (*StreamConsoleResponse, error)
 
+	// ListCrashesWithResponse List the crashes of an instance, newest first.
+	//
+	// The newest 50 are kept until the instance is removed. `output` is left out unless the caller also has `console.read`.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/instances/{instanceId}/crashes (the `ListCrashes` operationId).
+	ListCrashesWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, reqEditors ...RequestEditorFn) (*ListCrashesResponse, error)
+
 	// ListFilesWithResponse List a folder in the instance's live directory.
 	//
 	// Needs `file.read`. `managed` marks what the active release owns. A folder with more than 5,000 entries is cut short.
@@ -24228,6 +24814,40 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /workspaces/{workspaceId}/proposals/{proposalId}/reject (the `RejectProposal` operationId).
 	RejectProposalWithResponse(ctx context.Context, workspaceID WorkspaceID, proposalID ProposalPath, body RejectProposalJSONRequestBody, reqEditors ...RequestEditorFn) (*RejectProposalResponse, error)
 
+	// ListRegistriesWithResponse List the image registries that the workspace has access to.
+	//
+	// Passwords are never returned.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/registries (the `ListRegistries` operationId).
+	ListRegistriesWithResponse(ctx context.Context, workspaceID WorkspaceID, reqEditors ...RequestEditorFn) (*ListRegistriesResponse, error)
+
+	// DeleteRegistryWithResponse Delete the access to an image registry.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /workspaces/{workspaceId}/registries/{host} (the `DeleteRegistry` operationId).
+	DeleteRegistryWithResponse(ctx context.Context, workspaceID WorkspaceID, host RegistryHost, reqEditors ...RequestEditorFn) (*DeleteRegistryResponse, error)
+
+	// PutRegistryWithBodyWithResponse Store the access to an image registry, or replace it.
+	//
+	// Every application in the workspace can then pull images from the registry. An agent receives the access only with an operation that may have to pull, and never stores it.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /workspaces/{workspaceId}/registries/{host} (the `PutRegistry` operationId).
+	PutRegistryWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, host RegistryHost, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutRegistryResponse, error)
+
+	// PutRegistryWithResponse Store the access to an image registry, or replace it.
+	//
+	// Every application in the workspace can then pull images from the registry. An agent receives the access only with an operation that may have to pull, and never stores it.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /workspaces/{workspaceId}/registries/{host} (the `PutRegistry` operationId).
+	PutRegistryWithResponse(ctx context.Context, workspaceID WorkspaceID, host RegistryHost, body PutRegistryJSONRequestBody, reqEditors ...RequestEditorFn) (*PutRegistryResponse, error)
+
 	// ListReleasesWithResponse List releases, newest first.
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -24269,6 +24889,24 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /workspaces/{workspaceId}/releases/{releaseId}/manifest (the `GetManifest` operationId).
 	GetManifestWithResponse(ctx context.Context, workspaceID WorkspaceID, releaseID ReleaseID, reqEditors ...RequestEditorFn) (*GetManifestResponse, error)
+
+	// ListRetainedDataWithResponse List the data that removed instances left on their machines.
+	//
+	// Volumes stay until they are deleted here. An agent deletes retained files by itself after a time.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/retained-data (the `ListRetainedData` operationId).
+	ListRetainedDataWithResponse(ctx context.Context, workspaceID WorkspaceID, params *ListRetainedDataParams, reqEditors ...RequestEditorFn) (*ListRetainedDataResponse, error)
+
+	// DeleteRetainedDataWithResponse Delete the data of a removed instance for good.
+	//
+	// Deletes the instance's volumes and retained files on its machine. Needs `file.write` and `instance.control`. Repeating the request while the deletion is queued or running returns the same operation.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /workspaces/{workspaceId}/retained-data/{instanceId} (the `DeleteRetainedData` operationId).
+	DeleteRetainedDataWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, reqEditors ...RequestEditorFn) (*DeleteRetainedDataResponse, error)
 
 	// GetContentRetentionWithResponse Read how long releases and revisions keep the assets they use.
 	//
@@ -30265,6 +30903,54 @@ func (r StreamConsoleResponse) ContentType() string {
 	return ""
 }
 
+type ListCrashesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *CrashList
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListCrashesResponse) GetJSON200() *CrashList {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListCrashesResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListCrashesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListCrashesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListCrashesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListCrashesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListFilesResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -31780,6 +32466,143 @@ func (r RejectProposalResponse) ContentType() string {
 	return ""
 }
 
+type ListRegistriesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *RegistryList
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListRegistriesResponse) GetJSON200() *RegistryList {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListRegistriesResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListRegistriesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListRegistriesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListRegistriesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListRegistriesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeleteRegistryResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r DeleteRegistryResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteRegistryResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteRegistryResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteRegistryResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteRegistryResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PutRegistryResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Registry
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PutRegistryResponse) GetJSON200() *Registry {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r PutRegistryResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r PutRegistryResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PutRegistryResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PutRegistryResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PutRegistryResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListReleasesResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -32014,6 +32837,102 @@ func (r GetManifestResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetManifestResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListRetainedDataResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *RetainedDataList
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListRetainedDataResponse) GetJSON200() *RetainedDataList {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListRetainedDataResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListRetainedDataResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListRetainedDataResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListRetainedDataResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListRetainedDataResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeleteRetainedDataResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON202 the response for an HTTP 202 `application/json` response
+	JSON202 *Operation
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON202 returns the response for an HTTP 202 `application/json` response
+func (r DeleteRetainedDataResponse) GetJSON202() *Operation {
+	return r.JSON202
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r DeleteRetainedDataResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteRetainedDataResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteRetainedDataResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteRetainedDataResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteRetainedDataResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -36213,6 +37132,21 @@ func (c *ClientWithResponses) StreamConsoleWithResponse(ctx context.Context, wor
 	return ParseStreamConsoleResponse(rsp)
 }
 
+// ListCrashesWithResponse List the crashes of an instance, newest first.
+//
+// The newest 50 are kept until the instance is removed. `output` is left out unless the caller also has `console.read`.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/instances/{instanceId}/crashes (the `ListCrashes` operationId).
+func (c *ClientWithResponses) ListCrashesWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, reqEditors ...RequestEditorFn) (*ListCrashesResponse, error) {
+	rsp, err := c.ListCrashes(ctx, workspaceID, instanceID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListCrashesResponse(rsp)
+}
+
 // ListFilesWithResponse List a folder in the instance's live directory.
 //
 // Needs `file.read`. `managed` marks what the active release owns. A folder with more than 5,000 entries is cut short.
@@ -36861,6 +37795,64 @@ func (c *ClientWithResponses) RejectProposalWithResponse(ctx context.Context, wo
 	return ParseRejectProposalResponse(rsp)
 }
 
+// ListRegistriesWithResponse List the image registries that the workspace has access to.
+//
+// Passwords are never returned.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/registries (the `ListRegistries` operationId).
+func (c *ClientWithResponses) ListRegistriesWithResponse(ctx context.Context, workspaceID WorkspaceID, reqEditors ...RequestEditorFn) (*ListRegistriesResponse, error) {
+	rsp, err := c.ListRegistries(ctx, workspaceID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListRegistriesResponse(rsp)
+}
+
+// DeleteRegistryWithResponse Delete the access to an image registry.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /workspaces/{workspaceId}/registries/{host} (the `DeleteRegistry` operationId).
+func (c *ClientWithResponses) DeleteRegistryWithResponse(ctx context.Context, workspaceID WorkspaceID, host RegistryHost, reqEditors ...RequestEditorFn) (*DeleteRegistryResponse, error) {
+	rsp, err := c.DeleteRegistry(ctx, workspaceID, host, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteRegistryResponse(rsp)
+}
+
+// PutRegistryWithBodyWithResponse Store the access to an image registry, or replace it.
+//
+// Every application in the workspace can then pull images from the registry. An agent receives the access only with an operation that may have to pull, and never stores it.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /workspaces/{workspaceId}/registries/{host} (the `PutRegistry` operationId).
+func (c *ClientWithResponses) PutRegistryWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, host RegistryHost, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutRegistryResponse, error) {
+	rsp, err := c.PutRegistryWithBody(ctx, workspaceID, host, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutRegistryResponse(rsp)
+}
+
+// PutRegistryWithResponse Store the access to an image registry, or replace it.
+//
+// Every application in the workspace can then pull images from the registry. An agent receives the access only with an operation that may have to pull, and never stores it.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /workspaces/{workspaceId}/registries/{host} (the `PutRegistry` operationId).
+func (c *ClientWithResponses) PutRegistryWithResponse(ctx context.Context, workspaceID WorkspaceID, host RegistryHost, body PutRegistryJSONRequestBody, reqEditors ...RequestEditorFn) (*PutRegistryResponse, error) {
+	rsp, err := c.PutRegistry(ctx, workspaceID, host, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutRegistryResponse(rsp)
+}
+
 // ListReleasesWithResponse List releases, newest first.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -36937,6 +37929,36 @@ func (c *ClientWithResponses) GetManifestWithResponse(ctx context.Context, works
 		return nil, err
 	}
 	return ParseGetManifestResponse(rsp)
+}
+
+// ListRetainedDataWithResponse List the data that removed instances left on their machines.
+//
+// Volumes stay until they are deleted here. An agent deletes retained files by itself after a time.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/retained-data (the `ListRetainedData` operationId).
+func (c *ClientWithResponses) ListRetainedDataWithResponse(ctx context.Context, workspaceID WorkspaceID, params *ListRetainedDataParams, reqEditors ...RequestEditorFn) (*ListRetainedDataResponse, error) {
+	rsp, err := c.ListRetainedData(ctx, workspaceID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListRetainedDataResponse(rsp)
+}
+
+// DeleteRetainedDataWithResponse Delete the data of a removed instance for good.
+//
+// Deletes the instance's volumes and retained files on its machine. Needs `file.write` and `instance.control`. Repeating the request while the deletion is queued or running returns the same operation.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /workspaces/{workspaceId}/retained-data/{instanceId} (the `DeleteRetainedData` operationId).
+func (c *ClientWithResponses) DeleteRetainedDataWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, reqEditors ...RequestEditorFn) (*DeleteRetainedDataResponse, error) {
+	rsp, err := c.DeleteRetainedData(ctx, workspaceID, instanceID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteRetainedDataResponse(rsp)
 }
 
 // GetContentRetentionWithResponse Read how long releases and revisions keep the assets they use.
@@ -41598,6 +42620,39 @@ func ParseStreamConsoleResponse(rsp *http.Response) (*StreamConsoleResponse, err
 	return response, nil
 }
 
+// ParseListCrashesResponse parses an HTTP response from a ListCrashesWithResponse call
+func ParseListCrashesResponse(rsp *http.Response) (*ListCrashesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListCrashesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest CrashList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseListFilesResponse parses an HTTP response from a ListFilesWithResponse call
 func ParseListFilesResponse(rsp *http.Response) (*ListFilesResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -42639,6 +43694,101 @@ func ParseRejectProposalResponse(rsp *http.Response) (*RejectProposalResponse, e
 	return response, nil
 }
 
+// ParseListRegistriesResponse parses an HTTP response from a ListRegistriesWithResponse call
+func ParseListRegistriesResponse(rsp *http.Response) (*ListRegistriesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListRegistriesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest RegistryList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteRegistryResponse parses an HTTP response from a DeleteRegistryWithResponse call
+func ParseDeleteRegistryResponse(rsp *http.Response) (*DeleteRegistryResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteRegistryResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePutRegistryResponse parses an HTTP response from a PutRegistryWithResponse call
+func ParsePutRegistryResponse(rsp *http.Response) (*PutRegistryResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PutRegistryResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Registry
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseListReleasesResponse parses an HTTP response from a ListReleasesWithResponse call
 func ParseListReleasesResponse(rsp *http.Response) (*ListReleasesResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -42797,6 +43947,72 @@ func ParseGetManifestResponse(rsp *http.Response) (*GetManifestResponse, error) 
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListRetainedDataResponse parses an HTTP response from a ListRetainedDataWithResponse call
+func ParseListRetainedDataResponse(rsp *http.Response) (*ListRetainedDataResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListRetainedDataResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest RetainedDataList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteRetainedDataResponse parses an HTTP response from a DeleteRetainedDataWithResponse call
+func ParseDeleteRetainedDataResponse(rsp *http.Response) (*DeleteRetainedDataResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteRetainedDataResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 202:
+		var dest Operation
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON202 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
 		var dest Error

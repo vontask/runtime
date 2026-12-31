@@ -3,11 +3,14 @@ package agent
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 
 	"github.com/vontask/runtime/internal/deploy"
 	"github.com/vontask/runtime/internal/protocol"
+	"github.com/vontask/runtime/internal/release"
 )
 
 // screen refuses a release that the provider could never run, before anything is downloaded, created, or stopped.
@@ -18,6 +21,34 @@ func (task *errand) screen() error {
 
 	if err := task.provider.Check(task.operation.Release.Manifest); err != nil {
 		return task.interpret(codeInvalid, err)
+	}
+
+	return task.qualify(task.operation.Release.Manifest.Workload)
+}
+
+// qualify refuses limits, volumes, and crash policies that would have no effect here. A provider that only maintains
+// files leaves all of them to whatever runs the application.
+func (task *errand) qualify(workload release.Workload) error {
+	offered := task.provider.Capabilities()
+
+	if !task.controlled() {
+		return nil
+	}
+
+	if enforcer, able := task.provider.(Enforcer); able {
+		limits, err := enforcer.Enforce(task.soft)
+
+		if err != nil {
+			return task.interpret(codeProvider, err)
+		}
+
+		offered = append(offered, limits...)
+	}
+
+	for _, need := range protocol.ListNeeds(workload) {
+		if !slices.Contains(offered, need) {
+			return fail(codeUnsupported, fmt.Errorf("%w: this machine does not offer %s", ErrUnsupported, need))
+		}
 	}
 
 	return nil

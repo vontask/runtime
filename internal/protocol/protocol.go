@@ -154,6 +154,11 @@ type Report struct {
 
 	// Usage is empty while nothing has been measured. It never affects what else the report says.
 	Usage []Usage `json:"usage,omitempty"`
+
+	// Crashes lists the oldest ones that no report has delivered yet, up to CrashLimit.
+	Crashes []Crash `json:"crashes,omitempty"`
+
+	Retained []Retained `json:"retained,omitempty"`
 }
 
 type Provider struct {
@@ -241,6 +246,9 @@ type Operation struct {
 	Running bool `json:"running"`
 
 	Release *Release `json:"release,omitempty"`
+
+	// Registry is set when the workspace has stored access to the registry of the operation's image.
+	Registry *Registry `json:"registry,omitempty"`
 }
 
 type Release struct {

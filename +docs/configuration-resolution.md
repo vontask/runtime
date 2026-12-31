@@ -34,7 +34,8 @@ An environment layer at a shared scope is weaker than a general entry at a more 
   definition, including its source.
 - **Workload.** A JSON object at the reserved path `workload` describing how to run the application. Layers combine with
   JSON Merge Patch: objects merge by key, other values replace, and `null` removes. To change the kind of an inherited
-  hook, set the fields of the old kind to `null`, because a hook with fields of two kinds is invalid.
+  hook, set the fields of the old kind to `null`, because a hook with fields of two kinds is invalid. `volumes` is a
+  list, so a layer that sets it replaces every inherited volume.
 
 Paths are relative and slash-separated. Empty segments, `.`, `..`, backslashes, control characters, drive prefixes, and
 a leading `.runtime` segment are invalid. Resolution rejects two paths that differ only by case or where one path is

@@ -292,6 +292,7 @@ const VERBS: Readonly<Record<Schema<"OperationKind">, string>> = {
     stop: "Stop",
     restart: "Restart",
     remove: "Remove",
+    erase: "Erase data of",
 };
 
 const OUTCOMES: Readonly<Record<Schema<"OperationAttempt">["state"], string>> = {

@@ -100,6 +100,12 @@ type Workload struct {
 	Hooks Hooks `json:"hooks,omitzero"`
 
 	Rollout Rollout `json:"rollout,omitzero"`
+
+	Limits Limits `json:"limits,omitzero"`
+
+	Volumes []Volume `json:"volumes,omitempty"`
+
+	Crash *Crash `json:"crash,omitempty"`
 }
 
 // Port publishes an application port. A zero Host asks the provider to choose one.
@@ -113,7 +119,8 @@ type Port struct {
 	Protocol string `json:"protocol,omitempty"`
 }
 
-// Resources are reserved during placement. Zero means unspecified and reserves nothing.
+// Resources are reserved during placement, and are the limits of a workload whose Limits name none. Zero means
+// unspecified and reserves nothing.
 type Resources struct {
 	MemoryBytes int64 `json:"memoryBytes,omitempty"`
 

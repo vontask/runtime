@@ -9,9 +9,6 @@ import (
 	"github.com/moby/moby/api/types/container"
 )
 
-// processes limits the processes and threads of one container, so that a fork bomb cannot take the machine down.
-const processes = 2048
-
 // privileges is what the entrypoint of an image that starts as root commonly needs to prepare its files, change to
 // another user, and stop its children. An image or workload with another user gets none of them.
 var privileges = []string{"CHOWN", "DAC_OVERRIDE", "FOWNER", "KILL", "SETGID", "SETUID"}
@@ -33,9 +30,6 @@ func (docker *Docker) isolate(ctx context.Context, spec Spec, host *container.Ho
 		}
 	}
 
-	limit := int64(processes)
-
-	host.PidsLimit = &limit
 	host.CapDrop = []string{"ALL"}
 	host.SecurityOpt = []string{"no-new-privileges:true"}
 

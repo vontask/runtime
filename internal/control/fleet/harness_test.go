@@ -131,7 +131,8 @@ func load(ctx context.Context, source database.Source, workspace, id uuid.UUID) 
 func newHandler(world *world, pool *pgxpool.Pool, judge fleet.Gate) *fleet.Handler {
 	return fleet.NewHandler(pool, fleet.Options{
 		Loader: load, Reader: configuration.ReadBlob, Vault: vault{}, Clock: world.clock.read, Gate: judge,
-		Refuse: audit.NewJournal(pool, slog.Default()).Refuse,
+		Registries: shelf{},
+		Refuse:     audit.NewJournal(pool, slog.Default()).Refuse,
 	})
 }
 

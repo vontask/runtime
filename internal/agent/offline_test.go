@@ -379,6 +379,8 @@ func TestReconnectionFollowsTheRequiredOrder(t *testing.T) {
 	succeed(t, r.result("o3"))
 	var order []string
 	r.plane.with(func() { order = slices.Clone(r.plane.order) })
+	// The session channel is separate from every other request, so it may return at any point.
+	order = slices.DeleteFunc(order, func(name string) bool { return name == "sessions" })
 	first := func(name string) int { return slices.Index(order, name) }
 	if first("evidence") != 0 || first("results") < first("evidence") || first("reports") < first("results") || first("claims") < first("reports") {
 		t.Fatalf("order = %v", order)

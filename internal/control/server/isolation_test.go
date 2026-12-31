@@ -402,6 +402,27 @@ func (estate *estate) roll(t *testing.T, environment uuid.UUID) {
 	estate.hide("instanceIds", instance)
 	estate.hide("agentId", read[generated.AgentPage](t, root, prefix+"/agents").Items[0].ID)
 
+	execute(t, estate.control, `INSERT INTO instance_crashes (instance_id, id, at, exit_code, memory_exhausted, restarted,
+		output) VALUES ($1, 'hidden-crash', now(), 1, false, true, 'hidden output')`, instance)
+
+	// It stays removed, so that deleting its data is what the endpoint would do for a caller it accepts.
+	execute(t, estate.control, `WITH gone AS (
+			INSERT INTO instances (id, workspace_id, application_id, environment_id, name, ordinal, provider, agent_id,
+				placement, desired_removed, removed_at)
+			SELECT gen_random_uuid(), workspace_id, application_id, environment_id, 'hidden-gone', 99, provider, agent_id,
+				1, true, now()
+			FROM instances WHERE id = $1 RETURNING id, workspace_id, agent_id
+		)
+		INSERT INTO retained_data (instance_id, workspace_id, agent_id, volumes, files, reported_at)
+		SELECT id, workspace_id, agent_id, '[{"name": "hidden-world"}]', false, now() FROM gone`, instance)
+
+	// A request names its host and the response repeats it, so only the account is marked as hidden.
+	succeed(t, root, 200, put, prefix+"/registries/registry.example.com", object{
+		"username": "hidden-robot", "password": "hidden-password",
+	})
+
+	estate.values["host"] = "registry.example.com"
+
 	pending := create[generated.EnrolmentCreated](t, root, prefix+"/enrolments", object{"name": "hidden-next"})
 
 	estate.hide("enrolmentId", pending.Enrolment.ID)
@@ -889,7 +910,8 @@ func TestEveryEndpointIsIsolated(t *testing.T) {
 				continue
 			}
 
-			foreign := strings.Count(endpoint.path, "{") > 1
+			// A registry's host is a name that every workspace may use for itself.
+			foreign := strings.Count(endpoint.path, "{") > 1 && !strings.HasSuffix(endpoint.path, "/{host}")
 
 			estate.call(t, stranger, &endpoint, other.ID, func(code string, _ controltest.Response) bool {
 				return !foreign || code == "not_found"

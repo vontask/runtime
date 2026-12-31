@@ -62,7 +62,7 @@ type Sample struct {
 	Sent *int64
 }
 
-// weight is the size of an instance's files.
+// weight is the size of an instance's files and volumes.
 type weight struct {
 	bytes int64
 
@@ -79,6 +79,9 @@ type meter struct {
 	samples map[string]Sample
 
 	weights map[string]weight
+
+	// volumes holds the size of every volume of a removed instance.
+	volumes map[string]map[string]*int64
 
 	usages []protocol.Usage
 
@@ -112,14 +115,35 @@ func (agent *Agent) weigh(ctx context.Context) {
 				continue
 			}
 
-			if bytes, err := sumFiles(ctx, directory); err == nil {
+			bytes, err := sumFiles(ctx, directory, weightLimit)
+
+			if err != nil {
+				continue
+			}
+
+			sizes, err := agent.survey(ctx, item.id)
+
+			for _, size := range sizes {
+				if size == nil {
+					err = errors.New("a volume could not be measured")
+
+					break
+				}
+
+				bytes += *size
+			}
+
+			if err == nil {
 				weights[item.id] = weight{bytes: bytes, taken: mark(agent.clock)}
 			}
 		}
 
+		volumes := agent.appraise(ctx)
+
 		agent.meter.mutex.Lock()
 
 		agent.meter.weights = weights
+		agent.meter.volumes = volumes
 
 		agent.meter.mutex.Unlock()
 
@@ -127,6 +151,25 @@ func (agent *Agent) weigh(ctx context.Context) {
 			return
 		}
 	}
+}
+
+// appraise measures the volumes that removed instances left.
+func (agent *Agent) appraise(ctx context.Context) map[string]map[string]*int64 {
+	left, err := agent.leftovers()
+
+	if err != nil {
+		agent.logger.Error("Looking for retained data failed.", "error", err)
+	}
+
+	volumes := make(map[string]map[string]*int64, len(left))
+
+	for _, kept := range left {
+		if sizes, err := agent.survey(ctx, kept.InstanceID); err == nil {
+			volumes[kept.InstanceID] = sizes
+		}
+	}
+
+	return volumes
 }
 
 // trace returns where the files of an instance are, which some providers decide themselves.
@@ -320,8 +363,9 @@ func sumTraffic(counters []net.IOCountersStat) (*int64, *int64) {
 	return whole(received), whole(sent)
 }
 
-// sumFiles adds the sizes of files without following links. Files that vanish meanwhile are left out.
-func sumFiles(ctx context.Context, directory string) (int64, error) {
+// sumFiles adds the sizes of files without following links. Files that vanish meanwhile are left out. It fails when there
+// are more than limit entries.
+func sumFiles(ctx context.Context, directory string, limit int) (int64, error) {
 	var total int64
 
 	entries := 0
@@ -329,7 +373,7 @@ func sumFiles(ctx context.Context, directory string) (int64, error) {
 	err := filepath.WalkDir(directory, func(path string, entry fs.DirEntry, err error) error {
 		entries++
 
-		if entries > weightLimit {
+		if entries > limit {
 			return errors.New("too many files to measure")
 		}
 

@@ -20,6 +20,7 @@ import (
 	"github.com/vontask/runtime/internal/control/audit"
 	"github.com/vontask/runtime/internal/control/database"
 	"github.com/vontask/runtime/internal/control/fault"
+	"github.com/vontask/runtime/internal/protocol"
 	"github.com/vontask/runtime/internal/release"
 )
 
@@ -53,6 +54,11 @@ type Vault interface {
 	) (map[release.Secret]string, error)
 }
 
+// Registries opens the access to the registry an image comes from. It returns nil for a registry without one.
+type Registries interface {
+	Open(ctx context.Context, source database.Source, workspace uuid.UUID, image string) (*protocol.Registry, error)
+}
+
 // Options holds what the fleet borrows from the rest of the control plane.
 type Options struct {
 	Loader Loader
@@ -63,6 +69,9 @@ type Options struct {
 	Assets Assets
 
 	Vault Vault
+
+	// Registries supplies access to private images. Without it, agents pull only public ones.
+	Registries Registries
 
 	// Clock defaults to the database's clock, so that replicas agree about time.
 	Clock Clock
@@ -92,6 +101,8 @@ type Handler struct {
 
 	vault Vault
 
+	registries Registries
+
 	clock Clock
 
 	gate Gate
@@ -115,17 +126,18 @@ func NewHandler(pool *pgxpool.Pool, options Options) *Handler {
 	}
 
 	return &Handler{
-		pool:     pool,
-		loader:   options.Loader,
-		reader:   options.Reader,
-		assets:   options.Assets,
-		vault:    options.Vault,
-		clock:    clock,
-		gate:     options.Gate,
-		sessions: options.Sessions,
-		refuse:   options.Refuse,
-		closing:  options.Closing,
-		signals:  newSwitchboard(pool),
+		pool:       pool,
+		loader:     options.Loader,
+		reader:     options.Reader,
+		assets:     options.Assets,
+		vault:      options.Vault,
+		registries: options.Registries,
+		clock:      clock,
+		gate:       options.Gate,
+		sessions:   options.Sessions,
+		refuse:     options.Refuse,
+		closing:    options.Closing,
+		signals:    newSwitchboard(pool),
 	}
 }
 

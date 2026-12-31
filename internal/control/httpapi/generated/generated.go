@@ -643,6 +643,7 @@ func (e OperationAttemptState) Valid() bool {
 // Defines values for OperationKind.
 const (
 	OperationKindDeploy  OperationKind = "deploy"
+	OperationKindErase   OperationKind = "erase"
 	OperationKindRemove  OperationKind = "remove"
 	OperationKindRestart OperationKind = "restart"
 	OperationKindStart   OperationKind = "start"
@@ -653,6 +654,8 @@ const (
 func (e OperationKind) Valid() bool {
 	switch e {
 	case OperationKindDeploy:
+		return true
+	case OperationKindErase:
 		return true
 	case OperationKindRemove:
 		return true
@@ -1772,6 +1775,41 @@ type ContentRetention struct {
 	RevisionDays  *int `json:"revisionDays,omitempty"`
 }
 
+// Crash defines model for Crash.
+type Crash struct {
+	At       time.Time `json:"at"`
+	ExitCode int       `json:"exitCode"`
+	ID       string    `json:"id"`
+
+	// MemoryExhausted Whether the application was killed at its memory limit.
+	MemoryExhausted bool `json:"memoryExhausted"`
+
+	// Output The end of its output, up to 16 KiB. Values of the release's secrets are replaced.
+	Output    *string             `json:"output,omitempty"`
+	ReleaseID *openapi_types.UUID `json:"releaseId,omitempty"`
+
+	// Restarted Whether the application was started again.
+	Restarted bool       `json:"restarted"`
+	StartedAt *time.Time `json:"startedAt,omitempty"`
+}
+
+// CrashList defines model for CrashList.
+type CrashList struct {
+	Items []Crash `json:"items"`
+}
+
+// CrashPolicy What happens after the application exits by itself. Without a policy it is always restarted.
+type CrashPolicy struct {
+	// IgnoreClean Accept an exit with code zero as intended and leave the application stopped.
+	IgnoreClean *bool `json:"ignoreClean,omitempty"`
+
+	// PeriodSeconds The default is 600.
+	PeriodSeconds *int `json:"periodSeconds,omitempty"`
+
+	// Restarts Restarts allowed within the period. The next crash leaves the application stopped.
+	Restarts int `json:"restarts"`
+}
+
 // Decision defines model for Decision.
 type Decision struct {
 	Action DecisionAction `json:"action"`
@@ -2667,6 +2705,27 @@ type InstanceState string
 // Labels defines model for Labels.
 type Labels map[string]string
 
+// Limits What the machine enforces while the application runs. Placement uses `resources` instead. An agent that cannot enforce a limit refuses the release.
+type Limits struct {
+	// CPUMillis Defaults to the CPU in `resources`.
+	CPUMillis *int64 `json:"cpuMillis,omitempty"`
+
+	// DiskBytes Files, volumes, and everything else the application writes. The agent counts them regularly and stops an application that exceeds the limit.
+	DiskBytes *int64 `json:"diskBytes,omitempty"`
+
+	// IoWeight The share of disk time under contention, from 10 to 1000.
+	IoWeight *int `json:"ioWeight,omitempty"`
+
+	// MemoryBytes Defaults to the memory in `resources`.
+	MemoryBytes *int64 `json:"memoryBytes,omitempty"`
+
+	// Processes Processes and threads. The default is 2048.
+	Processes *int64 `json:"processes,omitempty"`
+
+	// SwapBytes Swap in addition to `memoryBytes`. The default is none.
+	SwapBytes *int64 `json:"swapBytes,omitempty"`
+}
+
 // LinkedIdentity defines model for LinkedIdentity.
 type LinkedIdentity struct {
 	CreatedAt time.Time `json:"createdAt"`
@@ -2756,7 +2815,7 @@ type MasterKeyUsage struct {
 	// AuditChains Audit logs whose newest signatures need the key.
 	AuditChains int64 `json:"auditChains"`
 
-	// Credentials Credentials of audit destinations and signing secrets of webhooks.
+	// Credentials Credentials of audit destinations and image registries, and signing secrets of webhooks.
 	Credentials    int64 `json:"credentials"`
 	SecretVersions int64 `json:"secretVersions"`
 
@@ -3171,6 +3230,25 @@ type RecoveryCodes struct {
 	Codes []string `json:"codes"`
 }
 
+// Registry defines model for Registry.
+type Registry struct {
+	Host      string    `json:"host"`
+	UpdatedAt time.Time `json:"updatedAt"`
+	Username  string    `json:"username"`
+}
+
+// RegistryList defines model for RegistryList.
+type RegistryList struct {
+	Items []Registry `json:"items"`
+}
+
+// RegistryPut defines model for RegistryPut.
+type RegistryPut struct {
+	// Password A password or an access token. It is never returned.
+	Password string `json:"password"`
+	Username string `json:"username"`
+}
+
 // Release defines model for Release.
 type Release struct {
 	ApplicationID openapi_types.UUID `json:"applicationId"`
@@ -3238,6 +3316,33 @@ type RequirementReference struct {
 type Resources struct {
 	CPUMillis   *int64 `json:"cpuMillis,omitempty"`
 	MemoryBytes *int64 `json:"memoryBytes,omitempty"`
+}
+
+// RetainedData defines model for RetainedData.
+type RetainedData struct {
+	AgentID       openapi_types.UUID `json:"agentId"`
+	ApplicationID openapi_types.UUID `json:"applicationId"`
+	EnvironmentID openapi_types.UUID `json:"environmentId"`
+
+	// Files Whether the instance's files are still kept as well.
+	Files        bool               `json:"files"`
+	InstanceID   openapi_types.UUID `json:"instanceId"`
+	InstanceName string             `json:"instanceName"`
+	RemovedAt    time.Time          `json:"removedAt"`
+	ReportedAt   time.Time          `json:"reportedAt"`
+	Volumes      []RetainedVolume   `json:"volumes"`
+}
+
+// RetainedDataList defines model for RetainedDataList.
+type RetainedDataList struct {
+	Items []RetainedData `json:"items"`
+}
+
+// RetainedVolume defines model for RetainedVolume.
+type RetainedVolume struct {
+	// Bytes Left out until the agent has measured the volume.
+	Bytes *int64 `json:"bytes,omitempty"`
+	Name  string `json:"name"`
 }
 
 // RetentionPreview What a rule would remove at this moment, including content that is unreferenced already.
@@ -3799,6 +3904,16 @@ type Violation struct {
 	Path          *string             `json:"path,omitempty"`
 }
 
+// Volume A directory that belongs to one instance, that no release changes, and that outlives the instance.
+type Volume struct {
+	// Mount An absolute path inside the application.
+	Mount string `json:"mount"`
+	Name  string `json:"name"`
+
+	// SizeBytes Counted in the same way as `limits.diskBytes`.
+	SizeBytes *int64 `json:"sizeBytes,omitempty"`
+}
+
 // Webhook defines model for Webhook.
 type Webhook struct {
 	// Code Why the latest attempt failed.
@@ -3923,12 +4038,18 @@ type WebhookUpdate struct {
 
 // Workload defines model for Workload.
 type Workload struct {
-	Command     *[]string          `json:"command,omitempty"`
+	Command *[]string `json:"command,omitempty"`
+
+	// Crash What happens after the application exits by itself. Without a policy it is always restarted.
+	Crash       *CrashPolicy       `json:"crash,omitempty"`
 	Environment *map[string]string `json:"environment,omitempty"`
 
 	// Hooks Steps around an application's stop and start.
-	Hooks       *Hooks     `json:"hooks,omitempty"`
-	Image       *string    `json:"image,omitempty"`
+	Hooks *Hooks  `json:"hooks,omitempty"`
+	Image *string `json:"image,omitempty"`
+
+	// Limits What the machine enforces while the application runs. Placement uses `resources` instead. An agent that cannot enforce a limit refuses the release.
+	Limits      *Limits    `json:"limits,omitempty"`
 	Live        *bool      `json:"live,omitempty"`
 	Mount       *string    `json:"mount,omitempty"`
 	Ports       *[]Port    `json:"ports,omitempty"`
@@ -3938,7 +4059,8 @@ type Workload struct {
 	StopSeconds *int       `json:"stopSeconds,omitempty"`
 
 	// User A numeric user, or user and group joined by a colon.
-	User *string `json:"user,omitempty"`
+	User    *string   `json:"user,omitempty"`
+	Volumes *[]Volume `json:"volumes,omitempty"`
 }
 
 // WorkloadDocument A partial workload combined with inherited layers by JSON Merge Patch. A null property removes the inherited value.
@@ -4052,6 +4174,9 @@ type PolicyPath = openapi_types.UUID
 
 // ProposalPath defines model for ProposalPath.
 type ProposalPath = openapi_types.UUID
+
+// RegistryHost Example: registry.example.com
+type RegistryHost = string
 
 // ReleaseID defines model for ReleaseId.
 type ReleaseID = openapi_types.UUID
@@ -4559,6 +4684,11 @@ type ReadReleaseParams struct {
 	Path FilePath `form:"path" json:"path"`
 }
 
+// ListRetainedDataParams defines parameters for ListRetainedData.
+type ListRetainedDataParams struct {
+	AgentID *AgentFilter `form:"agentId,omitempty" json:"agentId,omitempty"`
+}
+
 // PreviewContentRetentionParams defines parameters for PreviewContentRetention.
 type PreviewContentRetentionParams struct {
 	ReleaseCount  *int `form:"releaseCount,omitempty" json:"releaseCount,omitempty"`
@@ -4837,6 +4967,9 @@ type OverrideProposalJSONRequestBody = OverrideCreate
 
 // RejectProposalJSONRequestBody defines body for RejectProposal for application/json ContentType.
 type RejectProposalJSONRequestBody = CommentCreate
+
+// PutRegistryJSONRequestBody defines body for PutRegistry for application/json ContentType.
+type PutRegistryJSONRequestBody = RegistryPut
 
 // CreateReleaseJSONRequestBody defines body for CreateRelease for application/json ContentType.
 type CreateReleaseJSONRequestBody = ReleaseCreate
@@ -5233,6 +5366,9 @@ type ServerInterface interface {
 	// StreamConsole Stream console output as server-sent events.
 	// (GET /workspaces/{workspaceId}/instances/{instanceId}/console/stream)
 	StreamConsole(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, instanceID InstancePath, params StreamConsoleParams)
+	// ListCrashes List the crashes of an instance, newest first.
+	// (GET /workspaces/{workspaceId}/instances/{instanceId}/crashes)
+	ListCrashes(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, instanceID InstancePath)
 	// ListFiles List a folder in the instance's live directory.
 	// (GET /workspaces/{workspaceId}/instances/{instanceId}/files)
 	ListFiles(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, instanceID InstancePath, params ListFilesParams)
@@ -5329,6 +5465,15 @@ type ServerInterface interface {
 	// RejectProposal Reject a proposal and return its draft to its author.
 	// (POST /workspaces/{workspaceId}/proposals/{proposalId}/reject)
 	RejectProposal(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, proposalID ProposalPath)
+	// ListRegistries List the image registries that the workspace has access to.
+	// (GET /workspaces/{workspaceId}/registries)
+	ListRegistries(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID)
+	// DeleteRegistry Delete the access to an image registry.
+	// (DELETE /workspaces/{workspaceId}/registries/{host})
+	DeleteRegistry(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, host RegistryHost)
+	// PutRegistry Store the access to an image registry, or replace it.
+	// (PUT /workspaces/{workspaceId}/registries/{host})
+	PutRegistry(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, host RegistryHost)
 	// ListReleases List releases, newest first.
 	// (GET /workspaces/{workspaceId}/releases)
 	ListReleases(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, params ListReleasesParams)
@@ -5344,6 +5489,12 @@ type ServerInterface interface {
 	// GetManifest Read a release's files, variables, and workload.
 	// (GET /workspaces/{workspaceId}/releases/{releaseId}/manifest)
 	GetManifest(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, releaseID ReleaseID)
+	// ListRetainedData List the data that removed instances left on their machines.
+	// (GET /workspaces/{workspaceId}/retained-data)
+	ListRetainedData(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, params ListRetainedDataParams)
+	// DeleteRetainedData Delete the data of a removed instance for good.
+	// (DELETE /workspaces/{workspaceId}/retained-data/{instanceId})
+	DeleteRetainedData(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, instanceID InstancePath)
 	// GetContentRetention Read how long releases and revisions keep the assets they use.
 	// (GET /workspaces/{workspaceId}/retention)
 	GetContentRetention(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID)
@@ -10277,6 +10428,41 @@ func (siw *ServerInterfaceWrapper) StreamConsole(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
+// ListCrashes operation middleware
+func (siw *ServerInterfaceWrapper) ListCrashes(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "instanceId" -------------
+	var instanceID InstancePath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "instanceId", r.PathValue("instanceId"), &instanceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "instanceId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListCrashes(w, r, workspaceID, instanceID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListFiles operation middleware
 func (siw *ServerInterfaceWrapper) ListFiles(w http.ResponseWriter, r *http.Request) {
 
@@ -11767,6 +11953,102 @@ func (siw *ServerInterfaceWrapper) RejectProposal(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
+// ListRegistries operation middleware
+func (siw *ServerInterfaceWrapper) ListRegistries(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListRegistries(w, r, workspaceID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteRegistry operation middleware
+func (siw *ServerInterfaceWrapper) DeleteRegistry(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "host" -------------
+	var host RegistryHost
+
+	err = runtime.BindStyledParameterWithOptions("simple", "host", r.PathValue("host"), &host, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "host", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteRegistry(w, r, workspaceID, host)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PutRegistry operation middleware
+func (siw *ServerInterfaceWrapper) PutRegistry(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "host" -------------
+	var host RegistryHost
+
+	err = runtime.BindStyledParameterWithOptions("simple", "host", r.PathValue("host"), &host, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "host", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutRegistry(w, r, workspaceID, host)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListReleases operation middleware
 func (siw *ServerInterfaceWrapper) ListReleases(w http.ResponseWriter, r *http.Request) {
 
@@ -12010,6 +12292,83 @@ func (siw *ServerInterfaceWrapper) GetManifest(w http.ResponseWriter, r *http.Re
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetManifest(w, r, workspaceID, releaseID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListRetainedData operation middleware
+func (siw *ServerInterfaceWrapper) ListRetainedData(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListRetainedDataParams
+
+	// ------------- Optional query parameter "agentId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "agentId", r.URL.Query(), &params.AgentID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "agentId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "agentId", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListRetainedData(w, r, workspaceID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteRetainedData operation middleware
+func (siw *ServerInterfaceWrapper) DeleteRetainedData(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "instanceId" -------------
+	var instanceID InstancePath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "instanceId", r.PathValue("instanceId"), &instanceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "instanceId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteRetainedData(w, r, workspaceID, instanceID)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -14083,6 +14442,12 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/instances/commands", wrapper.CommandInstances)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/instances/{instanceId}", wrapper.GetInstance)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/instances/{instanceId}/commands", wrapper.CommandInstance)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/instances/{instanceId}/crashes", wrapper.ListCrashes)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/retained-data", wrapper.ListRetainedData)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/workspaces/{workspaceId}/retained-data/{instanceId}", wrapper.DeleteRetainedData)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/registries", wrapper.ListRegistries)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/workspaces/{workspaceId}/registries/{host}", wrapper.DeleteRegistry)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/workspaces/{workspaceId}/registries/{host}", wrapper.PutRegistry)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/agents", wrapper.ListAgents)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/workspaces/{workspaceId}/agents/{agentId}", wrapper.RevokeAgent)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/agents/{agentId}", wrapper.GetAgent)

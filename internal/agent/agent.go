@@ -72,6 +72,10 @@ type Settings struct {
 	// negative value leaves them to the count limits.
 	Exposure time.Duration
 
+	// Idle is how long an image that this agent pulled is kept after a release last asked for it. A negative value
+	// keeps every image.
+	Idle time.Duration
+
 	// Ports limits the host ports given to workload ports that name none.
 	Ports Range
 
@@ -100,6 +104,9 @@ type Settings struct {
 
 	// fault runs before every change to disk, so that tests can interrupt one.
 	fault func(step string) error
+
+	// booted replaces the time when the machine started.
+	booted func() time.Time
 }
 
 // Agent owns one data directory. Create it with New and call Run once.
@@ -158,6 +165,8 @@ func New(settings Settings) (*Agent, error) {
 	settings.Retention = cmp.Or(settings.Retention, 30*24*time.Hour)
 	settings.Exposure = cmp.Or(settings.Exposure, 7*24*time.Hour)
 
+	settings.Idle = cmp.Or(settings.Idle, 7*24*time.Hour)
+
 	settings.Ports = cmp.Or(settings.Ports, Range{First: 20000, Last: 29999})
 
 	if err := settings.Ports.check(); err != nil {
@@ -191,7 +200,7 @@ func New(settings Settings) (*Agent, error) {
 		outbox:    &Outbox{directory: filepath.Join(directory, "outbox")},
 		sequence:  &Sequence{path: filepath.Join(directory, "sequence.json")},
 		barrier:   newBarrier(),
-		ports:     &registry{limits: settings.Ports, taken: occupied, held: make(map[string]map[string]int)},
+		ports:     newRegistry(settings.Ports),
 		meter:     &meter{},
 		tally:     &tally{operations: make(map[[2]string]int), available: make(map[string]bool)},
 		severed:   make(chan struct{}, 1),
@@ -208,6 +217,10 @@ func New(settings Settings) (*Agent, error) {
 		}
 
 		agent.providers[name] = provider
+
+		if curator, able := provider.(Curator); able {
+			curator.Catalogue(filepath.Join(directory, "images.json"))
+		}
 	}
 
 	if len(agent.providers) == 0 {
@@ -220,7 +233,7 @@ func New(settings Settings) (*Agent, error) {
 // Run works until ctx ends. It then finishes operations that have begun changing an instance, within the grace period,
 // and abandons the rest. It never stops an application because of its own shutdown or an unreachable control plane.
 func (agent *Agent) Run(ctx context.Context) error {
-	for _, name := range []string{"", "instances", "ledger", "outbox", "retired"} {
+	for _, name := range []string{"", "instances", "ledger", "outbox", "retired", "volumes"} {
 		if err := os.MkdirAll(filepath.Join(agent.settings.Directory, name), 0o700); err != nil {
 			return fmt.Errorf("create data directory: %w", err)
 		}
@@ -311,6 +324,13 @@ func (agent *Agent) Run(ctx context.Context) error {
 	background.Go(func() { agent.weigh(work) })
 	background.Go(func() { agent.attune(work) })
 	background.Go(func() { agent.listen(work) })
+	background.Go(func() { agent.patrol(work) })
+
+	for _, provider := range agent.providers {
+		if overseer, able := provider.(Overseer); able {
+			background.Go(func() { agent.oversee(work, overseer) })
+		}
+	}
 
 	var operations sync.WaitGroup
 

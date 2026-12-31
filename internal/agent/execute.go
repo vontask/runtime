@@ -77,6 +77,12 @@ const (
 
 	codeForeign = "adoption_required"
 
+	codeConflict = "port_conflict"
+
+	codeExceeded = "limit_exceeded"
+
+	codePresent = "instance_present"
+
 	codeInternal = "internal"
 )
 
@@ -173,6 +179,10 @@ func (agent *Agent) execute(ctx, work context.Context, operation protocol.Operat
 
 	if operation.Release != nil {
 		masks = slices.Collect(maps.Values(operation.Release.Secrets))
+	}
+
+	if operation.Registry != nil {
+		masks = append(masks, operation.Registry.Password)
 	}
 
 	hold := newLease(ctx, work, agent.clock, sent)
@@ -312,7 +322,7 @@ func (task *errand) conclude(err error) protocol.Result {
 
 	result.Events = task.journey.all()
 
-	if task.item != nil && (task.operation.Kind != protocol.KindRemove || err != nil) {
+	if task.item != nil && (!task.departing() || err != nil) {
 		described := task.item.describe()
 		result.Instance = &described
 	}
@@ -332,6 +342,10 @@ func (task *errand) run() (*protocol.Result, error) {
 	task.item = item
 
 	defer item.free()
+
+	item.update(func() { item.engaged = engagement{start: time.Now()} })
+
+	defer item.update(func() { item.engaged.end = time.Now() })
 
 	task.deed, err = task.agent.ledger.enter(task.operation)
 
@@ -356,7 +370,7 @@ func (task *errand) run() (*protocol.Result, error) {
 		result := *task.deed.Result
 		result.Attempt = task.operation.Attempt
 
-		if task.operation.Kind != protocol.KindRemove {
+		if !task.departing() {
 			described := item.describe()
 			result.Instance = &described
 		}
@@ -472,6 +486,10 @@ func (task *errand) perform() error {
 		return task.remove()
 	}
 
+	if task.operation.Kind == protocol.KindErase {
+		return task.erase()
+	}
+
 	task.item.mutex.Lock()
 
 	recovered := task.item.recovered
@@ -520,6 +538,11 @@ func (task *errand) perform() error {
 	default:
 		return fail(codeUnsupported, fmt.Errorf("unknown operation kind %q", task.operation.Kind))
 	}
+}
+
+// departing reports whether the operation leaves nothing to describe.
+func (task *errand) departing() bool {
+	return task.operation.Kind == protocol.KindRemove || task.operation.Kind == protocol.KindErase
 }
 
 func (task *errand) controlled() bool {
@@ -608,6 +631,8 @@ func (task *errand) deploy(engine *deploy.Engine) error {
 		Name:      task.operation.Name,
 		Placement: task.operation.Placement,
 		Ports:     ports,
+		Reserved:  task.agent.ports.reserved(task.item.id),
+		Handled:   task.item.settlement().Handled,
 	}
 
 	spec := Spec{
@@ -615,11 +640,17 @@ func (task *errand) deploy(engine *deploy.Engine) error {
 		Owner:     task.agent.id,
 		Name:      settled.Name,
 		Directory: engine.Location(),
+		Storage:   task.agent.storage(task.item.id),
 		Workload:  workload,
+		Registry:  task.operation.Registry,
 	}
 
 	if err := task.provider.Prepare(task.soft, spec); err != nil {
 		return task.interpret(codeProvider, err)
+	}
+
+	if err := task.weigh(spec); err != nil {
+		return err
 	}
 
 	if err := engine.Check(tree); err != nil {
@@ -733,7 +764,28 @@ func (task *errand) deploy(engine *deploy.Engine) error {
 		task.agent.logger.Warn("Removing old releases failed.", "instance", task.item.id, "error", err)
 	}
 
+	settled.Reserved = task.agent.ports.settle(task.item.id, workload.Ports)
+
 	return task.settle(settled)
+}
+
+// weigh refuses to start an application that would be stopped again because of what it stores.
+func (task *errand) weigh(spec Spec) error {
+	if !task.controlled() || !task.operation.Running && task.operation.Kind == protocol.KindDeploy {
+		return nil
+	}
+
+	err := task.agent.assay(task.soft, task.provider, spec)
+
+	if errors.Is(err, errExceeded) {
+		return fail(codeExceeded, err)
+	}
+
+	if err != nil {
+		return task.interpret(codeProvider, err)
+	}
+
+	return nil
 }
 
 func (task *errand) matches(engine *deploy.Engine, tree deploy.Tree) (bool, error) {
@@ -772,6 +824,10 @@ func (task *errand) warn(promotion deploy.Promotion) {
 
 // launch makes the provider run the definition and waits until it is ready.
 func (task *errand) launch(spec Spec, running bool) error {
+	if err := task.agent.furnish(spec); err != nil {
+		return fail(codeStart, err)
+	}
+
 	if err := task.provider.Ensure(task.hard, spec); err != nil {
 		return fail(codeStart, err)
 	}
@@ -1073,6 +1129,8 @@ func (task *errand) restage(engine *deploy.Engine) (script, Spec, error) {
 		return script{}, spec, err
 	}
 
+	spec.Registry = task.operation.Registry
+
 	tree, err := engine.Active()
 
 	if err != nil {
@@ -1151,8 +1209,14 @@ func (task *errand) start(engine *deploy.Engine, restart bool) error {
 		return err
 	}
 
+	spec.Registry = task.operation.Registry
+
 	if err := task.provider.Prepare(task.soft, spec); err != nil {
 		return task.interpret(codeProvider, err)
+	}
+
+	if err := task.weigh(spec); err != nil {
+		return err
 	}
 
 	before, err := task.provider.Observe(task.soft, task.item.id)
@@ -1351,6 +1415,8 @@ func (task *errand) interpret(code string, err error) error {
 		return fail(codeForeign, err)
 	case errors.Is(err, ErrAbsent):
 		return fail(codeMissing, err)
+	case errors.Is(err, ErrUnsupported):
+		return fail(codeUnsupported, err)
 	case errors.Is(err, errAllocation):
 		return fail(codePorts, err)
 	case errors.Is(err, ErrNetworks):

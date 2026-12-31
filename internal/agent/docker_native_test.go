@@ -1,0 +1,426 @@
+package agent
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/containerd/errdefs"
+	"github.com/moby/moby/api/types/container"
+	"github.com/moby/moby/client"
+
+	"github.com/vontask/runtime/internal/protocol"
+	"github.com/vontask/runtime/internal/release"
+	"github.com/vontask/runtime/internal/resolve"
+)
+
+// registryImage is removed again when the test had to pull it.
+const registryImage = "registry:2.8.3"
+
+// site runs a real agent with a real engine against the control plane held in memory.
+type site struct {
+	*rig
+	docker   *Docker
+	instance string
+	stop     func()
+}
+
+func newSite(t *testing.T) *site {
+	t.Helper()
+	if testing.Short() {
+		t.Skip("needs a Docker engine")
+	}
+	docker, err := NewDocker(testRanges, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := docker.Probe(t.Context()); err != nil {
+		t.Skipf("no Docker engine: %v", err)
+	}
+	s := &site{rig: newRig(t), docker: docker, instance: fmt.Sprintf("test-%d", time.Now().UnixNano())}
+	_, err = docker.engine.ImageInspect(t.Context(), testImage)
+	pulled := errdefs.IsNotFound(err)
+	t.Cleanup(func() {
+		if s.stop != nil {
+			s.stop()
+		}
+		if err := docker.Remove(context.Background(), s.instance); err != nil {
+			t.Error(err)
+		}
+		if pulled {
+			_, _ = docker.engine.ImageRemove(context.Background(), testImage, client.ImageRemoveOptions{})
+		}
+		_ = docker.Close()
+	})
+	s.launch()
+
+	return s
+}
+
+func (s *site) launch() {
+	s.t.Helper()
+	agent, err := New(Settings{
+		Address: s.plane.server.URL, Token: "token", Directory: s.directory, Providers: []Provider{s.docker}, Substitute: resolve.Substitute, fault: s.fault,
+	})
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() { done <- agent.Run(ctx) }()
+	s.stop = func() {
+		cancel()
+		if err := <-done; err != nil {
+			s.t.Error(err)
+		}
+		s.stop = nil
+	}
+}
+
+func (s *site) wait(what string, condition func() bool) {
+	s.t.Helper()
+	for limit := time.Now().Add(90 * time.Second); !condition(); time.Sleep(20 * time.Millisecond) {
+		if time.Now().After(limit) {
+			s.t.Fatalf("timed out waiting until %s", what)
+		}
+	}
+}
+
+func (s *site) run(id string, kind protocol.Kind, source *protocol.Release) (result protocol.Result) {
+	s.t.Helper()
+	s.push(protocol.Operation{ID: id, InstanceID: s.instance, Kind: kind, Running: true, Release: source})
+	s.wait("operation "+id+" ends", func() (found bool) {
+		s.plane.with(func() { result, found = s.plane.results[id] })
+
+		return found
+	})
+
+	return result
+}
+
+func (s *site) inspect() container.InspectResponse {
+	s.t.Helper()
+	items, err := s.docker.find(s.t.Context(), client.Filters{}.Add("label", labelInstance+"="+s.instance))
+	if err != nil || len(items) != 1 {
+		s.t.Fatalf("containers = %v, %v", items, err)
+	}
+	result, err := s.docker.engine.ContainerInspect(s.t.Context(), items[0].ID, client.ContainerInspectOptions{})
+	if err != nil {
+		s.t.Fatal(err)
+	}
+
+	return result.Container
+}
+
+func (s *site) script(id, script string, change func(*release.Workload)) *protocol.Release {
+	return s.native(id, id, func(workload *release.Workload) {
+		workload.Image, workload.StopSeconds = testImage, 1
+		workload.Command = []string{"sh", "-c", script}
+		change(workload)
+	})
+}
+
+// Every limit is what the kernel applies to the container, and a volume keeps its content through a release that
+// replaces the container and through the removal of the instance.
+func TestDockerEnforcesLimitsAndKeepsVolumes(t *testing.T) {
+	s := newSite(t)
+	offered, err := s.docker.Enforce(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	limits := release.Limits{MemoryBytes: 64 << 20, SwapBytes: 16 << 20, CPUMillis: 750, Processes: 40, DiskBytes: 200 << 20}
+	// Either the kernel applies a disk weight, or the release is refused before anything exists.
+	if slices.Contains(offered, protocol.CapabilityTrafficLimit) {
+		weighted := s.run("o0", protocol.KindDeploy, s.script("r0", "exec sleep 600", func(workload *release.Workload) { workload.Limits.IOWeight = 300 }))
+		if weighted.Status == protocol.StatusSucceeded {
+			limits.IOWeight = 300
+		} else if weighted.Code != codeUnsupported || len(weighted.Events) > 2 {
+			t.Fatalf("result = %+v", weighted)
+		}
+		if offered, err := s.docker.Enforce(t.Context()); err != nil || slices.Contains(offered, protocol.CapabilityTrafficLimit) != (limits.IOWeight > 0) {
+			t.Errorf("limits = %v, %v", offered, err)
+		}
+	}
+	const facts = "cd /sys/fs/cgroup && cat memory.max memory.swap.max pids.max cpu.max >/data/facts; "
+	result := s.run("o1", protocol.KindDeploy, s.script("r1", facts+"echo saved >/data/world/level; exec sleep 600", func(workload *release.Workload) {
+		workload.Limits = limits
+		workload.Volumes = []release.Volume{{Name: "world", Mount: "/data/world"}}
+	}))
+	succeed(t, result)
+	host := s.inspect().HostConfig
+	if host.Memory != limits.MemoryBytes || host.MemorySwap != limits.MemoryBytes+limits.SwapBytes || host.NanoCPUs != 750_000_000 || *host.PidsLimit != 40 || int(host.BlkioWeight) != limits.IOWeight {
+		t.Errorf("host configuration = %+v", host.Resources)
+	}
+	facts1 := strings.Fields(s.live(s.instance, "facts"))
+	if want := []string{"67108864", "16777216", "40", "75000", "100000"}; !slices.Equal(facts1, want) {
+		t.Errorf("the kernel applies %v, want %v", facts1, want)
+	}
+	saved := filepath.Join(s.directory, "volumes", s.instance, "world", "level")
+	first := s.inspect().ID
+	succeed(t, s.run("o2", protocol.KindDeploy, s.script("r2", "cat /world/level >/data/seen; exec sleep 600", func(workload *release.Workload) {
+		workload.Volumes = []release.Volume{{Name: "world", Mount: "/world"}}
+	})))
+	if got := s.live(s.instance, "seen"); got != "saved\n" || s.inspect().ID == first {
+		t.Errorf("the new container saw %q", got)
+	}
+	succeed(t, s.run("o3", protocol.KindRemove, nil))
+	if content, err := os.ReadFile(saved); err != nil || string(content) != "saved\n" {
+		t.Fatalf("volume = %q, %v", content, err)
+	}
+	// The agent restarts while it erases, and the next attempt completes the deletion.
+	interrupted := make(chan struct{}, 1)
+	s.stop()
+	s.fault = func(step string) error {
+		if step != "erase:volumes" {
+			return nil
+		}
+		select {
+		case interrupted <- struct{}{}:
+		default:
+		}
+
+		return errors.New("the power failed")
+	}
+	s.launch()
+	if result := s.run("o4", protocol.KindErase, nil); result.Status != protocol.StatusFailed || len(interrupted) != 1 {
+		t.Fatalf("result = %+v", result)
+	}
+	s.stop()
+	s.fault = nil
+	s.launch()
+	succeed(t, s.run("o5", protocol.KindErase, nil))
+	if _, err := os.Stat(filepath.Dir(filepath.Dir(saved))); !errors.Is(err, os.ErrNotExist) {
+		t.Errorf("the volume is still there: %v", err)
+	}
+}
+
+func TestDockerRefusesMoreProcessorsThanTheMachineHas(t *testing.T) {
+	s := newSite(t)
+	result := s.run("o1", protocol.KindDeploy, s.script("r1", "exec sleep 600", func(workload *release.Workload) { workload.Limits.CPUMillis = 10_000_000 }))
+	if result.Code != codeUnsupported || !strings.Contains(result.Message, "CPU limit") {
+		t.Fatalf("result = %+v", result)
+	}
+}
+
+// The application works until it is asked to fail, then crashes at every start. The agent restarts in the middle of the
+// loop, and the application stays stopped after the limit in its policy.
+func TestDockerStopsACrashLoop(t *testing.T) {
+	s := newSite(t)
+	const script = `echo run >>/data/runs; echo "password $P"; while [ ! -e /data/fail ]; do sleep 0.1; done; echo giving up; exit 7`
+	succeed(t, s.run("o1", protocol.KindDeploy, s.script("r1", script, func(workload *release.Workload) {
+		workload.Crash = &release.Crash{Restarts: 3}
+	})))
+	if policy := s.inspect().HostConfig.RestartPolicy.Name; policy != container.RestartPolicyDisabled {
+		t.Errorf("the engine restarts the container as well: %s", policy)
+	}
+	runs := func() int { return strings.Count(s.live(s.instance, "runs"), "run") }
+	s.stop()
+	s.fault = func(step string) error {
+		if step == "crash:record" && runs() == 2 {
+			return errors.New("the power failed")
+		}
+
+		return nil
+	}
+	s.launch()
+	if err := os.WriteFile(filepath.Join(s.directory, "instances", s.instance, "files", "fail"), nil, 0o666); err != nil {
+		t.Fatal(err)
+	}
+	s.wait("the loop reaches the interruption", func() bool { return runs() == 2 && !s.inspect().State.Running })
+	s.stop()
+	s.fault = nil
+	s.launch()
+	var last protocol.Instance
+	s.wait("the application is given up", func() (failed bool) {
+		s.plane.with(func() {
+			if report := s.plane.reports[len(s.plane.reports)-1]; len(report.Instances) == 1 {
+				last = report.Instances[0]
+				failed = last.State == protocol.StateFailed
+			}
+		})
+
+		return failed && s.settled(s.instance).Halted == haltCrashes
+	})
+	if runs() != 4 || !strings.Contains(last.Message, "crash policy") {
+		t.Errorf("runs = %d, instance = %+v", runs(), last)
+	}
+	seen := map[string]protocol.Crash{}
+	s.wait("every crash is delivered", func() bool {
+		for _, crash := range s.crashes() {
+			seen[crash.ID] = crash
+		}
+
+		return len(seen) == 4
+	})
+	for _, crash := range seen {
+		if crash.ExitCode != 7 || strings.Contains(crash.Output, "hunter2") || !strings.Contains(crash.Output, "password") || !strings.HasSuffix(crash.Output, "giving up") {
+			t.Errorf("crash = %+v", crash)
+		}
+	}
+}
+
+func TestDockerReportsMemoryExhaustion(t *testing.T) {
+	s := newSite(t)
+	const script = `while [ ! -e /data/fail ]; do sleep 0.1; done; exec tail /dev/zero`
+	succeed(t, s.run("o1", protocol.KindDeploy, s.script("r1", script, func(workload *release.Workload) {
+		workload.Crash = &release.Crash{}
+		workload.Limits.MemoryBytes = 32 << 20
+	})))
+	if err := os.WriteFile(filepath.Join(s.directory, "instances", s.instance, "files", "fail"), nil, 0o666); err != nil {
+		t.Fatal(err)
+	}
+	s.wait("the crash is delivered", func() bool { return len(s.crashes()) == 1 })
+	if crash := s.crashes()[0]; !crash.MemoryExhausted || crash.Restarted || crash.ExitCode != 137 {
+		t.Errorf("crash = %+v", crash)
+	}
+}
+
+// Without a policy the engine restarts the application, and the exit is recorded all the same.
+func TestDockerRecordsExitsThatTheEngineRestarts(t *testing.T) {
+	s := newSite(t)
+	const script = `while [ ! -e /data/fail ]; do sleep 0.1; done; rm /data/fail; echo giving up; exit 9`
+	succeed(t, s.run("o1", protocol.KindDeploy, s.script("r1", script, func(*release.Workload) {})))
+	if err := os.WriteFile(filepath.Join(s.directory, "instances", s.instance, "files", "fail"), nil, 0o666); err != nil {
+		t.Fatal(err)
+	}
+	s.wait("the crash is delivered", func() bool { return len(s.crashes()) == 1 })
+	if crash := s.crashes()[0]; crash.ExitCode != 9 || !crash.Restarted || crash.Output != "giving up" {
+		t.Errorf("crash = %+v", crash)
+	}
+	s.wait("the engine restarted it", func() bool { return s.inspect().State.Running })
+}
+
+// An image comes from a registry that needs a password. Cleanup removes it once nothing uses it, and never an image
+// that was already on the machine.
+func TestDockerPullsFromAPrivateRegistryAndCleansUp(t *testing.T) {
+	s := newSite(t)
+	s.stop()
+	ctx, engine := t.Context(), s.docker.engine
+	acquire := func(image string) {
+		t.Helper()
+		if _, err := engine.ImageInspect(ctx, image); err == nil {
+			return
+		}
+		response, err := engine.ImagePull(ctx, image, client.ImagePullOptions{})
+		if err == nil {
+			err = response.Wait(ctx)
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() {
+			_, _ = engine.ImageRemove(context.Background(), image, client.ImageRemoveOptions{PruneChildren: true})
+		})
+	}
+	acquire(registryImage)
+	acquire(testImage)
+	const password = "registry-hunter2"
+	directory := t.TempDir()
+	if err := os.WriteFile(filepath.Join(directory, "htpasswd"), []byte("robot:$2a$05$Im.iVR9mpAr09WZ7Nhvs4uyhqE40u.FWjbUP/zLt7wMAqiqirSybe\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	// The engine speaks plain HTTP only with its own loopback address, which on a desktop is that of a virtual machine.
+	host := fmt.Sprintf("127.0.0.1:%d", 41000+os.Getpid()%1000)
+	created, err := engine.ContainerCreate(ctx, client.ContainerCreateOptions{
+		Name: "vontask-registry-" + s.instance,
+		Config: &container.Config{Image: registryImage, Env: []string{
+			"REGISTRY_AUTH=htpasswd", "REGISTRY_AUTH_HTPASSWD_REALM=test", "REGISTRY_AUTH_HTPASSWD_PATH=/auth/htpasswd", "REGISTRY_HTTP_ADDR=" + host,
+		}},
+		HostConfig: &container.HostConfig{Binds: []string{directory + ":/auth:ro"}, NetworkMode: "host"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_, _ = engine.ContainerRemove(context.Background(), created.ID, client.ContainerRemoveOptions{Force: true, RemoveVolumes: true})
+	})
+	if _, err := engine.ContainerStart(ctx, created.ID, client.ContainerStartOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	access := &protocol.Registry{Host: host, Username: "robot", Password: password}
+	encoded, err := encodeAccess(*access)
+	if err != nil {
+		t.Fatal(err)
+	}
+	private := host + "/private/app:1"
+	if _, err := engine.ImageTag(ctx, client.ImageTagOptions{Source: testImage, Target: private}); err != nil {
+		t.Fatal(err)
+	}
+	s.wait("the registry accepts the image", func() bool {
+		pushed, err := engine.ImagePush(ctx, private, client.ImagePushOptions{RegistryAuth: encoded})
+
+		return err == nil && pushed.Wait(ctx) == nil
+	})
+	if _, err := engine.ImageRemove(ctx, private, client.ImageRemoveOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _, _ = engine.ImageRemove(context.Background(), private, client.ImageRemoveOptions{}) })
+
+	s.launch()
+	build := func(id string) *protocol.Release {
+		return s.script(id, "exec sleep 600", func(workload *release.Workload) { workload.Image = private })
+	}
+	deploy := func(id string, source *protocol.Release, access *protocol.Registry) (result protocol.Result) {
+		t.Helper()
+		s.push(protocol.Operation{ID: id, InstanceID: s.instance, Kind: protocol.KindDeploy, Running: true, Release: source, Registry: access})
+		s.wait("operation "+id+" ends", func() (found bool) {
+			s.plane.with(func() { result, found = s.plane.results[id] })
+
+			return found
+		})
+
+		return result
+	}
+	if result := deploy("o1", build("r1"), nil); result.Status != protocol.StatusFailed {
+		t.Fatalf("result without access = %+v", result)
+	}
+	wrong := *access
+	wrong.Password = "wrong-hunter2"
+	if result := deploy("o2", build("r1"), &wrong); result.Status != protocol.StatusFailed || strings.Contains(fmt.Sprint(result), wrong.Password) {
+		t.Fatalf("result with the wrong password = %+v", result)
+	}
+	succeed(t, deploy("o3", build("r1"), access))
+
+	later := time.Now().Add(time.Hour)
+	curate := func(needed map[string]bool) []string {
+		t.Helper()
+		removed, err := s.docker.Curate(ctx, needed, later)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		return removed
+	}
+	if removed := curate(nil); len(removed) != 0 {
+		t.Errorf("removed %v although a container uses it", removed)
+	}
+	succeed(t, s.run("o4", protocol.KindRemove, nil))
+	if removed := curate(map[string]bool{private: true}); len(removed) != 0 {
+		t.Errorf("removed %v although a release needs it", removed)
+	}
+	if removed, err := s.docker.Curate(ctx, nil, time.Now().Add(-time.Hour)); err != nil || len(removed) != 0 {
+		t.Errorf("removed %v too early: %v", removed, err)
+	}
+	if removed := curate(nil); !slices.Equal(removed, []string{private}) {
+		t.Errorf("removed %v", removed)
+	}
+	if _, err := engine.ImageInspect(ctx, private); !errdefs.IsNotFound(err) {
+		t.Errorf("the private image is still there: %v", err)
+	}
+	if _, err := engine.ImageInspect(ctx, testImage); err != nil {
+		t.Errorf("an image that was not Runtime's is gone: %v", err)
+	}
+	// Somebody pulled the same reference again after its removal, which makes it theirs.
+	if _, err := engine.ImageTag(ctx, client.ImageTagOptions{Source: testImage, Target: private}); err != nil {
+		t.Fatal(err)
+	}
+	if removed := curate(nil); len(removed) != 0 {
+		t.Errorf("removed %v, which somebody else tagged", removed)
+	}
+}

@@ -16,9 +16,11 @@ whether or not a workspace has policies, and no setting disables it.
 ## Coverage
 
 Authentication, permission, configuration, asset, retention, secret, policy, proposal, deployment, provisioning,
-reconciliation, operation, agent, webhook, and audit-setting changes are recorded with an outcome of `succeeded`, `failed`, or
-`denied`. Reading a secret value or exporting the audit log is also recorded, and so are console sessions, commands, and
-access to live files, as `instance-sessions.md` defines. Ordinary reads are not.
+reconciliation, operation, agent, webhook, and audit-setting changes are recorded with an outcome of `succeeded`,
+`failed`, or `denied`. Reading a secret value or exporting the audit log is also recorded, and so are console sessions, commands, and
+access to live files, as `instance-sessions.md` defines. Storing or deleting the access to an image registry is
+recorded with its host, and deleting the data of a removed instance with the names of the volumes. Ordinary reads are
+not.
 
 A record contains the time, actor, action, resource, scope, environment, outcome and code, request correlation ID,
 relevant revision, release, or operation, and the policy versions that decided it. It names secrets and versions, never

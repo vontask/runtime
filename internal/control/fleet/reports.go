@@ -148,6 +148,14 @@ func (handler *Handler) acceptReport(
 			return err
 		}
 
+		if err := storeCrashes(ctx, tx, caller, report.Crashes); err != nil {
+			return err
+		}
+
+		if err := storeRemains(ctx, tx, caller, report.Retained, now); err != nil {
+			return err
+		}
+
 		verdict.Fenced, err = findFenced(ctx, tx, caller, report.Instances)
 
 		if err != nil {

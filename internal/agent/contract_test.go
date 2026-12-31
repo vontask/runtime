@@ -41,10 +41,11 @@ func testContract(t *testing.T, b bench) {
 	_, adopts := provider.(Adopter)
 	_, speaks := provider.(Console)
 	_, tells := provider.(Teller)
+	_, oversees := provider.(Overseer)
 	for capability, able := range map[protocol.Capability]bool{
 		protocol.CapabilityDirectory: supplies, protocol.CapabilityHold: holds,
 		protocol.CapabilityAdoption: adopts, protocol.CapabilityConsole: speaks,
-		protocol.CapabilityOutput: tells,
+		protocol.CapabilityOutput: tells, protocol.CapabilityCrashes: oversees,
 	} {
 		if hasCapability(provider, capability) != able {
 			t.Errorf("the %s capability does not agree with the methods", capability)

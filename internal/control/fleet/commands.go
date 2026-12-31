@@ -9,6 +9,7 @@ import (
 
 	"github.com/vontask/runtime/internal/control/access"
 	"github.com/vontask/runtime/internal/control/audit"
+	"github.com/vontask/runtime/internal/control/database"
 	"github.com/vontask/runtime/internal/control/fault"
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
 	"github.com/vontask/runtime/internal/control/idempotency"
@@ -189,7 +190,12 @@ func checkCommand(found subject) error {
 	}
 }
 
-func findSubject(ctx context.Context, tx pgx.Tx, workspace uuid.UUID, instance uuid.UUID) (subject, error) {
+func findSubject(
+	ctx context.Context,
+	source database.Source,
+	workspace uuid.UUID,
+	instance uuid.UUID,
+) (subject, error) {
 	const statement = `
 		SELECT t.id, i.application_id, i.environment_id, i.agent_id, i.desired_release_id IS NOT NULL,
 			i.desired_removed, a.revoked_at IS NOT NULL, coalesce(p.capabilities, '{}')
@@ -214,5 +220,5 @@ func findSubject(ctx context.Context, tx pgx.Tx, workspace uuid.UUID, instance u
 		return found, err
 	}
 
-	return collectOne(ctx, tx, scan, "instance", statement, workspace, instance)
+	return collectOne(ctx, source, scan, "instance", statement, workspace, instance)
 }

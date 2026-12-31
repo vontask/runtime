@@ -8,6 +8,7 @@ import (
 	"maps"
 	"net/netip"
 	"path"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strconv"
@@ -30,6 +31,9 @@ const (
 	labelDigest = "com.vontask.runtime.digest"
 
 	labelPorts = "com.vontask.runtime.ports"
+
+	// labelSupervised marks a container that only the agent restarts, because its workload has a crash policy.
+	labelSupervised = "com.vontask.runtime.supervised"
 )
 
 var unsafeName = regexp.MustCompile(`[^a-zA-Z0-9_.-]+`)
@@ -48,6 +52,10 @@ type Docker struct {
 
 	// mutex is held from choosing a range until its network exists.
 	mutex sync.Mutex
+
+	shelf shelf
+
+	bounds bounds
 }
 
 // NewDocker reads the standard Docker environment variables and does not contact the engine. Instance networks come
@@ -93,12 +101,14 @@ func (docker *Docker) Capabilities() []protocol.Capability {
 		protocol.CapabilityAdoption,
 		protocol.CapabilityConsole,
 		protocol.CapabilityOutput,
+		protocol.CapabilityVolumes,
+		protocol.CapabilityCrashes,
 	}
 }
 
 // Probe returns the memory and processors available to containers.
 func (docker *Docker) Probe(ctx context.Context) (release.Resources, error) {
-	return measureEngine(ctx, docker.engine)
+	return docker.assess(ctx)
 }
 
 // List returns the agent's newest container for each instance label.
@@ -146,13 +156,15 @@ func (docker *Docker) Check(manifest release.Manifest) error {
 		return fmt.Errorf("%w: user must be a numeric user or user:group", ErrWorkload)
 	}
 
+	if err := checkVolumes(manifest); err != nil {
+		return err
+	}
+
 	return checkReadiness(workload)
 }
 
 // Prepare creates the instance's network and pulls the image when they are absent.
 func (docker *Docker) Prepare(ctx context.Context, spec Spec) error {
-	image := spec.Workload.Image
-
 	if err := docker.Check(release.Manifest{Workload: spec.Workload}); err != nil {
 		return err
 	}
@@ -166,29 +178,15 @@ func (docker *Docker) Prepare(ctx context.Context, spec Spec) error {
 		return err
 	}
 
-	_, err := docker.engine.ImageInspect(ctx, image)
-
-	if err == nil {
-		return nil
+	if err := docker.admit(ctx, spec.Workload); err != nil {
+		return err
 	}
 
-	if !errdefs.IsNotFound(err) {
-		return fmt.Errorf("inspect image %s: %w", image, err)
+	if err := docker.acquire(ctx, spec); err != nil {
+		return err
 	}
 
-	response, err := docker.engine.ImagePull(ctx, image, client.ImagePullOptions{})
-
-	if err != nil {
-		return fmt.Errorf("pull image %s: %w", image, err)
-	}
-
-	defer response.Close()
-
-	if err := response.Wait(ctx); err != nil {
-		return fmt.Errorf("pull image %s: %w", image, err)
-	}
-
-	return nil
+	return docker.rehearse(ctx, spec.Workload)
 }
 
 // Ensure recreates the container when its definition changed. Everything worth keeping is in the mounted directory.
@@ -279,24 +277,38 @@ func (docker *Docker) Ensure(ctx context.Context, spec Spec) error {
 		LogConfig:     engineLog,
 	}
 
-	host.Memory = workload.Resources.MemoryBytes
-	host.NanoCPUs = workload.Resources.CPUMillis * 1_000_000
+	for _, volume := range workload.Volumes {
+		host.Mounts = append(host.Mounts, mount.Mount{
+			Type: mount.TypeBind, Source: filepath.Join(spec.Storage, volume.Name), Target: volume.Mount,
+		})
+	}
+
+	if workload.Crash != nil {
+		settings.Labels[labelSupervised] = "true"
+	}
 
 	if err := docker.isolate(ctx, spec, host); err != nil {
 		return err
 	}
 
-	options := client.ContainerCreateOptions{Config: settings, HostConfig: host, Name: containerName(spec)}
+	confineResources(workload, host)
 
-	if _, err := docker.engine.ContainerCreate(ctx, options); err != nil {
+	options := client.ContainerCreateOptions{Config: settings, HostConfig: host, Name: containerName(spec)}
+	created, err := docker.engine.ContainerCreate(ctx, options)
+
+	if err != nil {
 		return fmt.Errorf("create container: %w", err)
+	}
+
+	if err := inspectWarnings(workload, created.Warnings); err != nil {
+		return errors.Join(err, docker.erase(ctx, created.ID))
 	}
 
 	return nil
 }
 
 // Start enables restarts before starting, so a crash in between cannot leave a running container that stays down after
-// its first failure.
+// its first failure. The agent restarts a container with a crash policy, so the engine must not.
 func (docker *Docker) Start(ctx context.Context, instance string) error {
 	items, err := docker.mine(ctx, instance)
 
@@ -309,8 +321,13 @@ func (docker *Docker) Start(ctx context.Context, instance string) error {
 	}
 
 	id := items[0].ID
+	mode := container.RestartPolicyUnlessStopped
 
-	if err := docker.restrict(ctx, id, container.RestartPolicyUnlessStopped); err != nil {
+	if items[0].Labels[labelSupervised] != "" {
+		mode = container.RestartPolicyDisabled
+	}
+
+	if err := docker.restrict(ctx, id, mode); err != nil {
 		return err
 	}
 

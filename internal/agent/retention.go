@@ -25,6 +25,10 @@ const (
 func (agent *Agent) sweep(ctx context.Context) {
 	agent.reclaim(ctx)
 
+	if err := agent.curate(ctx); err != nil {
+		agent.logger.Error("Removing unused images failed and will be retried.", "error", err)
+	}
+
 	if agent.settings.Retention > 0 {
 		if err := agent.discard(ctx); err != nil {
 			agent.logger.Error("Erasing retired instances failed and will be retried.", "error", err)

@@ -18,7 +18,7 @@ what an agent may do from what it already holds, and how both sides agree again 
 
 | Without the control plane | Allowed |
 | --- | --- |
-| Applications keep running, including a provider restarting a crashed one on its active release | Yes |
+| Applications keep running, and crashed ones restart on their active release within their crash policy | Yes |
 | Starting active releases again after the machine restarts, for instances that should be running | Yes |
 | Finishing a promotion that has begun, or restoring the last known good release after it fails | Yes |
 | Recovering an interrupted promotion from its journal | Yes |
@@ -108,7 +108,7 @@ Several observations of one path are reduced to the first and latest content plu
 ## Evidence journal
 
 The agent keeps an append-only journal of consequential local events: operations begun and ended, promotion, rollback,
-recovery, drift, restoration, policy refusals, and lost contact. An event is flushed to disk before the action it
+recovery, crashes, exceeded storage limits, removed images, drift, restoration, policy refusals, and lost contact. An event is flushed to disk before the action it
 announces begins, and its outcome follows as a second event. An announcement without an outcome therefore shows that the
 agent was interrupted.
 
