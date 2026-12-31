@@ -128,6 +128,9 @@ history or changing permissions unexpectedly.
 - [x] Encrypted secrets with immutable versions and audited reveal
 - [x] Secret rotation that identifies affected applications and creates their releases
 - [x] Master key rotation without downtime
+- [ ] Shared detection of credentials, with inherited rules, mappings, and exceptions
+- [ ] Credentials caught in files, patches, variables, imports, and uploads before they are stored
+- [ ] Conversion of variables into secrets and back, one at a time and in bulk
 - [ ] External secret stores
 
 **Complete when** property and fuzz tests hold for every format, and a scan of logs, errors, events, audit records, and
@@ -281,6 +284,9 @@ placed using only public interfaces.
 - [ ] Observable decisions and deferred changes
 - [ ] Discovery of unmanaged files with metadata, limits, and sensitive-file detection
 - [ ] Reviewed adoption of discovered files
+- [ ] Automatic adoption of new files where policy asks for it
+- [ ] Changed and discovered binaries in asset storage
+- [ ] Adoption of detected credentials as secrets, with references left in the configuration
 
 **Complete when** every Loop and discovery entry in the regression catalogue is covered by a deterministic test or
 recorded as intentionally different, and simulated concurrent edits converge without publishing a secret.

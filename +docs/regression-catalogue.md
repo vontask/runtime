@@ -26,6 +26,7 @@ stated reason. **introduce** adds a requirement the reference never had. Cite it
 - [Destructive-Change Protection](#destructive-change-protection) - **Mandatory:** Stopping damage from being recorded
   as intent.
 - [Discovery](#discovery) - **Mandatory:** Finding configuration that nothing owns yet.
+- [Sensitive Values](#sensitive-values) - **Mandatory:** Detecting, adopting, and converting credentials.
 - [Providers And Inventory](#providers-and-inventory) - **Mandatory:** What agents and the control plane may conclude
   from observation.
 - [Failure Isolation And Reporting](#failure-isolation-and-reporting) - **Mandatory:** Keeping one fault small and
@@ -975,6 +976,88 @@ credential-like, or oversized content.
 cannot fix.
 
 **Evidence:** a7fe5a69c, `tests/test_discovery_daemon.py::test_too_many_rows_fail_once_back_off_and_recover`
+
+## Sensitive Values
+
+### RC-SEN-01
+
+**Disposition:** introduce. A webhook address, a nested database password, or a simple password such as `minecraft` is
+captured from a live file and appears in a preview, revision, or log.
+
+**Required:** Recognise it by name, section, address, or format before it leaves the machine, and withhold or replace it
+there.
+
+**Contract:** [Detection](sensitive-values.md#detection)
+
+### RC-SEN-02
+
+**Disposition:** introduce. Names such as `password-min-length`, `tokenizer`, and `keyboard` are taken for credentials,
+so people switch the protection off.
+
+**Required:** Weigh names together with their values, and let an administrator correct one key without weakening the
+rest.
+
+**Contract:** [Detection policies](sensitive-values.md#detection-policies)
+
+### RC-SEN-03
+
+**Disposition:** introduce. A finding, error, or audit record describes a credential closely enough to guess it, for
+example through an unkeyed digest of a file that holds one short password.
+
+**Required:** Report place, kind, and confidence only, and key such digests on the machine.
+
+**Contract:** [Rules for every path](sensitive-values.md#rules-for-every-path)
+
+### RC-SEN-04
+
+**Disposition:** introduce. Discovery leaves out every file that mentions a database, or adopts the files in which a
+database stores its data.
+
+**Required:** Adopt connection settings with their credentials as secrets, and leave out stored data.
+
+**Contract:** [Adopting credentials](sensitive-values.md#adopting-credentials)
+
+### RC-SEN-05
+
+**Disposition:** introduce. A credential adopted from one server replaces a secret that other applications share, or
+takes over a variable that happens to have the same name.
+
+**Required:** Give names deterministically, never take over another definition, and hold changes to shared secrets.
+
+**Contract:** [Adopting credentials](sensitive-values.md#adopting-credentials)
+
+### RC-SEN-06
+
+**Disposition:** introduce. A new secret version reaches running applications before its proposal is approved.
+
+**Required:** Stage the version and create it only in the transaction that publishes the change.
+
+**Contract:** [Adopting credentials](sensitive-values.md#adopting-credentials)
+
+### RC-SEN-07
+
+**Disposition:** introduce. A script or a stale dialog turns secrets into plaintext that nobody confirmed.
+
+**Required:** Refuse the conversion without a confirmation for exactly these entries, versions, and this caller.
+
+**Contract:** [Conversion](sensitive-values.md#conversion)
+
+### RC-SEN-08
+
+**Disposition:** introduce. A bulk conversion fails halfway and leaves references without a definition, or a variable
+and a secret both in use.
+
+**Required:** Convert everything in one transaction, or nothing, and keep the resolved files identical.
+
+**Contract:** [Conversion](sensitive-values.md#conversion)
+
+### RC-SEN-09
+
+**Disposition:** introduce. A converted variable is considered safe although earlier revisions still show its value.
+
+**Required:** Count and name the places where the plaintext remains, and recommend a new value.
+
+**Contract:** [Conversion](sensitive-values.md#conversion)
 
 ## Providers And Inventory
 
