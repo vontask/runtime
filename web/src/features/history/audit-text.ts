@@ -37,6 +37,7 @@ const PHRASES: Readonly<Record<string, string>> = {
     "file.written": "Saved a file",
     "governance.overridden": "Overrode approval requirements",
     "deployment.held": "Held deployment for approval",
+    "target.live_blocked": "Could not apply published configuration",
     "retention.updated": "Changed how long audit records are kept",
     "content_retention.updated": "Changed which releases and revisions keep their assets",
     "audit.exported": "Exported audit records",

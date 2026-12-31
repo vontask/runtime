@@ -5840,6 +5840,32 @@ components:
         maxUnavailable: {type: integer}
         activeReleaseId: {type: string, format: uuid}
         status: {$ref: '#/components/schemas/TargetStatus'}
+        live: {$ref: '#/components/schemas/LiveApplication'}
+        updatedAt: {type: string, format: date-time}
+    LiveApplicationState:
+      type: string
+      description: >-
+        `current` runs the newest revision. `applying` has an unfinished deployment. `waiting` goes on by itself once
+        the reason has passed. `paused` leaves a newer decision about the target alone until the next revision.
+        `blocked` needs somebody to act.
+      enum: [current, applying, waiting, paused, blocked]
+    LiveApplication:
+      type: object
+      description: >-
+        How published configuration reaches a target whose Loop policy sets `apply` to `live`. Absent everywhere else.
+      required: [state, revision, updatedAt]
+      properties:
+        state: {$ref: '#/components/schemas/LiveApplicationState'}
+        revision: {type: integer, format: int64, description: The newest revision that was compared with the active release.}
+        code:
+          type: string
+          description: >-
+            Why the revision is not in place. `restart_required` means that more than files changed, so only an
+            ordinary deployment applies it.
+          example: restart_required
+        message: {type: string}
+        path: {type: string, description: The file that the reason is about.}
+        deploymentId: {type: string, format: uuid}
         updatedAt: {type: string, format: date-time}
     TargetStatus:
       type: object
@@ -5880,7 +5906,7 @@ components:
     DeploymentStepState: {type: string, enum: [pending, running, succeeded, failed, cancelled]}
     Deployment:
       type: object
-      required: [id, kind, applicationId, environmentId, releaseId, state, cancelling, failureThreshold, automaticRollback, progress, author, createdAt]
+      required: [id, kind, applicationId, environmentId, releaseId, state, cancelling, failureThreshold, automaticRollback, live, progress, author, createdAt]
       properties:
         id: {type: string, format: uuid}
         kind: {$ref: '#/components/schemas/DeploymentKind'}
@@ -5894,6 +5920,7 @@ components:
         failureThreshold: {type: integer, description: How many failed instances stop the deployment.}
         automaticRollback: {type: boolean, description: Whether a failure returns the previous release by itself.}
         rollbackOf: {type: string, format: uuid, description: The failed deployment that this one undoes.}
+        live: {type: boolean, description: Whether the files are replaced while the application keeps running.}
         progress: {$ref: '#/components/schemas/DeploymentProgress'}
         steps:
           type: array

@@ -13,7 +13,7 @@ CREATE INDEX policies_retained ON policies (workspace_id) INCLUDE (version) WHER
 CREATE TABLE policy_bundles (
     agent_id uuid PRIMARY KEY REFERENCES agents ON DELETE CASCADE,
     workspace_id uuid NOT NULL REFERENCES workspaces ON DELETE CASCADE,
-    -- Zero only inside the transaction that creates the row.
+    -- Zero while no loop policy has covered an instance of the agent, so that there is no bundle yet.
     version bigint NOT NULL,
     -- The exact bytes that a signature covers.
     payload bytea NOT NULL,

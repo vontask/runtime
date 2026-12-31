@@ -257,6 +257,9 @@ for ordinary changes, and a share alone stops small ones. Both can be configured
 **Loop has no publisher among instances.** Instances that made the same change agree, and different content is a conflict
 for a person. Choosing the first or lowest instance would silently discard the others' edits.
 
+**Live application never overrules a deployment.** It acts only on configuration that is newer than the last deployment
+request. Without this rule it would undo every rollback within seconds and repeat every failure.
+
 **Loop writes for the edited environment unless policy says otherwise.** The machine shows only what that environment
 received, so the change says nothing about the others.
 

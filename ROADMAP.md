@@ -281,7 +281,7 @@ placed using only public interfaces.
   create or edit them, and nothing acts on them yet
 - [ ] **Partial:** Baselines and change detection on the agent. The deployment engine finds changed files, compares them
   with their baseline, and restores them with a backup. The agent does not call it yet
-- [ ] Inbound application of published configuration without a restart
+- [x] Inbound application of published configuration without a restart
 - [ ] Live edits returned as scoped patches with provenance
 - [ ] **Partial:** Protected substitutions restored before publication. References are restored from recorded positions,
   and secrets are withheld. Nothing is sent or published yet

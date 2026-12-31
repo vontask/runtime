@@ -971,6 +971,33 @@ func (e InstanceState) Valid() bool {
 	}
 }
 
+// Defines values for LiveApplicationState.
+const (
+	LiveApplicationStateApplying LiveApplicationState = "applying"
+	LiveApplicationStateBlocked  LiveApplicationState = "blocked"
+	LiveApplicationStateCurrent  LiveApplicationState = "current"
+	LiveApplicationStatePaused   LiveApplicationState = "paused"
+	LiveApplicationStateWaiting  LiveApplicationState = "waiting"
+)
+
+// Valid indicates whether the value is a known member of the LiveApplicationState enum.
+func (e LiveApplicationState) Valid() bool {
+	switch e {
+	case LiveApplicationStateApplying:
+		return true
+	case LiveApplicationStateBlocked:
+		return true
+	case LiveApplicationStateCurrent:
+		return true
+	case LiveApplicationStatePaused:
+		return true
+	case LiveApplicationStateWaiting:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for LoopApply.
 const (
 	ApplyLive   LoopApply = "live"
@@ -3000,8 +3027,11 @@ type Deployment struct {
 	ID               openapi_types.UUID `json:"id"`
 
 	// Kind `restart` restarts instances on the release they already have.
-	Kind    DeploymentKind `json:"kind"`
-	Message *string        `json:"message,omitempty"`
+	Kind DeploymentKind `json:"kind"`
+
+	// Live Whether the files are replaced while the application keeps running.
+	Live    bool    `json:"live"`
+	Message *string `json:"message,omitempty"`
 
 	// PreviousReleaseID The active release when the deployment started.
 	PreviousReleaseID *openapi_types.UUID `json:"previousReleaseId,omitempty"`
@@ -4351,6 +4381,29 @@ type LinkedIdentity struct {
 	ProviderName string             `json:"providerName"`
 }
 
+// LiveApplication How published configuration reaches a target whose Loop policy sets `apply` to `live`. Absent everywhere else.
+type LiveApplication struct {
+	// Code Why the revision is not in place. `restart_required` means that more than files changed, so only an ordinary deployment applies it.
+	//
+	// Example: restart_required
+	Code         *string             `json:"code,omitempty"`
+	DeploymentID *openapi_types.UUID `json:"deploymentId,omitempty"`
+	Message      *string             `json:"message,omitempty"`
+
+	// Path The file that the reason is about.
+	Path *string `json:"path,omitempty"`
+
+	// Revision The newest revision that was compared with the active release.
+	Revision int64 `json:"revision"`
+
+	// State `current` runs the newest revision. `applying` has an unfinished deployment. `waiting` goes on by itself once the reason has passed. `paused` leaves a newer decision about the target alone until the next revision. `blocked` needs somebody to act.
+	State     LiveApplicationState `json:"state"`
+	UpdatedAt time.Time            `json:"updatedAt"`
+}
+
+// LiveApplicationState `current` runs the newest revision. `applying` has an unfinished deployment. `waiting` goes on by itself once the reason has passed. `paused` leaves a newer decision about the target alone until the next revision. `blocked` needs somebody to act.
+type LiveApplicationState string
+
 // LivePath A path below the instance's live directory, with forward slashes.
 type LivePath = string
 
@@ -5621,9 +5674,12 @@ type Target struct {
 	EnvironmentID   openapi_types.UUID  `json:"environmentId"`
 	ID              openapi_types.UUID  `json:"id"`
 	Labels          Labels              `json:"labels"`
-	MaxUnavailable  int                 `json:"maxUnavailable"`
-	Provider        string              `json:"provider"`
-	Replicas        int                 `json:"replicas"`
+
+	// Live How published configuration reaches a target whose Loop policy sets `apply` to `live`. Absent everywhere else.
+	Live           *LiveApplication `json:"live,omitempty"`
+	MaxUnavailable int              `json:"maxUnavailable"`
+	Provider       string           `json:"provider"`
+	Replicas       int              `json:"replicas"`
 
 	// Status Instance counts from the latest agent reports.
 	Status    TargetStatus `json:"status"`
