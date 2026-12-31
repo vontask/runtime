@@ -6,10 +6,22 @@ import {beforeEach, expect, it, vi} from "vitest";
 import {buildTree} from "@/api/access";
 import {ScopeTree} from "@/app/scope-tree";
 
-import {scopes} from "./build";
+import {scope, scopes} from "./build";
 
 const opened = vi.fn();
-const tree = buildTree(scopes);
+
+let tree = buildTree(scopes);
+
+const included = {
+    relation: "included",
+    kind: "application",
+    id: "arena",
+    name: "Arena",
+    home: {id: "games", kind: "group", name: "Games", path: "/games"},
+    instances: 2,
+    waiting: 0,
+    expandable: true,
+};
 
 vi.mock("@/app/workspace", () => ({
     useWorkspace: () => ({
@@ -27,6 +39,7 @@ vi.mock("@/app/workspace", () => ({
 vi.mock("@tanstack/react-query", async original => ({
     ...await original<object>(),
     useQuery: () => ({data: undefined}),
+    useQueries: ({queries}: {queries: readonly unknown[]}) => queries.map(() => [included]),
 }));
 
 vi.mock("@tanstack/react-router", () => ({
@@ -39,6 +52,7 @@ vi.mock("@tanstack/react-router", () => ({
 
 beforeEach(() => {
     localStorage.clear();
+    tree = buildTree(scopes);
     opened.mockReset();
 });
 
@@ -85,4 +99,29 @@ it("filters by every word and says when nothing matches", async () => {
 
     await user.keyboard("{Escape}");
     expect(names()).toHaveLength(6);
+});
+
+it("shows what a group includes in words, and opens the same page from there", async () => {
+    const user = userEvent.setup();
+
+    tree = buildTree([...scopes, {...scope("event", "group", "root"), includes: true}]);
+
+    render(<ScopeTree />);
+
+    const row = screen.getByRole("treeitem", {name: "Arena. Lives in Games"});
+
+    expect(row).toHaveTextContent("Lives in Games");
+    expect(row).toHaveAttribute("aria-level", "3");
+    expect(screen.getByRole("treeitem", {name: "Arena"})).not.toHaveTextContent("Lives in");
+
+    screen.getByRole("treeitem", {name: "Event"}).focus();
+
+    await user.keyboard("{ArrowRight}");
+    expect(row).toHaveFocus();
+
+    await user.keyboard("{Enter}");
+    expect(opened).toHaveBeenCalledWith("arena");
+
+    await user.keyboard("{ArrowLeft}");
+    expect(screen.getByRole("treeitem", {name: "Event"})).toHaveFocus();
 });

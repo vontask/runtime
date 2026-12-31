@@ -544,7 +544,7 @@ export interface paths {
         put?: never;
         /**
          * Grant a role to a member or token.
-         * @description Fails with `forbidden` when the role includes a permission the caller does not hold there.
+         * @description Fails with `forbidden` when the role includes a permission the caller does not hold there. On a group with included members, `approval` also needs the permissions on each of those present, and `automatic` needs them at the workspace root, because a later member can belong to any application.
          */
         post: operations["createGrant"];
         delete?: never;
@@ -568,6 +568,122 @@ export interface paths {
         post?: never;
         /** Remove a grant. */
         delete: operations["deleteGrant"];
+        options?: never;
+        head?: never;
+        /**
+         * Change what a grant on a group does with included members.
+         * @description Changing it to `automatic` covers every included member at once, also those that wait or were rejected. Changing it to `approval` keeps the access that exists, and the other members wait. Changing it to `none` ends all access to included members.
+         */
+        patch: operations["updateGrant"];
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/instance-grants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List grants on single instances.
+         * @description Lists the grants on instances whose access the caller manages.
+         */
+        get: operations["listInstanceGrants"];
+        put?: never;
+        /**
+         * Grant a role on one instance.
+         * @description Needs `access.manage` and every permission of the role for the instance. Only permissions that concern an instance take effect. Fails with `role_ineffective` when the role has none.
+         */
+        post: operations["createInstanceGrant"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/instance-grants/{instanceGrantId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                instanceGrantId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove a grant on one instance. */
+        delete: operations["deleteInstanceGrant"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/instance-access-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List the included members that wait for approval in grants on groups.
+         * @description One change makes one request for each grant. A request lists only members whose access the caller manages.
+         */
+        get: operations["listInstanceAccessRequests"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/instance-access-requests/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve access to included members.
+         * @description Needs `access.manage` and every permission of each role for each member. Approves everything chosen, or nothing. Approving an application also approves its instances in that grant, including later ones. Fails with `request_changed` when a named member is no longer part of its request.
+         */
+        post: operations["approveInstanceAccess"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/instance-access-requests/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reject access to included members.
+         * @description Needs `access.manage` for each member. A rejected member is not offered again until it has left the group and returned. It can still be approved.
+         */
+        post: operations["rejectInstanceAccess"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -767,7 +883,10 @@ export interface paths {
          */
         get: operations["listScopes"];
         put?: never;
-        /** Create a group or application. */
+        /**
+         * Create a group or application.
+         * @description An application needs `scope.manage` at the parent. A group needs either that or `group.manage`.
+         */
         post: operations["createScope"];
         delete?: never;
         options?: never;
@@ -789,14 +908,166 @@ export interface paths {
         get: operations["getScope"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Delete a group that nothing uses.
+         * @description Needs `group.manage` or `scope.manage` at the group and its home. Fails with `group_in_use` while something has its home in the group, another group or a grant uses it, or configuration, policies, or history belong to it. The details list the uses that the caller can see and count the others. Included members are unaffected.
+         */
+        delete: operations["deleteScope"];
         options?: never;
         head?: never;
         /**
          * Rename or move a scope.
-         * @description Moving a scope changes the configuration and grants that everything beneath it inherits, so a new `parentId` publishes a revision. It needs `config.publish` at the scope as well as `scope.manage` at the scope, its present parent, and the new one. It is refused if it would introduce a violation, exactly as a publication is. Renaming publishes nothing.
+         * @description Moving a scope gives it another home, which changes the configuration and grants that everything beneath it inherits, so a new `parentId` publishes a revision. It needs `config.publish` at the scope as well as `scope.manage` at the scope, its present parent, and the new one. It is refused if it would introduce a violation, exactly as a publication is. Fails with `scope_cycle` when a group would contain itself through homes or inclusions, with the path in the details, and with `access_widened` when the move would extend a grant that the caller may not give. Renaming publishes nothing.
          */
         patch: operations["updateScope"];
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/scopes/{scopeId}/contents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                scopeId: components["parameters"]["ScopeId"];
+            };
+            cookie?: never;
+        };
+        /** Read what a group contains, as counts, and its rule. */
+        get: operations["getGroupContents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Include or remove members of a group, or change its rule.
+         * @description Needs `group.manage` at the group and permission to read each new member. The settings of a member stay as they are. Fails with `group_changed` when `version` is not the latest, with `scope_cycle` when the group would contain itself, and with `access_widened` when the change would extend an automatic grant that the caller may not give. Under other grants, new members wait for approval unless `approved` names them.
+         */
+        patch: operations["updateGroupContents"];
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/scopes/{scopeId}/contents/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                scopeId: components["parameters"]["ScopeId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Show what a change to the included members or rule would do, without making it. */
+        post: operations["previewGroupContents"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/scopes/{scopeId}/move/access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                scopeId: components["parameters"]["ScopeId"];
+            };
+            cookie?: never;
+        };
+        /** Show whose access another home would change, without moving anything. */
+        get: operations["previewMoveAccess"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/scopes/{scopeId}/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                scopeId: components["parameters"]["ScopeId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List one level of a group.
+         * @description Returns what lives in the group first, then what it only includes. Instances that a rule matches are not members of their own. List the instances of the group to see them.
+         */
+        get: operations["listGroupMembers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/scopes/{scopeId}/groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                scopeId: components["parameters"]["ScopeId"];
+            };
+            cookie?: never;
+        };
+        /** List the groups that include a group or application directly, besides its home. */
+        get: operations["listIncludingGroups"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/scopes/{scopeId}/instances": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                scopeId: components["parameters"]["ScopeId"];
+            };
+            cookie?: never;
+        };
+        /** List every instance of a group once, at any depth. */
+        get: operations["listGroupInstances"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/scopes/{scopeId}/instances/{instanceId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                scopeId: components["parameters"]["ScopeId"];
+                instanceId: components["parameters"]["InstancePath"];
+            };
+            cookie?: never;
+        };
+        /** Explain why an instance belongs to a group. */
+        get: operations["explainGroupInstance"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/workspaces/{workspaceId}/scopes/{scopeId}/move/preview": {
@@ -2580,6 +2851,183 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/workspaces/{workspaceId}/bulk-operations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List bulk operations, newest first.
+         * @description Lists the caller's own. Somebody who may control every instance of the workspace sees all of them.
+         */
+        get: operations["listBulkOperations"];
+        put?: never;
+        /**
+         * Start, stop, or restart many instances in the background.
+         * @description Send the digest of the targets that were confirmed. Fails with `targets_changed` when they are different now, with `bulk_empty` when there are none, and with `targets_refused` when `requireAll` is set and the caller may not act on one of them. Otherwise such an instance ends as `refused`. Fails with `too_many_targets` above 5,000 instances.
+         */
+        post: operations["createBulkOperation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/bulk-operations/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Show the instances that a bulk operation would act on. */
+        post: operations["previewBulkOperation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/bulk-operations/{bulkId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                bulkId: components["parameters"]["BulkPath"];
+            };
+            cookie?: never;
+        };
+        /** Read a bulk operation and how many instances have which result. */
+        get: operations["getBulkOperation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/bulk-operations/{bulkId}/results": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                bulkId: components["parameters"]["BulkPath"];
+            };
+            cookie?: never;
+        };
+        /** List the result of each instance. */
+        get: operations["listBulkResults"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/bulk-operations/{bulkId}/pause": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                bulkId: components["parameters"]["BulkPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stop starting work on further instances.
+         * @description Work that has begun continues.
+         */
+        post: operations["pauseBulkOperation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/bulk-operations/{bulkId}/resume": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                bulkId: components["parameters"]["BulkPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Continue a paused bulk operation.
+         * @description Failures so far no longer count towards the limit.
+         */
+        post: operations["resumeBulkOperation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/bulk-operations/{bulkId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                bulkId: components["parameters"]["BulkPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel what a bulk operation has not begun.
+         * @description Work that has begun continues and keeps its result.
+         */
+        post: operations["cancelBulkOperation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/bulk-operations/{bulkId}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                bulkId: components["parameters"]["BulkPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Repeat an ended bulk operation for the failed instances only.
+         * @description Fails with `bulk_active` until it has ended, and with `bulk_empty` when nothing failed.
+         */
+        post: operations["retryBulkOperation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/workspaces/{workspaceId}/instances": {
         parameters: {
             query?: never;
@@ -2658,6 +3106,29 @@ export interface paths {
          * @description `reinstall` runs the installation procedure of the active release again and replaces the files that it produced before. Volumes and files that nothing manages stay. The instance keeps its previous files when the procedure fails, and returns to its previous desired state.
          */
         post: operations["commandInstance"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/instances/{instanceId}/labels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                instanceId: components["parameters"]["InstancePath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Replace the labels of an instance.
+         * @description Needs `instance.read` and `target.write`. The rules of groups match these labels. When the instance joins a group, it waits for approval in the grants on the group, except in those that include it automatically and that the caller may give.
+         */
+        put: operations["setInstanceLabels"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -4215,6 +4686,7 @@ export interface components {
             slug: string;
             name: string;
             grants: components["schemas"]["PrincipalGrant"][];
+            instanceGrants: components["schemas"]["PrincipalInstanceGrant"][];
         };
         /** @description Permissions that apply to a scope and everything beneath it. */
         PrincipalGrant: {
@@ -4232,6 +4704,12 @@ export interface components {
             roleName?: string;
             permissions: components["schemas"]["Permission"][];
         };
+        /** @description Permissions that apply to one instance. Read an instance to learn everything that applies to it. */
+        PrincipalInstanceGrant: {
+            /** Format: uuid */
+            instanceId: string;
+            permissions: components["schemas"]["Permission"][];
+        };
         /** @enum {string} */
         SubjectKind: "user" | "token";
         /**
@@ -4240,7 +4718,7 @@ export interface components {
          */
         Role: "viewer" | "developer" | "operator" | "admin" | "auditor" | "custom";
         /** @enum {string} */
-        Permission: "config.read" | "release.read" | "instance.read" | "operation.read" | "agent.read" | "secret.read" | "config.write" | "config.publish" | "release.create" | "deployment.create" | "target.write" | "instance.control" | "secret.write" | "secret.reveal" | "access.manage" | "token.manage" | "workspace.manage" | "environment.manage" | "agent.manage" | "scope.manage" | "audit.read" | "proposal.review" | "policy.manage" | "governance.override" | "config.enforce" | "console.read" | "console.write" | "file.read" | "file.write" | "backup.read" | "backup.create" | "backup.restore" | "schedule.manage";
+        Permission: "config.read" | "release.read" | "instance.read" | "operation.read" | "agent.read" | "secret.read" | "config.write" | "config.publish" | "release.create" | "deployment.create" | "target.write" | "instance.control" | "secret.write" | "secret.reveal" | "access.manage" | "token.manage" | "workspace.manage" | "environment.manage" | "agent.manage" | "scope.manage" | "audit.read" | "proposal.review" | "policy.manage" | "governance.override" | "config.enforce" | "console.read" | "console.write" | "file.read" | "file.write" | "backup.read" | "backup.create" | "backup.restore" | "schedule.manage" | "group.manage";
         Workspace: {
             /** Format: uuid */
             id: string;
@@ -4303,9 +4781,22 @@ export interface components {
             scopeId: string;
             /** Format: uuid */
             environmentId?: string;
+            included: components["schemas"]["IncludedAccess"];
+            /** @description Included instances that the grant covers. */
+            approved: number;
+            /** @description Included instances that wait for approval. */
+            waiting: number;
             /** Format: date-time */
             createdAt: string;
         };
+        GrantUpdate: {
+            included: components["schemas"]["IncludedAccess"];
+        };
+        /**
+         * @description What a grant on a group does with members that do not live there. They receive only the permissions that concern an instance. With `none` they are not covered. With `approval` those present are covered and later ones wait. With `automatic` all of them are covered at once.
+         * @enum {string}
+         */
+        IncludedAccess: "none" | "approval" | "automatic";
         Subject: {
             kind: components["schemas"]["SubjectKind"];
             /** Format: uuid */
@@ -4330,6 +4821,14 @@ export interface components {
             scopeId: string;
             /** Format: uuid */
             environmentId?: string;
+            /** @description The default is `approval` for a group. Other scopes have no included members and accept only `none`. */
+            included?: components["schemas"]["IncludedAccess"];
+            /** @description The included members to cover at once, which leaves the others waiting. Without it, all present ones are covered. Possible only with `approval`. */
+            members?: components["schemas"]["MemberChoice"];
+        };
+        MemberChoice: {
+            applicationIds?: string[];
+            instanceIds?: string[];
         };
         RoleDefinition: {
             role: components["schemas"]["Role"];
@@ -4460,7 +4959,7 @@ export interface components {
             id: string;
             /**
              * Format: uuid
-             * @description Absent only for the root.
+             * @description The home. Absent only for the root.
              */
             parentId?: string;
             kind: components["schemas"]["ScopeKind"];
@@ -4468,6 +4967,8 @@ export interface components {
             name: string;
             /** @description Slugs from the root, such as `bukkit/practice/lobby`. Empty for the root. */
             path: string;
+            /** @description Whether it includes members directly or has a rule. Listing its members shows them. */
+            includes: boolean;
             /** Format: date-time */
             createdAt: string;
         };
@@ -5920,13 +6421,13 @@ export interface components {
         /** @enum {string} */
         ProposalState: "open" | "published" | "rejected" | "cancelled";
         /** @enum {string} */
-        ProposalAction: "policy.create" | "policy.update" | "policy.delete" | "grant.create" | "grant.delete" | "member.delete" | "scope.move" | "retention.update" | "audit.restart" | "destination.update" | "destination.delete" | "role.update" | "group_mapping.create" | "group_mapping.delete" | "content_retention.update" | "webhook.update" | "webhook.delete";
+        ProposalAction: "policy.create" | "policy.update" | "policy.delete" | "grant.create" | "grant.delete" | "member.delete" | "scope.move" | "retention.update" | "audit.restart" | "destination.update" | "destination.delete" | "role.update" | "group_mapping.create" | "group_mapping.delete" | "content_retention.update" | "webhook.update" | "webhook.delete" | "instance_grant.create" | "instance_grant.delete" | "instance_access.approve" | "grant.update" | "group.update";
         /** @description One administrative request, with the properties its own endpoint takes. */
         ProposalChange: {
             action: components["schemas"]["ProposalAction"];
             /**
              * Format: uuid
-             * @description The policy, grant, user, scope, audit destination, webhook, role, or group mapping to change.
+             * @description The policy, grant, user, scope, audit destination, webhook, role, group mapping, group, or grant on an instance to change.
              */
             resourceId?: string;
             policy?: components["schemas"]["PolicyCreate"];
@@ -5945,6 +6446,10 @@ export interface components {
             mapping?: components["schemas"]["GroupMappingCreate"];
             contentRetention?: components["schemas"]["ContentRetention"];
             webhook?: components["schemas"]["WebhookUpdate"];
+            instanceGrant?: components["schemas"]["InstanceGrantCreate"];
+            approval?: components["schemas"]["InstanceAccessChoice"];
+            grantUpdate?: components["schemas"]["GrantUpdate"];
+            group?: components["schemas"]["GroupUpdate"];
         };
         /** @description Takes either a draft or a change. */
         ProposalCreate: {
@@ -6049,6 +6554,9 @@ export interface components {
              * @description The queued or leased operation, if any.
              */
             operationId?: string;
+            labels: components["schemas"]["Labels"];
+            /** @description What the caller may do with this instance, including through a group. Only reading a single instance returns it. */
+            permissions?: components["schemas"]["Permission"][];
             /** Format: date-time */
             createdAt: string;
         };
@@ -6097,6 +6605,429 @@ export interface components {
         InstanceRefusal: {
             code: string;
             message: string;
+        };
+        InstanceLabels: {
+            labels: {
+                [key: string]: string;
+            };
+        };
+        ScopeReference: {
+            /** Format: uuid */
+            id: string;
+            kind: components["schemas"]["ScopeKind"];
+            name: string;
+            path: string;
+        };
+        /**
+         * @description Whether something has its home in a group, whose settings it then uses, or is only included and keeps the settings of its own home.
+         * @enum {string}
+         */
+        GroupRelation: "home" | "included";
+        /** @description An instance matches when it has one of the values in every list that is not empty, and all of the labels. A rule needs at least one criterion. It never affects settings. */
+        GroupRule: {
+            applicationIds?: string[];
+            environmentIds?: string[];
+            providers?: string[];
+            labels?: components["schemas"]["Labels"];
+        };
+        /** @description The counts include everything at any depth and count it once. They leave out what the caller cannot read. */
+        GroupContents: {
+            group: components["schemas"]["ScopeReference"];
+            /** @description Counts changes to the included members and the rule. */
+            version: number;
+            rule?: components["schemas"]["GroupRule"];
+            instances: number;
+            /** @description Instances that wait for approval in a grant on this group or on one that contains it. */
+            waiting: number;
+            /** @description Applications that live in the group and use its settings. */
+            homeApplications: number;
+            /** @description Other applications with instances in the group. They keep their own settings. */
+            includedApplications: number;
+            /** @description Whether this group or one beneath it includes something or has a rule. */
+            included: boolean;
+            /** @description Whether the group contains something that the caller cannot see. */
+            incomplete: boolean;
+        };
+        ScopeInclusion: {
+            /** Format: uuid */
+            scopeId: string;
+            /** @description Limits an application to these environments. Absent or empty means all of them. */
+            environmentIds?: string[];
+        };
+        GroupUpdate: {
+            version: number;
+            rule?: components["schemas"]["GroupRule"];
+            /** @description Remove the rule. */
+            clearRule?: boolean;
+            /** @description Groups and applications to include. Naming one that is included already replaces its environments. */
+            includeScopes?: components["schemas"]["ScopeInclusion"][];
+            removeScopeIds?: string[];
+            includeInstanceIds?: string[];
+            removeInstanceIds?: string[];
+            /** @description New members to approve at once in every grant that would let them wait. The caller must be able to grant the same access. */
+            approved?: components["schemas"]["MemberChoice"];
+        };
+        GroupPreview: {
+            /** @description Groups without a difference are left out. */
+            groups: components["schemas"]["GroupDifference"][];
+            grants: components["schemas"]["GrantDifference"][];
+            /** @description Affected grants that the caller cannot see. */
+            hiddenGrants: number;
+            /** @description Whether instances that the caller cannot read would join or leave. */
+            incomplete: boolean;
+        };
+        GroupDifference: {
+            group: components["schemas"]["ScopeReference"];
+            joining: components["schemas"]["InstanceSummary"][];
+            leaving: components["schemas"]["InstanceSummary"][];
+        };
+        GrantDifference: {
+            /** Format: uuid */
+            grantId: string;
+            scope: components["schemas"]["ScopeReference"];
+            subject: components["schemas"]["Subject"];
+            role: components["schemas"]["Role"];
+            /** @description The name of a custom role. */
+            roleName?: string;
+            included: components["schemas"]["IncludedAccess"];
+            /** @description Instances that would receive the whole role because they would live there. */
+            whole: number;
+            /** @description Included instances that would be accessible at once. */
+            approved: number;
+            /** @description Included instances that would wait for approval. */
+            waiting: number;
+            /** @description Instances that would lose the access of this grant. */
+            ending: number;
+        };
+        GroupMember: {
+            relation: components["schemas"]["GroupRelation"];
+            /** @enum {string} */
+            kind: "group" | "application" | "instance";
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @description Absent for an instance. */
+            path?: string;
+            /** @description Where an included member lives. For an instance this is its application. Absent when the caller cannot see it. */
+            home?: components["schemas"]["ScopeReference"];
+            /** @description The chosen environments of an included application, unless it is included in all of them. */
+            environmentIds?: string[];
+            instances: number;
+            waiting: number;
+            /** @description Whether it has members of its own. */
+            expandable: boolean;
+        };
+        GroupMemberPage: {
+            items: components["schemas"]["GroupMember"][];
+            /** @description Whether the caller cannot see all of them. */
+            incomplete: boolean;
+            nextCursor?: string;
+        };
+        IncludingGroup: {
+            group: components["schemas"]["ScopeReference"];
+            /** @description Whether only the rule of the group brings instances of the application. */
+            matched: boolean;
+            environmentIds?: string[];
+        };
+        IncludingGroupPage: {
+            items: components["schemas"]["IncludingGroup"][];
+            /** @description Whether the caller cannot see all of them. */
+            incomplete: boolean;
+            nextCursor?: string;
+        };
+        GroupInstance: {
+            /** Format: uuid */
+            instanceId: string;
+            name: string;
+            /** Format: uuid */
+            applicationId: string;
+            /** Format: uuid */
+            environmentId: string;
+            relation: components["schemas"]["GroupRelation"];
+            /** @description Whether it waits for approval in a grant on this group or on one that contains it. */
+            waiting: boolean;
+        };
+        GroupInstancePage: {
+            items: components["schemas"]["GroupInstance"][];
+            /** @description Whether the caller cannot see all of them. */
+            incomplete: boolean;
+            nextCursor?: string;
+        };
+        /** @description A group or application that holds the instance directly. */
+        GroupReason: {
+            scope: components["schemas"]["ScopeReference"];
+            /** @description Whether it is the application of the instance. */
+            home: boolean;
+            /** @description Whether it includes the instance or some environments of its application. */
+            included: boolean;
+            /** @description Whether its rule matches the instance. */
+            matched: boolean;
+        };
+        GroupEdge: {
+            /** Format: uuid */
+            parentId: string;
+            /** Format: uuid */
+            childId: string;
+            relation: components["schemas"]["GroupRelation"];
+        };
+        /** @description The reasons and edges together describe every path. There can be far too many paths to list. */
+        GroupProvenance: {
+            reasons: components["schemas"]["GroupReason"][];
+            /** @description Everything on the way. */
+            scopes: components["schemas"]["ScopeReference"][];
+            edges: components["schemas"]["GroupEdge"][];
+            /** @description A shortest path, from the group in question to a scope that holds the instance. */
+            path: components["schemas"]["ScopeReference"][];
+            /** @description Whether something on the way is hidden from the caller. */
+            incomplete: boolean;
+        };
+        InstanceSummary: {
+            /** Format: uuid */
+            instanceId: string;
+            name: string;
+            /** Format: uuid */
+            applicationId: string;
+            /** Format: uuid */
+            environmentId: string;
+        };
+        /** @description A grant on one instance. */
+        InstanceGrant: {
+            /** Format: uuid */
+            id: string;
+            instance: components["schemas"]["InstanceSummary"];
+            subject: components["schemas"]["Subject"];
+            role: components["schemas"]["Role"];
+            /** Format: uuid */
+            roleId?: string;
+            /** @description The name of a custom role. */
+            roleName?: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        InstanceGrantPage: {
+            items: components["schemas"]["InstanceGrant"][];
+            nextCursor?: string;
+        };
+        InstanceGrantCreate: {
+            /** Format: uuid */
+            instanceId: string;
+            subjectKind: components["schemas"]["SubjectKind"];
+            /** Format: uuid */
+            subjectId: string;
+            role: components["schemas"]["Role"];
+            /**
+             * Format: uuid
+             * @description Required for `custom` and refused for a built-in role.
+             */
+            roleId?: string;
+        };
+        /** @enum {string} */
+        AccessRequestState: "waiting" | "rejected";
+        ApplicationSummary: {
+            /** Format: uuid */
+            applicationId: string;
+            name: string;
+            path: string;
+            /** @description Absent when the application was included in every environment. */
+            environmentIds?: string[];
+        };
+        InstanceAccessRequest: {
+            /** Format: uuid */
+            id: string;
+            grant: components["schemas"]["Grant"];
+            state: components["schemas"]["AccessRequestState"];
+            /** @description How many instances it holds. The list has at most 1,000 of them. */
+            count: number;
+            /** @description Applications whose later instances wait as well. */
+            applications: components["schemas"]["ApplicationSummary"][];
+            instances: components["schemas"]["InstanceSummary"][];
+            /** Format: date-time */
+            requestedAt: string;
+        };
+        InstanceAccessRequestPage: {
+            items: components["schemas"]["InstanceAccessRequest"][];
+            nextCursor?: string;
+        };
+        /** @description Takes either items or a filter. */
+        InstanceAccessChoice: {
+            items?: components["schemas"]["InstanceAccessItem"][];
+            filter?: components["schemas"]["InstanceAccessFilter"];
+        };
+        /** @description A request, or only the named members of it. */
+        InstanceAccessItem: {
+            /** Format: uuid */
+            requestId: string;
+            applicationIds?: string[];
+            instanceIds?: string[];
+        };
+        /** @description Everything that waits, matches, and is not newer than what the caller has seen. */
+        InstanceAccessFilter: {
+            /** Format: uuid */
+            groupId?: string;
+            /** Format: uuid */
+            grantId?: string;
+            /** Format: uuid */
+            instanceId?: string;
+            /** Format: uuid */
+            subjectId?: string;
+            /** Format: date-time */
+            requestedBefore: string;
+        };
+        InstanceAccessResult: {
+            /** @description Members decided about, counting one once for each grant. */
+            changed: number;
+        };
+        /** @enum {string} */
+        BulkAction: "start" | "stop" | "restart";
+        /** @description An instance matches when it meets every criterion present. */
+        BulkFilter: {
+            applicationIds?: string[];
+            environmentIds?: string[];
+            providers?: string[];
+            labels?: components["schemas"]["Labels"];
+            /** @description Text in the name. */
+            search?: string;
+        };
+        /** @description The instances of the named groups and applications, and the named instances. Without either, every instance of the workspace. A filter keeps only those that match. */
+        BulkSelection: {
+            scopeIds?: string[];
+            instanceIds?: string[];
+            filter?: components["schemas"]["BulkFilter"];
+        };
+        BulkPreviewCreate: {
+            selection: components["schemas"]["BulkSelection"];
+            /** @description Limits the listed targets and nothing else. */
+            search?: string;
+            limit?: number;
+            cursor?: string;
+        };
+        BulkPreview: {
+            /** @description Identifies exactly these targets. */
+            digest: string;
+            total: number;
+            /** @description Targets that the caller may not control. */
+            refused: number;
+            /** @description Whether the selection has instances that the caller cannot read. They are not targets. */
+            incomplete: boolean;
+            /** @description How many targets each application has. */
+            applications: components["schemas"]["BulkShare"][];
+            items: components["schemas"]["BulkTarget"][];
+            nextCursor?: string;
+        };
+        BulkShare: {
+            /** Format: uuid */
+            applicationId: string;
+            name: string;
+            count: number;
+        };
+        BulkTarget: {
+            /** Format: uuid */
+            instanceId: string;
+            name: string;
+            /** Format: uuid */
+            applicationId: string;
+            /** Format: uuid */
+            environmentId: string;
+            /** @description Whether the caller may not control it. */
+            refused: boolean;
+        };
+        BulkOperationCreate: {
+            action: components["schemas"]["BulkAction"];
+            selection: components["schemas"]["BulkSelection"];
+            digest: string;
+            /**
+             * @description The next batch begins when every instance of the one before has a result.
+             * @default 25
+             */
+            batchSize?: number;
+            /**
+             * @description Instances that are worked on at the same time.
+             * @default 5
+             */
+            parallel?: number;
+            /**
+             * @description The operation pauses when more instances than this have failed.
+             * @default 3
+             */
+            failureLimit?: number;
+            /**
+             * @description Refuse the whole request when the caller may not act on one of the targets.
+             * @default false
+             */
+            requireAll?: boolean;
+        };
+        BulkOperation: {
+            /** Format: uuid */
+            id: string;
+            action: components["schemas"]["BulkAction"];
+            state: components["schemas"]["BulkState"];
+            /** @description Why it paused although nobody asked for that. Either `failure_limit` or `author_refused`. */
+            code?: string;
+            selection: components["schemas"]["BulkSummary"];
+            batchSize: number;
+            parallel: number;
+            failureLimit: number;
+            counts: components["schemas"]["BulkCounts"];
+            /** @description Whether the selection had instances that the author could not read. */
+            incomplete: boolean;
+            /**
+             * Format: uuid
+             * @description The bulk operation whose failed instances this one repeats.
+             */
+            originId?: string;
+            author: components["schemas"]["Actor"];
+            /** Format: date-time */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description Absent until every instance has a result.
+             */
+            finishedAt?: string;
+        };
+        /** @enum {string} */
+        BulkState: "running" | "paused" | "cancelled" | "finished";
+        /** @description What the author chose, with the names of that time. */
+        BulkSummary: {
+            /** @description Groups and applications. Empty for the workspace and for chosen instances. */
+            names: string[];
+            /** @description Instances that the author chose one by one. */
+            instances: number;
+            filter?: components["schemas"]["BulkFilter"];
+        };
+        BulkCounts: {
+            total: number;
+            pending: number;
+            running: number;
+            succeeded: number;
+            failed: number;
+            refused: number;
+            skipped: number;
+            cancelled: number;
+        };
+        BulkOperationPage: {
+            items: components["schemas"]["BulkOperation"][];
+            nextCursor?: string;
+        };
+        /** @enum {string} */
+        BulkResultState: "pending" | "running" | "succeeded" | "failed" | "refused" | "skipped" | "cancelled";
+        BulkResult: {
+            /** Format: uuid */
+            instanceId: string;
+            name: string;
+            /** Format: uuid */
+            applicationId: string;
+            /** Format: uuid */
+            environmentId: string;
+            state: components["schemas"]["BulkResultState"];
+            /** Format: uuid */
+            operationId?: string;
+            error?: components["schemas"]["InstanceRefusal"];
+            /** @description The names of the groups and applications that held the instance directly. */
+            reasons: string[];
+        };
+        BulkResultPage: {
+            items: components["schemas"]["BulkResult"][];
+            nextCursor?: string;
         };
         /** @enum {string} */
         AgentState: "online" | "offline" | "incompatible" | "revoked";
@@ -7268,6 +8199,7 @@ export interface components {
         AuditFromFilter: string;
         /** @description The first time to exclude. */
         AuditToFilter: string;
+        BulkPath: string;
         /** @description Repeating a key returns the original result. Reusing one with a different request fails with `idempotency_mismatch`. */
         IdempotencyKey: string;
     };
@@ -8159,6 +9091,199 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    updateGrant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                grantId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GrantUpdate"];
+            };
+        };
+        responses: {
+            /** @description Grant */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Grant"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listInstanceGrants: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                instanceId?: string;
+                subjectId?: string;
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Grants */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstanceGrantPage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    createInstanceGrant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InstanceGrantCreate"];
+            };
+        };
+        responses: {
+            /** @description Grant */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstanceGrant"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    deleteInstanceGrant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                instanceGrantId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Grant removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listInstanceAccessRequests: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                groupId?: string;
+                grantId?: string;
+                instanceId?: string;
+                subjectId?: string;
+                /** @description The default is `waiting`. */
+                state?: components["schemas"]["AccessRequestState"];
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Requests */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstanceAccessRequestPage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    approveInstanceAccess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InstanceAccessChoice"];
+            };
+        };
+        responses: {
+            /** @description Result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstanceAccessResult"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    rejectInstanceAccess: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InstanceAccessChoice"];
+            };
+        };
+        responses: {
+            /** @description Result */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstanceAccessResult"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
     listRoles: {
         parameters: {
             query?: never;
@@ -8573,6 +9698,28 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    deleteScope: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                scopeId: components["parameters"]["ScopeId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Group deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
     updateScope: {
         parameters: {
             query?: never;
@@ -8596,6 +9743,228 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Scope"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getGroupContents: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                scopeId: components["parameters"]["ScopeId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Contents */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupContents"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    updateGroupContents: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                scopeId: components["parameters"]["ScopeId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GroupUpdate"];
+            };
+        };
+        responses: {
+            /** @description Contents */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupContents"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    previewGroupContents: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                scopeId: components["parameters"]["ScopeId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GroupUpdate"];
+            };
+        };
+        responses: {
+            /** @description Effect on the group and every group that contains it */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupPreview"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    previewMoveAccess: {
+        parameters: {
+            query: {
+                /** @description The new home. */
+                parentId: string;
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                scopeId: components["parameters"]["ScopeId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Effect on every group that gains or loses instances */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupPreview"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listGroupMembers: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                relation?: components["schemas"]["GroupRelation"];
+                /** @description Text in the name. */
+                search?: string;
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                scopeId: components["parameters"]["ScopeId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Members */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupMemberPage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listIncludingGroups: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                scopeId: components["parameters"]["ScopeId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Groups */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IncludingGroupPage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listGroupInstances: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                relation?: components["schemas"]["GroupRelation"];
+                /** @description Text in the name. */
+                search?: string;
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                scopeId: components["parameters"]["ScopeId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Instances */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupInstancePage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    explainGroupInstance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                scopeId: components["parameters"]["ScopeId"];
+                instanceId: components["parameters"]["InstancePath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Every reason for the membership */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupProvenance"];
                 };
             };
             default: components["responses"]["Error"];
@@ -11387,6 +12756,244 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    listBulkOperations: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Bulk operations */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkOperationPage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    createBulkOperation: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Repeating a key returns the original result. Reusing one with a different request fails with `idempotency_mismatch`. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulkOperationCreate"];
+            };
+        };
+        responses: {
+            /** @description Bulk operation */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkOperation"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    previewBulkOperation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BulkPreviewCreate"];
+            };
+        };
+        responses: {
+            /** @description Targets */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkPreview"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getBulkOperation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                bulkId: components["parameters"]["BulkPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Bulk operation */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkOperation"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listBulkResults: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                state?: components["schemas"]["BulkResultState"];
+                /** @description Text in the name. */
+                search?: string;
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                bulkId: components["parameters"]["BulkPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Results */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkResultPage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    pauseBulkOperation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                bulkId: components["parameters"]["BulkPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Bulk operation */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkOperation"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    resumeBulkOperation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                bulkId: components["parameters"]["BulkPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Bulk operation */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkOperation"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    cancelBulkOperation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                bulkId: components["parameters"]["BulkPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Bulk operation */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkOperation"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    retryBulkOperation: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Repeating a key returns the original result. Reusing one with a different request fails with `idempotency_mismatch`. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                bulkId: components["parameters"]["BulkPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The new bulk operation */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkOperation"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
     listInstances: {
         parameters: {
             query?: {
@@ -11497,6 +13104,34 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Operation"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    setInstanceLabels: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                instanceId: components["parameters"]["InstancePath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InstanceLabels"];
+            };
+        };
+        responses: {
+            /** @description Instance */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Instance"];
                 };
             };
             default: components["responses"]["Error"];

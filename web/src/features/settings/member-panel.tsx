@@ -15,6 +15,7 @@ import {useToast} from "@/ui/toast";
 
 import {GrantDialog, type GrantSubject} from "./grant-dialog";
 import {GrantList} from "./grant-list";
+import {InstanceSection, RequestSection} from "./instance-access";
 import {MappingSection} from "./mapping-section";
 
 type Member = Schema<"Member">;
@@ -44,6 +45,7 @@ export function MemberPanel(): ReactElement {
 
     return (
         <>
+            <RequestSection />
             <Section
                 title="Members"
                 note="A grant gives a role on one scope and everything below it, in every environment or in one."
@@ -110,6 +112,7 @@ export function MemberPanel(): ReactElement {
                     <RemovalDialog member={removing} onClose={() => setRemovedMember(undefined)} />
                 )}
             </Section>
+            <InstanceSection />
             <MappingSection />
         </>
     );

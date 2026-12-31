@@ -43,16 +43,17 @@ interface MoreProps {
         readonly isFetchingNextPage: boolean;
         readonly fetchNextPage: () => unknown;
     };
+    readonly label?: string;
 }
 
-export function More({query}: MoreProps): ReactElement | null {
+export function More({query, label = "Load older"}: MoreProps): ReactElement | null {
     if (!query.hasNextPage) {
         return null;
     }
 
     return (
         <Button className="mt-4" busy={query.isFetchingNextPage} onClick={() => void query.fetchNextPage()}>
-            Load older
+            {label}
         </Button>
     );
 }

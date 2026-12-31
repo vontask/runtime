@@ -25,7 +25,7 @@ function describeRetention(days: number | undefined): string {
 
 /** Names an administrative change as an instruction, so it reads the same in a list, a heading, and a dialog. */
 export function describeChange(change: Change, directory: Directory): string {
-    const {action, resourceId, policy, grant, parentId, retention, restart, enabled, mapping} = change;
+    const {action, resourceId, policy, grant, parentId, retention, restart, enabled, mapping, instanceGrant} = change;
     const {nameScope, nameContainer, nameSubject, findPolicy, findGrant, findRole} = directory;
 
     switch (action) {
@@ -96,6 +96,22 @@ export function describeChange(change: Change, directory: Directory): string {
             return "Change a webhook";
         case "webhook.delete":
             return "Delete a webhook";
+        case "grant.update": {
+            const held: Schema<"Grant"> | undefined = findGrant(resourceId);
+
+            return held === undefined
+                ? "Change how a grant treats included instances"
+                : `Change how ${held.subject.name}'s ${nameRole(held.role, held.roleName)} access on `
+                    + `${nameScope(held.scopeId) ?? HIDDEN_SCOPE} treats included instances`;
+        }
+        case "group.update":
+            return `Change what ${nameScope(resourceId) ?? "a group you cannot see"} includes`;
+        case "instance_grant.create":
+            return `Give ${nameSubject(instanceGrant?.subjectId) ?? "somebody"} access to one instance`;
+        case "instance_grant.delete":
+            return "Remove access to one instance";
+        case "instance_access.approve":
+            return "Approve access to included instances";
     }
 }
 
@@ -121,14 +137,22 @@ export function readDemand(change: Change, {findPolicy, findGrant}: Directory): 
             return {permission: "policy.manage", place: pickPlace(findPolicy(resourceId))};
         case "grant.create":
             return {permission: "access.manage", place: pickPlace(grant)};
+        case "grant.update":
         case "grant.delete":
             return {permission: "access.manage", place: pickPlace(findGrant(resourceId))};
+        case "group.update":
+            return {permission: "group.manage", place: {scopeId: resourceId}};
         case "group_mapping.create":
             return {permission: "access.manage", place: pickPlace(mapping)};
         case "group_mapping.delete":
         case "role.update":
         case "member.delete":
             return {permission: "access.manage", place: {}};
+        case "instance_grant.create":
+        case "instance_grant.delete":
+        case "instance_access.approve":
+            // The change names instances and requests, whose places nothing here can look up.
+            return {permission: "access.manage", place: undefined};
         case "scope.move":
             return {permission: "scope.manage", place: {scopeId: resourceId}};
         case "retention.update":

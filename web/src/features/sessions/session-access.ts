@@ -19,7 +19,8 @@ export interface SessionAccess {
 }
 
 export function resolveAccess(can: Workspace["can"], instance: Instance): SessionAccess {
-    const place = {scopeId: instance.applicationId, environmentId: instance.environmentId};
+    const {id: instanceId, applicationId, environmentId} = instance;
+    const place = {scopeId: applicationId, environmentId, instanceId};
 
     return {
         views: [

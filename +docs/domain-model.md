@@ -129,10 +129,10 @@ Removing a member removes their grants and revokes the tokens they own in the wo
 
 ### Grants on groups and instances
 
-This part is a contract for planned work. A role can also be granted on one instance, where only the permissions that
-concern an instance take effect. A grant on a group gives the whole role over what lives there and those same instance
-permissions over what is included, as [groups.md](groups.md#access) defines. `group.manage` allows creating groups and
-changing what they include, without any permission over configuration.
+A role can also be granted on one instance, where only the permissions that concern an instance take effect. A grant on
+a group gives the whole role over what lives there and those same instance permissions over what is included, as
+[groups.md](groups.md#access) defines. `group.manage` allows creating groups and changing what they include, without any
+permission over configuration.
 
 ### Access overview
 
@@ -167,8 +167,8 @@ People can always see their own access and its reasons, but only names of groups
 - A draft is visible only to someone who can read every change in it. An empty draft is visible only to its author.
 - `config.enforce` is needed as well as the ordinary permission to add, change, or remove a mandatory entry, to make an
   entry mandatory, and to publish such a change. A custom role without it can still edit ordinary shared entries.
-- Grants stop at an application and environment. Someone who should reach only one instance gets a separate application
-  that holds it. An instance can be replaced or moved, so a grant on one would end or reach something else.
+- A grant on one instance gives only the permissions that concern an instance, and never access to the settings of its
+  application. An instance keeps its identity when it is replaced or moved to another machine, and so does the grant.
 - Agents, capacity, members, roles, and tokens belong to the workspace and not to a scope. Whoever holds the permission
   to read them anywhere in the workspace sees all of them. Events without a scope reach every member who holds a grant,
   and carry an ID without details.

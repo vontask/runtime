@@ -14,7 +14,7 @@ export async function capture(page: Page, name: string): Promise<void> {
     await page.screenshot({path: `../.data/screenshots/live/${name}.png`, fullPage: true, animations: "disabled"});
 }
 
-export async function openMenu(page: Page, trigger: string, item: string): Promise<void> {
+export async function openMenu(page: Page, trigger: string, item: string | RegExp): Promise<void> {
     await page.getByRole("button", {name: trigger, exact: true}).click();
     await page.getByRole("menuitem", {name: item, exact: true}).click();
 }

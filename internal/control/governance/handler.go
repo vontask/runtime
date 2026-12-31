@@ -8,6 +8,7 @@ import (
 	"github.com/vontask/runtime/internal/control/configuration"
 	"github.com/vontask/runtime/internal/control/delivery"
 	"github.com/vontask/runtime/internal/control/fleet"
+	"github.com/vontask/runtime/internal/control/groups"
 	"github.com/vontask/runtime/internal/control/membership"
 	"github.com/vontask/runtime/internal/control/webhooks"
 	"github.com/vontask/runtime/internal/control/workspace"
@@ -34,6 +35,8 @@ type Handler struct {
 	webhooks *webhooks.Handler
 
 	content *assets.Handler
+
+	groups *groups.Handler
 }
 
 // Options holds the domains whose changes a proposal can carry out. Each one must use a Gate itself.
@@ -53,6 +56,8 @@ type Options struct {
 	Webhooks *webhooks.Handler
 
 	Content *assets.Handler
+
+	Groups *groups.Handler
 }
 
 func NewHandler(pool *pgxpool.Pool, options Options) *Handler {
@@ -65,6 +70,7 @@ func NewHandler(pool *pgxpool.Pool, options Options) *Handler {
 		records:  options.Records,
 		webhooks: options.Webhooks,
 		content:  options.Content,
+		groups:   options.Groups,
 
 		destinations: options.Destinations,
 	}

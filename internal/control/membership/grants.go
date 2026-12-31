@@ -23,17 +23,10 @@ func (handler *Handler) ListGrants(
 	workspace generated.WorkspaceID,
 	params generated.ListGrantsParams,
 ) {
-	statement := `
-		SELECT g.id, g.role, g.role_id, c.name, g.mapping_id, g.scope_id, g.environment_id, g.created_at, g.subject_id,
-			CASE WHEN g.user_id IS NULL THEN 'token' ELSE 'user' END, coalesce(u.name, t.name)
-		FROM grants g
-		LEFT JOIN users u ON u.id = g.user_id
-		LEFT JOIN tokens t ON t.id = g.token_id
-		LEFT JOIN roles c ON c.id = g.role_id
-		WHERE g.workspace_id = $1 AND ($2::uuid IS NULL OR g.id > $2) AND t.revoked_at IS NULL
+	condition := `
+		g.workspace_id = $1 AND ($2::uuid IS NULL OR g.id > $2) AND t.revoked_at IS NULL
 			AND ($3::uuid IS NULL OR g.subject_id = $3) AND ($4::uuid IS NULL OR g.scope_id = $4)
-			AND ` + access.Clause("g.scope_id", "g.environment_id", 5) + `
-		ORDER BY g.id LIMIT $7`
+			AND ` + access.Clause("g.scope_id", "g.environment_id", 5)
 
 	ctx := r.Context()
 
@@ -55,36 +48,12 @@ func (handler *Handler) ListGrants(
 	subject := access.Current(ctx).ID
 	roles := access.Roles(access.AccessManage)
 
-	rows, err := handler.pool.Query(
-		ctx, statement, workspace, after, params.SubjectID, params.ScopeID, subject, roles, limit+1,
+	grants, err := readGrants(
+		ctx, handler.pool, condition, limit+1, workspace, after, params.SubjectID, params.ScopeID, subject, roles,
 	)
 
 	if err != nil {
-		httpapi.Fail(w, r, fmt.Errorf("list grants: %w", err))
-
-		return
-	}
-
-	grants, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (grant generated.Grant, err error) {
-		err = row.Scan(
-			&grant.ID,
-			&grant.Role,
-			&grant.RoleID,
-			&grant.RoleName,
-			&grant.MappingID,
-			&grant.ScopeID,
-			&grant.EnvironmentID,
-			&grant.CreatedAt,
-			&grant.Subject.ID,
-			&grant.Subject.Kind,
-			&grant.Subject.Name,
-		)
-
-		return grant, err
-	})
-
-	if err != nil {
-		httpapi.Fail(w, r, fmt.Errorf("list grants: %w", err))
+		httpapi.Fail(w, r, err)
 
 		return
 	}
@@ -100,6 +69,58 @@ func (handler *Handler) ListGrants(
 	}
 
 	httpapi.Respond(w, r, http.StatusOK, generated.GrantPage{Items: items, NextCursor: next})
+}
+
+// readGrants returns the grants, g, that meet the condition, in the order of their IDs. The counts read only the rows
+// of these grants.
+func readGrants(
+	ctx context.Context,
+	source database.Source,
+	condition string,
+	limit int,
+	arguments ...any,
+) ([]generated.Grant, error) {
+	statement := `
+		SELECT g.id, g.role, g.role_id, c.name, g.mapping_id, g.scope_id, g.environment_id, g.created_at, g.included,
+			(SELECT count(*) FROM instance_access a WHERE a.grant_id = g.id AND a.state = 'approved'),
+			(SELECT count(*) FROM instance_access a WHERE a.grant_id = g.id AND a.state = 'waiting'),
+			g.subject_id, CASE WHEN g.user_id IS NULL THEN 'token' ELSE 'user' END, coalesce(u.name, t.name)
+		FROM grants g
+		LEFT JOIN users u ON u.id = g.user_id
+		LEFT JOIN tokens t ON t.id = g.token_id
+		LEFT JOIN roles c ON c.id = g.role_id
+		WHERE ` + condition + ` ORDER BY g.id LIMIT ` + fmt.Sprint(limit)
+
+	return query(ctx, source, func(row pgx.CollectableRow) (grant generated.Grant, err error) {
+		err = row.Scan(
+			&grant.ID,
+			&grant.Role,
+			&grant.RoleID,
+			&grant.RoleName,
+			&grant.MappingID,
+			&grant.ScopeID,
+			&grant.EnvironmentID,
+			&grant.CreatedAt,
+			&grant.Included,
+			&grant.Approved,
+			&grant.Waiting,
+			&grant.Subject.ID,
+			&grant.Subject.Kind,
+			&grant.Subject.Name,
+		)
+
+		return grant, err
+	}, statement, arguments...)
+}
+
+func readGrant(ctx context.Context, tx pgx.Tx, id uuid.UUID) (generated.Grant, error) {
+	grants, err := readGrants(ctx, tx, "g.id = $1", 1, id)
+
+	if err != nil || len(grants) == 0 {
+		return generated.Grant{}, errors.Join(err, errors.New("read the changed grant"))
+	}
+
+	return grants[0], nil
 }
 
 func (handler *Handler) CreateGrant(w http.ResponseWriter, r *http.Request, workspace generated.WorkspaceID) {
@@ -137,11 +158,7 @@ func (handler *Handler) AddGrant(
 	workspace uuid.UUID,
 	body generated.GrantCreate,
 ) (generated.Grant, error) {
-	const settle = `
-		UPDATE members SET provider_id = NULL
-		WHERE workspace_id = $1 AND user_id = $2 AND provider_id IS NOT NULL`
-
-	if err := serialise(ctx, tx, workspace); err != nil {
+	if err := access.LockGroups(ctx, tx, workspace); err != nil {
 		return generated.Grant{}, err
 	}
 
@@ -158,31 +175,325 @@ func (handler *Handler) AddGrant(
 		return generated.Grant{}, err
 	}
 
+	included, err := chooseIncluded(ctx, tx, body)
+
+	if err != nil {
+		return generated.Grant{}, err
+	}
+
+	members, err := cover(ctx, tx, body, included, workspace, chosen)
+
+	if err != nil {
+		return generated.Grant{}, err
+	}
+
+	places := append([]access.Place{{Scope: body.ScopeID, Environment: body.EnvironmentID}}, listPlaces(members)...)
+
+	if included == generated.IncludedAutomatic {
+		places = append(places, access.Place{Environment: body.EnvironmentID})
+	}
+
 	err = handler.gate.AdmitChange(ctx, tx, access.Change{
 		Workspace: workspace,
 		Action:    "grant.create",
 		Resource:  body.SubjectID,
-		Places:    []access.Place{{Scope: body.ScopeID, Environment: body.EnvironmentID}},
-		Content:   chosen.describe(map[string]any{"subjectKind": body.SubjectKind}),
+		Places:    places,
+		Content: chosen.describe(map[string]any{
+			"subjectKind": body.SubjectKind, "included": included, "applicationIds": identify(members, true),
+			"instanceIds": identify(members, false),
+		}),
 	})
 
 	if err != nil {
 		return generated.Grant{}, err
 	}
 
-	// A direct grant keeps the membership when the provider's groups no longer do.
-	if _, err := tx.Exec(ctx, settle, workspace, body.SubjectID); err != nil {
-		return generated.Grant{}, fmt.Errorf("keep member: %w", err)
+	if err := keepMember(ctx, tx, workspace, body.SubjectID); err != nil {
+		return generated.Grant{}, err
 	}
 
-	return Award(ctx, tx, workspace, generated.Grant{
+	created, err := Award(ctx, tx, workspace, generated.Grant{
 		Subject:       subject,
 		Role:          body.Role,
 		RoleID:        body.RoleID,
 		RoleName:      chosen.name,
 		ScopeID:       body.ScopeID,
 		EnvironmentID: body.EnvironmentID,
+		Included:      included,
 	})
+
+	if err != nil || included == generated.IncludedNone {
+		return created, err
+	}
+
+	if err := access.SettleGroups(ctx, tx, workspace, body.ScopeID); err != nil {
+		return generated.Grant{}, err
+	}
+
+	if err := markApproved(ctx, tx, created.ID, members); err != nil {
+		return generated.Grant{}, err
+	}
+
+	return readGrant(ctx, tx, created.ID)
+}
+
+// chooseIncluded completes the request. Only a group can have included members.
+func chooseIncluded(
+	ctx context.Context,
+	tx pgx.Tx,
+	body generated.GrantCreate,
+) (generated.IncludedAccess, error) {
+	var kind generated.ScopeKind
+
+	if err := tx.QueryRow(ctx, "SELECT kind FROM scopes WHERE id = $1", body.ScopeID).Scan(&kind); err != nil {
+		return "", fmt.Errorf("read kind of scope: %w", err)
+	}
+
+	group := kind == generated.ScopeKindGroup
+	included := generated.IncludedNone
+
+	if group {
+		included = generated.IncludedApproval
+	}
+
+	if body.Included != nil {
+		included = *body.Included
+	}
+
+	if !group && included != generated.IncludedNone {
+		return "", fault.Unprocessable("group_required", "Only a group can have included members.")
+	}
+
+	if body.Members != nil && included != generated.IncludedApproval {
+		return "", fault.Invalid("Members can be chosen only when later ones wait for approval.")
+	}
+
+	return included, nil
+}
+
+// cover returns the included members that a new grant opens at once, and checks that the caller may grant the role on
+// each of them. An automatic grant can open an instance of any application, so it needs the whole workspace.
+func cover(
+	ctx context.Context,
+	tx pgx.Tx,
+	body generated.GrantCreate,
+	included generated.IncludedAccess,
+	workspace uuid.UUID,
+	chosen award,
+) ([]member, error) {
+	if included == generated.IncludedNone {
+		return nil, nil
+	}
+
+	members, err := findPresent(ctx, tx, body.ScopeID, body.EnvironmentID)
+
+	if err != nil {
+		return nil, err
+	}
+
+	if included == generated.IncludedAutomatic {
+		request := access.Request{Workspace: workspace, Environment: body.EnvironmentID}
+
+		return members, delegate(ctx, tx, request, chosen.permissions)
+	}
+
+	if body.Members != nil {
+		picked, complete := choose(body.Members.ApplicationIds, body.Members.InstanceIds).pick(members)
+
+		if !complete {
+			return nil, fault.Conflict("members_changed", "A chosen member is not included in this group. Read it again.")
+		}
+
+		members = picked
+	}
+
+	return members, warrant(ctx, tx, workspace, access.Warrants{}, members, chosen.permissions)
+}
+
+func (handler *Handler) UpdateGrant(
+	w http.ResponseWriter,
+	r *http.Request,
+	workspace generated.WorkspaceID,
+	id uuid.UUID,
+) {
+	ctx := r.Context()
+
+	var body generated.GrantUpdate
+
+	if err := httpapi.Decode(r, &body); err != nil {
+		httpapi.Fail(w, r, err)
+
+		return
+	}
+
+	var grant generated.Grant
+
+	err := database.Transact(ctx, handler.pool, func(tx pgx.Tx) (err error) {
+		grant, err = handler.ChangeGrant(ctx, tx, workspace, id, body)
+
+		return err
+	})
+
+	if err != nil {
+		httpapi.Fail(w, r, err)
+
+		return
+	}
+
+	httpapi.Respond(w, r, http.StatusOK, grant)
+}
+
+// ChangeGrant changes what a grant on a group does with included members, as the context's principal.
+func (handler *Handler) ChangeGrant(
+	ctx context.Context,
+	tx pgx.Tx,
+	workspace uuid.UUID,
+	id uuid.UUID,
+	body generated.GrantUpdate,
+) (generated.Grant, error) {
+	var none generated.Grant
+
+	if err := access.LockGroups(ctx, tx, workspace); err != nil {
+		return none, err
+	}
+
+	found, err := readHoldings(ctx, tx, workspace, []uuid.UUID{id})
+
+	if err != nil {
+		return none, err
+	}
+
+	grant, exists := found[id]
+
+	if !exists {
+		return none, fault.Missing("grant")
+	}
+
+	request := access.Request{
+		Workspace: workspace, Permission: access.AccessManage, Scope: grant.Scope, Environment: grant.Environment,
+	}
+
+	if err := conceal(access.Require(ctx, tx, request), "grant"); err != nil {
+		return none, err
+	}
+
+	if grant.Mapped {
+		return none, mappedGrant()
+	}
+
+	if grant.Included == body.Included {
+		return readGrant(ctx, tx, id)
+	}
+
+	target := generated.GrantCreate{
+		ScopeID: grant.Scope, EnvironmentID: grant.Environment, Included: &body.Included,
+	}
+
+	if _, err := chooseIncluded(ctx, tx, target); err != nil {
+		return none, err
+	}
+
+	places, err := listAffected(ctx, tx, request, grant.Included != generated.IncludedNone)
+
+	if err != nil {
+		return none, err
+	}
+
+	details := grant.describe()
+	details["previousIncluded"] = grant.Included
+	details["included"] = body.Included
+
+	if body.Included == generated.IncludedAutomatic {
+		everywhere := access.Request{Workspace: workspace, Environment: grant.Environment}
+
+		if err := delegate(ctx, tx, everywhere, access.Expand(grant.Authority)); err != nil {
+			return none, err
+		}
+
+		places = append(places, access.Place{Environment: grant.Environment})
+	}
+
+	err = handler.gate.AdmitChange(ctx, tx, access.Change{
+		Workspace: workspace, Action: "grant.update", Resource: id, Places: places, Content: details,
+	})
+
+	if err != nil {
+		return none, err
+	}
+
+	if err := switchIncluded(ctx, tx, workspace, grant, body.Included); err != nil {
+		return none, err
+	}
+
+	err = audit.Write(ctx, tx, audit.Record{
+		Workspace: workspace, Action: "grant.updated", Kind: "grant", Resource: id, Scope: grant.Scope,
+		Environment: grant.Environment, Details: details,
+	})
+
+	if err != nil {
+		return none, err
+	}
+
+	return readGrant(ctx, tx, id)
+}
+
+// listAffected returns where a change to a grant can end access: its scope, and the included members that it reaches.
+func listAffected(ctx context.Context, tx pgx.Tx, request access.Request, reaching bool) ([]access.Place, error) {
+	places := []access.Place{{Scope: request.Scope, Environment: request.Environment}}
+
+	if !reaching {
+		return places, nil
+	}
+
+	members, err := findPresent(ctx, tx, request.Scope, request.Environment)
+
+	return append(places, listPlaces(members)...), err
+}
+
+func switchIncluded(
+	ctx context.Context,
+	tx pgx.Tx,
+	workspace uuid.UUID,
+	grant holding,
+	included generated.IncludedAccess,
+) error {
+	const single = "DELETE FROM instance_access WHERE grant_id = $1"
+
+	const whole = "DELETE FROM application_access WHERE grant_id = $1"
+
+	if _, err := tx.Exec(ctx, "UPDATE grants SET included = $2 WHERE id = $1", grant.ID, included); err != nil {
+		return fmt.Errorf("change included members of grant: %w", err)
+	}
+
+	if included == generated.IncludedNone {
+		for _, statement := range []string{single, whole} {
+			if _, err := tx.Exec(ctx, statement, grant.ID); err != nil {
+				return fmt.Errorf("end access to included members: %w", err)
+			}
+		}
+
+		if _, err := tx.Exec(ctx, "SELECT announce_instance_access($1, $2)", workspace, grant.Scope); err != nil {
+			return fmt.Errorf("announce changed access: %w", err)
+		}
+
+		return nil
+	}
+
+	if err := access.SettleGroups(ctx, tx, workspace, grant.Scope); err != nil {
+		return err
+	}
+
+	if included != generated.IncludedAutomatic {
+		return nil
+	}
+
+	members, err := findPresent(ctx, tx, grant.Scope, grant.Environment)
+
+	if err != nil {
+		return err
+	}
+
+	return markApproved(ctx, tx, grant.ID, members)
 }
 
 func find(
@@ -222,8 +533,9 @@ func find(
 // Award inserts a grant with a new ID. The caller has already authorised it.
 func Award(ctx context.Context, tx pgx.Tx, workspace uuid.UUID, grant generated.Grant) (generated.Grant, error) {
 	const statement = `
-		INSERT INTO grants (id, workspace_id, user_id, token_id, role, role_id, scope_id, environment_id, mapping_id)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING created_at`
+		INSERT INTO grants (id, workspace_id, user_id, token_id, role, role_id, scope_id, environment_id, mapping_id,
+			included)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING created_at`
 
 	id, err := uuid.NewV7()
 
@@ -241,9 +553,13 @@ func Award(ctx context.Context, tx pgx.Tx, workspace uuid.UUID, grant generated.
 
 	grant.ID = id
 
+	if grant.Included == "" {
+		grant.Included = generated.IncludedNone
+	}
+
 	err = tx.QueryRow(
 		ctx, statement, id, workspace, user, token, grant.Role, grant.RoleID, grant.ScopeID, grant.EnvironmentID,
-		grant.MappingID,
+		grant.MappingID, grant.Included,
 	).Scan(&grant.CreatedAt)
 
 	if database.Constraint(err) == "grants_unique" {
@@ -254,7 +570,7 @@ func Award(ctx context.Context, tx pgx.Tx, workspace uuid.UUID, grant generated.
 		return generated.Grant{}, fmt.Errorf("create grant: %w", err)
 	}
 
-	details := map[string]any{"subjectId": grant.Subject.ID, "role": grant.Role}
+	details := map[string]any{"subjectId": grant.Subject.ID, "role": grant.Role, "included": grant.Included}
 
 	if grant.RoleID != nil {
 		details["roleId"] = grant.RoleID
@@ -299,20 +615,22 @@ func (handler *Handler) DeleteGrant(
 // RemoveGrant takes a role away, as the context's principal.
 func (handler *Handler) RemoveGrant(ctx context.Context, tx pgx.Tx, workspace uuid.UUID, id uuid.UUID) error {
 	const read = `
-		SELECT scope_id, environment_id, subject_id, role, mapping_id IS NOT NULL FROM grants
+		SELECT scope_id, environment_id, subject_id, role, mapping_id IS NOT NULL, included <> 'none' FROM grants
 		WHERE workspace_id = $1 AND id = $2 FOR UPDATE`
 
-	if err := serialise(ctx, tx, workspace); err != nil {
+	if err := access.LockGroups(ctx, tx, workspace); err != nil {
 		return err
 	}
 
 	var subject uuid.UUID
 	var role string
-	var mapped bool
+	var mapped, reaching bool
 
 	request := access.Request{Workspace: workspace, Permission: access.AccessManage}
 
-	err := tx.QueryRow(ctx, read, workspace, id).Scan(&request.Scope, &request.Environment, &subject, &role, &mapped)
+	err := tx.QueryRow(ctx, read, workspace, id).Scan(
+		&request.Scope, &request.Environment, &subject, &role, &mapped, &reaching,
+	)
 
 	if errors.Is(err, pgx.ErrNoRows) {
 		return fault.Missing("grant")
@@ -327,16 +645,20 @@ func (handler *Handler) RemoveGrant(ctx context.Context, tx pgx.Tx, workspace uu
 	}
 
 	if mapped {
-		return fault.Conflict(
-			"grant_mapped", "This grant comes from an identity provider's group. Delete the group mapping instead.",
-		)
+		return mappedGrant()
+	}
+
+	places, err := listAffected(ctx, tx, request, reaching)
+
+	if err != nil {
+		return err
 	}
 
 	err = handler.gate.AdmitChange(ctx, tx, access.Change{
 		Workspace: workspace,
 		Action:    "grant.delete",
 		Resource:  id,
-		Places:    []access.Place{{Scope: request.Scope, Environment: request.Environment}},
+		Places:    places,
 		Content:   map[string]any{"subjectId": subject, "role": role},
 	})
 
@@ -363,6 +685,12 @@ func (handler *Handler) RemoveGrant(ctx context.Context, tx pgx.Tx, workspace uu
 		Environment: request.Environment,
 		Details:     map[string]any{"subjectId": subject, "role": role},
 	})
+}
+
+func mappedGrant() error {
+	return fault.Conflict(
+		"grant_mapped", "This grant comes from an identity provider's group. Delete the group mapping instead.",
+	)
 }
 
 // conceal names what the caller asked about instead of a scope that they cannot see.

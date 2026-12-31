@@ -10,6 +10,7 @@ export function scope(id: string, kind: Scope["kind"], parentId?: string): Scope
         slug: id,
         name: id.charAt(0).toUpperCase() + id.slice(1),
         path: `/${id}`,
+        includes: false,
         createdAt: AT,
         ...(parentId === undefined ? {} : {parentId}),
     };

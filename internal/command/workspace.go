@@ -356,12 +356,12 @@ func (cli *console) scopes() *cobra.Command {
 
 	update.Flags().StringVar(&name, "name", "", "new display name")
 	update.Flags().StringVar(&slug, "slug", "", "new slug")
-	update.Flags().StringVar(&parent, "parent", "", "new parent scope")
+	update.Flags().StringVar(&parent, "parent", "", "new home, whose settings the scope then uses")
 
 	list, create := cli.scopeListing(""), cli.scopeCreation("")
 
-	return group("scope", "Manage the scope tree.", list, cli.scopeReading(), create, update, cli.movePreview(),
-		cli.moveComparison())
+	return group("scope", "Manage the scope tree.", list, cli.scopeReading(), create, update, cli.scopeMove(),
+		cli.scopeGroups(), cli.movePreview(), cli.moveComparison())
 }
 
 func (cli *console) movePreview() *cobra.Command {

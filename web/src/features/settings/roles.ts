@@ -93,6 +93,7 @@ export const PERMISSION_GROUPS: readonly PermissionGroup[] = [
             ["access.manage", "Manage members, roles, and grants"],
             ["token.manage", "Manage API tokens"],
             ["scope.manage", "Manage groups and applications"],
+            ["group.manage", "Manage what groups include"],
             ["environment.manage", "Manage environments"],
             ["agent.read", "Read agents"],
             ["agent.manage", "Manage agents"],

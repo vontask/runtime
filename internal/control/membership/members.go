@@ -229,11 +229,16 @@ func (handler *Handler) DeleteMember(
 func (handler *Handler) RemoveMember(ctx context.Context, tx pgx.Tx, workspace uuid.UUID, user uuid.UUID) error {
 	const read = `
 		SELECT EXISTS (SELECT 1 FROM members WHERE workspace_id = $1 AND user_id = $2),
-			coalesce((SELECT array_agg(id ORDER BY id) FROM grants WHERE workspace_id = $1 AND user_id = $2), '{}')`
+			coalesce((
+				SELECT array_agg(id ORDER BY id) FROM (
+					SELECT id FROM grants WHERE workspace_id = $1 AND user_id = $2
+					UNION ALL SELECT id FROM instance_grants WHERE workspace_id = $1 AND user_id = $2
+				) held
+			), '{}')`
 
 	const remove = "DELETE FROM members WHERE workspace_id = $1 AND user_id = $2"
 
-	if err := serialise(ctx, tx, workspace); err != nil {
+	if err := access.LockGroups(ctx, tx, workspace); err != nil {
 		return err
 	}
 

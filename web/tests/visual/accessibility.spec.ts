@@ -5,6 +5,7 @@
 import {expect, test, type Locator, type Page} from "@playwright/test";
 
 import {uuid} from "./fixtures";
+import {MIXED, winter} from "./group-fixtures";
 import {encodeOutput, serve} from "./serve";
 import {EGG} from "./template-fixtures";
 
@@ -419,4 +420,55 @@ test("moves to the report of an Egg, and back to where it was requested", async 
     await page.keyboard.press("Enter");
     await expect(page.getByRole("button", {name: "Read the Egg"})).toBeFocused();
     await expect(page.getByLabel("Egg", {exact: true})).toHaveValue(EGG);
+});
+
+test("reads and opens included entries from the keyboard, one level at a time", async ({page}) => {
+    await serve(page, MIXED);
+    await page.goto(`${base}/scopes/${winter.id}/state`);
+
+    const tree = page.getByRole("tree", {name: "Applications"});
+    const included = tree.getByRole("treeitem", {name: "Survival. Lives in Game servers"});
+
+    await expect(included).toHaveAttribute("aria-expanded", "false");
+    await tabTo(page, tree.getByRole("treeitem", {name: "Winter event"}));
+    await page.keyboard.press("ArrowDown");
+    await page.keyboard.press("ArrowDown");
+    await expect(included).toBeFocused();
+
+    await page.keyboard.press("ArrowRight");
+    await expect(included).toHaveAttribute("aria-expanded", "true");
+    await page.keyboard.press("ArrowRight");
+    await expect(tree.getByRole("treeitem", {name: "Northreach"}).last()).toBeFocused();
+
+    await page.keyboard.press("Enter");
+    await page.waitForURL(`**/scopes/${north}/**`);
+    await expect(tree.locator("[aria-selected=true]")).toHaveCount(1);
+});
+
+test("offers from the menu of an entry what dragging does, and returns focus", async ({page}) => {
+    await serve(page, MIXED);
+    await page.goto(`${base}/scopes/${winter.id}/state`);
+
+    const trigger = page.getByRole("tree").getByRole("button", {name: "Actions for Winter event"});
+
+    await tabTo(page, trigger);
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("menuitem", {name: "Add to group"})).toBeVisible();
+    await page.getByRole("menuitem", {name: "Change home"}).press("Enter");
+
+    await expect(page.getByRole("dialog", {name: "Change the home of Winter event"})).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(trigger).toBeFocused();
+});
+
+test.describe("on a short screen", () => {
+    test.use({viewport: {width: 390, height: 500}});
+
+    test("brings the list a notice links to into view", async ({page}) => {
+        await serve(page, MIXED);
+        await page.goto(`${base}/scopes/${winter.id}/configuration`);
+        await page.getByRole("link", {name: "The 4 that are only included"}).click();
+
+        await expect(page.getByRole("heading", {name: "Also included"})).toBeInViewport();
+    });
 });

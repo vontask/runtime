@@ -28,6 +28,7 @@ tags:
   - name: transfers
   - name: secrets
   - name: releases
+  - name: groups
   - name: fleet
   - name: sessions
   - name: governance
@@ -526,7 +527,10 @@ paths:
       x-audit: grant.created
       tags: [access]
       summary: Grant a role to a member or token.
-      description: Fails with `forbidden` when the role includes a permission the caller does not hold there.
+      description: >-
+        Fails with `forbidden` when the role includes a permission the caller does not hold there. On a group with
+        included members, `approval` also needs the permissions on each of those present, and `automatic` needs them at
+        the workspace root, because a later member can belong to any application.
       requestBody:
         required: true
         content: {application/json: {schema: {$ref: '#/components/schemas/GrantCreate'}}}
@@ -538,6 +542,21 @@ paths:
     parameters:
       - $ref: '#/components/parameters/WorkspaceId'
       - {name: grantId, in: path, required: true, schema: {type: string, format: uuid}}
+    patch:
+      operationId: updateGrant
+      x-audit: grant.updated
+      tags: [access]
+      summary: Change what a grant on a group does with included members.
+      description: >-
+        Changing it to `automatic` covers every included member at once, also those that wait or were rejected.
+        Changing it to `approval` keeps the access that exists, and the other members wait. Changing it to `none` ends
+        all access to included members.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/GrantUpdate'}}}
+      responses:
+        '200': {description: Grant, content: {application/json: {schema: {$ref: '#/components/schemas/Grant'}}}}
+        default: {$ref: '#/components/responses/Error'}
     delete:
       operationId: deleteGrant
       x-audit: grant.deleted
@@ -545,6 +564,110 @@ paths:
       summary: Remove a grant.
       responses:
         '204': {description: Grant removed}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/instance-grants:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: listInstanceGrants
+      x-audit: instance_grant.read
+      tags: [access]
+      summary: List grants on single instances.
+      description: Lists the grants on instances whose access the caller manages.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - {name: instanceId, in: query, schema: {type: string, format: uuid}}
+        - {name: subjectId, in: query, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: Grants, content: {application/json: {schema: {$ref: '#/components/schemas/InstanceGrantPage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: createInstanceGrant
+      x-audit: instance_grant.created
+      tags: [access]
+      summary: Grant a role on one instance.
+      description: >-
+        Needs `access.manage` and every permission of the role for the instance. Only permissions that concern an
+        instance take effect. Fails with `role_ineffective` when the role has none.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/InstanceGrantCreate'}}}
+      responses:
+        '201': {description: Grant, content: {application/json: {schema: {$ref: '#/components/schemas/InstanceGrant'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/instance-grants/{instanceGrantId}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - {name: instanceGrantId, in: path, required: true, schema: {type: string, format: uuid}}
+    delete:
+      operationId: deleteInstanceGrant
+      x-audit: instance_grant.deleted
+      tags: [access]
+      summary: Remove a grant on one instance.
+      responses:
+        '204': {description: Grant removed}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/instance-access-requests:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: listInstanceAccessRequests
+      x-audit: instance_access.read
+      tags: [access]
+      summary: List the included members that wait for approval in grants on groups.
+      description: >-
+        One change makes one request for each grant. A request lists only members whose access the caller manages.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - {name: groupId, in: query, schema: {type: string, format: uuid}}
+        - {name: grantId, in: query, schema: {type: string, format: uuid}}
+        - {name: instanceId, in: query, schema: {type: string, format: uuid}}
+        - {name: subjectId, in: query, schema: {type: string, format: uuid}}
+        - {name: state, in: query, description: The default is `waiting`., schema: {$ref: '#/components/schemas/AccessRequestState'}}
+      responses:
+        '200': {description: Requests, content: {application/json: {schema: {$ref: '#/components/schemas/InstanceAccessRequestPage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/instance-access-requests/approve:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    post:
+      operationId: approveInstanceAccess
+      x-audit: instance_access.approved
+      tags: [access]
+      summary: Approve access to included members.
+      description: >-
+        Needs `access.manage` and every permission of each role for each member. Approves everything chosen, or nothing.
+        Approving an application also approves its instances in that grant, including later ones. Fails with
+        `request_changed` when a named member is no longer part of its request.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/InstanceAccessChoice'}}}
+      responses:
+        '200': {description: Result, content: {application/json: {schema: {$ref: '#/components/schemas/InstanceAccessResult'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/instance-access-requests/reject:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    post:
+      operationId: rejectInstanceAccess
+      x-audit: instance_access.rejected
+      tags: [access]
+      summary: Reject access to included members.
+      description: >-
+        Needs `access.manage` for each member. A rejected member is not offered again until it has left the group and
+        returned. It can still be approved.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/InstanceAccessChoice'}}}
+      responses:
+        '200': {description: Result, content: {application/json: {schema: {$ref: '#/components/schemas/InstanceAccessResult'}}}}
         default: {$ref: '#/components/responses/Error'}
 
   /workspaces/{workspaceId}/roles:
@@ -747,6 +870,7 @@ paths:
       x-audit: scope.created
       tags: [workspaces]
       summary: Create a group or application.
+      description: An application needs `scope.manage` at the parent. A group needs either that or `group.manage`.
       requestBody:
         required: true
         content: {application/json: {schema: {$ref: '#/components/schemas/ScopeCreate'}}}
@@ -771,15 +895,154 @@ paths:
       tags: [workspaces]
       summary: Rename or move a scope.
       description: >-
-        Moving a scope changes the configuration and grants that everything beneath it inherits, so a new `parentId`
-        publishes a revision. It needs `config.publish` at the scope as well as `scope.manage` at the scope, its present
-        parent, and the new one. It is refused if it would introduce a violation, exactly as a publication is. Renaming
-        publishes nothing.
+        Moving a scope gives it another home, which changes the configuration and grants that everything beneath it
+        inherits, so a new `parentId` publishes a revision. It needs `config.publish` at the scope as well as
+        `scope.manage` at the scope, its present parent, and the new one. It is refused if it would introduce a
+        violation, exactly as a publication is. Fails with `scope_cycle` when a group would contain itself through homes
+        or inclusions, with the path in the details, and with `access_widened` when the move would extend a grant that
+        the caller may not give. Renaming publishes nothing.
       requestBody:
         required: true
         content: {application/json: {schema: {$ref: '#/components/schemas/ScopeUpdate'}}}
       responses:
         '200': {description: Scope, content: {application/json: {schema: {$ref: '#/components/schemas/Scope'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    delete:
+      operationId: deleteScope
+      x-audit: scope.deleted
+      tags: [workspaces]
+      summary: Delete a group that nothing uses.
+      description: >-
+        Needs `group.manage` or `scope.manage` at the group and its home. Fails with `group_in_use` while something has
+        its home in the group, another group or a grant uses it, or configuration, policies, or history belong to it.
+        The details list the uses that the caller can see and count the others. Included members are unaffected.
+      responses:
+        '204': {description: Group deleted}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/scopes/{scopeId}/contents:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/ScopeId'
+    get:
+      operationId: getGroupContents
+      tags: [groups]
+      summary: Read what a group contains, as counts, and its rule.
+      responses:
+        '200': {description: Contents, content: {application/json: {schema: {$ref: '#/components/schemas/GroupContents'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    patch:
+      operationId: updateGroupContents
+      x-audit: group.updated
+      tags: [groups]
+      summary: Include or remove members of a group, or change its rule.
+      description: >-
+        Needs `group.manage` at the group and permission to read each new member. The settings of a member stay as they
+        are. Fails with `group_changed` when `version` is not the latest, with `scope_cycle` when the group would
+        contain itself, and with `access_widened` when the change would extend an automatic grant that the caller may
+        not give. Under other grants, new members wait for approval unless `approved` names them.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/GroupUpdate'}}}
+      responses:
+        '200': {description: Contents, content: {application/json: {schema: {$ref: '#/components/schemas/GroupContents'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/scopes/{scopeId}/contents/preview:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/ScopeId'
+    post:
+      operationId: previewGroupContents
+      x-audit: group.previewed
+      x-rate-limit: expensive
+      tags: [groups]
+      summary: Show what a change to the included members or rule would do, without making it.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/GroupUpdate'}}}
+      responses:
+        '200': {description: Effect on the group and every group that contains it, content: {application/json: {schema: {$ref: '#/components/schemas/GroupPreview'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/scopes/{scopeId}/move/access:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/ScopeId'
+    get:
+      operationId: previewMoveAccess
+      x-rate-limit: expensive
+      tags: [groups]
+      summary: Show whose access another home would change, without moving anything.
+      parameters:
+        - {name: parentId, in: query, required: true, description: The new home., schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: Effect on every group that gains or loses instances, content: {application/json: {schema: {$ref: '#/components/schemas/GroupPreview'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/scopes/{scopeId}/members:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/ScopeId'
+    get:
+      operationId: listGroupMembers
+      tags: [groups]
+      summary: List one level of a group.
+      description: >-
+        Returns what lives in the group first, then what it only includes. Instances that a rule matches are not
+        members of their own. List the instances of the group to see them.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - {name: relation, in: query, schema: {$ref: '#/components/schemas/GroupRelation'}}
+        - {name: search, in: query, description: Text in the name., schema: {type: string, maxLength: 100}}
+      responses:
+        '200': {description: Members, content: {application/json: {schema: {$ref: '#/components/schemas/GroupMemberPage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/scopes/{scopeId}/groups:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/ScopeId'
+    get:
+      operationId: listIncludingGroups
+      tags: [groups]
+      summary: List the groups that include a group or application directly, besides its home.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200': {description: Groups, content: {application/json: {schema: {$ref: '#/components/schemas/IncludingGroupPage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/scopes/{scopeId}/instances:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/ScopeId'
+    get:
+      operationId: listGroupInstances
+      tags: [groups]
+      summary: List every instance of a group once, at any depth.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - {name: relation, in: query, schema: {$ref: '#/components/schemas/GroupRelation'}}
+        - {name: search, in: query, description: Text in the name., schema: {type: string, maxLength: 100}}
+      responses:
+        '200': {description: Instances, content: {application/json: {schema: {$ref: '#/components/schemas/GroupInstancePage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/scopes/{scopeId}/instances/{instanceId}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/ScopeId'
+      - $ref: '#/components/parameters/InstancePath'
+    get:
+      operationId: explainGroupInstance
+      tags: [groups]
+      summary: Explain why an instance belongs to a group.
+      responses:
+        '200': {description: Every reason for the membership, content: {application/json: {schema: {$ref: '#/components/schemas/GroupProvenance'}}}}
         default: {$ref: '#/components/responses/Error'}
 
   /workspaces/{workspaceId}/scopes/{scopeId}/move/preview:
@@ -2355,6 +2618,144 @@ paths:
         '200': {description: Proposal, content: {application/json: {schema: {$ref: '#/components/schemas/Proposal'}}}}
         default: {$ref: '#/components/responses/Error'}
 
+  /workspaces/{workspaceId}/bulk-operations:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: listBulkOperations
+      tags: [fleet]
+      summary: List bulk operations, newest first.
+      description: >-
+        Lists the caller's own. Somebody who may control every instance of the workspace sees all of them.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200': {description: Bulk operations, content: {application/json: {schema: {$ref: '#/components/schemas/BulkOperationPage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: createBulkOperation
+      x-audit: bulk_operation.created
+      x-rate-limit: expensive
+      tags: [fleet]
+      summary: Start, stop, or restart many instances in the background.
+      description: >-
+        Send the digest of the targets that were confirmed. Fails with `targets_changed` when they are different now,
+        with `bulk_empty` when there are none, and with `targets_refused` when `requireAll` is set and the caller may
+        not act on one of them. Otherwise such an instance ends as `refused`. Fails with `too_many_targets` above 5,000
+        instances.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/BulkOperationCreate'}}}
+      responses:
+        '201': {description: Bulk operation, content: {application/json: {schema: {$ref: '#/components/schemas/BulkOperation'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/bulk-operations/preview:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    post:
+      operationId: previewBulkOperation
+      x-audit: bulk_operation.previewed
+      x-rate-limit: expensive
+      tags: [fleet]
+      summary: Show the instances that a bulk operation would act on.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/BulkPreviewCreate'}}}
+      responses:
+        '200': {description: Targets, content: {application/json: {schema: {$ref: '#/components/schemas/BulkPreview'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/bulk-operations/{bulkId}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/BulkPath'
+    get:
+      operationId: getBulkOperation
+      tags: [fleet]
+      summary: Read a bulk operation and how many instances have which result.
+      responses:
+        '200': {description: Bulk operation, content: {application/json: {schema: {$ref: '#/components/schemas/BulkOperation'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/bulk-operations/{bulkId}/results:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/BulkPath'
+    get:
+      operationId: listBulkResults
+      tags: [fleet]
+      summary: List the result of each instance.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - {name: state, in: query, schema: {$ref: '#/components/schemas/BulkResultState'}}
+        - {name: search, in: query, description: Text in the name., schema: {type: string, maxLength: 100}}
+      responses:
+        '200': {description: Results, content: {application/json: {schema: {$ref: '#/components/schemas/BulkResultPage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/bulk-operations/{bulkId}/pause:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/BulkPath'
+    post:
+      operationId: pauseBulkOperation
+      x-audit: bulk_operation.paused
+      tags: [fleet]
+      summary: Stop starting work on further instances.
+      description: Work that has begun continues.
+      responses:
+        '200': {description: Bulk operation, content: {application/json: {schema: {$ref: '#/components/schemas/BulkOperation'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/bulk-operations/{bulkId}/resume:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/BulkPath'
+    post:
+      operationId: resumeBulkOperation
+      x-audit: bulk_operation.resumed
+      tags: [fleet]
+      summary: Continue a paused bulk operation.
+      description: Failures so far no longer count towards the limit.
+      responses:
+        '200': {description: Bulk operation, content: {application/json: {schema: {$ref: '#/components/schemas/BulkOperation'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/bulk-operations/{bulkId}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/BulkPath'
+    post:
+      operationId: cancelBulkOperation
+      x-audit: bulk_operation.cancelled
+      tags: [fleet]
+      summary: Cancel what a bulk operation has not begun.
+      description: Work that has begun continues and keeps its result.
+      responses:
+        '200': {description: Bulk operation, content: {application/json: {schema: {$ref: '#/components/schemas/BulkOperation'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/bulk-operations/{bulkId}/retry:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/BulkPath'
+    post:
+      operationId: retryBulkOperation
+      x-audit: bulk_operation.created
+      tags: [fleet]
+      summary: Repeat an ended bulk operation for the failed instances only.
+      description: Fails with `bulk_active` until it has ended, and with `bulk_empty` when nothing failed.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '201': {description: The new bulk operation, content: {application/json: {schema: {$ref: '#/components/schemas/BulkOperation'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
   /workspaces/{workspaceId}/instances:
     parameters:
       - $ref: '#/components/parameters/WorkspaceId'
@@ -2424,6 +2825,26 @@ paths:
         content: {application/json: {schema: {$ref: '#/components/schemas/InstanceCommand'}}}
       responses:
         '202': {description: Operation queued, content: {application/json: {schema: {$ref: '#/components/schemas/Operation'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/instances/{instanceId}/labels:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/InstancePath'
+    put:
+      operationId: setInstanceLabels
+      x-audit: instance.labelled
+      tags: [fleet]
+      summary: Replace the labels of an instance.
+      description: >-
+        Needs `instance.read` and `target.write`. The rules of groups match these labels. When the instance joins a
+        group, it waits for approval in the grants on the group, except in those that include it automatically and that
+        the caller may give.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/InstanceLabels'}}}
+      responses:
+        '200': {description: Instance, content: {application/json: {schema: {$ref: '#/components/schemas/Instance'}}}}
         default: {$ref: '#/components/responses/Error'}
 
   /workspaces/{workspaceId}/instances/{instanceId}/crashes:
@@ -3638,6 +4059,7 @@ components:
     AuditRequestFilter: {name: requestId, in: query, schema: {type: string, maxLength: 100}}
     AuditFromFilter: {name: from, in: query, description: The earliest time to include., schema: {type: string, format: date-time}}
     AuditToFilter: {name: to, in: query, description: The first time to exclude., schema: {type: string, format: date-time}}
+    BulkPath: {name: bulkId, in: path, required: true, schema: {type: string, format: uuid}}
     IdempotencyKey:
       name: Idempotency-Key
       in: header
@@ -3956,12 +4378,13 @@ components:
         workspaces: {type: array, items: {$ref: '#/components/schemas/PrincipalAccess'}}
     PrincipalAccess:
       type: object
-      required: [workspaceId, slug, name, grants]
+      required: [workspaceId, slug, name, grants, instanceGrants]
       properties:
         workspaceId: {type: string, format: uuid}
         slug: {type: string}
         name: {type: string}
         grants: {type: array, items: {$ref: '#/components/schemas/PrincipalGrant'}}
+        instanceGrants: {type: array, items: {$ref: '#/components/schemas/PrincipalInstanceGrant'}}
     PrincipalGrant:
       type: object
       description: Permissions that apply to a scope and everything beneath it.
@@ -3972,6 +4395,14 @@ components:
         role: {$ref: '#/components/schemas/Role'}
         roleId: {type: string, format: uuid}
         roleName: {type: string, description: The name of a custom role.}
+        permissions: {type: array, items: {$ref: '#/components/schemas/Permission'}}
+    PrincipalInstanceGrant:
+      type: object
+      description: >-
+        Permissions that apply to one instance. Read an instance to learn everything that applies to it.
+      required: [instanceId, permissions]
+      properties:
+        instanceId: {type: string, format: uuid}
         permissions: {type: array, items: {$ref: '#/components/schemas/Permission'}}
     SubjectKind: {type: string, enum: [user, token]}
     Role:
@@ -4016,6 +4447,7 @@ components:
         - backup.create
         - backup.restore
         - schedule.manage
+        - group.manage
 
     Workspace:
       type: object
@@ -4069,7 +4501,7 @@ components:
         password: {$ref: '#/components/schemas/NewPassword'}
     Grant:
       type: object
-      required: [id, subject, role, scopeId, createdAt]
+      required: [id, subject, role, scopeId, included, approved, waiting, createdAt]
       properties:
         id: {type: string, format: uuid}
         subject: {$ref: '#/components/schemas/Subject'}
@@ -4079,7 +4511,23 @@ components:
         mappingId: {type: string, format: uuid, description: The group mapping that made this grant. Only deleting the mapping removes it.}
         scopeId: {type: string, format: uuid}
         environmentId: {type: string, format: uuid}
+        included: {$ref: '#/components/schemas/IncludedAccess'}
+        approved: {type: integer, description: Included instances that the grant covers.}
+        waiting: {type: integer, description: Included instances that wait for approval.}
         createdAt: {type: string, format: date-time}
+    GrantUpdate:
+      type: object
+      required: [included]
+      properties:
+        included: {$ref: '#/components/schemas/IncludedAccess'}
+    IncludedAccess:
+      type: string
+      description: >-
+        What a grant on a group does with members that do not live there. They receive only the permissions that
+        concern an instance. With `none` they are not covered. With `approval` those present are covered and later ones
+        wait. With `automatic` all of them are covered at once.
+      enum: [none, approval, automatic]
+      x-enum-varnames: [IncludedNone, IncludedApproval, IncludedAutomatic]
     Subject:
       type: object
       required: [kind, id, name]
@@ -4103,6 +4551,19 @@ components:
         roleId: {type: string, format: uuid, description: Required for `custom` and refused for a built-in role.}
         scopeId: {type: string, format: uuid}
         environmentId: {type: string, format: uuid}
+        included:
+          description: The default is `approval` for a group. Other scopes have no included members and accept only `none`.
+          allOf: [{$ref: '#/components/schemas/IncludedAccess'}]
+        members:
+          description: >-
+            The included members to cover at once, which leaves the others waiting. Without it, all present ones are
+            covered. Possible only with `approval`.
+          allOf: [{$ref: '#/components/schemas/MemberChoice'}]
+    MemberChoice:
+      type: object
+      properties:
+        applicationIds: {type: array, maxItems: 1000, uniqueItems: true, items: {type: string, format: uuid}}
+        instanceIds: {type: array, maxItems: 5000, uniqueItems: true, items: {type: string, format: uuid}}
     RoleDefinition:
       type: object
       required: [role, name, permissions]
@@ -4246,14 +4707,15 @@ components:
         archived: {type: boolean}
     Scope:
       type: object
-      required: [id, kind, slug, name, path, createdAt]
+      required: [id, kind, slug, name, path, includes, createdAt]
       properties:
         id: {type: string, format: uuid}
-        parentId: {type: string, format: uuid, description: Absent only for the root.}
+        parentId: {type: string, format: uuid, description: The home. Absent only for the root.}
         kind: {$ref: '#/components/schemas/ScopeKind'}
         slug: {type: string}
         name: {type: string}
         path: {type: string, description: 'Slugs from the root, such as `bukkit/practice/lobby`. Empty for the root.'}
+        includes: {type: boolean, description: 'Whether it includes members directly or has a rule. Listing its members shows them.'}
         createdAt: {type: string, format: date-time}
     ScopeKind: {type: string, enum: [root, group, application]}
     ScopePage:
@@ -5623,7 +6085,7 @@ components:
         - ProposalCancelled
     ProposalAction:
       type: string
-      enum: [policy.create, policy.update, policy.delete, grant.create, grant.delete, member.delete, scope.move, retention.update, audit.restart, destination.update, destination.delete, role.update, group_mapping.create, group_mapping.delete, content_retention.update, webhook.update, webhook.delete]
+      enum: [policy.create, policy.update, policy.delete, grant.create, grant.delete, member.delete, scope.move, retention.update, audit.restart, destination.update, destination.delete, role.update, group_mapping.create, group_mapping.delete, content_retention.update, webhook.update, webhook.delete, instance_grant.create, instance_grant.delete, instance_access.approve, grant.update, group.update]
       x-enum-varnames:
         - ActionPolicyCreate
         - ActionPolicyUpdate
@@ -5642,6 +6104,11 @@ components:
         - ActionContentRetention
         - ActionWebhookUpdate
         - ActionWebhookDelete
+        - ActionInstanceGrantCreate
+        - ActionInstanceGrantDelete
+        - ActionInstanceAccessApprove
+        - ActionGrantUpdate
+        - ActionGroupUpdate
     ProposalChange:
       type: object
       description: >-
@@ -5649,7 +6116,7 @@ components:
       required: [action]
       properties:
         action: {$ref: '#/components/schemas/ProposalAction'}
-        resourceId: {type: string, format: uuid, description: 'The policy, grant, user, scope, audit destination, webhook, role, or group mapping to change.'}
+        resourceId: {type: string, format: uuid, description: 'The policy, grant, user, scope, audit destination, webhook, role, group mapping, group, or grant on an instance to change.'}
         policy: {$ref: '#/components/schemas/PolicyCreate'}
         update: {$ref: '#/components/schemas/PolicyUpdate'}
         grant: {$ref: '#/components/schemas/GrantCreate'}
@@ -5661,6 +6128,10 @@ components:
         mapping: {$ref: '#/components/schemas/GroupMappingCreate'}
         contentRetention: {$ref: '#/components/schemas/ContentRetention'}
         webhook: {$ref: '#/components/schemas/WebhookUpdate'}
+        instanceGrant: {$ref: '#/components/schemas/InstanceGrantCreate'}
+        approval: {$ref: '#/components/schemas/InstanceAccessChoice'}
+        grantUpdate: {$ref: '#/components/schemas/GrantUpdate'}
+        group: {$ref: '#/components/schemas/GroupUpdate'}
     ProposalCreate:
       type: object
       description: >-
@@ -5760,7 +6231,7 @@ components:
       enum: [pending, unknown, starting, running, stopped, failed, damaged, managed]
     Instance:
       type: object
-      required: [id, name, applicationId, environmentId, desired, observed, createdAt]
+      required: [id, name, applicationId, environmentId, labels, desired, observed, createdAt]
       properties:
         id: {type: string, format: uuid}
         name: {type: string}
@@ -5770,6 +6241,12 @@ components:
         desired: {$ref: '#/components/schemas/InstanceDesired'}
         observed: {$ref: '#/components/schemas/InstanceObserved'}
         operationId: {type: string, format: uuid, description: 'The queued or leased operation, if any.'}
+        labels: {$ref: '#/components/schemas/Labels'}
+        permissions:
+          type: array
+          description: >-
+            What the caller may do with this instance, including through a group. Only reading a single instance returns it.
+          items: {$ref: '#/components/schemas/Permission'}
         createdAt: {type: string, format: date-time}
     InstanceDesired:
       type: object
@@ -5826,6 +6303,434 @@ components:
       properties:
         code: {type: string}
         message: {type: string}
+
+    InstanceLabels:
+      type: object
+      required: [labels]
+      properties:
+        labels:
+          type: object
+          maxProperties: 64
+          additionalProperties: {type: string, maxLength: 256}
+
+    ScopeReference:
+      type: object
+      required: [id, kind, name, path]
+      properties:
+        id: {type: string, format: uuid}
+        kind: {$ref: '#/components/schemas/ScopeKind'}
+        name: {type: string}
+        path: {type: string}
+    GroupRelation:
+      type: string
+      description: >-
+        Whether something has its home in a group, whose settings it then uses, or is only included and keeps the
+        settings of its own home.
+      enum: [home, included]
+      x-enum-varnames: [RelationHome, RelationIncluded]
+    GroupRule:
+      type: object
+      description: >-
+        An instance matches when it has one of the values in every list that is not empty, and all of the labels. A rule
+        needs at least one criterion. It never affects settings.
+      minProperties: 1
+      properties:
+        applicationIds: {type: array, maxItems: 100, uniqueItems: true, items: {type: string, format: uuid}}
+        environmentIds: {type: array, maxItems: 100, uniqueItems: true, items: {type: string, format: uuid}}
+        providers: {type: array, maxItems: 20, uniqueItems: true, items: {type: string, minLength: 1, maxLength: 100}}
+        labels: {$ref: '#/components/schemas/Labels'}
+    GroupContents:
+      type: object
+      description: >-
+        The counts include everything at any depth and count it once. They leave out what the caller cannot read.
+      required: [group, version, instances, waiting, homeApplications, includedApplications, included, incomplete]
+      properties:
+        group: {$ref: '#/components/schemas/ScopeReference'}
+        version: {type: integer, description: 'Counts changes to the included members and the rule.'}
+        rule: {$ref: '#/components/schemas/GroupRule'}
+        instances: {type: integer}
+        waiting: {type: integer, description: 'Instances that wait for approval in a grant on this group or on one that contains it.'}
+        homeApplications: {type: integer, description: 'Applications that live in the group and use its settings.'}
+        includedApplications: {type: integer, description: 'Other applications with instances in the group. They keep their own settings.'}
+        included: {type: boolean, description: 'Whether this group or one beneath it includes something or has a rule.'}
+        incomplete: {type: boolean, description: 'Whether the group contains something that the caller cannot see.'}
+    ScopeInclusion:
+      type: object
+      required: [scopeId]
+      properties:
+        scopeId: {type: string, format: uuid}
+        environmentIds: {type: array, maxItems: 100, uniqueItems: true, description: 'Limits an application to these environments. Absent or empty means all of them.', items: {type: string, format: uuid}}
+    GroupUpdate:
+      type: object
+      required: [version]
+      minProperties: 2
+      properties:
+        version: {type: integer, minimum: 1}
+        rule: {$ref: '#/components/schemas/GroupRule'}
+        clearRule: {type: boolean, description: 'Remove the rule.'}
+        includeScopes: {type: array, maxItems: 100, description: 'Groups and applications to include. Naming one that is included already replaces its environments.', items: {$ref: '#/components/schemas/ScopeInclusion'}}
+        removeScopeIds: {type: array, maxItems: 100, uniqueItems: true, items: {type: string, format: uuid}}
+        includeInstanceIds: {type: array, maxItems: 500, uniqueItems: true, items: {type: string, format: uuid}}
+        removeInstanceIds: {type: array, maxItems: 500, uniqueItems: true, items: {type: string, format: uuid}}
+        approved:
+          description: >-
+            New members to approve at once in every grant that would let them wait. The caller must be able to grant the
+            same access.
+          allOf: [{$ref: '#/components/schemas/MemberChoice'}]
+    GroupPreview:
+      type: object
+      required: [groups, grants, hiddenGrants, incomplete]
+      properties:
+        groups: {type: array, description: 'Groups without a difference are left out.', items: {$ref: '#/components/schemas/GroupDifference'}}
+        grants: {type: array, items: {$ref: '#/components/schemas/GrantDifference'}}
+        hiddenGrants: {type: integer, description: 'Affected grants that the caller cannot see.'}
+        incomplete: {type: boolean, description: 'Whether instances that the caller cannot read would join or leave.'}
+    GroupDifference:
+      type: object
+      required: [group, joining, leaving]
+      properties:
+        group: {$ref: '#/components/schemas/ScopeReference'}
+        joining: {type: array, items: {$ref: '#/components/schemas/InstanceSummary'}}
+        leaving: {type: array, items: {$ref: '#/components/schemas/InstanceSummary'}}
+    GrantDifference:
+      type: object
+      required: [grantId, scope, subject, role, included, whole, approved, waiting, ending]
+      properties:
+        grantId: {type: string, format: uuid}
+        scope: {$ref: '#/components/schemas/ScopeReference'}
+        subject: {$ref: '#/components/schemas/Subject'}
+        role: {$ref: '#/components/schemas/Role'}
+        roleName: {type: string, description: 'The name of a custom role.'}
+        included: {$ref: '#/components/schemas/IncludedAccess'}
+        whole: {type: integer, description: 'Instances that would receive the whole role because they would live there.'}
+        approved: {type: integer, description: 'Included instances that would be accessible at once.'}
+        waiting: {type: integer, description: 'Included instances that would wait for approval.'}
+        ending: {type: integer, description: 'Instances that would lose the access of this grant.'}
+    GroupMember:
+      type: object
+      required: [relation, kind, id, name, instances, waiting, expandable]
+      properties:
+        relation: {$ref: '#/components/schemas/GroupRelation'}
+        kind: {type: string, enum: [group, application, instance], x-enum-varnames: [MemberGroup, MemberApplication, MemberInstance]}
+        id: {type: string, format: uuid}
+        name: {type: string}
+        path: {type: string, description: 'Absent for an instance.'}
+        home:
+          description: >-
+            Where an included member lives. For an instance this is its application. Absent when the caller cannot see it.
+          allOf: [{$ref: '#/components/schemas/ScopeReference'}]
+        environmentIds: {type: array, description: 'The chosen environments of an included application, unless it is included in all of them.', items: {type: string, format: uuid}}
+        instances: {type: integer}
+        waiting: {type: integer}
+        expandable: {type: boolean, description: 'Whether it has members of its own.'}
+    GroupMemberPage:
+      type: object
+      required: [items, incomplete]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/GroupMember'}}
+        incomplete: {type: boolean, description: 'Whether the caller cannot see all of them.'}
+        nextCursor: {type: string}
+    IncludingGroup:
+      type: object
+      required: [group, matched]
+      properties:
+        group: {$ref: '#/components/schemas/ScopeReference'}
+        matched: {type: boolean, description: 'Whether only the rule of the group brings instances of the application.'}
+        environmentIds: {type: array, items: {type: string, format: uuid}}
+    IncludingGroupPage:
+      type: object
+      required: [items, incomplete]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/IncludingGroup'}}
+        incomplete: {type: boolean, description: 'Whether the caller cannot see all of them.'}
+        nextCursor: {type: string}
+    GroupInstance:
+      type: object
+      required: [instanceId, name, applicationId, environmentId, relation, waiting]
+      properties:
+        instanceId: {type: string, format: uuid}
+        name: {type: string}
+        applicationId: {type: string, format: uuid}
+        environmentId: {type: string, format: uuid}
+        relation: {$ref: '#/components/schemas/GroupRelation'}
+        waiting: {type: boolean, description: 'Whether it waits for approval in a grant on this group or on one that contains it.'}
+    GroupInstancePage:
+      type: object
+      required: [items, incomplete]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/GroupInstance'}}
+        incomplete: {type: boolean, description: 'Whether the caller cannot see all of them.'}
+        nextCursor: {type: string}
+    GroupReason:
+      type: object
+      description: >-
+        A group or application that holds the instance directly.
+      required: [scope, home, included, matched]
+      properties:
+        scope: {$ref: '#/components/schemas/ScopeReference'}
+        home: {type: boolean, description: 'Whether it is the application of the instance.'}
+        included: {type: boolean, description: 'Whether it includes the instance or some environments of its application.'}
+        matched: {type: boolean, description: 'Whether its rule matches the instance.'}
+    GroupEdge:
+      type: object
+      required: [parentId, childId, relation]
+      properties:
+        parentId: {type: string, format: uuid}
+        childId: {type: string, format: uuid}
+        relation: {$ref: '#/components/schemas/GroupRelation'}
+    GroupProvenance:
+      type: object
+      description: >-
+        The reasons and edges together describe every path. There can be far too many paths to list.
+      required: [reasons, scopes, edges, path, incomplete]
+      properties:
+        reasons: {type: array, items: {$ref: '#/components/schemas/GroupReason'}}
+        scopes: {type: array, description: 'Everything on the way.', items: {$ref: '#/components/schemas/ScopeReference'}}
+        edges: {type: array, items: {$ref: '#/components/schemas/GroupEdge'}}
+        path: {type: array, description: 'A shortest path, from the group in question to a scope that holds the instance.', items: {$ref: '#/components/schemas/ScopeReference'}}
+        incomplete: {type: boolean, description: 'Whether something on the way is hidden from the caller.'}
+
+    InstanceSummary:
+      type: object
+      required: [instanceId, name, applicationId, environmentId]
+      properties:
+        instanceId: {type: string, format: uuid}
+        name: {type: string}
+        applicationId: {type: string, format: uuid}
+        environmentId: {type: string, format: uuid}
+    InstanceGrant:
+      type: object
+      description: >-
+        A grant on one instance.
+      required: [id, subject, instance, role, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        instance: {$ref: '#/components/schemas/InstanceSummary'}
+        subject: {$ref: '#/components/schemas/Subject'}
+        role: {$ref: '#/components/schemas/Role'}
+        roleId: {type: string, format: uuid}
+        roleName: {type: string, description: 'The name of a custom role.'}
+        createdAt: {type: string, format: date-time}
+    InstanceGrantPage:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/InstanceGrant'}}
+        nextCursor: {type: string}
+    InstanceGrantCreate:
+      type: object
+      required: [subjectKind, subjectId, role, instanceId]
+      properties:
+        instanceId: {type: string, format: uuid}
+        subjectKind: {$ref: '#/components/schemas/SubjectKind'}
+        subjectId: {type: string, format: uuid}
+        role: {$ref: '#/components/schemas/Role'}
+        roleId: {type: string, format: uuid, description: Required for `custom` and refused for a built-in role.}
+    AccessRequestState:
+      type: string
+      enum: [waiting, rejected]
+      x-enum-varnames: [RequestWaiting, RequestRejected]
+    ApplicationSummary:
+      type: object
+      required: [applicationId, name, path]
+      properties:
+        applicationId: {type: string, format: uuid}
+        name: {type: string}
+        path: {type: string}
+        environmentIds: {type: array, description: 'Absent when the application was included in every environment.', items: {type: string, format: uuid}}
+    InstanceAccessRequest:
+      type: object
+      required: [id, grant, state, count, applications, instances, requestedAt]
+      properties:
+        id: {type: string, format: uuid}
+        grant: {$ref: '#/components/schemas/Grant'}
+        state: {$ref: '#/components/schemas/AccessRequestState'}
+        count: {type: integer, description: 'How many instances it holds. The list has at most 1,000 of them.'}
+        applications: {type: array, description: 'Applications whose later instances wait as well.', items: {$ref: '#/components/schemas/ApplicationSummary'}}
+        instances: {type: array, items: {$ref: '#/components/schemas/InstanceSummary'}}
+        requestedAt: {type: string, format: date-time}
+    InstanceAccessRequestPage:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/InstanceAccessRequest'}}
+        nextCursor: {type: string}
+    InstanceAccessChoice:
+      type: object
+      description: >-
+        Takes either items or a filter.
+      minProperties: 1
+      maxProperties: 1
+      properties:
+        items: {type: array, minItems: 1, maxItems: 200, items: {$ref: '#/components/schemas/InstanceAccessItem'}}
+        filter: {$ref: '#/components/schemas/InstanceAccessFilter'}
+    InstanceAccessItem:
+      type: object
+      description: >-
+        A request, or only the named members of it.
+      required: [requestId]
+      properties:
+        requestId: {type: string, format: uuid}
+        applicationIds: {type: array, maxItems: 1000, uniqueItems: true, items: {type: string, format: uuid}}
+        instanceIds: {type: array, maxItems: 5000, uniqueItems: true, items: {type: string, format: uuid}}
+    InstanceAccessFilter:
+      type: object
+      description: >-
+        Everything that waits, matches, and is not newer than what the caller has seen.
+      required: [requestedBefore]
+      properties:
+        groupId: {type: string, format: uuid}
+        grantId: {type: string, format: uuid}
+        instanceId: {type: string, format: uuid}
+        subjectId: {type: string, format: uuid}
+        requestedBefore: {type: string, format: date-time}
+    InstanceAccessResult:
+      type: object
+      required: [changed]
+      properties:
+        changed: {type: integer, description: 'Members decided about, counting one once for each grant.'}
+
+    BulkAction:
+      type: string
+      enum: [start, stop, restart]
+      x-enum-varnames: [BulkStart, BulkStop, BulkRestart]
+    BulkFilter:
+      type: object
+      description: >-
+        An instance matches when it meets every criterion present.
+      minProperties: 1
+      properties:
+        applicationIds: {type: array, maxItems: 100, uniqueItems: true, items: {type: string, format: uuid}}
+        environmentIds: {type: array, maxItems: 100, uniqueItems: true, items: {type: string, format: uuid}}
+        providers: {type: array, maxItems: 20, uniqueItems: true, items: {type: string, minLength: 1, maxLength: 100}}
+        labels: {$ref: '#/components/schemas/Labels'}
+        search: {type: string, minLength: 1, maxLength: 100, description: Text in the name.}
+    BulkSelection:
+      type: object
+      description: >-
+        The instances of the named groups and applications, and the named instances. Without either, every instance of
+        the workspace. A filter keeps only those that match.
+      properties:
+        scopeIds: {type: array, maxItems: 100, uniqueItems: true, items: {type: string, format: uuid}}
+        instanceIds: {type: array, maxItems: 5000, uniqueItems: true, items: {type: string, format: uuid}}
+        filter: {$ref: '#/components/schemas/BulkFilter'}
+    BulkPreviewCreate:
+      type: object
+      required: [selection]
+      properties:
+        selection: {$ref: '#/components/schemas/BulkSelection'}
+        search: {type: string, maxLength: 100, description: Limits the listed targets and nothing else.}
+        limit: {type: integer, minimum: 1, maximum: 200}
+        cursor: {type: string, maxLength: 500}
+    BulkPreview:
+      type: object
+      required: [digest, total, refused, incomplete, applications, items]
+      properties:
+        digest: {type: string, description: 'Identifies exactly these targets.'}
+        total: {type: integer}
+        refused: {type: integer, description: 'Targets that the caller may not control.'}
+        incomplete: {type: boolean, description: 'Whether the selection has instances that the caller cannot read. They are not targets.'}
+        applications: {type: array, description: 'How many targets each application has.', items: {$ref: '#/components/schemas/BulkShare'}}
+        items: {type: array, items: {$ref: '#/components/schemas/BulkTarget'}}
+        nextCursor: {type: string}
+    BulkShare:
+      type: object
+      required: [applicationId, name, count]
+      properties:
+        applicationId: {type: string, format: uuid}
+        name: {type: string}
+        count: {type: integer}
+    BulkTarget:
+      type: object
+      required: [instanceId, name, applicationId, environmentId, refused]
+      properties:
+        instanceId: {type: string, format: uuid}
+        name: {type: string}
+        applicationId: {type: string, format: uuid}
+        environmentId: {type: string, format: uuid}
+        refused: {type: boolean, description: 'Whether the caller may not control it.'}
+    BulkOperationCreate:
+      type: object
+      required: [action, selection, digest]
+      properties:
+        action: {$ref: '#/components/schemas/BulkAction'}
+        selection: {$ref: '#/components/schemas/BulkSelection'}
+        digest: {type: string, minLength: 1, maxLength: 100}
+        batchSize: {type: integer, minimum: 1, maximum: 5000, default: 25, description: The next batch begins when every instance of the one before has a result.}
+        parallel: {type: integer, minimum: 1, maximum: 100, default: 5, description: Instances that are worked on at the same time.}
+        failureLimit: {type: integer, minimum: 0, maximum: 5000, default: 3, description: The operation pauses when more instances than this have failed.}
+        requireAll: {type: boolean, default: false, description: Refuse the whole request when the caller may not act on one of the targets.}
+    BulkOperation:
+      type: object
+      required: [id, action, state, selection, batchSize, parallel, failureLimit, counts, incomplete, author, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        action: {$ref: '#/components/schemas/BulkAction'}
+        state: {$ref: '#/components/schemas/BulkState'}
+        code: {type: string, description: 'Why it paused although nobody asked for that. Either `failure_limit` or `author_refused`.'}
+        selection: {$ref: '#/components/schemas/BulkSummary'}
+        batchSize: {type: integer}
+        parallel: {type: integer}
+        failureLimit: {type: integer}
+        counts: {$ref: '#/components/schemas/BulkCounts'}
+        incomplete: {type: boolean, description: 'Whether the selection had instances that the author could not read.'}
+        originId: {type: string, format: uuid, description: The bulk operation whose failed instances this one repeats.}
+        author: {$ref: '#/components/schemas/Actor'}
+        createdAt: {type: string, format: date-time}
+        finishedAt: {type: string, format: date-time, description: Absent until every instance has a result.}
+    BulkState:
+      type: string
+      enum: [running, paused, cancelled, finished]
+      x-enum-varnames: [BulkRunning, BulkPaused, BulkCancelled, BulkFinished]
+    BulkSummary:
+      type: object
+      description: >-
+        What the author chose, with the names of that time.
+      required: [names, instances]
+      properties:
+        names: {type: array, description: 'Groups and applications. Empty for the workspace and for chosen instances.', items: {type: string}}
+        instances: {type: integer, description: 'Instances that the author chose one by one.'}
+        filter: {$ref: '#/components/schemas/BulkFilter'}
+    BulkCounts:
+      type: object
+      required: [total, pending, running, succeeded, failed, refused, skipped, cancelled]
+      properties:
+        total: {type: integer}
+        pending: {type: integer}
+        running: {type: integer}
+        succeeded: {type: integer}
+        failed: {type: integer}
+        refused: {type: integer}
+        skipped: {type: integer}
+        cancelled: {type: integer}
+    BulkOperationPage:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/BulkOperation'}}
+        nextCursor: {type: string}
+    BulkResultState:
+      type: string
+      enum: [pending, running, succeeded, failed, refused, skipped, cancelled]
+      x-enum-varnames: [ResultPending, ResultRunning, ResultSucceeded, ResultFailed, ResultRefused, ResultSkipped, ResultCancelled]
+    BulkResult:
+      type: object
+      required: [instanceId, name, applicationId, environmentId, state, reasons]
+      properties:
+        instanceId: {type: string, format: uuid}
+        name: {type: string}
+        applicationId: {type: string, format: uuid}
+        environmentId: {type: string, format: uuid}
+        state: {$ref: '#/components/schemas/BulkResultState'}
+        operationId: {type: string, format: uuid}
+        error: {$ref: '#/components/schemas/InstanceRefusal'}
+        reasons: {type: array, description: 'The names of the groups and applications that held the instance directly.', items: {type: string}}
+    BulkResultPage:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/BulkResult'}}
+        nextCursor: {type: string}
 
     AgentState: {type: string, enum: [online, offline, incompatible, revoked]}
     Agent:

@@ -69,6 +69,7 @@ func (handler *Handler) queueCommand(
 		Permission:  access.InstanceControl,
 		Scope:       found.application,
 		Environment: &found.environment,
+		Instance:    instance,
 	}
 
 	if err := requireResource(ctx, tx, request, "instance"); err != nil {

@@ -2,9 +2,7 @@ package workspace
 
 import (
 	"context"
-	"fmt"
 	"net/http"
-	"slices"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -13,6 +11,7 @@ import (
 	"github.com/vontask/runtime/internal/control/configuration"
 	"github.com/vontask/runtime/internal/control/database"
 	"github.com/vontask/runtime/internal/control/fault"
+	"github.com/vontask/runtime/internal/control/groups"
 	"github.com/vontask/runtime/internal/control/httpapi"
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
 )
@@ -218,8 +217,6 @@ func placeScope(
 	current scopeRecord,
 	parent uuid.UUID,
 ) (scopeRecord, error) {
-	const measureTree = "SELECT max(cardinality(lineage)) FROM scopes WHERE workspace_id = $1 AND $2 = ANY (lineage)"
-
 	if current.ParentID == nil {
 		return scopeRecord{}, refuseRoot()
 	}
@@ -230,18 +227,8 @@ func placeScope(
 		return scopeRecord{}, err
 	}
 
-	if slices.Contains(parentScope.lineage, current.ID) {
-		return scopeRecord{}, fault.Conflict("scope_cycle", "A scope cannot move beneath itself.")
-	}
-
-	var deepest int
-
-	if err := tx.QueryRow(ctx, measureTree, workspace, current.ID).Scan(&deepest); err != nil {
-		return scopeRecord{}, fmt.Errorf("measure scope tree: %w", err)
-	}
-
-	if len(parentScope.lineage)+deepest-len(current.lineage)+1 > depthLimit {
-		return scopeRecord{}, exceedDepth()
+	if err := groups.RefuseCycle(ctx, tx, workspace, current.ID, parent); err != nil {
+		return scopeRecord{}, err
 	}
 
 	return parentScope, nil

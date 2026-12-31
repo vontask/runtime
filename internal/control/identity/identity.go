@@ -449,7 +449,8 @@ func (handler *Handler) workspaces(ctx context.Context, subject uuid.UUID) ([]ge
 	workspaces := []generated.PrincipalAccess{}
 
 	for rows.Next() {
-		var workspace generated.PrincipalAccess
+		workspace := generated.PrincipalAccess{InstanceGrants: []generated.PrincipalInstanceGrant{}}
+
 		var grant generated.PrincipalGrant
 		var authority []string
 
@@ -477,6 +478,60 @@ func (handler *Handler) workspaces(ctx context.Context, subject uuid.UUID) ([]ge
 
 		last := &workspaces[len(workspaces)-1]
 		last.Grants = append(last.Grants, grant)
+	}
+
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("read grants: %w", err)
+	}
+
+	return handler.addInstances(ctx, subject, workspaces)
+}
+
+// addInstances adds what the subject may do on single instances, and the workspaces where they have nothing else.
+func (handler *Handler) addInstances(
+	ctx context.Context,
+	subject uuid.UUID,
+	workspaces []generated.PrincipalAccess,
+) ([]generated.PrincipalAccess, error) {
+	const statement = `
+		SELECT w.id, w.slug, w.name, g.instance_id, g.authority
+		FROM instance_grants g JOIN workspaces w ON w.id = g.workspace_id
+		WHERE g.subject_id = $1 ORDER BY w.slug, g.id`
+
+	rows, err := handler.pool.Query(ctx, statement, subject)
+
+	if err != nil {
+		return nil, fmt.Errorf("read grants on instances: %w", err)
+	}
+
+	defer rows.Close()
+
+	for rows.Next() {
+		var authority []string
+		var grant generated.PrincipalInstanceGrant
+
+		workspace := generated.PrincipalAccess{
+			Grants: []generated.PrincipalGrant{}, InstanceGrants: []generated.PrincipalInstanceGrant{},
+		}
+
+		err := rows.Scan(&workspace.WorkspaceID, &workspace.Slug, &workspace.Name, &grant.InstanceID, &authority)
+
+		if err != nil {
+			return nil, fmt.Errorf("read grants on instances: %w", err)
+		}
+
+		grant.Permissions = access.Shareable(authority)
+
+		index := slices.IndexFunc(workspaces, func(known generated.PrincipalAccess) bool {
+			return known.WorkspaceID == workspace.WorkspaceID
+		})
+
+		if index < 0 {
+			index = len(workspaces)
+			workspaces = append(workspaces, workspace)
+		}
+
+		workspaces[index].InstanceGrants = append(workspaces[index].InstanceGrants, grant)
 	}
 
 	return workspaces, rows.Err()

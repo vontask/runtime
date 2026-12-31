@@ -224,17 +224,52 @@ func (cli *console) instances() *cobra.Command {
 
 	crashed := cli.crashList(&app, &env)
 
-	for _, cmd := range []*cobra.Command{list, get, start, stop, restart, reinstall, crashed} {
+	label := cli.labelling(&app, &env)
+
+	for _, cmd := range []*cobra.Command{list, get, label, start, stop, restart, reinstall, crashed} {
 		cmd.Flags().StringVar(&app, "app", "", "only instances of this application")
 		cmd.Flags().StringVar(&env, "env", "", "only instances in this environment")
 	}
 
-	return group("instance", "Inspect and control instances.", list, get, start, stop, restart, reinstall,
+	return group("instance", "Inspect and control instances.", list, get, label, start, stop, restart, reinstall,
 		crashed,
 		cli.usageReport("instance", "Show what an instance uses now.",
 			func(ctx context.Context, api *client.Client, space, found uuid.UUID) (*http.Response, error) {
 				return api.GetInstanceUsage(ctx, space, found)
 			}))
+}
+
+func (cli *console) labelling(app, env *string) *cobra.Command {
+	return shown(cli, "label <instance> <labels>", "Replace the labels of an instance, which rules of groups match.", 2,
+		instances, func(ctx context.Context, arguments []string) (*http.Response, error) {
+			labels := map[string]string{}
+
+			if arguments[1] != "" {
+				for part := range strings.SplitSeq(arguments[1], ",") {
+					name, value, ok := strings.Cut(part, "=")
+
+					if !ok || name == "" {
+						return nil, usage(`Write labels as name=value, separated by commas, or "" for none.`)
+					}
+
+					labels[name] = value
+				}
+			}
+
+			api, space, err := cli.scoped(ctx)
+
+			if err != nil {
+				return nil, err
+			}
+
+			found, err := cli.instance(ctx, space, arguments[0], *app, *env)
+
+			if err != nil {
+				return nil, err
+			}
+
+			return api.SetInstanceLabels(ctx, space, found, client.InstanceLabels{Labels: labels})
+		})
 }
 
 // batch commands several instances, prints one row for each, and fails if any was refused or did not succeed.

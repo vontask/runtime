@@ -34,12 +34,12 @@ func (handler *Handler) ListOperations(
 			AND ($3::uuid IS NULL OR i.application_id = $3) AND ($4::uuid IS NULL OR i.environment_id = $4)
 			AND ($5::uuid IS NULL OR o.agent_id = $5) AND ($6::uuid IS NULL OR o.instance_id = $6)
 			AND ($7::uuid IS NULL OR o.deployment_id = $7) AND ($8::text IS NULL OR o.state = $8)
-			AND ` + access.Clause("i.application_id", "i.environment_id", 9) + `
+			AND ` + access.InstanceClause("i.id", "i.application_id", "i.environment_id", 9) + `
 		ORDER BY o.id DESC LIMIT $11`
 
 	ctx := r.Context()
 
-	if err := access.Anywhere(ctx, handler.pool, workspaceID, access.OperationRead); err != nil {
+	if err := access.Reachable(ctx, handler.pool, workspaceID, access.OperationRead); err != nil {
 		httpapi.Fail(w, r, err)
 
 		return
@@ -111,6 +111,7 @@ func (handler *Handler) GetOperation(
 		Permission:  access.OperationRead,
 		Scope:       operation.ApplicationID,
 		Environment: &operation.EnvironmentID,
+		Instance:    operation.InstanceID,
 	}
 
 	if err := requireResource(ctx, handler.pool, request, "operation"); err != nil {

@@ -284,7 +284,7 @@ func (handler *Handler) enrolAgent(ctx context.Context, body protocol.Enrolment)
 
 	const use = "UPDATE enrolments SET used_at = $2, agent_id = $3 WHERE id = $1"
 
-	if err := checkLabels(body.Labels); err != nil {
+	if err := CheckLabels(body.Labels); err != nil {
 		return protocol.Identity{}, err
 	}
 

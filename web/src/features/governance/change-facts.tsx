@@ -1,9 +1,13 @@
+import {useQuery} from "@tanstack/react-query";
 import type {ReactElement, ReactNode} from "react";
 
 import type {Schema} from "@/api/client";
+import {instanceQuery} from "@/api/queries";
 import {useWorkspace} from "@/app/workspace";
 import {RetentionPreview} from "@/features/assets/retention-preview";
 import {countDays, describeLimits} from "@/features/assets/retention-text";
+import {countNoun, describeRule} from "@/features/groups/group-text";
+import {INCLUDED_TEXT} from "@/features/settings/grant-effects";
 import {labelPermission, labelRole, ROLES} from "@/features/settings/roles";
 
 import type {Directory} from "./change-text";
@@ -24,6 +28,17 @@ function Fact({label, children}: FactProps): ReactElement {
     );
 }
 
+function NameList({names}: {readonly names: readonly string[]}): ReactElement {
+    return <ul>{names.map(name => <li key={name}>{name}</li>)}</ul>;
+}
+
+function InstanceName({instanceId}: {readonly instanceId: string}): ReactElement {
+    const {id} = useWorkspace();
+    const {data} = useQuery(instanceQuery(id, instanceId));
+
+    return <code className="font-mono text-code">{data?.name ?? instanceId}</code>;
+}
+
 interface FactsProps {
     readonly change: Schema<"ProposalChange">;
     readonly directory: Directory & {readonly names: PersonNames};
@@ -35,6 +50,7 @@ interface FactsProps {
 export function ChangeFacts({change, directory, open}: FactsProps): ReactElement | null {
     const {findEnvironment, findScope} = useWorkspace();
     const {action, resourceId, policy, update, grant, parentId, retention, contentRetention, role, mapping} = change;
+    const {grantUpdate, group, instanceGrant} = change;
     const {names, nameScope, nameContainer, nameSubject, findPolicy, findGrant, findRole} = directory;
     const held: Schema<"Policy"> | undefined = policy === undefined ? findPolicy(resourceId) : undefined;
     const access: Schema<"GrantCreate"> | Schema<"Grant"> | undefined = grant ?? findGrant(resourceId);
@@ -90,6 +106,73 @@ export function ChangeFacts({change, directory, open}: FactsProps): ReactElement
                     {nameScope(access.scopeId) ?? "A scope you cannot see"}
                     {access.environmentId !== undefined && `, ${environment ?? "one environment"} only`}
                 </Fact>
+                {grantUpdate !== undefined && (
+                    <>
+                        {open && access.included !== undefined && (
+                            <Fact label="Included now">{INCLUDED_TEXT[access.included].detail}</Fact>
+                        )}
+                        <Fact label={open ? "Would become" : "Became"}>
+                            {INCLUDED_TEXT[grantUpdate.included].detail}
+                        </Fact>
+                    </>
+                )}
+                {grant?.included !== undefined && findScope(grant.scopeId)?.scope.kind === "group" && (
+                    <Fact label="Included instances">{INCLUDED_TEXT[grant.included].detail}</Fact>
+                )}
+            </dl>
+        );
+    }
+
+    if (action === "group.update" && group !== undefined) {
+        const {includeScopes = [], removeScopeIds = [], includeInstanceIds = [], removeInstanceIds = []} = group;
+
+        return (
+            <dl className="border-t border-edge">
+                {includeScopes.length > 0 && (
+                    <Fact label="Includes">
+                        <NameList
+                            names={includeScopes.map(({scopeId, environmentIds = []}) => {
+                                const places: readonly string[] = environmentIds
+                                    .map(place => findEnvironment(place)?.name ?? "one environment");
+
+                                const name: string = nameScope(scopeId) ?? "something you cannot see";
+
+                                return places.length === 0 ? name : `${name}, ${places.join(", ")} only`;
+                            })}
+                        />
+                    </Fact>
+                )}
+                {includeInstanceIds.length > 0 && (
+                    <Fact label="Includes">{countNoun(includeInstanceIds.length, "instance")}</Fact>
+                )}
+                {removeScopeIds.length > 0 && (
+                    <Fact label="Removes">
+                        <NameList names={removeScopeIds.map(id => nameScope(id) ?? "something you cannot see")} />
+                    </Fact>
+                )}
+                {removeInstanceIds.length > 0 && (
+                    <Fact label="Removes">{countNoun(removeInstanceIds.length, "instance")}</Fact>
+                )}
+                {group.rule !== undefined && (
+                    <Fact label="Rule">
+                        Every instance {describeRule(group.rule, {
+                            nameApplication: nameScope,
+                            nameEnvironment: id => findEnvironment(id)?.name,
+                        })}
+                    </Fact>
+                )}
+                {group.clearRule === true && <Fact label="Rule">Removed</Fact>}
+                <Fact label="Settings">Stay as they are</Fact>
+            </dl>
+        );
+    }
+
+    if (action === "instance_grant.create" && instanceGrant !== undefined) {
+        return (
+            <dl className="border-t border-edge">
+                <Fact label="Who">{nameSubject(instanceGrant.subjectId) ?? "Somebody you cannot see"}</Fact>
+                <Fact label="Role">{labelRole(instanceGrant.role, findRole(instanceGrant.roleId)?.name)}</Fact>
+                <Fact label="Instance"><InstanceName instanceId={instanceGrant.instanceId} /></Fact>
             </dl>
         );
     }

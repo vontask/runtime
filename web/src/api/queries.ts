@@ -393,6 +393,183 @@ export function grantsQuery(workspaceId: string) {
     });
 }
 
+export function groupQuery(workspaceId: string, scopeId: string) {
+    return queryOptions({
+        queryKey: [workspaceId, "group", "contents", scopeId],
+        queryFn: ({signal}) => unwrap(api.GET("/workspaces/{workspaceId}/scopes/{scopeId}/contents", {
+            signal,
+            params: {path: {workspaceId, scopeId}},
+        })),
+    });
+}
+
+export function groupMembersQuery(workspaceId: string, scopeId: string, relation?: Schema<"GroupRelation">) {
+    return infiniteQueryOptions({
+        queryKey: [workspaceId, "group", "members", scopeId, relation],
+        queryFn: ({signal, pageParam}) => unwrap(api.GET("/workspaces/{workspaceId}/scopes/{scopeId}/members", {
+            signal,
+            params: {path: {workspaceId, scopeId}, query: {limit: HISTORY_SIZE, cursor: pageParam, relation}},
+        })),
+        ...paging,
+    });
+}
+
+/** The first members of a group, for a tree. The group's own page lists all of them. */
+export function groupEntriesQuery(workspaceId: string, scopeId: string, relation?: Schema<"GroupRelation">) {
+    return queryOptions({
+        queryKey: [workspaceId, "group", "entries", scopeId, relation],
+        queryFn: ({signal}) => unwrap(api.GET("/workspaces/{workspaceId}/scopes/{scopeId}/members", {
+            signal,
+            params: {path: {workspaceId, scopeId}, query: {limit, relation}},
+        })),
+        staleTime: 30_000,
+    });
+}
+
+/** The groups that something is included in, which its home is not one of. */
+export function includingGroupsQuery(workspaceId: string, scopeId: string) {
+    return queryOptions({
+        queryKey: [workspaceId, "group", "including", scopeId],
+        queryFn: ({signal}) => unwrap(api.GET("/workspaces/{workspaceId}/scopes/{scopeId}/groups", {
+            signal,
+            params: {path: {workspaceId, scopeId}, query: {limit}},
+        })),
+    });
+}
+
+export function groupInstancesQuery(workspaceId: string, scopeId: string, search: string) {
+    return infiniteQueryOptions({
+        queryKey: [workspaceId, "group", "instances", scopeId, search],
+        queryFn: ({signal, pageParam}) => unwrap(api.GET("/workspaces/{workspaceId}/scopes/{scopeId}/instances", {
+            signal,
+            params: {
+                path: {workspaceId, scopeId},
+                query: {limit: HISTORY_SIZE, cursor: pageParam, search: search === "" ? undefined : search},
+            },
+        })),
+        ...paging,
+        placeholderData: keepPreviousData,
+    });
+}
+
+/** Every way in which an instance belongs to a group. */
+export function provenanceQuery(workspaceId: string, scopeId: string, instanceId: string) {
+    return queryOptions({
+        queryKey: [workspaceId, "group", "provenance", scopeId, instanceId],
+        queryFn: ({signal}) => unwrap(api.GET(
+            "/workspaces/{workspaceId}/scopes/{scopeId}/instances/{instanceId}",
+            {signal, params: {path: {workspaceId, scopeId, instanceId}}},
+        )),
+    });
+}
+
+/** What a change to a group's members would do, without making it. */
+export function groupPreviewQuery(workspaceId: string, scopeId: string, update: Schema<"GroupUpdate">) {
+    return queryOptions({
+        queryKey: [workspaceId, "group", "preview", scopeId, update],
+        queryFn: ({signal}) => unwrap(api.POST("/workspaces/{workspaceId}/scopes/{scopeId}/contents/preview", {
+            signal,
+            params: {path: {workspaceId, scopeId}},
+            body: update,
+        })),
+        retry: false,
+    });
+}
+
+export function moveAccessQuery(workspaceId: string, scopeId: string, parentId: string) {
+    return queryOptions({
+        queryKey: [workspaceId, "group", "move", scopeId, parentId],
+        queryFn: ({signal}) => unwrap(api.GET("/workspaces/{workspaceId}/scopes/{scopeId}/move/access", {
+            signal,
+            params: {path: {workspaceId, scopeId}, query: {parentId}},
+        })),
+        retry: false,
+    });
+}
+
+export function accessRequestsQuery(workspaceId: string) {
+    return infiniteQueryOptions({
+        queryKey: [workspaceId, "instance_access"],
+        queryFn: ({signal, pageParam}) => unwrap(api.GET("/workspaces/{workspaceId}/instance-access-requests", {
+            signal,
+            params: {path: {workspaceId}, query: {limit: HISTORY_SIZE, cursor: pageParam, state: "waiting"}},
+        })),
+        ...paging,
+    });
+}
+
+export function instanceGrantsQuery(workspaceId: string) {
+    return infiniteQueryOptions({
+        queryKey: [workspaceId, "instance_grant"],
+        queryFn: ({signal, pageParam}) => unwrap(api.GET("/workspaces/{workspaceId}/instance-grants", {
+            signal,
+            params: {path: {workspaceId}, query: {limit: HISTORY_SIZE, cursor: pageParam}},
+        })),
+        ...paging,
+    });
+}
+
+/** Resolves a selection into the instances that a bulk operation would act on. */
+export function bulkPreviewQuery(workspaceId: string, selection: Schema<"BulkSelection">, search: string) {
+    return infiniteQueryOptions({
+        queryKey: [workspaceId, "bulk_operation", "preview", selection, search],
+        queryFn: ({signal, pageParam}) => unwrap(api.POST("/workspaces/{workspaceId}/bulk-operations/preview", {
+            signal,
+            params: {path: {workspaceId}},
+            body: {
+                selection,
+                limit: HISTORY_SIZE,
+                ...(search === "" ? {} : {search}),
+                ...(pageParam === undefined ? {} : {cursor: pageParam}),
+            },
+        })),
+        ...paging,
+        placeholderData: keepPreviousData,
+        retry: false,
+    });
+}
+
+export function bulkOperationsQuery(workspaceId: string) {
+    return infiniteQueryOptions({
+        queryKey: [workspaceId, "bulk_operation", "list"],
+        queryFn: ({signal, pageParam}) => unwrap(api.GET("/workspaces/{workspaceId}/bulk-operations", {
+            signal,
+            params: {path: {workspaceId}, query: {limit: HISTORY_SIZE, cursor: pageParam}},
+        })),
+        ...paging,
+    });
+}
+
+export function bulkOperationQuery(workspaceId: string, bulkId: string) {
+    return queryOptions({
+        queryKey: [workspaceId, "bulk_operation", "one", bulkId],
+        queryFn: ({signal}) => unwrap(api.GET("/workspaces/{workspaceId}/bulk-operations/{bulkId}", {
+            signal,
+            params: {path: {workspaceId, bulkId}},
+        })),
+    });
+}
+
+export interface ResultFilter {
+    readonly state?: Schema<"BulkResultState"> | undefined;
+    readonly search?: string | undefined;
+}
+
+export function bulkResultsQuery(workspaceId: string, bulkId: string, filter: ResultFilter) {
+    return infiniteQueryOptions({
+        queryKey: [workspaceId, "bulk_operation", "results", bulkId, filter],
+        queryFn: ({signal, pageParam}) => unwrap(api.GET(
+            "/workspaces/{workspaceId}/bulk-operations/{bulkId}/results",
+            {
+                signal,
+                params: {path: {workspaceId, bulkId}, query: {limit: HISTORY_SIZE, cursor: pageParam, ...filter}},
+            },
+        )),
+        ...paging,
+        placeholderData: keepPreviousData,
+    });
+}
+
 export function rolesQuery(workspaceId: string) {
     return queryOptions({
         queryKey: [workspaceId, "role"],

@@ -23,7 +23,7 @@ interface Area {
 }
 
 /** Data stays on a machine after its instance is gone, so it is listed beside the instances. */
-const INSTANCE_PAGES: readonly string[] = ["retained-data"];
+const INSTANCE_PAGES: readonly string[] = ["retained-data", "bulk-operations"];
 
 const CHANGE_PAGES: readonly string[] = ["drafts", "proposals", "revisions"];
 

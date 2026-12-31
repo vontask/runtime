@@ -17,6 +17,24 @@ import (
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
 
+// Defines values for AccessRequestState.
+const (
+	RequestRejected AccessRequestState = "rejected"
+	RequestWaiting  AccessRequestState = "waiting"
+)
+
+// Valid indicates whether the value is a known member of the AccessRequestState enum.
+func (e AccessRequestState) Valid() bool {
+	switch e {
+	case RequestRejected:
+		return true
+	case RequestWaiting:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ActorKind.
 const (
 	ActorKindAgent       ActorKind = "agent"
@@ -170,6 +188,84 @@ func (e AuditOutcome) Valid() bool {
 	case AuditOutcomeFailed:
 		return true
 	case AuditOutcomeSucceeded:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BulkAction.
+const (
+	BulkRestart BulkAction = "restart"
+	BulkStart   BulkAction = "start"
+	BulkStop    BulkAction = "stop"
+)
+
+// Valid indicates whether the value is a known member of the BulkAction enum.
+func (e BulkAction) Valid() bool {
+	switch e {
+	case BulkRestart:
+		return true
+	case BulkStart:
+		return true
+	case BulkStop:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BulkResultState.
+const (
+	ResultCancelled BulkResultState = "cancelled"
+	ResultFailed    BulkResultState = "failed"
+	ResultPending   BulkResultState = "pending"
+	ResultRefused   BulkResultState = "refused"
+	ResultRunning   BulkResultState = "running"
+	ResultSkipped   BulkResultState = "skipped"
+	ResultSucceeded BulkResultState = "succeeded"
+)
+
+// Valid indicates whether the value is a known member of the BulkResultState enum.
+func (e BulkResultState) Valid() bool {
+	switch e {
+	case ResultCancelled:
+		return true
+	case ResultFailed:
+		return true
+	case ResultPending:
+		return true
+	case ResultRefused:
+		return true
+	case ResultRunning:
+		return true
+	case ResultSkipped:
+		return true
+	case ResultSucceeded:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BulkState.
+const (
+	BulkCancelled BulkState = "cancelled"
+	BulkFinished  BulkState = "finished"
+	BulkPaused    BulkState = "paused"
+	BulkRunning   BulkState = "running"
+)
+
+// Valid indicates whether the value is a known member of the BulkState enum.
+func (e BulkState) Valid() bool {
+	switch e {
+	case BulkCancelled:
+		return true
+	case BulkFinished:
+		return true
+	case BulkPaused:
+		return true
+	case BulkRunning:
 		return true
 	default:
 		return false
@@ -557,6 +653,45 @@ func (e FileTransferCreateDirection) Valid() bool {
 	}
 }
 
+// Defines values for GroupMemberKind.
+const (
+	MemberApplication GroupMemberKind = "application"
+	MemberGroup       GroupMemberKind = "group"
+	MemberInstance    GroupMemberKind = "instance"
+)
+
+// Valid indicates whether the value is a known member of the GroupMemberKind enum.
+func (e GroupMemberKind) Valid() bool {
+	switch e {
+	case MemberApplication:
+		return true
+	case MemberGroup:
+		return true
+	case MemberInstance:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for GroupRelation.
+const (
+	RelationHome     GroupRelation = "home"
+	RelationIncluded GroupRelation = "included"
+)
+
+// Valid indicates whether the value is a known member of the GroupRelation enum.
+func (e GroupRelation) Valid() bool {
+	switch e {
+	case RelationHome:
+		return true
+	case RelationIncluded:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for HookOnFailure.
 const (
 	Continue HookOnFailure = "continue"
@@ -629,6 +764,27 @@ func (e HookPhase) Valid() bool {
 	case Restore:
 		return true
 	case Validate:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for IncludedAccess.
+const (
+	IncludedApproval  IncludedAccess = "approval"
+	IncludedAutomatic IncludedAccess = "automatic"
+	IncludedNone      IncludedAccess = "none"
+)
+
+// Valid indicates whether the value is a known member of the IncludedAccess enum.
+func (e IncludedAccess) Valid() bool {
+	switch e {
+	case IncludedApproval:
+		return true
+	case IncludedAutomatic:
+		return true
+	case IncludedNone:
 		return true
 	default:
 		return false
@@ -856,6 +1012,7 @@ const (
 	PermissionFileRead           Permission = "file.read"
 	PermissionFileWrite          Permission = "file.write"
 	PermissionGovernanceOverride Permission = "governance.override"
+	PermissionGroupManage        Permission = "group.manage"
 	PermissionInstanceControl    Permission = "instance.control"
 	PermissionInstanceRead       Permission = "instance.read"
 	PermissionOperationRead      Permission = "operation.read"
@@ -911,6 +1068,8 @@ func (e Permission) Valid() bool {
 	case PermissionFileWrite:
 		return true
 	case PermissionGovernanceOverride:
+		return true
+	case PermissionGroupManage:
 		return true
 	case PermissionInstanceControl:
 		return true
@@ -991,23 +1150,28 @@ func (e PolicyReason) Valid() bool {
 
 // Defines values for ProposalAction.
 const (
-	ActionAuditRestart      ProposalAction = "audit.restart"
-	ActionContentRetention  ProposalAction = "content_retention.update"
-	ActionDestinationDelete ProposalAction = "destination.delete"
-	ActionDestinationUpdate ProposalAction = "destination.update"
-	ActionGrantCreate       ProposalAction = "grant.create"
-	ActionGrantDelete       ProposalAction = "grant.delete"
-	ActionMappingCreate     ProposalAction = "group_mapping.create"
-	ActionMappingDelete     ProposalAction = "group_mapping.delete"
-	ActionMemberDelete      ProposalAction = "member.delete"
-	ActionPolicyCreate      ProposalAction = "policy.create"
-	ActionPolicyDelete      ProposalAction = "policy.delete"
-	ActionPolicyUpdate      ProposalAction = "policy.update"
-	ActionRetentionUpdate   ProposalAction = "retention.update"
-	ActionRoleUpdate        ProposalAction = "role.update"
-	ActionScopeMove         ProposalAction = "scope.move"
-	ActionWebhookDelete     ProposalAction = "webhook.delete"
-	ActionWebhookUpdate     ProposalAction = "webhook.update"
+	ActionAuditRestart          ProposalAction = "audit.restart"
+	ActionContentRetention      ProposalAction = "content_retention.update"
+	ActionDestinationDelete     ProposalAction = "destination.delete"
+	ActionDestinationUpdate     ProposalAction = "destination.update"
+	ActionGrantCreate           ProposalAction = "grant.create"
+	ActionGrantDelete           ProposalAction = "grant.delete"
+	ActionGrantUpdate           ProposalAction = "grant.update"
+	ActionGroupUpdate           ProposalAction = "group.update"
+	ActionInstanceAccessApprove ProposalAction = "instance_access.approve"
+	ActionInstanceGrantCreate   ProposalAction = "instance_grant.create"
+	ActionInstanceGrantDelete   ProposalAction = "instance_grant.delete"
+	ActionMappingCreate         ProposalAction = "group_mapping.create"
+	ActionMappingDelete         ProposalAction = "group_mapping.delete"
+	ActionMemberDelete          ProposalAction = "member.delete"
+	ActionPolicyCreate          ProposalAction = "policy.create"
+	ActionPolicyDelete          ProposalAction = "policy.delete"
+	ActionPolicyUpdate          ProposalAction = "policy.update"
+	ActionRetentionUpdate       ProposalAction = "retention.update"
+	ActionRoleUpdate            ProposalAction = "role.update"
+	ActionScopeMove             ProposalAction = "scope.move"
+	ActionWebhookDelete         ProposalAction = "webhook.delete"
+	ActionWebhookUpdate         ProposalAction = "webhook.update"
 )
 
 // Valid indicates whether the value is a known member of the ProposalAction enum.
@@ -1024,6 +1188,16 @@ func (e ProposalAction) Valid() bool {
 	case ActionGrantCreate:
 		return true
 	case ActionGrantDelete:
+		return true
+	case ActionGrantUpdate:
+		return true
+	case ActionGroupUpdate:
+		return true
+	case ActionInstanceAccessApprove:
+		return true
+	case ActionInstanceGrantCreate:
+		return true
+	case ActionInstanceGrantDelete:
 		return true
 	case ActionMappingCreate:
 		return true
@@ -1565,6 +1739,9 @@ func (e WebhookState) Valid() bool {
 	}
 }
 
+// AccessRequestState defines model for AccessRequestState.
+type AccessRequestState string
+
 // AccountRecovery defines model for AccountRecovery.
 type AccountRecovery struct {
 	Code     string      `json:"code"`
@@ -1653,6 +1830,16 @@ type AgentState string
 type AgentUpdate struct {
 	Cordoned *bool        `json:"cordoned,omitempty"`
 	Name     *DisplayName `json:"name,omitempty"`
+}
+
+// ApplicationSummary defines model for ApplicationSummary.
+type ApplicationSummary struct {
+	ApplicationID openapi_types.UUID `json:"applicationId"`
+
+	// EnvironmentIds Absent when the application was included in every environment.
+	EnvironmentIds *[]openapi_types.UUID `json:"environmentIds,omitempty"`
+	Name           string                `json:"name"`
+	Path           string                `json:"path"`
 }
 
 // ApprovalCreate defines model for ApprovalCreate.
@@ -2066,6 +2253,183 @@ type Blocker struct {
 type Build struct {
 	Commit  *string `json:"commit,omitempty"`
 	Version string  `json:"version"`
+}
+
+// BulkAction defines model for BulkAction.
+type BulkAction string
+
+// BulkCounts defines model for BulkCounts.
+type BulkCounts struct {
+	Cancelled int `json:"cancelled"`
+	Failed    int `json:"failed"`
+	Pending   int `json:"pending"`
+	Refused   int `json:"refused"`
+	Running   int `json:"running"`
+	Skipped   int `json:"skipped"`
+	Succeeded int `json:"succeeded"`
+	Total     int `json:"total"`
+}
+
+// BulkFilter An instance matches when it meets every criterion present.
+type BulkFilter struct {
+	ApplicationIds *[]openapi_types.UUID `json:"applicationIds,omitempty"`
+	EnvironmentIds *[]openapi_types.UUID `json:"environmentIds,omitempty"`
+	Labels         *Labels               `json:"labels,omitempty"`
+	Providers      *[]string             `json:"providers,omitempty"`
+
+	// Search Text in the name.
+	Search *string `json:"search,omitempty"`
+}
+
+// BulkOperation defines model for BulkOperation.
+type BulkOperation struct {
+	Action BulkAction `json:"action"`
+
+	// Author Who performed an action. The name is the one recorded at the time.
+	Author    Actor `json:"author"`
+	BatchSize int   `json:"batchSize"`
+
+	// Code Why it paused although nobody asked for that. Either `failure_limit` or `author_refused`.
+	Code         *string    `json:"code,omitempty"`
+	Counts       BulkCounts `json:"counts"`
+	CreatedAt    time.Time  `json:"createdAt"`
+	FailureLimit int        `json:"failureLimit"`
+
+	// FinishedAt Absent until every instance has a result.
+	FinishedAt *time.Time         `json:"finishedAt,omitempty"`
+	ID         openapi_types.UUID `json:"id"`
+
+	// Incomplete Whether the selection had instances that the author could not read.
+	Incomplete bool `json:"incomplete"`
+
+	// OriginID The bulk operation whose failed instances this one repeats.
+	OriginID *openapi_types.UUID `json:"originId,omitempty"`
+	Parallel int                 `json:"parallel"`
+
+	// Selection What the author chose, with the names of that time.
+	Selection BulkSummary `json:"selection"`
+	State     BulkState   `json:"state"`
+}
+
+// BulkOperationCreate defines model for BulkOperationCreate.
+type BulkOperationCreate struct {
+	Action BulkAction `json:"action"`
+
+	// BatchSize The next batch begins when every instance of the one before has a result.
+	BatchSize *int   `json:"batchSize,omitempty"`
+	Digest    string `json:"digest"`
+
+	// FailureLimit The operation pauses when more instances than this have failed.
+	FailureLimit *int `json:"failureLimit,omitempty"`
+
+	// Parallel Instances that are worked on at the same time.
+	Parallel *int `json:"parallel,omitempty"`
+
+	// RequireAll Refuse the whole request when the caller may not act on one of the targets.
+	RequireAll *bool `json:"requireAll,omitempty"`
+
+	// Selection The instances of the named groups and applications, and the named instances. Without either, every instance of the workspace. A filter keeps only those that match.
+	Selection BulkSelection `json:"selection"`
+}
+
+// BulkOperationPage defines model for BulkOperationPage.
+type BulkOperationPage struct {
+	Items      []BulkOperation `json:"items"`
+	NextCursor *string         `json:"nextCursor,omitempty"`
+}
+
+// BulkPreview defines model for BulkPreview.
+type BulkPreview struct {
+	// Applications How many targets each application has.
+	Applications []BulkShare `json:"applications"`
+
+	// Digest Identifies exactly these targets.
+	Digest string `json:"digest"`
+
+	// Incomplete Whether the selection has instances that the caller cannot read. They are not targets.
+	Incomplete bool         `json:"incomplete"`
+	Items      []BulkTarget `json:"items"`
+	NextCursor *string      `json:"nextCursor,omitempty"`
+
+	// Refused Targets that the caller may not control.
+	Refused int `json:"refused"`
+	Total   int `json:"total"`
+}
+
+// BulkPreviewCreate defines model for BulkPreviewCreate.
+type BulkPreviewCreate struct {
+	Cursor *string `json:"cursor,omitempty"`
+	Limit  *int    `json:"limit,omitempty"`
+
+	// Search Limits the listed targets and nothing else.
+	Search *string `json:"search,omitempty"`
+
+	// Selection The instances of the named groups and applications, and the named instances. Without either, every instance of the workspace. A filter keeps only those that match.
+	Selection BulkSelection `json:"selection"`
+}
+
+// BulkResult defines model for BulkResult.
+type BulkResult struct {
+	ApplicationID openapi_types.UUID  `json:"applicationId"`
+	EnvironmentID openapi_types.UUID  `json:"environmentId"`
+	Error         *InstanceRefusal    `json:"error,omitempty"`
+	InstanceID    openapi_types.UUID  `json:"instanceId"`
+	Name          string              `json:"name"`
+	OperationID   *openapi_types.UUID `json:"operationId,omitempty"`
+
+	// Reasons The names of the groups and applications that held the instance directly.
+	Reasons []string        `json:"reasons"`
+	State   BulkResultState `json:"state"`
+}
+
+// BulkResultPage defines model for BulkResultPage.
+type BulkResultPage struct {
+	Items      []BulkResult `json:"items"`
+	NextCursor *string      `json:"nextCursor,omitempty"`
+}
+
+// BulkResultState defines model for BulkResultState.
+type BulkResultState string
+
+// BulkSelection The instances of the named groups and applications, and the named instances. Without either, every instance of the workspace. A filter keeps only those that match.
+type BulkSelection struct {
+	// Filter An instance matches when it meets every criterion present.
+	Filter      *BulkFilter           `json:"filter,omitempty"`
+	InstanceIds *[]openapi_types.UUID `json:"instanceIds,omitempty"`
+	ScopeIds    *[]openapi_types.UUID `json:"scopeIds,omitempty"`
+}
+
+// BulkShare defines model for BulkShare.
+type BulkShare struct {
+	ApplicationID openapi_types.UUID `json:"applicationId"`
+	Count         int                `json:"count"`
+	Name          string             `json:"name"`
+}
+
+// BulkState defines model for BulkState.
+type BulkState string
+
+// BulkSummary What the author chose, with the names of that time.
+type BulkSummary struct {
+	// Filter An instance matches when it meets every criterion present.
+	Filter *BulkFilter `json:"filter,omitempty"`
+
+	// Instances Instances that the author chose one by one.
+	Instances int `json:"instances"`
+
+	// Names Groups and applications. Empty for the workspace and for chosen instances.
+	Names []string `json:"names"`
+}
+
+// BulkTarget defines model for BulkTarget.
+type BulkTarget struct {
+	ApplicationID openapi_types.UUID `json:"applicationId"`
+	EnvironmentID openapi_types.UUID `json:"environmentId"`
+	InstanceID    openapi_types.UUID `json:"instanceId"`
+	Name          string             `json:"name"`
+
+	// Refused Whether the caller may not control it.
+	Refused bool `json:"refused"`
 }
 
 // Capacity defines model for Capacity.
@@ -2965,9 +3329,14 @@ type FolderCreate struct {
 
 // Grant defines model for Grant.
 type Grant struct {
+	// Approved Included instances that the grant covers.
+	Approved      int                 `json:"approved"`
 	CreatedAt     time.Time           `json:"createdAt"`
 	EnvironmentID *openapi_types.UUID `json:"environmentId,omitempty"`
 	ID            openapi_types.UUID  `json:"id"`
+
+	// Included What a grant on a group does with members that do not live there. They receive only the permissions that concern an instance. With `none` they are not covered. With `approval` those present are covered and later ones wait. With `automatic` all of them are covered at once.
+	Included IncludedAccess `json:"included"`
 
 	// MappingID The group mapping that made this grant. Only deleting the mapping removes it.
 	MappingID *openapi_types.UUID `json:"mappingId,omitempty"`
@@ -2980,11 +3349,20 @@ type Grant struct {
 	RoleName *string            `json:"roleName,omitempty"`
 	ScopeID  openapi_types.UUID `json:"scopeId"`
 	Subject  Subject            `json:"subject"`
+
+	// Waiting Included instances that wait for approval.
+	Waiting int `json:"waiting"`
 }
 
 // GrantCreate defines model for GrantCreate.
 type GrantCreate struct {
 	EnvironmentID *openapi_types.UUID `json:"environmentId,omitempty"`
+
+	// Included The default is `approval` for a group. Other scopes have no included members and accept only `none`.
+	Included *IncludedAccess `json:"included,omitempty"`
+
+	// Members The included members to cover at once, which leaves the others waiting. Without it, all present ones are covered. Possible only with `approval`.
+	Members *MemberChoice `json:"members,omitempty"`
 
 	// Role Each role from `viewer` to `admin` includes the ones before it. `auditor` stands apart. It reads configuration and the audit log and changes nothing. `custom` stands for the workspace role that `roleId` names.
 	Role Role `json:"role"`
@@ -2996,10 +3374,108 @@ type GrantCreate struct {
 	SubjectKind SubjectKind         `json:"subjectKind"`
 }
 
+// GrantDifference defines model for GrantDifference.
+type GrantDifference struct {
+	// Approved Included instances that would be accessible at once.
+	Approved int `json:"approved"`
+
+	// Ending Instances that would lose the access of this grant.
+	Ending  int                `json:"ending"`
+	GrantID openapi_types.UUID `json:"grantId"`
+
+	// Included What a grant on a group does with members that do not live there. They receive only the permissions that concern an instance. With `none` they are not covered. With `approval` those present are covered and later ones wait. With `automatic` all of them are covered at once.
+	Included IncludedAccess `json:"included"`
+
+	// Role Each role from `viewer` to `admin` includes the ones before it. `auditor` stands apart. It reads configuration and the audit log and changes nothing. `custom` stands for the workspace role that `roleId` names.
+	Role Role `json:"role"`
+
+	// RoleName The name of a custom role.
+	RoleName *string        `json:"roleName,omitempty"`
+	Scope    ScopeReference `json:"scope"`
+	Subject  Subject        `json:"subject"`
+
+	// Waiting Included instances that would wait for approval.
+	Waiting int `json:"waiting"`
+
+	// Whole Instances that would receive the whole role because they would live there.
+	Whole int `json:"whole"`
+}
+
 // GrantPage defines model for GrantPage.
 type GrantPage struct {
 	Items      []Grant `json:"items"`
 	NextCursor *string `json:"nextCursor,omitempty"`
+}
+
+// GrantUpdate defines model for GrantUpdate.
+type GrantUpdate struct {
+	// Included What a grant on a group does with members that do not live there. They receive only the permissions that concern an instance. With `none` they are not covered. With `approval` those present are covered and later ones wait. With `automatic` all of them are covered at once.
+	Included IncludedAccess `json:"included"`
+}
+
+// GroupContents The counts include everything at any depth and count it once. They leave out what the caller cannot read.
+type GroupContents struct {
+	Group ScopeReference `json:"group"`
+
+	// HomeApplications Applications that live in the group and use its settings.
+	HomeApplications int `json:"homeApplications"`
+
+	// Included Whether this group or one beneath it includes something or has a rule.
+	Included bool `json:"included"`
+
+	// IncludedApplications Other applications with instances in the group. They keep their own settings.
+	IncludedApplications int `json:"includedApplications"`
+
+	// Incomplete Whether the group contains something that the caller cannot see.
+	Incomplete bool `json:"incomplete"`
+	Instances  int  `json:"instances"`
+
+	// Rule An instance matches when it has one of the values in every list that is not empty, and all of the labels. A rule needs at least one criterion. It never affects settings.
+	Rule *GroupRule `json:"rule,omitempty"`
+
+	// Version Counts changes to the included members and the rule.
+	Version int `json:"version"`
+
+	// Waiting Instances that wait for approval in a grant on this group or on one that contains it.
+	Waiting int `json:"waiting"`
+}
+
+// GroupDifference defines model for GroupDifference.
+type GroupDifference struct {
+	Group   ScopeReference    `json:"group"`
+	Joining []InstanceSummary `json:"joining"`
+	Leaving []InstanceSummary `json:"leaving"`
+}
+
+// GroupEdge defines model for GroupEdge.
+type GroupEdge struct {
+	ChildID  openapi_types.UUID `json:"childId"`
+	ParentID openapi_types.UUID `json:"parentId"`
+
+	// Relation Whether something has its home in a group, whose settings it then uses, or is only included and keeps the settings of its own home.
+	Relation GroupRelation `json:"relation"`
+}
+
+// GroupInstance defines model for GroupInstance.
+type GroupInstance struct {
+	ApplicationID openapi_types.UUID `json:"applicationId"`
+	EnvironmentID openapi_types.UUID `json:"environmentId"`
+	InstanceID    openapi_types.UUID `json:"instanceId"`
+	Name          string             `json:"name"`
+
+	// Relation Whether something has its home in a group, whose settings it then uses, or is only included and keeps the settings of its own home.
+	Relation GroupRelation `json:"relation"`
+
+	// Waiting Whether it waits for approval in a grant on this group or on one that contains it.
+	Waiting bool `json:"waiting"`
+}
+
+// GroupInstancePage defines model for GroupInstancePage.
+type GroupInstancePage struct {
+	// Incomplete Whether the caller cannot see all of them.
+	Incomplete bool            `json:"incomplete"`
+	Items      []GroupInstance `json:"items"`
+	NextCursor *string         `json:"nextCursor,omitempty"`
 }
 
 // GroupMapping defines model for GroupMapping.
@@ -3036,6 +3512,112 @@ type GroupMappingCreate struct {
 type GroupMappingPage struct {
 	Items      []GroupMapping `json:"items"`
 	NextCursor *string        `json:"nextCursor,omitempty"`
+}
+
+// GroupMember defines model for GroupMember.
+type GroupMember struct {
+	// EnvironmentIds The chosen environments of an included application, unless it is included in all of them.
+	EnvironmentIds *[]openapi_types.UUID `json:"environmentIds,omitempty"`
+
+	// Expandable Whether it has members of its own.
+	Expandable bool `json:"expandable"`
+
+	// Home Where an included member lives. For an instance this is its application. Absent when the caller cannot see it.
+	Home      *ScopeReference    `json:"home,omitempty"`
+	ID        openapi_types.UUID `json:"id"`
+	Instances int                `json:"instances"`
+	Kind      GroupMemberKind    `json:"kind"`
+	Name      string             `json:"name"`
+
+	// Path Absent for an instance.
+	Path *string `json:"path,omitempty"`
+
+	// Relation Whether something has its home in a group, whose settings it then uses, or is only included and keeps the settings of its own home.
+	Relation GroupRelation `json:"relation"`
+	Waiting  int           `json:"waiting"`
+}
+
+// GroupMemberKind defines model for GroupMember.Kind.
+type GroupMemberKind string
+
+// GroupMemberPage defines model for GroupMemberPage.
+type GroupMemberPage struct {
+	// Incomplete Whether the caller cannot see all of them.
+	Incomplete bool          `json:"incomplete"`
+	Items      []GroupMember `json:"items"`
+	NextCursor *string       `json:"nextCursor,omitempty"`
+}
+
+// GroupPreview defines model for GroupPreview.
+type GroupPreview struct {
+	Grants []GrantDifference `json:"grants"`
+
+	// Groups Groups without a difference are left out.
+	Groups []GroupDifference `json:"groups"`
+
+	// HiddenGrants Affected grants that the caller cannot see.
+	HiddenGrants int `json:"hiddenGrants"`
+
+	// Incomplete Whether instances that the caller cannot read would join or leave.
+	Incomplete bool `json:"incomplete"`
+}
+
+// GroupProvenance The reasons and edges together describe every path. There can be far too many paths to list.
+type GroupProvenance struct {
+	Edges []GroupEdge `json:"edges"`
+
+	// Incomplete Whether something on the way is hidden from the caller.
+	Incomplete bool `json:"incomplete"`
+
+	// Path A shortest path, from the group in question to a scope that holds the instance.
+	Path    []ScopeReference `json:"path"`
+	Reasons []GroupReason    `json:"reasons"`
+
+	// Scopes Everything on the way.
+	Scopes []ScopeReference `json:"scopes"`
+}
+
+// GroupReason A group or application that holds the instance directly.
+type GroupReason struct {
+	// Home Whether it is the application of the instance.
+	Home bool `json:"home"`
+
+	// Included Whether it includes the instance or some environments of its application.
+	Included bool `json:"included"`
+
+	// Matched Whether its rule matches the instance.
+	Matched bool           `json:"matched"`
+	Scope   ScopeReference `json:"scope"`
+}
+
+// GroupRelation Whether something has its home in a group, whose settings it then uses, or is only included and keeps the settings of its own home.
+type GroupRelation string
+
+// GroupRule An instance matches when it has one of the values in every list that is not empty, and all of the labels. A rule needs at least one criterion. It never affects settings.
+type GroupRule struct {
+	ApplicationIds *[]openapi_types.UUID `json:"applicationIds,omitempty"`
+	EnvironmentIds *[]openapi_types.UUID `json:"environmentIds,omitempty"`
+	Labels         *Labels               `json:"labels,omitempty"`
+	Providers      *[]string             `json:"providers,omitempty"`
+}
+
+// GroupUpdate defines model for GroupUpdate.
+type GroupUpdate struct {
+	// Approved New members to approve at once in every grant that would let them wait. The caller must be able to grant the same access.
+	Approved *MemberChoice `json:"approved,omitempty"`
+
+	// ClearRule Remove the rule.
+	ClearRule          *bool                 `json:"clearRule,omitempty"`
+	IncludeInstanceIds *[]openapi_types.UUID `json:"includeInstanceIds,omitempty"`
+
+	// IncludeScopes Groups and applications to include. Naming one that is included already replaces its environments.
+	IncludeScopes     *[]ScopeInclusion     `json:"includeScopes,omitempty"`
+	RemoveInstanceIds *[]openapi_types.UUID `json:"removeInstanceIds,omitempty"`
+	RemoveScopeIds    *[]openapi_types.UUID `json:"removeScopeIds,omitempty"`
+
+	// Rule An instance matches when it has one of the values in every list that is not empty, and all of the labels. A rule needs at least one criterion. It never affects settings.
+	Rule    *GroupRule `json:"rule,omitempty"`
+	Version int        `json:"version"`
 }
 
 // GroupsClaim The claim that lists a person's groups. Defaults to `groups`.
@@ -3153,6 +3735,26 @@ type IdentityProviderUpdate struct {
 	Scopes *ClientScopes `json:"scopes,omitempty"`
 }
 
+// IncludedAccess What a grant on a group does with members that do not live there. They receive only the permissions that concern an instance. With `none` they are not covered. With `approval` those present are covered and later ones wait. With `automatic` all of them are covered at once.
+type IncludedAccess string
+
+// IncludingGroup defines model for IncludingGroup.
+type IncludingGroup struct {
+	EnvironmentIds *[]openapi_types.UUID `json:"environmentIds,omitempty"`
+	Group          ScopeReference        `json:"group"`
+
+	// Matched Whether only the rule of the group brings instances of the application.
+	Matched bool `json:"matched"`
+}
+
+// IncludingGroupPage defines model for IncludingGroupPage.
+type IncludingGroupPage struct {
+	// Incomplete Whether the caller cannot see all of them.
+	Incomplete bool             `json:"incomplete"`
+	Items      []IncludingGroup `json:"items"`
+	NextCursor *string          `json:"nextCursor,omitempty"`
+}
+
 // InstallationAudit A record that belongs to no workspace.
 type InstallationAudit struct {
 	// Action Example: grant.created
@@ -3200,11 +3802,64 @@ type Instance struct {
 	Desired       InstanceDesired     `json:"desired"`
 	EnvironmentID openapi_types.UUID  `json:"environmentId"`
 	ID            openapi_types.UUID  `json:"id"`
+	Labels        Labels              `json:"labels"`
 	Name          string              `json:"name"`
 	Observed      InstanceObserved    `json:"observed"`
 
 	// OperationID The queued or leased operation, if any.
 	OperationID *openapi_types.UUID `json:"operationId,omitempty"`
+
+	// Permissions What the caller may do with this instance, including through a group. Only reading a single instance returns it.
+	Permissions *[]Permission `json:"permissions,omitempty"`
+}
+
+// InstanceAccessChoice Takes either items or a filter.
+type InstanceAccessChoice struct {
+	// Filter Everything that waits, matches, and is not newer than what the caller has seen.
+	Filter *InstanceAccessFilter `json:"filter,omitempty"`
+	Items  *[]InstanceAccessItem `json:"items,omitempty"`
+}
+
+// InstanceAccessFilter Everything that waits, matches, and is not newer than what the caller has seen.
+type InstanceAccessFilter struct {
+	GrantID         *openapi_types.UUID `json:"grantId,omitempty"`
+	GroupID         *openapi_types.UUID `json:"groupId,omitempty"`
+	InstanceID      *openapi_types.UUID `json:"instanceId,omitempty"`
+	RequestedBefore time.Time           `json:"requestedBefore"`
+	SubjectID       *openapi_types.UUID `json:"subjectId,omitempty"`
+}
+
+// InstanceAccessItem A request, or only the named members of it.
+type InstanceAccessItem struct {
+	ApplicationIds *[]openapi_types.UUID `json:"applicationIds,omitempty"`
+	InstanceIds    *[]openapi_types.UUID `json:"instanceIds,omitempty"`
+	RequestID      openapi_types.UUID    `json:"requestId"`
+}
+
+// InstanceAccessRequest defines model for InstanceAccessRequest.
+type InstanceAccessRequest struct {
+	// Applications Applications whose later instances wait as well.
+	Applications []ApplicationSummary `json:"applications"`
+
+	// Count How many instances it holds. The list has at most 1,000 of them.
+	Count       int                `json:"count"`
+	Grant       Grant              `json:"grant"`
+	ID          openapi_types.UUID `json:"id"`
+	Instances   []InstanceSummary  `json:"instances"`
+	RequestedAt time.Time          `json:"requestedAt"`
+	State       AccessRequestState `json:"state"`
+}
+
+// InstanceAccessRequestPage defines model for InstanceAccessRequestPage.
+type InstanceAccessRequestPage struct {
+	Items      []InstanceAccessRequest `json:"items"`
+	NextCursor *string                 `json:"nextCursor,omitempty"`
+}
+
+// InstanceAccessResult defines model for InstanceAccessResult.
+type InstanceAccessResult struct {
+	// Changed Members decided about, counting one once for each grant.
+	Changed int `json:"changed"`
 }
 
 // InstanceBatch defines model for InstanceBatch.
@@ -3234,6 +3889,45 @@ type InstanceDesired struct {
 	ReleaseID *openapi_types.UUID `json:"releaseId,omitempty"`
 	Removed   bool                `json:"removed"`
 	Running   bool                `json:"running"`
+}
+
+// InstanceGrant A grant on one instance.
+type InstanceGrant struct {
+	CreatedAt time.Time          `json:"createdAt"`
+	ID        openapi_types.UUID `json:"id"`
+	Instance  InstanceSummary    `json:"instance"`
+
+	// Role Each role from `viewer` to `admin` includes the ones before it. `auditor` stands apart. It reads configuration and the audit log and changes nothing. `custom` stands for the workspace role that `roleId` names.
+	Role   Role                `json:"role"`
+	RoleID *openapi_types.UUID `json:"roleId,omitempty"`
+
+	// RoleName The name of a custom role.
+	RoleName *string `json:"roleName,omitempty"`
+	Subject  Subject `json:"subject"`
+}
+
+// InstanceGrantCreate defines model for InstanceGrantCreate.
+type InstanceGrantCreate struct {
+	InstanceID openapi_types.UUID `json:"instanceId"`
+
+	// Role Each role from `viewer` to `admin` includes the ones before it. `auditor` stands apart. It reads configuration and the audit log and changes nothing. `custom` stands for the workspace role that `roleId` names.
+	Role Role `json:"role"`
+
+	// RoleID Required for `custom` and refused for a built-in role.
+	RoleID      *openapi_types.UUID `json:"roleId,omitempty"`
+	SubjectID   openapi_types.UUID  `json:"subjectId"`
+	SubjectKind SubjectKind         `json:"subjectKind"`
+}
+
+// InstanceGrantPage defines model for InstanceGrantPage.
+type InstanceGrantPage struct {
+	Items      []InstanceGrant `json:"items"`
+	NextCursor *string         `json:"nextCursor,omitempty"`
+}
+
+// InstanceLabels defines model for InstanceLabels.
+type InstanceLabels struct {
+	Labels map[string]string `json:"labels"`
 }
 
 // InstanceObserved defines model for InstanceObserved.
@@ -3271,6 +3965,14 @@ type InstanceRefusal struct {
 
 // InstanceState `pending` has no agent, `unknown` has no recent report, and every other value came from the agent.
 type InstanceState string
+
+// InstanceSummary defines model for InstanceSummary.
+type InstanceSummary struct {
+	ApplicationID openapi_types.UUID `json:"applicationId"`
+	EnvironmentID openapi_types.UUID `json:"environmentId"`
+	InstanceID    openapi_types.UUID `json:"instanceId"`
+	Name          string             `json:"name"`
+}
 
 // Labels defines model for Labels.
 type Labels map[string]string
@@ -3399,6 +4101,12 @@ type Member struct {
 	Email     string             `json:"email"`
 	Name      string             `json:"name"`
 	UserID    openapi_types.UUID `json:"userId"`
+}
+
+// MemberChoice defines model for MemberChoice.
+type MemberChoice struct {
+	ApplicationIds *[]openapi_types.UUID `json:"applicationIds,omitempty"`
+	InstanceIds    *[]openapi_types.UUID `json:"instanceIds,omitempty"`
 }
 
 // MemberCreate defines model for MemberCreate.
@@ -3655,10 +4363,11 @@ type Principal struct {
 
 // PrincipalAccess defines model for PrincipalAccess.
 type PrincipalAccess struct {
-	Grants      []PrincipalGrant   `json:"grants"`
-	Name        string             `json:"name"`
-	Slug        string             `json:"slug"`
-	WorkspaceID openapi_types.UUID `json:"workspaceId"`
+	Grants         []PrincipalGrant         `json:"grants"`
+	InstanceGrants []PrincipalInstanceGrant `json:"instanceGrants"`
+	Name           string                   `json:"name"`
+	Slug           string                   `json:"slug"`
+	WorkspaceID    openapi_types.UUID       `json:"workspaceId"`
 }
 
 // PrincipalGrant Permissions that apply to a scope and everything beneath it.
@@ -3674,6 +4383,12 @@ type PrincipalGrant struct {
 	// RoleName The name of a custom role.
 	RoleName *string            `json:"roleName,omitempty"`
 	ScopeID  openapi_types.UUID `json:"scopeId"`
+}
+
+// PrincipalInstanceGrant Permissions that apply to one instance. Read an instance to learn everything that applies to it.
+type PrincipalInstanceGrant struct {
+	InstanceID  openapi_types.UUID `json:"instanceId"`
+	Permissions []Permission       `json:"permissions"`
 }
 
 // Procedure A program that runs to its end in a container of its own. `install` fills an empty directory, whose content becomes part of the live files only as a whole. `upgrade` changes the live files and volumes once, while the application is stopped and before the release that defines it first starts.
@@ -3735,19 +4450,25 @@ type ProposalAction string
 type ProposalChange struct {
 	Action ProposalAction `json:"action"`
 
+	// Approval Takes either items or a filter.
+	Approval *InstanceAccessChoice `json:"approval,omitempty"`
+
 	// ContentRetention A release or revision is kept when either of its limits covers it. When both are absent, all are kept. Only releases that use assets expire. An expired release keeps its history but cannot be deployed.
 	ContentRetention *ContentRetention `json:"contentRetention,omitempty"`
 
 	// Enabled Whether an audit destination receives records.
-	Enabled *bool               `json:"enabled,omitempty"`
-	Grant   *GrantCreate        `json:"grant,omitempty"`
-	Mapping *GroupMappingCreate `json:"mapping,omitempty"`
+	Enabled       *bool                `json:"enabled,omitempty"`
+	Grant         *GrantCreate         `json:"grant,omitempty"`
+	GrantUpdate   *GrantUpdate         `json:"grantUpdate,omitempty"`
+	Group         *GroupUpdate         `json:"group,omitempty"`
+	InstanceGrant *InstanceGrantCreate `json:"instanceGrant,omitempty"`
+	Mapping       *GroupMappingCreate  `json:"mapping,omitempty"`
 
 	// ParentID The new parent of a moved scope.
 	ParentID *openapi_types.UUID `json:"parentId,omitempty"`
 	Policy   *PolicyCreate       `json:"policy,omitempty"`
 
-	// ResourceID The policy, grant, user, scope, audit destination, webhook, role, or group mapping to change.
+	// ResourceID The policy, grant, user, scope, audit destination, webhook, role, group mapping, group, or grant on an instance to change.
 	ResourceID *openapi_types.UUID `json:"resourceId,omitempty"`
 	Restart    *AuditRestart       `json:"restart,omitempty"`
 	Retention  *AuditRetentionPut  `json:"retention,omitempty"`
@@ -4044,10 +4765,13 @@ type Rollout struct {
 type Scope struct {
 	CreatedAt time.Time          `json:"createdAt"`
 	ID        openapi_types.UUID `json:"id"`
-	Kind      ScopeKind          `json:"kind"`
-	Name      string             `json:"name"`
 
-	// ParentID Absent only for the root.
+	// Includes Whether it includes members directly or has a rule. Listing its members shows them.
+	Includes bool      `json:"includes"`
+	Kind     ScopeKind `json:"kind"`
+	Name     string    `json:"name"`
+
+	// ParentID The home. Absent only for the root.
 	ParentID *openapi_types.UUID `json:"parentId,omitempty"`
 
 	// Path Slugs from the root, such as `bukkit/practice/lobby`. Empty for the root.
@@ -4068,6 +4792,13 @@ type ScopeCreate struct {
 // ScopeCreateKind defines model for ScopeCreate.Kind.
 type ScopeCreateKind string
 
+// ScopeInclusion defines model for ScopeInclusion.
+type ScopeInclusion struct {
+	// EnvironmentIds Limits an application to these environments. Absent or empty means all of them.
+	EnvironmentIds *[]openapi_types.UUID `json:"environmentIds,omitempty"`
+	ScopeID        openapi_types.UUID    `json:"scopeId"`
+}
+
 // ScopeKind defines model for ScopeKind.
 type ScopeKind string
 
@@ -4075,6 +4806,14 @@ type ScopeKind string
 type ScopePage struct {
 	Items      []Scope `json:"items"`
 	NextCursor *string `json:"nextCursor,omitempty"`
+}
+
+// ScopeReference defines model for ScopeReference.
+type ScopeReference struct {
+	ID   openapi_types.UUID `json:"id"`
+	Kind ScopeKind          `json:"kind"`
+	Name string             `json:"name"`
+	Path string             `json:"path"`
 }
 
 // ScopeUpdate defines model for ScopeUpdate.
@@ -5186,6 +5925,9 @@ type AuditScopeFilter = openapi_types.UUID
 // AuditToFilter defines model for AuditToFilter.
 type AuditToFilter = time.Time
 
+// BulkPath defines model for BulkPath.
+type BulkPath = openapi_types.UUID
+
 // Cursor defines model for Cursor.
 type Cursor = string
 
@@ -5495,6 +6237,38 @@ type VerifyAuditsParams struct {
 	Hash *AuditHash `form:"hash,omitempty" json:"hash,omitempty"`
 }
 
+// ListBulkOperationsParams defines parameters for ListBulkOperations.
+type ListBulkOperationsParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// CreateBulkOperationParams defines parameters for CreateBulkOperation.
+type CreateBulkOperationParams struct {
+	// IdempotencyKey Repeating a key returns the original result. Reusing one with a different request fails with `idempotency_mismatch`.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
+// ListBulkResultsParams defines parameters for ListBulkResults.
+type ListBulkResultsParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor *Cursor          `form:"cursor,omitempty" json:"cursor,omitempty"`
+	State  *BulkResultState `form:"state,omitempty" json:"state,omitempty"`
+
+	// Search Text in the name.
+	Search *string `form:"search,omitempty" json:"search,omitempty"`
+}
+
+// RetryBulkOperationParams defines parameters for RetryBulkOperation.
+type RetryBulkOperationParams struct {
+	// IdempotencyKey Repeating a key returns the original result. Reusing one with a different request fails with `idempotency_mismatch`.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
 // ListDeploymentsParams defines parameters for ListDeployments.
 type ListDeploymentsParams struct {
 	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
@@ -5609,6 +6383,31 @@ type ListGroupMappingsParams struct {
 
 	// Cursor The `nextCursor` of the previous page.
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// ListInstanceAccessRequestsParams defines parameters for ListInstanceAccessRequests.
+type ListInstanceAccessRequestsParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor     *Cursor             `form:"cursor,omitempty" json:"cursor,omitempty"`
+	GroupID    *openapi_types.UUID `form:"groupId,omitempty" json:"groupId,omitempty"`
+	GrantID    *openapi_types.UUID `form:"grantId,omitempty" json:"grantId,omitempty"`
+	InstanceID *openapi_types.UUID `form:"instanceId,omitempty" json:"instanceId,omitempty"`
+	SubjectID  *openapi_types.UUID `form:"subjectId,omitempty" json:"subjectId,omitempty"`
+
+	// State The default is `waiting`.
+	State *AccessRequestState `form:"state,omitempty" json:"state,omitempty"`
+}
+
+// ListInstanceGrantsParams defines parameters for ListInstanceGrants.
+type ListInstanceGrantsParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor     *Cursor             `form:"cursor,omitempty" json:"cursor,omitempty"`
+	InstanceID *openapi_types.UUID `form:"instanceId,omitempty" json:"instanceId,omitempty"`
+	SubjectID  *openapi_types.UUID `form:"subjectId,omitempty" json:"subjectId,omitempty"`
 }
 
 // ListInstancesParams defines parameters for ListInstances.
@@ -5877,6 +6676,44 @@ type ListEntriesParams struct {
 	Kind     *EntryKind      `form:"kind,omitempty" json:"kind,omitempty"`
 }
 
+// ListIncludingGroupsParams defines parameters for ListIncludingGroups.
+type ListIncludingGroupsParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// ListGroupInstancesParams defines parameters for ListGroupInstances.
+type ListGroupInstancesParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor   *Cursor        `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Relation *GroupRelation `form:"relation,omitempty" json:"relation,omitempty"`
+
+	// Search Text in the name.
+	Search *string `form:"search,omitempty" json:"search,omitempty"`
+}
+
+// ListGroupMembersParams defines parameters for ListGroupMembers.
+type ListGroupMembersParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor   *Cursor        `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Relation *GroupRelation `form:"relation,omitempty" json:"relation,omitempty"`
+
+	// Search Text in the name.
+	Search *string `form:"search,omitempty" json:"search,omitempty"`
+}
+
+// PreviewMoveAccessParams defines parameters for PreviewMoveAccess.
+type PreviewMoveAccessParams struct {
+	// ParentID The new home.
+	ParentID openapi_types.UUID `form:"parentId" json:"parentId"`
+}
+
 // DiffMoveParams defines parameters for DiffMove.
 type DiffMoveParams struct {
 	ParentID      openapi_types.UUID `form:"parentId" json:"parentId"`
@@ -6107,6 +6944,12 @@ type RestartAuditsJSONRequestBody = AuditRestart
 // SetRetentionJSONRequestBody defines body for SetRetention for application/json ContentType.
 type SetRetentionJSONRequestBody = AuditRetentionPut
 
+// CreateBulkOperationJSONRequestBody defines body for CreateBulkOperation for application/json ContentType.
+type CreateBulkOperationJSONRequestBody = BulkOperationCreate
+
+// PreviewBulkOperationJSONRequestBody defines body for PreviewBulkOperation for application/json ContentType.
+type PreviewBulkOperationJSONRequestBody = BulkPreviewCreate
+
 // CreateDeploymentJSONRequestBody defines body for CreateDeployment for application/json ContentType.
 type CreateDeploymentJSONRequestBody = DeploymentCreate
 
@@ -6143,8 +6986,20 @@ type UpdateEnvironmentJSONRequestBody = EnvironmentUpdate
 // CreateGrantJSONRequestBody defines body for CreateGrant for application/json ContentType.
 type CreateGrantJSONRequestBody = GrantCreate
 
+// UpdateGrantJSONRequestBody defines body for UpdateGrant for application/json ContentType.
+type UpdateGrantJSONRequestBody = GrantUpdate
+
 // CreateGroupMappingJSONRequestBody defines body for CreateGroupMapping for application/json ContentType.
 type CreateGroupMappingJSONRequestBody = GroupMappingCreate
+
+// ApproveInstanceAccessJSONRequestBody defines body for ApproveInstanceAccess for application/json ContentType.
+type ApproveInstanceAccessJSONRequestBody = InstanceAccessChoice
+
+// RejectInstanceAccessJSONRequestBody defines body for RejectInstanceAccess for application/json ContentType.
+type RejectInstanceAccessJSONRequestBody = InstanceAccessChoice
+
+// CreateInstanceGrantJSONRequestBody defines body for CreateInstanceGrant for application/json ContentType.
+type CreateInstanceGrantJSONRequestBody = InstanceGrantCreate
 
 // CommandInstancesJSONRequestBody defines body for CommandInstances for application/json ContentType.
 type CommandInstancesJSONRequestBody = InstanceBatch
@@ -6175,6 +7030,9 @@ type WriteFileJSONRequestBody = FileWrite
 
 // BeginFileTransferJSONRequestBody defines body for BeginFileTransfer for application/json ContentType.
 type BeginFileTransferJSONRequestBody = FileTransferCreate
+
+// SetInstanceLabelsJSONRequestBody defines body for SetInstanceLabels for application/json ContentType.
+type SetInstanceLabelsJSONRequestBody = InstanceLabels
 
 // TakeVolumeJSONRequestBody defines body for TakeVolume for application/json ContentType.
 type TakeVolumeJSONRequestBody = VolumeTakeover
@@ -6223,6 +7081,12 @@ type CreateScopeJSONRequestBody = ScopeCreate
 
 // UpdateScopeJSONRequestBody defines body for UpdateScope for application/json ContentType.
 type UpdateScopeJSONRequestBody = ScopeUpdate
+
+// UpdateGroupContentsJSONRequestBody defines body for UpdateGroupContents for application/json ContentType.
+type UpdateGroupContentsJSONRequestBody = GroupUpdate
+
+// PreviewGroupContentsJSONRequestBody defines body for PreviewGroupContents for application/json ContentType.
+type PreviewGroupContentsJSONRequestBody = GroupUpdate
 
 // CreateSecretJSONRequestBody defines body for CreateSecret for application/json ContentType.
 type CreateSecretJSONRequestBody = SecretCreate
@@ -7143,6 +8007,83 @@ type ClientInterface interface {
 	// Corresponds with GET /workspaces/{workspaceId}/audit/verification (the `VerifyAudits` operationId).
 	VerifyAudits(ctx context.Context, workspaceID WorkspaceID, params *VerifyAuditsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListBulkOperations List bulk operations, newest first.
+	//
+	// Lists the caller's own. Somebody who may control every instance of the workspace sees all of them.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/bulk-operations (the `ListBulkOperations` operationId).
+	ListBulkOperations(ctx context.Context, workspaceID WorkspaceID, params *ListBulkOperationsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateBulkOperationWithBody Start, stop, or restart many instances in the background.
+	//
+	// Send the digest of the targets that were confirmed. Fails with `targets_changed` when they are different now, with `bulk_empty` when there are none, and with `targets_refused` when `requireAll` is set and the caller may not act on one of them. Otherwise such an instance ends as `refused`. Fails with `too_many_targets` above 5,000 instances.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/bulk-operations (the `CreateBulkOperation` operationId).
+	CreateBulkOperationWithBody(ctx context.Context, workspaceID WorkspaceID, params *CreateBulkOperationParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateBulkOperation Start, stop, or restart many instances in the background.
+	//
+	// Send the digest of the targets that were confirmed. Fails with `targets_changed` when they are different now, with `bulk_empty` when there are none, and with `targets_refused` when `requireAll` is set and the caller may not act on one of them. Otherwise such an instance ends as `refused`. Fails with `too_many_targets` above 5,000 instances.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/bulk-operations (the `CreateBulkOperation` operationId).
+	CreateBulkOperation(ctx context.Context, workspaceID WorkspaceID, params *CreateBulkOperationParams, body CreateBulkOperationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PreviewBulkOperationWithBody Show the instances that a bulk operation would act on.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/bulk-operations/preview (the `PreviewBulkOperation` operationId).
+	PreviewBulkOperationWithBody(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PreviewBulkOperation Show the instances that a bulk operation would act on.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/bulk-operations/preview (the `PreviewBulkOperation` operationId).
+	PreviewBulkOperation(ctx context.Context, workspaceID WorkspaceID, body PreviewBulkOperationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetBulkOperation Read a bulk operation and how many instances have which result.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/bulk-operations/{bulkId} (the `GetBulkOperation` operationId).
+	GetBulkOperation(ctx context.Context, workspaceID WorkspaceID, bulkID BulkPath, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CancelBulkOperation Cancel what a bulk operation has not begun.
+	//
+	// Work that has begun continues and keeps its result.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/bulk-operations/{bulkId}/cancel (the `CancelBulkOperation` operationId).
+	CancelBulkOperation(ctx context.Context, workspaceID WorkspaceID, bulkID BulkPath, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PauseBulkOperation Stop starting work on further instances.
+	//
+	// Work that has begun continues.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/bulk-operations/{bulkId}/pause (the `PauseBulkOperation` operationId).
+	PauseBulkOperation(ctx context.Context, workspaceID WorkspaceID, bulkID BulkPath, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListBulkResults List the result of each instance.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/bulk-operations/{bulkId}/results (the `ListBulkResults` operationId).
+	ListBulkResults(ctx context.Context, workspaceID WorkspaceID, bulkID BulkPath, params *ListBulkResultsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ResumeBulkOperation Continue a paused bulk operation.
+	//
+	// Failures so far no longer count towards the limit.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/bulk-operations/{bulkId}/resume (the `ResumeBulkOperation` operationId).
+	ResumeBulkOperation(ctx context.Context, workspaceID WorkspaceID, bulkID BulkPath, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RetryBulkOperation Repeat an ended bulk operation for the failed instances only.
+	//
+	// Fails with `bulk_active` until it has ended, and with `bulk_empty` when nothing failed.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/bulk-operations/{bulkId}/retry (the `RetryBulkOperation` operationId).
+	RetryBulkOperation(ctx context.Context, workspaceID WorkspaceID, bulkID BulkPath, params *RetryBulkOperationParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetCapacity Report agent capacity and instances that could not be placed.
 	//
 	// Everything that a system outside Runtime needs to add or remove machines. A deployment that waits for approval is not demand yet.
@@ -7464,7 +8405,7 @@ type ClientInterface interface {
 
 	// CreateGrantWithBody Grant a role to a member or token.
 	//
-	// Fails with `forbidden` when the role includes a permission the caller does not hold there.
+	// Fails with `forbidden` when the role includes a permission the caller does not hold there. On a group with included members, `approval` also needs the permissions on each of those present, and `automatic` needs them at the workspace root, because a later member can belong to any application.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -7473,7 +8414,7 @@ type ClientInterface interface {
 
 	// CreateGrant Grant a role to a member or token.
 	//
-	// Fails with `forbidden` when the role includes a permission the caller does not hold there.
+	// Fails with `forbidden` when the role includes a permission the caller does not hold there. On a group with included members, `approval` also needs the permissions on each of those present, and `automatic` needs them at the workspace root, because a later member can belong to any application.
 	//
 	// Takes a body of the `application/json` content type.
 	//
@@ -7484,6 +8425,24 @@ type ClientInterface interface {
 	//
 	// Corresponds with DELETE /workspaces/{workspaceId}/grants/{grantId} (the `DeleteGrant` operationId).
 	DeleteGrant(ctx context.Context, workspaceID WorkspaceID, grantID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateGrantWithBody Change what a grant on a group does with included members.
+	//
+	// Changing it to `automatic` covers every included member at once, also those that wait or were rejected. Changing it to `approval` keeps the access that exists, and the other members wait. Changing it to `none` ends all access to included members.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PATCH /workspaces/{workspaceId}/grants/{grantId} (the `UpdateGrant` operationId).
+	UpdateGrantWithBody(ctx context.Context, workspaceID WorkspaceID, grantID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateGrant Change what a grant on a group does with included members.
+	//
+	// Changing it to `automatic` covers every included member at once, also those that wait or were rejected. Changing it to `approval` keeps the access that exists, and the other members wait. Changing it to `none` ends all access to included members.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PATCH /workspaces/{workspaceId}/grants/{grantId} (the `UpdateGrant` operationId).
+	UpdateGrant(ctx context.Context, workspaceID WorkspaceID, grantID openapi_types.UUID, body UpdateGrantJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListGroupMappings List the roles that an identity provider's groups give.
 	//
@@ -7512,6 +8471,79 @@ type ClientInterface interface {
 	//
 	// Corresponds with DELETE /workspaces/{workspaceId}/group-mappings/{mappingId} (the `DeleteGroupMapping` operationId).
 	DeleteGroupMapping(ctx context.Context, workspaceID WorkspaceID, mappingID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListInstanceAccessRequests List the included members that wait for approval in grants on groups.
+	//
+	// One change makes one request for each grant. A request lists only members whose access the caller manages.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/instance-access-requests (the `ListInstanceAccessRequests` operationId).
+	ListInstanceAccessRequests(ctx context.Context, workspaceID WorkspaceID, params *ListInstanceAccessRequestsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ApproveInstanceAccessWithBody Approve access to included members.
+	//
+	// Needs `access.manage` and every permission of each role for each member. Approves everything chosen, or nothing. Approving an application also approves its instances in that grant, including later ones. Fails with `request_changed` when a named member is no longer part of its request.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/instance-access-requests/approve (the `ApproveInstanceAccess` operationId).
+	ApproveInstanceAccessWithBody(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ApproveInstanceAccess Approve access to included members.
+	//
+	// Needs `access.manage` and every permission of each role for each member. Approves everything chosen, or nothing. Approving an application also approves its instances in that grant, including later ones. Fails with `request_changed` when a named member is no longer part of its request.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/instance-access-requests/approve (the `ApproveInstanceAccess` operationId).
+	ApproveInstanceAccess(ctx context.Context, workspaceID WorkspaceID, body ApproveInstanceAccessJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RejectInstanceAccessWithBody Reject access to included members.
+	//
+	// Needs `access.manage` for each member. A rejected member is not offered again until it has left the group and returned. It can still be approved.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/instance-access-requests/reject (the `RejectInstanceAccess` operationId).
+	RejectInstanceAccessWithBody(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RejectInstanceAccess Reject access to included members.
+	//
+	// Needs `access.manage` for each member. A rejected member is not offered again until it has left the group and returned. It can still be approved.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/instance-access-requests/reject (the `RejectInstanceAccess` operationId).
+	RejectInstanceAccess(ctx context.Context, workspaceID WorkspaceID, body RejectInstanceAccessJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListInstanceGrants List grants on single instances.
+	//
+	// Lists the grants on instances whose access the caller manages.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/instance-grants (the `ListInstanceGrants` operationId).
+	ListInstanceGrants(ctx context.Context, workspaceID WorkspaceID, params *ListInstanceGrantsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateInstanceGrantWithBody Grant a role on one instance.
+	//
+	// Needs `access.manage` and every permission of the role for the instance. Only permissions that concern an instance take effect. Fails with `role_ineffective` when the role has none.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/instance-grants (the `CreateInstanceGrant` operationId).
+	CreateInstanceGrantWithBody(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateInstanceGrant Grant a role on one instance.
+	//
+	// Needs `access.manage` and every permission of the role for the instance. Only permissions that concern an instance take effect. Fails with `role_ineffective` when the role has none.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/instance-grants (the `CreateInstanceGrant` operationId).
+	CreateInstanceGrant(ctx context.Context, workspaceID WorkspaceID, body CreateInstanceGrantJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteInstanceGrant Remove a grant on one instance.
+	//
+	// Corresponds with DELETE /workspaces/{workspaceId}/instance-grants/{instanceGrantId} (the `DeleteInstanceGrant` operationId).
+	DeleteInstanceGrant(ctx context.Context, workspaceID WorkspaceID, instanceGrantID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListInstances List instances.
 	//
@@ -7741,6 +8773,24 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/transfers (the `BeginFileTransfer` operationId).
 	BeginFileTransfer(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *BeginFileTransferParams, body BeginFileTransferJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetInstanceLabelsWithBody Replace the labels of an instance.
+	//
+	// Needs `instance.read` and `target.write`. The rules of groups match these labels. When the instance joins a group, it waits for approval in the grants on the group, except in those that include it automatically and that the caller may give.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /workspaces/{workspaceId}/instances/{instanceId}/labels (the `SetInstanceLabels` operationId).
+	SetInstanceLabelsWithBody(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetInstanceLabels Replace the labels of an instance.
+	//
+	// Needs `instance.read` and `target.write`. The rules of groups match these labels. When the instance joins a group, it waits for approval in the grants on the group, except in those that include it automatically and that the caller may give.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /workspaces/{workspaceId}/instances/{instanceId}/labels (the `SetInstanceLabels` operationId).
+	SetInstanceLabels(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, body SetInstanceLabelsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetInstanceUsage Report what an instance uses now and used in the last day.
 	//
@@ -8150,6 +9200,8 @@ type ClientInterface interface {
 
 	// CreateScopeWithBody Create a group or application.
 	//
+	// An application needs `scope.manage` at the parent. A group needs either that or `group.manage`.
+	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with POST /workspaces/{workspaceId}/scopes (the `CreateScope` operationId).
@@ -8157,10 +9209,19 @@ type ClientInterface interface {
 
 	// CreateScope Create a group or application.
 	//
+	// An application needs `scope.manage` at the parent. A group needs either that or `group.manage`.
+	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /workspaces/{workspaceId}/scopes (the `CreateScope` operationId).
 	CreateScope(ctx context.Context, workspaceID WorkspaceID, body CreateScopeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteScope Delete a group that nothing uses.
+	//
+	// Needs `group.manage` or `scope.manage` at the group and its home. Fails with `group_in_use` while something has its home in the group, another group or a grant uses it, or configuration, policies, or history belong to it. The details list the uses that the caller can see and count the others. Included members are unaffected.
+	//
+	// Corresponds with DELETE /workspaces/{workspaceId}/scopes/{scopeId} (the `DeleteScope` operationId).
+	DeleteScope(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetScope Read a scope.
 	//
@@ -8169,7 +9230,7 @@ type ClientInterface interface {
 
 	// UpdateScopeWithBody Rename or move a scope.
 	//
-	// Moving a scope changes the configuration and grants that everything beneath it inherits, so a new `parentId` publishes a revision. It needs `config.publish` at the scope as well as `scope.manage` at the scope, its present parent, and the new one. It is refused if it would introduce a violation, exactly as a publication is. Renaming publishes nothing.
+	// Moving a scope gives it another home, which changes the configuration and grants that everything beneath it inherits, so a new `parentId` publishes a revision. It needs `config.publish` at the scope as well as `scope.manage` at the scope, its present parent, and the new one. It is refused if it would introduce a violation, exactly as a publication is. Fails with `scope_cycle` when a group would contain itself through homes or inclusions, with the path in the details, and with `access_widened` when the move would extend a grant that the caller may not give. Renaming publishes nothing.
 	//
 	// Takes any type of body and a specified content type.
 	//
@@ -8178,12 +9239,49 @@ type ClientInterface interface {
 
 	// UpdateScope Rename or move a scope.
 	//
-	// Moving a scope changes the configuration and grants that everything beneath it inherits, so a new `parentId` publishes a revision. It needs `config.publish` at the scope as well as `scope.manage` at the scope, its present parent, and the new one. It is refused if it would introduce a violation, exactly as a publication is. Renaming publishes nothing.
+	// Moving a scope gives it another home, which changes the configuration and grants that everything beneath it inherits, so a new `parentId` publishes a revision. It needs `config.publish` at the scope as well as `scope.manage` at the scope, its present parent, and the new one. It is refused if it would introduce a violation, exactly as a publication is. Fails with `scope_cycle` when a group would contain itself through homes or inclusions, with the path in the details, and with `access_widened` when the move would extend a grant that the caller may not give. Renaming publishes nothing.
 	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with PATCH /workspaces/{workspaceId}/scopes/{scopeId} (the `UpdateScope` operationId).
 	UpdateScope(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, body UpdateScopeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetGroupContents Read what a group contains, as counts, and its rule.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/scopes/{scopeId}/contents (the `GetGroupContents` operationId).
+	GetGroupContents(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateGroupContentsWithBody Include or remove members of a group, or change its rule.
+	//
+	// Needs `group.manage` at the group and permission to read each new member. The settings of a member stay as they are. Fails with `group_changed` when `version` is not the latest, with `scope_cycle` when the group would contain itself, and with `access_widened` when the change would extend an automatic grant that the caller may not give. Under other grants, new members wait for approval unless `approved` names them.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PATCH /workspaces/{workspaceId}/scopes/{scopeId}/contents (the `UpdateGroupContents` operationId).
+	UpdateGroupContentsWithBody(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateGroupContents Include or remove members of a group, or change its rule.
+	//
+	// Needs `group.manage` at the group and permission to read each new member. The settings of a member stay as they are. Fails with `group_changed` when `version` is not the latest, with `scope_cycle` when the group would contain itself, and with `access_widened` when the change would extend an automatic grant that the caller may not give. Under other grants, new members wait for approval unless `approved` names them.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PATCH /workspaces/{workspaceId}/scopes/{scopeId}/contents (the `UpdateGroupContents` operationId).
+	UpdateGroupContents(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, body UpdateGroupContentsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PreviewGroupContentsWithBody Show what a change to the included members or rule would do, without making it.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/scopes/{scopeId}/contents/preview (the `PreviewGroupContents` operationId).
+	PreviewGroupContentsWithBody(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PreviewGroupContents Show what a change to the included members or rule would do, without making it.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/scopes/{scopeId}/contents/preview (the `PreviewGroupContents` operationId).
+	PreviewGroupContents(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, body PreviewGroupContentsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListEntries List entries held at a scope.
 	//
@@ -8191,6 +9289,33 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /workspaces/{workspaceId}/scopes/{scopeId}/entries (the `ListEntries` operationId).
 	ListEntries(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, params *ListEntriesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListIncludingGroups List the groups that include a group or application directly, besides its home.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/scopes/{scopeId}/groups (the `ListIncludingGroups` operationId).
+	ListIncludingGroups(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, params *ListIncludingGroupsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListGroupInstances List every instance of a group once, at any depth.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/scopes/{scopeId}/instances (the `ListGroupInstances` operationId).
+	ListGroupInstances(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, params *ListGroupInstancesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ExplainGroupInstance Explain why an instance belongs to a group.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/scopes/{scopeId}/instances/{instanceId} (the `ExplainGroupInstance` operationId).
+	ExplainGroupInstance(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, instanceID InstancePath, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListGroupMembers List one level of a group.
+	//
+	// Returns what lives in the group first, then what it only includes. Instances that a rule matches are not members of their own. List the instances of the group to see them.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/scopes/{scopeId}/members (the `ListGroupMembers` operationId).
+	ListGroupMembers(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, params *ListGroupMembersParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PreviewMoveAccess Show whose access another home would change, without moving anything.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/scopes/{scopeId}/move/access (the `PreviewMoveAccess` operationId).
+	PreviewMoveAccess(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, params *PreviewMoveAccessParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DiffMove Compare the effective configuration of one application before and after moving a scope.
 	//
@@ -10516,6 +11641,193 @@ func (c *Client) VerifyAudits(ctx context.Context, workspaceID WorkspaceID, para
 	return c.Client.Do(req)
 }
 
+// ListBulkOperations List bulk operations, newest first.
+//
+// Lists the caller's own. Somebody who may control every instance of the workspace sees all of them.
+//
+// Corresponds with GET /workspaces/{workspaceId}/bulk-operations (the `ListBulkOperations` operationId).
+func (c *Client) ListBulkOperations(ctx context.Context, workspaceID WorkspaceID, params *ListBulkOperationsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListBulkOperationsRequest(c.Server, workspaceID, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateBulkOperationWithBody Start, stop, or restart many instances in the background.
+//
+// Send the digest of the targets that were confirmed. Fails with `targets_changed` when they are different now, with `bulk_empty` when there are none, and with `targets_refused` when `requireAll` is set and the caller may not act on one of them. Otherwise such an instance ends as `refused`. Fails with `too_many_targets` above 5,000 instances.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/bulk-operations (the `CreateBulkOperation` operationId).
+func (c *Client) CreateBulkOperationWithBody(ctx context.Context, workspaceID WorkspaceID, params *CreateBulkOperationParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateBulkOperationRequestWithBody(c.Server, workspaceID, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateBulkOperation Start, stop, or restart many instances in the background.
+//
+// Send the digest of the targets that were confirmed. Fails with `targets_changed` when they are different now, with `bulk_empty` when there are none, and with `targets_refused` when `requireAll` is set and the caller may not act on one of them. Otherwise such an instance ends as `refused`. Fails with `too_many_targets` above 5,000 instances.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/bulk-operations (the `CreateBulkOperation` operationId).
+func (c *Client) CreateBulkOperation(ctx context.Context, workspaceID WorkspaceID, params *CreateBulkOperationParams, body CreateBulkOperationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateBulkOperationRequest(c.Server, workspaceID, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PreviewBulkOperationWithBody Show the instances that a bulk operation would act on.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/bulk-operations/preview (the `PreviewBulkOperation` operationId).
+func (c *Client) PreviewBulkOperationWithBody(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPreviewBulkOperationRequestWithBody(c.Server, workspaceID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PreviewBulkOperation Show the instances that a bulk operation would act on.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/bulk-operations/preview (the `PreviewBulkOperation` operationId).
+func (c *Client) PreviewBulkOperation(ctx context.Context, workspaceID WorkspaceID, body PreviewBulkOperationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPreviewBulkOperationRequest(c.Server, workspaceID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetBulkOperation Read a bulk operation and how many instances have which result.
+//
+// Corresponds with GET /workspaces/{workspaceId}/bulk-operations/{bulkId} (the `GetBulkOperation` operationId).
+func (c *Client) GetBulkOperation(ctx context.Context, workspaceID WorkspaceID, bulkID BulkPath, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetBulkOperationRequest(c.Server, workspaceID, bulkID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CancelBulkOperation Cancel what a bulk operation has not begun.
+//
+// Work that has begun continues and keeps its result.
+//
+// Corresponds with POST /workspaces/{workspaceId}/bulk-operations/{bulkId}/cancel (the `CancelBulkOperation` operationId).
+func (c *Client) CancelBulkOperation(ctx context.Context, workspaceID WorkspaceID, bulkID BulkPath, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCancelBulkOperationRequest(c.Server, workspaceID, bulkID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PauseBulkOperation Stop starting work on further instances.
+//
+// Work that has begun continues.
+//
+// Corresponds with POST /workspaces/{workspaceId}/bulk-operations/{bulkId}/pause (the `PauseBulkOperation` operationId).
+func (c *Client) PauseBulkOperation(ctx context.Context, workspaceID WorkspaceID, bulkID BulkPath, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPauseBulkOperationRequest(c.Server, workspaceID, bulkID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListBulkResults List the result of each instance.
+//
+// Corresponds with GET /workspaces/{workspaceId}/bulk-operations/{bulkId}/results (the `ListBulkResults` operationId).
+func (c *Client) ListBulkResults(ctx context.Context, workspaceID WorkspaceID, bulkID BulkPath, params *ListBulkResultsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListBulkResultsRequest(c.Server, workspaceID, bulkID, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ResumeBulkOperation Continue a paused bulk operation.
+//
+// Failures so far no longer count towards the limit.
+//
+// Corresponds with POST /workspaces/{workspaceId}/bulk-operations/{bulkId}/resume (the `ResumeBulkOperation` operationId).
+func (c *Client) ResumeBulkOperation(ctx context.Context, workspaceID WorkspaceID, bulkID BulkPath, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewResumeBulkOperationRequest(c.Server, workspaceID, bulkID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RetryBulkOperation Repeat an ended bulk operation for the failed instances only.
+//
+// Fails with `bulk_active` until it has ended, and with `bulk_empty` when nothing failed.
+//
+// Corresponds with POST /workspaces/{workspaceId}/bulk-operations/{bulkId}/retry (the `RetryBulkOperation` operationId).
+func (c *Client) RetryBulkOperation(ctx context.Context, workspaceID WorkspaceID, bulkID BulkPath, params *RetryBulkOperationParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRetryBulkOperationRequest(c.Server, workspaceID, bulkID, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetCapacity Report agent capacity and instances that could not be placed.
 //
 // Everything that a system outside Runtime needs to add or remove machines. A deployment that waits for approval is not demand yet.
@@ -11287,7 +12599,7 @@ func (c *Client) ListGrants(ctx context.Context, workspaceID WorkspaceID, params
 
 // CreateGrantWithBody Grant a role to a member or token.
 //
-// Fails with `forbidden` when the role includes a permission the caller does not hold there.
+// Fails with `forbidden` when the role includes a permission the caller does not hold there. On a group with included members, `approval` also needs the permissions on each of those present, and `automatic` needs them at the workspace root, because a later member can belong to any application.
 //
 // Takes any type of body and a specified content type.
 //
@@ -11306,7 +12618,7 @@ func (c *Client) CreateGrantWithBody(ctx context.Context, workspaceID WorkspaceI
 
 // CreateGrant Grant a role to a member or token.
 //
-// Fails with `forbidden` when the role includes a permission the caller does not hold there.
+// Fails with `forbidden` when the role includes a permission the caller does not hold there. On a group with included members, `approval` also needs the permissions on each of those present, and `automatic` needs them at the workspace root, because a later member can belong to any application.
 //
 // Takes a body of the `application/json` content type.
 //
@@ -11328,6 +12640,44 @@ func (c *Client) CreateGrant(ctx context.Context, workspaceID WorkspaceID, body 
 // Corresponds with DELETE /workspaces/{workspaceId}/grants/{grantId} (the `DeleteGrant` operationId).
 func (c *Client) DeleteGrant(ctx context.Context, workspaceID WorkspaceID, grantID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewDeleteGrantRequest(c.Server, workspaceID, grantID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateGrantWithBody Change what a grant on a group does with included members.
+//
+// Changing it to `automatic` covers every included member at once, also those that wait or were rejected. Changing it to `approval` keeps the access that exists, and the other members wait. Changing it to `none` ends all access to included members.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PATCH /workspaces/{workspaceId}/grants/{grantId} (the `UpdateGrant` operationId).
+func (c *Client) UpdateGrantWithBody(ctx context.Context, workspaceID WorkspaceID, grantID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateGrantRequestWithBody(c.Server, workspaceID, grantID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateGrant Change what a grant on a group does with included members.
+//
+// Changing it to `automatic` covers every included member at once, also those that wait or were rejected. Changing it to `approval` keeps the access that exists, and the other members wait. Changing it to `none` ends all access to included members.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PATCH /workspaces/{workspaceId}/grants/{grantId} (the `UpdateGrant` operationId).
+func (c *Client) UpdateGrant(ctx context.Context, workspaceID WorkspaceID, grantID openapi_types.UUID, body UpdateGrantJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateGrantRequest(c.Server, workspaceID, grantID, body)
 	if err != nil {
 		return nil, err
 	}
@@ -11396,6 +12746,169 @@ func (c *Client) CreateGroupMapping(ctx context.Context, workspaceID WorkspaceID
 // Corresponds with DELETE /workspaces/{workspaceId}/group-mappings/{mappingId} (the `DeleteGroupMapping` operationId).
 func (c *Client) DeleteGroupMapping(ctx context.Context, workspaceID WorkspaceID, mappingID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewDeleteGroupMappingRequest(c.Server, workspaceID, mappingID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListInstanceAccessRequests List the included members that wait for approval in grants on groups.
+//
+// One change makes one request for each grant. A request lists only members whose access the caller manages.
+//
+// Corresponds with GET /workspaces/{workspaceId}/instance-access-requests (the `ListInstanceAccessRequests` operationId).
+func (c *Client) ListInstanceAccessRequests(ctx context.Context, workspaceID WorkspaceID, params *ListInstanceAccessRequestsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListInstanceAccessRequestsRequest(c.Server, workspaceID, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ApproveInstanceAccessWithBody Approve access to included members.
+//
+// Needs `access.manage` and every permission of each role for each member. Approves everything chosen, or nothing. Approving an application also approves its instances in that grant, including later ones. Fails with `request_changed` when a named member is no longer part of its request.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/instance-access-requests/approve (the `ApproveInstanceAccess` operationId).
+func (c *Client) ApproveInstanceAccessWithBody(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewApproveInstanceAccessRequestWithBody(c.Server, workspaceID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ApproveInstanceAccess Approve access to included members.
+//
+// Needs `access.manage` and every permission of each role for each member. Approves everything chosen, or nothing. Approving an application also approves its instances in that grant, including later ones. Fails with `request_changed` when a named member is no longer part of its request.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/instance-access-requests/approve (the `ApproveInstanceAccess` operationId).
+func (c *Client) ApproveInstanceAccess(ctx context.Context, workspaceID WorkspaceID, body ApproveInstanceAccessJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewApproveInstanceAccessRequest(c.Server, workspaceID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RejectInstanceAccessWithBody Reject access to included members.
+//
+// Needs `access.manage` for each member. A rejected member is not offered again until it has left the group and returned. It can still be approved.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/instance-access-requests/reject (the `RejectInstanceAccess` operationId).
+func (c *Client) RejectInstanceAccessWithBody(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRejectInstanceAccessRequestWithBody(c.Server, workspaceID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RejectInstanceAccess Reject access to included members.
+//
+// Needs `access.manage` for each member. A rejected member is not offered again until it has left the group and returned. It can still be approved.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/instance-access-requests/reject (the `RejectInstanceAccess` operationId).
+func (c *Client) RejectInstanceAccess(ctx context.Context, workspaceID WorkspaceID, body RejectInstanceAccessJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRejectInstanceAccessRequest(c.Server, workspaceID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListInstanceGrants List grants on single instances.
+//
+// Lists the grants on instances whose access the caller manages.
+//
+// Corresponds with GET /workspaces/{workspaceId}/instance-grants (the `ListInstanceGrants` operationId).
+func (c *Client) ListInstanceGrants(ctx context.Context, workspaceID WorkspaceID, params *ListInstanceGrantsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListInstanceGrantsRequest(c.Server, workspaceID, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateInstanceGrantWithBody Grant a role on one instance.
+//
+// Needs `access.manage` and every permission of the role for the instance. Only permissions that concern an instance take effect. Fails with `role_ineffective` when the role has none.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/instance-grants (the `CreateInstanceGrant` operationId).
+func (c *Client) CreateInstanceGrantWithBody(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateInstanceGrantRequestWithBody(c.Server, workspaceID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateInstanceGrant Grant a role on one instance.
+//
+// Needs `access.manage` and every permission of the role for the instance. Only permissions that concern an instance take effect. Fails with `role_ineffective` when the role has none.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/instance-grants (the `CreateInstanceGrant` operationId).
+func (c *Client) CreateInstanceGrant(ctx context.Context, workspaceID WorkspaceID, body CreateInstanceGrantJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateInstanceGrantRequest(c.Server, workspaceID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteInstanceGrant Remove a grant on one instance.
+//
+// Corresponds with DELETE /workspaces/{workspaceId}/instance-grants/{instanceGrantId} (the `DeleteInstanceGrant` operationId).
+func (c *Client) DeleteInstanceGrant(ctx context.Context, workspaceID WorkspaceID, instanceGrantID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteInstanceGrantRequest(c.Server, workspaceID, instanceGrantID)
 	if err != nil {
 		return nil, err
 	}
@@ -11915,6 +13428,44 @@ func (c *Client) BeginFileTransferWithBody(ctx context.Context, workspaceID Work
 // Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/transfers (the `BeginFileTransfer` operationId).
 func (c *Client) BeginFileTransfer(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *BeginFileTransferParams, body BeginFileTransferJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewBeginFileTransferRequest(c.Server, workspaceID, instanceID, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetInstanceLabelsWithBody Replace the labels of an instance.
+//
+// Needs `instance.read` and `target.write`. The rules of groups match these labels. When the instance joins a group, it waits for approval in the grants on the group, except in those that include it automatically and that the caller may give.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /workspaces/{workspaceId}/instances/{instanceId}/labels (the `SetInstanceLabels` operationId).
+func (c *Client) SetInstanceLabelsWithBody(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetInstanceLabelsRequestWithBody(c.Server, workspaceID, instanceID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetInstanceLabels Replace the labels of an instance.
+//
+// Needs `instance.read` and `target.write`. The rules of groups match these labels. When the instance joins a group, it waits for approval in the grants on the group, except in those that include it automatically and that the caller may give.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /workspaces/{workspaceId}/instances/{instanceId}/labels (the `SetInstanceLabels` operationId).
+func (c *Client) SetInstanceLabels(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, body SetInstanceLabelsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetInstanceLabelsRequest(c.Server, workspaceID, instanceID, body)
 	if err != nil {
 		return nil, err
 	}
@@ -12913,6 +14464,8 @@ func (c *Client) ListScopes(ctx context.Context, workspaceID WorkspaceID, params
 
 // CreateScopeWithBody Create a group or application.
 //
+// An application needs `scope.manage` at the parent. A group needs either that or `group.manage`.
+//
 // Takes any type of body and a specified content type.
 //
 // Corresponds with POST /workspaces/{workspaceId}/scopes (the `CreateScope` operationId).
@@ -12930,11 +14483,30 @@ func (c *Client) CreateScopeWithBody(ctx context.Context, workspaceID WorkspaceI
 
 // CreateScope Create a group or application.
 //
+// An application needs `scope.manage` at the parent. A group needs either that or `group.manage`.
+//
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /workspaces/{workspaceId}/scopes (the `CreateScope` operationId).
 func (c *Client) CreateScope(ctx context.Context, workspaceID WorkspaceID, body CreateScopeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewCreateScopeRequest(c.Server, workspaceID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteScope Delete a group that nothing uses.
+//
+// Needs `group.manage` or `scope.manage` at the group and its home. Fails with `group_in_use` while something has its home in the group, another group or a grant uses it, or configuration, policies, or history belong to it. The details list the uses that the caller can see and count the others. Included members are unaffected.
+//
+// Corresponds with DELETE /workspaces/{workspaceId}/scopes/{scopeId} (the `DeleteScope` operationId).
+func (c *Client) DeleteScope(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteScopeRequest(c.Server, workspaceID, scopeID)
 	if err != nil {
 		return nil, err
 	}
@@ -12962,7 +14534,7 @@ func (c *Client) GetScope(ctx context.Context, workspaceID WorkspaceID, scopeID 
 
 // UpdateScopeWithBody Rename or move a scope.
 //
-// Moving a scope changes the configuration and grants that everything beneath it inherits, so a new `parentId` publishes a revision. It needs `config.publish` at the scope as well as `scope.manage` at the scope, its present parent, and the new one. It is refused if it would introduce a violation, exactly as a publication is. Renaming publishes nothing.
+// Moving a scope gives it another home, which changes the configuration and grants that everything beneath it inherits, so a new `parentId` publishes a revision. It needs `config.publish` at the scope as well as `scope.manage` at the scope, its present parent, and the new one. It is refused if it would introduce a violation, exactly as a publication is. Fails with `scope_cycle` when a group would contain itself through homes or inclusions, with the path in the details, and with `access_widened` when the move would extend a grant that the caller may not give. Renaming publishes nothing.
 //
 // Takes any type of body and a specified content type.
 //
@@ -12981,13 +14553,100 @@ func (c *Client) UpdateScopeWithBody(ctx context.Context, workspaceID WorkspaceI
 
 // UpdateScope Rename or move a scope.
 //
-// Moving a scope changes the configuration and grants that everything beneath it inherits, so a new `parentId` publishes a revision. It needs `config.publish` at the scope as well as `scope.manage` at the scope, its present parent, and the new one. It is refused if it would introduce a violation, exactly as a publication is. Renaming publishes nothing.
+// Moving a scope gives it another home, which changes the configuration and grants that everything beneath it inherits, so a new `parentId` publishes a revision. It needs `config.publish` at the scope as well as `scope.manage` at the scope, its present parent, and the new one. It is refused if it would introduce a violation, exactly as a publication is. Fails with `scope_cycle` when a group would contain itself through homes or inclusions, with the path in the details, and with `access_widened` when the move would extend a grant that the caller may not give. Renaming publishes nothing.
 //
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with PATCH /workspaces/{workspaceId}/scopes/{scopeId} (the `UpdateScope` operationId).
 func (c *Client) UpdateScope(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, body UpdateScopeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewUpdateScopeRequest(c.Server, workspaceID, scopeID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetGroupContents Read what a group contains, as counts, and its rule.
+//
+// Corresponds with GET /workspaces/{workspaceId}/scopes/{scopeId}/contents (the `GetGroupContents` operationId).
+func (c *Client) GetGroupContents(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetGroupContentsRequest(c.Server, workspaceID, scopeID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateGroupContentsWithBody Include or remove members of a group, or change its rule.
+//
+// Needs `group.manage` at the group and permission to read each new member. The settings of a member stay as they are. Fails with `group_changed` when `version` is not the latest, with `scope_cycle` when the group would contain itself, and with `access_widened` when the change would extend an automatic grant that the caller may not give. Under other grants, new members wait for approval unless `approved` names them.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PATCH /workspaces/{workspaceId}/scopes/{scopeId}/contents (the `UpdateGroupContents` operationId).
+func (c *Client) UpdateGroupContentsWithBody(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateGroupContentsRequestWithBody(c.Server, workspaceID, scopeID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateGroupContents Include or remove members of a group, or change its rule.
+//
+// Needs `group.manage` at the group and permission to read each new member. The settings of a member stay as they are. Fails with `group_changed` when `version` is not the latest, with `scope_cycle` when the group would contain itself, and with `access_widened` when the change would extend an automatic grant that the caller may not give. Under other grants, new members wait for approval unless `approved` names them.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PATCH /workspaces/{workspaceId}/scopes/{scopeId}/contents (the `UpdateGroupContents` operationId).
+func (c *Client) UpdateGroupContents(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, body UpdateGroupContentsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateGroupContentsRequest(c.Server, workspaceID, scopeID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PreviewGroupContentsWithBody Show what a change to the included members or rule would do, without making it.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/scopes/{scopeId}/contents/preview (the `PreviewGroupContents` operationId).
+func (c *Client) PreviewGroupContentsWithBody(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPreviewGroupContentsRequestWithBody(c.Server, workspaceID, scopeID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PreviewGroupContents Show what a change to the included members or rule would do, without making it.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/scopes/{scopeId}/contents/preview (the `PreviewGroupContents` operationId).
+func (c *Client) PreviewGroupContents(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, body PreviewGroupContentsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPreviewGroupContentsRequest(c.Server, workspaceID, scopeID, body)
 	if err != nil {
 		return nil, err
 	}
@@ -13005,6 +14664,83 @@ func (c *Client) UpdateScope(ctx context.Context, workspaceID WorkspaceID, scope
 // Corresponds with GET /workspaces/{workspaceId}/scopes/{scopeId}/entries (the `ListEntries` operationId).
 func (c *Client) ListEntries(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, params *ListEntriesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListEntriesRequest(c.Server, workspaceID, scopeID, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListIncludingGroups List the groups that include a group or application directly, besides its home.
+//
+// Corresponds with GET /workspaces/{workspaceId}/scopes/{scopeId}/groups (the `ListIncludingGroups` operationId).
+func (c *Client) ListIncludingGroups(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, params *ListIncludingGroupsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListIncludingGroupsRequest(c.Server, workspaceID, scopeID, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListGroupInstances List every instance of a group once, at any depth.
+//
+// Corresponds with GET /workspaces/{workspaceId}/scopes/{scopeId}/instances (the `ListGroupInstances` operationId).
+func (c *Client) ListGroupInstances(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, params *ListGroupInstancesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListGroupInstancesRequest(c.Server, workspaceID, scopeID, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ExplainGroupInstance Explain why an instance belongs to a group.
+//
+// Corresponds with GET /workspaces/{workspaceId}/scopes/{scopeId}/instances/{instanceId} (the `ExplainGroupInstance` operationId).
+func (c *Client) ExplainGroupInstance(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, instanceID InstancePath, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewExplainGroupInstanceRequest(c.Server, workspaceID, scopeID, instanceID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListGroupMembers List one level of a group.
+//
+// Returns what lives in the group first, then what it only includes. Instances that a rule matches are not members of their own. List the instances of the group to see them.
+//
+// Corresponds with GET /workspaces/{workspaceId}/scopes/{scopeId}/members (the `ListGroupMembers` operationId).
+func (c *Client) ListGroupMembers(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, params *ListGroupMembersParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListGroupMembersRequest(c.Server, workspaceID, scopeID, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PreviewMoveAccess Show whose access another home would change, without moving anything.
+//
+// Corresponds with GET /workspaces/{workspaceId}/scopes/{scopeId}/move/access (the `PreviewMoveAccess` operationId).
+func (c *Client) PreviewMoveAccess(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, params *PreviewMoveAccessParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPreviewMoveAccessRequest(c.Server, workspaceID, scopeID, params)
 	if err != nil {
 		return nil, err
 	}
@@ -18231,6 +19967,512 @@ func NewVerifyAuditsRequest(server string, workspaceID WorkspaceID, params *Veri
 	return req, nil
 }
 
+// NewListBulkOperationsRequest constructs an http.Request for the ListBulkOperations method
+func NewListBulkOperationsRequest(server string, workspaceID WorkspaceID, params *ListBulkOperationsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/bulk-operations"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreateBulkOperationRequest calls the generic CreateBulkOperation builder with application/json body
+func NewCreateBulkOperationRequest(server string, workspaceID WorkspaceID, params *CreateBulkOperationParams, body CreateBulkOperationJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateBulkOperationRequestWithBody(server, workspaceID, params, "application/json", bodyReader)
+}
+
+// NewCreateBulkOperationRequestWithBody constructs an http.Request for the CreateBulkOperation method, with any body, and a specified content type
+func NewCreateBulkOperationRequestWithBody(server string, workspaceID WorkspaceID, params *CreateBulkOperationParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/bulk-operations"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	if params != nil {
+
+		if params.IdempotencyKey != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "Idempotency-Key", *params.IdempotencyKey, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("Idempotency-Key", headerParam0)
+		}
+
+	}
+
+	return req, nil
+}
+
+// NewPreviewBulkOperationRequest calls the generic PreviewBulkOperation builder with application/json body
+func NewPreviewBulkOperationRequest(server string, workspaceID WorkspaceID, body PreviewBulkOperationJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPreviewBulkOperationRequestWithBody(server, workspaceID, "application/json", bodyReader)
+}
+
+// NewPreviewBulkOperationRequestWithBody constructs an http.Request for the PreviewBulkOperation method, with any body, and a specified content type
+func NewPreviewBulkOperationRequestWithBody(server string, workspaceID WorkspaceID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/bulk-operations/preview"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetBulkOperationRequest constructs an http.Request for the GetBulkOperation method
+func NewGetBulkOperationRequest(server string, workspaceID WorkspaceID, bulkID BulkPath) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "bulkId", bulkID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/bulk-operations/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCancelBulkOperationRequest constructs an http.Request for the CancelBulkOperation method
+func NewCancelBulkOperationRequest(server string, workspaceID WorkspaceID, bulkID BulkPath) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "bulkId", bulkID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/bulk-operations/" + pathParam1 + "/cancel"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewPauseBulkOperationRequest constructs an http.Request for the PauseBulkOperation method
+func NewPauseBulkOperationRequest(server string, workspaceID WorkspaceID, bulkID BulkPath) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "bulkId", bulkID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/bulk-operations/" + pathParam1 + "/pause"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListBulkResultsRequest constructs an http.Request for the ListBulkResults method
+func NewListBulkResultsRequest(server string, workspaceID WorkspaceID, bulkID BulkPath, params *ListBulkResultsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "bulkId", bulkID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/bulk-operations/" + pathParam1 + "/results"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.State != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "state", *params.State, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Search != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "search", *params.Search, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewResumeBulkOperationRequest constructs an http.Request for the ResumeBulkOperation method
+func NewResumeBulkOperationRequest(server string, workspaceID WorkspaceID, bulkID BulkPath) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "bulkId", bulkID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/bulk-operations/" + pathParam1 + "/resume"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewRetryBulkOperationRequest constructs an http.Request for the RetryBulkOperation method
+func NewRetryBulkOperationRequest(server string, workspaceID WorkspaceID, bulkID BulkPath, params *RetryBulkOperationParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "bulkId", bulkID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/bulk-operations/" + pathParam1 + "/retry"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+
+		if params.IdempotencyKey != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "Idempotency-Key", *params.IdempotencyKey, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("Idempotency-Key", headerParam0)
+		}
+
+	}
+
+	return req, nil
+}
+
 // NewGetCapacityRequest constructs an http.Request for the GetCapacity method
 func NewGetCapacityRequest(server string, workspaceID WorkspaceID) (*http.Request, error) {
 	var err error
@@ -20313,6 +22555,60 @@ func NewDeleteGrantRequest(server string, workspaceID WorkspaceID, grantID opena
 	return req, nil
 }
 
+// NewUpdateGrantRequest calls the generic UpdateGrant builder with application/json body
+func NewUpdateGrantRequest(server string, workspaceID WorkspaceID, grantID openapi_types.UUID, body UpdateGrantJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewUpdateGrantRequestWithBody(server, workspaceID, grantID, "application/json", bodyReader)
+}
+
+// NewUpdateGrantRequestWithBody constructs an http.Request for the UpdateGrant method, with any body, and a specified content type
+func NewUpdateGrantRequestWithBody(server string, workspaceID WorkspaceID, grantID openapi_types.UUID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "grantId", grantID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/grants/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPatch, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewListGroupMappingsRequest constructs an http.Request for the ListGroupMappings method
 func NewListGroupMappingsRequest(server string, workspaceID WorkspaceID, params *ListGroupMappingsParams) (*http.Request, error) {
 	var err error
@@ -20457,6 +22753,418 @@ func NewDeleteGroupMappingRequest(server string, workspaceID WorkspaceID, mappin
 	}
 
 	operationPath := "/workspaces/" + pathParam0 + "/group-mappings/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListInstanceAccessRequestsRequest constructs an http.Request for the ListInstanceAccessRequests method
+func NewListInstanceAccessRequestsRequest(server string, workspaceID WorkspaceID, params *ListInstanceAccessRequestsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/instance-access-requests"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.GroupID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "groupId", *params.GroupID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.GrantID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "grantId", *params.GrantID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.InstanceID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "instanceId", *params.InstanceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.SubjectID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "subjectId", *params.SubjectID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.State != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "state", *params.State, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewApproveInstanceAccessRequest calls the generic ApproveInstanceAccess builder with application/json body
+func NewApproveInstanceAccessRequest(server string, workspaceID WorkspaceID, body ApproveInstanceAccessJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewApproveInstanceAccessRequestWithBody(server, workspaceID, "application/json", bodyReader)
+}
+
+// NewApproveInstanceAccessRequestWithBody constructs an http.Request for the ApproveInstanceAccess method, with any body, and a specified content type
+func NewApproveInstanceAccessRequestWithBody(server string, workspaceID WorkspaceID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/instance-access-requests/approve"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewRejectInstanceAccessRequest calls the generic RejectInstanceAccess builder with application/json body
+func NewRejectInstanceAccessRequest(server string, workspaceID WorkspaceID, body RejectInstanceAccessJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewRejectInstanceAccessRequestWithBody(server, workspaceID, "application/json", bodyReader)
+}
+
+// NewRejectInstanceAccessRequestWithBody constructs an http.Request for the RejectInstanceAccess method, with any body, and a specified content type
+func NewRejectInstanceAccessRequestWithBody(server string, workspaceID WorkspaceID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/instance-access-requests/reject"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewListInstanceGrantsRequest constructs an http.Request for the ListInstanceGrants method
+func NewListInstanceGrantsRequest(server string, workspaceID WorkspaceID, params *ListInstanceGrantsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/instance-grants"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.InstanceID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "instanceId", *params.InstanceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.SubjectID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "subjectId", *params.SubjectID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreateInstanceGrantRequest calls the generic CreateInstanceGrant builder with application/json body
+func NewCreateInstanceGrantRequest(server string, workspaceID WorkspaceID, body CreateInstanceGrantJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateInstanceGrantRequestWithBody(server, workspaceID, "application/json", bodyReader)
+}
+
+// NewCreateInstanceGrantRequestWithBody constructs an http.Request for the CreateInstanceGrant method, with any body, and a specified content type
+func NewCreateInstanceGrantRequestWithBody(server string, workspaceID WorkspaceID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/instance-grants"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDeleteInstanceGrantRequest constructs an http.Request for the DeleteInstanceGrant method
+func NewDeleteInstanceGrantRequest(server string, workspaceID WorkspaceID, instanceGrantID openapi_types.UUID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "instanceGrantId", instanceGrantID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/instance-grants/" + pathParam1
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -21929,6 +24637,60 @@ func NewBeginFileTransferRequestWithBody(server string, workspaceID WorkspaceID,
 	}
 
 	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewSetInstanceLabelsRequest calls the generic SetInstanceLabels builder with application/json body
+func NewSetInstanceLabelsRequest(server string, workspaceID WorkspaceID, instanceID InstancePath, body SetInstanceLabelsJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSetInstanceLabelsRequestWithBody(server, workspaceID, instanceID, "application/json", bodyReader)
+}
+
+// NewSetInstanceLabelsRequestWithBody constructs an http.Request for the SetInstanceLabels method, with any body, and a specified content type
+func NewSetInstanceLabelsRequestWithBody(server string, workspaceID WorkspaceID, instanceID InstancePath, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "instanceId", instanceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/instances/" + pathParam1 + "/labels"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
 	if err != nil {
 		return nil, err
 	}
@@ -24561,6 +27323,47 @@ func NewCreateScopeRequestWithBody(server string, workspaceID WorkspaceID, conte
 	return req, nil
 }
 
+// NewDeleteScopeRequest constructs an http.Request for the DeleteScope method
+func NewDeleteScopeRequest(server string, workspaceID WorkspaceID, scopeID ScopeID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "scopeId", scopeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/scopes/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetScopeRequest constructs an http.Request for the GetScope method
 func NewGetScopeRequest(server string, workspaceID WorkspaceID, scopeID ScopeID) (*http.Request, error) {
 	var err error
@@ -24647,6 +27450,155 @@ func NewUpdateScopeRequestWithBody(server string, workspaceID WorkspaceID, scope
 	}
 
 	req, err := http.NewRequest(http.MethodPatch, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetGroupContentsRequest constructs an http.Request for the GetGroupContents method
+func NewGetGroupContentsRequest(server string, workspaceID WorkspaceID, scopeID ScopeID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "scopeId", scopeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/scopes/" + pathParam1 + "/contents"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewUpdateGroupContentsRequest calls the generic UpdateGroupContents builder with application/json body
+func NewUpdateGroupContentsRequest(server string, workspaceID WorkspaceID, scopeID ScopeID, body UpdateGroupContentsJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewUpdateGroupContentsRequestWithBody(server, workspaceID, scopeID, "application/json", bodyReader)
+}
+
+// NewUpdateGroupContentsRequestWithBody constructs an http.Request for the UpdateGroupContents method, with any body, and a specified content type
+func NewUpdateGroupContentsRequestWithBody(server string, workspaceID WorkspaceID, scopeID ScopeID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "scopeId", scopeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/scopes/" + pathParam1 + "/contents"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPatch, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewPreviewGroupContentsRequest calls the generic PreviewGroupContents builder with application/json body
+func NewPreviewGroupContentsRequest(server string, workspaceID WorkspaceID, scopeID ScopeID, body PreviewGroupContentsJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPreviewGroupContentsRequestWithBody(server, workspaceID, scopeID, "application/json", bodyReader)
+}
+
+// NewPreviewGroupContentsRequestWithBody constructs an http.Request for the PreviewGroupContents method, with any body, and a specified content type
+func NewPreviewGroupContentsRequestWithBody(server string, workspaceID WorkspaceID, scopeID ScopeID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "scopeId", scopeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/scopes/" + pathParam1 + "/contents/preview"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
 	if err != nil {
 		return nil, err
 	}
@@ -24756,6 +27708,406 @@ func NewListEntriesRequest(server string, workspaceID WorkspaceID, scopeID Scope
 				}
 			}
 
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListIncludingGroupsRequest constructs an http.Request for the ListIncludingGroups method
+func NewListIncludingGroupsRequest(server string, workspaceID WorkspaceID, scopeID ScopeID, params *ListIncludingGroupsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "scopeId", scopeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/scopes/" + pathParam1 + "/groups"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListGroupInstancesRequest constructs an http.Request for the ListGroupInstances method
+func NewListGroupInstancesRequest(server string, workspaceID WorkspaceID, scopeID ScopeID, params *ListGroupInstancesParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "scopeId", scopeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/scopes/" + pathParam1 + "/instances"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Relation != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "relation", *params.Relation, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Search != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "search", *params.Search, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewExplainGroupInstanceRequest constructs an http.Request for the ExplainGroupInstance method
+func NewExplainGroupInstanceRequest(server string, workspaceID WorkspaceID, scopeID ScopeID, instanceID InstancePath) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "scopeId", scopeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "instanceId", instanceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/scopes/" + pathParam1 + "/instances/" + pathParam2
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListGroupMembersRequest constructs an http.Request for the ListGroupMembers method
+func NewListGroupMembersRequest(server string, workspaceID WorkspaceID, scopeID ScopeID, params *ListGroupMembersParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "scopeId", scopeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/scopes/" + pathParam1 + "/members"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Relation != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "relation", *params.Relation, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Search != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "search", *params.Search, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewPreviewMoveAccessRequest constructs an http.Request for the PreviewMoveAccess method
+func NewPreviewMoveAccessRequest(server string, workspaceID WorkspaceID, scopeID ScopeID, params *PreviewMoveAccessParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "scopeId", scopeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/scopes/" + pathParam1 + "/move/access"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "parentId", params.ParentID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
 		}
 
 		if encoded := queryValues.Encode(); encoded != "" {
@@ -28551,6 +31903,97 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /workspaces/{workspaceId}/audit/verification (the `VerifyAudits` operationId).
 	VerifyAuditsWithResponse(ctx context.Context, workspaceID WorkspaceID, params *VerifyAuditsParams, reqEditors ...RequestEditorFn) (*VerifyAuditsResponse, error)
 
+	// ListBulkOperationsWithResponse List bulk operations, newest first.
+	//
+	// Lists the caller's own. Somebody who may control every instance of the workspace sees all of them.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/bulk-operations (the `ListBulkOperations` operationId).
+	ListBulkOperationsWithResponse(ctx context.Context, workspaceID WorkspaceID, params *ListBulkOperationsParams, reqEditors ...RequestEditorFn) (*ListBulkOperationsResponse, error)
+
+	// CreateBulkOperationWithBodyWithResponse Start, stop, or restart many instances in the background.
+	//
+	// Send the digest of the targets that were confirmed. Fails with `targets_changed` when they are different now, with `bulk_empty` when there are none, and with `targets_refused` when `requireAll` is set and the caller may not act on one of them. Otherwise such an instance ends as `refused`. Fails with `too_many_targets` above 5,000 instances.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/bulk-operations (the `CreateBulkOperation` operationId).
+	CreateBulkOperationWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, params *CreateBulkOperationParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateBulkOperationResponse, error)
+
+	// CreateBulkOperationWithResponse Start, stop, or restart many instances in the background.
+	//
+	// Send the digest of the targets that were confirmed. Fails with `targets_changed` when they are different now, with `bulk_empty` when there are none, and with `targets_refused` when `requireAll` is set and the caller may not act on one of them. Otherwise such an instance ends as `refused`. Fails with `too_many_targets` above 5,000 instances.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/bulk-operations (the `CreateBulkOperation` operationId).
+	CreateBulkOperationWithResponse(ctx context.Context, workspaceID WorkspaceID, params *CreateBulkOperationParams, body CreateBulkOperationJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateBulkOperationResponse, error)
+
+	// PreviewBulkOperationWithBodyWithResponse Show the instances that a bulk operation would act on.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/bulk-operations/preview (the `PreviewBulkOperation` operationId).
+	PreviewBulkOperationWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PreviewBulkOperationResponse, error)
+
+	// PreviewBulkOperationWithResponse Show the instances that a bulk operation would act on.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/bulk-operations/preview (the `PreviewBulkOperation` operationId).
+	PreviewBulkOperationWithResponse(ctx context.Context, workspaceID WorkspaceID, body PreviewBulkOperationJSONRequestBody, reqEditors ...RequestEditorFn) (*PreviewBulkOperationResponse, error)
+
+	// GetBulkOperationWithResponse Read a bulk operation and how many instances have which result.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/bulk-operations/{bulkId} (the `GetBulkOperation` operationId).
+	GetBulkOperationWithResponse(ctx context.Context, workspaceID WorkspaceID, bulkID BulkPath, reqEditors ...RequestEditorFn) (*GetBulkOperationResponse, error)
+
+	// CancelBulkOperationWithResponse Cancel what a bulk operation has not begun.
+	//
+	// Work that has begun continues and keeps its result.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/bulk-operations/{bulkId}/cancel (the `CancelBulkOperation` operationId).
+	CancelBulkOperationWithResponse(ctx context.Context, workspaceID WorkspaceID, bulkID BulkPath, reqEditors ...RequestEditorFn) (*CancelBulkOperationResponse, error)
+
+	// PauseBulkOperationWithResponse Stop starting work on further instances.
+	//
+	// Work that has begun continues.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/bulk-operations/{bulkId}/pause (the `PauseBulkOperation` operationId).
+	PauseBulkOperationWithResponse(ctx context.Context, workspaceID WorkspaceID, bulkID BulkPath, reqEditors ...RequestEditorFn) (*PauseBulkOperationResponse, error)
+
+	// ListBulkResultsWithResponse List the result of each instance.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/bulk-operations/{bulkId}/results (the `ListBulkResults` operationId).
+	ListBulkResultsWithResponse(ctx context.Context, workspaceID WorkspaceID, bulkID BulkPath, params *ListBulkResultsParams, reqEditors ...RequestEditorFn) (*ListBulkResultsResponse, error)
+
+	// ResumeBulkOperationWithResponse Continue a paused bulk operation.
+	//
+	// Failures so far no longer count towards the limit.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/bulk-operations/{bulkId}/resume (the `ResumeBulkOperation` operationId).
+	ResumeBulkOperationWithResponse(ctx context.Context, workspaceID WorkspaceID, bulkID BulkPath, reqEditors ...RequestEditorFn) (*ResumeBulkOperationResponse, error)
+
+	// RetryBulkOperationWithResponse Repeat an ended bulk operation for the failed instances only.
+	//
+	// Fails with `bulk_active` until it has ended, and with `bulk_empty` when nothing failed.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/bulk-operations/{bulkId}/retry (the `RetryBulkOperation` operationId).
+	RetryBulkOperationWithResponse(ctx context.Context, workspaceID WorkspaceID, bulkID BulkPath, params *RetryBulkOperationParams, reqEditors ...RequestEditorFn) (*RetryBulkOperationResponse, error)
+
 	// GetCapacityWithResponse Report agent capacity and instances that could not be placed.
 	//
 	// Everything that a system outside Runtime needs to add or remove machines. A deployment that waits for approval is not demand yet.
@@ -28918,7 +32361,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateGrantWithBodyWithResponse Grant a role to a member or token.
 	//
-	// Fails with `forbidden` when the role includes a permission the caller does not hold there.
+	// Fails with `forbidden` when the role includes a permission the caller does not hold there. On a group with included members, `approval` also needs the permissions on each of those present, and `automatic` needs them at the workspace root, because a later member can belong to any application.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -28927,7 +32370,7 @@ type ClientWithResponsesInterface interface {
 
 	// CreateGrantWithResponse Grant a role to a member or token.
 	//
-	// Fails with `forbidden` when the role includes a permission the caller does not hold there.
+	// Fails with `forbidden` when the role includes a permission the caller does not hold there. On a group with included members, `approval` also needs the permissions on each of those present, and `automatic` needs them at the workspace root, because a later member can belong to any application.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -28940,6 +32383,24 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with DELETE /workspaces/{workspaceId}/grants/{grantId} (the `DeleteGrant` operationId).
 	DeleteGrantWithResponse(ctx context.Context, workspaceID WorkspaceID, grantID openapi_types.UUID, reqEditors ...RequestEditorFn) (*DeleteGrantResponse, error)
+
+	// UpdateGrantWithBodyWithResponse Change what a grant on a group does with included members.
+	//
+	// Changing it to `automatic` covers every included member at once, also those that wait or were rejected. Changing it to `approval` keeps the access that exists, and the other members wait. Changing it to `none` ends all access to included members.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /workspaces/{workspaceId}/grants/{grantId} (the `UpdateGrant` operationId).
+	UpdateGrantWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, grantID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateGrantResponse, error)
+
+	// UpdateGrantWithResponse Change what a grant on a group does with included members.
+	//
+	// Changing it to `automatic` covers every included member at once, also those that wait or were rejected. Changing it to `approval` keeps the access that exists, and the other members wait. Changing it to `none` ends all access to included members.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /workspaces/{workspaceId}/grants/{grantId} (the `UpdateGrant` operationId).
+	UpdateGrantWithResponse(ctx context.Context, workspaceID WorkspaceID, grantID openapi_types.UUID, body UpdateGrantJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateGrantResponse, error)
 
 	// ListGroupMappingsWithResponse List the roles that an identity provider's groups give.
 	//
@@ -28972,6 +32433,85 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with DELETE /workspaces/{workspaceId}/group-mappings/{mappingId} (the `DeleteGroupMapping` operationId).
 	DeleteGroupMappingWithResponse(ctx context.Context, workspaceID WorkspaceID, mappingID openapi_types.UUID, reqEditors ...RequestEditorFn) (*DeleteGroupMappingResponse, error)
+
+	// ListInstanceAccessRequestsWithResponse List the included members that wait for approval in grants on groups.
+	//
+	// One change makes one request for each grant. A request lists only members whose access the caller manages.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/instance-access-requests (the `ListInstanceAccessRequests` operationId).
+	ListInstanceAccessRequestsWithResponse(ctx context.Context, workspaceID WorkspaceID, params *ListInstanceAccessRequestsParams, reqEditors ...RequestEditorFn) (*ListInstanceAccessRequestsResponse, error)
+
+	// ApproveInstanceAccessWithBodyWithResponse Approve access to included members.
+	//
+	// Needs `access.manage` and every permission of each role for each member. Approves everything chosen, or nothing. Approving an application also approves its instances in that grant, including later ones. Fails with `request_changed` when a named member is no longer part of its request.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/instance-access-requests/approve (the `ApproveInstanceAccess` operationId).
+	ApproveInstanceAccessWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ApproveInstanceAccessResponse, error)
+
+	// ApproveInstanceAccessWithResponse Approve access to included members.
+	//
+	// Needs `access.manage` and every permission of each role for each member. Approves everything chosen, or nothing. Approving an application also approves its instances in that grant, including later ones. Fails with `request_changed` when a named member is no longer part of its request.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/instance-access-requests/approve (the `ApproveInstanceAccess` operationId).
+	ApproveInstanceAccessWithResponse(ctx context.Context, workspaceID WorkspaceID, body ApproveInstanceAccessJSONRequestBody, reqEditors ...RequestEditorFn) (*ApproveInstanceAccessResponse, error)
+
+	// RejectInstanceAccessWithBodyWithResponse Reject access to included members.
+	//
+	// Needs `access.manage` for each member. A rejected member is not offered again until it has left the group and returned. It can still be approved.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/instance-access-requests/reject (the `RejectInstanceAccess` operationId).
+	RejectInstanceAccessWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RejectInstanceAccessResponse, error)
+
+	// RejectInstanceAccessWithResponse Reject access to included members.
+	//
+	// Needs `access.manage` for each member. A rejected member is not offered again until it has left the group and returned. It can still be approved.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/instance-access-requests/reject (the `RejectInstanceAccess` operationId).
+	RejectInstanceAccessWithResponse(ctx context.Context, workspaceID WorkspaceID, body RejectInstanceAccessJSONRequestBody, reqEditors ...RequestEditorFn) (*RejectInstanceAccessResponse, error)
+
+	// ListInstanceGrantsWithResponse List grants on single instances.
+	//
+	// Lists the grants on instances whose access the caller manages.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/instance-grants (the `ListInstanceGrants` operationId).
+	ListInstanceGrantsWithResponse(ctx context.Context, workspaceID WorkspaceID, params *ListInstanceGrantsParams, reqEditors ...RequestEditorFn) (*ListInstanceGrantsResponse, error)
+
+	// CreateInstanceGrantWithBodyWithResponse Grant a role on one instance.
+	//
+	// Needs `access.manage` and every permission of the role for the instance. Only permissions that concern an instance take effect. Fails with `role_ineffective` when the role has none.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/instance-grants (the `CreateInstanceGrant` operationId).
+	CreateInstanceGrantWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateInstanceGrantResponse, error)
+
+	// CreateInstanceGrantWithResponse Grant a role on one instance.
+	//
+	// Needs `access.manage` and every permission of the role for the instance. Only permissions that concern an instance take effect. Fails with `role_ineffective` when the role has none.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/instance-grants (the `CreateInstanceGrant` operationId).
+	CreateInstanceGrantWithResponse(ctx context.Context, workspaceID WorkspaceID, body CreateInstanceGrantJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateInstanceGrantResponse, error)
+
+	// DeleteInstanceGrantWithResponse Remove a grant on one instance.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /workspaces/{workspaceId}/instance-grants/{instanceGrantId} (the `DeleteInstanceGrant` operationId).
+	DeleteInstanceGrantWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceGrantID openapi_types.UUID, reqEditors ...RequestEditorFn) (*DeleteInstanceGrantResponse, error)
 
 	// ListInstancesWithResponse List instances.
 	//
@@ -29217,6 +32757,24 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/transfers (the `BeginFileTransfer` operationId).
 	BeginFileTransferWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *BeginFileTransferParams, body BeginFileTransferJSONRequestBody, reqEditors ...RequestEditorFn) (*BeginFileTransferResponse, error)
+
+	// SetInstanceLabelsWithBodyWithResponse Replace the labels of an instance.
+	//
+	// Needs `instance.read` and `target.write`. The rules of groups match these labels. When the instance joins a group, it waits for approval in the grants on the group, except in those that include it automatically and that the caller may give.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /workspaces/{workspaceId}/instances/{instanceId}/labels (the `SetInstanceLabels` operationId).
+	SetInstanceLabelsWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetInstanceLabelsResponse, error)
+
+	// SetInstanceLabelsWithResponse Replace the labels of an instance.
+	//
+	// Needs `instance.read` and `target.write`. The rules of groups match these labels. When the instance joins a group, it waits for approval in the grants on the group, except in those that include it automatically and that the caller may give.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /workspaces/{workspaceId}/instances/{instanceId}/labels (the `SetInstanceLabels` operationId).
+	SetInstanceLabelsWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, body SetInstanceLabelsJSONRequestBody, reqEditors ...RequestEditorFn) (*SetInstanceLabelsResponse, error)
 
 	// GetInstanceUsageWithResponse Report what an instance uses now and used in the last day.
 	//
@@ -29686,6 +33244,8 @@ type ClientWithResponsesInterface interface {
 
 	// CreateScopeWithBodyWithResponse Create a group or application.
 	//
+	// An application needs `scope.manage` at the parent. A group needs either that or `group.manage`.
+	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /workspaces/{workspaceId}/scopes (the `CreateScope` operationId).
@@ -29693,10 +33253,21 @@ type ClientWithResponsesInterface interface {
 
 	// CreateScopeWithResponse Create a group or application.
 	//
+	// An application needs `scope.manage` at the parent. A group needs either that or `group.manage`.
+	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /workspaces/{workspaceId}/scopes (the `CreateScope` operationId).
 	CreateScopeWithResponse(ctx context.Context, workspaceID WorkspaceID, body CreateScopeJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateScopeResponse, error)
+
+	// DeleteScopeWithResponse Delete a group that nothing uses.
+	//
+	// Needs `group.manage` or `scope.manage` at the group and its home. Fails with `group_in_use` while something has its home in the group, another group or a grant uses it, or configuration, policies, or history belong to it. The details list the uses that the caller can see and count the others. Included members are unaffected.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /workspaces/{workspaceId}/scopes/{scopeId} (the `DeleteScope` operationId).
+	DeleteScopeWithResponse(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, reqEditors ...RequestEditorFn) (*DeleteScopeResponse, error)
 
 	// GetScopeWithResponse Read a scope.
 	//
@@ -29707,7 +33278,7 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateScopeWithBodyWithResponse Rename or move a scope.
 	//
-	// Moving a scope changes the configuration and grants that everything beneath it inherits, so a new `parentId` publishes a revision. It needs `config.publish` at the scope as well as `scope.manage` at the scope, its present parent, and the new one. It is refused if it would introduce a violation, exactly as a publication is. Renaming publishes nothing.
+	// Moving a scope gives it another home, which changes the configuration and grants that everything beneath it inherits, so a new `parentId` publishes a revision. It needs `config.publish` at the scope as well as `scope.manage` at the scope, its present parent, and the new one. It is refused if it would introduce a violation, exactly as a publication is. Fails with `scope_cycle` when a group would contain itself through homes or inclusions, with the path in the details, and with `access_widened` when the move would extend a grant that the caller may not give. Renaming publishes nothing.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
@@ -29716,12 +33287,51 @@ type ClientWithResponsesInterface interface {
 
 	// UpdateScopeWithResponse Rename or move a scope.
 	//
-	// Moving a scope changes the configuration and grants that everything beneath it inherits, so a new `parentId` publishes a revision. It needs `config.publish` at the scope as well as `scope.manage` at the scope, its present parent, and the new one. It is refused if it would introduce a violation, exactly as a publication is. Renaming publishes nothing.
+	// Moving a scope gives it another home, which changes the configuration and grants that everything beneath it inherits, so a new `parentId` publishes a revision. It needs `config.publish` at the scope as well as `scope.manage` at the scope, its present parent, and the new one. It is refused if it would introduce a violation, exactly as a publication is. Fails with `scope_cycle` when a group would contain itself through homes or inclusions, with the path in the details, and with `access_widened` when the move would extend a grant that the caller may not give. Renaming publishes nothing.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with PATCH /workspaces/{workspaceId}/scopes/{scopeId} (the `UpdateScope` operationId).
 	UpdateScopeWithResponse(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, body UpdateScopeJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateScopeResponse, error)
+
+	// GetGroupContentsWithResponse Read what a group contains, as counts, and its rule.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/scopes/{scopeId}/contents (the `GetGroupContents` operationId).
+	GetGroupContentsWithResponse(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, reqEditors ...RequestEditorFn) (*GetGroupContentsResponse, error)
+
+	// UpdateGroupContentsWithBodyWithResponse Include or remove members of a group, or change its rule.
+	//
+	// Needs `group.manage` at the group and permission to read each new member. The settings of a member stay as they are. Fails with `group_changed` when `version` is not the latest, with `scope_cycle` when the group would contain itself, and with `access_widened` when the change would extend an automatic grant that the caller may not give. Under other grants, new members wait for approval unless `approved` names them.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /workspaces/{workspaceId}/scopes/{scopeId}/contents (the `UpdateGroupContents` operationId).
+	UpdateGroupContentsWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateGroupContentsResponse, error)
+
+	// UpdateGroupContentsWithResponse Include or remove members of a group, or change its rule.
+	//
+	// Needs `group.manage` at the group and permission to read each new member. The settings of a member stay as they are. Fails with `group_changed` when `version` is not the latest, with `scope_cycle` when the group would contain itself, and with `access_widened` when the change would extend an automatic grant that the caller may not give. Under other grants, new members wait for approval unless `approved` names them.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /workspaces/{workspaceId}/scopes/{scopeId}/contents (the `UpdateGroupContents` operationId).
+	UpdateGroupContentsWithResponse(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, body UpdateGroupContentsJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateGroupContentsResponse, error)
+
+	// PreviewGroupContentsWithBodyWithResponse Show what a change to the included members or rule would do, without making it.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/scopes/{scopeId}/contents/preview (the `PreviewGroupContents` operationId).
+	PreviewGroupContentsWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PreviewGroupContentsResponse, error)
+
+	// PreviewGroupContentsWithResponse Show what a change to the included members or rule would do, without making it.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/scopes/{scopeId}/contents/preview (the `PreviewGroupContents` operationId).
+	PreviewGroupContentsWithResponse(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, body PreviewGroupContentsJSONRequestBody, reqEditors ...RequestEditorFn) (*PreviewGroupContentsResponse, error)
 
 	// ListEntriesWithResponse List entries held at a scope.
 	//
@@ -29731,6 +33341,43 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /workspaces/{workspaceId}/scopes/{scopeId}/entries (the `ListEntries` operationId).
 	ListEntriesWithResponse(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, params *ListEntriesParams, reqEditors ...RequestEditorFn) (*ListEntriesResponse, error)
+
+	// ListIncludingGroupsWithResponse List the groups that include a group or application directly, besides its home.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/scopes/{scopeId}/groups (the `ListIncludingGroups` operationId).
+	ListIncludingGroupsWithResponse(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, params *ListIncludingGroupsParams, reqEditors ...RequestEditorFn) (*ListIncludingGroupsResponse, error)
+
+	// ListGroupInstancesWithResponse List every instance of a group once, at any depth.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/scopes/{scopeId}/instances (the `ListGroupInstances` operationId).
+	ListGroupInstancesWithResponse(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, params *ListGroupInstancesParams, reqEditors ...RequestEditorFn) (*ListGroupInstancesResponse, error)
+
+	// ExplainGroupInstanceWithResponse Explain why an instance belongs to a group.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/scopes/{scopeId}/instances/{instanceId} (the `ExplainGroupInstance` operationId).
+	ExplainGroupInstanceWithResponse(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, instanceID InstancePath, reqEditors ...RequestEditorFn) (*ExplainGroupInstanceResponse, error)
+
+	// ListGroupMembersWithResponse List one level of a group.
+	//
+	// Returns what lives in the group first, then what it only includes. Instances that a rule matches are not members of their own. List the instances of the group to see them.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/scopes/{scopeId}/members (the `ListGroupMembers` operationId).
+	ListGroupMembersWithResponse(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, params *ListGroupMembersParams, reqEditors ...RequestEditorFn) (*ListGroupMembersResponse, error)
+
+	// PreviewMoveAccessWithResponse Show whose access another home would change, without moving anything.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/scopes/{scopeId}/move/access (the `PreviewMoveAccess` operationId).
+	PreviewMoveAccessWithResponse(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, params *PreviewMoveAccessParams, reqEditors ...RequestEditorFn) (*PreviewMoveAccessResponse, error)
 
 	// DiffMoveWithResponse Compare the effective configuration of one application before and after moving a scope.
 	//
@@ -34061,6 +37708,438 @@ func (r VerifyAuditsResponse) ContentType() string {
 	return ""
 }
 
+type ListBulkOperationsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *BulkOperationPage
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListBulkOperationsResponse) GetJSON200() *BulkOperationPage {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListBulkOperationsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListBulkOperationsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListBulkOperationsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListBulkOperationsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListBulkOperationsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CreateBulkOperationResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *BulkOperation
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CreateBulkOperationResponse) GetJSON201() *BulkOperation {
+	return r.JSON201
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r CreateBulkOperationResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateBulkOperationResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateBulkOperationResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateBulkOperationResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateBulkOperationResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PreviewBulkOperationResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *BulkPreview
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PreviewBulkOperationResponse) GetJSON200() *BulkPreview {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r PreviewBulkOperationResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r PreviewBulkOperationResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PreviewBulkOperationResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PreviewBulkOperationResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PreviewBulkOperationResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetBulkOperationResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *BulkOperation
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetBulkOperationResponse) GetJSON200() *BulkOperation {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetBulkOperationResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetBulkOperationResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetBulkOperationResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetBulkOperationResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetBulkOperationResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CancelBulkOperationResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *BulkOperation
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r CancelBulkOperationResponse) GetJSON200() *BulkOperation {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r CancelBulkOperationResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r CancelBulkOperationResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CancelBulkOperationResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CancelBulkOperationResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CancelBulkOperationResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PauseBulkOperationResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *BulkOperation
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PauseBulkOperationResponse) GetJSON200() *BulkOperation {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r PauseBulkOperationResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r PauseBulkOperationResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PauseBulkOperationResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PauseBulkOperationResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PauseBulkOperationResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListBulkResultsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *BulkResultPage
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListBulkResultsResponse) GetJSON200() *BulkResultPage {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListBulkResultsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListBulkResultsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListBulkResultsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListBulkResultsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListBulkResultsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ResumeBulkOperationResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *BulkOperation
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ResumeBulkOperationResponse) GetJSON200() *BulkOperation {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ResumeBulkOperationResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ResumeBulkOperationResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ResumeBulkOperationResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ResumeBulkOperationResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ResumeBulkOperationResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RetryBulkOperationResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *BulkOperation
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r RetryBulkOperationResponse) GetJSON201() *BulkOperation {
+	return r.JSON201
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r RetryBulkOperationResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r RetryBulkOperationResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RetryBulkOperationResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RetryBulkOperationResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RetryBulkOperationResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetCapacityResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -35754,6 +39833,54 @@ func (r DeleteGrantResponse) ContentType() string {
 	return ""
 }
 
+type UpdateGrantResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Grant
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r UpdateGrantResponse) GetJSON200() *Grant {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r UpdateGrantResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r UpdateGrantResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UpdateGrantResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UpdateGrantResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UpdateGrantResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListGroupMappingsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -35885,6 +40012,287 @@ func (r DeleteGroupMappingResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r DeleteGroupMappingResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListInstanceAccessRequestsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *InstanceAccessRequestPage
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListInstanceAccessRequestsResponse) GetJSON200() *InstanceAccessRequestPage {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListInstanceAccessRequestsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListInstanceAccessRequestsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListInstanceAccessRequestsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListInstanceAccessRequestsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListInstanceAccessRequestsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ApproveInstanceAccessResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *InstanceAccessResult
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ApproveInstanceAccessResponse) GetJSON200() *InstanceAccessResult {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ApproveInstanceAccessResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ApproveInstanceAccessResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ApproveInstanceAccessResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ApproveInstanceAccessResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ApproveInstanceAccessResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RejectInstanceAccessResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *InstanceAccessResult
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r RejectInstanceAccessResponse) GetJSON200() *InstanceAccessResult {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r RejectInstanceAccessResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r RejectInstanceAccessResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RejectInstanceAccessResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RejectInstanceAccessResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RejectInstanceAccessResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListInstanceGrantsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *InstanceGrantPage
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListInstanceGrantsResponse) GetJSON200() *InstanceGrantPage {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListInstanceGrantsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListInstanceGrantsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListInstanceGrantsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListInstanceGrantsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListInstanceGrantsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CreateInstanceGrantResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *InstanceGrant
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CreateInstanceGrantResponse) GetJSON201() *InstanceGrant {
+	return r.JSON201
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r CreateInstanceGrantResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateInstanceGrantResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateInstanceGrantResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateInstanceGrantResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateInstanceGrantResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeleteInstanceGrantResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r DeleteInstanceGrantResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteInstanceGrantResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteInstanceGrantResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteInstanceGrantResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteInstanceGrantResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -36783,6 +41191,54 @@ func (r BeginFileTransferResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r BeginFileTransferResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SetInstanceLabelsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Instance
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SetInstanceLabelsResponse) GetJSON200() *Instance {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r SetInstanceLabelsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r SetInstanceLabelsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SetInstanceLabelsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SetInstanceLabelsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SetInstanceLabelsResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -38921,6 +43377,47 @@ func (r CreateScopeResponse) ContentType() string {
 	return ""
 }
 
+type DeleteScopeResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r DeleteScopeResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteScopeResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteScopeResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteScopeResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteScopeResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetScopeResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -39017,6 +43514,150 @@ func (r UpdateScopeResponse) ContentType() string {
 	return ""
 }
 
+type GetGroupContentsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *GroupContents
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetGroupContentsResponse) GetJSON200() *GroupContents {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetGroupContentsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetGroupContentsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetGroupContentsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetGroupContentsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetGroupContentsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type UpdateGroupContentsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *GroupContents
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r UpdateGroupContentsResponse) GetJSON200() *GroupContents {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r UpdateGroupContentsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r UpdateGroupContentsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UpdateGroupContentsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UpdateGroupContentsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UpdateGroupContentsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PreviewGroupContentsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *GroupPreview
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PreviewGroupContentsResponse) GetJSON200() *GroupPreview {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r PreviewGroupContentsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r PreviewGroupContentsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PreviewGroupContentsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PreviewGroupContentsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PreviewGroupContentsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListEntriesResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -39059,6 +43700,246 @@ func (r ListEntriesResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ListEntriesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListIncludingGroupsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *IncludingGroupPage
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListIncludingGroupsResponse) GetJSON200() *IncludingGroupPage {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListIncludingGroupsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListIncludingGroupsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListIncludingGroupsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListIncludingGroupsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListIncludingGroupsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListGroupInstancesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *GroupInstancePage
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListGroupInstancesResponse) GetJSON200() *GroupInstancePage {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListGroupInstancesResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListGroupInstancesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListGroupInstancesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListGroupInstancesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListGroupInstancesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ExplainGroupInstanceResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *GroupProvenance
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ExplainGroupInstanceResponse) GetJSON200() *GroupProvenance {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ExplainGroupInstanceResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ExplainGroupInstanceResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ExplainGroupInstanceResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ExplainGroupInstanceResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ExplainGroupInstanceResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListGroupMembersResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *GroupMemberPage
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListGroupMembersResponse) GetJSON200() *GroupMemberPage {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListGroupMembersResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListGroupMembersResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListGroupMembersResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListGroupMembersResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListGroupMembersResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PreviewMoveAccessResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *GroupPreview
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PreviewMoveAccessResponse) GetJSON200() *GroupPreview {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r PreviewMoveAccessResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r PreviewMoveAccessResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PreviewMoveAccessResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PreviewMoveAccessResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PreviewMoveAccessResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -42882,6 +47763,163 @@ func (c *ClientWithResponses) VerifyAuditsWithResponse(ctx context.Context, work
 	return ParseVerifyAuditsResponse(rsp)
 }
 
+// ListBulkOperationsWithResponse List bulk operations, newest first.
+//
+// Lists the caller's own. Somebody who may control every instance of the workspace sees all of them.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/bulk-operations (the `ListBulkOperations` operationId).
+func (c *ClientWithResponses) ListBulkOperationsWithResponse(ctx context.Context, workspaceID WorkspaceID, params *ListBulkOperationsParams, reqEditors ...RequestEditorFn) (*ListBulkOperationsResponse, error) {
+	rsp, err := c.ListBulkOperations(ctx, workspaceID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListBulkOperationsResponse(rsp)
+}
+
+// CreateBulkOperationWithBodyWithResponse Start, stop, or restart many instances in the background.
+//
+// Send the digest of the targets that were confirmed. Fails with `targets_changed` when they are different now, with `bulk_empty` when there are none, and with `targets_refused` when `requireAll` is set and the caller may not act on one of them. Otherwise such an instance ends as `refused`. Fails with `too_many_targets` above 5,000 instances.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/bulk-operations (the `CreateBulkOperation` operationId).
+func (c *ClientWithResponses) CreateBulkOperationWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, params *CreateBulkOperationParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateBulkOperationResponse, error) {
+	rsp, err := c.CreateBulkOperationWithBody(ctx, workspaceID, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateBulkOperationResponse(rsp)
+}
+
+// CreateBulkOperationWithResponse Start, stop, or restart many instances in the background.
+//
+// Send the digest of the targets that were confirmed. Fails with `targets_changed` when they are different now, with `bulk_empty` when there are none, and with `targets_refused` when `requireAll` is set and the caller may not act on one of them. Otherwise such an instance ends as `refused`. Fails with `too_many_targets` above 5,000 instances.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/bulk-operations (the `CreateBulkOperation` operationId).
+func (c *ClientWithResponses) CreateBulkOperationWithResponse(ctx context.Context, workspaceID WorkspaceID, params *CreateBulkOperationParams, body CreateBulkOperationJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateBulkOperationResponse, error) {
+	rsp, err := c.CreateBulkOperation(ctx, workspaceID, params, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateBulkOperationResponse(rsp)
+}
+
+// PreviewBulkOperationWithBodyWithResponse Show the instances that a bulk operation would act on.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/bulk-operations/preview (the `PreviewBulkOperation` operationId).
+func (c *ClientWithResponses) PreviewBulkOperationWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PreviewBulkOperationResponse, error) {
+	rsp, err := c.PreviewBulkOperationWithBody(ctx, workspaceID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePreviewBulkOperationResponse(rsp)
+}
+
+// PreviewBulkOperationWithResponse Show the instances that a bulk operation would act on.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/bulk-operations/preview (the `PreviewBulkOperation` operationId).
+func (c *ClientWithResponses) PreviewBulkOperationWithResponse(ctx context.Context, workspaceID WorkspaceID, body PreviewBulkOperationJSONRequestBody, reqEditors ...RequestEditorFn) (*PreviewBulkOperationResponse, error) {
+	rsp, err := c.PreviewBulkOperation(ctx, workspaceID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePreviewBulkOperationResponse(rsp)
+}
+
+// GetBulkOperationWithResponse Read a bulk operation and how many instances have which result.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/bulk-operations/{bulkId} (the `GetBulkOperation` operationId).
+func (c *ClientWithResponses) GetBulkOperationWithResponse(ctx context.Context, workspaceID WorkspaceID, bulkID BulkPath, reqEditors ...RequestEditorFn) (*GetBulkOperationResponse, error) {
+	rsp, err := c.GetBulkOperation(ctx, workspaceID, bulkID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetBulkOperationResponse(rsp)
+}
+
+// CancelBulkOperationWithResponse Cancel what a bulk operation has not begun.
+//
+// Work that has begun continues and keeps its result.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/bulk-operations/{bulkId}/cancel (the `CancelBulkOperation` operationId).
+func (c *ClientWithResponses) CancelBulkOperationWithResponse(ctx context.Context, workspaceID WorkspaceID, bulkID BulkPath, reqEditors ...RequestEditorFn) (*CancelBulkOperationResponse, error) {
+	rsp, err := c.CancelBulkOperation(ctx, workspaceID, bulkID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCancelBulkOperationResponse(rsp)
+}
+
+// PauseBulkOperationWithResponse Stop starting work on further instances.
+//
+// Work that has begun continues.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/bulk-operations/{bulkId}/pause (the `PauseBulkOperation` operationId).
+func (c *ClientWithResponses) PauseBulkOperationWithResponse(ctx context.Context, workspaceID WorkspaceID, bulkID BulkPath, reqEditors ...RequestEditorFn) (*PauseBulkOperationResponse, error) {
+	rsp, err := c.PauseBulkOperation(ctx, workspaceID, bulkID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePauseBulkOperationResponse(rsp)
+}
+
+// ListBulkResultsWithResponse List the result of each instance.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/bulk-operations/{bulkId}/results (the `ListBulkResults` operationId).
+func (c *ClientWithResponses) ListBulkResultsWithResponse(ctx context.Context, workspaceID WorkspaceID, bulkID BulkPath, params *ListBulkResultsParams, reqEditors ...RequestEditorFn) (*ListBulkResultsResponse, error) {
+	rsp, err := c.ListBulkResults(ctx, workspaceID, bulkID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListBulkResultsResponse(rsp)
+}
+
+// ResumeBulkOperationWithResponse Continue a paused bulk operation.
+//
+// Failures so far no longer count towards the limit.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/bulk-operations/{bulkId}/resume (the `ResumeBulkOperation` operationId).
+func (c *ClientWithResponses) ResumeBulkOperationWithResponse(ctx context.Context, workspaceID WorkspaceID, bulkID BulkPath, reqEditors ...RequestEditorFn) (*ResumeBulkOperationResponse, error) {
+	rsp, err := c.ResumeBulkOperation(ctx, workspaceID, bulkID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseResumeBulkOperationResponse(rsp)
+}
+
+// RetryBulkOperationWithResponse Repeat an ended bulk operation for the failed instances only.
+//
+// Fails with `bulk_active` until it has ended, and with `bulk_empty` when nothing failed.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/bulk-operations/{bulkId}/retry (the `RetryBulkOperation` operationId).
+func (c *ClientWithResponses) RetryBulkOperationWithResponse(ctx context.Context, workspaceID WorkspaceID, bulkID BulkPath, params *RetryBulkOperationParams, reqEditors ...RequestEditorFn) (*RetryBulkOperationResponse, error) {
+	rsp, err := c.RetryBulkOperation(ctx, workspaceID, bulkID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRetryBulkOperationResponse(rsp)
+}
+
 // GetCapacityWithResponse Report agent capacity and instances that could not be placed.
 //
 // Everything that a system outside Runtime needs to add or remove machines. A deployment that waits for approval is not demand yet.
@@ -43519,7 +48557,7 @@ func (c *ClientWithResponses) ListGrantsWithResponse(ctx context.Context, worksp
 
 // CreateGrantWithBodyWithResponse Grant a role to a member or token.
 //
-// Fails with `forbidden` when the role includes a permission the caller does not hold there.
+// Fails with `forbidden` when the role includes a permission the caller does not hold there. On a group with included members, `approval` also needs the permissions on each of those present, and `automatic` needs them at the workspace root, because a later member can belong to any application.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -43534,7 +48572,7 @@ func (c *ClientWithResponses) CreateGrantWithBodyWithResponse(ctx context.Contex
 
 // CreateGrantWithResponse Grant a role to a member or token.
 //
-// Fails with `forbidden` when the role includes a permission the caller does not hold there.
+// Fails with `forbidden` when the role includes a permission the caller does not hold there. On a group with included members, `approval` also needs the permissions on each of those present, and `automatic` needs them at the workspace root, because a later member can belong to any application.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -43558,6 +48596,36 @@ func (c *ClientWithResponses) DeleteGrantWithResponse(ctx context.Context, works
 		return nil, err
 	}
 	return ParseDeleteGrantResponse(rsp)
+}
+
+// UpdateGrantWithBodyWithResponse Change what a grant on a group does with included members.
+//
+// Changing it to `automatic` covers every included member at once, also those that wait or were rejected. Changing it to `approval` keeps the access that exists, and the other members wait. Changing it to `none` ends all access to included members.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /workspaces/{workspaceId}/grants/{grantId} (the `UpdateGrant` operationId).
+func (c *ClientWithResponses) UpdateGrantWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, grantID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateGrantResponse, error) {
+	rsp, err := c.UpdateGrantWithBody(ctx, workspaceID, grantID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateGrantResponse(rsp)
+}
+
+// UpdateGrantWithResponse Change what a grant on a group does with included members.
+//
+// Changing it to `automatic` covers every included member at once, also those that wait or were rejected. Changing it to `approval` keeps the access that exists, and the other members wait. Changing it to `none` ends all access to included members.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /workspaces/{workspaceId}/grants/{grantId} (the `UpdateGrant` operationId).
+func (c *ClientWithResponses) UpdateGrantWithResponse(ctx context.Context, workspaceID WorkspaceID, grantID openapi_types.UUID, body UpdateGrantJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateGrantResponse, error) {
+	rsp, err := c.UpdateGrant(ctx, workspaceID, grantID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateGrantResponse(rsp)
 }
 
 // ListGroupMappingsWithResponse List the roles that an identity provider's groups give.
@@ -43614,6 +48682,139 @@ func (c *ClientWithResponses) DeleteGroupMappingWithResponse(ctx context.Context
 		return nil, err
 	}
 	return ParseDeleteGroupMappingResponse(rsp)
+}
+
+// ListInstanceAccessRequestsWithResponse List the included members that wait for approval in grants on groups.
+//
+// One change makes one request for each grant. A request lists only members whose access the caller manages.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/instance-access-requests (the `ListInstanceAccessRequests` operationId).
+func (c *ClientWithResponses) ListInstanceAccessRequestsWithResponse(ctx context.Context, workspaceID WorkspaceID, params *ListInstanceAccessRequestsParams, reqEditors ...RequestEditorFn) (*ListInstanceAccessRequestsResponse, error) {
+	rsp, err := c.ListInstanceAccessRequests(ctx, workspaceID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListInstanceAccessRequestsResponse(rsp)
+}
+
+// ApproveInstanceAccessWithBodyWithResponse Approve access to included members.
+//
+// Needs `access.manage` and every permission of each role for each member. Approves everything chosen, or nothing. Approving an application also approves its instances in that grant, including later ones. Fails with `request_changed` when a named member is no longer part of its request.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/instance-access-requests/approve (the `ApproveInstanceAccess` operationId).
+func (c *ClientWithResponses) ApproveInstanceAccessWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ApproveInstanceAccessResponse, error) {
+	rsp, err := c.ApproveInstanceAccessWithBody(ctx, workspaceID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseApproveInstanceAccessResponse(rsp)
+}
+
+// ApproveInstanceAccessWithResponse Approve access to included members.
+//
+// Needs `access.manage` and every permission of each role for each member. Approves everything chosen, or nothing. Approving an application also approves its instances in that grant, including later ones. Fails with `request_changed` when a named member is no longer part of its request.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/instance-access-requests/approve (the `ApproveInstanceAccess` operationId).
+func (c *ClientWithResponses) ApproveInstanceAccessWithResponse(ctx context.Context, workspaceID WorkspaceID, body ApproveInstanceAccessJSONRequestBody, reqEditors ...RequestEditorFn) (*ApproveInstanceAccessResponse, error) {
+	rsp, err := c.ApproveInstanceAccess(ctx, workspaceID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseApproveInstanceAccessResponse(rsp)
+}
+
+// RejectInstanceAccessWithBodyWithResponse Reject access to included members.
+//
+// Needs `access.manage` for each member. A rejected member is not offered again until it has left the group and returned. It can still be approved.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/instance-access-requests/reject (the `RejectInstanceAccess` operationId).
+func (c *ClientWithResponses) RejectInstanceAccessWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RejectInstanceAccessResponse, error) {
+	rsp, err := c.RejectInstanceAccessWithBody(ctx, workspaceID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRejectInstanceAccessResponse(rsp)
+}
+
+// RejectInstanceAccessWithResponse Reject access to included members.
+//
+// Needs `access.manage` for each member. A rejected member is not offered again until it has left the group and returned. It can still be approved.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/instance-access-requests/reject (the `RejectInstanceAccess` operationId).
+func (c *ClientWithResponses) RejectInstanceAccessWithResponse(ctx context.Context, workspaceID WorkspaceID, body RejectInstanceAccessJSONRequestBody, reqEditors ...RequestEditorFn) (*RejectInstanceAccessResponse, error) {
+	rsp, err := c.RejectInstanceAccess(ctx, workspaceID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRejectInstanceAccessResponse(rsp)
+}
+
+// ListInstanceGrantsWithResponse List grants on single instances.
+//
+// Lists the grants on instances whose access the caller manages.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/instance-grants (the `ListInstanceGrants` operationId).
+func (c *ClientWithResponses) ListInstanceGrantsWithResponse(ctx context.Context, workspaceID WorkspaceID, params *ListInstanceGrantsParams, reqEditors ...RequestEditorFn) (*ListInstanceGrantsResponse, error) {
+	rsp, err := c.ListInstanceGrants(ctx, workspaceID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListInstanceGrantsResponse(rsp)
+}
+
+// CreateInstanceGrantWithBodyWithResponse Grant a role on one instance.
+//
+// Needs `access.manage` and every permission of the role for the instance. Only permissions that concern an instance take effect. Fails with `role_ineffective` when the role has none.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/instance-grants (the `CreateInstanceGrant` operationId).
+func (c *ClientWithResponses) CreateInstanceGrantWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateInstanceGrantResponse, error) {
+	rsp, err := c.CreateInstanceGrantWithBody(ctx, workspaceID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateInstanceGrantResponse(rsp)
+}
+
+// CreateInstanceGrantWithResponse Grant a role on one instance.
+//
+// Needs `access.manage` and every permission of the role for the instance. Only permissions that concern an instance take effect. Fails with `role_ineffective` when the role has none.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/instance-grants (the `CreateInstanceGrant` operationId).
+func (c *ClientWithResponses) CreateInstanceGrantWithResponse(ctx context.Context, workspaceID WorkspaceID, body CreateInstanceGrantJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateInstanceGrantResponse, error) {
+	rsp, err := c.CreateInstanceGrant(ctx, workspaceID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateInstanceGrantResponse(rsp)
+}
+
+// DeleteInstanceGrantWithResponse Remove a grant on one instance.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /workspaces/{workspaceId}/instance-grants/{instanceGrantId} (the `DeleteInstanceGrant` operationId).
+func (c *ClientWithResponses) DeleteInstanceGrantWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceGrantID openapi_types.UUID, reqEditors ...RequestEditorFn) (*DeleteInstanceGrantResponse, error) {
+	rsp, err := c.DeleteInstanceGrant(ctx, workspaceID, instanceGrantID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteInstanceGrantResponse(rsp)
 }
 
 // ListInstancesWithResponse List instances.
@@ -44033,6 +49234,36 @@ func (c *ClientWithResponses) BeginFileTransferWithResponse(ctx context.Context,
 		return nil, err
 	}
 	return ParseBeginFileTransferResponse(rsp)
+}
+
+// SetInstanceLabelsWithBodyWithResponse Replace the labels of an instance.
+//
+// Needs `instance.read` and `target.write`. The rules of groups match these labels. When the instance joins a group, it waits for approval in the grants on the group, except in those that include it automatically and that the caller may give.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /workspaces/{workspaceId}/instances/{instanceId}/labels (the `SetInstanceLabels` operationId).
+func (c *ClientWithResponses) SetInstanceLabelsWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetInstanceLabelsResponse, error) {
+	rsp, err := c.SetInstanceLabelsWithBody(ctx, workspaceID, instanceID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetInstanceLabelsResponse(rsp)
+}
+
+// SetInstanceLabelsWithResponse Replace the labels of an instance.
+//
+// Needs `instance.read` and `target.write`. The rules of groups match these labels. When the instance joins a group, it waits for approval in the grants on the group, except in those that include it automatically and that the caller may give.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /workspaces/{workspaceId}/instances/{instanceId}/labels (the `SetInstanceLabels` operationId).
+func (c *ClientWithResponses) SetInstanceLabelsWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, body SetInstanceLabelsJSONRequestBody, reqEditors ...RequestEditorFn) (*SetInstanceLabelsResponse, error) {
+	rsp, err := c.SetInstanceLabels(ctx, workspaceID, instanceID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetInstanceLabelsResponse(rsp)
 }
 
 // GetInstanceUsageWithResponse Report what an instance uses now and used in the last day.
@@ -44851,6 +50082,8 @@ func (c *ClientWithResponses) ListScopesWithResponse(ctx context.Context, worksp
 
 // CreateScopeWithBodyWithResponse Create a group or application.
 //
+// An application needs `scope.manage` at the parent. A group needs either that or `group.manage`.
+//
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /workspaces/{workspaceId}/scopes (the `CreateScope` operationId).
@@ -44864,6 +50097,8 @@ func (c *ClientWithResponses) CreateScopeWithBodyWithResponse(ctx context.Contex
 
 // CreateScopeWithResponse Create a group or application.
 //
+// An application needs `scope.manage` at the parent. A group needs either that or `group.manage`.
+//
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
 // Corresponds with POST /workspaces/{workspaceId}/scopes (the `CreateScope` operationId).
@@ -44873,6 +50108,21 @@ func (c *ClientWithResponses) CreateScopeWithResponse(ctx context.Context, works
 		return nil, err
 	}
 	return ParseCreateScopeResponse(rsp)
+}
+
+// DeleteScopeWithResponse Delete a group that nothing uses.
+//
+// Needs `group.manage` or `scope.manage` at the group and its home. Fails with `group_in_use` while something has its home in the group, another group or a grant uses it, or configuration, policies, or history belong to it. The details list the uses that the caller can see and count the others. Included members are unaffected.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /workspaces/{workspaceId}/scopes/{scopeId} (the `DeleteScope` operationId).
+func (c *ClientWithResponses) DeleteScopeWithResponse(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, reqEditors ...RequestEditorFn) (*DeleteScopeResponse, error) {
+	rsp, err := c.DeleteScope(ctx, workspaceID, scopeID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteScopeResponse(rsp)
 }
 
 // GetScopeWithResponse Read a scope.
@@ -44890,7 +50140,7 @@ func (c *ClientWithResponses) GetScopeWithResponse(ctx context.Context, workspac
 
 // UpdateScopeWithBodyWithResponse Rename or move a scope.
 //
-// Moving a scope changes the configuration and grants that everything beneath it inherits, so a new `parentId` publishes a revision. It needs `config.publish` at the scope as well as `scope.manage` at the scope, its present parent, and the new one. It is refused if it would introduce a violation, exactly as a publication is. Renaming publishes nothing.
+// Moving a scope gives it another home, which changes the configuration and grants that everything beneath it inherits, so a new `parentId` publishes a revision. It needs `config.publish` at the scope as well as `scope.manage` at the scope, its present parent, and the new one. It is refused if it would introduce a violation, exactly as a publication is. Fails with `scope_cycle` when a group would contain itself through homes or inclusions, with the path in the details, and with `access_widened` when the move would extend a grant that the caller may not give. Renaming publishes nothing.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -44905,7 +50155,7 @@ func (c *ClientWithResponses) UpdateScopeWithBodyWithResponse(ctx context.Contex
 
 // UpdateScopeWithResponse Rename or move a scope.
 //
-// Moving a scope changes the configuration and grants that everything beneath it inherits, so a new `parentId` publishes a revision. It needs `config.publish` at the scope as well as `scope.manage` at the scope, its present parent, and the new one. It is refused if it would introduce a violation, exactly as a publication is. Renaming publishes nothing.
+// Moving a scope gives it another home, which changes the configuration and grants that everything beneath it inherits, so a new `parentId` publishes a revision. It needs `config.publish` at the scope as well as `scope.manage` at the scope, its present parent, and the new one. It is refused if it would introduce a violation, exactly as a publication is. Fails with `scope_cycle` when a group would contain itself through homes or inclusions, with the path in the details, and with `access_widened` when the move would extend a grant that the caller may not give. Renaming publishes nothing.
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -44916,6 +50166,75 @@ func (c *ClientWithResponses) UpdateScopeWithResponse(ctx context.Context, works
 		return nil, err
 	}
 	return ParseUpdateScopeResponse(rsp)
+}
+
+// GetGroupContentsWithResponse Read what a group contains, as counts, and its rule.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/scopes/{scopeId}/contents (the `GetGroupContents` operationId).
+func (c *ClientWithResponses) GetGroupContentsWithResponse(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, reqEditors ...RequestEditorFn) (*GetGroupContentsResponse, error) {
+	rsp, err := c.GetGroupContents(ctx, workspaceID, scopeID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetGroupContentsResponse(rsp)
+}
+
+// UpdateGroupContentsWithBodyWithResponse Include or remove members of a group, or change its rule.
+//
+// Needs `group.manage` at the group and permission to read each new member. The settings of a member stay as they are. Fails with `group_changed` when `version` is not the latest, with `scope_cycle` when the group would contain itself, and with `access_widened` when the change would extend an automatic grant that the caller may not give. Under other grants, new members wait for approval unless `approved` names them.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /workspaces/{workspaceId}/scopes/{scopeId}/contents (the `UpdateGroupContents` operationId).
+func (c *ClientWithResponses) UpdateGroupContentsWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateGroupContentsResponse, error) {
+	rsp, err := c.UpdateGroupContentsWithBody(ctx, workspaceID, scopeID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateGroupContentsResponse(rsp)
+}
+
+// UpdateGroupContentsWithResponse Include or remove members of a group, or change its rule.
+//
+// Needs `group.manage` at the group and permission to read each new member. The settings of a member stay as they are. Fails with `group_changed` when `version` is not the latest, with `scope_cycle` when the group would contain itself, and with `access_widened` when the change would extend an automatic grant that the caller may not give. Under other grants, new members wait for approval unless `approved` names them.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /workspaces/{workspaceId}/scopes/{scopeId}/contents (the `UpdateGroupContents` operationId).
+func (c *ClientWithResponses) UpdateGroupContentsWithResponse(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, body UpdateGroupContentsJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateGroupContentsResponse, error) {
+	rsp, err := c.UpdateGroupContents(ctx, workspaceID, scopeID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateGroupContentsResponse(rsp)
+}
+
+// PreviewGroupContentsWithBodyWithResponse Show what a change to the included members or rule would do, without making it.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/scopes/{scopeId}/contents/preview (the `PreviewGroupContents` operationId).
+func (c *ClientWithResponses) PreviewGroupContentsWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PreviewGroupContentsResponse, error) {
+	rsp, err := c.PreviewGroupContentsWithBody(ctx, workspaceID, scopeID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePreviewGroupContentsResponse(rsp)
+}
+
+// PreviewGroupContentsWithResponse Show what a change to the included members or rule would do, without making it.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/scopes/{scopeId}/contents/preview (the `PreviewGroupContents` operationId).
+func (c *ClientWithResponses) PreviewGroupContentsWithResponse(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, body PreviewGroupContentsJSONRequestBody, reqEditors ...RequestEditorFn) (*PreviewGroupContentsResponse, error) {
+	rsp, err := c.PreviewGroupContents(ctx, workspaceID, scopeID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePreviewGroupContentsResponse(rsp)
 }
 
 // ListEntriesWithResponse List entries held at a scope.
@@ -44931,6 +50250,73 @@ func (c *ClientWithResponses) ListEntriesWithResponse(ctx context.Context, works
 		return nil, err
 	}
 	return ParseListEntriesResponse(rsp)
+}
+
+// ListIncludingGroupsWithResponse List the groups that include a group or application directly, besides its home.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/scopes/{scopeId}/groups (the `ListIncludingGroups` operationId).
+func (c *ClientWithResponses) ListIncludingGroupsWithResponse(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, params *ListIncludingGroupsParams, reqEditors ...RequestEditorFn) (*ListIncludingGroupsResponse, error) {
+	rsp, err := c.ListIncludingGroups(ctx, workspaceID, scopeID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListIncludingGroupsResponse(rsp)
+}
+
+// ListGroupInstancesWithResponse List every instance of a group once, at any depth.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/scopes/{scopeId}/instances (the `ListGroupInstances` operationId).
+func (c *ClientWithResponses) ListGroupInstancesWithResponse(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, params *ListGroupInstancesParams, reqEditors ...RequestEditorFn) (*ListGroupInstancesResponse, error) {
+	rsp, err := c.ListGroupInstances(ctx, workspaceID, scopeID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListGroupInstancesResponse(rsp)
+}
+
+// ExplainGroupInstanceWithResponse Explain why an instance belongs to a group.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/scopes/{scopeId}/instances/{instanceId} (the `ExplainGroupInstance` operationId).
+func (c *ClientWithResponses) ExplainGroupInstanceWithResponse(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, instanceID InstancePath, reqEditors ...RequestEditorFn) (*ExplainGroupInstanceResponse, error) {
+	rsp, err := c.ExplainGroupInstance(ctx, workspaceID, scopeID, instanceID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseExplainGroupInstanceResponse(rsp)
+}
+
+// ListGroupMembersWithResponse List one level of a group.
+//
+// Returns what lives in the group first, then what it only includes. Instances that a rule matches are not members of their own. List the instances of the group to see them.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/scopes/{scopeId}/members (the `ListGroupMembers` operationId).
+func (c *ClientWithResponses) ListGroupMembersWithResponse(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, params *ListGroupMembersParams, reqEditors ...RequestEditorFn) (*ListGroupMembersResponse, error) {
+	rsp, err := c.ListGroupMembers(ctx, workspaceID, scopeID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListGroupMembersResponse(rsp)
+}
+
+// PreviewMoveAccessWithResponse Show whose access another home would change, without moving anything.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/scopes/{scopeId}/move/access (the `PreviewMoveAccess` operationId).
+func (c *ClientWithResponses) PreviewMoveAccessWithResponse(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, params *PreviewMoveAccessParams, reqEditors ...RequestEditorFn) (*PreviewMoveAccessResponse, error) {
+	rsp, err := c.PreviewMoveAccess(ctx, workspaceID, scopeID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePreviewMoveAccessResponse(rsp)
 }
 
 // DiffMoveWithResponse Compare the effective configuration of one application before and after moving a scope.
@@ -48505,6 +53891,303 @@ func ParseVerifyAuditsResponse(rsp *http.Response) (*VerifyAuditsResponse, error
 	return response, nil
 }
 
+// ParseListBulkOperationsResponse parses an HTTP response from a ListBulkOperationsWithResponse call
+func ParseListBulkOperationsResponse(rsp *http.Response) (*ListBulkOperationsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListBulkOperationsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest BulkOperationPage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreateBulkOperationResponse parses an HTTP response from a CreateBulkOperationWithResponse call
+func ParseCreateBulkOperationResponse(rsp *http.Response) (*CreateBulkOperationResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateBulkOperationResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest BulkOperation
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePreviewBulkOperationResponse parses an HTTP response from a PreviewBulkOperationWithResponse call
+func ParsePreviewBulkOperationResponse(rsp *http.Response) (*PreviewBulkOperationResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PreviewBulkOperationResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest BulkPreview
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetBulkOperationResponse parses an HTTP response from a GetBulkOperationWithResponse call
+func ParseGetBulkOperationResponse(rsp *http.Response) (*GetBulkOperationResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetBulkOperationResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest BulkOperation
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCancelBulkOperationResponse parses an HTTP response from a CancelBulkOperationWithResponse call
+func ParseCancelBulkOperationResponse(rsp *http.Response) (*CancelBulkOperationResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CancelBulkOperationResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest BulkOperation
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePauseBulkOperationResponse parses an HTTP response from a PauseBulkOperationWithResponse call
+func ParsePauseBulkOperationResponse(rsp *http.Response) (*PauseBulkOperationResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PauseBulkOperationResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest BulkOperation
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListBulkResultsResponse parses an HTTP response from a ListBulkResultsWithResponse call
+func ParseListBulkResultsResponse(rsp *http.Response) (*ListBulkResultsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListBulkResultsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest BulkResultPage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseResumeBulkOperationResponse parses an HTTP response from a ResumeBulkOperationWithResponse call
+func ParseResumeBulkOperationResponse(rsp *http.Response) (*ResumeBulkOperationResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ResumeBulkOperationResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest BulkOperation
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRetryBulkOperationResponse parses an HTTP response from a RetryBulkOperationWithResponse call
+func ParseRetryBulkOperationResponse(rsp *http.Response) (*RetryBulkOperationResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RetryBulkOperationResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest BulkOperation
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetCapacityResponse parses an HTTP response from a GetCapacityWithResponse call
 func ParseGetCapacityResponse(rsp *http.Response) (*GetCapacityResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -49682,6 +55365,39 @@ func ParseDeleteGrantResponse(rsp *http.Response) (*DeleteGrantResponse, error) 
 	return response, nil
 }
 
+// ParseUpdateGrantResponse parses an HTTP response from a UpdateGrantWithResponse call
+func ParseUpdateGrantResponse(rsp *http.Response) (*UpdateGrantResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UpdateGrantResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Grant
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseListGroupMappingsResponse parses an HTTP response from a ListGroupMappingsWithResponse call
 func ParseListGroupMappingsResponse(rsp *http.Response) (*ListGroupMappingsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -49757,6 +55473,200 @@ func ParseDeleteGroupMappingResponse(rsp *http.Response) (*DeleteGroupMappingRes
 	}
 
 	response := &DeleteGroupMappingResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListInstanceAccessRequestsResponse parses an HTTP response from a ListInstanceAccessRequestsWithResponse call
+func ParseListInstanceAccessRequestsResponse(rsp *http.Response) (*ListInstanceAccessRequestsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListInstanceAccessRequestsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest InstanceAccessRequestPage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseApproveInstanceAccessResponse parses an HTTP response from a ApproveInstanceAccessWithResponse call
+func ParseApproveInstanceAccessResponse(rsp *http.Response) (*ApproveInstanceAccessResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ApproveInstanceAccessResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest InstanceAccessResult
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRejectInstanceAccessResponse parses an HTTP response from a RejectInstanceAccessWithResponse call
+func ParseRejectInstanceAccessResponse(rsp *http.Response) (*RejectInstanceAccessResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RejectInstanceAccessResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest InstanceAccessResult
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListInstanceGrantsResponse parses an HTTP response from a ListInstanceGrantsWithResponse call
+func ParseListInstanceGrantsResponse(rsp *http.Response) (*ListInstanceGrantsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListInstanceGrantsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest InstanceGrantPage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreateInstanceGrantResponse parses an HTTP response from a CreateInstanceGrantWithResponse call
+func ParseCreateInstanceGrantResponse(rsp *http.Response) (*CreateInstanceGrantResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateInstanceGrantResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest InstanceGrant
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteInstanceGrantResponse parses an HTTP response from a DeleteInstanceGrantWithResponse call
+func ParseDeleteInstanceGrantResponse(rsp *http.Response) (*DeleteInstanceGrantResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteInstanceGrantResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
 	}
@@ -50380,6 +56290,39 @@ func ParseBeginFileTransferResponse(rsp *http.Response) (*BeginFileTransferRespo
 			return nil, err
 		}
 		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSetInstanceLabelsResponse parses an HTTP response from a SetInstanceLabelsWithResponse call
+func ParseSetInstanceLabelsResponse(rsp *http.Response) (*SetInstanceLabelsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SetInstanceLabelsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Instance
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
 		var dest Error
@@ -51868,6 +57811,35 @@ func ParseCreateScopeResponse(rsp *http.Response) (*CreateScopeResponse, error) 
 	return response, nil
 }
 
+// ParseDeleteScopeResponse parses an HTTP response from a DeleteScopeWithResponse call
+func ParseDeleteScopeResponse(rsp *http.Response) (*DeleteScopeResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteScopeResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetScopeResponse parses an HTTP response from a GetScopeWithResponse call
 func ParseGetScopeResponse(rsp *http.Response) (*GetScopeResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -51934,6 +57906,105 @@ func ParseUpdateScopeResponse(rsp *http.Response) (*UpdateScopeResponse, error) 
 	return response, nil
 }
 
+// ParseGetGroupContentsResponse parses an HTTP response from a GetGroupContentsWithResponse call
+func ParseGetGroupContentsResponse(rsp *http.Response) (*GetGroupContentsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetGroupContentsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest GroupContents
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseUpdateGroupContentsResponse parses an HTTP response from a UpdateGroupContentsWithResponse call
+func ParseUpdateGroupContentsResponse(rsp *http.Response) (*UpdateGroupContentsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UpdateGroupContentsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest GroupContents
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePreviewGroupContentsResponse parses an HTTP response from a PreviewGroupContentsWithResponse call
+func ParsePreviewGroupContentsResponse(rsp *http.Response) (*PreviewGroupContentsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PreviewGroupContentsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest GroupPreview
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseListEntriesResponse parses an HTTP response from a ListEntriesWithResponse call
 func ParseListEntriesResponse(rsp *http.Response) (*ListEntriesResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -51950,6 +58021,171 @@ func ParseListEntriesResponse(rsp *http.Response) (*ListEntriesResponse, error) 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest EntryPage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListIncludingGroupsResponse parses an HTTP response from a ListIncludingGroupsWithResponse call
+func ParseListIncludingGroupsResponse(rsp *http.Response) (*ListIncludingGroupsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListIncludingGroupsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest IncludingGroupPage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListGroupInstancesResponse parses an HTTP response from a ListGroupInstancesWithResponse call
+func ParseListGroupInstancesResponse(rsp *http.Response) (*ListGroupInstancesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListGroupInstancesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest GroupInstancePage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseExplainGroupInstanceResponse parses an HTTP response from a ExplainGroupInstanceWithResponse call
+func ParseExplainGroupInstanceResponse(rsp *http.Response) (*ExplainGroupInstanceResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ExplainGroupInstanceResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest GroupProvenance
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListGroupMembersResponse parses an HTTP response from a ListGroupMembersWithResponse call
+func ParseListGroupMembersResponse(rsp *http.Response) (*ListGroupMembersResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListGroupMembersResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest GroupMemberPage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePreviewMoveAccessResponse parses an HTTP response from a PreviewMoveAccessWithResponse call
+func ParsePreviewMoveAccessResponse(rsp *http.Response) (*PreviewMoveAccessResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PreviewMoveAccessResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest GroupPreview
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

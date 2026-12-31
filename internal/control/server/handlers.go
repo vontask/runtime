@@ -3,11 +3,13 @@ package server
 import (
 	"github.com/vontask/runtime/internal/control/assets"
 	"github.com/vontask/runtime/internal/control/audit"
+	"github.com/vontask/runtime/internal/control/bulk"
 	"github.com/vontask/runtime/internal/control/configuration"
 	"github.com/vontask/runtime/internal/control/delivery"
 	"github.com/vontask/runtime/internal/control/events"
 	"github.com/vontask/runtime/internal/control/fleet"
 	"github.com/vontask/runtime/internal/control/governance"
+	"github.com/vontask/runtime/internal/control/groups"
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
 	"github.com/vontask/runtime/internal/control/identity"
 	"github.com/vontask/runtime/internal/control/imports"
@@ -44,6 +46,8 @@ type (
 	sessionsHandler   = sessions.Handler
 	transfersHandler  = transfers.Handler
 	importsHandler    = imports.Handler
+	groupsHandler     = groups.Handler
+	bulkHandler       = bulk.Handler
 )
 
 // handlers serves the whole contract. Each domain promotes its own endpoints.
@@ -67,6 +71,8 @@ type handlers struct {
 	*sessionsHandler
 	*transfersHandler
 	*importsHandler
+	*groupsHandler
+	*bulkHandler
 }
 
 var _ generated.ServerInterface = handlers{}

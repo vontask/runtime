@@ -2,11 +2,13 @@ package fleet
 
 import (
 	"net/http"
+	"slices"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
 	"github.com/vontask/runtime/internal/control/access"
+	"github.com/vontask/runtime/internal/control/audit"
 	"github.com/vontask/runtime/internal/control/database"
 	"github.com/vontask/runtime/internal/control/httpapi"
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
@@ -17,7 +19,7 @@ import (
 func describeInstances() string {
 	return `
 		SELECT i.id, i.name, i.application_id, i.environment_id, i.agent_id, i.desired_running, i.desired_removed,
-			i.desired_release_id, i.created_at,
+			i.desired_release_id, i.created_at, i.labels,
 			CASE WHEN i.agent_id IS NULL THEN 'pending' WHEN ` + trustCondition(1) + ` THEN o.state ELSE 'unknown' END,
 			coalesce(o.ready AND ` + trustCondition(1) + `, false), o.release_id, o.message, o.started_at,
 			o.reported_at, coalesce(o.ports, '[]'), coalesce(o.drifted, '{}'),
@@ -36,12 +38,12 @@ func (handler *Handler) ListInstances(
 		WHERE i.workspace_id = $2 AND i.removed_at IS NULL AND ($3::uuid IS NULL OR i.id > $3)
 			AND ($4::uuid IS NULL OR i.application_id = $4) AND ($5::uuid IS NULL OR i.environment_id = $5)
 			AND ($6::uuid IS NULL OR i.agent_id = $6)
-			AND ` + access.Clause("i.application_id", "i.environment_id", 7) + `
+			AND ` + access.InstanceClause("i.id", "i.application_id", "i.environment_id", 7) + `
 		ORDER BY i.id LIMIT $9`
 
 	ctx := r.Context()
 
-	if err := access.Anywhere(ctx, handler.pool, workspaceID, access.InstanceRead); err != nil {
+	if err := access.Reachable(ctx, handler.pool, workspaceID, access.InstanceRead); err != nil {
 		httpapi.Fail(w, r, err)
 
 		return
@@ -124,6 +126,7 @@ func (handler *Handler) GetInstance(
 		Permission:  access.InstanceRead,
 		Scope:       instance.ApplicationID,
 		Environment: &instance.EnvironmentID,
+		Instance:    instance.ID,
 	}
 
 	if err := requireResource(ctx, handler.pool, request, "instance"); err != nil {
@@ -132,7 +135,114 @@ func (handler *Handler) GetInstance(
 		return
 	}
 
+	held, err := access.Held(ctx, handler.pool, request)
+
+	if err != nil {
+		httpapi.Fail(w, r, err)
+
+		return
+	}
+
+	held = slices.DeleteFunc(held, func(permission access.Permission) bool {
+		return !access.Shared(permission)
+	})
+
+	instance.Permissions = &held
+
 	httpapi.Respond(w, r, http.StatusOK, instance)
+}
+
+// SetInstanceLabels replaces the labels, which can bring the instance into a group or take it out. The database then
+// ends the access that depended on them, in the same transaction.
+func (handler *Handler) SetInstanceLabels(
+	w http.ResponseWriter,
+	r *http.Request,
+	workspaceID generated.WorkspaceID,
+	instanceID uuid.UUID,
+) {
+	const find = `
+		SELECT application_id, environment_id, labels FROM instances
+		WHERE workspace_id = $1 AND id = $2 AND removed_at IS NULL FOR NO KEY UPDATE`
+
+	const update = "UPDATE instances SET labels = $2 WHERE id = $1"
+
+	ctx := r.Context()
+
+	var body generated.InstanceLabels
+
+	if err := httpapi.Decode(r, &body); err != nil {
+		httpapi.Fail(w, r, err)
+
+		return
+	}
+
+	if err := CheckLabels(body.Labels); err != nil {
+		httpapi.Fail(w, r, err)
+
+		return
+	}
+
+	type holder struct {
+		Scope uuid.UUID
+
+		Environment uuid.UUID
+
+		Labels map[string]string
+	}
+
+	err := database.Transact(ctx, handler.pool, func(tx pgx.Tx) error {
+		// Taken first, as for every change that can give somebody access.
+		if err := access.LockGroups(ctx, tx, workspaceID); err != nil {
+			return err
+		}
+
+		found, err := collectOne(
+			ctx, tx, pgx.RowToStructByPos[holder], "instance", find, workspaceID, instanceID,
+		)
+
+		if err != nil {
+			return err
+		}
+
+		for _, permission := range []access.Permission{access.InstanceRead, access.TargetWrite} {
+			request := access.Request{
+				Workspace: workspaceID, Permission: permission, Scope: found.Scope, Environment: &found.Environment,
+				Instance: instanceID,
+			}
+
+			if err := requireResource(ctx, tx, request, "instance"); err != nil {
+				return err
+			}
+		}
+
+		if err := runStatement(ctx, tx, "update labels", update, instanceID, body.Labels); err != nil {
+			return err
+		}
+
+		if handler.settle != nil {
+			if err := handler.settle(ctx, tx, workspaceID); err != nil {
+				return err
+			}
+		}
+
+		return audit.Write(ctx, tx, audit.Record{
+			Workspace:   workspaceID,
+			Action:      "instance.labelled",
+			Kind:        "instance",
+			Resource:    instanceID,
+			Scope:       found.Scope,
+			Environment: &found.Environment,
+			Details:     map[string]any{"labels": body.Labels, "previous": found.Labels},
+		})
+	})
+
+	if err != nil {
+		httpapi.Fail(w, r, err)
+
+		return
+	}
+
+	handler.GetInstance(w, r, workspaceID, instanceID)
 }
 
 func (handler *Handler) CommandInstance(
@@ -186,6 +296,7 @@ func scanInstance(row pgx.CollectableRow) (generated.Instance, error) {
 		&desired.Removed,
 		&desired.ReleaseID,
 		&instance.CreatedAt,
+		&instance.Labels,
 		&observed.State,
 		&observed.Ready,
 		&observed.ReleaseID,

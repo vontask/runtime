@@ -54,7 +54,7 @@ const ALL: Schema<"Permission">[] = [
     "config.publish", "release.create", "deployment.create", "target.write", "instance.control", "secret.write",
     "secret.reveal", "access.manage", "token.manage", "workspace.manage", "environment.manage", "agent.manage",
     "scope.manage", "audit.read", "proposal.review", "policy.manage", "governance.override",
-    "config.enforce", "console.read", "console.write", "file.read", "file.write",
+    "config.enforce", "console.read", "console.write", "file.read", "file.write", "group.manage",
 ];
 
 export const workspace: Schema<"Workspace"> = {
@@ -78,8 +78,9 @@ export function principal(permissions: Schema<"Permission">[] = ALL): Schema<"Pr
                 slug: workspace.slug,
                 name: workspace.name,
                 grants: [{scopeId: uuid("root"), role: "admin", permissions}],
+                instanceGrants: [],
             },
-            {workspaceId: uuid("lab"), slug: "lab", name: "Lab", grants: []},
+            {workspaceId: uuid("lab"), slug: "lab", name: "Lab", grants: [], instanceGrants: []},
         ],
     };
 }
@@ -94,6 +95,7 @@ function scope(name: string, slug: string, kind: Schema<"ScopeKind">, parent?: S
         path: parent === undefined || parent.path === "/"
             ? `/${kind === "root" ? "" : slug}`
             : `${parent.path}/${slug}`,
+        includes: false,
         createdAt: ago(60 * 24 * 90),
     };
 }
@@ -289,6 +291,7 @@ function instance(shape: Shape, index: number): Schema<"Instance"> {
         name: `${apps[app].slug}-${place.slug}-${index}`,
         applicationId: apps[app].id,
         environmentId: place.id,
+        labels: {},
         ...(placed ? {agentId: uuid(host)} : {}),
         desired: {running: true, removed: false, releaseId: current},
         observed: {
@@ -981,6 +984,9 @@ function grant(
         role,
         scopeId,
         ...(environmentId === undefined ? {} : {environmentId}),
+        included: "none",
+        approved: 0,
+        waiting: 0,
         createdAt: ago(60 * 24 * 60),
     };
 }

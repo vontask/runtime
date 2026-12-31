@@ -81,7 +81,7 @@ tasks, and CI runs every suite on `main`.
 - [x] API tokens limited to chosen network addresses
 - [x] Rate limits for authentication and expensive requests
 - [x] Dashboard screens for identity providers, account resets, group mappings, audit delivery, and master key state
-- [ ] Grants on single instances, and on what [groups](#groups) include
+- [x] Grants on single instances, and on what [groups](#groups) include
 - [ ] An overview of all people, tokens, roles, and grants in a workspace, with effective permissions
 - [ ] Inspection from both directions, what somebody can reach and who can reach something, with the reasons
 - [ ] Adding, changing, and removing grants for many people and targets at once, with a preview
@@ -496,7 +496,7 @@ The API document and the ledger of audit actions are shared. The first workstrea
 - [ ] A workspace overview that begins with what needs attention, and counts unknown instances separately
 - [ ] Filtering, searching, and sorting of instances on the server, with filters that can be shared and saved
 - [ ] Selection of every match, not only of those on a page, which can be turned into a group
-- [ ] One bulk operation with a fixed list of targets, batches, a failure limit, a result for each instance, and a retry
+- [x] One bulk operation with a fixed list of targets, batches, a failure limit, a result for each instance, and a retry
   of those that failed
 - [ ] Policies shared by many instances, with a preview, a visible origin, and recorded exemptions
 - [ ] Backups for a workspace or group: shared policies, coverage, storage used, and bulk backup and restoration
@@ -509,16 +509,17 @@ The API document and the ledger of audit actions are shared. The first workstrea
 
 [groups.md](+docs/groups.md) defines homes, included members, access, and how both are shown.
 
-- [ ] Groups that include other groups, applications, and instances, by reference and by rules, besides what lives there
-- [ ] Nesting to any depth with several parents, and circles refused even when changes happen at the same time
-- [ ] Each instance resolved once, with every reason for its membership
-- [ ] A preview of what a change adds or removes in a group and those above it
-- [ ] Grants whose effect on included members is automatic, needs approval, or is absent
-- [ ] Changes that would widen somebody's access refused, or held for approval, unless their author may grant it
+- [x] Groups that include other groups, applications, and instances, by reference and by rules, besides what lives there
+- [x] Nesting to any depth with several parents, and circles refused even when changes happen at the same time
+- [x] Each instance resolved once, with every reason for its membership
+- [x] A preview of what a change adds or removes in a group and those above it
+- [x] Grants whose effect on included members is automatic, needs approval, or is absent
+- [x] Changes that would widen somebody's access refused, or held for approval, unless their author may grant it
 - [x] Moves that publish a revision, with a preview of changed settings, so that old revisions stay reproducible
-- [ ] A permission to organise groups without changing configuration
+- [x] A permission to organise groups without changing configuration
 - [ ] A page for each group with its state, members, access, and activity, and with every capability as it arrives
-- [ ] Workflows and bulk operations that cover everything in a group and act on each instance once
+- [x] Bulk operations that cover everything in a group and act on each instance once
+- [ ] Workflows that cover everything in a group and act on each instance once
 - [ ] Workflows that cover a new member at once, unless their author requires approval
 - [ ] A dashboard that always tells what lives in a group from what is also in it, checked with people who have not read
   the documentation

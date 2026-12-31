@@ -80,7 +80,7 @@ func (handler *Handler) GetInstanceUsage(
 	var holder *uuid.UUID
 	var fresh bool
 
-	request := access.Request{Workspace: workspaceID, Permission: access.InstanceRead}
+	request := access.Request{Workspace: workspaceID, Permission: access.InstanceRead, Instance: instanceID}
 
 	scan := func(row pgx.CollectableRow) (environment uuid.UUID, err error) {
 		err = row.Scan(&request.Scope, &environment, &holder, &fresh)

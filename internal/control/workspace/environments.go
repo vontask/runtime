@@ -33,7 +33,7 @@ func (handler *Handler) ListEnvironments(
 
 	ctx := r.Context()
 
-	if err := access.Anywhere(ctx, handler.pool, workspaceID, access.ConfigRead); err != nil {
+	if err := access.Enter(ctx, handler.pool, workspaceID); err != nil {
 		httpapi.Fail(w, r, err)
 
 		return
