@@ -1018,6 +1018,27 @@ func (e LoopDrift) Valid() bool {
 	}
 }
 
+// Defines values for LoopFindingConfidence.
+const (
+	LoopCertain  LoopFindingConfidence = "certain"
+	LoopLikely   LoopFindingConfidence = "likely"
+	LoopPossible LoopFindingConfidence = "possible"
+)
+
+// Valid indicates whether the value is a known member of the LoopFindingConfidence enum.
+func (e LoopFindingConfidence) Valid() bool {
+	switch e {
+	case LoopCertain:
+		return true
+	case LoopLikely:
+		return true
+	case LoopPossible:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for LoopFollowUp.
 const (
 	FollowEscalate LoopFollowUp = "escalate"
@@ -1451,6 +1472,7 @@ func (e Permission) Valid() bool {
 const (
 	PolicyAdministration PolicyKind = "administration"
 	PolicyDeployment     PolicyKind = "deployment"
+	PolicyLoop           PolicyKind = "loop"
 	PolicyPublication    PolicyKind = "publication"
 )
 
@@ -1460,6 +1482,8 @@ func (e PolicyKind) Valid() bool {
 	case PolicyAdministration:
 		return true
 	case PolicyDeployment:
+		return true
+	case PolicyLoop:
 		return true
 	case PolicyPublication:
 		return true
@@ -3381,8 +3405,10 @@ type EffectiveFile struct {
 	Template   bool         `json:"template"`
 }
 
-// EffectivePolicy Every policy that applies must be met. No approval is needed when none applies.
+// EffectivePolicy Every policy that applies must be met. No approval is needed when none applies. For the kind `loop`, the most specific policy decides, with the settings that a mandatory one fixes already in place in `loop`. It is absent when no loop policy covers the place. Without an environment, it leaves out what only one environment has.
 type EffectivePolicy struct {
+	// Loop How Loop handles live changes. A request may leave out any property to get its default. Responses hold every property, except `toleranceMinutes` without a limit and `discovery` without rules. `loss`, `freshnessHours`, and `noncompliance` concern a whole instance, so they come from the most specific policy without a path wherever there is one.
+	Loop    *LoopSettings  `json:"loop,omitempty"`
 	Sources []PolicySource `json:"sources"`
 }
 
@@ -4420,7 +4446,10 @@ type LoopChange struct {
 	// DueAt When a tolerated change reaches its limit.
 	DueAt         *time.Time         `json:"dueAt,omitempty"`
 	EnvironmentID openapi_types.UUID `json:"environmentId"`
-	FirstAt       time.Time          `json:"firstAt"`
+
+	// Findings Credentials that stayed on the machine. The content has a reference in place of each.
+	Findings *[]LoopFinding `json:"findings,omitempty"`
+	FirstAt  time.Time      `json:"firstAt"`
 
 	// Form How the change carries its content. An `asset` is a binary that is known by its digest until it is uploaded. `withheld` content never left the machine.
 	Form         LoopForm           `json:"form"`
@@ -4558,6 +4587,26 @@ type LoopEventPage struct {
 	Items      []LoopEvent `json:"items"`
 	NextCursor *string     `json:"nextCursor,omitempty"`
 }
+
+// LoopFinding A recognised credential. It never describes the value itself.
+type LoopFinding struct {
+	Confidence LoopFindingConfidence `json:"confidence"`
+
+	// Key The fields from the root of the document. Empty in text without structure.
+	Key []string `json:"key"`
+
+	// Kind The strongest evidence.
+	//
+	// Example: name
+	Kind string `json:"kind"`
+	Line *int   `json:"line,omitempty"`
+
+	// Reference The variable that stands in the content in place of the value.
+	Reference *string `json:"reference,omitempty"`
+}
+
+// LoopFindingConfidence defines model for LoopFinding.Confidence.
+type LoopFindingConfidence string
 
 // LoopFollowUp defines model for LoopFollowUp.
 type LoopFollowUp string
@@ -4988,14 +5037,17 @@ type Policy struct {
 	CreatedAt     time.Time           `json:"createdAt"`
 	EnvironmentID *openapi_types.UUID `json:"environmentId,omitempty"`
 	ID            openapi_types.UUID  `json:"id"`
+	InstanceID    *openapi_types.UUID `json:"instanceId,omitempty"`
 
-	// Kind `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, scope moves, and audit settings.
-	Kind      PolicyKind         `json:"kind"`
-	Path      *string            `json:"path,omitempty"`
-	ScopeID   openapi_types.UUID `json:"scopeId"`
-	Settings  PolicySettings     `json:"settings"`
-	UpdatedAt time.Time          `json:"updatedAt"`
-	Version   int                `json:"version"`
+	// Kind `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, scope moves, and audit settings. `loop` decides how live changes to managed files are handled.
+	Kind    PolicyKind         `json:"kind"`
+	Path    *string            `json:"path,omitempty"`
+	ScopeID openapi_types.UUID `json:"scopeId"`
+
+	// Settings A `loop` policy needs `loop`, asks for no approvals, and has no reviewers or separation of duties. Every other kind leaves `loop` out.
+	Settings  PolicySettings `json:"settings"`
+	UpdatedAt time.Time      `json:"updatedAt"`
+	Version   int            `json:"version"`
 }
 
 // PolicyCreate defines model for PolicyCreate.
@@ -5003,16 +5055,21 @@ type PolicyCreate struct {
 	// EnvironmentID Omit to cover every environment.
 	EnvironmentID *openapi_types.UUID `json:"environmentId,omitempty"`
 
-	// Kind `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, scope moves, and audit settings.
+	// InstanceID Limits a loop policy to one instance of the application that `scopeId` names. The policy then covers the environment of the instance.
+	InstanceID *openapi_types.UUID `json:"instanceId,omitempty"`
+
+	// Kind `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, scope moves, and audit settings. `loop` decides how live changes to managed files are handled.
 	Kind PolicyKind `json:"kind"`
 
-	// Path Limits a publication policy to matching file paths, variable names, or `workload`. `*` matches within one segment and `**` matches any number of segments.
-	Path     *string            `json:"path,omitempty"`
-	ScopeID  openapi_types.UUID `json:"scopeId"`
-	Settings PolicySettings     `json:"settings"`
+	// Path Limits a publication policy to matching file paths, variable names, or `workload`, and a loop policy to matching file paths. `*` matches within one segment and `**` matches any number of segments.
+	Path    *string            `json:"path,omitempty"`
+	ScopeID openapi_types.UUID `json:"scopeId"`
+
+	// Settings A `loop` policy needs `loop`, asks for no approvals, and has no reviewers or separation of duties. Every other kind leaves `loop` out.
+	Settings PolicySettings `json:"settings"`
 }
 
-// PolicyKind `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, scope moves, and audit settings.
+// PolicyKind `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, scope moves, and audit settings. `loop` decides how live changes to managed files are handled.
 type PolicyKind string
 
 // PolicyPage defines model for PolicyPage.
@@ -5024,10 +5081,13 @@ type PolicyPage struct {
 // PolicyReason A `most_specific` or `mandatory` policy applies. A `replaced` one gives way to a more specific policy.
 type PolicyReason string
 
-// PolicySettings defines model for PolicySettings.
+// PolicySettings A `loop` policy needs `loop`, asks for no approvals, and has no reviewers or separation of duties. Every other kind leaves `loop` out.
 type PolicySettings struct {
 	// Approvals How many different people must approve.
 	Approvals int `json:"approvals"`
+
+	// Loop How Loop handles live changes. A request may leave out any property to get its default. Responses hold every property, except `toleranceMinutes` without a limit and `discovery` without rules. `loss`, `freshnessHours`, and `noncompliance` concern a whole instance, so they come from the most specific policy without a path wherever there is one.
+	Loop *LoopSettings `json:"loop,omitempty"`
 
 	// Mandatory Keep these requirements for every more specific place as well.
 	Mandatory bool `json:"mandatory"`
@@ -5053,6 +5113,7 @@ type PolicySource struct {
 
 // PolicyUpdate defines model for PolicyUpdate.
 type PolicyUpdate struct {
+	// Settings A `loop` policy needs `loop`, asks for no approvals, and has no reviewers or separation of duties. Every other kind leaves `loop` out.
 	Settings PolicySettings `json:"settings"`
 
 	// Version The version being replaced.
@@ -5066,7 +5127,9 @@ type PolicyVersion struct {
 	CreatedAt time.Time `json:"createdAt"`
 
 	// Deleted The policy ended with this version.
-	Deleted  bool           `json:"deleted"`
+	Deleted bool `json:"deleted"`
+
+	// Settings A `loop` policy needs `loop`, asks for no approvals, and has no reviewers or separation of duties. Every other kind leaves `loop` out.
 	Settings PolicySettings `json:"settings"`
 	Version  int            `json:"version"`
 }
@@ -5369,7 +5432,7 @@ type Requirement struct {
 	Approvals     int                 `json:"approvals"`
 	EnvironmentID *openapi_types.UUID `json:"environmentId,omitempty"`
 
-	// Kind `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, scope moves, and audit settings.
+	// Kind `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, scope moves, and audit settings. `loop` decides how live changes to managed files are handled.
 	Kind      PolicyKind `json:"kind"`
 	Mandatory bool       `json:"mandatory"`
 	Met       bool       `json:"met"`
@@ -7084,7 +7147,10 @@ type GetEffectivePolicyParams struct {
 	// EnvironmentID Omit for a change that covers every environment.
 	EnvironmentID *openapi_types.UUID `form:"environmentId,omitempty" json:"environmentId,omitempty"`
 
-	// Path A file path, a variable name, or `workload`. Only publication policies use it.
+	// InstanceID An instance of the application that `scopeId` names. Only loop policies use it. It implies the environment.
+	InstanceID *openapi_types.UUID `form:"instanceId,omitempty" json:"instanceId,omitempty"`
+
+	// Path A file path, a variable name, or `workload`. Only publication and loop policies use it.
 	Path *string `form:"path,omitempty" json:"path,omitempty"`
 }
 
@@ -8424,8 +8490,8 @@ type ServerInterface interface {
 	// (GET /workspaces/{workspaceId}/loop/changes)
 	ListLoopChanges(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, params ListLoopChangesParams)
 	// GetLoopChange Read a live change with its content.
-	// (GET /workspaces/{workspaceId}/loop/changes/{changeId})
-	GetLoopChange(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, changeID openapi_types.UUID)
+	// (GET /workspaces/{workspaceId}/loop/changes/{loopChangeId})
+	GetLoopChange(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, loopChangeID openapi_types.UUID)
 	// DecideLoopChanges Decide what happens to several live changes.
 	// (POST /workspaces/{workspaceId}/loop/decisions)
 	DecideLoopChanges(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID)
@@ -8456,7 +8522,7 @@ type ServerInterface interface {
 	// ListPolicies List policies in effect.
 	// (GET /workspaces/{workspaceId}/policies)
 	ListPolicies(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, params ListPoliciesParams)
-	// CreatePolicy Require approvals for one kind of change.
+	// CreatePolicy Require approvals for one kind of change, or decide how Loop handles live changes.
 	// (POST /workspaces/{workspaceId}/policies)
 	CreatePolicy(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID)
 	// DeletePolicy Stop applying a policy. Its versions are kept.
@@ -13193,6 +13259,19 @@ func (siw *ServerInterfaceWrapper) GetEffectivePolicy(w http.ResponseWriter, r *
 		return
 	}
 
+	// ------------- Optional query parameter "instanceId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "instanceId", r.URL.Query(), &params.InstanceID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "instanceId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "instanceId", Err: err})
+		}
+		return
+	}
+
 	// ------------- Optional query parameter "path" -------------
 
 	err = runtime.BindQueryParameterWithOptions("form", true, false, "path", r.URL.Query(), &params.Path, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
@@ -15629,17 +15708,17 @@ func (siw *ServerInterfaceWrapper) GetLoopChange(w http.ResponseWriter, r *http.
 		return
 	}
 
-	// ------------- Path parameter "changeId" -------------
-	var changeID openapi_types.UUID
+	// ------------- Path parameter "loopChangeId" -------------
+	var loopChangeID openapi_types.UUID
 
-	err = runtime.BindStyledParameterWithOptions("simple", "changeId", r.PathValue("changeId"), &changeID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	err = runtime.BindStyledParameterWithOptions("simple", "loopChangeId", r.PathValue("loopChangeId"), &loopChangeID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
 	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "changeId", Err: err})
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "loopChangeId", Err: err})
 		return
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetLoopChange(w, r, workspaceID, changeID)
+		siw.Handler.GetLoopChange(w, r, workspaceID, loopChangeID)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -21073,7 +21152,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/agents/{agentId}/usage", wrapper.GetAgentUsage)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/capacity", wrapper.GetCapacity)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/loop/changes", wrapper.ListLoopChanges)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/loop/changes/{changeId}", wrapper.GetLoopChange)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/loop/changes/{loopChangeId}", wrapper.GetLoopChange)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/loop/decisions", wrapper.DecideLoopChanges)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/loop/targets", wrapper.ListLoopTargets)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/loop/releases", wrapper.ReleaseLoop)

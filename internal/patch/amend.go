@@ -13,9 +13,6 @@ const maxPasses = 4
 // maxItems bounds the lists whose items are compared one by one. Longer ones change as whole values.
 const maxItems = 1000
 
-// identities are the fields that can identify an item of a list, best first.
-var identities = []string{"id", "name", "key"}
-
 // AmendPatch changes a patch so that it records an edit of the document, and nothing else.
 //
 // Inherited is the document that the patch applies to. The edit turned before into after. Before is normally what the
@@ -781,7 +778,7 @@ func (amender *amender) addItem(path []spot, item *node, identity *spot) bool {
 // chooseIdentity returns the field that identifies the items of every list, or nothing.
 func chooseIdentity(lists ...*node) string {
 	for _, field := range identities {
-		if !slices.ContainsFunc(lists, func(list *node) bool { return !identifies(list, field) }) {
+		if !slices.ContainsFunc(lists, func(list *node) bool { return !addresses(list, field) }) {
 			return field
 		}
 	}
@@ -789,34 +786,15 @@ func chooseIdentity(lists ...*node) string {
 	return ""
 }
 
-func identifies(list *node, field string) bool {
-	if len(list.items) > maxItems {
+// addresses reports whether operations can reach every item of a list by one field.
+func addresses(list *node, field string) bool {
+	if len(list.items) > maxItems || !identifies(list, field) {
 		return false
 	}
 
-	seen := make(map[string]bool, len(list.items))
-
-	for _, item := range list.items {
-		if !canMerge(item) {
-			return false
-		}
-
-		value := item.lookup(field)
-
-		if value == nil || value.kind != kindString && value.kind != kindNumber || value.bound || value.mark != "" {
-			return false
-		}
-
-		name := string(rune('0'+value.kind)) + value.text
-
-		if seen[name] {
-			return false
-		}
-
-		seen[name] = true
-	}
-
-	return true
+	return !slices.ContainsFunc(list.items, func(item *node) bool {
+		return !canMerge(item) || item.lookup(field).bound
+	})
 }
 
 func isPlainList(value *node) bool {

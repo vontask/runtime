@@ -13,6 +13,9 @@ const PathObservations = "/agent/v1/observations"
 // CapabilityLoop detects live changes, applies the policy bundle, and searches for unmanaged files.
 const CapabilityLoop Capability = "loop"
 
+// PathPolicies serves the policy bundle of the agent that asks for it.
+const PathPolicies = "/agent/v1/policies"
+
 // LoopMode is what happens to the record of a live change. The agent treats every mode except authoritative and
 // disabled alike.
 type LoopMode string
@@ -93,7 +96,7 @@ type Mandate struct {
 
 	Noncompliance Noncompliance `json:"noncompliance,omitzero"`
 
-	// Rules are ordered. The first one whose pattern matches a path decides it, and a path without one is not detected.
+	// Rules are ordered. The first one that covers a path decides it, and a path without one is not detected.
 	Rules []LoopRule `json:"rules"`
 
 	Rulings []Ruling `json:"rulings,omitempty"`
@@ -128,6 +131,10 @@ type LoopRule struct {
 	// Pattern is empty for every path. Otherwise * stays within one segment and ** spans any number of them.
 	Pattern string `json:"pattern,omitempty"`
 
+	// Within must match as well unless it is empty. It is the pattern of a mandatory policy that fixes some settings
+	// for a part of what the policy covers. One pattern cannot express what two of them have in common.
+	Within string `json:"within,omitempty"`
+
 	// Mandatory is true when the drift action continues although the mandate is stale.
 	Mandatory bool `json:"mandatory,omitempty"`
 
@@ -144,6 +151,9 @@ type LoopRule struct {
 
 	// Assets includes managed assets, which are otherwise not compared by Loop.
 	Assets bool `json:"assets,omitempty"`
+
+	// Replace sends whole files even in formats with semantic patches.
+	Replace bool `json:"replace,omitempty"`
 
 	// Credentials allows the agent to answer requests for secrets in matching files.
 	Credentials bool `json:"credentials,omitempty"`
@@ -289,7 +299,8 @@ type Diagnostic struct {
 type ChangeForm string
 
 const (
-	// FormPatch carries a semantic patch from the rendered file to the live one, without volatile keys.
+	// FormPatch carries a semantic patch from the rendered file to the live one, without volatile keys. It applies to
+	// the source, so the values it expects are those of the template, with their references.
 	FormPatch ChangeForm = "patch"
 
 	// FormContent carries the whole file with its references restored.
@@ -323,7 +334,8 @@ type Change struct {
 
 	Content []byte `json:"content,omitempty"`
 
-	// Template is true when the content holds references or escapes.
+	// Template is true when the patch or content belongs to a template. Its text is then escaped where it would
+	// otherwise be read as a reference.
 	Template bool `json:"template,omitempty"`
 
 	// Withheld lists what stayed on the machine. A patch may omit some keys while it carries others.
@@ -353,9 +365,11 @@ type Change struct {
 }
 
 type Withholding struct {
-	// Reason is secret_changed, secret_present, credential, binary, too_large, asset, or malformed.
+	// Reason is secret_changed, secret_present, credential, binary, too_large, asset, malformed, or unsupported_document.
+	// The last one means that the format has semantic patches but none can express the change.
 	Reason string `json:"reason"`
 
+	// Key names the fields from the document's root. An item of a list appears as the value that identifies it.
 	Key []string `json:"key,omitempty"`
 }
 
@@ -392,6 +406,7 @@ type Discovery struct {
 	Request int64 `json:"request,omitempty"`
 }
 
+// DiscoveryRule lists or leaves out the files that match a pattern.
 type DiscoveryRule struct {
 	Pattern string `json:"pattern"`
 

@@ -34,6 +34,9 @@ type item struct {
 	// contested names the keys that are left out, because the source changed them as well. They stay undecided.
 	contested []string
 
+	// protected names the keys whose new value is a credential that stayed on the machine.
+	protected []string
+
 	// expected is the source that the path must have afterwards. It is nil for a removed file.
 	expected *text
 
@@ -47,14 +50,21 @@ type item struct {
 
 // waiting is what the changes say while a draft holds the item.
 func (item item) waiting() verdict {
-	if len(item.contested) == 0 {
-		return verdict{state: generated.LoopPending}
+	if len(item.contested) > 0 {
+		return verdict{
+			state: generated.LoopPending, reason: "partly_contested", conflicts: item.contested,
+			message: "The source changed some of these keys since the release. The other keys are used without them.",
+		}
 	}
 
-	return verdict{
-		state: generated.LoopPending, reason: "partly_contested", conflicts: item.contested,
-		message: "The source changed some of these keys since the release. The other keys are used without them.",
+	if len(item.protected) > 0 {
+		return verdict{
+			state: generated.LoopPending, reason: partlyWithheld, conflicts: item.protected,
+			message: "Some of these keys hold credentials. The other keys are used without them.",
+		}
 	}
+
+	return verdict{state: generated.LoopPending}
 }
 
 func (item item) everywhere() bool {
@@ -217,6 +227,16 @@ func (evaluator *evaluator) inspectChange(
 		return found, err
 	}
 
+	wanted, protected, err := withholdCredentials(latest, *released, wanted)
+
+	if errors.As(err, &failure) {
+		return found.refuse(failure), nil
+	}
+
+	if err != nil {
+		return found, err
+	}
+
 	if destroys(latest.Path, released.content, wanted.content) && !evaluator.forced {
 		found.merged = &wanted
 
@@ -242,10 +262,15 @@ func (evaluator *evaluator) inspectChange(
 			return found.conflict(conflicts, "The source changed in the same place since the release."), nil
 		}
 
+		if len(protected) > 0 {
+			return found.protect(protected), nil
+		}
+
 		return found.converge(file.Revision), nil
 	}
 
 	found.item.contested = conflicts
+	found.item.protected = protected
 
 	if own != nil && own.Mandatory && !evaluator.forced {
 		return found.hold(
@@ -270,6 +295,46 @@ func (evaluator *evaluator) inspectChange(
 	}
 
 	return evaluator.chooseEntries(ctx, found, [][]generated.ChangePut{entries})
+}
+
+// withholdCredentials undoes the keys of an edit that hold a credential, and returns their names. The rest of the edit
+// goes on. This is the one place between a settled change and its entries where a credential could become a secret, and
+// its reference would then stay.
+func withholdCredentials(change change, released text, wanted text) (text, []string, error) {
+	references := []string{}
+
+	for _, finding := range change.Findings {
+		if finding.Reference != "" {
+			references = append(references, "${"+finding.Reference+"}")
+		}
+	}
+
+	selected := func(content string) bool {
+		return slices.ContainsFunc(references, func(name string) bool { return strings.Contains(content, name) })
+	}
+
+	if len(references) == 0 || !selected(string(wanted.content)) {
+		return wanted, nil, nil
+	}
+
+	// Text without keys cannot be used in part.
+	if !hasKeys(change.Path) {
+		wanted.content = released.content
+
+		return wanted, []string{""}, nil
+	}
+
+	format, err := patch.DetectFormat(change.Path)
+
+	if err != nil {
+		return wanted, nil, err
+	}
+
+	content, reverted, err := patch.RevertValues(format, released.content, wanted.content, selected)
+
+	wanted.content = content
+
+	return wanted, nameConflicts(reverted), err
 }
 
 // amendLayers returns the entries that record a change at its destination. Keys that the environment's own entry of the
@@ -604,6 +669,19 @@ func (found inspection) conflict(places []string, message string) inspection {
 	})
 }
 
+// partlyWithheld is the reason of a change that goes on without its credentials.
+const partlyWithheld = "partly_withheld"
+
+func (found inspection) protect(places []string) inspection {
+	message := "The file holds a credential that nobody has decided about."
+
+	if named := slices.DeleteFunc(slices.Clone(places), func(name string) bool { return name == "" }); len(named) > 0 {
+		message = "These keys hold credentials that nobody has decided about: " + strings.Join(named, ", ") + "."
+	}
+
+	return found.settle(verdict{state: generated.LoopHeld, reason: "credential", message: truncate(message, textLimit)})
+}
+
 func (found inspection) converge(revision int64) inspection {
 	return found.settle(verdict{
 		state: generated.LoopPublished, message: "Published configuration already holds this change.",
@@ -936,7 +1014,7 @@ func digestItems(items []item) string {
 	parts := []string{}
 
 	for _, item := range items {
-		parts = append(parts, string(encode(item.entries)), fmt.Sprint(item.owners, item.contested))
+		parts = append(parts, string(encode(item.entries)), fmt.Sprint(item.owners, item.contested, item.protected))
 
 		for _, change := range item.changes {
 			parts = append(parts, change.ID.String())

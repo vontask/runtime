@@ -82,6 +82,18 @@ var gauges = []counted{
 			WHERE d.state = 'pending' AND w.enabled`,
 	},
 	{
+		name: "runtime_loop_changes", help: "Undecided live changes by state.", label: "state",
+		values: []string{"observed", "pending", "held", "conflict", "proposed", "withheld", "suppressed"},
+		query: `SELECT state, count(*) FROM loop_changes WHERE current AND state IN
+			('observed', 'pending', 'held', 'conflict', 'proposed', 'withheld', 'suppressed') GROUP BY 1`,
+	},
+	{
+		name: "runtime_loop_targets", help: "Applications in an environment that Loop cannot handle, by state.",
+		label: "state", values: []string{"suspended", "failing"},
+		query: `SELECT CASE WHEN suspended_at IS NOT NULL THEN 'suspended' ELSE 'failing' END, count(*)
+			FROM loop_targets WHERE suspended_at IS NOT NULL OR attempts > 0 GROUP BY 1`,
+	},
+	{
 		name: "runtime_audit_destinations_failing", help: "Enabled audit destinations that do not accept records.",
 		query: `SELECT '', count(DISTINCT d.id) FROM audit_destinations d
 			JOIN audit_positions p ON p.destination_id = d.id WHERE d.enabled AND p.failing_since IS NOT NULL`,

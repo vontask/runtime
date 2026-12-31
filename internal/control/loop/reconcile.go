@@ -437,19 +437,27 @@ func (handler *Handler) absorbDraft(ctx context.Context, tx pgx.Tx, target targe
 
 		// The keys that were left out are still undecided, so the change goes on as a conflict about them.
 		if next.state == generated.LoopPublished && len(change.Conflicts) > 0 && change.Current {
-			remainder := change
-
-			remainder.State = generated.LoopPublished
-			remainder.Reason = nil
-			remainder.Ruling = &next.ruling
-
-			moves = append(moves, move{change: remainder, verdict: inspection{}.conflict(
-				change.Conflicts, "The source changed in the same place since the release.",
-			).verdict})
+			moves = append(moves, change.continueWith(next, deref(change.Reason), change.Conflicts))
 		}
 	}
 
 	return handler.moveAll(ctx, tx, moves)
+}
+
+// continueWith keeps a change open after its other keys were published, about the keys that were left out.
+func (change change) continueWith(published verdict, reason string, places []string) move {
+	change.State = published.state
+	change.Reason = optional(published.reason)
+	change.Message = optional(published.message)
+	change.Ruling = optional(published.ruling)
+
+	if reason == partlyWithheld {
+		return move{change: change, verdict: inspection{}.protect(places).verdict}
+	}
+
+	return move{change: change, verdict: inspection{}.conflict(
+		places, "The source changed in the same place since the release.",
+	).verdict}
 }
 
 // describe returns what a change of the draft becomes, and false when it stays as it is.

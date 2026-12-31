@@ -9,7 +9,6 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
@@ -17,7 +16,6 @@ import (
 
 	"github.com/vontask/runtime/internal/control/controltest"
 	"github.com/vontask/runtime/internal/control/credential"
-	"github.com/vontask/runtime/internal/control/governance"
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
 	semantic "github.com/vontask/runtime/internal/patch"
 	"github.com/vontask/runtime/internal/protocol"
@@ -53,13 +51,11 @@ type fixture struct {
 	instances []uuid.UUID
 	release   uuid.UUID
 
-	mutex sync.Mutex
-	rules []policy
+	policies []uuid.UUID
 }
 
 // policy is a loop policy for the whole application. Without an instance it covers all of them.
 type policy struct {
-	id       uuid.UUID
 	pattern  string
 	instance uuid.UUID
 	settings generated.LoopSettings
@@ -80,10 +76,6 @@ func newFixture(t *testing.T) *fixture {
 	f.app = f.scope(t, f.group, "application", "app")
 	f.preview = f.environment(t, "preview")
 	f.production = f.environment(t, "production")
-
-	stand := func(place governance.LoopPlace) governance.LoopPolicy { return f.resolve(place) }
-	governance.LoopStandIn.Store(&stand)
-	t.Cleanup(func() { governance.LoopStandIn.Store(nil) })
 
 	f.publish(t, f.root,
 		object{"scopeId": f.app, "kind": "workload", "path": "workload", "workload": object{"image": "app:1"}},
@@ -130,52 +122,48 @@ func (f *fixture) member(t *testing.T, name, role string, scope uuid.UUID, envir
 	return &person{Caller: f.control.Enter(t, email), id: created.UserID}
 }
 
-// resolve answers like the policies of the workspace. A policy for an instance comes before one for a path.
-func (f *fixture) resolve(place governance.LoopPlace) governance.LoopPolicy {
-	f.mutex.Lock()
-	defer f.mutex.Unlock()
-
-	found := governance.LoopPolicy{}
-
-	for _, instance := range []bool{true, false} {
-		for _, path := range []bool{true, false} {
-			for _, rule := range f.rules {
-				applies := place.Application == f.app && (rule.instance == uuid.Nil || rule.instance == place.Instance)
-
-				if applies && instance == (rule.instance != uuid.Nil) && path == (rule.pattern != "") {
-					found.Rules = append(found.Rules, governance.LoopRule{
-						ID: rule.id, Version: 1, Pattern: rule.pattern, Settings: rule.settings,
-					})
-				}
-			}
-		}
-	}
-
-	return found
-}
-
-// policy replaces every loop policy of the application, and has it looked at again as a stored policy would.
+// policy replaces every loop policy of the application.
 func (f *fixture) policy(t *testing.T, mode generated.LoopMode, change ...func(*policy)) {
 	t.Helper()
 
-	f.mutex.Lock()
-	f.rules = nil
-	f.mutex.Unlock()
+	for _, id := range f.policies {
+		expect[any](t, f.root, 204, http.MethodDelete, f.prefix+"/policies/"+id.String(), nil)
+	}
+
+	f.policies = nil
 	f.except(t, mode, change...)
 }
 
 func (f *fixture) except(t *testing.T, mode generated.LoopMode, change ...func(*policy)) {
 	t.Helper()
 
-	added := policy{id: uuid.New(), settings: generated.LoopSettings{Mode: &mode, SettleSeconds: new(0)}}
+	added := policy{settings: generated.LoopSettings{Mode: &mode, SettleSeconds: new(2)}}
 
 	for _, edit := range change {
 		edit(&added)
 	}
 
-	f.mutex.Lock()
-	f.rules = append(f.rules, added)
-	f.mutex.Unlock()
+	body := object{"kind": "loop", "scopeId": f.app, "settings": object{
+		"mandatory": false, "approvals": 0, "separateAuthors": false, "separatePublisher": false, "loop": added.settings,
+	}}
+
+	if added.pattern != "" {
+		body["path"] = added.pattern
+	}
+
+	if added.instance != uuid.Nil {
+		body["instanceId"] = added.instance
+	}
+
+	f.policies = append(f.policies, expect[generated.Policy](t, f.root, 201, post, f.prefix+"/policies", body).ID)
+	f.touch(t)
+}
+
+// pass lets the time go by for which a file must stay the same.
+func (f *fixture) pass(t *testing.T) {
+	t.Helper()
+
+	f.execute(t, "UPDATE loop_changes SET received_at = received_at - interval '1 minute' WHERE current")
 	f.touch(t)
 }
 
@@ -412,6 +400,8 @@ func (f *fixture) edit(t *testing.T, instance int, path, content string) generat
 	if receipt := f.report(t, observed); len(receipt.Accepted) != 1 {
 		t.Fatalf("receipt %+v", receipt)
 	}
+
+	f.pass(t)
 
 	return f.latest(t, instance, path)
 }

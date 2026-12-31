@@ -74,13 +74,8 @@ func relax(parsed patch.Patch) patch.Patch {
 func mergeContent(path string, base []byte, left []byte, right []byte, winner patch.Side) ([]byte, []string, error) {
 	if format, err := patch.DetectFormat(path); err == nil {
 		merged, conflicts, err := patch.SettleDocuments(format, base, left, right, winner)
-		names := make([]string, len(conflicts))
 
-		for index, conflict := range conflicts {
-			names[index] = conflict.String()
-		}
-
-		return merged, names, err
+		return merged, nameConflicts(conflicts), err
 	}
 
 	merged, ok := mergeLines(splitLines(base), splitLines(left), splitLines(right))
@@ -93,6 +88,16 @@ func mergeContent(path string, base []byte, left []byte, right []byte, winner pa
 	default:
 		return left, []string{""}, nil
 	}
+}
+
+func nameConflicts(conflicts []patch.Conflict) []string {
+	names := make([]string, len(conflicts))
+
+	for index, conflict := range conflicts {
+		names[index] = conflict.String()
+	}
+
+	return names
 }
 
 // sameContent compares by meaning where the format allows it.
@@ -172,6 +177,13 @@ func equalLines(left [][]byte, right [][]byte) bool {
 	return slices.EqualFunc(left, right, bytes.Equal)
 }
 
+// hasKeys reports whether semantic patches exist for the format of a file.
+func hasKeys(path string) bool {
+	_, err := patch.DetectFormat(path)
+
+	return err == nil
+}
+
 // destroys reports whether an edit removed more than half of the keys or lines of a file.
 func destroys(path string, before []byte, after []byte) bool {
 	if format, err := patch.DetectFormat(path); err == nil {
@@ -227,10 +239,14 @@ func (layer layer) amend(present text, wanted text, whole bool) (*generated.Chan
 		}), err
 	}
 
+	if whole || !hasKeys(place.Path) {
+		return fileEntry(place, wanted), nil
+	}
+
 	format, err := patch.DetectFormat(place.Path)
 
-	if err != nil || whole {
-		return fileEntry(place, wanted), nil
+	if err != nil {
+		return nil, err
 	}
 
 	if wanted.executable != present.executable || wanted.template != present.template {

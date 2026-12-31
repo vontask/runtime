@@ -85,7 +85,7 @@ func decodeJSON(source []byte) (*node, error) {
 		return nil, lineError(source, int(decoder.InputOffset()), "a key is defined twice")
 	}
 
-	return nil, lineError(source, int(decoder.InputOffset()), "the text is not a single valid JSON value")
+	return nil, malformedError(source, int(decoder.InputOffset()), "the text is not a single valid JSON value")
 }
 
 func readJSON(decoder *jsontext.Decoder, depth int) (*node, error) {

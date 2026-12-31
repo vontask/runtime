@@ -466,8 +466,18 @@ func (handler *Handler) carryChanges(
 		return errors.Join(decided.fail(chosen, err), handler.undoDraft(ctx, claim.target, draft))
 	}
 
-	for _, change := range chosen {
-		settled = append(settled, move{change: change, verdict: outcome})
+	for _, item := range items {
+		result := outcome
+
+		// The credentials of the file are still undecided once the rest of it was published.
+		if len(item.protected) > 0 {
+			result.reason = partlyWithheld
+			result.conflicts = item.protected
+		}
+
+		for _, change := range item.changes {
+			settled = append(settled, move{change: change, verdict: result})
+		}
 	}
 
 	return handler.concludeDecision(ctx, decided, claim.target, settled)
@@ -752,7 +762,21 @@ func (handler *Handler) concludeDecision(
 			}
 		}
 
-		return handler.moveAll(ctx, tx, moves)
+		if err := handler.moveAll(ctx, tx, moves); err != nil {
+			return err
+		}
+
+		remaining := []move{}
+
+		for _, move := range moves {
+			outcome := move.verdict
+
+			if outcome.state == generated.LoopPublished && len(outcome.conflicts) > 0 && !outcome.closed {
+				remaining = append(remaining, move.change.continueWith(outcome, outcome.reason, outcome.conflicts))
+			}
+		}
+
+		return handler.moveAll(access.Attach(ctx, principal), tx, remaining)
 	})
 }
 

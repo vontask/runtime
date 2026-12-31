@@ -26,6 +26,7 @@ import (
 	"github.com/vontask/runtime/internal/patch"
 	"github.com/vontask/runtime/internal/protocol"
 	"github.com/vontask/runtime/internal/release"
+	"github.com/vontask/runtime/internal/resolve"
 )
 
 // Limits of one request. An agent with more to report sends another one.
@@ -150,21 +151,18 @@ func (handler *Handler) acceptObservation(
 		SELECT i.application_id, i.environment_id, i.placement, now() FROM instances i
 		WHERE i.workspace_id = $1 AND i.id = $2 AND i.agent_id = $3 AND i.removed_at IS NULL FOR KEY SHARE`
 
-	report := report{Observation: observation, agent: agent, policyVersion: version}
-
-	var err error
-
-	if report.instance, err = uuid.Parse(observation.InstanceID); err != nil {
+	if uuid.Validate(observation.InstanceID) != nil || uuid.Validate(observation.ReleaseID) != nil {
 		return nil, nil
 	}
 
-	if report.release, err = uuid.Parse(observation.ReleaseID); err != nil {
-		return nil, nil
+	report := report{
+		Observation: observation, agent: agent, instance: uuid.MustParse(observation.InstanceID),
+		release: uuid.MustParse(observation.ReleaseID), policyVersion: version,
 	}
 
 	var accepted []protocol.AcceptedChange
 
-	err = database.Transact(ctx, handler.pool, func(tx pgx.Tx) error {
+	err := database.Transact(ctx, handler.pool, func(tx pgx.Tx) error {
 		report.target.workspace = workspace
 
 		err := tx.QueryRow(ctx, find, workspace, report.instance, agent).
@@ -329,7 +327,7 @@ func validChange(found protocol.Change) bool {
 	return slices.Contains(forms, found.Form) && missing == (found.Digest == "") &&
 		(missing || digestPattern.MatchString(found.Digest)) &&
 		(found.Baseline == "" || digestPattern.MatchString(found.Baseline)) &&
-		found.Size >= 0 && len(found.Withheld) <= changeLimit
+		found.Size >= 0 && len(found.Withheld) <= changeLimit && len(found.Findings) <= changeLimit
 }
 
 // storeChange stores one change and returns whether it needs to be reconciled. Repeating a stored one only updates its
@@ -447,6 +445,7 @@ func describeChange(report report, file release.File, found protocol.Change) cha
 		Executable:  found.Executable,
 		Template:    found.Template,
 		Withheld:    []protocol.Withholding{},
+		Findings:    []protocol.Finding{},
 		First:       clampTime(found.First, report.now),
 		Latest:      clampTime(found.Latest, report.now),
 		Count:       max(1, found.Count),
@@ -465,6 +464,12 @@ func describeChange(report report, file release.File, found protocol.Change) cha
 	for _, part := range found.Withheld {
 		if len(part.Reason) <= 100 && validKey(part.Key) {
 			row.Withheld = append(row.Withheld, part)
+		}
+	}
+
+	for _, finding := range found.Findings {
+		if validFinding(finding) {
+			row.Findings = append(row.Findings, finding)
 		}
 	}
 
@@ -514,6 +519,16 @@ func describeChange(report report, file release.File, found protocol.Change) cha
 	}
 
 	return row
+}
+
+// validFinding accepts only what a description may contain, so that a value never arrives in place of one.
+func validFinding(finding protocol.Finding) bool {
+	kinds := []string{"name", "section", "address", "format", "file", "random", "rule"}
+	confidences := []string{"certain", "likely", "possible"}
+
+	return slices.Contains(kinds, finding.Kind) && slices.Contains(confidences, finding.Confidence) &&
+		validKey(finding.Key) && finding.Line >= 0 &&
+		(finding.Reference == "" || resolve.ValidVariableName(finding.Reference))
 }
 
 func validKey(key []string) bool {
@@ -615,9 +630,9 @@ func insertChange(ctx context.Context, tx pgx.Tx, row change) error {
 		INSERT INTO loop_changes (id, workspace_id, application_id, environment_id, instance_id, placement, release_id,
 			path, form, digest, baseline, size, executable, template, payload, patch, content, withheld, first_at,
 			latest_at, count, received_at, origin_kind, session_id, actor_kind, actor_id, actor_name, policy_id,
-			policy_version, mode, drift, action, due_at, state, reason, message, updated_at)
+			policy_version, mode, drift, action, due_at, state, reason, message, findings, updated_at)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22,
-			$23, $24, $25, $26, $27, $28, $29, $30, $31, $32, $33, $34, $35, $36, $22)`
+			$23, $24, $25, $26, $27, $28, $29, $30, $31, $32, $33, $34, $35, $36, $37, $22)`
 
 	var patch *json.RawMessage
 
@@ -630,7 +645,7 @@ func insertChange(ctx context.Context, tx pgx.Tx, row change) error {
 		row.Release, row.Path, row.Form, row.Digest, row.Baseline, row.Size, row.Executable, row.Template, row.Payload,
 		patch, row.Content, row.Withheld, row.First, row.Latest, row.Count, row.Received, row.OriginKind, row.Session,
 		row.ActorKind, row.ActorID, row.ActorName, row.Policy, row.PolicyVersion, row.Mode, row.Drift, row.Action,
-		row.Due, row.State, row.Reason, row.Message,
+		row.Due, row.State, row.Reason, row.Message, row.Findings,
 	)
 
 	if err != nil {
@@ -687,7 +702,7 @@ func (handler *Handler) repeatChange(ctx context.Context, tx pgx.Tx, former chan
 
 	const rebase = `
 		UPDATE loop_changes SET release_id = $2, baseline = $3, payload = $4, patch = $5, content = $6, form = $7,
-			withheld = $8, template = $9, executable = $10, purged_at = NULL
+			withheld = $8, template = $9, executable = $10, findings = $11, purged_at = NULL
 		WHERE id = $1`
 
 	_, err := tx.Exec(
@@ -712,7 +727,7 @@ func (handler *Handler) repeatChange(ctx context.Context, tx pgx.Tx, former chan
 
 		_, err := tx.Exec(
 			ctx, rebase, former.ID, row.Release, row.Baseline, row.Payload, patch, row.Content, row.Form, row.Withheld,
-			row.Template, row.Executable,
+			row.Template, row.Executable, row.Findings,
 		)
 
 		if err != nil {

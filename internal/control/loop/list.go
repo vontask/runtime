@@ -244,6 +244,23 @@ func (change change) present() generated.LoopChange {
 		item.Withheld = &parts
 	}
 
+	if len(change.Findings) > 0 {
+		findings := make([]generated.LoopFinding, len(change.Findings))
+
+		for index, finding := range change.Findings {
+			findings[index] = generated.LoopFinding{
+				Kind: finding.Kind, Confidence: generated.LoopFindingConfidence(finding.Confidence),
+				Key: append([]string{}, finding.Key...), Reference: optional(finding.Reference),
+			}
+
+			if finding.Line > 0 {
+				findings[index].Line = &finding.Line
+			}
+		}
+
+		item.Findings = &findings
+	}
+
 	return item
 }
 

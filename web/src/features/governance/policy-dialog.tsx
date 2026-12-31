@@ -12,7 +12,7 @@ import {Callout} from "@/ui/notice";
 import {useToast} from "@/ui/toast";
 
 import {PolicyPlace} from "./policy-place";
-import {KIND_ORDER, POLICY_KINDS} from "./policy-text";
+import {APPROVAL_KINDS, POLICY_KINDS} from "./policy-text";
 import {needsApproval, ProposeDialog} from "./propose-dialog";
 
 type Kind = Schema<"PolicyKind">;
@@ -117,7 +117,7 @@ export function PolicyDialog({policy, initial, onClose}: DialogProps): ReactElem
                             <Choice
                                 label="What needs approval"
                                 value={kind}
-                                options={KIND_ORDER.map(value => ({value, label: POLICY_KINDS[value].label}))}
+                                options={APPROVAL_KINDS.map(value => ({value, label: POLICY_KINDS[value].label}))}
                                 onChange={setPolicyKind}
                             />
                             <p className="text-note text-ink-mute">Applies before {POLICY_KINDS[kind].detail}.</p>
