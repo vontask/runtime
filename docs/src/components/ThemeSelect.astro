@@ -1,0 +1,75 @@
+---
+import { Icon } from "@astrojs/starlight/components";
+
+const themes = [
+    { value: "auto", label: "Match the system", icon: "laptop" },
+    { value: "light", label: "Light theme", icon: "sun" },
+    { value: "dark", label: "Dark theme", icon: "moon" },
+] as const;
+---
+
+<theme-select class="theme-select" role="group" aria-label="Theme">
+    {themes.map(({ value, label, icon }) => (
+        <button type="button" data-theme-choice={value} aria-label={label} aria-pressed="false" title={label}>
+            <Icon name={icon} size="0.95rem" />
+        </button>
+    ))}
+</theme-select>
+
+<script>
+    type Theme = "auto" | "dark" | "light";
+
+    // Starlight's inline script reads the same key before the page is painted.
+    const storageKey = "starlight-theme";
+    const lightQuery = matchMedia("(prefers-color-scheme: light)");
+
+    function parseTheme(value: unknown): Theme {
+        return value === "dark" || value === "light" ? value : "auto";
+    }
+
+    function readTheme(): Theme {
+        try {
+            return parseTheme(localStorage.getItem(storageKey));
+        } catch {
+            return "auto";
+        }
+    }
+
+    function showTheme(theme: Theme): void {
+        const system = lightQuery.matches ? "light" : "dark";
+
+        document.documentElement.dataset.theme = theme === "auto" ? system : theme;
+
+        for (const button of document.querySelectorAll<HTMLButtonElement>("[data-theme-choice]")) {
+            button.setAttribute("aria-pressed", String(button.dataset.themeChoice === theme));
+        }
+    }
+
+    function chooseTheme(theme: Theme): void {
+        try {
+            localStorage.setItem(storageKey, theme === "auto" ? "" : theme);
+        } catch {
+            // Without storage the choice lasts until the next page.
+        }
+
+        showTheme(theme);
+    }
+
+    class ThemeSelect extends HTMLElement {
+        connectedCallback() {
+            showTheme(readTheme());
+
+            this.addEventListener("click", (event) => {
+                const button = (event.target as Element).closest<HTMLButtonElement>("[data-theme-choice]");
+
+                if (button) {
+                    chooseTheme(parseTheme(button.dataset.themeChoice));
+                }
+            });
+        }
+    }
+
+    lightQuery.addEventListener("change", () => showTheme(readTheme()));
+
+    customElements.define("theme-select", ThemeSelect);
+</script>

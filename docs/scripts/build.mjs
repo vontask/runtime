@@ -3,6 +3,7 @@ import { existsSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { writeCsp } from "./csp.mjs";
+import { extractImages } from "./images.mjs";
 
 const docsRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const repoRoot = resolve(docsRoot, "..");
@@ -43,6 +44,8 @@ if (!existsSync(astroBin)) {
 
 run(process.execPath, [astroBin, "build"], docsRoot);
 
+const images = extractImages(join(docsRoot, "dist"));
 const scripts = writeCsp(join(docsRoot, "dist"));
 
+console.log(`Moved ${images} embedded images into files.`);
 console.log(`Wrote dist/csp.json with ${scripts.length} inline script hashes.`);

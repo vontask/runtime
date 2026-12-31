@@ -2,6 +2,9 @@
 //
 // A fence marked `api` holds an HTTP request: a request line, optional headers, a blank line, and an optional JSON
 // body. A fence marked `runtime-config` holds YAML or JSON validated against the PatchDocument schema.
+//
+// Fences whose info string ends in `patch-base` and `patch-result` hold a document before and after the patches between
+// them, which are applied with the product's own code. The landing page's example is checked in the same way.
 package main
 
 import (
@@ -37,6 +40,7 @@ type problem struct {
 func main() {
 	openapiPath := flag.String("openapi", "api/openapi.yaml", "OpenAPI document")
 	root := flag.String("root", "docs/src/content/docs", "documentation content directory")
+	sample := flag.String("sample", "docs/src/sample", "directory with the landing page's patch example")
 	flag.Parse()
 
 	loader := openapi3.NewLoader()
@@ -72,6 +76,14 @@ func main() {
 		}
 	}
 
+	examples, failures, err := checkPatches(*root, *sample)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "doccheck:", err)
+		os.Exit(1)
+	}
+
+	problems = append(problems, failures...)
+
 	if len(problems) > 0 {
 		for _, item := range problems {
 			fmt.Fprintf(os.Stderr, "%s:%d: %s\n", item.file, item.line, item.text)
@@ -80,7 +92,9 @@ func main() {
 		os.Exit(1)
 	}
 
-	fmt.Printf("Checked %d example fences against the OpenAPI document.\n", len(fences))
+	fmt.Printf(
+		"Checked %d example fences against the OpenAPI document and applied %d patches.\n", len(fences), examples,
+	)
 }
 
 func collectFences(root string) ([]fence, error) {
@@ -256,8 +270,7 @@ func checkParameters(item *openapi3.PathItem, operation *openapi3.Operation, tar
 	allowed := map[string]bool{}
 	declaredPath := map[string]bool{}
 
-	var collect func(parameters openapi3.Parameters)
-	collect = func(parameters openapi3.Parameters) {
+	collect := func(parameters openapi3.Parameters) {
 		for _, reference := range parameters {
 			if reference == nil || reference.Value == nil {
 				continue
