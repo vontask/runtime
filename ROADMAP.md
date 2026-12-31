@@ -128,7 +128,8 @@ history or changing permissions unexpectedly.
 - [x] Encrypted secrets with immutable versions and audited reveal
 - [x] Secret rotation that identifies affected applications and creates their releases
 - [x] Master key rotation without downtime
-- [ ] Shared detection of credentials, with inherited rules, mappings, and exceptions
+- [ ] **Partial:** Shared detection of credentials, with inherited rules, mappings, and exceptions. The inherited rules
+  can be managed through the API and CLI, but the shared detector does not exist yet
 - [ ] Credentials caught in files, patches, variables, imports, and uploads before they are stored
 - [ ] Conversion of variables into secrets and back, one at a time and in bulk
 - [ ] External secret stores
