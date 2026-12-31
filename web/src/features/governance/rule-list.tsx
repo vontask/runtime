@@ -114,3 +114,19 @@ export function RuleList<Rule extends Identified>(props: ListProps<Rule>): React
         </div>
     );
 }
+
+interface PartProps {
+    readonly label: string;
+    readonly wide?: boolean;
+    readonly children: ReactNode;
+}
+
+/** Names one part of a rule above it, because a filled field no longer shows its placeholder. */
+export function RulePart({label, wide = false, children}: PartProps): ReactElement {
+    return (
+        <label className={`grid content-start gap-1 ${wide ? "sm:col-span-2" : ""}`}>
+            <span className="text-note text-ink-mute">{label}</span>
+            {children}
+        </label>
+    );
+}

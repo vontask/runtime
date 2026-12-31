@@ -12,20 +12,12 @@ import {
     vacant,
     winter,
 } from "./group-fixtures";
+import {LOOP_SCREENS} from "./loop-screens";
+import {SIZES, type Screen} from "./screen";
 import {encodeOutput, refuse, serve, Status, type Overrides} from "./serve";
 import {archivedTemplate, EGG, reinstalled} from "./template-fixtures";
 
 const OUTPUT = "../.data/screenshots";
-
-const SIZES = {desktop: {width: 1440, height: 900}, phone: {width: 390, height: 844}} as const;
-
-interface Screen {
-    readonly name: string;
-    readonly path: string;
-    readonly overrides?: Overrides;
-    readonly working?: boolean;
-    readonly act?: (page: Page, size: keyof typeof SIZES) => Promise<void>;
-}
 
 const EMPTY = {items: []};
 const north = uuid("northreach");
@@ -1473,6 +1465,7 @@ const SCREENS: readonly Screen[] = [
             await expect(page.getByRole("button", {name: "Add switched off"})).toBeVisible();
         },
     },
+    ...LOOP_SCREENS,
 ];
 
 async function open(page: Page, screen: Screen, size: keyof typeof SIZES): Promise<void> {

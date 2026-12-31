@@ -27,6 +27,14 @@ export function ChangeContent({change, own, settled}: ContentProps): ReactElemen
     const {path, form, size, detail} = change;
     const [chosen, setContentView] = useState<ContentView>("keys");
 
+    if (detail === undefined && form === "withheld") {
+        return (
+            <Section title="What changed">
+                <p className="max-w-2xl text-ink-soft">{describeAbsence(change)}</p>
+            </Section>
+        );
+    }
+
     if (detail === undefined) {
         return (
             <Section title="What changed">

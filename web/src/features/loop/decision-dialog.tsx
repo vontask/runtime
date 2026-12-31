@@ -133,6 +133,7 @@ function OutcomeDialog({changes, action, verdicts, onClose}: OutcomeProps): Reac
     const accepted: number = verdicts.filter(verdict => verdict.accepted).length;
     const refused: number = verdicts.length - accepted;
     const lookup = new Map(changes.map(change => [change.id, change]));
+
     const ordered: readonly Verdict[] = [...verdicts]
         .sort((left, right) => Number(left.accepted) - Number(right.accepted));
 

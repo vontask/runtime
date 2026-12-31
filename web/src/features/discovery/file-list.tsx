@@ -118,7 +118,7 @@ export function FileList({place, general = false, hidden = []}: ListProps): Reac
                             {BUTTONS[action].label}
                         </Button>
                     ))}
-                    {chosen.length < choices.length && (
+                    {choices.length > 1 && chosen.length < choices.length && (
                         <Button
                             small
                             tone="quiet"

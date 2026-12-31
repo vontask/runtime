@@ -264,7 +264,7 @@ function Placement({node, environment, target}: PlacementProps): ReactElement {
                         : "An instance appears once an agent has capacity for it."}
                 />
             </Section>
-            <LoopSummary node={node} environmentId={environment.id} />
+            <LoopSummary node={node} environmentId={environment.id} live={target.live} />
             <Section title="Deployments">
                 <DeploymentTable
                     query={deployments}

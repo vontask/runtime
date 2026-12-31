@@ -56,15 +56,16 @@ const WITHHELD: Readonly<Record<Schema<"WithheldReason">, string>> = {
     binary: "The file is not text. It can be imported once an asset with the same content has been uploaded.",
     too_large: "The file is too large to collect. It can be imported once an asset with the same content has been "
         + "uploaded.",
-    credentials: "The file seems to hold credentials, so its content never left the machine.",
+    credentials: "The file seems to consist of credentials, so its content never left the machine.",
     log: "Log files are only listed, because they grow with everything that happens.",
     database: "Databases are only listed, because a copy taken while they are in use would be unreliable.",
+    world: "Game worlds are only listed as one entry, because the application writes them all the time.",
     session: "Session data is only listed, because it belongs to a running process or to a person.",
     off: "The policy lists this file without collecting its content.",
 };
 
 /** Kinds of files that an import refuses no matter who asks. */
-const BARRED: ReadonlySet<string> = new Set(["credentials", "log", "database", "session"]);
+const BARRED: ReadonlySet<string> = new Set(["credentials", "log", "database", "session", "world"]);
 
 export function explainWithheld({withheld, content}: Pick<FoundFile, "withheld" | "content">): string | undefined {
     if (withheld !== undefined) {

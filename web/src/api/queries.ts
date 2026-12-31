@@ -993,9 +993,9 @@ export function undecidedQuery(workspaceId: string, state: readonly Schema<"Loop
 export function liveChangeQuery(workspaceId: string, changeId: string) {
     return queryOptions({
         queryKey: [workspaceId, "loop", "change", changeId],
-        queryFn: ({signal}) => unwrap(api.GET("/workspaces/{workspaceId}/loop/changes/{changeId}", {
+        queryFn: ({signal}) => unwrap(api.GET("/workspaces/{workspaceId}/loop/changes/{loopChangeId}", {
             signal,
-            params: {path: {workspaceId, changeId}},
+            params: {path: {workspaceId, loopChangeId: changeId}},
         })),
         refetchInterval: LOOP_PERIOD,
     });

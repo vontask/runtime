@@ -6,7 +6,7 @@ import {discoveredTextQuery} from "@/api/queries";
 import {useWorkspace} from "@/app/workspace";
 import {formatBytes} from "@/features/configuration/layers";
 import {countNoun} from "@/features/groups/group-text";
-import {FindingReview} from "@/features/loop/finding-review";
+import {FindingList} from "@/features/loop/finding-list";
 import {Button} from "@/ui/button";
 import {CodeView} from "@/ui/code";
 import {Dialog} from "@/ui/dialog";
@@ -61,8 +61,11 @@ export function PreviewDialog({file, readable, actions, onAct, onClose}: DialogP
                 {reason !== undefined && <Callout>{reason}</Callout>}
                 {withheld === "credentials" && (
                     <div className="text-ink-soft">
-                        Detection judges by names, formats, and random text, so it can be wrong.
-                        <FindingReview subject={{applicationId, environmentId, path, key: []}} />
+                        <p className="mb-3">Detection judges by names, formats, and random text, so it can be wrong.</p>
+                        <FindingList
+                            findings={[{kind: "file", confidence: "likely"}]}
+                            file={{applicationId, environmentId, path}}
+                        />
                     </div>
                 )}
                 {reason === undefined && !readable && (
@@ -103,7 +106,19 @@ function FileContent({file}: {readonly file: FoundFile}): ReactElement {
             {error !== null && <Failure error={error} subject="the text of this file" retry={refetch} />}
             {isPending && <Pending rows={4} />}
             {data !== undefined && (
-                <CodeView exact label={`Content of ${file.path}`} path={file.path} value={data.content} />
+                <>
+                    {data.findings.length > 0 && (
+                        <section aria-label="Credentials in this file">
+                            <p className="mb-3 max-w-2xl text-ink-soft">
+                                {countNoun(data.findings.length, "credential")} stayed on the machine, and the text
+                                below shows a reference in place of each. Detection can be wrong, and it can miss
+                                credentials, so read the text before you import it.
+                            </p>
+                            <FindingList findings={data.findings} file={file} />
+                        </section>
+                    )}
+                    <CodeView exact label={`Content of ${file.path}`} path={file.path} value={data.content} />
+                </>
             )}
         </>
     );

@@ -110,7 +110,7 @@ export function SearchList({place, general = false, single = false}: ListProps):
                                 Search now
                             </Button>
                         )}
-                        {chosen.length < choices.length && (
+                        {choices.length > 1 && chosen.length < choices.length && (
                             <Button
                                 small
                                 tone="quiet"
@@ -204,11 +204,12 @@ function SearchRow({inventory, single, permitted, marked, busy, onMark, onSearch
                             <Link
                                 to="/$workspace/instances/$instanceId"
                                 params={{workspace: slug, instanceId}}
-                                className="font-medium decoration-edge underline-offset-3 hover:underline"
+                                className="inline-flex min-h-6 items-center font-medium decoration-edge underline-offset-3
+                                    hover:underline"
                             >
                                 {instanceName}
                             </Link>
-                            <span className="block text-note text-ink-mute">
+                            <span className="block text-note leading-6 text-ink-mute">
                                 <ScopeLink scopeId={applicationId} environmentId={environmentId} />
                             </span>
                         </span>
@@ -237,7 +238,7 @@ function SearchRow({inventory, single, permitted, marked, busy, onMark, onSearch
                         small
                         icon="search"
                         busy={busy}
-                        aria-label={`Search ${instanceName} now`}
+                        aria-label={`Search now on ${instanceName}`}
                         onClick={onSearch}
                     >
                         Search now

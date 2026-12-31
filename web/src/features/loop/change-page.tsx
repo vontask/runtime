@@ -31,7 +31,12 @@ export function ChangePage(): ReactElement {
     const {data, error, refetch} = useQuery(liveChangeQuery(id, changeId));
 
     if (error !== null && data === undefined) {
-        return <div className="px-4 pt-4 sm:px-8"><Failure error={error} subject="this change" retry={refetch} /></div>;
+        return (
+            <div className="px-4 pt-4 sm:px-8">
+                <title>Live change · Vontask Runtime</title>
+                <Failure error={error} subject="this change" retry={refetch} />
+            </div>
+        );
     }
 
     if (data === undefined) {

@@ -12,6 +12,8 @@ import {Button} from "@/ui/button";
 import {Section} from "@/ui/page";
 import {Status} from "@/ui/status";
 
+import {LiveStatus} from "./live-status";
+import type {LiveApplication} from "./live-text";
 import {groupChanges} from "./loop-actions";
 import {DECISION_STATES, MODES, type LoopTarget} from "./loop-text";
 import {useConcerned} from "./loop-use";
@@ -21,10 +23,12 @@ import {Freshness, StateCounts} from "./target-list";
 interface SummaryProps {
     readonly node: ScopeNode;
     readonly environmentId: string;
+    /** Undefined where the policy leaves deployments to people. */
+    readonly live: LiveApplication | undefined;
 }
 
 /** What Loop does with one application in one environment, where a policy covers it. */
-export function LoopSummary({node, environmentId}: SummaryProps): ReactElement | null {
+export function LoopSummary({node, environmentId, live}: SummaryProps): ReactElement | null {
     const {id, can} = useWorkspace();
     const [releasing, setReleaseOpen] = useState(false);
     const {scope} = node;
@@ -53,6 +57,11 @@ export function LoopSummary({node, environmentId}: SummaryProps): ReactElement |
                             </span>
                         )}
                 </SummaryRow>
+                {live !== undefined && (
+                    <SummaryRow label="Published changes">
+                        <LiveStatus live={live} applicationId={scope.id} environmentId={environmentId} />
+                    </SummaryRow>
+                )}
                 <SummaryRow label="Undecided"><StateCounts target={target} /></SummaryRow>
                 <SummaryRow label="Agents"><Freshness target={target} /></SummaryRow>
             </dl>

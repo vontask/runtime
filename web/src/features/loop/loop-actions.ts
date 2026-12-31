@@ -103,7 +103,7 @@ type Can = (permission: Permission, place: Place) => boolean;
 
 /** Nobody can publish past these, so the configuration or the file has to change first. */
 const BARRIERS: ReadonlySet<string> = new Set([
-    "validation_failed", "unsupported_document", "invalid_change", "upload_pending",
+    "validation_failed", "unsupported_document", "invalid_change", "upload_pending", "overridden", "credential",
 ]);
 
 /** What the state of a change leaves open, whoever decides. */

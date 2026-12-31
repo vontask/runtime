@@ -19,7 +19,7 @@ import {
     type VolatileDraft,
 } from "./loop-settings";
 import {PolicyPlace} from "./policy-place";
-import {RuleList} from "./rule-list";
+import {RuleList, RulePart} from "./rule-list";
 import {RuleTest} from "./rule-test";
 import {SafeguardSection} from "./safeguard-section";
 import {AmountField, OptionList, SettingRow, type DetailedOption} from "./setting-row";
@@ -261,28 +261,30 @@ function VolatileSection({draft, problems, onChange}: FormProps): ReactElement |
             >
                 {(rule, update) => (
                     <div className="grid gap-2 sm:grid-cols-2">
-                        <Input
-                            code
-                            aria-label="File or pattern"
-                            placeholder="config/*.yml"
-                            value={rule.path}
-                            onChange={event => update({path: event.target.value})}
-                        />
-                        <Input
-                            code
-                            aria-label="Key, with dots between its fields"
-                            placeholder="statistics.lastSeen"
-                            value={rule.key}
-                            onChange={event => update({key: event.target.value})}
-                        />
-                        <Input
-                            aria-label="Reason"
-                            placeholder="Why it changes by itself"
-                            maxLength={500}
-                            className="sm:col-span-2"
-                            value={rule.reason}
-                            onChange={event => update({reason: event.target.value})}
-                        />
+                        <RulePart label="File or pattern">
+                            <Input
+                                code
+                                placeholder="config/*.yml"
+                                value={rule.path}
+                                onChange={event => update({path: event.target.value})}
+                            />
+                        </RulePart>
+                        <RulePart label="Key, with dots between its fields">
+                            <Input
+                                code
+                                placeholder="statistics.lastSeen"
+                                value={rule.key}
+                                onChange={event => update({key: event.target.value})}
+                            />
+                        </RulePart>
+                        <RulePart label="Reason" wide>
+                            <Input
+                                placeholder="Why it changes by itself"
+                                maxLength={500}
+                                value={rule.reason}
+                                onChange={event => update({reason: event.target.value})}
+                            />
+                        </RulePart>
                     </div>
                 )}
             </RuleList>

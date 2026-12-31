@@ -1,6 +1,7 @@
 import {Link} from "@tanstack/react-router";
 import type {ReactElement, ReactNode} from "react";
 
+import type {Schema} from "@/api/client";
 import {useWorkspace} from "@/app/workspace";
 import {useDirectory} from "@/features/governance/directory";
 import {PolicyPlace} from "@/features/governance/policy-place";
@@ -10,7 +11,8 @@ import {Callout} from "@/ui/notice";
 import {Section} from "@/ui/page";
 
 import {KeyName} from "./change-content";
-import {FindingReview} from "./finding-review";
+import {FindingList} from "./finding-list";
+import type {Finding} from "./finding-text";
 import {DRIFTS, explainReason, MODES, type LiveChange} from "./loop-text";
 
 interface ChangeProps {
@@ -80,28 +82,55 @@ export function ChangeOutcome({change}: ChangeProps): ReactElement | null {
     );
 }
 
+const HEURISTIC = "Detection judges by names, formats, and random text, so it can be wrong. Content without a finding "
+    + "can still hold a credential.";
+
 interface WithheldProps extends ChangeProps {
     /** Undefined where the reader cannot keep the file as it is. */
     readonly onKeep: (() => void) | undefined;
 }
 
 export function WithheldParts({change, onKeep}: WithheldProps): ReactElement | null {
-    const {applicationId, environmentId, path, withheld = []} = change;
+    const {applicationId, environmentId, path, withheld = [], findings = []} = change;
+    const file = {applicationId, environmentId, path};
+    const credentials: readonly Finding[] = listCredentials(withheld, findings);
+    const others = withheld.filter(({reason}) => reason !== "credential");
 
-    if (withheld.length === 0) {
-        return null;
-    }
+    return (
+        <>
+            {credentials.length > 0 && (
+                <Section title="Credentials that stayed on the machine" note={HEURISTIC}>
+                    <FindingList findings={credentials} file={file} onKeep={onKeep} />
+                </Section>
+            )}
+            {others.length > 0 && <OtherParts parts={others} />}
+        </>
+    );
+}
 
+/** An older agent withholds a credential without saying what gave it away. */
+function listCredentials(
+    withheld: readonly Schema<"LoopWithheldPart">[],
+    findings: readonly Finding[],
+): readonly Finding[] {
+    const known: ReadonlySet<string> = new Set(findings.map(({key = []}) => key.join("\0")));
+
+    return [
+        ...findings,
+        ...withheld
+            .filter(({reason, key}) => reason === "credential" && !known.has(key.join("\0")))
+            .map(({key}): Finding => ({kind: "unknown", confidence: "likely", key})),
+    ];
+}
+
+function OtherParts({parts}: {readonly parts: readonly Schema<"LoopWithheldPart">[]}): ReactElement {
     return (
         <Section
             title="What stayed on the machine"
-            note={withheld.some(({reason}) => reason === "credential")
-                ? "The agent did not send these parts. Detection of credentials is heuristic, so it can be wrong, and "
-                    + "content without a finding can still hold one."
-                : "The agent did not send these parts, so they can neither be read nor published here."}
+            note="The agent did not send these parts, so they can neither be read nor published here."
         >
             <ul className="border-t border-edge">
-                {withheld.map(({reason, key}) => (
+                {parts.map(({reason, key}) => (
                     <li
                         key={`${reason}/${key.join(".")}`}
                         className="grid gap-x-6 border-b border-rule py-2 sm:grid-cols-[minmax(0,18rem)_minmax(0,1fr)]"
@@ -109,9 +138,6 @@ export function WithheldParts({change, onKeep}: WithheldProps): ReactElement | n
                         <KeyName name={key.join(".")} />
                         <div className="text-ink-soft">
                             {explainReason(reason) ?? "The policy withholds it."}
-                            {reason === "credential" && (
-                                <FindingReview subject={{applicationId, environmentId, path, key}} onKeep={onKeep} />
-                            )}
                         </div>
                     </li>
                 ))}
@@ -160,7 +186,7 @@ export function ChangeFacts({change}: ChangeProps): ReactElement {
                 )}
                 <FactRow label="Compared with"><ReleaseName releaseId={releaseId} /></FactRow>
                 <FactRow label="Edits since the file last matched">
-                    {count}, the first <Moment at={firstAt} />
+                    {count === 1 ? "One," : `${count}, the first`} <Moment at={firstAt} />
                 </FactRow>
                 <FactRow label="Policy">
                     {policy === undefined ? "A policy that is gone or hidden" : <PolicyPlace policy={policy} />}

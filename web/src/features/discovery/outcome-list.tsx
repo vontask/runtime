@@ -2,9 +2,12 @@ import type {ReactElement} from "react";
 
 import type {Schema} from "@/api/client";
 import {countNoun} from "@/features/groups/group-text";
+import {describePlace, explainEvidence} from "@/features/loop/finding-text";
 import {Status} from "@/ui/status";
 
 import type {FoundFile} from "./file-text";
+
+const CREDENTIALS = "The file seems to hold credentials. Open it to review what was recognised.";
 
 type Outcome = Schema<"FileOutcome">;
 
@@ -28,14 +31,26 @@ export function OutcomeList({files, outcomes}: ListProps): ReactElement {
 
     return (
         <ul className="border-t border-rule">
-            {ordered.map(({fileId, accepted, code, message, otherApplications}) => (
+            {ordered.map(({fileId, accepted, code, message, findings = [], otherApplications}) => (
                 <li key={fileId} className="border-b border-rule py-2">
                     <span className="font-mono text-code font-semibold break-all">{lookup.get(fileId)?.path}</span>
                     <span className="block text-note text-ink-mute">{lookup.get(fileId)?.instanceName}</span>
                     {!accepted && (
                         <>
                             <Status tone="warning">Refused</Status>
-                            <span className="block text-note text-ink-soft">{message ?? code}</span>
+                            <span className="block text-note text-ink-soft">
+                                {code === "credentials_detected" ? CREDENTIALS : message ?? code}
+                            </span>
+                            {findings.length > 0 && (
+                                <ul className="mt-1 text-note text-ink-soft">
+                                    {findings.map((finding, index) => (
+                                        <li key={index}>
+                                            <span className="font-mono break-all">{describePlace(finding)}</span>
+                                            {". "}{explainEvidence(finding.kind)}
+                                        </li>
+                                    ))}
+                                </ul>
+                            )}
                         </>
                     )}
                     {accepted && otherApplications !== undefined && (

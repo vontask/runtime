@@ -32,7 +32,7 @@ type Policy = Schema<"Policy">;
 const NO_APPROVAL = {approvals: 0, separateAuthors: false, separatePublisher: false} as const;
 
 export function EditorPage(): ReactElement {
-    const {id, holds} = useWorkspace();
+    const {id, can, holds} = useWorkspace();
     const {policyId = "new"} = useParams({strict: false});
     const {show} = useSearch({strict: false});
     const {data, error, refetch} = useQuery(policiesQuery(id));
@@ -55,6 +55,10 @@ export function EditorPage(): ReactElement {
 
     if (policy === undefined) {
         return <RefusalPage text="This policy has been deleted, or you cannot see it." />;
+    }
+
+    if (!can("policy.manage", {scopeId: policy.scopeId, environmentId: policy.environmentId})) {
+        return <RefusalPage text="Changing this policy needs permission to manage policies where it applies." />;
     }
 
     if (policy.kind !== "loop" && policy.kind !== "detection") {

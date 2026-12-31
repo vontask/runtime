@@ -1,10 +1,10 @@
-import {useInfiniteQuery} from "@tanstack/react-query";
+import {useInfiniteQuery, useQuery} from "@tanstack/react-query";
 import {Link} from "@tanstack/react-router";
 import {useState} from "react";
 import type {ReactElement} from "react";
 
 import type {Schema} from "@/api/client";
-import {loopTargetsQuery, type LoopPlace} from "@/api/queries";
+import {loopTargetsQuery, targetsQuery, type LoopPlace} from "@/api/queries";
 import {useWorkspace} from "@/app/workspace";
 import {ScopeLink} from "@/features/fleet/scope-link";
 import {countNoun} from "@/features/groups/group-text";
@@ -17,6 +17,8 @@ import {Status, type StatusTone} from "@/ui/status";
 
 import {useAddress} from "./address";
 import {ScopeSelect} from "./list-filter";
+import {LiveStatus} from "./live-status";
+import type {LiveApplication} from "./live-text";
 import {explainDiagnostic, MODES, STATES, type ChangeView, type LiveState, type LoopTarget} from "./loop-text";
 import {ReleaseDialog} from "./release-dialog";
 
@@ -31,13 +33,21 @@ interface ListProps {
 
 /** Every application and environment that Loop watches, with what waits there and how current its agents are. */
 export function TargetList({place, general = false}: ListProps): ReactElement {
-    const {id, can} = useWorkspace();
+    const {id, can, holds} = useWorkspace();
     const [{state, scope}, updateAddress] = useAddress();
     const [marked, setMarkedTargets] = useState<ReadonlySet<string>>(new Set());
     const [releasing, setReleaseTargets] = useState<readonly LoopTarget[]>();
     const suspended: boolean = state === "suspended";
     const query = useInfiniteQuery(loopTargetsQuery(id, {...place, ...(suspended ? {suspended} : {})}));
     const targets: readonly LoopTarget[] = query.data?.pages.flatMap(page => page.items) ?? [];
+
+    // One request for all rows, and only where some revisions are applied live.
+    const {data: places = []} = useQuery({
+        ...targetsQuery(id),
+        enabled: targets.some(({apply}) => apply === "live") && holds("instance.read"),
+    });
+
+    const applied = new Map(places.map(item => [nameTarget(item), item.live]));
 
     const choices: readonly LoopTarget[] = targets.filter(target => target.suspension !== undefined
         && can("config.publish", {scopeId: target.applicationId, environmentId: target.environmentId}));
@@ -59,12 +69,14 @@ export function TargetList({place, general = false}: ListProps): ReactElement {
     return (
         <>
             <div className="mb-3 flex flex-wrap items-center gap-2">
-                <Choice
-                    label="Applications to show"
-                    value={suspended ? "suspended" : "all"}
-                    options={[{value: "all", label: "All"}, {value: "suspended", label: "Suspended"}]}
-                    onChange={value => updateAddress({state: value === "all" ? undefined : value})}
-                />
+                {(general || place.scopeId === undefined) && (
+                    <Choice
+                        label="Applications to show"
+                        value={suspended ? "suspended" : "all"}
+                        options={[{value: "all", label: "All"}, {value: "suspended", label: "Suspended"}]}
+                        onChange={value => updateAddress({state: value === "all" ? undefined : value})}
+                    />
+                )}
                 {general && (
                     <div className="w-full sm:w-60">
                         <ScopeSelect value={scope} onChange={value => updateAddress({scope: value})} />
@@ -108,6 +120,7 @@ export function TargetList({place, general = false}: ListProps): ReactElement {
                         <TargetRow
                             key={nameTarget(target)}
                             target={target}
+                            live={applied.get(nameTarget(target))}
                             selectable={choices.length > 1 && choices.includes(target)}
                             marked={marked.has(nameTarget(target))}
                             onMark={checked => mark(nameTarget(target), checked)}
@@ -130,6 +143,7 @@ export function TargetList({place, general = false}: ListProps): ReactElement {
 
 interface RowProps {
     readonly target: LoopTarget;
+    readonly live: LiveApplication | undefined;
     readonly selectable: boolean;
     readonly marked: boolean;
     readonly onMark: (checked: boolean) => void;
@@ -137,7 +151,7 @@ interface RowProps {
     readonly onRelease: (() => void) | undefined;
 }
 
-function TargetRow({target, selectable, marked, onMark, onRelease}: RowProps): ReactElement {
+function TargetRow({target, live, selectable, marked, onMark, onRelease}: RowProps): ReactElement {
     const {findScope, findEnvironment} = useWorkspace();
     const {applicationId, environmentId, mode, apply, suspension, latestAt, diagnostics} = target;
     const environment: string | undefined = findEnvironment(environmentId)?.name;
@@ -162,17 +176,20 @@ function TargetRow({target, selectable, marked, onMark, onRelease}: RowProps): R
                     ? (
                         <>
                             <span>{MODES[mode].label}</span>
-                            {apply === "live" && (
-                                <span className="block text-note text-ink-mute">Applies revisions without a restart</span>
+                            {live !== undefined && (
+                                <LiveStatus live={live} applicationId={applicationId} environmentId={environmentId} />
+                            )}
+                            {live === undefined && apply === "live" && (
+                                <span className="block text-note text-ink-mute">
+                                    Applies revisions without a restart
+                                </span>
                             )}
                         </>
                     )
                     : (
                         <>
-                            <Status tone="failed">Suspended</Status>
-                            <span className="block max-w-sm text-note text-ink-soft">
-                                {suspension.message} <Moment at={suspension.since} />
-                            </span>
+                            <Status tone="failed">Suspended <Moment at={suspension.since} /></Status>
+                            <span className="block max-w-sm text-note text-ink-soft">{suspension.message}</span>
                         </>
                     )}
             </Cell>
@@ -188,7 +205,7 @@ function TargetRow({target, selectable, marked, onMark, onRelease}: RowProps): R
             </Cell>
             <Cell>
                 {onRelease !== undefined && (
-                    <Button small aria-label={`End the suspension of ${name}`} onClick={onRelease}>
+                    <Button small aria-label={`End suspension of ${name}`} onClick={onRelease}>
                         End suspension
                     </Button>
                 )}
@@ -229,10 +246,10 @@ export function StateCounts({target}: {readonly target: LoopTarget}): ReactEleme
                         scope: applicationId,
                         ...(view === "decide" ? {} : {state: view}),
                     })}
-                    className="decoration-edge underline-offset-3 hover:underline"
+                    className="inline-flex min-h-6 items-center decoration-edge underline-offset-3 hover:underline"
                 >
                     <Status tone={STATES[state].tone}>
-                        {counts[state]} {STATES[state].label.toLowerCase()}
+                        {counts[state]} {state === "conflict" ? "in conflict" : STATES[state].label.toLowerCase()}
                     </Status>
                 </Link>
             ))}
@@ -249,7 +266,7 @@ export function Freshness({target: {agents}}: {readonly target: LoopTarget}): Re
     }
 
     if (current === total) {
-        return <span>{total === 1 ? "Up to date" : `All ${total} up to date`}</span>;
+        return <span>{total < 3 ? ["Up to date", "Both up to date"][total - 1] : `All ${total} up to date`}</span>;
     }
 
     const parts: readonly (readonly [string, StatusTone])[] = [

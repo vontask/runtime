@@ -9,6 +9,7 @@ import {useWorkspace} from "@/app/workspace";
 import {assessInstance} from "@/features/fleet/condition";
 import {AgentLink, InstanceMenu} from "@/features/fleet/instance-table";
 import {ScopeLink} from "@/features/fleet/scope-link";
+import {InstanceLive} from "@/features/loop/live-status";
 import {InstanceDeviation} from "@/features/loop/loop-summary";
 import {useConcerned} from "@/features/loop/loop-use";
 import {LoopView} from "@/features/loop/loop-view";
@@ -93,20 +94,27 @@ function InstanceSession({instance}: {readonly instance: Instance}): ReactElemen
                 </span>
             )}
             summary={(
-                <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
-                    <Status tone={tone}>{label}</Status>
-                    <InstanceDeviation instance={instance} />
-                    <span>
-                        <ScopeLink scopeId={applicationId} environmentId={environmentId} />
-                        {" in "}
-                        {findEnvironment(environmentId)?.name ?? "a removed environment"}
-                    </span>
-                    {agentId !== undefined && holds("agent.read") && (
+                <>
+                    <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                        <Status tone={tone}>{label}</Status>
+                        <InstanceDeviation instance={instance} />
                         <span>
-                            On <AgentLink agentId={agentId} name={agent?.name} />
+                            <ScopeLink scopeId={applicationId} environmentId={environmentId} />
+                            {" in "}
+                            {findEnvironment(environmentId)?.name ?? "a removed environment"}
                         </span>
+                        {agentId !== undefined && holds("agent.read") && (
+                            <span>
+                                On <AgentLink agentId={agentId} name={agent?.name} />
+                            </span>
+                        )}
+                    </span>
+                    {watched && view === "overview" && (
+                        <div className="mt-2">
+                            <InstanceLive applicationId={applicationId} environmentId={environmentId} />
+                        </div>
                     )}
-                </span>
+                </>
             )}
             tabs={(
                 <ViewTabs
@@ -145,14 +153,14 @@ interface ContentProps {
 /** Shows a view, or says why this instance or this reader has none. */
 function SessionContent({instance, access, view, commands, onCommand}: ContentProps): ReactElement {
     const provider = useProvider(instance);
-    const {desired, agentId, observed} = instance;
+    const {applicationId, environmentId, desired, agentId, observed} = instance;
 
     if (view === "overview") {
         return <OverviewView instance={instance} />;
     }
 
     if (view === "loop") {
-        return <LoopView subject="instance" place={{instanceId: instance.id}} />;
+        return <LoopView subject="instance" place={{scopeId: applicationId, environmentId, instanceId: instance.id}} />;
     }
 
     if (!access.views.includes(view)) {

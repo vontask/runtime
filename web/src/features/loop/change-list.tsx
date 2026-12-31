@@ -221,7 +221,7 @@ function SelectionBar({choices, chosen, onChoose, onDecide}: BarProps): ReactEle
                     {ACTIONS[key].label}
                 </Button>
             ))}
-            {chosen.length < choices.length && (
+            {choices.length > 1 && chosen.length < choices.length && (
                 <Button small tone="quiet" onClick={() => onChoose(choices)}>
                     Choose all {choices.length} listed
                 </Button>

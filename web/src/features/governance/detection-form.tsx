@@ -6,7 +6,7 @@ import {Section} from "@/ui/page";
 
 import {exemptsValues, isBroad, type DetectionDraft, type RuleDraft} from "./detection-settings";
 import type {Problems} from "./loop-settings";
-import {RuleList} from "./rule-list";
+import {RuleList, RulePart} from "./rule-list";
 import {OptionList, SettingRow} from "./setting-row";
 
 const RULE_LIMIT = 100;
@@ -99,46 +99,50 @@ function RuleFields({rule, onChange}: RuleProps): ReactElement {
 
     return (
         <div className="grid gap-2 sm:grid-cols-2">
-            <Input
-                code
-                aria-label="File or pattern"
-                placeholder="config/*.yml"
-                value={pattern}
-                onChange={event => onChange({pattern: event.target.value})}
-            />
-            <Input
-                code
-                aria-label="Key, with dots between its fields. Empty covers the whole file."
-                placeholder="database.password, or the whole file"
-                value={key}
-                onChange={event => onChange({key: event.target.value})}
-            />
-            <Select
-                aria-label="Treatment"
-                value={treatment}
-                onChange={event => onChange({treatment: event.target.value as RuleDraft["treatment"]})}
-            >
-                <option value="secret">Always a credential</option>
-                <option value="ordinary">Not a credential</option>
-            </Select>
-            {treatment === "secret" && (
+            <RulePart label="File or pattern">
                 <Input
                     code
-                    aria-label="Variable to use for the value (optional)"
-                    placeholder="Variable (optional)"
-                    maxLength={255}
-                    value={variable}
-                    onChange={event => onChange({variable: event.target.value})}
+                    placeholder="config/*.yml"
+                    value={pattern}
+                    onChange={event => onChange({pattern: event.target.value})}
                 />
+            </RulePart>
+            <RulePart label="Key, or empty for the whole file">
+                <Input
+                    code
+                    placeholder="database.password"
+                    value={key}
+                    onChange={event => onChange({key: event.target.value})}
+                />
+            </RulePart>
+            <RulePart label="Treatment">
+                <Select
+                    value={treatment}
+                    onChange={event => onChange({treatment: event.target.value as RuleDraft["treatment"]})}
+                >
+                    <option value="secret">Always a credential</option>
+                    <option value="ordinary">Not a credential</option>
+                </Select>
+            </RulePart>
+            {treatment === "secret" && (
+                <RulePart label="Variable (optional)">
+                    <Input
+                        code
+                        placeholder="database.password"
+                        maxLength={255}
+                        value={variable}
+                        onChange={event => onChange({variable: event.target.value})}
+                    />
+                </RulePart>
             )}
-            <Input
-                aria-label="Reason"
-                placeholder="Reason"
-                maxLength={500}
-                className={treatment === "secret" ? "sm:col-span-2" : ""}
-                value={reason}
-                onChange={event => onChange({reason: event.target.value})}
-            />
+            <RulePart label="Reason" wide={treatment === "secret"}>
+                <Input
+                    placeholder="Reason"
+                    maxLength={500}
+                    value={reason}
+                    onChange={event => onChange({reason: event.target.value})}
+                />
+            </RulePart>
             {treatment === "ordinary" && isBroad(rule) && (
                 <p className="text-note text-ink-mute sm:col-span-2">
                     Values that are certain to be credentials stay protected, because this rule contains a wildcard.

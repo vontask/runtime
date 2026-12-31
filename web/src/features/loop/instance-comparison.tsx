@@ -77,7 +77,7 @@ export function InstanceComparison({change}: {readonly change: LiveChange}): Rea
                                         to="/$workspace/loop/changes/$changeId"
                                         params={{workspace: slug, changeId: other.id}}
                                         search={previous => ({env: previous.env})}
-                                        aria-label={`Open the change on ${name}`}
+                                        aria-label={`Open its change on ${name}`}
                                         className="underline decoration-edge underline-offset-3"
                                     >
                                         Open its change

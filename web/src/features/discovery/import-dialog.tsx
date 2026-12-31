@@ -49,9 +49,11 @@ export function ImportDialog({files, onDone, onClose}: DialogProps): ReactElemen
     const [shared] = present.size === 1 ? [...present] : [undefined];
     const [scopeId, setTargetScope] = useState("");
     const [environmentId, setTargetEnvironment] = useState(shared ?? "");
+
     const [title, setDraftTitle] = useState(
         files.length === 1 ? `Import ${files[0]?.path}` : "Import discovered files",
     );
+
     const [template, setReferencesKept] = useState(false);
     const [separate, setDraftSeparate] = useState(false);
     const place = {environmentId: environmentId || undefined};

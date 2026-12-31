@@ -261,6 +261,9 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
         return id === undefined ? page([]) : find([data.proposal, data.moveProposal], id);
     },
     policies: (_, [, id]) => page(id === undefined ? [] : data.policyVersions),
+    // A workspace uses neither Loop nor discovery until one of its policies does.
+    loop: () => page([]),
+    discovery: () => page([]),
     "effective-policy": () => ({sources: []}),
     audit: (_, [, part]) => answerAudit(part) ?? page(data.audits),
 };
