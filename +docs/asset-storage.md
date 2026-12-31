@@ -109,9 +109,12 @@ instance sends it. No agent can add an asset by itself.
 1. A request names the instance, its placement, the path, the digest, the size, and the asset that receives the content.
    Whoever makes it needs `file.read` for the instance and `config.write` at the asset's scope. If the workspace already
    holds the content, it becomes a version at once and no agent is involved.
-2. The mandate of the instance lists the wanted file. The agent offers it with `POST /agent/v1/uploads`. The server
-   compares the offer with its request and the present placement, and answers `not_found` if anything differs, so an
-   agent cannot find out what others were asked for.
+2. The mandate of the instance lists the wanted file, and the request issues a new policy bundle at once. An instance
+   that no Loop policy covers has no mandate, so its files are never sent. A mandate lists 100 files at most. Settled
+   files leave it, and further ones take their place, within five minutes.
+   The agent offers the file with `POST /agent/v1/uploads`. The server compares the offer with its request and the
+   present placement, and answers `not_found` if anything differs, so an agent cannot find out what others were asked
+   for.
 3. The server begins a [transfer](file-transfers.md) from the instance to storage in the name of whoever made the
    request. Claims, parts, resumption, limits, verification, and publication are those of any other upload.
 

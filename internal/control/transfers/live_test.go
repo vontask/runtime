@@ -3,6 +3,7 @@ package transfers_test
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"os"
 	"slices"
@@ -14,6 +15,7 @@ import (
 
 	"github.com/vontask/runtime/internal/control/access"
 	"github.com/vontask/runtime/internal/control/assets"
+	"github.com/vontask/runtime/internal/control/bundles"
 	"github.com/vontask/runtime/internal/control/controltest"
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
 	"github.com/vontask/runtime/internal/protocol"
@@ -458,4 +460,79 @@ func TestAbandonedLiveUploadGivesWay(t *testing.T) {
 	for _, wish := range []assets.Wish{second, first} {
 		f.version(f.settle(wish, time.Minute))
 	}
+}
+
+// mandate returns what the stored policy bundle of an agent holds for its instance, or nil.
+func (f *fixture) mandate(node *node) *protocol.Mandate {
+	f.Helper()
+
+	var payload []byte
+
+	err := f.control.Pool.QueryRow(f.Context(),
+		"SELECT payload FROM policy_bundles WHERE agent_id = $1 AND version > 0", node.id).Scan(&payload)
+
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil
+	}
+
+	check(f, err)
+
+	var bundle protocol.PolicyBundle
+
+	check(f, json.Unmarshal(payload, &bundle))
+
+	for _, mandate := range bundle.Mandates {
+		if mandate.InstanceID == node.instance.String() {
+			return &mandate
+		}
+	}
+
+	return nil
+}
+
+func TestLiveUploadsAreWantedThroughPolicyBundles(t *testing.T) {
+	f := newFixture(t)
+	left := f.place("left", f.control.URL, 0, 0)
+	early, late := []byte("the first plugin"), []byte("the second plugin")
+
+	check(t, os.WriteFile(left.path("early.jar"), early, 0o600))
+	check(t, os.WriteFile(left.path("late.jar"), late, 0o600))
+
+	first := f.wish(left, "early.jar", "early.jar", early)
+	check(t, f.request(access.System, first))
+
+	if f.mandate(left) != nil {
+		t.Fatal("an instance without a policy has a mandate")
+	}
+
+	controltest.Expect[generated.Policy](t, f.root, 201, post, f.prefix+"/policies", object{
+		"kind": "loop", "scopeId": f.workspace.RootScopeID, "settings": object{
+			"mandatory": false, "approvals": 0, "separateAuthors": false, "separatePublisher": false,
+			"loop": object{"mode": "observe", "assets": true},
+		},
+	})
+
+	// The next report of the agent makes the server issue the bundle.
+	f.await("the bundle", time.Minute, func() bool { return f.mandate(left) != nil })
+
+	if wanted := f.mandate(left).Uploads; len(wanted) != 1 || wanted[0].Digest != first.Digest {
+		t.Fatalf("wanted = %+v", wanted)
+	}
+
+	issuer := bundles.NewHandler(f.control.Pool, nil)
+	issuer.Register(bundles.DecideUploads(f.content))
+	f.content.Announce(issuer)
+
+	second := f.wish(left, "late.jar", "late.jar", late)
+	check(t, f.request(access.System, second))
+
+	mandate := f.mandate(left)
+
+	if len(mandate.Uploads) != 2 {
+		t.Fatalf("wanted after a request = %+v", mandate.Uploads)
+	}
+
+	left.process.Demand([]protocol.Mandate{*mandate})
+	f.version(f.settle(first, time.Minute))
+	f.version(f.settle(second, time.Minute))
 }

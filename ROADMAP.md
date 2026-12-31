@@ -292,8 +292,8 @@ placed using only public interfaces.
 - [ ] Discovery of unmanaged files with metadata, limits, and sensitive-file detection
 - [ ] Reviewed adoption of discovered files
 - [ ] Automatic adoption of new files where policy asks for it
-- [ ] **Partial:** Changed and discovered binaries in asset storage. The upload works, but no Loop change or discovered
-  file requests it yet
+- [ ] **Partial:** Changed and discovered binaries in asset storage. The upload works and policy bundles ask for it, but
+  agents do not act on bundles yet, and no Loop change or discovered file requests an upload
 - [ ] Adoption of detected credentials as secrets, with references left in the configuration
 
 **Complete when** every Loop and discovery entry in the regression catalogue is covered by a deterministic test or
