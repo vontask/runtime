@@ -1081,8 +1081,10 @@ const (
 	PermissionReleaseRead        Permission = "release.read"
 	PermissionScheduleManage     Permission = "schedule.manage"
 	PermissionScopeManage        Permission = "scope.manage"
+	PermissionSecretDeclassify   Permission = "secret.declassify"
 	PermissionSecretRead         Permission = "secret.read"
 	PermissionSecretReveal       Permission = "secret.reveal"
+	PermissionSecretUse          Permission = "secret.use"
 	PermissionSecretWrite        Permission = "secret.write"
 	PermissionTargetWrite        Permission = "target.write"
 	PermissionTokenManage        Permission = "token.manage"
@@ -1148,9 +1150,13 @@ func (e Permission) Valid() bool {
 		return true
 	case PermissionScopeManage:
 		return true
+	case PermissionSecretDeclassify:
+		return true
 	case PermissionSecretRead:
 		return true
 	case PermissionSecretReveal:
+		return true
+	case PermissionSecretUse:
 		return true
 	case PermissionSecretWrite:
 		return true

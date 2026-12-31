@@ -4420,6 +4420,8 @@ components:
         - operation.read
         - agent.read
         - secret.read
+        - secret.use
+        - secret.declassify
         - config.write
         - config.publish
         - release.create

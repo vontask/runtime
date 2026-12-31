@@ -74,8 +74,10 @@ export const PERMISSION_GROUPS: readonly PermissionGroup[] = [
         label: "Secrets",
         items: [
             ["secret.read", "Read secret names"],
+            ["secret.use", "Reference secrets in configuration"],
             ["secret.write", "Write secret values"],
             ["secret.reveal", "Reveal secret values"],
+            ["secret.declassify", "Allow protected values in ordinary configuration"],
         ],
     },
     {

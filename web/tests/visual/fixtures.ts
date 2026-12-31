@@ -55,6 +55,7 @@ const ALL: Schema<"Permission">[] = [
     "secret.reveal", "access.manage", "token.manage", "workspace.manage", "environment.manage", "agent.manage",
     "scope.manage", "audit.read", "proposal.review", "policy.manage", "governance.override",
     "config.enforce", "console.read", "console.write", "file.read", "file.write", "group.manage",
+    "secret.use", "secret.declassify",
 ];
 
 export const workspace: Schema<"Workspace"> = {

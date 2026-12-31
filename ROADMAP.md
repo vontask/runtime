@@ -77,6 +77,9 @@ tasks, and CI runs every suite on `main`.
 - [x] Impact-based authorisation for shared configuration
 - [x] Workspace isolation enforced by queries and by database constraints
 - [x] Custom roles and separate control of mandatory configuration
+- [ ] **Partial:** Separate permissions for secret metadata, use, management, disclosure, and declassification.
+  Conversion, intake exceptions, and detection rules still need to enforce declassification
+- [ ] Warnings on roles and grants that can let people run code with application credentials
 - [x] Single sign-on through OpenID Connect
 - [x] Second factor for password accounts, and recovery of a lost password or factor
 - [x] API tokens limited to chosen network addresses
@@ -477,6 +480,8 @@ The API document and the ledger of audit actions are shared. The first workstrea
 #### Console, files, and automation
 
 - [x] Live console, commands, and searchable history with retention
+- [ ] Redaction of known secrets before console recording, including split and encoded values
+- [ ] Protected previews and checks at the source of every inherited secret in rendered files
 - [ ] Live and historical resource use for each instance
 - [x] File browsing and editing that shows which paths Runtime manages
 - [x] Uploads, downloads, compression, and extraction
@@ -485,7 +490,7 @@ The API document and the ledger of audit actions are shared. The first workstrea
   itself never depends on it
 - [ ] Personal SSH keys for file access
 - [ ] Fetching a remote file into an instance, with internal addresses refused
-- [ ] Data paths a template or administrator protects from delegated users
+- [ ] Inherited protected paths across listings, searches, downloads, links, moves, copies, archives, transfers, and SFTP
 - [x] Live file changes subject to ownership, permissions, and governance
 - [ ] Live file changes subject to Loop
 - [x] Console and file screens in the dashboard
@@ -629,6 +634,7 @@ capabilities they describe, so this milestone advances with every other one.
 - [ ] Loop: policies, ownership, conflicts, safeguards, discovery, and worked examples
 - [ ] Fleet: placement, moving and cloning, backups, workflows, datastores, and monitoring
 - [ ] Security: sign-in, permissions, approvals, the audit log, agent trust, and disconnected operation
+- [ ] Secret permissions, migration of custom roles, and the limits of redaction when applications run arbitrary code
 - [ ] Integrations: continuous integration, webhooks, object storage, panels, and MCP
 - [ ] Troubleshooting by symptom, with every error code that people can meet
 - [ ] Complete examples for a web service, a worker, a chat bot, a scheduled job, and a game server
