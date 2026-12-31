@@ -246,12 +246,23 @@ version of each capability.
 than another, so any order would be arbitrary and hard to explain. A setting with a single value therefore follows the
 home.
 
+**Rendered trees record the positions of substitutions, not their values.** Each record holds a reference's position in
+the template, the position of its value in the rendered file, and whether it is secret. Loop compares the live file with
+the rendered one and takes every unchanged part from the template. Searching for values would corrupt short ones and miss
+transformed ones. A search still runs afterwards as a second barrier that can only withhold content.
+
+**Loop suspends after five missing files that are also half of all.** An absolute limit alone stops large applications
+for ordinary changes, and a share alone stops small ones. Both can be configured, and losses add up over an hour.
+
+**Loop has no publisher among instances.** Instances that made the same change agree, and different content is a conflict
+for a person. Choosing the first or lowest instance would silently discard the others' edits.
+
+**Loop writes for the edited environment unless policy says otherwise.** The machine shows only what that environment
+received, so the change says nothing about the others.
+
 ## Open questions
 
 - How an operator's declaration that a machine is lost is confirmed, and what happens if that machine returns.
 - How an operator recovers the journal of a revoked or lost agent, and how that evidence is labelled.
-- How a rendered tree records substitution positions so Loop can restore `${name}` without searching for secret values.
-- Which thresholds suspend Loop publication after a large disappearance of managed files.
-- How Loop chooses a publisher when several instances of one application edit the same file.
 - How a self-update is supervised so a failed agent update restores the previous binary.
 - Which Git integration modes are supported first and how each maps commits to drafts.

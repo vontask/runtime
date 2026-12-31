@@ -133,6 +133,10 @@ type Identity struct {
 
 	// Name is what the control plane calls the agent, which may differ from the name it asked for.
 	Name string `json:"name"`
+
+	// Key is the public key that signs policy bundles. The agent pins it, and pins the first one it receives when an
+	// earlier server sent none.
+	Key string `json:"key,omitempty"`
 }
 
 // Report replaces everything the control plane knows about an agent's observed state.
@@ -206,6 +210,9 @@ type Instance struct {
 type Verdict struct {
 	// Fenced lists reported instances that the agent no longer holds.
 	Fenced []Fence `json:"fenced,omitempty"`
+
+	// Policy is the version of the newest bundle for the agent, or zero when there is none.
+	Policy int64 `json:"policy,omitempty"`
 }
 
 // Fence tells an agent to stop an instance and leave it alone until an operation carries at least this placement.

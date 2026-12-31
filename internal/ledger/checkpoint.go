@@ -39,6 +39,10 @@ const (
 
 	// PurposeSucceed states in Hash the public key that replaces the signing key.
 	PurposeSucceed = "succeed"
+
+	// PurposePolicy states in Hash the digest of the policy bundle whose version is Sequence, for the agent that Chain
+	// names.
+	PurposePolicy = "policy"
 )
 
 const (

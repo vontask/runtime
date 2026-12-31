@@ -47,7 +47,7 @@ number of them. Every edit creates an immutable policy version, and decisions re
 | `administration` | Approvals needed for [administrative changes](#administrative-changes) |
 | `loop` | How detected live changes are handled |
 
-The API does not accept `loop` policies or policies limited to an instance until something enforces them.
+Only a `loop` policy can be limited to one instance. `loop-synchronisation.md` defines its settings and how they combine.
 
 | Setting | Effect |
 | --- | --- |
@@ -98,7 +98,8 @@ floor, or was replaced.
 
 A tolerated change needs a follow-up of `restore` or `escalate` when it has a time limit. Rejecting a proposal applies
 the same action immediately. `authoritative` always restores. The default is `observe` with `tolerate`, and one policy
-at the workspace root enables direct synchronisation everywhere.
+at the workspace root enables direct synchronisation everywhere. `loop-synchronisation.md` defines detection, safeguards,
+and the way from a detected change to a draft.
 
 Deployment never treats unapproved drift as approved. It follows the backup rules in `deployment-integrity.md`.
 

@@ -61,6 +61,7 @@ you are changing.
 - [`+docs/capability-matrix.md`](+docs/capability-matrix.md): panel capabilities, their status here, and reusable code.
 - [`+docs/panel-providers.md`](+docs/panel-providers.md): Pterodactyl and Pelican contracts, races, and file access.
 - [`+docs/change-governance.md`](+docs/change-governance.md): policies, proposals, approvals, and live drift.
+- [`+docs/loop-synchronisation.md`](+docs/loop-synchronisation.md): live changes, safeguards, live application, and discovery.
 - [`+docs/audit-log.md`](+docs/audit-log.md): coverage, attribution, integrity, and failure behaviour.
 - [`+docs/event-webhooks.md`](+docs/event-webhooks.md): messages, signatures, retries, and external approvals.
 - [`+docs/telemetry-metrics.md`](+docs/telemetry-metrics.md): Prometheus metrics, and measured use of machines and instances.

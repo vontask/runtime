@@ -1,0 +1,349 @@
+package protocol
+
+import (
+	"encoding/json"
+	"time"
+
+	"github.com/vontask/runtime/internal/ledger"
+)
+
+// CapabilityLoop detects live changes, applies the policy bundle, and searches for unmanaged files.
+const CapabilityLoop Capability = "loop"
+
+// LoopMode is what happens to the record of a live change. The agent treats every mode except authoritative and
+// disabled alike.
+type LoopMode string
+
+const (
+	LoopDirect LoopMode = "direct"
+
+	LoopProposal LoopMode = "proposal"
+
+	LoopObserve LoopMode = "observe"
+
+	LoopAuthoritative LoopMode = "authoritative"
+
+	LoopDisabled LoopMode = "disabled"
+)
+
+// DriftAction is what happens to a running file that changed.
+type DriftAction string
+
+const (
+	DriftTolerate DriftAction = "tolerate"
+
+	DriftRestore DriftAction = "restore"
+
+	DriftEscalate DriftAction = "escalate"
+)
+
+// Response is what an agent does with an instance once it has lacked current policy or journal space for too long.
+type Response string
+
+const (
+	ResponseContinue Response = "continue"
+
+	ResponseEscalate Response = "escalate"
+
+	ResponseQuarantine Response = "quarantine"
+
+	ResponseShutdown Response = "shutdown"
+)
+
+// SignedBundle is a policy bundle with proof that this installation issued it.
+type SignedBundle struct {
+	// Payload is the exact encoding of a PolicyBundle that the statement's hash covers.
+	Payload []byte `json:"payload"`
+
+	// Statement has the purpose ledger.PurposePolicy, the agent's ID as its chain, and the version as its sequence.
+	Statement ledger.Checkpoint `json:"statement"`
+
+	// Key is the public key that signed the statement, which must be the pinned one or follow from it through Keys.
+	Key string `json:"key"`
+
+	Keys []ledger.Checkpoint `json:"keys,omitempty"`
+}
+
+// PolicyBundle holds everything an agent may decide with. It replaces the previous bundle completely.
+type PolicyBundle struct {
+	Format int `json:"format"`
+
+	AgentID string `json:"agentId"`
+
+	WorkspaceID string `json:"workspaceId"`
+
+	Version int64 `json:"version"`
+
+	IssuedAt time.Time `json:"issuedAt"`
+
+	Mandates []Mandate `json:"mandates"`
+}
+
+// Mandate is the policy of one instance.
+type Mandate struct {
+	InstanceID string `json:"instanceId"`
+
+	Placement int64 `json:"placement"`
+
+	// FreshSeconds is how long the mandate stays current after the server last confirmed its bundle.
+	FreshSeconds int64 `json:"freshSeconds"`
+
+	Noncompliance Noncompliance `json:"noncompliance,omitzero"`
+
+	// Rules are ordered. The first one whose pattern matches a path decides it, and a path without one is not detected.
+	Rules []LoopRule `json:"rules"`
+
+	Rulings []Ruling `json:"rulings,omitempty"`
+
+	// Suspended stops every restoration.
+	Suspended bool `json:"suspended,omitempty"`
+
+	Discovery *Discovery `json:"discovery,omitempty"`
+}
+
+type Noncompliance struct {
+	AfterSeconds int64 `json:"afterSeconds,omitempty"`
+
+	Action Response `json:"action,omitempty"`
+}
+
+// LoopRule is one policy as it applies to matching paths, with mandatory settings already in place.
+type LoopRule struct {
+	PolicyID string `json:"policyId"`
+
+	PolicyVersion int `json:"policyVersion"`
+
+	// Pattern is empty for every path. Otherwise * stays within one segment and ** spans any number of them.
+	Pattern string `json:"pattern,omitempty"`
+
+	// Mandatory is true when the drift action continues although the mandate is stale.
+	Mandatory bool `json:"mandatory,omitempty"`
+
+	Mode LoopMode `json:"mode"`
+
+	Drift DriftAction `json:"drift"`
+
+	// ToleranceSeconds is zero when a tolerated change may stay.
+	ToleranceSeconds int64 `json:"toleranceSeconds,omitempty"`
+
+	FollowUp DriftAction `json:"followUp,omitempty"`
+
+	SettleSeconds int64 `json:"settleSeconds"`
+
+	Volatile []Volatile `json:"volatile,omitempty"`
+}
+
+// Volatile excludes one key from comparison in the files that match the pattern.
+type Volatile struct {
+	Pattern string `json:"pattern"`
+
+	// Key names the fields from the document's root. A field called * matches any.
+	Key []string `json:"key"`
+}
+
+// Ruling decides one exact content of one path. It prevails over the rule.
+type Ruling struct {
+	ChangeID string `json:"changeId"`
+
+	Path string `json:"path"`
+
+	// Digest is empty for a file that is missing.
+	Digest string `json:"digest,omitempty"`
+
+	// Action is tolerate or restore.
+	Action DriftAction `json:"action"`
+}
+
+// ObservationBatch carries what changed since the last acknowledged one.
+type ObservationBatch struct {
+	// PolicyVersion is the bundle that was in use.
+	PolicyVersion int64 `json:"policyVersion"`
+
+	Observations []Observation `json:"observations"`
+}
+
+type Observation struct {
+	InstanceID string `json:"instanceId"`
+
+	Placement int64 `json:"placement"`
+
+	// ReleaseID is the active release that the files were compared with.
+	ReleaseID string `json:"releaseId"`
+
+	At time.Time `json:"at"`
+
+	Managed int `json:"managed"`
+
+	Missing int `json:"missing"`
+
+	// Unmarked is true when the live directory lacks Runtime's own directory, so it may be another one altogether.
+	Unmarked bool `json:"unmarked,omitempty"`
+
+	Changes []Change `json:"changes,omitempty"`
+
+	// Settled lists paths that agree with the release again after an acknowledged change.
+	Settled []string `json:"settled,omitempty"`
+
+	Diagnostics []Diagnostic `json:"diagnostics,omitempty"`
+}
+
+// Diagnostic reports a policy that cannot work as intended, or state that had to be rebuilt.
+type Diagnostic struct {
+	Code string `json:"code"`
+
+	Path string `json:"path,omitempty"`
+
+	PolicyID string `json:"policyId,omitempty"`
+
+	Message string `json:"message"`
+}
+
+// ChangeForm says how a change carries its content.
+type ChangeForm string
+
+const (
+	// FormPatch carries a semantic patch from the rendered file to the live one, without volatile keys.
+	FormPatch ChangeForm = "patch"
+
+	// FormContent carries the whole file with its references restored.
+	FormContent ChangeForm = "content"
+
+	FormMissing ChangeForm = "missing"
+
+	FormWithheld ChangeForm = "withheld"
+)
+
+// Change is what an application or a person did to one managed file.
+type Change struct {
+	Path string `json:"path"`
+
+	// Digest is the live content's, and empty for a missing file.
+	Digest string `json:"digest,omitempty"`
+
+	// Baseline is the digest of what Runtime last wrote.
+	Baseline string `json:"baseline"`
+
+	Size int64 `json:"size,omitempty"`
+
+	Executable bool `json:"executable,omitempty"`
+
+	Form ChangeForm `json:"form"`
+
+	Patch json.RawMessage `json:"patch,omitempty"`
+
+	Content []byte `json:"content,omitempty"`
+
+	// Template is true when the content holds references or escapes.
+	Template bool `json:"template,omitempty"`
+
+	// Withheld lists what stayed on the machine. A patch may omit some keys while it carries others.
+	Withheld []Withholding `json:"withheld,omitempty"`
+
+	// First and Latest bound the changes since the path last agreed, which Count counts.
+	First time.Time `json:"first"`
+
+	Latest time.Time `json:"latest"`
+
+	Count int `json:"count"`
+
+	Origin Origin `json:"origin"`
+
+	PolicyID string `json:"policyId,omitempty"`
+
+	PolicyVersion int `json:"policyVersion,omitempty"`
+
+	// Action is what the agent has already done to the file. It is empty while nothing was due.
+	Action DriftAction `json:"action,omitempty"`
+
+	// Due is when the follow-up of a tolerated change runs.
+	Due *time.Time `json:"due,omitempty"`
+}
+
+type Withholding struct {
+	// Reason is secret_changed, secret_present, binary, too_large, asset, or malformed.
+	Reason string `json:"reason"`
+
+	Key []string `json:"key,omitempty"`
+}
+
+// Origin says who changed a file, as far as the agent knows. Kind is session or unknown.
+type Origin struct {
+	Kind string `json:"kind"`
+
+	SessionID string `json:"sessionId,omitempty"`
+}
+
+// ObservationReceipt acknowledges exactly what was stored.
+type ObservationReceipt struct {
+	Accepted []AcceptedChange `json:"accepted"`
+}
+
+// AcceptedChange names a change, or a settled path when the digest and the form are empty.
+type AcceptedChange struct {
+	InstanceID string `json:"instanceId"`
+
+	Path string `json:"path"`
+
+	Digest string `json:"digest,omitempty"`
+
+	Form ChangeForm `json:"form,omitempty"`
+}
+
+// Discovery says where to look for files that no release owns.
+type Discovery struct {
+	Include []string `json:"include"`
+
+	Exclude []string `json:"exclude,omitempty"`
+
+	// Content asks for the text of eligible files as well.
+	Content bool `json:"content,omitempty"`
+
+	// Request changes when somebody asks for another search.
+	Request int64 `json:"request,omitempty"`
+}
+
+// Inventory is the result of one search.
+type Inventory struct {
+	InstanceID string `json:"instanceId"`
+
+	Placement int64 `json:"placement"`
+
+	ReleaseID string `json:"releaseId"`
+
+	Request int64 `json:"request,omitempty"`
+
+	At time.Time `json:"at"`
+
+	// Complete is false when a limit ended the search, so files that are absent here may still exist.
+	Complete bool `json:"complete"`
+
+	Limit string `json:"limit,omitempty"`
+
+	Candidates []Candidate `json:"candidates"`
+
+	// Folders are the largest contributors to the search.
+	Folders []Folder `json:"folders,omitempty"`
+}
+
+type Candidate struct {
+	Path string `json:"path"`
+
+	Digest string `json:"digest,omitempty"`
+
+	Size int64 `json:"size"`
+
+	Modified time.Time `json:"modified"`
+
+	Content []byte `json:"content,omitempty"`
+
+	// Withheld is why the content is absent although policy asks for it.
+	Withheld string `json:"withheld,omitempty"`
+}
+
+type Folder struct {
+	Path string `json:"path"`
+
+	Files int `json:"files"`
+
+	Bytes int64 `json:"bytes"`
+}

@@ -31,6 +31,8 @@ requests to the control plane, so managed machines need no inbound access. The w
 | `POST /agent/v1/operations/{id}/results` | Record the final result |
 | `POST /agent/v1/evidence` | Deliver journalled audit events. Returns the highest sequence committed |
 | `GET /agent/v1/policies` | Read the signed policy bundle for this agent |
+| `POST /agent/v1/observations` | Send live changes, and receive which of them were stored |
+| `POST /agent/v1/inventories` | Send the result of a search for unmanaged files |
 | `GET /agent/v1/blobs/{digest}` | Read content referenced by a release assigned to this agent |
 | `GET /agent/v1/assets/{digest}` | Ask where to download an asset of such a release |
 | `GET /agent/v1/assets/{digest}/content` | Download it here when storage has no address of its own. Accepts `Range: bytes=N-` |
