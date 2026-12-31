@@ -4779,6 +4779,7 @@ components:
         password: {$ref: '#/components/schemas/NewPassword'}
     Grant:
       type: object
+      x-bounded: At most one warning for each permission.
       required: [id, subject, role, scopeId, included, approved, waiting, createdAt]
       properties:
         warnings: {$ref: '#/components/schemas/AccessWarnings'}
@@ -5036,6 +5037,7 @@ components:
         name: {$ref: '#/components/schemas/DisplayName'}
     ScopeArchive:
       type: object
+      x-bounded: At most what the configuration beneath the scope can violate.
       required: [groups, applications, instances, violations]
       properties:
         groups: {type: integer, description: 'Groups that are covered, including the scope itself.'}
@@ -5876,6 +5878,7 @@ components:
         message: {type: string}
     RevertResult:
       type: object
+      x-bounded: At most the entries that the reverted revisions changed.
       required: [draft, skipped, incomplete]
       properties:
         draft: {$ref: '#/components/schemas/Draft'}
@@ -6782,6 +6785,7 @@ components:
       x-enum-varnames: [LoopFormPatch, LoopFormContent, LoopFormAsset, LoopFormMissing, LoopFormWithheld]
     LoopChange:
       type: object
+      x-bounded: Only what concerns this file, and the instances of its application.
       description: One path of one instance with one content.
       required: [id, applicationId, environmentId, instanceId, instanceName, releaseId, path, form, state, count, firstAt, latestAt, origin, policy, updatedAt]
       properties:
@@ -6899,6 +6903,7 @@ components:
         reason: {type: string, minLength: 1, maxLength: 500}
     LoopDecisionResult:
       type: object
+      x-bounded: One answer for each change of the request.
       required: [items]
       properties:
         items: {type: array, items: {$ref: '#/components/schemas/LoopVerdict'}}
@@ -6982,6 +6987,7 @@ components:
         environmentId: {type: string, format: uuid}
     LoopReleaseResult:
       type: object
+      x-bounded: One answer for each target of the request.
       required: [items]
       properties:
         items: {type: array, items: {$ref: '#/components/schemas/LoopReleaseVerdict'}}
@@ -7353,6 +7359,7 @@ components:
         environmentId: {type: string, format: uuid}
     InstanceGrant:
       type: object
+      x-bounded: At most one warning for each permission.
       description: >-
         A grant on one instance.
       required: [id, subject, instance, role, createdAt]
