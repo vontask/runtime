@@ -36,6 +36,9 @@ var (
 	// closing ends a private key.
 	closing = regexp.MustCompile(`-----END [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----`)
 
+	// substitution finds a reference at the beginning of a value, with nothing but punctuation after it.
+	substitution = regexp.MustCompile(`^(\$+\{\{[^{}]*\}\}|\$+\{[^{}]*\})[ \t}\])/>"',;]*$`)
+
 	naming = regexp.MustCompile(`^[A-Za-z_][\w.\-]*$`)
 
 	directiveEndings = []string{".conf", ".cfg", ".cnf", ".config", ".rc", ""}
@@ -172,6 +175,11 @@ func (scanner *scanner) scanSettings(visit func(place place)) {
 
 			if pattern == directive {
 				begin = match[5]
+
+				// This is a setting with a separator, which was found as such.
+				if strings.IndexByte(":=", scanner.text[begin]) >= 0 {
+					continue
+				}
 			}
 
 			before, separator := byte(0), scanner.text[match[4]:match[5]]
@@ -453,6 +461,10 @@ func (scanner *scanner) readPlain(start int, begin int, end int) extent {
 	// The brace of a reference belongs to it, unlike one that ends an object around the value.
 	if whole := strings.TrimRight(rest, ",;"); isPlaceholder(whole) {
 		return extent{start: begin, end: begin + len(whole), clear: true}
+	}
+
+	if match := substitution.FindStringSubmatch(rest); match != nil {
+		return extent{start: begin, end: begin + len(match[1]), clear: true}
 	}
 
 	rest = strings.TrimRight(rest, ",;")

@@ -52,11 +52,11 @@ var (
 	parameter = regexp.MustCompile(`(?:[?&;]|(?:^|[\s"'])--?)([A-Za-z][\w.\-]*)[= ]["']?([^\s&"';,<>]+)`)
 
 	// reference finds a value that only refers to another one, also when a template escapes it.
-	reference = regexp.MustCompile(`^(\$?\$\{[^}]*\}|\$?\$\{\{.*\}\}|\$\([^)]*\)|\$[A-Z_][A-Z0-9_]*|\$\d|%[\w.\-]+%|` +
+	reference = regexp.MustCompile(`^(\$+\{[^}]*\}|\$+\{\{.*\}\}|\$\([^)]*\)|\$[A-Z_][A-Z0-9_]*|\$\d|%[\w.\-]+%|` +
 		`\{\{.*\}\}|<[^<>]*>|\[[A-Za-z _\-]+\]|\{[\w.\-]*\})$`)
 
 	// fallback finds the value that applies when a referenced variable is absent.
-	fallback = regexp.MustCompile(`^\$?\$\{[\w.\-]+:-?([^{}]+)\}$`)
+	fallback = regexp.MustCompile(`^\$+\{[\w.\-]+:-?([^{}]+)\}$`)
 
 	// sentence matches words that a message contains and a passphrase rarely does.
 	sentence = regexp.MustCompile(`(?i)\b(your|enter|the|is|must|please|invalid|incorrect|wrong|for|to|a|an|new|not|` +

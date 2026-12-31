@@ -634,6 +634,23 @@ func TestLargeFilesAreInspectedQuickly(t *testing.T) {
 	}
 }
 
+// A brace after a reference may end the object around it, and must not make the reference look like a value.
+func TestReferencesWithinObjects(t *testing.T) {
+	for _, content := range []string{
+		"db { password: ${x} }", "{password: ${x}}", "db { password: ${{ x }} }", "(secret: $${x})\n",
+	} {
+		if report, _ := inspect(t, nil, "app.conf", content); len(report.Findings) != 0 {
+			t.Errorf("%s: %v", content, describe(report))
+		}
+	}
+
+	const content = "db { password: correct-horse-9 }"
+
+	if _, masked := inspect(t, nil, "app.conf", content); masked != "db { password: ${app.password} }" {
+		t.Errorf("masked as %s", masked)
+	}
+}
+
 func FuzzInspect(f *testing.F) {
 	for _, content := range []string{
 		"password: 'a'\n# token: b\n", "{\"secret\": \"${a}\"}", "pass=$${x\n", "tokens: [\"", "password: |\n\t",
