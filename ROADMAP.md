@@ -50,14 +50,15 @@ Milestones are ordered by what later work relies on. Work may overlap where the 
 
 ## 1. Foundation and tooling
 
-- [ ] Architecture guides, domain vocabulary, and decision log
-- [ ] Regression catalogue drawn from the reference implementation
+- [x] Architecture guides, domain vocabulary, and decision log
+- [x] Regression catalogue drawn from the reference implementation
 - [ ] One command starts the complete development environment on Windows, macOS, and Linux. **Implemented:** not yet
   verified on macOS or Linux
-- [ ] Separate fast, integration, and end-to-end suites with isolated, cleaned-up resources
-- [ ] Continuous integration for Go, web, generated code, and container builds
-- [ ] Distinguishable development build versions
-- [ ] Tag-driven draft pre-releases with checksums, SBOM, and provenance
+- [x] Separate fast, integration, and end-to-end suites with isolated, cleaned-up resources
+- [x] Continuous integration for Go, web, generated code, and container builds
+- [x] Distinguishable development build versions
+- [ ] Tag-driven draft pre-releases with checksums, SBOM, and provenance. **Implemented:** never run, because no tag
+  exists
 - [ ] Deterministic simulation of agents, clocks, providers, and injected failures
 
 **Complete when** a new contributor can go from a clean checkout to a deployed test application using only documented
@@ -65,22 +66,22 @@ tasks, and CI runs every suite on `main`.
 
 ## 2. Permissions and workspace isolation
 
-- [ ] First administrator setup, password sign-in, and revocable sessions
-- [ ] API tokens with scoped grants, shown once and revocable
-- [ ] Roles granted at any scope, optionally limited to an environment
-- [ ] Impact-based authorisation for shared configuration
-- [ ] Workspace isolation enforced by queries and by database constraints
+- [x] First administrator setup, password sign-in, and revocable sessions
+- [x] API tokens with scoped grants, shown once and revocable
+- [x] Roles granted at any scope, optionally limited to an environment
+- [x] Impact-based authorisation for shared configuration
+- [x] Workspace isolation enforced by queries and by database constraints
 - [ ] Custom roles and separate control of mandatory configuration
 - [ ] Single sign-on through OpenID Connect
-- [ ] Rate limits for authentication and expensive requests
+- [ ] Rate limits for authentication and expensive requests. **Partial:** sign-in only
 
 **Complete when** tests exercise every public endpoint as another workspace's member, an out-of-scope member, and a
 revoked principal, and none of them can read or change protected data.
 
 ## 3. Core application management
 
-- [ ] Workspaces and user-defined environments with stable identity
-- [ ] Hierarchical groups and applications that can be renamed and moved safely
+- [x] Workspaces and user-defined environments with stable identity
+- [x] Hierarchical groups and applications that can be renamed and moved safely
 - [x] Targets holding replicas, provider, placement, and active release
 - [x] Instances with separate desired and observed state
 - [ ] Archival and deletion with retained history
@@ -92,7 +93,7 @@ history or changing permissions unexpectedly.
 ## 4. Versioned storage and inheritance
 
 - [x] Drafts with atomic publication and entry-level conflict detection
-- [ ] Immutable revisions with history and diffs
+- [x] Immutable revisions with history and diffs
 - [ ] Revert to an earlier revision as a new revision
 - [x] Layered resolution across scopes and environments with recorded provenance
 - [x] Selectors, exclusions, and mandatory entries
@@ -105,10 +106,10 @@ history or changing permissions unexpectedly.
 
 ## 5. Patches, variables, and secrets
 
-- [ ] Semantic patches for YAML, JSON, TOML, and properties
-- [ ] Comment and order preservation as documented for each format
-- [ ] Patch derivation from an edited document
-- [ ] Three-way reconciliation with explicit conflicts
+- [x] Semantic patches for YAML, JSON, TOML, and properties
+- [x] Comment and order preservation as documented for each format
+- [x] Patch derivation from an edited document
+- [x] Three-way reconciliation with explicit conflicts
 - [x] Layered variables with explicit template files
 - [x] Encrypted secrets with immutable versions and audited reveal
 - [ ] Secret rotation that identifies affected applications and creates their releases
@@ -120,7 +121,7 @@ API responses from the full test suite finds no secret values.
 
 ## 6. Agents and deployment integrity
 
-- [ ] Single-use enrolment and outbound-only agent communication
+- [x] Single-use enrolment and outbound-only agent communication
 - [x] Durable operations with leases, fencing, bounded attempts, and idempotency
 - [x] Verified staging, journalled promotion, and managed-file ownership
 - [x] Recovery from a crash at any promotion step
@@ -153,7 +154,7 @@ each operation end in a complete release with unmanaged files unchanged.
 - [x] Deployment and operation progress with live updates
 - [ ] Members, grants, tokens, and audit activity. **Implemented:** not yet verified against the real server
 - [x] CLI with structured output, stable exit codes, and non-interactive authentication
-- [ ] CLI parity with every public API operation
+- [x] CLI parity with every public API operation
 - [ ] MCP server using the caller's own Runtime permissions
 - [ ] Accessibility audit against WCAG 2.2 AA
 
@@ -315,7 +316,8 @@ history, and one workspace's load cannot stop another's operations.
 
 ## 17. Native execution and operations
 
-Runtime becomes able to replace Pterodactyl v2 and Pelican completely, for any kind of application and without a separate
+Runtime becomes able to replace Pterodactyl v2 and Pelican completely, for any kind of application and without a
+separate
 game server subsystem. [Native Execution](+docs/native-execution.md) holds the rules and the contracts that must change
 first. The phases are ordered. This milestone is not part of any release stage until it is scheduled.
 
@@ -370,7 +372,8 @@ Depends on phase B and milestones 7, 8, 12, and 13.
 - [ ] Settings for one instance, and delegated access to console, files, backups, or schedules alone
 - [ ] Every operation available through the dashboard, API, and CLI, and through MCP where it is suitable
 
-**Complete when** someone with delegated access can run an application day to day without a panel or machine login, tests
+**Complete when** someone with delegated access can run an application day to day without a panel or machine login,
+tests
 prove that no console, file, or schedule route bypasses permissions, policies, or auditing, and a backup restored on
 another machine passes verification.
 
@@ -403,8 +406,8 @@ machine failure without the panel, and no capability in the matrix is unresolved
 
 ## Next workstreams
 
-1. Finish and verify the initial vertical slice across milestones 1 to 7.
-2. Policies, proposals, approvals, and audit sealing.
-3. Asset management on local and S3-compatible storage.
-4. The Pterodactyl provider and a shared provider contract suite.
-5. Lifecycle hooks and rolling restarts.
+1. Finish milestones 1 to 8 for the Docker and file providers, starting with agent recovery and isolation.
+2. Asset management on local and S3-compatible storage.
+3. The Pterodactyl provider and a shared provider contract suite.
+4. Lifecycle hooks and rolling restarts.
+5. Signed policy bundles and drift observation, in preparation for Loop.

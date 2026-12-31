@@ -15,3 +15,40 @@ configured servers. A control plane holds application definitions, shared config
 run beside the applications, deploy exact releases, and report what they observe.
 
 It does not create machines, networks, or operating systems. Use Terraform, Ansible, or your existing tools for those.
+
+## What works today
+
+The end-to-end tests cover the path from an empty server to a running container: enrolling an agent, publishing
+configuration, deploying it, rolling back a failed release, and following each step in the API, CLI, and dashboard.
+
+- **Configuration:** drafts, inheritance across groups and environments, semantic patches, variables, encrypted secrets,
+  and reproducible releases.
+- **Deployment:** placement, limited rollouts, readiness checks, crash recovery, and rollback, for Docker containers
+  and for files that another system runs.
+- **Control:** scoped permissions, optional approval policies, and a tamper-evident audit log.
+
+Not available yet: Pterodactyl and other providers, storage for large assets, lifecycle hooks, metrics, an MCP server,
+and Loop, which will reconcile changes made directly on instances. The [roadmap](ROADMAP.md) has the exact status.
+
+## Development
+
+You need Go 1.27, Node 24, pnpm, Git, and Docker with Compose. With [Task](https://taskfile.dev) installed:
+
+```sh
+task setup
+task dev
+```
+
+`task dev` starts PostgreSQL, the server, the dashboard, and an agent, then prints an address and sign-in details.
+`task test` runs the fast tests. The [development guide](+docs/development-workflow.md) lists every task and shows how
+to
+run them without installing Task. Contributors and agents should start with [AGENTS.md](AGENTS.md).
+
+## Releases
+
+Nothing has been released. A release will always be a version tag with published artifacts, described in
+[Release Management](+docs/release-management.md). Do not treat `main` as one.
+
+## Licence
+
+[GNU Affero General Public License v3.0](LICENSE). The self-hosted product includes every feature.
