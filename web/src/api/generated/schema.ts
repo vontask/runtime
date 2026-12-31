@@ -4499,7 +4499,7 @@ export interface paths {
         put?: never;
         /**
          * Put discovered files into a draft.
-         * @description Adds the files to an open draft of the caller, or to a new one. Each file is decided on its own. Runtime imports the content it collected, and never a file whose content was withheld. When several of the files have the same path in one target, their content must agree, or all of them are refused with `content_differs`. When every file is refused, the request fails with `nothing_imported`, `details.items` holds the results, and no draft is created.
+         * @description Adds the files to an open draft of the caller, or to a new one, at their application or at a scope above it. Each file is decided on its own. Runtime imports the text it collected. A binary or large file becomes a reference to an asset with the same digest, and is refused with `asset_missing` until somebody uploads one. A file that looks like credentials, a database, a log, or session data is never imported. When several of the files have the same path in one destination, their content must agree, or all of them are refused with `content_differs`. When every file is refused, the request fails with `nothing_imported`, `details.items` holds the results, and no draft is created.
          */
         post: operations["importFiles"];
         delete?: never;
@@ -7282,11 +7282,6 @@ export interface components {
         SearchResult: {
             items: components["schemas"]["SearchOutcome"][];
         };
-        /**
-         * @description `environment` changes the instance's environment only. `application` changes every environment of it.
-         * @enum {string}
-         */
-        FileDestination: "environment" | "application";
         FileImport: {
             fileIds: string[];
             /**
@@ -7296,7 +7291,16 @@ export interface components {
             draftId?: string;
             /** @description The title of a new draft. */
             title?: string;
-            destination: components["schemas"]["FileDestination"];
+            /**
+             * Format: uuid
+             * @description The application of the files, or a group or the workspace above it. Every application beneath receives the files. Without it, each file goes to its own application.
+             */
+            scopeId?: string;
+            /**
+             * Format: uuid
+             * @description The environment that receives the files. Without it, every environment does.
+             */
+            environmentId?: string;
             /** @description True keeps text such as `${name}` as references that a release resolves. Otherwise such text is escaped, so that a release contains exactly what the instance holds. */
             template: boolean;
         };
@@ -7307,6 +7311,8 @@ export interface components {
             /** @description Why the file was refused. */
             code?: string;
             message?: string;
+            /** @description How many applications beneath the scope of an import would receive the file as well. Those that replace or exclude the path themselves are not counted. */
+            otherApplications?: number;
         };
         FileImportResult: {
             /** Format: uuid */

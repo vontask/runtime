@@ -673,24 +673,6 @@ func (e EntryKind) Valid() bool {
 	}
 }
 
-// Defines values for FileDestination.
-const (
-	DestinationApplication FileDestination = "application"
-	DestinationEnvironment FileDestination = "environment"
-)
-
-// Valid indicates whether the value is a known member of the FileDestination enum.
-func (e FileDestination) Valid() bool {
-	switch e {
-	case DestinationApplication:
-		return true
-	case DestinationEnvironment:
-		return true
-	default:
-		return false
-	}
-}
-
 // Defines values for FileKind.
 const (
 	EntryFile   FileKind = "file"
@@ -3407,9 +3389,6 @@ type FileDelete struct {
 	Paths   []LivePath   `json:"paths"`
 }
 
-// FileDestination `environment` changes the instance's environment only. `application` changes every environment of it.
-type FileDestination string
-
 // FileDismissal defines model for FileDismissal.
 type FileDismissal struct {
 	// Dismissed False returns the files to the candidates.
@@ -3459,12 +3438,15 @@ type FileExtract struct {
 
 // FileImport defines model for FileImport.
 type FileImport struct {
-	// Destination `environment` changes the instance's environment only. `application` changes every environment of it.
-	Destination FileDestination `json:"destination"`
-
 	// DraftID An open draft of the caller. A new one is created without it.
-	DraftID *openapi_types.UUID  `json:"draftId,omitempty"`
-	FileIds []openapi_types.UUID `json:"fileIds"`
+	DraftID *openapi_types.UUID `json:"draftId,omitempty"`
+
+	// EnvironmentID The environment that receives the files. Without it, every environment does.
+	EnvironmentID *openapi_types.UUID  `json:"environmentId,omitempty"`
+	FileIds       []openapi_types.UUID `json:"fileIds"`
+
+	// ScopeID The application of the files, or a group or the workspace above it. Every application beneath receives the files. Without it, each file goes to its own application.
+	ScopeID *openapi_types.UUID `json:"scopeId,omitempty"`
 
 	// Template True keeps text such as `${name}` as references that a release resolves. Otherwise such text is escaped, so that a release contains exactly what the instance holds.
 	Template bool `json:"template"`
@@ -3520,6 +3502,9 @@ type FileOutcome struct {
 	Code    *string            `json:"code,omitempty"`
 	FileID  openapi_types.UUID `json:"fileId"`
 	Message *string            `json:"message,omitempty"`
+
+	// OtherApplications How many applications beneath the scope of an import would receive the file as well. Those that replace or exclude the path themselves are not counted.
+	OtherApplications *int `json:"otherApplications,omitempty"`
 }
 
 // FileText defines model for FileText.

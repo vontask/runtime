@@ -12,6 +12,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 
+	"github.com/vontask/runtime/internal/control/access"
 	"github.com/vontask/runtime/internal/control/configuration"
 	"github.com/vontask/runtime/internal/control/database"
 	"github.com/vontask/runtime/internal/control/fault"
@@ -26,7 +27,7 @@ const defaultTitle = "Import discovered files"
 
 // slot is where an imported file belongs. The environment is zero for a file of every environment.
 type slot struct {
-	application uuid.UUID
+	scope uuid.UUID
 
 	environment uuid.UUID
 
@@ -40,6 +41,9 @@ type parcel struct {
 	content string
 
 	template bool
+
+	// asset is set when the content is already in asset storage, and the text is empty then.
+	asset *configuration.AssetPin
 
 	// digest is that of the content as the draft stores it.
 	digest string
@@ -104,6 +108,16 @@ func (handler *Handler) adopt(
 		title = *body.Title
 	}
 
+	if body.ScopeID != nil {
+		request := access.Request{
+			Workspace: workspace, Scope: *body.ScopeID, Environment: body.EnvironmentID, Permission: access.ConfigWrite,
+		}
+
+		if err := access.Require(ctx, tx, request); err != nil {
+			return result, err
+		}
+	}
+
 	// Discarding a draft locks it before its files, so this does as well.
 	draft, err := configuration.OpenDraft(ctx, tx, workspace, body.DraftID, title)
 
@@ -118,7 +132,13 @@ func (handler *Handler) adopt(
 	}
 
 	work := &intake{workspace: workspace, body: body, outcomes: make(map[uuid.UUID]generated.FileOutcome, len(files))}
-	parcels, err := handler.sort(ctx, work, files)
+	assets, err := work.stock(ctx, tx, files)
+
+	if err != nil {
+		return result, err
+	}
+
+	parcels, err := handler.sort(ctx, work, files, assets)
 
 	if err != nil {
 		return result, err
@@ -150,8 +170,32 @@ func (work *intake) refuse(id uuid.UUID, code string, message string) {
 	work.outcomes[id] = generated.FileOutcome{FileID: id, Code: &code, Message: &message}
 }
 
+// stock finds the assets that hold what the binary and large files do.
+func (work *intake) stock(
+	ctx context.Context,
+	source database.Source,
+	files map[uuid.UUID]*stored,
+) (map[string]configuration.AssetPin, error) {
+	var digests []string
+
+	for _, file := range files {
+		if file.bulky() && file.digest != nil {
+			digests = append(digests, *file.digest)
+		}
+	}
+
+	return configuration.FindAssets(ctx, source, work.workspace, digests)
+}
+
 // sort refuses the files that cannot be imported at all, and groups the others by where they belong.
-func (handler *Handler) sort(ctx context.Context, work *intake, files map[uuid.UUID]*stored) ([]*parcel, error) {
+func (handler *Handler) sort(
+	ctx context.Context,
+	work *intake,
+	files map[uuid.UUID]*stored,
+	assets map[string]configuration.AssetPin,
+) ([]*parcel, error) {
+	const differs = "The chosen files hold different content for this path. Choose one."
+
 	groups := map[slot]*parcel{}
 	differing := map[slot]bool{}
 
@@ -170,30 +214,32 @@ func (handler *Handler) sort(ctx context.Context, work *intake, files map[uuid.U
 			continue
 		}
 
-		content, err := handler.open(ctx, file)
+		key, failure := work.direct(file)
+
+		if failure != nil {
+			work.refuse(id, failure.Code, failure.Message)
+
+			continue
+		}
+
+		held, failure, err := handler.pack(ctx, file, assets)
 
 		if err != nil {
 			return nil, err
 		}
 
-		// What was stored may date from an earlier version of these rules.
-		if discovery.Judge(file.path, []byte(content)) != "" {
-			work.refuse(id, "content_withheld", "This file cannot be imported because of what it appears to hold.")
+		if failure != nil {
+			work.refuse(id, failure.Code, failure.Message)
 
 			continue
 		}
 
-		key := slot{application: file.spot.application, path: file.path}
-
-		if work.body.Destination == generated.DestinationEnvironment {
-			key.environment = file.spot.environment
-		}
-
 		if groups[key] == nil {
-			groups[key] = &parcel{slot: key, content: content}
+			held.slot = key
+			groups[key] = held
 		}
 
-		differing[key] = differing[key] || groups[key].content != content
+		differing[key] = differing[key] || !groups[key].agrees(held)
 		groups[key].files = append(groups[key].files, file)
 	}
 
@@ -202,13 +248,15 @@ func (handler *Handler) sort(ctx context.Context, work *intake, files map[uuid.U
 	for key, group := range groups {
 		if differing[key] {
 			for _, file := range group.files {
-				work.refuse(file.id, "content_differs", "The chosen files hold different content for this path. Choose one.")
+				work.refuse(file.id, "content_differs", differs)
 			}
 
 			continue
 		}
 
-		group.prepare(work.body.Template)
+		if group.asset == nil {
+			group.prepare(work.body.Template)
+		}
 
 		parcels = append(parcels, group)
 	}
@@ -217,7 +265,7 @@ func (handler *Handler) sort(ctx context.Context, work *intake, files map[uuid.U
 	slices.SortFunc(parcels, func(first *parcel, second *parcel) int {
 		return cmp.Or(
 			strings.Compare(first.digest, second.digest), strings.Compare(first.slot.path, second.slot.path),
-			order(first.slot.application, second.slot.application),
+			order(first.slot.scope, second.slot.scope),
 			order(first.slot.environment, second.slot.environment),
 		)
 	})
@@ -236,9 +284,83 @@ func (file *stored) examine() *fault.Error {
 		return fault.Conflict("path_managed", "The active release already owns this path.")
 	case file.state == generated.DiscoveredGone:
 		return fault.Conflict("file_gone", "The file no longer exists on its instance.")
+	case file.bulky():
+		return nil
 	default:
 		return file.refusal
 	}
+}
+
+// bulky reports whether only the kind or the size of the content kept it from being collected. The name is judged
+// again, so that nothing else reaches a draft because an agent called it binary.
+func (file *stored) bulky() bool {
+	return (file.withheld == discovery.Binary || file.withheld == discovery.TooLarge) &&
+		discovery.JudgeName(file.path) == ""
+}
+
+// direct returns where the file belongs.
+func (work *intake) direct(file *stored) (slot, *fault.Error) {
+	key := slot{scope: file.spot.application, path: file.path}
+
+	if work.body.ScopeID != nil {
+		key.scope = *work.body.ScopeID
+	}
+
+	if work.body.EnvironmentID != nil {
+		key.environment = *work.body.EnvironmentID
+	}
+
+	if !slices.Contains(file.lineage, key.scope) {
+		return key, fault.Conflict("scope_mismatch", "The file's application is not beneath the chosen scope.")
+	}
+
+	if key.environment != uuid.Nil && key.environment != file.spot.environment {
+		return key, fault.Conflict("environment_mismatch", "The file belongs to an instance of another environment.")
+	}
+
+	return key, nil
+}
+
+// pack returns the content of one file, or why it cannot be imported.
+func (handler *Handler) pack(
+	ctx context.Context,
+	file *stored,
+	assets map[string]configuration.AssetPin,
+) (*parcel, *fault.Error, error) {
+	if file.bulky() {
+		if file.digest != nil {
+			if pin, exists := assets[*file.digest]; exists {
+				return &parcel{asset: &pin}, nil, nil
+			}
+		}
+
+		return nil, fault.Conflict(
+			"asset_missing", "Binary and large files are imported from asset storage. Upload this file as an asset first.",
+		), nil
+	}
+
+	content, err := handler.open(ctx, file)
+
+	if err != nil {
+		return nil, nil, err
+	}
+
+	// What was stored may date from an earlier version of these rules.
+	if discovery.Judge(file.path, []byte(content)) != "" {
+		return nil, fault.Conflict(
+			"content_withheld", "This file cannot be imported because of what it appears to hold.",
+		), nil
+	}
+
+	return &parcel{content: content}, nil, nil
+}
+
+func (parcel *parcel) agrees(other *parcel) bool {
+	if parcel.asset == nil || other.asset == nil {
+		return parcel.asset == other.asset && parcel.content == other.content
+	}
+
+	return *parcel.asset == *other.asset
 }
 
 // prepare escapes text that a release would otherwise replace. A file without such text needs no template.
@@ -264,10 +386,16 @@ func (work *intake) contribute(ctx context.Context, tx pgx.Tx, draft uuid.UUID, 
 		return err
 	}
 
+	others, err := work.count(ctx, tx, parcels)
+
+	if err != nil {
+		return err
+	}
+
 	var accepted []uuid.UUID
 	var spots []place
 
-	for _, parcel := range parcels {
+	for index, parcel := range parcels {
 		failure, err := work.submit(ctx, tx, draft, parcel, paths)
 
 		if err != nil {
@@ -281,7 +409,10 @@ func (work *intake) contribute(ctx context.Context, tx pgx.Tx, draft uuid.UUID, 
 				continue
 			}
 
-			work.outcomes[file.id] = generated.FileOutcome{FileID: file.id, Accepted: true}
+			work.outcomes[file.id] = generated.FileOutcome{
+				FileID: file.id, Accepted: true, OtherApplications: &others[index],
+			}
+
 			accepted = append(accepted, file.id)
 			spots = append(spots, file.spot)
 		}
@@ -295,7 +426,15 @@ func (work *intake) contribute(ctx context.Context, tx pgx.Tx, draft uuid.UUID, 
 		return fmt.Errorf("assign draft: %w", err)
 	}
 
-	details := map[string]any{"draftId": draft, "destination": work.body.Destination}
+	details := map[string]any{"draftId": draft}
+
+	if work.body.ScopeID != nil {
+		details["scopeId"] = *work.body.ScopeID
+	}
+
+	if work.body.EnvironmentID != nil {
+		details["environmentId"] = *work.body.EnvironmentID
+	}
 
 	return recordEach(ctx, tx, "discovered_file.imported", spots, details)
 }
@@ -326,6 +465,35 @@ func (work *intake) published(
 	return configuration.ListPaths(ctx, tx, work.workspace, destinations)
 }
 
+// count returns how many applications without a chosen file each parcel would reach.
+func (work *intake) count(ctx context.Context, source database.Source, parcels []*parcel) ([]int, error) {
+	contributions := make([]configuration.Contribution, len(parcels))
+	origins := make([][]uuid.UUID, len(parcels))
+
+	for index, parcel := range parcels {
+		contributions[index] = parcel.contribution()
+
+		for _, file := range parcel.files {
+			origins[index] = append(origins[index], file.spot.application)
+		}
+	}
+
+	return configuration.CountReached(ctx, source, work.workspace, contributions, origins)
+}
+
+func (parcel *parcel) contribution() configuration.Contribution {
+	contribution := configuration.Contribution{
+		Scope: parcel.slot.scope, Path: parcel.slot.path, Content: parcel.content, Template: parcel.template,
+		Asset: parcel.asset,
+	}
+
+	if parcel.slot.environment != uuid.Nil {
+		contribution.Environment = &parcel.slot.environment
+	}
+
+	return contribution
+}
+
 func (spot place) target() configuration.Destination {
 	return configuration.Destination{Application: spot.application, Environment: spot.environment}
 }
@@ -344,16 +512,8 @@ func (work *intake) submit(
 		}
 	}
 
-	contribution := configuration.Contribution{
-		Scope: parcel.slot.application, Path: parcel.slot.path, Content: parcel.content, Template: parcel.template,
-	}
-
-	if parcel.slot.environment != uuid.Nil {
-		contribution.Environment = &parcel.slot.environment
-	}
-
 	err := pgx.BeginFunc(ctx, tx, func(step pgx.Tx) error {
-		return configuration.Contribute(ctx, step, work.workspace, draft, contribution)
+		return configuration.Contribute(ctx, step, work.workspace, draft, parcel.contribution())
 	})
 
 	var failure *fault.Error

@@ -18,6 +18,7 @@ import (
 	"github.com/vontask/runtime/internal/control/httpapi"
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
 	"github.com/vontask/runtime/internal/control/secrets"
+	"github.com/vontask/runtime/internal/discovery"
 	"github.com/vontask/runtime/internal/protocol"
 )
 
@@ -201,7 +202,7 @@ func scanInventory(row pgx.CollectableRow) (generated.DiscoveryInventory, error)
 	inventory.Folders = make([]generated.DiscoveryFolder, len(folders))
 
 	for index, folder := range folders {
-		inventory.Folders[index] = generated.DiscoveryFolder{Path: folder.Path, Files: folder.Files, Bytes: folder.Bytes}
+		inventory.Folders[index] = generated.DiscoveryFolder(folder)
 	}
 
 	return inventory, nil
@@ -321,6 +322,12 @@ type stored struct {
 
 	expires *time.Time
 
+	// lineage leads from the workspace to the application.
+	lineage []uuid.UUID
+
+	// withheld is empty for a file whose text may be collected.
+	withheld discovery.Reason
+
 	// refusal is why the content cannot be used, whoever asks for it.
 	refusal *fault.Error
 
@@ -342,11 +349,11 @@ func findFiles(
 	statement := `
 		SELECT f.id, i.id, i.application_id, i.environment_id, f.path, f.digest, f.state, f.withheld, f.version,
 			f.ciphertext, f.nonce, f.wrapped_key, f.key_nonce, f.key_id, f.expires_at,
-			coalesce(f.expires_at > now(), false),
+			coalesce(f.expires_at > now(), false), s.lineage,
 			` + access.InstanceClause("i.id", "i.application_id", "i.environment_id", 5) + `
 				AND ` + access.Clause("i.application_id", "i.environment_id", 7) + `,
 			` + access.Clause("i.application_id", "i.environment_id", 9) + `
-		FROM discovery_files f JOIN instances i ON i.id = f.instance_id
+		FROM discovery_files f JOIN instances i ON i.id = f.instance_id JOIN scopes s ON s.id = i.application_id
 		WHERE f.workspace_id = $1 AND f.id = ANY ($2) AND i.removed_at IS NULL
 			AND ` + access.InstanceClause("i.id", "i.application_id", "i.environment_id", 3) + `
 		ORDER BY f.id ` + locking
@@ -355,7 +362,8 @@ func findFiles(
 
 	rows, err := tx.Query(
 		ctx, statement, workspace, ids, caller, access.Roles(access.InstanceRead), caller,
-		access.Roles(access.FileRead), caller, access.Roles(access.ConfigRead), caller, access.Roles(access.ConfigWrite),
+		access.Roles(access.FileRead), caller, access.Roles(access.ConfigRead), caller,
+		access.Roles(access.ConfigWrite),
 	)
 
 	if err != nil {
@@ -375,7 +383,8 @@ func findFiles(
 		err := rows.Scan(
 			&file.id, &file.spot.instance, &file.spot.application, &file.spot.environment, &file.path, &file.digest,
 			&file.state, &withheld, &file.version, &file.sealed.Ciphertext, &file.sealed.Nonce, &file.sealed.Wrapped,
-			&file.sealed.Binding, &key, &file.expires, &available, &file.reads, &file.edits,
+			&file.sealed.Binding, &key, &file.expires, &available, &file.lineage, &file.reads,
+			&file.edits,
 		)
 
 		if err != nil {
@@ -387,6 +396,7 @@ func findFiles(
 		}
 
 		if withheld != nil {
+			file.withheld = discovery.Reason(*withheld)
 			file.refusal = fault.Conflict("content_withheld", "The content of this file was not collected.").
 				Detailed(map[string]any{"withheld": *withheld})
 		} else if !available {
