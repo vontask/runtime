@@ -270,10 +270,12 @@ placed using only public interfaces.
 ## 13. Loop and discovery
 
 - [ ] Direct, proposal, observe, authoritative, and disabled policies with separate drift actions
-- [ ] Baselines and change detection on the agent
+- [ ] **Partial:** Baselines and change detection on the agent. The deployment engine finds changed files, compares them
+  with their baseline, and restores them with a backup. The agent does not call it yet
 - [ ] Inbound application of published configuration without a restart
 - [ ] Live edits returned as scoped patches with provenance
-- [ ] Protected substitutions restored before publication
+- [ ] **Partial:** Protected substitutions restored before publication. References are restored from recorded positions,
+  and secrets are withheld. Nothing is sent or published yet
 - [ ] Ownership when several instances edit one resource
 - [ ] Conflict, churn, oscillation, and destructive-change protection
 - [ ] Observable decisions and deferred changes

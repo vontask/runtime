@@ -15,14 +15,10 @@ func DerivePatch(format Format, before []byte, after []byte) (Patch, error) {
 		return Patch{}, err
 	}
 
-	patch := Patch{Operations: []Operation{}}
+	patch, err := deriveNodes(source.tree(), target.tree())
 
-	if err := deriveValue(&patch, source.tree(), target.tree(), nil, nil); err != nil {
+	if err != nil {
 		return Patch{}, err
-	}
-
-	if len(patch.Operations) > MaxOperations {
-		return Patch{}, newError(CodeSize, nil, "the documents differ in more than 10,000 places")
 	}
 
 	result, err := ApplyPatch(format, before, patch)
@@ -39,6 +35,20 @@ func DerivePatch(format Format, before []byte, after []byte) (Patch, error) {
 
 	if !equalNodes(written.tree(), target.tree()) {
 		return Patch{}, newError(CodeDocument, nil, "no patch can express the difference")
+	}
+
+	return patch, nil
+}
+
+func deriveNodes(source *node, target *node) (Patch, error) {
+	patch := Patch{Operations: []Operation{}}
+
+	if err := deriveValue(&patch, source, target, nil, nil); err != nil {
+		return Patch{}, err
+	}
+
+	if len(patch.Operations) > MaxOperations {
+		return Patch{}, newError(CodeSize, nil, "the documents differ in more than 10,000 places")
 	}
 
 	return patch, nil
@@ -66,6 +76,10 @@ func deriveFields(patch *Patch, source *node, target *node, segments []Segment, 
 		nested := extendPath(path, keyPart(field.name))
 		value := target.lookup(field.name)
 
+		if value == nil && field.value.hollow {
+			continue
+		}
+
 		var err error
 
 		if value == nil {
@@ -80,7 +94,7 @@ func deriveFields(patch *Patch, source *node, target *node, segments []Segment, 
 	}
 
 	for _, field := range target.present() {
-		if source.lookup(field.name) != nil {
+		if source.lookup(field.name) != nil || field.value.hollow {
 			continue
 		}
 

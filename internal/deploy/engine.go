@@ -50,6 +50,12 @@ var (
 	// ErrUnavailable reports that the requested release was never promoted or confirmed.
 	ErrUnavailable = errors.New("no such local release")
 
+	// ErrNoSource reports a file whose template or secrets were not recorded, so a change to it cannot be described.
+	ErrNoSource = errors.New("no source recorded")
+
+	// ErrChanged reports a live file that kept changing while it was being read or replaced.
+	ErrChanged = errors.New("file changed meanwhile")
+
 	// ErrSpace reports a release that would not fit on the disk.
 	ErrSpace = errors.New("not enough disk space")
 )
@@ -162,6 +168,9 @@ type State struct {
 
 	// Residue names installations that an unfinished promotion may have placed in part.
 	Residue []string `json:"residue,omitempty"`
+
+	// Marked is true once a promotion has left Runtime's own directory among the live files.
+	Marked bool `json:"marked,omitempty"`
 }
 
 // Open prepares the directory layout. The caller must close the engine.

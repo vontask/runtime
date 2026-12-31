@@ -40,6 +40,9 @@ type node struct {
 	// bound is set on YAML anchors and aliases, and on mappings that use a merge key.
 	bound bool
 
+	// hollow is set on a mapping that became empty because its keys were omitted from a comparison.
+	hollow bool
+
 	items []*node
 
 	fields []*field
