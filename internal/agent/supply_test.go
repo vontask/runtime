@@ -1,0 +1,135 @@
+package agent
+
+import (
+	"errors"
+	"net"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"testing"
+
+	"github.com/vontask/runtime/internal/protocol"
+	"github.com/vontask/runtime/internal/release"
+)
+
+func (r *rig) serving(id, content string, names ...string) *protocol.Release {
+	r.t.Helper()
+	source := r.release(id, id, content)
+	for index, name := range names {
+		source.Manifest.Workload.Ports = append(source.Manifest.Workload.Ports, release.Port{Name: name, Container: 8080 + index})
+	}
+	var err error
+	if _, source.Digest, err = release.EncodeManifest(source.Manifest); err != nil {
+		r.t.Fatal(err)
+	}
+
+	return source
+}
+
+func TestAgentSuppliesInstanceValues(t *testing.T) {
+	r := newRig(t)
+	r.location = "203.0.113.7"
+	stop := r.start()
+	const text = "${runtime.instance.ordinal} ${runtime.agent.id} ${runtime.agent.name} ${runtime.machine.address} ${runtime.port.web}"
+	push := func(id string, source *protocol.Release) protocol.Result {
+		t.Helper()
+		r.push(protocol.Operation{ID: id, Kind: protocol.KindDeploy, Ordinal: 2, Running: true, Release: source})
+
+		return r.result(id)
+	}
+	succeed(t, push("o1", r.serving("r1", text, "web")))
+	fields := strings.Fields(r.live("i1", "app.yml"))
+	if len(fields) != 5 || fields[0] != "2" || fields[1] != "agent" || fields[3] != "203.0.113.7" {
+		t.Fatalf("rendered = %q", fields)
+	}
+	number, err := strconv.Atoi(fields[4])
+	if err != nil || number < 20000 || number > 29999 {
+		t.Fatalf("port = %q", fields[4])
+	}
+	// A release without the port, a restart of the agent, and a return to the port keep the number.
+	succeed(t, push("o2", r.serving("r2", "none")))
+	stop()
+	r.start()
+	succeed(t, push("o3", r.serving("r3", "again ${runtime.port.web}", "web", "admin")))
+	if got := r.live("i1", "app.yml"); got != "again "+fields[4] {
+		t.Fatalf("rendered = %q, want port %s", got, fields[4])
+	}
+	settled := settlement{}
+	if err := readRecord(filepath.Join(r.directory, "instances", "i1", "instance.json"), &settled); err != nil || settled.Ports["admin"] == number || len(settled.Ports) != 2 {
+		t.Fatalf("ports = %v, %v", settled.Ports, err)
+	}
+	result := push("o4", r.serving("r4", "${runtime.port.other}", "web"))
+	if result.Status != protocol.StatusFailed || result.Code != codeUndefined || r.live("i1", "app.yml") != "again "+fields[4] {
+		t.Fatalf("result = %+v", result)
+	}
+}
+
+func TestPortsAreAllocatedOnceAndExhaust(t *testing.T) {
+	busy := map[int]bool{101: true}
+	ports := &registry{limits: Range{100, 104}, held: map[string]map[string]int{}, taken: func(port release.Port) bool { return busy[port.Host] }}
+	web, fixed := release.Port{Name: "web"}, release.Port{Name: "fixed", Host: 103}
+	first, err := ports.assign("a", []release.Port{web, fixed}, nil)
+	if err != nil || len(first) != 1 || first["web"] == 101 || first["web"] == 103 {
+		t.Fatalf("first = %v, %v", first, err)
+	}
+	second, err := ports.assign("b", []release.Port{web}, nil)
+	if err != nil || second["web"] == first["web"] || second["web"] == 101 {
+		t.Fatalf("second = %v, %v", second, err)
+	}
+	// Its own application is what uses the port, unless it is not running.
+	busy[first["web"]] = true
+	web.Host = first["web"]
+	if again, err := ports.assign("a", []release.Port{{Name: "web"}}, []release.Port{web}); err != nil || again["web"] != first["web"] {
+		t.Fatalf("again = %v, %v", again, err)
+	}
+	moved, err := ports.assign("a", []release.Port{{Name: "web"}}, nil)
+	if err != nil || moved["web"] == first["web"] {
+		t.Fatalf("moved = %v, %v", moved, err)
+	}
+	for number := 100; number <= 104; number++ {
+		busy[number] = true
+	}
+	if _, err := ports.assign("c", []release.Port{{Name: "web"}}, nil); !errors.Is(err, errPorts) {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestOccupiedPortIsRecognised(t *testing.T) {
+	listener, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	port := release.Port{Name: "web", Host: listener.Addr().(*net.TCPAddr).Port}
+	if !occupied(port) {
+		t.Error("a used tcp port counts as free")
+	}
+	_ = listener.Close()
+	if occupied(port) {
+		t.Error("a free tcp port counts as used")
+	}
+	packets, err := net.ListenPacket("udp4", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer packets.Close()
+	if !occupied(release.Port{Protocol: "udp", Host: packets.LocalAddr().(*net.UDPAddr).Port}) {
+		t.Error("a used udp port counts as free")
+	}
+}
+
+func TestDamagedRecordKeepsItsPorts(t *testing.T) {
+	r := newRig(t)
+	stop := r.start()
+	succeed(t, r.deploy("o1", r.serving("r1", "${runtime.port.web}", "web")))
+	before := r.live("i1", "app.yml")
+	stop()
+	if err := os.WriteFile(filepath.Join(r.directory, "instances", "i1", "instance.json"), []byte("{"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	r.start()
+	succeed(t, r.deploy("o2", r.serving("r2", "now ${runtime.port.web}", "web")))
+	if got := r.live("i1", "app.yml"); got != "now "+before {
+		t.Fatalf("rendered = %q, want %s", got, before)
+	}
+}

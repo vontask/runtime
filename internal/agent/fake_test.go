@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -95,7 +96,11 @@ type plane struct {
 	dropped int
 	revoked bool
 	// order lists accepted requests by kind.
-	order   []string
+	order  []string
+	fences []protocol.Fence
+	// lost is how many more enrolments succeed without the agent hearing about it, and owner is the credential used.
+	lost    int
+	owner   string
 	onRenew func()
 }
 
@@ -133,7 +138,7 @@ func (fake *plane) ServeHTTP(writer http.ResponseWriter, request *http.Request) 
 
 		return
 	}
-	if request.Header.Get(protocol.HeaderVersion) != "1" {
+	if request.Header.Get(protocol.HeaderVersion) != strconv.Itoa(protocol.Version) {
 		refuse(writer, http.StatusBadRequest, codeProtocol)
 
 		return
@@ -141,17 +146,24 @@ func (fake *plane) ServeHTTP(writer http.ResponseWriter, request *http.Request) 
 	if request.URL.Path == protocol.PathEnrol {
 		var enrolment protocol.Enrolment
 		_ = json.NewDecoder(request.Body).Decode(&enrolment)
-		if enrolment.Token != "token" || fake.enrolled > 0 {
+		if enrolment.Token != "token" || (fake.enrolled > 0 && enrolment.Credential != fake.owner) {
 			refuse(writer, http.StatusUnauthorized, "unauthorised")
 
 			return
 		}
-		fake.enrolled++
-		_ = json.NewEncoder(writer).Encode(protocol.Identity{AgentID: "agent", Credential: "credential"})
+		fake.enrolled, fake.owner = 1, enrolment.Credential
+		if fake.lost > 0 {
+			fake.lost--
+			refuse(writer, http.StatusBadGateway, "")
+
+			return
+		}
+		_ = json.NewEncoder(writer).Encode(protocol.Identity{AgentID: "agent", Name: "host"})
 
 		return
 	}
-	if request.Header.Get("Authorization") != "Bearer credential" || fake.revoked {
+	bearer := strings.TrimPrefix(request.Header.Get("Authorization"), "Bearer ")
+	if release.HashContent([]byte(bearer)) != fake.owner || fake.revoked {
 		refuse(writer, http.StatusUnauthorized, "unauthorised")
 
 		return
@@ -174,7 +186,7 @@ func (fake *plane) ServeHTTP(writer http.ResponseWriter, request *http.Request) 
 		var report protocol.Report
 		_ = json.NewDecoder(request.Body).Decode(&report)
 		fake.reports = append(fake.reports, report)
-		writer.WriteHeader(http.StatusNoContent)
+		_ = json.NewEncoder(writer).Encode(protocol.Verdict{Fenced: fake.fences})
 	case request.URL.Path == protocol.PathClaims:
 		if len(fake.queue) == 0 {
 			writer.WriteHeader(http.StatusNoContent)
@@ -225,6 +237,7 @@ func (fake *plane) ServeHTTP(writer http.ResponseWriter, request *http.Request) 
 type process struct {
 	spec    Spec
 	digest  string
+	owner   string
 	running bool
 	number  int
 	started time.Time
@@ -287,7 +300,7 @@ func (item *process) observation() Observation {
 	}
 	started := item.started
 
-	return Observation{Exists: true, State: state, Digest: item.digest, Process: fmt.Sprint(item.number), Started: &started}
+	return Observation{Exists: true, Owner: item.owner, State: state, Digest: item.digest, Process: fmt.Sprint(item.number), Started: &started, Ports: item.spec.Workload.Ports}
 }
 
 func (fake *engine) Observe(_ context.Context, instance string) (Observation, error) {
@@ -426,6 +439,7 @@ type rig struct {
 	plane     *plane
 	engine    *engine
 	directory string
+	location  string
 	logs      *logBuffer
 	fault     func(string) error
 }
@@ -500,6 +514,9 @@ func (r *rig) release(id, image, content string) *protocol.Release {
 func (r *rig) push(operation protocol.Operation) {
 	if operation.Attempt == 0 {
 		operation.Attempt = 1
+	}
+	if operation.Placement == 0 {
+		operation.Placement = 1
 	}
 	if operation.Provider == "" {
 		operation.Provider = "docker"

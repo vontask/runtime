@@ -3,7 +3,7 @@ import {Navigate, useNavigate} from "@tanstack/react-router";
 import {useState} from "react";
 import type {ReactElement} from "react";
 
-import {api, settle} from "@/api/client";
+import {signOut} from "@/api/client";
 import {principalQuery} from "@/api/queries";
 import {readPreference} from "@/app/preference";
 import {WorkspaceDialog} from "@/features/settings/workspace-dialog";
@@ -20,8 +20,14 @@ export function WelcomePage(): ReactElement | null {
     const navigate = useNavigate();
 
     const departure = useMutation({
-        mutationFn: () => settle(api.DELETE("/sessions/current")),
-        onSettled: async () => {
+        mutationFn: signOut,
+        onSettled: async address => {
+            if (address !== undefined) {
+                location.assign(address);
+
+                return;
+            }
+
             await navigate({to: "/sign-in"});
 
             client.clear();

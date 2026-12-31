@@ -30,5 +30,25 @@ func TestDashboard(t *testing.T) {
 		t.Errorf("one deployment started the application %d times", count-before)
 	}
 
+	stack.web("playwright", "test", "--config", "playwright.live.config.ts", "operations")
+	app.survived()
+
 	app.search()
+}
+
+// survived checks outside the browser that revoking the agent left the application running.
+func (app *journey) survived() {
+	app.t.Helper()
+
+	instances := app.must("", "instance", "list", "--app", application, "--env", environment).list("items")
+
+	if len(instances) != 1 {
+		app.t.Fatalf("there are %d instances, want 1", len(instances))
+	}
+
+	running := app.docker("inspect", "--format", "{{.State.Running}}", app.container(instances[0].text("id")))
+
+	if running != "true" {
+		app.t.Errorf("the container of a revoked agent is running: %s", running)
+	}
 }

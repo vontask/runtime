@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"slices"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -25,11 +24,12 @@ func (handler *Handler) ListGrants(
 	params generated.ListGrantsParams,
 ) {
 	statement := `
-		SELECT g.id, g.role, g.scope_id, g.environment_id, g.created_at, g.subject_id,
+		SELECT g.id, g.role, g.role_id, c.name, g.mapping_id, g.scope_id, g.environment_id, g.created_at, g.subject_id,
 			CASE WHEN g.user_id IS NULL THEN 'token' ELSE 'user' END, coalesce(u.name, t.name)
 		FROM grants g
 		LEFT JOIN users u ON u.id = g.user_id
 		LEFT JOIN tokens t ON t.id = g.token_id
+		LEFT JOIN roles c ON c.id = g.role_id
 		WHERE g.workspace_id = $1 AND ($2::uuid IS NULL OR g.id > $2) AND t.revoked_at IS NULL
 			AND ($3::uuid IS NULL OR g.subject_id = $3) AND ($4::uuid IS NULL OR g.scope_id = $4)
 			AND ` + access.Clause("g.scope_id", "g.environment_id", 5) + `
@@ -69,6 +69,9 @@ func (handler *Handler) ListGrants(
 		err = row.Scan(
 			&grant.ID,
 			&grant.Role,
+			&grant.RoleID,
+			&grant.RoleName,
+			&grant.MappingID,
 			&grant.ScopeID,
 			&grant.EnvironmentID,
 			&grant.CreatedAt,
@@ -134,11 +137,18 @@ func (handler *Handler) AddGrant(
 	workspace uuid.UUID,
 	body generated.GrantCreate,
 ) (generated.Grant, error) {
+	const settle = `
+		UPDATE members SET provider_id = NULL
+		WHERE workspace_id = $1 AND user_id = $2 AND provider_id IS NOT NULL`
+
 	if err := serialise(ctx, tx, workspace); err != nil {
 		return generated.Grant{}, err
 	}
 
-	if err := delegate(ctx, tx, workspace, body); err != nil {
+	place := access.Request{Workspace: workspace, Scope: body.ScopeID, Environment: body.EnvironmentID}
+	chosen, err := offer(ctx, tx, place, body.Role, body.RoleID)
+
+	if err != nil {
 		return generated.Grant{}, err
 	}
 
@@ -153,51 +163,26 @@ func (handler *Handler) AddGrant(
 		Action:    "grant.create",
 		Resource:  body.SubjectID,
 		Places:    []access.Place{{Scope: body.ScopeID, Environment: body.EnvironmentID}},
-		Content:   map[string]any{"subjectKind": body.SubjectKind, "role": body.Role},
+		Content:   chosen.describe(map[string]any{"subjectKind": body.SubjectKind}),
 	})
 
 	if err != nil {
 		return generated.Grant{}, err
 	}
 
+	// A direct grant keeps the membership when the provider's groups no longer do.
+	if _, err := tx.Exec(ctx, settle, workspace, body.SubjectID); err != nil {
+		return generated.Grant{}, fmt.Errorf("keep member: %w", err)
+	}
+
 	return Award(ctx, tx, workspace, generated.Grant{
 		Subject:       subject,
 		Role:          body.Role,
+		RoleID:        body.RoleID,
+		RoleName:      chosen.name,
 		ScopeID:       body.ScopeID,
 		EnvironmentID: body.EnvironmentID,
 	})
-}
-
-// delegate allows a grant only when the caller manages access there and holds everything the role includes.
-func delegate(ctx context.Context, tx pgx.Tx, workspace uuid.UUID, body generated.GrantCreate) error {
-	request := access.Request{
-		Workspace:   workspace,
-		Permission:  access.AccessManage,
-		Scope:       body.ScopeID,
-		Environment: body.EnvironmentID,
-	}
-
-	if body.ScopeID == uuid.Nil {
-		return fault.Missing("scope")
-	}
-
-	if err := access.Require(ctx, tx, request); err != nil {
-		return err
-	}
-
-	held, err := access.Held(ctx, tx, request)
-
-	if err != nil {
-		return err
-	}
-
-	for _, permission := range access.Permissions(string(body.Role)) {
-		if !slices.Contains(held, permission) {
-			return fault.Forbidden("You cannot grant " + string(permission) + " because you do not hold it here.")
-		}
-	}
-
-	return nil
 }
 
 func find(
@@ -237,8 +222,8 @@ func find(
 // Award inserts a grant with a new ID. The caller has already authorised it.
 func Award(ctx context.Context, tx pgx.Tx, workspace uuid.UUID, grant generated.Grant) (generated.Grant, error) {
 	const statement = `
-		INSERT INTO grants (id, workspace_id, user_id, token_id, role, scope_id, environment_id)
-		VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING created_at`
+		INSERT INTO grants (id, workspace_id, user_id, token_id, role, role_id, scope_id, environment_id, mapping_id)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) RETURNING created_at`
 
 	id, err := uuid.NewV7()
 
@@ -256,8 +241,10 @@ func Award(ctx context.Context, tx pgx.Tx, workspace uuid.UUID, grant generated.
 
 	grant.ID = id
 
-	row := tx.QueryRow(ctx, statement, id, workspace, user, token, grant.Role, grant.ScopeID, grant.EnvironmentID)
-	err = row.Scan(&grant.CreatedAt)
+	err = tx.QueryRow(
+		ctx, statement, id, workspace, user, token, grant.Role, grant.RoleID, grant.ScopeID, grant.EnvironmentID,
+		grant.MappingID,
+	).Scan(&grant.CreatedAt)
 
 	if database.Constraint(err) == "grants_unique" {
 		return generated.Grant{}, fault.Conflict("grant_exists", "This grant already exists.")
@@ -267,6 +254,16 @@ func Award(ctx context.Context, tx pgx.Tx, workspace uuid.UUID, grant generated.
 		return generated.Grant{}, fmt.Errorf("create grant: %w", err)
 	}
 
+	details := map[string]any{"subjectId": grant.Subject.ID, "role": grant.Role}
+
+	if grant.RoleID != nil {
+		details["roleId"] = grant.RoleID
+	}
+
+	if grant.MappingID != nil {
+		details["mappingId"] = grant.MappingID
+	}
+
 	return grant, audit.Write(ctx, tx, audit.Record{
 		Workspace:   workspace,
 		Action:      "grant.created",
@@ -274,7 +271,7 @@ func Award(ctx context.Context, tx pgx.Tx, workspace uuid.UUID, grant generated.
 		Resource:    id,
 		Scope:       grant.ScopeID,
 		Environment: grant.EnvironmentID,
-		Details:     map[string]any{"subjectId": grant.Subject.ID, "role": grant.Role},
+		Details:     details,
 	})
 }
 
@@ -302,7 +299,7 @@ func (handler *Handler) DeleteGrant(
 // RemoveGrant takes a role away, as the context's principal.
 func (handler *Handler) RemoveGrant(ctx context.Context, tx pgx.Tx, workspace uuid.UUID, id uuid.UUID) error {
 	const read = `
-		SELECT scope_id, environment_id, subject_id, role FROM grants
+		SELECT scope_id, environment_id, subject_id, role, mapping_id IS NOT NULL FROM grants
 		WHERE workspace_id = $1 AND id = $2 FOR UPDATE`
 
 	if err := serialise(ctx, tx, workspace); err != nil {
@@ -311,10 +308,11 @@ func (handler *Handler) RemoveGrant(ctx context.Context, tx pgx.Tx, workspace uu
 
 	var subject uuid.UUID
 	var role string
+	var mapped bool
 
 	request := access.Request{Workspace: workspace, Permission: access.AccessManage}
 
-	err := tx.QueryRow(ctx, read, workspace, id).Scan(&request.Scope, &request.Environment, &subject, &role)
+	err := tx.QueryRow(ctx, read, workspace, id).Scan(&request.Scope, &request.Environment, &subject, &role, &mapped)
 
 	if errors.Is(err, pgx.ErrNoRows) {
 		return fault.Missing("grant")
@@ -324,15 +322,14 @@ func (handler *Handler) RemoveGrant(ctx context.Context, tx pgx.Tx, workspace uu
 		return fmt.Errorf("read grant: %w", err)
 	}
 
-	if err := access.Require(ctx, tx, request); err != nil {
-		var refused *fault.Error
-
-		// The caller asked about a grant, so a scope they cannot see must not be named instead.
-		if errors.As(err, &refused) && refused.Status == http.StatusNotFound {
-			return fault.Missing("grant")
-		}
-
+	if err := conceal(access.Require(ctx, tx, request), "grant"); err != nil {
 		return err
+	}
+
+	if mapped {
+		return fault.Conflict(
+			"grant_mapped", "This grant comes from an identity provider's group. Delete the group mapping instead.",
+		)
 	}
 
 	err = handler.gate.AdmitChange(ctx, tx, access.Change{
@@ -366,4 +363,15 @@ func (handler *Handler) RemoveGrant(ctx context.Context, tx pgx.Tx, workspace uu
 		Environment: request.Environment,
 		Details:     map[string]any{"subjectId": subject, "role": role},
 	})
+}
+
+// conceal names what the caller asked about instead of a scope that they cannot see.
+func conceal(err error, resource string) error {
+	var refused *fault.Error
+
+	if errors.As(err, &refused) && refused.Status == http.StatusNotFound {
+		return fault.Missing(resource)
+	}
+
+	return err
 }

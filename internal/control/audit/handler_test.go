@@ -58,7 +58,7 @@ func TestCompleteExportsProveThemselves(t *testing.T) {
 	f.seal()
 
 	file := service.expect(auditor, 200, "POST", service.path("/export"), "")
-	report := inspect(t, file, f.sealer.Key(), nil)
+	report := inspect(t, file, f.public(1), nil)
 
 	if !report.Valid || !report.Complete || report.Records != 1501 || report.Checkpoint == nil {
 		t.Fatalf("got %+v, problem %+v", report, report.Problem)
@@ -68,7 +68,7 @@ func TestCompleteExportsProveThemselves(t *testing.T) {
 	f.seal()
 
 	next := service.expect(auditor, 200, "POST", service.path("/export?after=1501"), "")
-	report = inspect(t, next, f.sealer.Key(), nil)
+	report = inspect(t, next, f.public(1), nil)
 
 	if !report.Valid || report.After != 1501 || report.Records != 1 || !strings.Contains(next, "audit.exported") {
 		t.Fatalf("got %+v, problem %+v", report, report.Problem)
@@ -80,7 +80,7 @@ func TestCompleteExportsProveThemselves(t *testing.T) {
 	f.tamper("UPDATE audits SET actor_name = 'someone' WHERE id = " + third)
 
 	file = service.expect(auditor, 200, "POST", service.path("/export"), "")
-	report = inspect(t, file, f.sealer.Key(), nil)
+	report = inspect(t, file, f.public(1), nil)
 
 	if report.Problem == nil || report.Problem.Code != ledger.CodeAltered || report.Problem.Sequence != 3 {
 		t.Errorf("an altered record gave %+v", report.Problem)
@@ -153,7 +153,7 @@ func TestExportsStayWithinGrants(t *testing.T) {
 		"filtered beyond them": {scoped, "?scopeId=" + foreign.String(), nil, false},
 	} {
 		file := service.expect(test.caller, 200, "POST", service.path("/export"+test.query), "")
-		report := inspect(t, file, f.sealer.Key(), nil)
+		report := inspect(t, file, f.public(1), nil)
 
 		if !report.Valid || report.Complete != test.complete {
 			t.Errorf("%s: got %+v, problem %+v", name, report, report.Problem)
@@ -215,7 +215,7 @@ func TestInstallationRecordsNeedAnAdministrator(t *testing.T) {
 	}
 
 	file := service.expect(root, 200, "POST", "/audit/export", "")
-	report := inspect(t, file, f.sealer.Key(), nil)
+	report := inspect(t, file, f.public(1), nil)
 
 	if !report.Valid || !report.Complete || report.Chain != ledger.Installation || report.Records != 1 {
 		t.Errorf("got %+v, problem %+v", report, report.Problem)
@@ -315,7 +315,7 @@ func TestPrunedChainsVerify(t *testing.T) {
 			}
 
 			file := service.expect(administrator, 200, "POST", path+"/export", "")
-			report := inspect(t, file, f.sealer.Key(), nil)
+			report := inspect(t, file, f.public(1), nil)
 
 			if !report.Valid || !report.Complete || report.Pruned == nil || report.After != 4 {
 				t.Errorf("got %+v, problem %+v", report, report.Problem)

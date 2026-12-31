@@ -97,6 +97,7 @@ const (
 	CapacityReasonCodeCapabilityMissing   CapacityReasonCode = "capability_missing"
 	CapacityReasonCodeCordoned            CapacityReasonCode = "cordoned"
 	CapacityReasonCodeIncompatible        CapacityReasonCode = "incompatible"
+	CapacityReasonCodeInstanceLimit       CapacityReasonCode = "instance_limit"
 	CapacityReasonCodeInsufficientCPU     CapacityReasonCode = "insufficient_cpu"
 	CapacityReasonCodeInsufficientMemory  CapacityReasonCode = "insufficient_memory"
 	CapacityReasonCodeLabelMismatch       CapacityReasonCode = "label_mismatch"
@@ -114,6 +115,8 @@ func (e CapacityReasonCode) Valid() bool {
 	case CapacityReasonCodeCordoned:
 		return true
 	case CapacityReasonCodeIncompatible:
+		return true
+	case CapacityReasonCodeInstanceLimit:
 		return true
 	case CapacityReasonCodeInsufficientCPU:
 		return true
@@ -224,6 +227,48 @@ func (e DeploymentStepState) Valid() bool {
 	}
 }
 
+// Defines values for DestinationKind.
+const (
+	HTTPS  DestinationKind = "https"
+	Stream DestinationKind = "stream"
+)
+
+// Valid indicates whether the value is a known member of the DestinationKind enum.
+func (e DestinationKind) Valid() bool {
+	switch e {
+	case HTTPS:
+		return true
+	case Stream:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DestinationState.
+const (
+	DestinationStateCurrent  DestinationState = "current"
+	DestinationStateDisabled DestinationState = "disabled"
+	DestinationStateFailing  DestinationState = "failing"
+	DestinationStatePending  DestinationState = "pending"
+)
+
+// Valid indicates whether the value is a known member of the DestinationState enum.
+func (e DestinationState) Valid() bool {
+	switch e {
+	case DestinationStateCurrent:
+		return true
+	case DestinationStateDisabled:
+		return true
+	case DestinationStateFailing:
+		return true
+	case DestinationStatePending:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DiffStatus.
 const (
 	Added   DiffStatus = "added"
@@ -271,6 +316,7 @@ func (e DraftState) Valid() bool {
 
 // Defines values for EntryKind.
 const (
+	EntryKindAsset     EntryKind = "asset"
 	EntryKindExclusion EntryKind = "exclusion"
 	EntryKindFile      EntryKind = "file"
 	EntryKindPatch     EntryKind = "patch"
@@ -281,6 +327,8 @@ const (
 // Valid indicates whether the value is a known member of the EntryKind enum.
 func (e EntryKind) Valid() bool {
 	switch e {
+	case EntryKindAsset:
+		return true
 	case EntryKindExclusion:
 		return true
 	case EntryKindFile:
@@ -347,6 +395,33 @@ func (e InstanceState) Valid() bool {
 	case InstanceStateStopped:
 		return true
 	case InstanceStateUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MasterKeyState.
+const (
+	Abandoned MasterKeyState = "abandoned"
+	Active    MasterKeyState = "active"
+	Available MasterKeyState = "available"
+	Retired   MasterKeyState = "retired"
+	Retiring  MasterKeyState = "retiring"
+)
+
+// Valid indicates whether the value is a known member of the MasterKeyState enum.
+func (e MasterKeyState) Valid() bool {
+	switch e {
+	case Abandoned:
+		return true
+	case Active:
+		return true
+	case Available:
+		return true
+	case Retired:
+		return true
+	case Retiring:
 		return true
 	default:
 		return false
@@ -440,11 +515,19 @@ const (
 	PermissionAgentManage        Permission = "agent.manage"
 	PermissionAgentRead          Permission = "agent.read"
 	PermissionAuditRead          Permission = "audit.read"
+	PermissionBackupCreate       Permission = "backup.create"
+	PermissionBackupRead         Permission = "backup.read"
+	PermissionBackupRestore      Permission = "backup.restore"
+	PermissionConfigEnforce      Permission = "config.enforce"
 	PermissionConfigPublish      Permission = "config.publish"
 	PermissionConfigRead         Permission = "config.read"
 	PermissionConfigWrite        Permission = "config.write"
+	PermissionConsoleRead        Permission = "console.read"
+	PermissionConsoleWrite       Permission = "console.write"
 	PermissionDeploymentCreate   Permission = "deployment.create"
 	PermissionEnvironmentManage  Permission = "environment.manage"
+	PermissionFileRead           Permission = "file.read"
+	PermissionFileWrite          Permission = "file.write"
 	PermissionGovernanceOverride Permission = "governance.override"
 	PermissionInstanceControl    Permission = "instance.control"
 	PermissionInstanceRead       Permission = "instance.read"
@@ -453,6 +536,7 @@ const (
 	PermissionProposalReview     Permission = "proposal.review"
 	PermissionReleaseCreate      Permission = "release.create"
 	PermissionReleaseRead        Permission = "release.read"
+	PermissionScheduleManage     Permission = "schedule.manage"
 	PermissionScopeManage        Permission = "scope.manage"
 	PermissionSecretRead         Permission = "secret.read"
 	PermissionSecretReveal       Permission = "secret.reveal"
@@ -473,15 +557,31 @@ func (e Permission) Valid() bool {
 		return true
 	case PermissionAuditRead:
 		return true
+	case PermissionBackupCreate:
+		return true
+	case PermissionBackupRead:
+		return true
+	case PermissionBackupRestore:
+		return true
+	case PermissionConfigEnforce:
+		return true
 	case PermissionConfigPublish:
 		return true
 	case PermissionConfigRead:
 		return true
 	case PermissionConfigWrite:
 		return true
+	case PermissionConsoleRead:
+		return true
+	case PermissionConsoleWrite:
+		return true
 	case PermissionDeploymentCreate:
 		return true
 	case PermissionEnvironmentManage:
+		return true
+	case PermissionFileRead:
+		return true
+	case PermissionFileWrite:
 		return true
 	case PermissionGovernanceOverride:
 		return true
@@ -498,6 +598,8 @@ func (e Permission) Valid() bool {
 	case PermissionReleaseCreate:
 		return true
 	case PermissionReleaseRead:
+		return true
+	case PermissionScheduleManage:
 		return true
 	case PermissionScopeManage:
 		return true
@@ -562,22 +664,41 @@ func (e PolicyReason) Valid() bool {
 
 // Defines values for ProposalAction.
 const (
-	ActionGrantCreate     ProposalAction = "grant.create"
-	ActionGrantDelete     ProposalAction = "grant.delete"
-	ActionMemberDelete    ProposalAction = "member.delete"
-	ActionPolicyCreate    ProposalAction = "policy.create"
-	ActionPolicyDelete    ProposalAction = "policy.delete"
-	ActionPolicyUpdate    ProposalAction = "policy.update"
-	ActionRetentionUpdate ProposalAction = "retention.update"
-	ActionScopeMove       ProposalAction = "scope.move"
+	ActionAuditRestart      ProposalAction = "audit.restart"
+	ActionContentRetention  ProposalAction = "content_retention.update"
+	ActionDestinationDelete ProposalAction = "destination.delete"
+	ActionDestinationUpdate ProposalAction = "destination.update"
+	ActionGrantCreate       ProposalAction = "grant.create"
+	ActionGrantDelete       ProposalAction = "grant.delete"
+	ActionMappingCreate     ProposalAction = "group_mapping.create"
+	ActionMappingDelete     ProposalAction = "group_mapping.delete"
+	ActionMemberDelete      ProposalAction = "member.delete"
+	ActionPolicyCreate      ProposalAction = "policy.create"
+	ActionPolicyDelete      ProposalAction = "policy.delete"
+	ActionPolicyUpdate      ProposalAction = "policy.update"
+	ActionRetentionUpdate   ProposalAction = "retention.update"
+	ActionRoleUpdate        ProposalAction = "role.update"
+	ActionScopeMove         ProposalAction = "scope.move"
 )
 
 // Valid indicates whether the value is a known member of the ProposalAction enum.
 func (e ProposalAction) Valid() bool {
 	switch e {
+	case ActionAuditRestart:
+		return true
+	case ActionContentRetention:
+		return true
+	case ActionDestinationDelete:
+		return true
+	case ActionDestinationUpdate:
+		return true
 	case ActionGrantCreate:
 		return true
 	case ActionGrantDelete:
+		return true
+	case ActionMappingCreate:
+		return true
+	case ActionMappingDelete:
 		return true
 	case ActionMemberDelete:
 		return true
@@ -588,6 +709,8 @@ func (e ProposalAction) Valid() bool {
 	case ActionPolicyUpdate:
 		return true
 	case ActionRetentionUpdate:
+		return true
+	case ActionRoleUpdate:
 		return true
 	case ActionScopeMove:
 		return true
@@ -663,6 +786,7 @@ func (e ReadinessKind) Valid() bool {
 const (
 	Admin     Role = "admin"
 	Auditor   Role = "auditor"
+	Custom    Role = "custom"
 	Developer Role = "developer"
 	Operator  Role = "operator"
 	Viewer    Role = "viewer"
@@ -674,6 +798,8 @@ func (e Role) Valid() bool {
 	case Admin:
 		return true
 	case Auditor:
+		return true
+	case Custom:
 		return true
 	case Developer:
 		return true
@@ -725,6 +851,48 @@ func (e ScopeKind) Valid() bool {
 	}
 }
 
+// Defines values for SecondFactorKind.
+const (
+	FactorPasskey SecondFactorKind = "passkey"
+	FactorTOTP    SecondFactorKind = "totp"
+)
+
+// Valid indicates whether the value is a known member of the SecondFactorKind enum.
+func (e SecondFactorKind) Valid() bool {
+	switch e {
+	case FactorPasskey:
+		return true
+	case FactorTOTP:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SecretUsageState.
+const (
+	SecretUsageStateCurrent  SecretUsageState = "current"
+	SecretUsageStateOutdated SecretUsageState = "outdated"
+	SecretUsageStatePinned   SecretUsageState = "pinned"
+	SecretUsageStateReleased SecretUsageState = "released"
+)
+
+// Valid indicates whether the value is a known member of the SecretUsageState enum.
+func (e SecretUsageState) Valid() bool {
+	switch e {
+	case SecretUsageStateCurrent:
+		return true
+	case SecretUsageStateOutdated:
+		return true
+	case SecretUsageStatePinned:
+		return true
+	case SecretUsageStateReleased:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SubjectKind.
 const (
 	SubjectKindToken SubjectKind = "token"
@@ -741,6 +909,41 @@ func (e SubjectKind) Valid() bool {
 	default:
 		return false
 	}
+}
+
+// AccountRecovery defines model for AccountRecovery.
+type AccountRecovery struct {
+	Code     string      `json:"code"`
+	Password NewPassword `json:"password"`
+}
+
+// AccountReset defines model for AccountReset.
+type AccountReset struct {
+	Code      string    `json:"code"`
+	ExpiresAt time.Time `json:"expiresAt"`
+}
+
+// AccountResetCreate defines model for AccountResetCreate.
+type AccountResetCreate struct {
+	// ClearSecondFactors Also remove the account's second factors and recovery codes when the code is used.
+	ClearSecondFactors bool `json:"clearSecondFactors"`
+}
+
+// AccountSecurity defines model for AccountSecurity.
+type AccountSecurity struct {
+	// Fresh Whether this sign-in is recent enough to change the account's security.
+	Fresh      bool             `json:"fresh"`
+	Identities []LinkedIdentity `json:"identities"`
+
+	// PasskeysAvailable Browsers offer passkeys only on a domain name with HTTPS, or on localhost.
+	PasskeysAvailable bool `json:"passkeysAvailable"`
+
+	// Password Whether the account has a password.
+	Password bool `json:"password"`
+
+	// RecoveryCodes How many recovery codes are unused.
+	RecoveryCodes int            `json:"recoveryCodes"`
+	SecondFactors []SecondFactor `json:"secondFactors"`
 }
 
 // Actor Who performed an action. The name is the one recorded at the time.
@@ -782,8 +985,11 @@ type AgentPage struct {
 type AgentProvider struct {
 	Available    bool     `json:"available"`
 	Capabilities []string `json:"capabilities"`
-	Message      *string  `json:"message,omitempty"`
-	Name         string   `json:"name"`
+
+	// InstanceLimit The most instances the provider can hold, when something limits them.
+	InstanceLimit *int    `json:"instanceLimit,omitempty"`
+	Message       *string `json:"message,omitempty"`
+	Name          string  `json:"name"`
 }
 
 // AgentState defines model for AgentState.
@@ -817,6 +1023,57 @@ type ApprovalReadiness struct {
 	Impact       *string       `json:"impact,omitempty"`
 	Ready        bool          `json:"ready"`
 	Requirements []Requirement `json:"requirements"`
+}
+
+// Asset defines model for Asset.
+type Asset struct {
+	ArchivedAt *time.Time         `json:"archivedAt,omitempty"`
+	CreatedAt  time.Time          `json:"createdAt"`
+	ID         openapi_types.UUID `json:"id"`
+	Latest     AssetVersion       `json:"latest"`
+	Name       string             `json:"name"`
+	ScopeID    openapi_types.UUID `json:"scopeId"`
+	UpdatedAt  time.Time          `json:"updatedAt"`
+}
+
+// AssetPage defines model for AssetPage.
+type AssetPage struct {
+	Items      []Asset `json:"items"`
+	NextCursor *string `json:"nextCursor,omitempty"`
+}
+
+// AssetReference One exact version of an asset. The caller must be able to read that version.
+type AssetReference struct {
+	Digest     *string            `json:"digest,omitempty"`
+	Executable *bool              `json:"executable,omitempty"`
+	ID         openapi_types.UUID `json:"id"`
+	Name       *string            `json:"name,omitempty"`
+	Size       *int64             `json:"size,omitempty"`
+
+	// Version The newest version is pinned when this is absent.
+	Version *int `json:"version,omitempty"`
+}
+
+// AssetVersion defines model for AssetVersion.
+type AssetVersion struct {
+	AssetID openapi_types.UUID `json:"assetId"`
+
+	// Author Who performed an action. The name is the one recorded at the time.
+	Author Actor `json:"author"`
+
+	// Available False once unused content was deleted.
+	Available bool      `json:"available"`
+	CreatedAt time.Time `json:"createdAt"`
+	Digest    string    `json:"digest"`
+	Label     *string   `json:"label,omitempty"`
+	Size      int64     `json:"size"`
+	Version   int       `json:"version"`
+}
+
+// AssetVersionPage defines model for AssetVersionPage.
+type AssetVersionPage struct {
+	Items      []AssetVersion `json:"items"`
+	NextCursor *string        `json:"nextCursor,omitempty"`
 }
 
 // Audit Names are the ones recorded at the time. Records outlive the resources they describe.
@@ -860,6 +1117,28 @@ type Audit struct {
 	ScopeID      openapi_types.UUID `json:"scopeId"`
 }
 
+// AuditBreak defines model for AuditBreak.
+type AuditBreak struct {
+	// Actor The name of who accepted it.
+	Actor string    `json:"actor"`
+	At    time.Time `json:"at"`
+
+	// Cause `review` when a person accepted the damage, `restore` when Runtime found the database restored or moved, and `key` when a lost master key was given up.
+	Cause string `json:"cause"`
+	Code  string `json:"code"`
+
+	// LostThrough The newest sequence that a server remembers sealing.
+	LostThrough *int64  `json:"lostThrough,omitempty"`
+	Reason      *string `json:"reason,omitempty"`
+
+	// Segment The segment that started after the break.
+	Segment  int64 `json:"segment"`
+	Sequence int64 `json:"sequence"`
+
+	// Strays Unsealed records that the new segment sealed.
+	Strays int64 `json:"strays"`
+}
+
 // AuditCheckpoint A signed statement that the chain had this hash at this sequence.
 type AuditCheckpoint struct {
 	At time.Time `json:"at"`
@@ -886,7 +1165,10 @@ type AuditHash = string
 type AuditHealth struct {
 	// BrokenChains Chains whose latest check found a problem.
 	BrokenChains int64 `json:"brokenChains"`
-	Healthy      bool  `json:"healthy"`
+
+	// FailingDestinations Destinations that did not accept the latest delivery.
+	FailingDestinations int64 `json:"failingDestinations"`
+	Healthy             bool  `json:"healthy"`
 
 	// LostRefusals Refusals this server process could not record since it started.
 	LostRefusals   int64 `json:"lostRefusals"`
@@ -907,6 +1189,9 @@ type AuditKey struct {
 
 	// PublicKey The 32-byte key encoded as base64.
 	PublicKey []byte `json:"publicKey"`
+
+	// Statements Signed statements that link the key to earlier and later ones. A copy of any one of them verifies the others.
+	Statements *[]AuditCheckpoint `json:"statements,omitempty"`
 }
 
 // AuditOutcome defines model for AuditOutcome.
@@ -930,6 +1215,16 @@ type AuditProblem struct {
 	Sequence int64 `json:"sequence"`
 }
 
+// AuditRestart defines model for AuditRestart.
+type AuditRestart struct {
+	// Code The code of the problem that was reviewed.
+	Code   string `json:"code"`
+	Reason string `json:"reason"`
+
+	// Sequence The sequence of that problem.
+	Sequence int64 `json:"sequence"`
+}
+
 // AuditRetention defines model for AuditRetention.
 type AuditRetention struct {
 	ChangedAt *time.Time `json:"changedAt,omitempty"`
@@ -947,13 +1242,34 @@ type AuditRetentionPut struct {
 	Days *int `json:"days,omitempty"`
 }
 
+// AuditSegment A part of the log that a break closed.
+type AuditSegment struct {
+	// After The sequence before its first record.
+	After int64 `json:"after"`
+
+	// End The last sequence the segment could have used.
+	End    int64 `json:"end"`
+	Number int64 `json:"number"`
+
+	// ProvenThrough The last sequence that a valid signature covers.
+	ProvenThrough int64 `json:"provenThrough"`
+
+	// UnprovenRecords Rows kept after the last proven one.
+	UnprovenRecords int64 `json:"unprovenRecords"`
+}
+
 // AuditVerification defines model for AuditVerification.
 type AuditVerification struct {
+	Breaks *[]AuditBreak `json:"breaks,omitempty"`
+
 	// Checked Records whose hash was recalculated.
 	Checked int64 `json:"checked"`
 
 	// Checkpoint A signed statement that the chain had this hash at this sequence.
 	Checkpoint *AuditCheckpoint `json:"checkpoint,omitempty"`
+
+	// Intact Whether the log is valid and was never restarted after a break.
+	Intact bool `json:"intact"`
 
 	// Pending Records that are not sealed yet and so not protected.
 	Pending int64         `json:"pending"`
@@ -961,7 +1277,15 @@ type AuditVerification struct {
 
 	// Pruned A signed statement that the chain had this hash at this sequence.
 	Pruned *AuditCheckpoint `json:"pruned,omitempty"`
-	Valid  bool             `json:"valid"`
+
+	// Segments The segments that breaks closed.
+	Segments *[]AuditSegment `json:"segments,omitempty"`
+
+	// Unproven Records that earlier breaks left without proof.
+	Unproven int64 `json:"unproven"`
+
+	// Valid Whether everything that the log claims to prove holds.
+	Valid bool `json:"valid"`
 }
 
 // Blocker defines model for Blocker.
@@ -987,6 +1311,9 @@ type CapacityAgent struct {
 	AgentID   openapi_types.UUID `json:"agentId"`
 	Available Resources          `json:"available"`
 	Cordoned  bool               `json:"cordoned"`
+
+	// FreeInstances How many more instances fit, when a provider limits them.
+	FreeInstances *int `json:"freeInstances,omitempty"`
 
 	// Fresh Whether the agent reported before the deadline.
 	Fresh      bool       `json:"fresh"`
@@ -1021,7 +1348,9 @@ type CapacityReasonCode string
 
 // Change defines model for Change.
 type Change struct {
-	Delete bool `json:"delete"`
+	// Asset One exact version of an asset. The caller must be able to read that version.
+	Asset  *AssetReference `json:"asset,omitempty"`
+	Delete bool            `json:"delete"`
 
 	// EntryID The published entry this change replaces or deletes.
 	EntryID       *openapi_types.UUID  `json:"entryId,omitempty"`
@@ -1052,7 +1381,9 @@ type ChangePage struct {
 
 // ChangePut Unless `delete` is true, the property named by `kind` is required. An exclusion has no payload. `include` and `exclude` cannot be combined.
 type ChangePut struct {
-	Delete *bool `json:"delete,omitempty"`
+	// Asset One exact version of an asset. The caller must be able to read that version.
+	Asset  *AssetReference `json:"asset,omitempty"`
+	Delete *bool           `json:"delete,omitempty"`
 
 	// EnvironmentID Omit to apply to every environment.
 	EnvironmentID *openapi_types.UUID   `json:"environmentId,omitempty"`
@@ -1074,6 +1405,15 @@ type ChangePut struct {
 	Workload *WorkloadDocument `json:"workload,omitempty"`
 }
 
+// ClientID defines model for ClientID.
+type ClientID = string
+
+// ClientScopes Scopes to request besides `openid`, `email`, and `profile`. Many providers need one to send groups.
+type ClientScopes = []string
+
+// ClientSecret Leave out for a public client.
+type ClientSecret = string
+
 // CommentCreate defines model for CommentCreate.
 type CommentCreate struct {
 	Comment string `json:"comment"`
@@ -1085,6 +1425,18 @@ type Conflict struct {
 	EntryID  openapi_types.UUID `json:"entryId"`
 	Path     string             `json:"path"`
 	Revision int64              `json:"revision"`
+}
+
+// ContentRetention A release or revision is kept when either of its limits covers it. When both are absent, all are kept. Only releases that use assets expire. An expired release keeps its history but cannot be deployed.
+type ContentRetention struct {
+	// GraceDays How long unreferenced asset content is kept.
+	GraceDays int `json:"graceDays"`
+
+	// ReleaseCount The newest releases of each application and environment to keep.
+	ReleaseCount  *int `json:"releaseCount,omitempty"`
+	ReleaseDays   *int `json:"releaseDays,omitempty"`
+	RevisionCount *int `json:"revisionCount,omitempty"`
+	RevisionDays  *int `json:"revisionDays,omitempty"`
 }
 
 // Decision defines model for Decision.
@@ -1183,6 +1535,68 @@ type DeploymentStep struct {
 
 // DeploymentStepState defines model for DeploymentStepState.
 type DeploymentStepState string
+
+// Destination defines model for Destination.
+type Destination struct {
+	// Authenticated Whether requests carry a credential. Its value is never returned.
+	Authenticated bool `json:"authenticated"`
+
+	// Code Why the latest attempt failed.
+	Code        *string    `json:"code,omitempty"`
+	CreatedAt   time.Time  `json:"createdAt"`
+	DeliveredAt *time.Time `json:"deliveredAt,omitempty"`
+
+	// DeliveredThrough Absent for a stream, which covers every log.
+	DeliveredThrough *int64             `json:"deliveredThrough,omitempty"`
+	Enabled          bool               `json:"enabled"`
+	FailingSince     *time.Time         `json:"failingSince,omitempty"`
+	ID               openapi_types.UUID `json:"id"`
+
+	// Kind Only the operator can configure a stream.
+	Kind          DestinationKind `json:"kind"`
+	Name          string          `json:"name"`
+	NextAttemptAt *time.Time      `json:"nextAttemptAt,omitempty"`
+
+	// PendingRecords Sealed records not delivered yet.
+	PendingRecords int64            `json:"pendingRecords"`
+	State          DestinationState `json:"state"`
+
+	// Status The HTTP status of the latest failed attempt.
+	Status *int    `json:"status,omitempty"`
+	URL    *string `json:"url,omitempty"`
+}
+
+// DestinationKind Only the operator can configure a stream.
+type DestinationKind string
+
+// DestinationCreate defines model for DestinationCreate.
+type DestinationCreate struct {
+	// Credential Sent as a bearer token.
+	Credential *string `json:"credential,omitempty"`
+
+	// Enabled Create it disabled when a policy governs administration, and propose to enable it.
+	Enabled *bool  `json:"enabled,omitempty"`
+	Name    string `json:"name"`
+
+	// URL An HTTPS address without a user, query, or fragment.
+	URL string `json:"url"`
+}
+
+// DestinationList defines model for DestinationList.
+type DestinationList struct {
+	Items []Destination `json:"items"`
+}
+
+// DestinationState defines model for DestinationState.
+type DestinationState string
+
+// DestinationUpdate defines model for DestinationUpdate.
+type DestinationUpdate struct {
+	// Credential An empty value removes it.
+	Credential *string `json:"credential,omitempty"`
+	Enabled    *bool   `json:"enabled,omitempty"`
+	Name       *string `json:"name,omitempty"`
+}
 
 // Diff defines model for Diff.
 type Diff struct {
@@ -1285,6 +1699,8 @@ type Effective struct {
 
 // EffectiveFile defines model for EffectiveFile.
 type EffectiveFile struct {
+	// Asset Whether the bytes are in asset storage instead of the content endpoints.
+	Asset      *bool  `json:"asset,omitempty"`
 	Digest     string `json:"digest"`
 	Executable bool   `json:"executable"`
 	Path       string `json:"path"`
@@ -1342,6 +1758,8 @@ type EnrolmentPage struct {
 
 // Entry One version of an entry. Exactly the property named by `kind` holds its payload, except that an exclusion and a deleted version have none.
 type Entry struct {
+	// Asset One exact version of an asset. The caller must be able to read that version.
+	Asset         *AssetReference      `json:"asset,omitempty"`
 	Deleted       bool                 `json:"deleted"`
 	EnvironmentID *openapi_types.UUID  `json:"environmentId,omitempty"`
 	Exclude       []openapi_types.UUID `json:"exclude"`
@@ -1442,6 +1860,9 @@ type Event struct {
 
 // FileContent defines model for FileContent.
 type FileContent struct {
+	// Asset Whether the bytes are in asset storage instead of the content endpoints.
+	Asset *bool `json:"asset,omitempty"`
+
 	// Digest Lowercase hexadecimal SHA-256.
 	Digest     string `json:"digest"`
 	Executable bool   `json:"executable"`
@@ -1465,27 +1886,135 @@ type Grant struct {
 	EnvironmentID *openapi_types.UUID `json:"environmentId,omitempty"`
 	ID            openapi_types.UUID  `json:"id"`
 
-	// Role Each role from `viewer` to `admin` includes the ones before it. `auditor` stands apart. It reads configuration and the audit log and changes nothing.
-	Role    Role               `json:"role"`
-	ScopeID openapi_types.UUID `json:"scopeId"`
-	Subject Subject            `json:"subject"`
+	// MappingID The group mapping that made this grant. Only deleting the mapping removes it.
+	MappingID *openapi_types.UUID `json:"mappingId,omitempty"`
+
+	// Role Each role from `viewer` to `admin` includes the ones before it. `auditor` stands apart. It reads configuration and the audit log and changes nothing. `custom` stands for the workspace role that `roleId` names.
+	Role   Role                `json:"role"`
+	RoleID *openapi_types.UUID `json:"roleId,omitempty"`
+
+	// RoleName The name of a custom role.
+	RoleName *string            `json:"roleName,omitempty"`
+	ScopeID  openapi_types.UUID `json:"scopeId"`
+	Subject  Subject            `json:"subject"`
 }
 
 // GrantCreate defines model for GrantCreate.
 type GrantCreate struct {
 	EnvironmentID *openapi_types.UUID `json:"environmentId,omitempty"`
 
-	// Role Each role from `viewer` to `admin` includes the ones before it. `auditor` stands apart. It reads configuration and the audit log and changes nothing.
-	Role        Role               `json:"role"`
-	ScopeID     openapi_types.UUID `json:"scopeId"`
-	SubjectID   openapi_types.UUID `json:"subjectId"`
-	SubjectKind SubjectKind        `json:"subjectKind"`
+	// Role Each role from `viewer` to `admin` includes the ones before it. `auditor` stands apart. It reads configuration and the audit log and changes nothing. `custom` stands for the workspace role that `roleId` names.
+	Role Role `json:"role"`
+
+	// RoleID Required for `custom` and refused for a built-in role.
+	RoleID      *openapi_types.UUID `json:"roleId,omitempty"`
+	ScopeID     openapi_types.UUID  `json:"scopeId"`
+	SubjectID   openapi_types.UUID  `json:"subjectId"`
+	SubjectKind SubjectKind         `json:"subjectKind"`
 }
 
 // GrantPage defines model for GrantPage.
 type GrantPage struct {
 	Items      []Grant `json:"items"`
 	NextCursor *string `json:"nextCursor,omitempty"`
+}
+
+// GroupMapping defines model for GroupMapping.
+type GroupMapping struct {
+	CreatedAt     time.Time           `json:"createdAt"`
+	EnvironmentID *openapi_types.UUID `json:"environmentId,omitempty"`
+	Group         string              `json:"group"`
+	ID            openapi_types.UUID  `json:"id"`
+	ProviderID    openapi_types.UUID  `json:"providerId"`
+	ProviderName  string              `json:"providerName"`
+
+	// Role Each role from `viewer` to `admin` includes the ones before it. `auditor` stands apart. It reads configuration and the audit log and changes nothing. `custom` stands for the workspace role that `roleId` names.
+	Role     Role                `json:"role"`
+	RoleID   *openapi_types.UUID `json:"roleId,omitempty"`
+	RoleName *string             `json:"roleName,omitempty"`
+	ScopeID  openapi_types.UUID  `json:"scopeId"`
+}
+
+// GroupMappingCreate defines model for GroupMappingCreate.
+type GroupMappingCreate struct {
+	EnvironmentID *openapi_types.UUID `json:"environmentId,omitempty"`
+
+	// Group Compared exactly with the values of the provider's groups claim.
+	Group      string             `json:"group"`
+	ProviderID openapi_types.UUID `json:"providerId"`
+
+	// Role Each role from `viewer` to `admin` includes the ones before it. `auditor` stands apart. It reads configuration and the audit log and changes nothing. `custom` stands for the workspace role that `roleId` names.
+	Role    Role                `json:"role"`
+	RoleID  *openapi_types.UUID `json:"roleId,omitempty"`
+	ScopeID openapi_types.UUID  `json:"scopeId"`
+}
+
+// GroupMappingPage defines model for GroupMappingPage.
+type GroupMappingPage struct {
+	Items      []GroupMapping `json:"items"`
+	NextCursor *string        `json:"nextCursor,omitempty"`
+}
+
+// GroupsClaim The claim that lists a person's groups. Defaults to `groups`.
+type GroupsClaim = string
+
+// IdentityProvider defines model for IdentityProvider.
+type IdentityProvider struct {
+	// CallbackURL Register this redirect address with the provider.
+	CallbackURL     string             `json:"callbackUrl"`
+	ClientID        string             `json:"clientId"`
+	ClientSecretSet bool               `json:"clientSecretSet"`
+	CreatedAt       time.Time          `json:"createdAt"`
+	Enabled         bool               `json:"enabled"`
+	GroupsClaim     string             `json:"groupsClaim"`
+	ID              openapi_types.UUID `json:"id"`
+	Issuer          string             `json:"issuer"`
+	Name            string             `json:"name"`
+	Provision       bool               `json:"provision"`
+	Scopes          []string           `json:"scopes"`
+}
+
+// IdentityProviderCreate defines model for IdentityProviderCreate.
+type IdentityProviderCreate struct {
+	ClientID ClientID `json:"clientId"`
+
+	// ClientSecret Leave out for a public client.
+	ClientSecret *ClientSecret `json:"clientSecret,omitempty"`
+
+	// GroupsClaim The claim that lists a person's groups. Defaults to `groups`.
+	GroupsClaim *GroupsClaim `json:"groupsClaim,omitempty"`
+
+	// Issuer The issuer exactly as the provider states it. It must use HTTPS, except on this machine.
+	Issuer string      `json:"issuer"`
+	Name   DisplayName `json:"name"`
+
+	// Provision Create an account for a new person whose address the provider has verified.
+	Provision *bool `json:"provision,omitempty"`
+
+	// Scopes Scopes to request besides `openid`, `email`, and `profile`. Many providers need one to send groups.
+	Scopes *ClientScopes `json:"scopes,omitempty"`
+}
+
+// IdentityProviderList defines model for IdentityProviderList.
+type IdentityProviderList struct {
+	Items []IdentityProvider `json:"items"`
+}
+
+// IdentityProviderUpdate defines model for IdentityProviderUpdate.
+type IdentityProviderUpdate struct {
+	ClientID *ClientID `json:"clientId,omitempty"`
+
+	// ClientSecret Leave out for a public client.
+	ClientSecret *ClientSecret `json:"clientSecret,omitempty"`
+	Enabled      *bool         `json:"enabled,omitempty"`
+
+	// GroupsClaim The claim that lists a person's groups. Defaults to `groups`.
+	GroupsClaim *GroupsClaim `json:"groupsClaim,omitempty"`
+	Name        *DisplayName `json:"name,omitempty"`
+	Provision   *bool        `json:"provision,omitempty"`
+
+	// Scopes Scopes to request besides `openid`, `email`, and `profile`. Many providers need one to send groups.
+	Scopes *ClientScopes `json:"scopes,omitempty"`
 }
 
 // InstallationAudit A record that belongs to no workspace.
@@ -1583,6 +2112,18 @@ type InstanceState string
 // Labels defines model for Labels.
 type Labels map[string]string
 
+// LinkedIdentity defines model for LinkedIdentity.
+type LinkedIdentity struct {
+	CreatedAt time.Time `json:"createdAt"`
+
+	// Email The address the provider last reported.
+	Email        *string            `json:"email,omitempty"`
+	ID           openapi_types.UUID `json:"id"`
+	LastUsedAt   *time.Time         `json:"lastUsedAt,omitempty"`
+	ProviderID   openapi_types.UUID `json:"providerId"`
+	ProviderName string             `json:"providerName"`
+}
+
 // Manifest defines model for Manifest.
 type Manifest struct {
 	Files     []ManifestFile     `json:"files"`
@@ -1593,6 +2134,8 @@ type Manifest struct {
 
 // ManifestFile defines model for ManifestFile.
 type ManifestFile struct {
+	// Asset Whether the bytes are in asset storage instead of the content endpoints.
+	Asset      *bool  `json:"asset,omitempty"`
 	Digest     string `json:"digest"`
 	Executable *bool  `json:"executable,omitempty"`
 	Path       string `json:"path"`
@@ -1611,6 +2154,53 @@ type ManifestVariable struct {
 	Literal *string         `json:"literal,omitempty"`
 	Name    string          `json:"name"`
 	Secret  *ManifestSecret `json:"secret,omitempty"`
+}
+
+// MasterKey defines model for MasterKey.
+type MasterKey struct {
+	ActivatedAt *time.Time `json:"activatedAt,omitempty"`
+
+	// Held Whether the answering server holds the key.
+	Held  bool   `json:"held"`
+	KeyID string `json:"keyId"`
+
+	// Replicas Running servers that hold the key.
+	Replicas  int            `json:"replicas"`
+	RetiredAt *time.Time     `json:"retiredAt,omitempty"`
+	State     MasterKeyState `json:"state"`
+	Usage     MasterKeyUsage `json:"usage"`
+}
+
+// MasterKeyState defines model for MasterKey.State.
+type MasterKeyState string
+
+// MasterKeyActivation defines model for MasterKeyActivation.
+type MasterKeyActivation struct {
+	// Abandon Give up the previous key because nobody holds it. What only it could decrypt is lost, and audit logs continue in a new segment.
+	Abandon *bool  `json:"abandon,omitempty"`
+	Reason  string `json:"reason"`
+}
+
+// MasterKeyList defines model for MasterKeyList.
+type MasterKeyList struct {
+	Items []MasterKey `json:"items"`
+
+	// Replicas Running servers.
+	Replicas   int            `json:"replicas"`
+	Unassigned MasterKeyUsage `json:"unassigned"`
+}
+
+// MasterKeyUsage defines model for MasterKeyUsage.
+type MasterKeyUsage struct {
+	// AuditChains Audit logs whose newest signatures need the key.
+	AuditChains int64 `json:"auditChains"`
+
+	// Credentials Credentials of audit destinations.
+	Credentials    int64 `json:"credentials"`
+	SecretVersions int64 `json:"secretVersions"`
+
+	// SignInSecrets Client secrets of identity providers and keys of authenticator apps.
+	SignInSecrets int64 `json:"signInSecrets"`
 }
 
 // Member defines model for Member.
@@ -1881,9 +2471,13 @@ type PrincipalGrant struct {
 	EnvironmentID *openapi_types.UUID `json:"environmentId,omitempty"`
 	Permissions   []Permission        `json:"permissions"`
 
-	// Role Each role from `viewer` to `admin` includes the ones before it. `auditor` stands apart. It reads configuration and the audit log and changes nothing.
-	Role    Role               `json:"role"`
-	ScopeID openapi_types.UUID `json:"scopeId"`
+	// Role Each role from `viewer` to `admin` includes the ones before it. `auditor` stands apart. It reads configuration and the audit log and changes nothing. `custom` stands for the workspace role that `roleId` names.
+	Role   Role                `json:"role"`
+	RoleID *openapi_types.UUID `json:"roleId,omitempty"`
+
+	// RoleName The name of a custom role.
+	RoleName *string            `json:"roleName,omitempty"`
+	ScopeID  openapi_types.UUID `json:"scopeId"`
 }
 
 // Proposal A listing includes the readiness only on request.
@@ -1918,15 +2512,24 @@ type ProposalAction string
 // ProposalChange One administrative request, with the properties its own endpoint takes.
 type ProposalChange struct {
 	Action ProposalAction `json:"action"`
-	Grant  *GrantCreate   `json:"grant,omitempty"`
+
+	// ContentRetention A release or revision is kept when either of its limits covers it. When both are absent, all are kept. Only releases that use assets expire. An expired release keeps its history but cannot be deployed.
+	ContentRetention *ContentRetention `json:"contentRetention,omitempty"`
+
+	// Enabled Whether an audit destination receives records.
+	Enabled *bool               `json:"enabled,omitempty"`
+	Grant   *GrantCreate        `json:"grant,omitempty"`
+	Mapping *GroupMappingCreate `json:"mapping,omitempty"`
 
 	// ParentID The new parent of a moved scope.
 	ParentID *openapi_types.UUID `json:"parentId,omitempty"`
 	Policy   *PolicyCreate       `json:"policy,omitempty"`
 
-	// ResourceID The policy, grant, user, or scope to change.
+	// ResourceID The policy, grant, user, scope, audit destination, role, or group mapping to change.
 	ResourceID *openapi_types.UUID `json:"resourceId,omitempty"`
+	Restart    *AuditRestart       `json:"restart,omitempty"`
 	Retention  *AuditRetentionPut  `json:"retention,omitempty"`
+	Role       *RoleUpdate         `json:"role,omitempty"`
 	Update     *PolicyUpdate       `json:"update,omitempty"`
 }
 
@@ -1970,6 +2573,22 @@ type Provenance struct {
 	ScopePath string             `json:"scopePath"`
 }
 
+// ProviderOption defines model for ProviderOption.
+type ProviderOption struct {
+	ID   openapi_types.UUID `json:"id"`
+	Name string             `json:"name"`
+}
+
+// ProviderRedirect defines model for ProviderRedirect.
+type ProviderRedirect struct {
+	URL string `json:"url"`
+}
+
+// ProviderSignIn defines model for ProviderSignIn.
+type ProviderSignIn struct {
+	ProviderID openapi_types.UUID `json:"providerId"`
+}
+
 // Readiness defines model for Readiness.
 type Readiness struct {
 	Kind           *ReadinessKind `json:"kind,omitempty"`
@@ -1981,6 +2600,12 @@ type Readiness struct {
 // ReadinessKind defines model for Readiness.Kind.
 type ReadinessKind string
 
+// RecoveryCodes defines model for RecoveryCodes.
+type RecoveryCodes struct {
+	// Codes Empty when the account keeps the codes it has.
+	Codes []string `json:"codes"`
+}
+
 // Release defines model for Release.
 type Release struct {
 	ApplicationID openapi_types.UUID `json:"applicationId"`
@@ -1990,9 +2615,12 @@ type Release struct {
 	CreatedAt     time.Time          `json:"createdAt"`
 	Digest        string             `json:"digest"`
 	EnvironmentID openapi_types.UUID `json:"environmentId"`
-	FileCount     int                `json:"fileCount"`
-	ID            openapi_types.UUID `json:"id"`
-	Revision      int64              `json:"revision"`
+
+	// ExpiredAt Set once retention stops keeping its assets. It can no longer be deployed.
+	ExpiredAt *time.Time         `json:"expiredAt,omitempty"`
+	FileCount int                `json:"fileCount"`
+	ID        openapi_types.UUID `json:"id"`
+	Revision  int64              `json:"revision"`
 }
 
 // ReleaseCreate defines model for ReleaseCreate.
@@ -2047,6 +2675,21 @@ type Resources struct {
 	MemoryBytes *int64 `json:"memoryBytes,omitempty"`
 }
 
+// RetentionPreview What a rule would remove at this moment, including content that is unreferenced already.
+type RetentionPreview struct {
+	// DueVersions Those among them whose grace period is already over.
+	DueVersions int `json:"dueVersions"`
+
+	// Releases Releases that would expire at the next collection.
+	Releases int `json:"releases"`
+
+	// Size Stored bytes that would be deleted once the grace period ends.
+	Size int64 `json:"size"`
+
+	// Versions Asset versions that nothing would reach any more.
+	Versions int `json:"versions"`
+}
+
 // Revision defines model for Revision.
 type Revision struct {
 	// Author Who performed an action. The name is the one recorded at the time.
@@ -2065,8 +2708,46 @@ type RevisionPage struct {
 	NextCursor *string    `json:"nextCursor,omitempty"`
 }
 
-// Role Each role from `viewer` to `admin` includes the ones before it. `auditor` stands apart. It reads configuration and the audit log and changes nothing.
+// Role Each role from `viewer` to `admin` includes the ones before it. `auditor` stands apart. It reads configuration and the audit log and changes nothing. `custom` stands for the workspace role that `roleId` names.
 type Role string
+
+// RoleCreate defines model for RoleCreate.
+type RoleCreate struct {
+	Description *string         `json:"description,omitempty"`
+	Name        DisplayName     `json:"name"`
+	Permissions RolePermissions `json:"permissions"`
+}
+
+// RoleDefinition defines model for RoleDefinition.
+type RoleDefinition struct {
+	Description *string `json:"description,omitempty"`
+
+	// ID Absent for a built-in role.
+	ID          *openapi_types.UUID `json:"id,omitempty"`
+	Name        string              `json:"name"`
+	Permissions []Permission        `json:"permissions"`
+
+	// Role Each role from `viewer` to `admin` includes the ones before it. `auditor` stands apart. It reads configuration and the audit log and changes nothing. `custom` stands for the workspace role that `roleId` names.
+	Role      Role       `json:"role"`
+	UpdatedAt *time.Time `json:"updatedAt,omitempty"`
+	Version   *int       `json:"version,omitempty"`
+}
+
+// RoleList defines model for RoleList.
+type RoleList struct {
+	Items []RoleDefinition `json:"items"`
+}
+
+// RolePermissions defines model for RolePermissions.
+type RolePermissions = []Permission
+
+// RoleUpdate defines model for RoleUpdate.
+type RoleUpdate struct {
+	Description *string          `json:"description,omitempty"`
+	Name        *DisplayName     `json:"name,omitempty"`
+	Permissions *RolePermissions `json:"permissions,omitempty"`
+	Version     int              `json:"version"`
+}
 
 // Scope defines model for Scope.
 type Scope struct {
@@ -2114,6 +2795,46 @@ type ScopeUpdate struct {
 	Slug *Slug `json:"slug,omitempty"`
 }
 
+// SecondFactor defines model for SecondFactor.
+type SecondFactor struct {
+	CreatedAt  time.Time          `json:"createdAt"`
+	ID         openapi_types.UUID `json:"id"`
+	Kind       SecondFactorKind   `json:"kind"`
+	LastUsedAt *time.Time         `json:"lastUsedAt,omitempty"`
+	Name       string             `json:"name"`
+}
+
+// SecondFactorConfirm defines model for SecondFactorConfirm.
+type SecondFactorConfirm struct {
+	Code *string `json:"code,omitempty"`
+
+	// Passkey The browser's `PublicKeyCredential` as JSON.
+	Passkey *map[string]any `json:"passkey,omitempty"`
+}
+
+// SecondFactorCreate defines model for SecondFactorCreate.
+type SecondFactorCreate struct {
+	Kind SecondFactorKind `json:"kind"`
+	Name DisplayName      `json:"name"`
+}
+
+// SecondFactorKind defines model for SecondFactorKind.
+type SecondFactorKind string
+
+// SecondFactorSetup defines model for SecondFactorSetup.
+type SecondFactorSetup struct {
+	ID openapi_types.UUID `json:"id"`
+
+	// Passkey The options for `navigator.credentials.create`, with binary values encoded as base64url.
+	Passkey *map[string]any `json:"passkey,omitempty"`
+
+	// Secret The base32 key for an authenticator app. Shown only here.
+	Secret *string `json:"secret,omitempty"`
+
+	// URI The same key as an `otpauth` address.
+	URI *string `json:"uri,omitempty"`
+}
+
 // Secret A secret belongs to a scope and optionally one environment. Only entries at that scope or beneath it may reference the secret, and a secret limited to an environment needs an entry limited to the same one.
 type Secret struct {
 	CreatedAt     time.Time           `json:"createdAt"`
@@ -2148,6 +2869,51 @@ type SecretReference struct {
 	Version *int `json:"version,omitempty"`
 }
 
+// SecretRelease defines model for SecretRelease.
+type SecretRelease struct {
+	ApplicationID openapi_types.UUID `json:"applicationId"`
+
+	// Code Why no release was created.
+	Code          *string            `json:"code,omitempty"`
+	EnvironmentID openapi_types.UUID `json:"environmentId"`
+	Message       *string            `json:"message,omitempty"`
+	Release       *Release           `json:"release,omitempty"`
+}
+
+// SecretReleasePage defines model for SecretReleasePage.
+type SecretReleasePage struct {
+	Items      []SecretRelease `json:"items"`
+	NextCursor *string         `json:"nextCursor,omitempty"`
+}
+
+// SecretUsage defines model for SecretUsage.
+type SecretUsage struct {
+	ApplicationID openapi_types.UUID `json:"applicationId"`
+	Deployed      bool               `json:"deployed"`
+	EnvironmentID openapi_types.UUID `json:"environmentId"`
+
+	// PendingReleaseID The release that has the newest version.
+	PendingReleaseID *openapi_types.UUID `json:"pendingReleaseId,omitempty"`
+
+	// ReleaseID The release that runs now, or the newest one if none does.
+	ReleaseID openapi_types.UUID `json:"releaseId"`
+
+	// State `current` when the application runs the newest version, `released` when a release with it waits to be deployed, `outdated` when neither is so, and `pinned` when its configuration names an older version.
+	State SecretUsageState `json:"state"`
+
+	// Version The oldest version that release uses.
+	Version int `json:"version"`
+}
+
+// SecretUsagePage defines model for SecretUsagePage.
+type SecretUsagePage struct {
+	Items      []SecretUsage `json:"items"`
+	NextCursor *string       `json:"nextCursor,omitempty"`
+}
+
+// SecretUsageState `current` when the application runs the newest version, `released` when a release with it waits to be deployed, `outdated` when neither is so, and `pinned` when its configuration names an older version.
+type SecretUsageState string
+
 // SecretValue defines model for SecretValue.
 type SecretValue = string
 
@@ -2163,6 +2929,12 @@ type SessionCreate struct {
 	Password string       `json:"password"`
 }
 
+// SessionEnded defines model for SessionEnded.
+type SessionEnded struct {
+	// SignOutURL Open this address to sign out at the identity provider as well.
+	SignOutURL string `json:"signOutUrl"`
+}
+
 // Setup defines model for Setup.
 type Setup struct {
 	Required bool `json:"required"`
@@ -2176,6 +2948,34 @@ type SetupComplete struct {
 
 	// Token The setup token configured for or printed by the server.
 	Token string `json:"token"`
+}
+
+// SignInAnswer defines model for SignInAnswer.
+type SignInAnswer struct {
+	// Code The code an authenticator app shows.
+	Code *string `json:"code,omitempty"`
+
+	// Passkey The browser's `PublicKeyCredential` as JSON.
+	Passkey      *map[string]any `json:"passkey,omitempty"`
+	RecoveryCode *string         `json:"recoveryCode,omitempty"`
+}
+
+// SignInChallenge defines model for SignInChallenge.
+type SignInChallenge struct {
+	ExpiresAt time.Time          `json:"expiresAt"`
+	Methods   []SecondFactorKind `json:"methods"`
+
+	// Passkey The options for `navigator.credentials.get`, with binary values encoded as base64url.
+	Passkey *map[string]any `json:"passkey,omitempty"`
+
+	// RecoveryCodes Whether an unused recovery code remains.
+	RecoveryCodes bool `json:"recoveryCodes"`
+}
+
+// SignInMethods defines model for SignInMethods.
+type SignInMethods struct {
+	Password  bool             `json:"password"`
+	Providers []ProviderOption `json:"providers"`
 }
 
 // Slug Lowercase letters, digits, and single hyphens between them.
@@ -2243,6 +3043,9 @@ type Token struct {
 	LastUsedAt *time.Time `json:"lastUsedAt,omitempty"`
 	Name       string     `json:"name"`
 
+	// Networks The only networks the token works from. Absent when it works from any address.
+	Networks *[]string `json:"networks,omitempty"`
+
 	// OwnerID The user who created the token. A token created by another token has the same owner.
 	OwnerID   openapi_types.UUID `json:"ownerId"`
 	OwnerName string             `json:"ownerName"`
@@ -2252,6 +3055,9 @@ type Token struct {
 type TokenCreate struct {
 	ExpiresAt *time.Time  `json:"expiresAt,omitempty"`
 	Name      DisplayName `json:"name"`
+
+	// Networks Addresses or networks, such as `203.0.113.7` or `10.0.0.0/8`, that the token works from. A token created by a limited token has the same limit or a narrower one.
+	Networks *[]string `json:"networks,omitempty"`
 }
 
 // TokenCreated defines model for TokenCreated.
@@ -2266,6 +3072,42 @@ type TokenPage struct {
 	NextCursor *string `json:"nextCursor,omitempty"`
 }
 
+// Upload defines model for Upload.
+type Upload struct {
+	CreatedAt time.Time `json:"createdAt"`
+	Digest    string    `json:"digest"`
+
+	// ExpiresAt Every part extends this.
+	ExpiresAt time.Time          `json:"expiresAt"`
+	ID        openapi_types.UUID `json:"id"`
+	Label     *string            `json:"label,omitempty"`
+	Name      string             `json:"name"`
+	PartSize  int64              `json:"partSize"`
+
+	// Received The offset of the next part.
+	Received int64              `json:"received"`
+	ScopeID  openapi_types.UUID `json:"scopeId"`
+	Size     int64              `json:"size"`
+}
+
+// UploadCreate defines model for UploadCreate.
+type UploadCreate struct {
+	// Digest SHA-256 of the whole file.
+	Digest string `json:"digest"`
+
+	// Label Text for people, such as `1.4.2`.
+	Label   *string            `json:"label,omitempty"`
+	Name    string             `json:"name"`
+	ScopeID openapi_types.UUID `json:"scopeId"`
+	Size    int64              `json:"size"`
+}
+
+// UploadPage defines model for UploadPage.
+type UploadPage struct {
+	Items      []Upload `json:"items"`
+	NextCursor *string  `json:"nextCursor,omitempty"`
+}
+
 // User defines model for User.
 type User struct {
 	// Administrator Whether the user may create workspaces.
@@ -2273,6 +3115,23 @@ type User struct {
 	Email         string             `json:"email"`
 	ID            openapi_types.UUID `json:"id"`
 	Name          string             `json:"name"`
+}
+
+// UserAccount defines model for UserAccount.
+type UserAccount struct {
+	CreatedAt time.Time `json:"createdAt"`
+	Password  bool      `json:"password"`
+
+	// Providers The names of linked identity providers.
+	Providers    []string `json:"providers"`
+	SecondFactor bool     `json:"secondFactor"`
+	User         User     `json:"user"`
+}
+
+// UserPage defines model for UserPage.
+type UserPage struct {
+	Items      []UserAccount `json:"items"`
+	NextCursor *string       `json:"nextCursor,omitempty"`
 }
 
 // VariableSource Exactly one of `literal` and `secret` is set.
@@ -2330,6 +3189,9 @@ type Workload struct {
 	Readiness   *Readiness         `json:"readiness,omitempty"`
 	Resources   *Resources         `json:"resources,omitempty"`
 	StopSeconds *int               `json:"stopSeconds,omitempty"`
+
+	// User A numeric user, or user and group joined by a colon.
+	User *string `json:"user,omitempty"`
 }
 
 // WorkloadDocument A partial workload combined with inherited layers by JSON Merge Patch. A null property removes the inherited value.
@@ -2375,6 +3237,9 @@ type AgentFilter = openapi_types.UUID
 // ApplicationFilter defines model for ApplicationFilter.
 type ApplicationFilter = openapi_types.UUID
 
+// AssetPath defines model for AssetPath.
+type AssetPath = openapi_types.UUID
+
 // AuditActionFilter defines model for AuditActionFilter.
 type AuditActionFilter = string
 
@@ -2407,6 +3272,9 @@ type Cursor = string
 
 // DeploymentPath defines model for DeploymentPath.
 type DeploymentPath = openapi_types.UUID
+
+// DestinationID defines model for DestinationId.
+type DestinationID = openapi_types.UUID
 
 // DraftFilter defines model for DraftFilter.
 type DraftFilter = openapi_types.UUID
@@ -2449,6 +3317,9 @@ type ScopeID = openapi_types.UUID
 
 // SecretID defines model for SecretId.
 type SecretID = openapi_types.UUID
+
+// UploadPath defines model for UploadPath.
+type UploadPath = openapi_types.UUID
 
 // WorkspaceID defines model for WorkspaceId.
 type WorkspaceID = openapi_types.UUID
@@ -2511,6 +3382,25 @@ type VerifyInstallationAuditsParams struct {
 	Hash *AuditHash `form:"hash,omitempty" json:"hash,omitempty"`
 }
 
+// FinishProviderSignInParams defines parameters for FinishProviderSignIn.
+type FinishProviderSignInParams struct {
+	State *string `form:"state,omitempty" json:"state,omitempty"`
+	Code  *string `form:"code,omitempty" json:"code,omitempty"`
+	Iss   *string `form:"iss,omitempty" json:"iss,omitempty"`
+	Error *string `form:"error,omitempty" json:"error,omitempty"`
+}
+
+// ListUsersParams defines parameters for ListUsers.
+type ListUsersParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// Email Return only the account with this address.
+	Email *string `form:"email,omitempty" json:"email,omitempty"`
+}
+
 // ListWorkspacesParams defines parameters for ListWorkspaces.
 type ListWorkspacesParams struct {
 	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
@@ -2551,6 +3441,26 @@ type ReadEffectiveParams struct {
 
 	// DraftID Apply this draft over the revision.
 	DraftID *DraftFilter `form:"draftId,omitempty" json:"draftId,omitempty"`
+}
+
+// ListAssetsParams defines parameters for ListAssets.
+type ListAssetsParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor  *Cursor      `form:"cursor,omitempty" json:"cursor,omitempty"`
+	ScopeID *ScopeFilter `form:"scopeId,omitempty" json:"scopeId,omitempty"`
+
+	// Archived Include archived assets.
+	Archived *bool `form:"archived,omitempty" json:"archived,omitempty"`
+}
+
+// ListAssetVersionsParams defines parameters for ListAssetVersions.
+type ListAssetVersionsParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
 // ListAuditsParams defines parameters for ListAudits.
@@ -2724,6 +3634,14 @@ type ListGrantsParams struct {
 	ScopeID *openapi_types.UUID `form:"scopeId,omitempty" json:"scopeId,omitempty"`
 }
 
+// ListGroupMappingsParams defines parameters for ListGroupMappings.
+type ListGroupMappingsParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
 // ListInstancesParams defines parameters for ListInstances.
 type ListInstancesParams struct {
 	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
@@ -2824,6 +3742,15 @@ type ReadReleaseParams struct {
 	Path FilePath `form:"path" json:"path"`
 }
 
+// PreviewContentRetentionParams defines parameters for PreviewContentRetention.
+type PreviewContentRetentionParams struct {
+	ReleaseCount  *int `form:"releaseCount,omitempty" json:"releaseCount,omitempty"`
+	ReleaseDays   *int `form:"releaseDays,omitempty" json:"releaseDays,omitempty"`
+	RevisionCount *int `form:"revisionCount,omitempty" json:"revisionCount,omitempty"`
+	RevisionDays  *int `form:"revisionDays,omitempty" json:"revisionDays,omitempty"`
+	GraceDays     int  `form:"graceDays" json:"graceDays"`
+}
+
 // ListRevisionsParams defines parameters for ListRevisions.
 type ListRevisionsParams struct {
 	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
@@ -2870,6 +3797,20 @@ type ListSecretsParams struct {
 	ScopeID *ScopeFilter `form:"scopeId,omitempty" json:"scopeId,omitempty"`
 }
 
+// ReleaseSecretParams defines parameters for ReleaseSecret.
+type ReleaseSecretParams struct {
+	// Cursor The `nextCursor` of the previous page.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// ListSecretUsageParams defines parameters for ListSecretUsage.
+type ListSecretUsageParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
 // ListVersionsParams defines parameters for ListVersions.
 type ListVersionsParams struct {
 	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
@@ -2896,17 +3837,69 @@ type ListTokensParams struct {
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
+// ListUploadsParams defines parameters for ListUploads.
+type ListUploadsParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// WriteUploadParams defines parameters for WriteUpload.
+type WriteUploadParams struct {
+	Offset int64 `form:"offset" json:"offset"`
+}
+
+// CompleteAccountResetJSONRequestBody defines body for CompleteAccountReset for application/json ContentType.
+type CompleteAccountResetJSONRequestBody = AccountRecovery
+
+// CreateInstallationDestinationJSONRequestBody defines body for CreateInstallationDestination for application/json ContentType.
+type CreateInstallationDestinationJSONRequestBody = DestinationCreate
+
+// UpdateInstallationDestinationJSONRequestBody defines body for UpdateInstallationDestination for application/json ContentType.
+type UpdateInstallationDestinationJSONRequestBody = DestinationUpdate
+
+// RestartInstallationAuditsJSONRequestBody defines body for RestartInstallationAudits for application/json ContentType.
+type RestartInstallationAuditsJSONRequestBody = AuditRestart
+
 // SetInstallationRetentionJSONRequestBody defines body for SetInstallationRetention for application/json ContentType.
 type SetInstallationRetentionJSONRequestBody = AuditRetentionPut
+
+// CreateIdentityProviderJSONRequestBody defines body for CreateIdentityProvider for application/json ContentType.
+type CreateIdentityProviderJSONRequestBody = IdentityProviderCreate
+
+// UpdateIdentityProviderJSONRequestBody defines body for UpdateIdentityProvider for application/json ContentType.
+type UpdateIdentityProviderJSONRequestBody = IdentityProviderUpdate
+
+// ActivateMasterKeyJSONRequestBody defines body for ActivateMasterKey for application/json ContentType.
+type ActivateMasterKeyJSONRequestBody = MasterKeyActivation
+
+// LinkIdentityJSONRequestBody defines body for LinkIdentity for application/json ContentType.
+type LinkIdentityJSONRequestBody = ProviderSignIn
 
 // ChangePasswordJSONRequestBody defines body for ChangePassword for application/json ContentType.
 type ChangePasswordJSONRequestBody = PasswordChange
 
+// CreateSecondFactorJSONRequestBody defines body for CreateSecondFactor for application/json ContentType.
+type CreateSecondFactorJSONRequestBody = SecondFactorCreate
+
+// ConfirmSecondFactorJSONRequestBody defines body for ConfirmSecondFactor for application/json ContentType.
+type ConfirmSecondFactorJSONRequestBody = SecondFactorConfirm
+
 // CreateSessionJSONRequestBody defines body for CreateSession for application/json ContentType.
 type CreateSessionJSONRequestBody = SessionCreate
 
+// AnswerSignInChallengeJSONRequestBody defines body for AnswerSignInChallenge for application/json ContentType.
+type AnswerSignInChallengeJSONRequestBody = SignInAnswer
+
 // CompleteSetupJSONRequestBody defines body for CompleteSetup for application/json ContentType.
 type CompleteSetupJSONRequestBody = SetupComplete
+
+// StartProviderSignInJSONRequestBody defines body for StartProviderSignIn for application/json ContentType.
+type StartProviderSignInJSONRequestBody = ProviderSignIn
+
+// CreateAccountResetJSONRequestBody defines body for CreateAccountReset for application/json ContentType.
+type CreateAccountResetJSONRequestBody = AccountResetCreate
 
 // CreateWorkspaceJSONRequestBody defines body for CreateWorkspace for application/json ContentType.
 type CreateWorkspaceJSONRequestBody = WorkspaceCreate
@@ -2919,6 +3912,15 @@ type UpdateAgentJSONRequestBody = AgentUpdate
 
 // PutTargetJSONRequestBody defines body for PutTarget for application/json ContentType.
 type PutTargetJSONRequestBody = TargetPut
+
+// CreateDestinationJSONRequestBody defines body for CreateDestination for application/json ContentType.
+type CreateDestinationJSONRequestBody = DestinationCreate
+
+// UpdateDestinationJSONRequestBody defines body for UpdateDestination for application/json ContentType.
+type UpdateDestinationJSONRequestBody = DestinationUpdate
+
+// RestartAuditsJSONRequestBody defines body for RestartAudits for application/json ContentType.
+type RestartAuditsJSONRequestBody = AuditRestart
 
 // SetRetentionJSONRequestBody defines body for SetRetention for application/json ContentType.
 type SetRetentionJSONRequestBody = AuditRetentionPut
@@ -2956,6 +3958,9 @@ type UpdateEnvironmentJSONRequestBody = EnvironmentUpdate
 // CreateGrantJSONRequestBody defines body for CreateGrant for application/json ContentType.
 type CreateGrantJSONRequestBody = GrantCreate
 
+// CreateGroupMappingJSONRequestBody defines body for CreateGroupMapping for application/json ContentType.
+type CreateGroupMappingJSONRequestBody = GroupMappingCreate
+
 // CommandInstanceJSONRequestBody defines body for CommandInstance for application/json ContentType.
 type CommandInstanceJSONRequestBody = InstanceCommand
 
@@ -2986,6 +3991,15 @@ type RejectProposalJSONRequestBody = CommentCreate
 // CreateReleaseJSONRequestBody defines body for CreateRelease for application/json ContentType.
 type CreateReleaseJSONRequestBody = ReleaseCreate
 
+// SetContentRetentionJSONRequestBody defines body for SetContentRetention for application/json ContentType.
+type SetContentRetentionJSONRequestBody = ContentRetention
+
+// CreateRoleJSONRequestBody defines body for CreateRole for application/json ContentType.
+type CreateRoleJSONRequestBody = RoleCreate
+
+// UpdateRoleJSONRequestBody defines body for UpdateRole for application/json ContentType.
+type UpdateRoleJSONRequestBody = RoleUpdate
+
 // CreateScopeJSONRequestBody defines body for CreateScope for application/json ContentType.
 type CreateScopeJSONRequestBody = ScopeCreate
 
@@ -3000,6 +4014,9 @@ type CreateVersionJSONRequestBody = VersionCreate
 
 // CreateTokenJSONRequestBody defines body for CreateToken for application/json ContentType.
 type CreateTokenJSONRequestBody = TokenCreate
+
+// CreateUploadJSONRequestBody defines body for CreateUpload for application/json ContentType.
+type CreateUploadJSONRequestBody = UploadCreate
 
 // RequestEditorFn is the function signature for the RequestEditor callback function
 type RequestEditorFn func(ctx context.Context, req *http.Request) error
@@ -3075,6 +4092,24 @@ func WithRequestEditorFn(fn RequestEditorFn) ClientOption {
 // The interface specification for the client above.
 type ClientInterface interface {
 
+	// CompleteAccountResetWithBody Set a new password with a one-time reset code.
+	//
+	// Ends every session of the account. Removes its second factors when the code was issued for that.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /account-resets/complete (the `CompleteAccountReset` operationId).
+	CompleteAccountResetWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CompleteAccountReset Set a new password with a one-time reset code.
+	//
+	// Ends every session of the account. Removes its second factors when the code was issued for that.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /account-resets/complete (the `CompleteAccountReset` operationId).
+	CompleteAccountReset(ctx context.Context, body CompleteAccountResetJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListInstallationAudits List records that belong to no workspace, such as sign-ins and setup, newest first.
 	//
 	// Requires an installation administrator.
@@ -3088,6 +4123,61 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /audit/checkpoint (the `GetInstallationCheckpoint` operationId).
 	GetInstallationCheckpoint(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListInstallationDestinations List where audit records are delivered, and whether delivery works.
+	//
+	// Requires an installation administrator.
+	//
+	// Corresponds with GET /audit/destinations (the `ListInstallationDestinations` operationId).
+	ListInstallationDestinations(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateInstallationDestinationWithBody Deliver sealed audit records to an HTTPS endpoint.
+	//
+	// Runtime sends batches of newline-delimited JSON with `POST`, starting with the oldest record kept. It repeats a batch until the endpoint answers with a 2xx status, so the endpoint must ignore records it already has. Each record is identified by `chain` and `sequence`. Requires an installation administrator.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /audit/destinations (the `CreateInstallationDestination` operationId).
+	CreateInstallationDestinationWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateInstallationDestination Deliver sealed audit records to an HTTPS endpoint.
+	//
+	// Runtime sends batches of newline-delimited JSON with `POST`, starting with the oldest record kept. It repeats a batch until the endpoint answers with a 2xx status, so the endpoint must ignore records it already has. Each record is identified by `chain` and `sequence`. Requires an installation administrator.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /audit/destinations (the `CreateInstallationDestination` operationId).
+	CreateInstallationDestination(ctx context.Context, body CreateInstallationDestinationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteInstallationDestination Stop delivering to a destination and forget it.
+	//
+	// Requires an installation administrator.
+	//
+	// Corresponds with DELETE /audit/destinations/{destinationId} (the `DeleteInstallationDestination` operationId).
+	DeleteInstallationDestination(ctx context.Context, destinationID DestinationID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetInstallationDestination Read a destination and the state of its delivery.
+	//
+	// Corresponds with GET /audit/destinations/{destinationId} (the `GetInstallationDestination` operationId).
+	GetInstallationDestination(ctx context.Context, destinationID DestinationID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateInstallationDestinationWithBody Rename, enable, or disable a destination, or replace its credential.
+	//
+	// The address cannot change. Create another destination instead. Requires an installation administrator.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PATCH /audit/destinations/{destinationId} (the `UpdateInstallationDestination` operationId).
+	UpdateInstallationDestinationWithBody(ctx context.Context, destinationID DestinationID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateInstallationDestination Rename, enable, or disable a destination, or replace its credential.
+	//
+	// The address cannot change. Create another destination instead. Requires an installation administrator.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PATCH /audit/destinations/{destinationId} (the `UpdateInstallationDestination` operationId).
+	UpdateInstallationDestination(ctx context.Context, destinationID DestinationID, body UpdateInstallationDestinationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ExportInstallationAudits Export sealed audit records in sequence order.
 	//
@@ -3109,6 +4199,24 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /audit/key (the `GetAuditKey` operationId).
 	GetAuditKey(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RestartInstallationAuditsWithBody Continue a broken audit log in a new segment.
+	//
+	// Accepts the damage that a verification reported and seals later records in a new segment. Nothing stored is changed or removed. The break, its reason, and the person who accepted it stay in every later verification and export. The request names the reviewed problem, and fails with `audit_break_changed` when the log is broken in a different way. Requires an installation administrator.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /audit/restart (the `RestartInstallationAudits` operationId).
+	RestartInstallationAuditsWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RestartInstallationAudits Continue a broken audit log in a new segment.
+	//
+	// Accepts the damage that a verification reported and seals later records in a new segment. Nothing stored is changed or removed. The break, its reason, and the person who accepted it stay in every later verification and export. The request names the reviewed problem, and fails with `audit_break_changed` when the log is broken in a different way. Requires an installation administrator.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /audit/restart (the `RestartInstallationAudits` operationId).
+	RestartInstallationAudits(ctx context.Context, body RestartInstallationAuditsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetInstallationRetention Read how long audit records are kept.
 	//
@@ -3142,10 +4250,110 @@ type ClientInterface interface {
 	// Corresponds with GET /audit/verification (the `VerifyInstallationAudits` operationId).
 	VerifyInstallationAudits(ctx context.Context, params *VerifyInstallationAuditsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListIdentityProviders List OpenID Connect providers.
+	//
+	// Never returns a client secret. Requires a signed-in installation administrator.
+	//
+	// Corresponds with GET /identity-providers (the `ListIdentityProviders` operationId).
+	ListIdentityProviders(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateIdentityProviderWithBody Add an OpenID Connect provider.
+	//
+	// Reads the issuer's discovery document first, and fails with `provider_unavailable` when it cannot. Requires a signed-in installation administrator. Fails with `fresh_sign_in_required` when the session is more than 15 minutes old.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /identity-providers (the `CreateIdentityProvider` operationId).
+	CreateIdentityProviderWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateIdentityProvider Add an OpenID Connect provider.
+	//
+	// Reads the issuer's discovery document first, and fails with `provider_unavailable` when it cannot. Requires a signed-in installation administrator. Fails with `fresh_sign_in_required` when the session is more than 15 minutes old.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /identity-providers (the `CreateIdentityProvider` operationId).
+	CreateIdentityProvider(ctx context.Context, body CreateIdentityProviderJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteIdentityProvider Remove a provider and every identity linked to it.
+	//
+	// Fails with `provider_in_use` while a workspace maps its groups. Requires a signed-in installation administrator. Fails with `fresh_sign_in_required` when the session is more than 15 minutes old.
+	//
+	// Corresponds with DELETE /identity-providers/{providerId} (the `DeleteIdentityProvider` operationId).
+	DeleteIdentityProvider(ctx context.Context, providerID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateIdentityProviderWithBody Change, disable, or enable a provider.
+	//
+	// Disabling it ends every session that it opened. Requires a signed-in installation administrator. Fails with `fresh_sign_in_required` when the session is more than 15 minutes old.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PATCH /identity-providers/{providerId} (the `UpdateIdentityProvider` operationId).
+	UpdateIdentityProviderWithBody(ctx context.Context, providerID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateIdentityProvider Change, disable, or enable a provider.
+	//
+	// Disabling it ends every session that it opened. Requires a signed-in installation administrator. Fails with `fresh_sign_in_required` when the session is more than 15 minutes old.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PATCH /identity-providers/{providerId} (the `UpdateIdentityProvider` operationId).
+	UpdateIdentityProvider(ctx context.Context, providerID openapi_types.UUID, body UpdateIdentityProviderJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListMasterKeys List the installation's master keys and what still depends on each.
+	//
+	// Never returns a key. Requires an installation administrator.
+	//
+	// Corresponds with GET /master-keys (the `ListMasterKeys` operationId).
+	ListMasterKeys(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ActivateMasterKeyWithBody Make a master key the one that encrypts and signs.
+	//
+	// Fails with `master_key_missing` until every running server holds the key. Stored data moves to it in the background, and the previous key retires when nothing needs it. Requires an installation administrator.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /master-keys/{keyId}/activation (the `ActivateMasterKey` operationId).
+	ActivateMasterKeyWithBody(ctx context.Context, keyID string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ActivateMasterKey Make a master key the one that encrypts and signs.
+	//
+	// Fails with `master_key_missing` until every running server holds the key. Stored data moves to it in the background, and the previous key retires when nothing needs it. Requires an installation administrator.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /master-keys/{keyId}/activation (the `ActivateMasterKey` operationId).
+	ActivateMasterKey(ctx context.Context, keyID string, body ActivateMasterKeyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetPrincipal Read the caller and their permissions in each workspace.
 	//
 	// Corresponds with GET /me (the `GetPrincipal` operationId).
 	GetPrincipal(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// LinkIdentityWithBody Begin linking a provider's identity to the signed-in account.
+	//
+	// Open the returned address in the same browser. Fails with `fresh_sign_in_required` when the session is more than 15 minutes old.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /me/identities (the `LinkIdentity` operationId).
+	LinkIdentityWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// LinkIdentity Begin linking a provider's identity to the signed-in account.
+	//
+	// Open the returned address in the same browser. Fails with `fresh_sign_in_required` when the session is more than 15 minutes old.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /me/identities (the `LinkIdentity` operationId).
+	LinkIdentity(ctx context.Context, body LinkIdentityJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UnlinkIdentity Remove a linked identity.
+	//
+	// Fails with `last_sign_in_method` when the account could no longer sign in. Fails with `fresh_sign_in_required` when the session is more than 15 minutes old.
+	//
+	// Corresponds with DELETE /me/identities/{identityId} (the `UnlinkIdentity` operationId).
+	UnlinkIdentity(ctx context.Context, identityID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ChangePasswordWithBody Change the signed-in user's password and end their other sessions.
 	//
@@ -3161,6 +4369,61 @@ type ClientInterface interface {
 	// Corresponds with PUT /me/password (the `ChangePassword` operationId).
 	ChangePassword(ctx context.Context, body ChangePasswordJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ReplaceRecoveryCodes Replace all recovery codes.
+	//
+	// Fails with `fresh_sign_in_required` when the session is more than 15 minutes old.
+	//
+	// Corresponds with POST /me/recovery-codes (the `ReplaceRecoveryCodes` operationId).
+	ReplaceRecoveryCodes(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateSecondFactorWithBody Begin adding an authenticator app or passkey.
+	//
+	// It protects nothing until it is confirmed. Fails with `fresh_sign_in_required` when the session is more than 15 minutes old.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /me/second-factors (the `CreateSecondFactor` operationId).
+	CreateSecondFactorWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateSecondFactor Begin adding an authenticator app or passkey.
+	//
+	// It protects nothing until it is confirmed. Fails with `fresh_sign_in_required` when the session is more than 15 minutes old.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /me/second-factors (the `CreateSecondFactor` operationId).
+	CreateSecondFactor(ctx context.Context, body CreateSecondFactorJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteSecondFactor Remove a second factor.
+	//
+	// Fails with `fresh_sign_in_required` when the session is more than 15 minutes old.
+	//
+	// Corresponds with DELETE /me/second-factors/{factorId} (the `DeleteSecondFactor` operationId).
+	DeleteSecondFactor(ctx context.Context, factorID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ConfirmSecondFactorWithBody Finish adding a second factor.
+	//
+	// The first one also returns recovery codes, which are shown only here. Ends the other sessions of the account.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /me/second-factors/{factorId}/confirm (the `ConfirmSecondFactor` operationId).
+	ConfirmSecondFactorWithBody(ctx context.Context, factorID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ConfirmSecondFactor Finish adding a second factor.
+	//
+	// The first one also returns recovery codes, which are shown only here. Ends the other sessions of the account.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /me/second-factors/{factorId}/confirm (the `ConfirmSecondFactor` operationId).
+	ConfirmSecondFactor(ctx context.Context, factorID openapi_types.UUID, body ConfirmSecondFactorJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetAccountSecurity Read how the signed-in user can prove who they are.
+	//
+	// Corresponds with GET /me/security (the `GetAccountSecurity` operationId).
+	GetAccountSecurity(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// CreateSessionWithBody Sign in with an email address and password.
 	//
 	// Takes any type of body and a specified content type.
@@ -3174,6 +4437,31 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /sessions (the `CreateSession` operationId).
 	CreateSession(ctx context.Context, body CreateSessionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetSignInChallenge Read the second factor that a sign-in still needs.
+	//
+	// Identifies the sign-in by the cookie that the first step set.
+	//
+	// Corresponds with GET /sessions/challenge (the `GetSignInChallenge` operationId).
+	GetSignInChallenge(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AnswerSignInChallengeWithBody Finish signing in with a second factor.
+	//
+	// Send exactly one of `code`, `recoveryCode`, and `passkey`. A challenge ends after five wrong answers or five minutes.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /sessions/challenge (the `AnswerSignInChallenge` operationId).
+	AnswerSignInChallengeWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AnswerSignInChallenge Finish signing in with a second factor.
+	//
+	// Send exactly one of `code`, `recoveryCode`, and `passkey`. A challenge ends after five wrong answers or five minutes.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /sessions/challenge (the `AnswerSignInChallenge` operationId).
+	AnswerSignInChallenge(ctx context.Context, body AnswerSignInChallengeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DeleteSession Sign out.
 	//
@@ -3202,6 +4490,61 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /setup (the `CompleteSetup` operationId).
 	CompleteSetup(ctx context.Context, body CompleteSetupJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetSignInMethods List the ways to sign in.
+	//
+	// Corresponds with GET /sign-in-methods (the `GetSignInMethods` operationId).
+	GetSignInMethods(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// StartProviderSignInWithBody Begin signing in through an identity provider.
+	//
+	// Open the returned address in the same browser. The provider returns the person to `/sign-ins/callback`.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /sign-ins (the `StartProviderSignIn` operationId).
+	StartProviderSignInWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// StartProviderSignIn Begin signing in through an identity provider.
+	//
+	// Open the returned address in the same browser. The provider returns the person to `/sign-ins/callback`.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /sign-ins (the `StartProviderSignIn` operationId).
+	StartProviderSignIn(ctx context.Context, body StartProviderSignInJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// FinishProviderSignIn Receive the answer of an identity provider.
+	//
+	// Register this address with the provider. It always redirects to the dashboard, with an error code in `error` when the sign-in failed.
+	//
+	// Corresponds with GET /sign-ins/callback (the `FinishProviderSignIn` operationId).
+	FinishProviderSignIn(ctx context.Context, params *FinishProviderSignInParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListUsers List the accounts of the installation.
+	//
+	// Requires a signed-in installation administrator.
+	//
+	// Corresponds with GET /users (the `ListUsers` operationId).
+	ListUsers(ctx context.Context, params *ListUsersParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateAccountResetWithBody Issue a one-time code that lets somebody set a new password.
+	//
+	// Give the code to the person yourself. It is shown only here and works for one hour. Every workspace of the account records it. Requires a signed-in installation administrator. Fails with `fresh_sign_in_required` when the session is more than 15 minutes old.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /users/{userId}/reset (the `CreateAccountReset` operationId).
+	CreateAccountResetWithBody(ctx context.Context, userID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateAccountReset Issue a one-time code that lets somebody set a new password.
+	//
+	// Give the code to the person yourself. It is shown only here and works for one hour. Every workspace of the account records it. Requires a signed-in installation administrator. Fails with `fresh_sign_in_required` when the session is more than 15 minutes old.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /users/{userId}/reset (the `CreateAccountReset` operationId).
+	CreateAccountReset(ctx context.Context, userID openapi_types.UUID, body CreateAccountResetJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetBuild Read the server's version.
 	//
@@ -3314,6 +4657,35 @@ type ClientInterface interface {
 	// Corresponds with PUT /workspaces/{workspaceId}/applications/{scopeId}/targets/{environmentId} (the `PutTarget` operationId).
 	PutTarget(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, environmentID EnvironmentPath, body PutTargetJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListAssets List assets at scopes the caller can read, or that such scopes reference.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/assets (the `ListAssets` operationId).
+	ListAssets(ctx context.Context, workspaceID WorkspaceID, params *ListAssetsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ArchiveAsset Archive an asset.
+	//
+	// Frees its name. Entries and releases that reference it keep working. Content that nothing references is deleted after the grace period.
+	//
+	// Corresponds with DELETE /workspaces/{workspaceId}/assets/{assetId} (the `ArchiveAsset` operationId).
+	ArchiveAsset(ctx context.Context, workspaceID WorkspaceID, assetID AssetPath, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetAsset Read an asset.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/assets/{assetId} (the `GetAsset` operationId).
+	GetAsset(ctx context.Context, workspaceID WorkspaceID, assetID AssetPath, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListAssetVersions List an asset's versions, newest first.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/assets/{assetId}/versions (the `ListAssetVersions` operationId).
+	ListAssetVersions(ctx context.Context, workspaceID WorkspaceID, assetID AssetPath, params *ListAssetVersionsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ReadAsset Download one version.
+	//
+	// Redirects to a short-lived storage address when storage can serve the bytes itself. Do not send Runtime credentials to that address.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/assets/{assetId}/versions/{version}/content (the `ReadAsset` operationId).
+	ReadAsset(ctx context.Context, workspaceID WorkspaceID, assetID AssetPath, version int, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListAudits List audit records, newest first.
 	//
 	// Corresponds with GET /workspaces/{workspaceId}/audit (the `ListAudits` operationId).
@@ -3326,12 +4698,85 @@ type ClientInterface interface {
 	// Corresponds with GET /workspaces/{workspaceId}/audit/checkpoint (the `GetCheckpoint` operationId).
 	GetCheckpoint(ctx context.Context, workspaceID WorkspaceID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListDestinations List where audit records are delivered, and whether delivery works.
+	//
+	// Requires `audit.read` for the whole workspace.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/audit/destinations (the `ListDestinations` operationId).
+	ListDestinations(ctx context.Context, workspaceID WorkspaceID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateDestinationWithBody Deliver sealed audit records to an HTTPS endpoint.
+	//
+	// Runtime sends batches of newline-delimited JSON with `POST`, starting with the oldest record kept. It repeats a batch until the endpoint answers with a 2xx status, so the endpoint must ignore records it already has. Each record is identified by `chain` and `sequence`. Requires `policy.manage` for the whole workspace.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/audit/destinations (the `CreateDestination` operationId).
+	CreateDestinationWithBody(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateDestination Deliver sealed audit records to an HTTPS endpoint.
+	//
+	// Runtime sends batches of newline-delimited JSON with `POST`, starting with the oldest record kept. It repeats a batch until the endpoint answers with a 2xx status, so the endpoint must ignore records it already has. Each record is identified by `chain` and `sequence`. Requires `policy.manage` for the whole workspace.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/audit/destinations (the `CreateDestination` operationId).
+	CreateDestination(ctx context.Context, workspaceID WorkspaceID, body CreateDestinationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteDestination Stop delivering to a destination and forget it.
+	//
+	// Requires `policy.manage` for the whole workspace.
+	//
+	// Corresponds with DELETE /workspaces/{workspaceId}/audit/destinations/{destinationId} (the `DeleteDestination` operationId).
+	DeleteDestination(ctx context.Context, workspaceID WorkspaceID, destinationID DestinationID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetDestination Read a destination and the state of its delivery.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/audit/destinations/{destinationId} (the `GetDestination` operationId).
+	GetDestination(ctx context.Context, workspaceID WorkspaceID, destinationID DestinationID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateDestinationWithBody Rename, enable, or disable a destination, or replace its credential.
+	//
+	// The address cannot change. Create another destination instead. Requires `policy.manage` for the whole workspace.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PATCH /workspaces/{workspaceId}/audit/destinations/{destinationId} (the `UpdateDestination` operationId).
+	UpdateDestinationWithBody(ctx context.Context, workspaceID WorkspaceID, destinationID DestinationID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateDestination Rename, enable, or disable a destination, or replace its credential.
+	//
+	// The address cannot change. Create another destination instead. Requires `policy.manage` for the whole workspace.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PATCH /workspaces/{workspaceId}/audit/destinations/{destinationId} (the `UpdateDestination` operationId).
+	UpdateDestination(ctx context.Context, workspaceID WorkspaceID, destinationID DestinationID, body UpdateDestinationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ExportAudits Export sealed audit records in sequence order.
 	//
 	// Streams newline-delimited JSON. The export is audited before the first byte. The `header` line says whether the file is `complete`, which only an unfiltered export by someone who can read the whole workspace is. A complete file proves that no record between its first and last sequence is missing or altered. Any other file proves only that Runtime exported it and that it has not changed since. A file without a `trailer` line was cut short. Continue it by passing the last sequence received as `after`.
 	//
 	// Corresponds with POST /workspaces/{workspaceId}/audit/export (the `ExportAudits` operationId).
 	ExportAudits(ctx context.Context, workspaceID WorkspaceID, params *ExportAuditsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RestartAuditsWithBody Continue a broken audit log in a new segment.
+	//
+	// Accepts the damage that a verification reported and seals later records in a new segment. Nothing stored is changed or removed. The break, its reason, and the person who accepted it stay in every later verification and export. The request names the reviewed problem, and fails with `audit_break_changed` when the log is broken in a different way. Requires `policy.manage` for the whole workspace.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/audit/restart (the `RestartAudits` operationId).
+	RestartAuditsWithBody(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RestartAudits Continue a broken audit log in a new segment.
+	//
+	// Accepts the damage that a verification reported and seals later records in a new segment. Nothing stored is changed or removed. The break, its reason, and the person who accepted it stay in every later verification and export. The request names the reviewed problem, and fails with `audit_break_changed` when the log is broken in a different way. Requires `policy.manage` for the whole workspace.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/audit/restart (the `RestartAudits` operationId).
+	RestartAudits(ctx context.Context, workspaceID WorkspaceID, body RestartAuditsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetRetention Read how long audit records are kept.
 	//
@@ -3687,6 +5132,34 @@ type ClientInterface interface {
 	// Corresponds with DELETE /workspaces/{workspaceId}/grants/{grantId} (the `DeleteGrant` operationId).
 	DeleteGrant(ctx context.Context, workspaceID WorkspaceID, grantID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListGroupMappings List the roles that an identity provider's groups give.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/group-mappings (the `ListGroupMappings` operationId).
+	ListGroupMappings(ctx context.Context, workspaceID WorkspaceID, params *ListGroupMappingsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateGroupMappingWithBody Give a role to everyone in an identity provider's group.
+	//
+	// Applied when somebody signs in through the provider. Leaving the group removes the role at the next sign-in. The rules of `POST /grants` apply.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/group-mappings (the `CreateGroupMapping` operationId).
+	CreateGroupMappingWithBody(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateGroupMapping Give a role to everyone in an identity provider's group.
+	//
+	// Applied when somebody signs in through the provider. Leaving the group removes the role at the next sign-in. The rules of `POST /grants` apply.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/group-mappings (the `CreateGroupMapping` operationId).
+	CreateGroupMapping(ctx context.Context, workspaceID WorkspaceID, body CreateGroupMappingJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteGroupMapping Delete a group mapping and every grant it made.
+	//
+	// Corresponds with DELETE /workspaces/{workspaceId}/group-mappings/{mappingId} (the `DeleteGroupMapping` operationId).
+	DeleteGroupMapping(ctx context.Context, workspaceID WorkspaceID, mappingID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListInstances List instances.
 	//
 	// Corresponds with GET /workspaces/{workspaceId}/instances (the `ListInstances` operationId).
@@ -3952,6 +5425,34 @@ type ClientInterface interface {
 	// Corresponds with GET /workspaces/{workspaceId}/releases/{releaseId}/manifest (the `GetManifest` operationId).
 	GetManifest(ctx context.Context, workspaceID WorkspaceID, releaseID ReleaseID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetContentRetention Read how long releases and revisions keep the assets they use.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/retention (the `GetContentRetention` operationId).
+	GetContentRetention(ctx context.Context, workspaceID WorkspaceID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetContentRetentionWithBody Replace the content retention rule.
+	//
+	// Releases that are deployed, being deployed, or needed to roll back are always kept. An administration policy may require a proposal instead.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /workspaces/{workspaceId}/retention (the `SetContentRetention` operationId).
+	SetContentRetentionWithBody(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetContentRetention Replace the content retention rule.
+	//
+	// Releases that are deployed, being deployed, or needed to roll back are always kept. An administration policy may require a proposal instead.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /workspaces/{workspaceId}/retention (the `SetContentRetention` operationId).
+	SetContentRetention(ctx context.Context, workspaceID WorkspaceID, body SetContentRetentionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PreviewContentRetention Show what a content retention rule would remove, without changing it.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/retention/preview (the `PreviewContentRetention` operationId).
+	PreviewContentRetention(ctx context.Context, workspaceID WorkspaceID, params *PreviewContentRetentionParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListRevisions List revisions, newest first.
 	//
 	// Corresponds with GET /workspaces/{workspaceId}/revisions (the `ListRevisions` operationId).
@@ -3966,6 +5467,54 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /workspaces/{workspaceId}/revisions/{number}/entries (the `InspectRevision` operationId).
 	InspectRevision(ctx context.Context, workspaceID WorkspaceID, number int64, params *InspectRevisionParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListRoles List built-in and custom roles.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/roles (the `ListRoles` operationId).
+	ListRoles(ctx context.Context, workspaceID WorkspaceID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateRoleWithBody Define a custom role.
+	//
+	// Requires `access.manage` for the whole workspace, and every permission that the role includes.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/roles (the `CreateRole` operationId).
+	CreateRoleWithBody(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateRole Define a custom role.
+	//
+	// Requires `access.manage` for the whole workspace, and every permission that the role includes.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/roles (the `CreateRole` operationId).
+	CreateRole(ctx context.Context, workspaceID WorkspaceID, body CreateRoleJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteRole Delete a custom role.
+	//
+	// Fails with `role_in_use` while a grant or group mapping names it.
+	//
+	// Corresponds with DELETE /workspaces/{workspaceId}/roles/{roleId} (the `DeleteRole` operationId).
+	DeleteRole(ctx context.Context, workspaceID WorkspaceID, roleID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateRoleWithBody Change a custom role for everyone who holds it.
+	//
+	// Requires `access.manage` for the whole workspace, and every permission that the role will include. Fails with `role_changed` when `version` is not the current one.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PATCH /workspaces/{workspaceId}/roles/{roleId} (the `UpdateRole` operationId).
+	UpdateRoleWithBody(ctx context.Context, workspaceID WorkspaceID, roleID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// UpdateRole Change a custom role for everyone who holds it.
+	//
+	// Requires `access.manage` for the whole workspace, and every permission that the role will include. Fails with `role_changed` when `version` is not the current one.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PATCH /workspaces/{workspaceId}/roles/{roleId} (the `UpdateRole` operationId).
+	UpdateRole(ctx context.Context, workspaceID WorkspaceID, roleID openapi_types.UUID, body UpdateRoleJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListScopes List the scope tree.
 	//
@@ -4042,6 +5591,20 @@ type ClientInterface interface {
 	// Corresponds with GET /workspaces/{workspaceId}/secrets/{secretId} (the `GetSecret` operationId).
 	GetSecret(ctx context.Context, workspaceID WorkspaceID, secretID SecretID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ReleaseSecret Create releases with the newest version for every outdated application.
+	//
+	// Each release repeats the configuration revision that the application runs now, so nothing but secret versions changes. It deploys nothing. Repeat the request with `nextCursor` until there is none. Applications that the caller cannot release are reported as skipped.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/secrets/{secretId}/releases (the `ReleaseSecret` operationId).
+	ReleaseSecret(ctx context.Context, workspaceID WorkspaceID, secretID SecretID, params *ReleaseSecretParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListSecretUsage List the applications that use a secret and whether they have its newest version.
+	//
+	// Lists only the applications and environments whose releases the caller can read.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/secrets/{secretId}/usage (the `ListSecretUsage` operationId).
+	ListSecretUsage(ctx context.Context, workspaceID WorkspaceID, secretID SecretID, params *ListSecretUsageParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListVersions List a secret's versions, newest first.
 	//
 	// Corresponds with GET /workspaces/{workspaceId}/secrets/{secretId}/versions (the `ListVersions` operationId).
@@ -4102,6 +5665,93 @@ type ClientInterface interface {
 	//
 	// Corresponds with DELETE /workspaces/{workspaceId}/tokens/{tokenId} (the `RevokeToken` operationId).
 	RevokeToken(ctx context.Context, workspaceID WorkspaceID, tokenID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListUploads List the caller's unfinished uploads.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/uploads (the `ListUploads` operationId).
+	ListUploads(ctx context.Context, workspaceID WorkspaceID, params *ListUploadsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateUploadWithBody Start uploading an asset version, or resume an identical unfinished upload.
+	//
+	// Creates the asset when its scope has none with this name. The response says how many bytes were already received.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/uploads (the `CreateUpload` operationId).
+	CreateUploadWithBody(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateUpload Start uploading an asset version, or resume an identical unfinished upload.
+	//
+	// Creates the asset when its scope has none with this name. The response says how many bytes were already received.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/uploads (the `CreateUpload` operationId).
+	CreateUpload(ctx context.Context, workspaceID WorkspaceID, body CreateUploadJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CancelUpload Abandon an upload and delete what it stored.
+	//
+	// Corresponds with DELETE /workspaces/{workspaceId}/uploads/{uploadId} (the `CancelUpload` operationId).
+	CancelUpload(ctx context.Context, workspaceID WorkspaceID, uploadID UploadPath, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetUpload Read an upload's progress.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/uploads/{uploadId} (the `GetUpload` operationId).
+	GetUpload(ctx context.Context, workspaceID WorkspaceID, uploadID UploadPath, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CompleteUpload Verify the digest and create the version.
+	//
+	// Repeating it returns the same version. Content equal to the asset's newest version returns that version.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/uploads/{uploadId}/complete (the `CompleteUpload` operationId).
+	CompleteUpload(ctx context.Context, workspaceID WorkspaceID, uploadID UploadPath, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// WriteUploadWithBody Send the next part.
+	//
+	// Every part but the last must have exactly `partSize` bytes. Parts are sent in order. A part at another offset fails with `upload_offset`, whose `received` detail says where to continue. Only refusals are audited.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /workspaces/{workspaceId}/uploads/{uploadId}/content (the `WriteUpload` operationId).
+	WriteUploadWithBody(ctx context.Context, workspaceID WorkspaceID, uploadID UploadPath, params *WriteUploadParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+}
+
+// CompleteAccountResetWithBody Set a new password with a one-time reset code.
+//
+// Ends every session of the account. Removes its second factors when the code was issued for that.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /account-resets/complete (the `CompleteAccountReset` operationId).
+func (c *Client) CompleteAccountResetWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCompleteAccountResetRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CompleteAccountReset Set a new password with a one-time reset code.
+//
+// Ends every session of the account. Removes its second factors when the code was issued for that.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /account-resets/complete (the `CompleteAccountReset` operationId).
+func (c *Client) CompleteAccountReset(ctx context.Context, body CompleteAccountResetJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCompleteAccountResetRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
 }
 
 // ListInstallationAudits List records that belong to no workspace, such as sign-ins and setup, newest first.
@@ -4128,6 +5778,131 @@ func (c *Client) ListInstallationAudits(ctx context.Context, params *ListInstall
 // Corresponds with GET /audit/checkpoint (the `GetInstallationCheckpoint` operationId).
 func (c *Client) GetInstallationCheckpoint(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetInstallationCheckpointRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListInstallationDestinations List where audit records are delivered, and whether delivery works.
+//
+// Requires an installation administrator.
+//
+// Corresponds with GET /audit/destinations (the `ListInstallationDestinations` operationId).
+func (c *Client) ListInstallationDestinations(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListInstallationDestinationsRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateInstallationDestinationWithBody Deliver sealed audit records to an HTTPS endpoint.
+//
+// Runtime sends batches of newline-delimited JSON with `POST`, starting with the oldest record kept. It repeats a batch until the endpoint answers with a 2xx status, so the endpoint must ignore records it already has. Each record is identified by `chain` and `sequence`. Requires an installation administrator.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /audit/destinations (the `CreateInstallationDestination` operationId).
+func (c *Client) CreateInstallationDestinationWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateInstallationDestinationRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateInstallationDestination Deliver sealed audit records to an HTTPS endpoint.
+//
+// Runtime sends batches of newline-delimited JSON with `POST`, starting with the oldest record kept. It repeats a batch until the endpoint answers with a 2xx status, so the endpoint must ignore records it already has. Each record is identified by `chain` and `sequence`. Requires an installation administrator.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /audit/destinations (the `CreateInstallationDestination` operationId).
+func (c *Client) CreateInstallationDestination(ctx context.Context, body CreateInstallationDestinationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateInstallationDestinationRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteInstallationDestination Stop delivering to a destination and forget it.
+//
+// Requires an installation administrator.
+//
+// Corresponds with DELETE /audit/destinations/{destinationId} (the `DeleteInstallationDestination` operationId).
+func (c *Client) DeleteInstallationDestination(ctx context.Context, destinationID DestinationID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteInstallationDestinationRequest(c.Server, destinationID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetInstallationDestination Read a destination and the state of its delivery.
+//
+// Corresponds with GET /audit/destinations/{destinationId} (the `GetInstallationDestination` operationId).
+func (c *Client) GetInstallationDestination(ctx context.Context, destinationID DestinationID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetInstallationDestinationRequest(c.Server, destinationID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateInstallationDestinationWithBody Rename, enable, or disable a destination, or replace its credential.
+//
+// The address cannot change. Create another destination instead. Requires an installation administrator.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PATCH /audit/destinations/{destinationId} (the `UpdateInstallationDestination` operationId).
+func (c *Client) UpdateInstallationDestinationWithBody(ctx context.Context, destinationID DestinationID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateInstallationDestinationRequestWithBody(c.Server, destinationID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateInstallationDestination Rename, enable, or disable a destination, or replace its credential.
+//
+// The address cannot change. Create another destination instead. Requires an installation administrator.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PATCH /audit/destinations/{destinationId} (the `UpdateInstallationDestination` operationId).
+func (c *Client) UpdateInstallationDestination(ctx context.Context, destinationID DestinationID, body UpdateInstallationDestinationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateInstallationDestinationRequest(c.Server, destinationID, body)
 	if err != nil {
 		return nil, err
 	}
@@ -4179,6 +5954,44 @@ func (c *Client) GetAuditHealth(ctx context.Context, reqEditors ...RequestEditor
 // Corresponds with GET /audit/key (the `GetAuditKey` operationId).
 func (c *Client) GetAuditKey(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetAuditKeyRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RestartInstallationAuditsWithBody Continue a broken audit log in a new segment.
+//
+// Accepts the damage that a verification reported and seals later records in a new segment. Nothing stored is changed or removed. The break, its reason, and the person who accepted it stay in every later verification and export. The request names the reviewed problem, and fails with `audit_break_changed` when the log is broken in a different way. Requires an installation administrator.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /audit/restart (the `RestartInstallationAudits` operationId).
+func (c *Client) RestartInstallationAuditsWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRestartInstallationAuditsRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RestartInstallationAudits Continue a broken audit log in a new segment.
+//
+// Accepts the damage that a verification reported and seals later records in a new segment. Nothing stored is changed or removed. The break, its reason, and the person who accepted it stay in every later verification and export. The request names the reviewed problem, and fails with `audit_break_changed` when the log is broken in a different way. Requires an installation administrator.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /audit/restart (the `RestartInstallationAudits` operationId).
+func (c *Client) RestartInstallationAudits(ctx context.Context, body RestartInstallationAuditsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRestartInstallationAuditsRequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -4261,11 +6074,231 @@ func (c *Client) VerifyInstallationAudits(ctx context.Context, params *VerifyIns
 	return c.Client.Do(req)
 }
 
+// ListIdentityProviders List OpenID Connect providers.
+//
+// Never returns a client secret. Requires a signed-in installation administrator.
+//
+// Corresponds with GET /identity-providers (the `ListIdentityProviders` operationId).
+func (c *Client) ListIdentityProviders(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListIdentityProvidersRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateIdentityProviderWithBody Add an OpenID Connect provider.
+//
+// Reads the issuer's discovery document first, and fails with `provider_unavailable` when it cannot. Requires a signed-in installation administrator. Fails with `fresh_sign_in_required` when the session is more than 15 minutes old.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /identity-providers (the `CreateIdentityProvider` operationId).
+func (c *Client) CreateIdentityProviderWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateIdentityProviderRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateIdentityProvider Add an OpenID Connect provider.
+//
+// Reads the issuer's discovery document first, and fails with `provider_unavailable` when it cannot. Requires a signed-in installation administrator. Fails with `fresh_sign_in_required` when the session is more than 15 minutes old.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /identity-providers (the `CreateIdentityProvider` operationId).
+func (c *Client) CreateIdentityProvider(ctx context.Context, body CreateIdentityProviderJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateIdentityProviderRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteIdentityProvider Remove a provider and every identity linked to it.
+//
+// Fails with `provider_in_use` while a workspace maps its groups. Requires a signed-in installation administrator. Fails with `fresh_sign_in_required` when the session is more than 15 minutes old.
+//
+// Corresponds with DELETE /identity-providers/{providerId} (the `DeleteIdentityProvider` operationId).
+func (c *Client) DeleteIdentityProvider(ctx context.Context, providerID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteIdentityProviderRequest(c.Server, providerID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateIdentityProviderWithBody Change, disable, or enable a provider.
+//
+// Disabling it ends every session that it opened. Requires a signed-in installation administrator. Fails with `fresh_sign_in_required` when the session is more than 15 minutes old.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PATCH /identity-providers/{providerId} (the `UpdateIdentityProvider` operationId).
+func (c *Client) UpdateIdentityProviderWithBody(ctx context.Context, providerID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateIdentityProviderRequestWithBody(c.Server, providerID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateIdentityProvider Change, disable, or enable a provider.
+//
+// Disabling it ends every session that it opened. Requires a signed-in installation administrator. Fails with `fresh_sign_in_required` when the session is more than 15 minutes old.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PATCH /identity-providers/{providerId} (the `UpdateIdentityProvider` operationId).
+func (c *Client) UpdateIdentityProvider(ctx context.Context, providerID openapi_types.UUID, body UpdateIdentityProviderJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateIdentityProviderRequest(c.Server, providerID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListMasterKeys List the installation's master keys and what still depends on each.
+//
+// Never returns a key. Requires an installation administrator.
+//
+// Corresponds with GET /master-keys (the `ListMasterKeys` operationId).
+func (c *Client) ListMasterKeys(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListMasterKeysRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ActivateMasterKeyWithBody Make a master key the one that encrypts and signs.
+//
+// Fails with `master_key_missing` until every running server holds the key. Stored data moves to it in the background, and the previous key retires when nothing needs it. Requires an installation administrator.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /master-keys/{keyId}/activation (the `ActivateMasterKey` operationId).
+func (c *Client) ActivateMasterKeyWithBody(ctx context.Context, keyID string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewActivateMasterKeyRequestWithBody(c.Server, keyID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ActivateMasterKey Make a master key the one that encrypts and signs.
+//
+// Fails with `master_key_missing` until every running server holds the key. Stored data moves to it in the background, and the previous key retires when nothing needs it. Requires an installation administrator.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /master-keys/{keyId}/activation (the `ActivateMasterKey` operationId).
+func (c *Client) ActivateMasterKey(ctx context.Context, keyID string, body ActivateMasterKeyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewActivateMasterKeyRequest(c.Server, keyID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetPrincipal Read the caller and their permissions in each workspace.
 //
 // Corresponds with GET /me (the `GetPrincipal` operationId).
 func (c *Client) GetPrincipal(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetPrincipalRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// LinkIdentityWithBody Begin linking a provider's identity to the signed-in account.
+//
+// Open the returned address in the same browser. Fails with `fresh_sign_in_required` when the session is more than 15 minutes old.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /me/identities (the `LinkIdentity` operationId).
+func (c *Client) LinkIdentityWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewLinkIdentityRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// LinkIdentity Begin linking a provider's identity to the signed-in account.
+//
+// Open the returned address in the same browser. Fails with `fresh_sign_in_required` when the session is more than 15 minutes old.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /me/identities (the `LinkIdentity` operationId).
+func (c *Client) LinkIdentity(ctx context.Context, body LinkIdentityJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewLinkIdentityRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UnlinkIdentity Remove a linked identity.
+//
+// Fails with `last_sign_in_method` when the account could no longer sign in. Fails with `fresh_sign_in_required` when the session is more than 15 minutes old.
+//
+// Corresponds with DELETE /me/identities/{identityId} (the `UnlinkIdentity` operationId).
+func (c *Client) UnlinkIdentity(ctx context.Context, identityID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUnlinkIdentityRequest(c.Server, identityID)
 	if err != nil {
 		return nil, err
 	}
@@ -4310,6 +6343,131 @@ func (c *Client) ChangePassword(ctx context.Context, body ChangePasswordJSONRequ
 	return c.Client.Do(req)
 }
 
+// ReplaceRecoveryCodes Replace all recovery codes.
+//
+// Fails with `fresh_sign_in_required` when the session is more than 15 minutes old.
+//
+// Corresponds with POST /me/recovery-codes (the `ReplaceRecoveryCodes` operationId).
+func (c *Client) ReplaceRecoveryCodes(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReplaceRecoveryCodesRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateSecondFactorWithBody Begin adding an authenticator app or passkey.
+//
+// It protects nothing until it is confirmed. Fails with `fresh_sign_in_required` when the session is more than 15 minutes old.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /me/second-factors (the `CreateSecondFactor` operationId).
+func (c *Client) CreateSecondFactorWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateSecondFactorRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateSecondFactor Begin adding an authenticator app or passkey.
+//
+// It protects nothing until it is confirmed. Fails with `fresh_sign_in_required` when the session is more than 15 minutes old.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /me/second-factors (the `CreateSecondFactor` operationId).
+func (c *Client) CreateSecondFactor(ctx context.Context, body CreateSecondFactorJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateSecondFactorRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteSecondFactor Remove a second factor.
+//
+// Fails with `fresh_sign_in_required` when the session is more than 15 minutes old.
+//
+// Corresponds with DELETE /me/second-factors/{factorId} (the `DeleteSecondFactor` operationId).
+func (c *Client) DeleteSecondFactor(ctx context.Context, factorID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteSecondFactorRequest(c.Server, factorID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ConfirmSecondFactorWithBody Finish adding a second factor.
+//
+// The first one also returns recovery codes, which are shown only here. Ends the other sessions of the account.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /me/second-factors/{factorId}/confirm (the `ConfirmSecondFactor` operationId).
+func (c *Client) ConfirmSecondFactorWithBody(ctx context.Context, factorID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewConfirmSecondFactorRequestWithBody(c.Server, factorID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ConfirmSecondFactor Finish adding a second factor.
+//
+// The first one also returns recovery codes, which are shown only here. Ends the other sessions of the account.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /me/second-factors/{factorId}/confirm (the `ConfirmSecondFactor` operationId).
+func (c *Client) ConfirmSecondFactor(ctx context.Context, factorID openapi_types.UUID, body ConfirmSecondFactorJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewConfirmSecondFactorRequest(c.Server, factorID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetAccountSecurity Read how the signed-in user can prove who they are.
+//
+// Corresponds with GET /me/security (the `GetAccountSecurity` operationId).
+func (c *Client) GetAccountSecurity(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetAccountSecurityRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // CreateSessionWithBody Sign in with an email address and password.
 //
 // Takes any type of body and a specified content type.
@@ -4334,6 +6492,61 @@ func (c *Client) CreateSessionWithBody(ctx context.Context, contentType string, 
 // Corresponds with POST /sessions (the `CreateSession` operationId).
 func (c *Client) CreateSession(ctx context.Context, body CreateSessionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewCreateSessionRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetSignInChallenge Read the second factor that a sign-in still needs.
+//
+// Identifies the sign-in by the cookie that the first step set.
+//
+// Corresponds with GET /sessions/challenge (the `GetSignInChallenge` operationId).
+func (c *Client) GetSignInChallenge(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetSignInChallengeRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AnswerSignInChallengeWithBody Finish signing in with a second factor.
+//
+// Send exactly one of `code`, `recoveryCode`, and `passkey`. A challenge ends after five wrong answers or five minutes.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /sessions/challenge (the `AnswerSignInChallenge` operationId).
+func (c *Client) AnswerSignInChallengeWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAnswerSignInChallengeRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AnswerSignInChallenge Finish signing in with a second factor.
+//
+// Send exactly one of `code`, `recoveryCode`, and `passkey`. A challenge ends after five wrong answers or five minutes.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /sessions/challenge (the `AnswerSignInChallenge` operationId).
+func (c *Client) AnswerSignInChallenge(ctx context.Context, body AnswerSignInChallengeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAnswerSignInChallengeRequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -4402,6 +6615,131 @@ func (c *Client) CompleteSetupWithBody(ctx context.Context, contentType string, 
 // Corresponds with POST /setup (the `CompleteSetup` operationId).
 func (c *Client) CompleteSetup(ctx context.Context, body CompleteSetupJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewCompleteSetupRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetSignInMethods List the ways to sign in.
+//
+// Corresponds with GET /sign-in-methods (the `GetSignInMethods` operationId).
+func (c *Client) GetSignInMethods(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetSignInMethodsRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// StartProviderSignInWithBody Begin signing in through an identity provider.
+//
+// Open the returned address in the same browser. The provider returns the person to `/sign-ins/callback`.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /sign-ins (the `StartProviderSignIn` operationId).
+func (c *Client) StartProviderSignInWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewStartProviderSignInRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// StartProviderSignIn Begin signing in through an identity provider.
+//
+// Open the returned address in the same browser. The provider returns the person to `/sign-ins/callback`.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /sign-ins (the `StartProviderSignIn` operationId).
+func (c *Client) StartProviderSignIn(ctx context.Context, body StartProviderSignInJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewStartProviderSignInRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// FinishProviderSignIn Receive the answer of an identity provider.
+//
+// Register this address with the provider. It always redirects to the dashboard, with an error code in `error` when the sign-in failed.
+//
+// Corresponds with GET /sign-ins/callback (the `FinishProviderSignIn` operationId).
+func (c *Client) FinishProviderSignIn(ctx context.Context, params *FinishProviderSignInParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewFinishProviderSignInRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListUsers List the accounts of the installation.
+//
+// Requires a signed-in installation administrator.
+//
+// Corresponds with GET /users (the `ListUsers` operationId).
+func (c *Client) ListUsers(ctx context.Context, params *ListUsersParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListUsersRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateAccountResetWithBody Issue a one-time code that lets somebody set a new password.
+//
+// Give the code to the person yourself. It is shown only here and works for one hour. Every workspace of the account records it. Requires a signed-in installation administrator. Fails with `fresh_sign_in_required` when the session is more than 15 minutes old.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /users/{userId}/reset (the `CreateAccountReset` operationId).
+func (c *Client) CreateAccountResetWithBody(ctx context.Context, userID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateAccountResetRequestWithBody(c.Server, userID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateAccountReset Issue a one-time code that lets somebody set a new password.
+//
+// Give the code to the person yourself. It is shown only here and works for one hour. Every workspace of the account records it. Requires a signed-in installation administrator. Fails with `fresh_sign_in_required` when the session is more than 15 minutes old.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /users/{userId}/reset (the `CreateAccountReset` operationId).
+func (c *Client) CreateAccountReset(ctx context.Context, userID openapi_types.UUID, body CreateAccountResetJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateAccountResetRequest(c.Server, userID, body)
 	if err != nil {
 		return nil, err
 	}
@@ -4693,6 +7031,85 @@ func (c *Client) PutTarget(ctx context.Context, workspaceID WorkspaceID, scopeID
 	return c.Client.Do(req)
 }
 
+// ListAssets List assets at scopes the caller can read, or that such scopes reference.
+//
+// Corresponds with GET /workspaces/{workspaceId}/assets (the `ListAssets` operationId).
+func (c *Client) ListAssets(ctx context.Context, workspaceID WorkspaceID, params *ListAssetsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListAssetsRequest(c.Server, workspaceID, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ArchiveAsset Archive an asset.
+//
+// Frees its name. Entries and releases that reference it keep working. Content that nothing references is deleted after the grace period.
+//
+// Corresponds with DELETE /workspaces/{workspaceId}/assets/{assetId} (the `ArchiveAsset` operationId).
+func (c *Client) ArchiveAsset(ctx context.Context, workspaceID WorkspaceID, assetID AssetPath, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewArchiveAssetRequest(c.Server, workspaceID, assetID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetAsset Read an asset.
+//
+// Corresponds with GET /workspaces/{workspaceId}/assets/{assetId} (the `GetAsset` operationId).
+func (c *Client) GetAsset(ctx context.Context, workspaceID WorkspaceID, assetID AssetPath, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetAssetRequest(c.Server, workspaceID, assetID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListAssetVersions List an asset's versions, newest first.
+//
+// Corresponds with GET /workspaces/{workspaceId}/assets/{assetId}/versions (the `ListAssetVersions` operationId).
+func (c *Client) ListAssetVersions(ctx context.Context, workspaceID WorkspaceID, assetID AssetPath, params *ListAssetVersionsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListAssetVersionsRequest(c.Server, workspaceID, assetID, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ReadAsset Download one version.
+//
+// Redirects to a short-lived storage address when storage can serve the bytes itself. Do not send Runtime credentials to that address.
+//
+// Corresponds with GET /workspaces/{workspaceId}/assets/{assetId}/versions/{version}/content (the `ReadAsset` operationId).
+func (c *Client) ReadAsset(ctx context.Context, workspaceID WorkspaceID, assetID AssetPath, version int, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReadAssetRequest(c.Server, workspaceID, assetID, version)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ListAudits List audit records, newest first.
 //
 // Corresponds with GET /workspaces/{workspaceId}/audit (the `ListAudits` operationId).
@@ -4725,6 +7142,131 @@ func (c *Client) GetCheckpoint(ctx context.Context, workspaceID WorkspaceID, req
 	return c.Client.Do(req)
 }
 
+// ListDestinations List where audit records are delivered, and whether delivery works.
+//
+// Requires `audit.read` for the whole workspace.
+//
+// Corresponds with GET /workspaces/{workspaceId}/audit/destinations (the `ListDestinations` operationId).
+func (c *Client) ListDestinations(ctx context.Context, workspaceID WorkspaceID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListDestinationsRequest(c.Server, workspaceID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateDestinationWithBody Deliver sealed audit records to an HTTPS endpoint.
+//
+// Runtime sends batches of newline-delimited JSON with `POST`, starting with the oldest record kept. It repeats a batch until the endpoint answers with a 2xx status, so the endpoint must ignore records it already has. Each record is identified by `chain` and `sequence`. Requires `policy.manage` for the whole workspace.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/audit/destinations (the `CreateDestination` operationId).
+func (c *Client) CreateDestinationWithBody(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateDestinationRequestWithBody(c.Server, workspaceID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateDestination Deliver sealed audit records to an HTTPS endpoint.
+//
+// Runtime sends batches of newline-delimited JSON with `POST`, starting with the oldest record kept. It repeats a batch until the endpoint answers with a 2xx status, so the endpoint must ignore records it already has. Each record is identified by `chain` and `sequence`. Requires `policy.manage` for the whole workspace.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/audit/destinations (the `CreateDestination` operationId).
+func (c *Client) CreateDestination(ctx context.Context, workspaceID WorkspaceID, body CreateDestinationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateDestinationRequest(c.Server, workspaceID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteDestination Stop delivering to a destination and forget it.
+//
+// Requires `policy.manage` for the whole workspace.
+//
+// Corresponds with DELETE /workspaces/{workspaceId}/audit/destinations/{destinationId} (the `DeleteDestination` operationId).
+func (c *Client) DeleteDestination(ctx context.Context, workspaceID WorkspaceID, destinationID DestinationID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteDestinationRequest(c.Server, workspaceID, destinationID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetDestination Read a destination and the state of its delivery.
+//
+// Corresponds with GET /workspaces/{workspaceId}/audit/destinations/{destinationId} (the `GetDestination` operationId).
+func (c *Client) GetDestination(ctx context.Context, workspaceID WorkspaceID, destinationID DestinationID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetDestinationRequest(c.Server, workspaceID, destinationID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateDestinationWithBody Rename, enable, or disable a destination, or replace its credential.
+//
+// The address cannot change. Create another destination instead. Requires `policy.manage` for the whole workspace.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PATCH /workspaces/{workspaceId}/audit/destinations/{destinationId} (the `UpdateDestination` operationId).
+func (c *Client) UpdateDestinationWithBody(ctx context.Context, workspaceID WorkspaceID, destinationID DestinationID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateDestinationRequestWithBody(c.Server, workspaceID, destinationID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateDestination Rename, enable, or disable a destination, or replace its credential.
+//
+// The address cannot change. Create another destination instead. Requires `policy.manage` for the whole workspace.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PATCH /workspaces/{workspaceId}/audit/destinations/{destinationId} (the `UpdateDestination` operationId).
+func (c *Client) UpdateDestination(ctx context.Context, workspaceID WorkspaceID, destinationID DestinationID, body UpdateDestinationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateDestinationRequest(c.Server, workspaceID, destinationID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ExportAudits Export sealed audit records in sequence order.
 //
 // Streams newline-delimited JSON. The export is audited before the first byte. The `header` line says whether the file is `complete`, which only an unfiltered export by someone who can read the whole workspace is. A complete file proves that no record between its first and last sequence is missing or altered. Any other file proves only that Runtime exported it and that it has not changed since. A file without a `trailer` line was cut short. Continue it by passing the last sequence received as `after`.
@@ -4732,6 +7274,44 @@ func (c *Client) GetCheckpoint(ctx context.Context, workspaceID WorkspaceID, req
 // Corresponds with POST /workspaces/{workspaceId}/audit/export (the `ExportAudits` operationId).
 func (c *Client) ExportAudits(ctx context.Context, workspaceID WorkspaceID, params *ExportAuditsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewExportAuditsRequest(c.Server, workspaceID, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RestartAuditsWithBody Continue a broken audit log in a new segment.
+//
+// Accepts the damage that a verification reported and seals later records in a new segment. Nothing stored is changed or removed. The break, its reason, and the person who accepted it stay in every later verification and export. The request names the reviewed problem, and fails with `audit_break_changed` when the log is broken in a different way. Requires `policy.manage` for the whole workspace.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/audit/restart (the `RestartAudits` operationId).
+func (c *Client) RestartAuditsWithBody(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRestartAuditsRequestWithBody(c.Server, workspaceID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RestartAudits Continue a broken audit log in a new segment.
+//
+// Accepts the damage that a verification reported and seals later records in a new segment. Nothing stored is changed or removed. The break, its reason, and the person who accepted it stay in every later verification and export. The request names the reviewed problem, and fails with `audit_break_changed` when the log is broken in a different way. Requires `policy.manage` for the whole workspace.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/audit/restart (the `RestartAudits` operationId).
+func (c *Client) RestartAudits(ctx context.Context, workspaceID WorkspaceID, body RestartAuditsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRestartAuditsRequest(c.Server, workspaceID, body)
 	if err != nil {
 		return nil, err
 	}
@@ -5596,6 +8176,74 @@ func (c *Client) DeleteGrant(ctx context.Context, workspaceID WorkspaceID, grant
 	return c.Client.Do(req)
 }
 
+// ListGroupMappings List the roles that an identity provider's groups give.
+//
+// Corresponds with GET /workspaces/{workspaceId}/group-mappings (the `ListGroupMappings` operationId).
+func (c *Client) ListGroupMappings(ctx context.Context, workspaceID WorkspaceID, params *ListGroupMappingsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListGroupMappingsRequest(c.Server, workspaceID, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateGroupMappingWithBody Give a role to everyone in an identity provider's group.
+//
+// Applied when somebody signs in through the provider. Leaving the group removes the role at the next sign-in. The rules of `POST /grants` apply.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/group-mappings (the `CreateGroupMapping` operationId).
+func (c *Client) CreateGroupMappingWithBody(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateGroupMappingRequestWithBody(c.Server, workspaceID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateGroupMapping Give a role to everyone in an identity provider's group.
+//
+// Applied when somebody signs in through the provider. Leaving the group removes the role at the next sign-in. The rules of `POST /grants` apply.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/group-mappings (the `CreateGroupMapping` operationId).
+func (c *Client) CreateGroupMapping(ctx context.Context, workspaceID WorkspaceID, body CreateGroupMappingJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateGroupMappingRequest(c.Server, workspaceID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteGroupMapping Delete a group mapping and every grant it made.
+//
+// Corresponds with DELETE /workspaces/{workspaceId}/group-mappings/{mappingId} (the `DeleteGroupMapping` operationId).
+func (c *Client) DeleteGroupMapping(ctx context.Context, workspaceID WorkspaceID, mappingID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteGroupMappingRequest(c.Server, workspaceID, mappingID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ListInstances List instances.
 //
 // Corresponds with GET /workspaces/{workspaceId}/instances (the `ListInstances` operationId).
@@ -6251,6 +8899,74 @@ func (c *Client) GetManifest(ctx context.Context, workspaceID WorkspaceID, relea
 	return c.Client.Do(req)
 }
 
+// GetContentRetention Read how long releases and revisions keep the assets they use.
+//
+// Corresponds with GET /workspaces/{workspaceId}/retention (the `GetContentRetention` operationId).
+func (c *Client) GetContentRetention(ctx context.Context, workspaceID WorkspaceID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetContentRetentionRequest(c.Server, workspaceID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetContentRetentionWithBody Replace the content retention rule.
+//
+// Releases that are deployed, being deployed, or needed to roll back are always kept. An administration policy may require a proposal instead.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /workspaces/{workspaceId}/retention (the `SetContentRetention` operationId).
+func (c *Client) SetContentRetentionWithBody(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetContentRetentionRequestWithBody(c.Server, workspaceID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetContentRetention Replace the content retention rule.
+//
+// Releases that are deployed, being deployed, or needed to roll back are always kept. An administration policy may require a proposal instead.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /workspaces/{workspaceId}/retention (the `SetContentRetention` operationId).
+func (c *Client) SetContentRetention(ctx context.Context, workspaceID WorkspaceID, body SetContentRetentionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetContentRetentionRequest(c.Server, workspaceID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PreviewContentRetention Show what a content retention rule would remove, without changing it.
+//
+// Corresponds with GET /workspaces/{workspaceId}/retention/preview (the `PreviewContentRetention` operationId).
+func (c *Client) PreviewContentRetention(ctx context.Context, workspaceID WorkspaceID, params *PreviewContentRetentionParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPreviewContentRetentionRequest(c.Server, workspaceID, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ListRevisions List revisions, newest first.
 //
 // Corresponds with GET /workspaces/{workspaceId}/revisions (the `ListRevisions` operationId).
@@ -6286,6 +9002,114 @@ func (c *Client) GetRevision(ctx context.Context, workspaceID WorkspaceID, numbe
 // Corresponds with GET /workspaces/{workspaceId}/revisions/{number}/entries (the `InspectRevision` operationId).
 func (c *Client) InspectRevision(ctx context.Context, workspaceID WorkspaceID, number int64, params *InspectRevisionParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewInspectRevisionRequest(c.Server, workspaceID, number, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListRoles List built-in and custom roles.
+//
+// Corresponds with GET /workspaces/{workspaceId}/roles (the `ListRoles` operationId).
+func (c *Client) ListRoles(ctx context.Context, workspaceID WorkspaceID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListRolesRequest(c.Server, workspaceID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateRoleWithBody Define a custom role.
+//
+// Requires `access.manage` for the whole workspace, and every permission that the role includes.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/roles (the `CreateRole` operationId).
+func (c *Client) CreateRoleWithBody(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateRoleRequestWithBody(c.Server, workspaceID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateRole Define a custom role.
+//
+// Requires `access.manage` for the whole workspace, and every permission that the role includes.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/roles (the `CreateRole` operationId).
+func (c *Client) CreateRole(ctx context.Context, workspaceID WorkspaceID, body CreateRoleJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateRoleRequest(c.Server, workspaceID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteRole Delete a custom role.
+//
+// Fails with `role_in_use` while a grant or group mapping names it.
+//
+// Corresponds with DELETE /workspaces/{workspaceId}/roles/{roleId} (the `DeleteRole` operationId).
+func (c *Client) DeleteRole(ctx context.Context, workspaceID WorkspaceID, roleID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteRoleRequest(c.Server, workspaceID, roleID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateRoleWithBody Change a custom role for everyone who holds it.
+//
+// Requires `access.manage` for the whole workspace, and every permission that the role will include. Fails with `role_changed` when `version` is not the current one.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PATCH /workspaces/{workspaceId}/roles/{roleId} (the `UpdateRole` operationId).
+func (c *Client) UpdateRoleWithBody(ctx context.Context, workspaceID WorkspaceID, roleID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateRoleRequestWithBody(c.Server, workspaceID, roleID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// UpdateRole Change a custom role for everyone who holds it.
+//
+// Requires `access.manage` for the whole workspace, and every permission that the role will include. Fails with `role_changed` when `version` is not the current one.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PATCH /workspaces/{workspaceId}/roles/{roleId} (the `UpdateRole` operationId).
+func (c *Client) UpdateRole(ctx context.Context, workspaceID WorkspaceID, roleID openapi_types.UUID, body UpdateRoleJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateRoleRequest(c.Server, workspaceID, roleID, body)
 	if err != nil {
 		return nil, err
 	}
@@ -6481,6 +9305,40 @@ func (c *Client) GetSecret(ctx context.Context, workspaceID WorkspaceID, secretI
 	return c.Client.Do(req)
 }
 
+// ReleaseSecret Create releases with the newest version for every outdated application.
+//
+// Each release repeats the configuration revision that the application runs now, so nothing but secret versions changes. It deploys nothing. Repeat the request with `nextCursor` until there is none. Applications that the caller cannot release are reported as skipped.
+//
+// Corresponds with POST /workspaces/{workspaceId}/secrets/{secretId}/releases (the `ReleaseSecret` operationId).
+func (c *Client) ReleaseSecret(ctx context.Context, workspaceID WorkspaceID, secretID SecretID, params *ReleaseSecretParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewReleaseSecretRequest(c.Server, workspaceID, secretID, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListSecretUsage List the applications that use a secret and whether they have its newest version.
+//
+// Lists only the applications and environments whose releases the caller can read.
+//
+// Corresponds with GET /workspaces/{workspaceId}/secrets/{secretId}/usage (the `ListSecretUsage` operationId).
+func (c *Client) ListSecretUsage(ctx context.Context, workspaceID WorkspaceID, secretID SecretID, params *ListSecretUsageParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListSecretUsageRequest(c.Server, workspaceID, secretID, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ListVersions List a secret's versions, newest first.
 //
 // Corresponds with GET /workspaces/{workspaceId}/secrets/{secretId}/versions (the `ListVersions` operationId).
@@ -6630,6 +9488,165 @@ func (c *Client) RevokeToken(ctx context.Context, workspaceID WorkspaceID, token
 		return nil, err
 	}
 	return c.Client.Do(req)
+}
+
+// ListUploads List the caller's unfinished uploads.
+//
+// Corresponds with GET /workspaces/{workspaceId}/uploads (the `ListUploads` operationId).
+func (c *Client) ListUploads(ctx context.Context, workspaceID WorkspaceID, params *ListUploadsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListUploadsRequest(c.Server, workspaceID, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateUploadWithBody Start uploading an asset version, or resume an identical unfinished upload.
+//
+// Creates the asset when its scope has none with this name. The response says how many bytes were already received.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/uploads (the `CreateUpload` operationId).
+func (c *Client) CreateUploadWithBody(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateUploadRequestWithBody(c.Server, workspaceID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateUpload Start uploading an asset version, or resume an identical unfinished upload.
+//
+// Creates the asset when its scope has none with this name. The response says how many bytes were already received.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/uploads (the `CreateUpload` operationId).
+func (c *Client) CreateUpload(ctx context.Context, workspaceID WorkspaceID, body CreateUploadJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateUploadRequest(c.Server, workspaceID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CancelUpload Abandon an upload and delete what it stored.
+//
+// Corresponds with DELETE /workspaces/{workspaceId}/uploads/{uploadId} (the `CancelUpload` operationId).
+func (c *Client) CancelUpload(ctx context.Context, workspaceID WorkspaceID, uploadID UploadPath, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCancelUploadRequest(c.Server, workspaceID, uploadID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetUpload Read an upload's progress.
+//
+// Corresponds with GET /workspaces/{workspaceId}/uploads/{uploadId} (the `GetUpload` operationId).
+func (c *Client) GetUpload(ctx context.Context, workspaceID WorkspaceID, uploadID UploadPath, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetUploadRequest(c.Server, workspaceID, uploadID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CompleteUpload Verify the digest and create the version.
+//
+// Repeating it returns the same version. Content equal to the asset's newest version returns that version.
+//
+// Corresponds with POST /workspaces/{workspaceId}/uploads/{uploadId}/complete (the `CompleteUpload` operationId).
+func (c *Client) CompleteUpload(ctx context.Context, workspaceID WorkspaceID, uploadID UploadPath, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCompleteUploadRequest(c.Server, workspaceID, uploadID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// WriteUploadWithBody Send the next part.
+//
+// Every part but the last must have exactly `partSize` bytes. Parts are sent in order. A part at another offset fails with `upload_offset`, whose `received` detail says where to continue. Only refusals are audited.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /workspaces/{workspaceId}/uploads/{uploadId}/content (the `WriteUpload` operationId).
+func (c *Client) WriteUploadWithBody(ctx context.Context, workspaceID WorkspaceID, uploadID UploadPath, params *WriteUploadParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewWriteUploadRequestWithBody(c.Server, workspaceID, uploadID, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// NewCompleteAccountResetRequest calls the generic CompleteAccountReset builder with application/json body
+func NewCompleteAccountResetRequest(server string, body CompleteAccountResetJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCompleteAccountResetRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewCompleteAccountResetRequestWithBody constructs an http.Request for the CompleteAccountReset method, with any body, and a specified content type
+func NewCompleteAccountResetRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/account-resets/complete"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
 }
 
 // NewListInstallationAuditsRequest constructs an http.Request for the ListInstallationAudits method
@@ -6817,6 +9834,188 @@ func NewGetInstallationCheckpointRequest(server string) (*http.Request, error) {
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewListInstallationDestinationsRequest constructs an http.Request for the ListInstallationDestinations method
+func NewListInstallationDestinationsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/audit/destinations"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreateInstallationDestinationRequest calls the generic CreateInstallationDestination builder with application/json body
+func NewCreateInstallationDestinationRequest(server string, body CreateInstallationDestinationJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateInstallationDestinationRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewCreateInstallationDestinationRequestWithBody constructs an http.Request for the CreateInstallationDestination method, with any body, and a specified content type
+func NewCreateInstallationDestinationRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/audit/destinations"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDeleteInstallationDestinationRequest constructs an http.Request for the DeleteInstallationDestination method
+func NewDeleteInstallationDestinationRequest(server string, destinationID DestinationID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "destinationId", destinationID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/audit/destinations/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetInstallationDestinationRequest constructs an http.Request for the GetInstallationDestination method
+func NewGetInstallationDestinationRequest(server string, destinationID DestinationID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "destinationId", destinationID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/audit/destinations/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewUpdateInstallationDestinationRequest calls the generic UpdateInstallationDestination builder with application/json body
+func NewUpdateInstallationDestinationRequest(server string, destinationID DestinationID, body UpdateInstallationDestinationJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewUpdateInstallationDestinationRequestWithBody(server, destinationID, "application/json", bodyReader)
+}
+
+// NewUpdateInstallationDestinationRequestWithBody constructs an http.Request for the UpdateInstallationDestination method, with any body, and a specified content type
+func NewUpdateInstallationDestinationRequestWithBody(server string, destinationID DestinationID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "destinationId", destinationID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/audit/destinations/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPatch, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -7025,6 +10224,46 @@ func NewGetAuditKeyRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewRestartInstallationAuditsRequest calls the generic RestartInstallationAudits builder with application/json body
+func NewRestartInstallationAuditsRequest(server string, body RestartInstallationAuditsJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewRestartInstallationAuditsRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewRestartInstallationAuditsRequestWithBody constructs an http.Request for the RestartInstallationAudits method, with any body, and a specified content type
+func NewRestartInstallationAuditsRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/audit/restart"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewGetInstallationRetentionRequest constructs an http.Request for the GetInstallationRetention method
 func NewGetInstallationRetentionRequest(server string) (*http.Request, error) {
 	var err error
@@ -7158,6 +10397,228 @@ func NewVerifyInstallationAuditsRequest(server string, params *VerifyInstallatio
 	return req, nil
 }
 
+// NewListIdentityProvidersRequest constructs an http.Request for the ListIdentityProviders method
+func NewListIdentityProvidersRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/identity-providers"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreateIdentityProviderRequest calls the generic CreateIdentityProvider builder with application/json body
+func NewCreateIdentityProviderRequest(server string, body CreateIdentityProviderJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateIdentityProviderRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewCreateIdentityProviderRequestWithBody constructs an http.Request for the CreateIdentityProvider method, with any body, and a specified content type
+func NewCreateIdentityProviderRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/identity-providers"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDeleteIdentityProviderRequest constructs an http.Request for the DeleteIdentityProvider method
+func NewDeleteIdentityProviderRequest(server string, providerID openapi_types.UUID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "providerId", providerID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/identity-providers/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewUpdateIdentityProviderRequest calls the generic UpdateIdentityProvider builder with application/json body
+func NewUpdateIdentityProviderRequest(server string, providerID openapi_types.UUID, body UpdateIdentityProviderJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewUpdateIdentityProviderRequestWithBody(server, providerID, "application/json", bodyReader)
+}
+
+// NewUpdateIdentityProviderRequestWithBody constructs an http.Request for the UpdateIdentityProvider method, with any body, and a specified content type
+func NewUpdateIdentityProviderRequestWithBody(server string, providerID openapi_types.UUID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "providerId", providerID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/identity-providers/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPatch, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewListMasterKeysRequest constructs an http.Request for the ListMasterKeys method
+func NewListMasterKeysRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/master-keys"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewActivateMasterKeyRequest calls the generic ActivateMasterKey builder with application/json body
+func NewActivateMasterKeyRequest(server string, keyID string, body ActivateMasterKeyJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewActivateMasterKeyRequestWithBody(server, keyID, "application/json", bodyReader)
+}
+
+// NewActivateMasterKeyRequestWithBody constructs an http.Request for the ActivateMasterKey method, with any body, and a specified content type
+func NewActivateMasterKeyRequestWithBody(server string, keyID string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "keyId", keyID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/master-keys/" + pathParam0 + "/activation"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewGetPrincipalRequest constructs an http.Request for the GetPrincipal method
 func NewGetPrincipalRequest(server string) (*http.Request, error) {
 	var err error
@@ -7178,6 +10639,80 @@ func NewGetPrincipalRequest(server string) (*http.Request, error) {
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewLinkIdentityRequest calls the generic LinkIdentity builder with application/json body
+func NewLinkIdentityRequest(server string, body LinkIdentityJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewLinkIdentityRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewLinkIdentityRequestWithBody constructs an http.Request for the LinkIdentity method, with any body, and a specified content type
+func NewLinkIdentityRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/me/identities"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewUnlinkIdentityRequest constructs an http.Request for the UnlinkIdentity method
+func NewUnlinkIdentityRequest(server string, identityID openapi_types.UUID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "identityId", identityID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/me/identities/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -7225,6 +10760,181 @@ func NewChangePasswordRequestWithBody(server string, contentType string, body io
 	return req, nil
 }
 
+// NewReplaceRecoveryCodesRequest constructs an http.Request for the ReplaceRecoveryCodes method
+func NewReplaceRecoveryCodesRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/me/recovery-codes"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreateSecondFactorRequest calls the generic CreateSecondFactor builder with application/json body
+func NewCreateSecondFactorRequest(server string, body CreateSecondFactorJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateSecondFactorRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewCreateSecondFactorRequestWithBody constructs an http.Request for the CreateSecondFactor method, with any body, and a specified content type
+func NewCreateSecondFactorRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/me/second-factors"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDeleteSecondFactorRequest constructs an http.Request for the DeleteSecondFactor method
+func NewDeleteSecondFactorRequest(server string, factorID openapi_types.UUID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "factorId", factorID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/me/second-factors/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewConfirmSecondFactorRequest calls the generic ConfirmSecondFactor builder with application/json body
+func NewConfirmSecondFactorRequest(server string, factorID openapi_types.UUID, body ConfirmSecondFactorJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewConfirmSecondFactorRequestWithBody(server, factorID, "application/json", bodyReader)
+}
+
+// NewConfirmSecondFactorRequestWithBody constructs an http.Request for the ConfirmSecondFactor method, with any body, and a specified content type
+func NewConfirmSecondFactorRequestWithBody(server string, factorID openapi_types.UUID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "factorId", factorID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/me/second-factors/" + pathParam0 + "/confirm"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetAccountSecurityRequest constructs an http.Request for the GetAccountSecurity method
+func NewGetAccountSecurityRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/me/security"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewCreateSessionRequest calls the generic CreateSession builder with application/json body
 func NewCreateSessionRequest(server string, body CreateSessionJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -7246,6 +10956,73 @@ func NewCreateSessionRequestWithBody(server string, contentType string, body io.
 	}
 
 	operationPath := "/sessions"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetSignInChallengeRequest constructs an http.Request for the GetSignInChallenge method
+func NewGetSignInChallengeRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/sessions/challenge"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewAnswerSignInChallengeRequest calls the generic AnswerSignInChallenge builder with application/json body
+func NewAnswerSignInChallengeRequest(server string, body AnswerSignInChallengeJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewAnswerSignInChallengeRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewAnswerSignInChallengeRequestWithBody constructs an http.Request for the AnswerSignInChallenge method, with any body, and a specified content type
+func NewAnswerSignInChallengeRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/sessions/challenge"
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -7340,6 +11117,288 @@ func NewCompleteSetupRequestWithBody(server string, contentType string, body io.
 	}
 
 	operationPath := "/setup"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetSignInMethodsRequest constructs an http.Request for the GetSignInMethods method
+func NewGetSignInMethodsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/sign-in-methods"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewStartProviderSignInRequest calls the generic StartProviderSignIn builder with application/json body
+func NewStartProviderSignInRequest(server string, body StartProviderSignInJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewStartProviderSignInRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewStartProviderSignInRequestWithBody constructs an http.Request for the StartProviderSignIn method, with any body, and a specified content type
+func NewStartProviderSignInRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/sign-ins"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewFinishProviderSignInRequest constructs an http.Request for the FinishProviderSignIn method
+func NewFinishProviderSignInRequest(server string, params *FinishProviderSignInParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/sign-ins/callback"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.State != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "state", *params.State, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Code != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "code", *params.Code, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Iss != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "iss", *params.Iss, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Error != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "error", *params.Error, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListUsersRequest constructs an http.Request for the ListUsers method
+func NewListUsersRequest(server string, params *ListUsersParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/users"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Email != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "email", *params.Email, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreateAccountResetRequest calls the generic CreateAccountReset builder with application/json body
+func NewCreateAccountResetRequest(server string, userID openapi_types.UUID, body CreateAccountResetJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateAccountResetRequestWithBody(server, userID, "application/json", bodyReader)
+}
+
+// NewCreateAccountResetRequestWithBody constructs an http.Request for the CreateAccountReset method, with any body, and a specified content type
+func NewCreateAccountResetRequestWithBody(server string, userID openapi_types.UUID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "userId", userID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/users/" + pathParam0 + "/reset"
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -8087,6 +12146,313 @@ func NewPutTargetRequestWithBody(server string, workspaceID WorkspaceID, scopeID
 	return req, nil
 }
 
+// NewListAssetsRequest constructs an http.Request for the ListAssets method
+func NewListAssetsRequest(server string, workspaceID WorkspaceID, params *ListAssetsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/assets"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ScopeID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "scopeId", *params.ScopeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Archived != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "archived", *params.Archived, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewArchiveAssetRequest constructs an http.Request for the ArchiveAsset method
+func NewArchiveAssetRequest(server string, workspaceID WorkspaceID, assetID AssetPath) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "assetId", assetID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/assets/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetAssetRequest constructs an http.Request for the GetAsset method
+func NewGetAssetRequest(server string, workspaceID WorkspaceID, assetID AssetPath) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "assetId", assetID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/assets/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListAssetVersionsRequest constructs an http.Request for the ListAssetVersions method
+func NewListAssetVersionsRequest(server string, workspaceID WorkspaceID, assetID AssetPath, params *ListAssetVersionsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "assetId", assetID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/assets/" + pathParam1 + "/versions"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewReadAssetRequest constructs an http.Request for the ReadAsset method
+func NewReadAssetRequest(server string, workspaceID WorkspaceID, assetID AssetPath, version int) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "assetId", assetID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "version", version, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/assets/" + pathParam1 + "/versions/" + pathParam2 + "/content"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewListAuditsRequest constructs an http.Request for the ListAudits method
 func NewListAuditsRequest(server string, workspaceID WorkspaceID, params *ListAuditsParams) (*http.Request, error) {
 	var err error
@@ -8314,6 +12680,223 @@ func NewGetCheckpointRequest(server string, workspaceID WorkspaceID) (*http.Requ
 	return req, nil
 }
 
+// NewListDestinationsRequest constructs an http.Request for the ListDestinations method
+func NewListDestinationsRequest(server string, workspaceID WorkspaceID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/audit/destinations"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreateDestinationRequest calls the generic CreateDestination builder with application/json body
+func NewCreateDestinationRequest(server string, workspaceID WorkspaceID, body CreateDestinationJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateDestinationRequestWithBody(server, workspaceID, "application/json", bodyReader)
+}
+
+// NewCreateDestinationRequestWithBody constructs an http.Request for the CreateDestination method, with any body, and a specified content type
+func NewCreateDestinationRequestWithBody(server string, workspaceID WorkspaceID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/audit/destinations"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDeleteDestinationRequest constructs an http.Request for the DeleteDestination method
+func NewDeleteDestinationRequest(server string, workspaceID WorkspaceID, destinationID DestinationID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "destinationId", destinationID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/audit/destinations/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetDestinationRequest constructs an http.Request for the GetDestination method
+func NewGetDestinationRequest(server string, workspaceID WorkspaceID, destinationID DestinationID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "destinationId", destinationID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/audit/destinations/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewUpdateDestinationRequest calls the generic UpdateDestination builder with application/json body
+func NewUpdateDestinationRequest(server string, workspaceID WorkspaceID, destinationID DestinationID, body UpdateDestinationJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewUpdateDestinationRequestWithBody(server, workspaceID, destinationID, "application/json", bodyReader)
+}
+
+// NewUpdateDestinationRequestWithBody constructs an http.Request for the UpdateDestination method, with any body, and a specified content type
+func NewUpdateDestinationRequestWithBody(server string, workspaceID WorkspaceID, destinationID DestinationID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "destinationId", destinationID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/audit/destinations/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPatch, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewExportAuditsRequest constructs an http.Request for the ExportAudits method
 func NewExportAuditsRequest(server string, workspaceID WorkspaceID, params *ExportAuditsParams) (*http.Request, error) {
 	var err error
@@ -8491,6 +13074,53 @@ func NewExportAuditsRequest(server string, workspaceID WorkspaceID, params *Expo
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewRestartAuditsRequest calls the generic RestartAudits builder with application/json body
+func NewRestartAuditsRequest(server string, workspaceID WorkspaceID, body RestartAuditsJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewRestartAuditsRequestWithBody(server, workspaceID, "application/json", bodyReader)
+}
+
+// NewRestartAuditsRequestWithBody constructs an http.Request for the RestartAudits method, with any body, and a specified content type
+func NewRestartAuditsRequestWithBody(server string, workspaceID WorkspaceID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/audit/restart"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -10677,6 +15307,167 @@ func NewDeleteGrantRequest(server string, workspaceID WorkspaceID, grantID opena
 	return req, nil
 }
 
+// NewListGroupMappingsRequest constructs an http.Request for the ListGroupMappings method
+func NewListGroupMappingsRequest(server string, workspaceID WorkspaceID, params *ListGroupMappingsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/group-mappings"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreateGroupMappingRequest calls the generic CreateGroupMapping builder with application/json body
+func NewCreateGroupMappingRequest(server string, workspaceID WorkspaceID, body CreateGroupMappingJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateGroupMappingRequestWithBody(server, workspaceID, "application/json", bodyReader)
+}
+
+// NewCreateGroupMappingRequestWithBody constructs an http.Request for the CreateGroupMapping method, with any body, and a specified content type
+func NewCreateGroupMappingRequestWithBody(server string, workspaceID WorkspaceID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/group-mappings"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDeleteGroupMappingRequest constructs an http.Request for the DeleteGroupMapping method
+func NewDeleteGroupMappingRequest(server string, workspaceID WorkspaceID, mappingID openapi_types.UUID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "mappingId", mappingID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/group-mappings/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewListInstancesRequest constructs an http.Request for the ListInstances method
 func NewListInstancesRequest(server string, workspaceID WorkspaceID, params *ListInstancesParams) (*http.Request, error) {
 	var err error
@@ -12495,6 +17286,192 @@ func NewGetManifestRequest(server string, workspaceID WorkspaceID, releaseID Rel
 	return req, nil
 }
 
+// NewGetContentRetentionRequest constructs an http.Request for the GetContentRetention method
+func NewGetContentRetentionRequest(server string, workspaceID WorkspaceID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/retention"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewSetContentRetentionRequest calls the generic SetContentRetention builder with application/json body
+func NewSetContentRetentionRequest(server string, workspaceID WorkspaceID, body SetContentRetentionJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSetContentRetentionRequestWithBody(server, workspaceID, "application/json", bodyReader)
+}
+
+// NewSetContentRetentionRequestWithBody constructs an http.Request for the SetContentRetention method, with any body, and a specified content type
+func NewSetContentRetentionRequestWithBody(server string, workspaceID WorkspaceID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/retention"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewPreviewContentRetentionRequest constructs an http.Request for the PreviewContentRetention method
+func NewPreviewContentRetentionRequest(server string, workspaceID WorkspaceID, params *PreviewContentRetentionParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/retention/preview"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.ReleaseCount != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "releaseCount", *params.ReleaseCount, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.ReleaseDays != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "releaseDays", *params.ReleaseDays, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.RevisionCount != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "revisionCount", *params.RevisionCount, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.RevisionDays != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "revisionDays", *params.RevisionDays, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "graceDays", params.GraceDays, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewListRevisionsRequest constructs an http.Request for the ListRevisions method
 func NewListRevisionsRequest(server string, workspaceID WorkspaceID, params *ListRevisionsParams) (*http.Request, error) {
 	var err error
@@ -12685,6 +17662,182 @@ func NewInspectRevisionRequest(server string, workspaceID WorkspaceID, number in
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewListRolesRequest constructs an http.Request for the ListRoles method
+func NewListRolesRequest(server string, workspaceID WorkspaceID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/roles"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreateRoleRequest calls the generic CreateRole builder with application/json body
+func NewCreateRoleRequest(server string, workspaceID WorkspaceID, body CreateRoleJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateRoleRequestWithBody(server, workspaceID, "application/json", bodyReader)
+}
+
+// NewCreateRoleRequestWithBody constructs an http.Request for the CreateRole method, with any body, and a specified content type
+func NewCreateRoleRequestWithBody(server string, workspaceID WorkspaceID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/roles"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDeleteRoleRequest constructs an http.Request for the DeleteRole method
+func NewDeleteRoleRequest(server string, workspaceID WorkspaceID, roleID openapi_types.UUID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "roleId", roleID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/roles/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewUpdateRoleRequest calls the generic UpdateRole builder with application/json body
+func NewUpdateRoleRequest(server string, workspaceID WorkspaceID, roleID openapi_types.UUID, body UpdateRoleJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewUpdateRoleRequestWithBody(server, workspaceID, roleID, "application/json", bodyReader)
+}
+
+// NewUpdateRoleRequestWithBody constructs an http.Request for the UpdateRole method, with any body, and a specified content type
+func NewUpdateRoleRequestWithBody(server string, workspaceID WorkspaceID, roleID openapi_types.UUID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "roleId", roleID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/roles/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPatch, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -13193,6 +18346,154 @@ func NewGetSecretRequest(server string, workspaceID WorkspaceID, secretID Secret
 	return req, nil
 }
 
+// NewReleaseSecretRequest constructs an http.Request for the ReleaseSecret method
+func NewReleaseSecretRequest(server string, workspaceID WorkspaceID, secretID SecretID, params *ReleaseSecretParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "secretId", secretID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/secrets/" + pathParam1 + "/releases"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListSecretUsageRequest constructs an http.Request for the ListSecretUsage method
+func NewListSecretUsageRequest(server string, workspaceID WorkspaceID, secretID SecretID, params *ListSecretUsageParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "secretId", secretID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/secrets/" + pathParam1 + "/usage"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewListVersionsRequest constructs an http.Request for the ListVersions method
 func NewListVersionsRequest(server string, workspaceID WorkspaceID, secretID SecretID, params *ListVersionsParams) (*http.Request, error) {
 	var err error
@@ -13633,6 +18934,315 @@ func NewRevokeTokenRequest(server string, workspaceID WorkspaceID, tokenID opena
 	return req, nil
 }
 
+// NewListUploadsRequest constructs an http.Request for the ListUploads method
+func NewListUploadsRequest(server string, workspaceID WorkspaceID, params *ListUploadsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/uploads"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreateUploadRequest calls the generic CreateUpload builder with application/json body
+func NewCreateUploadRequest(server string, workspaceID WorkspaceID, body CreateUploadJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateUploadRequestWithBody(server, workspaceID, "application/json", bodyReader)
+}
+
+// NewCreateUploadRequestWithBody constructs an http.Request for the CreateUpload method, with any body, and a specified content type
+func NewCreateUploadRequestWithBody(server string, workspaceID WorkspaceID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/uploads"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewCancelUploadRequest constructs an http.Request for the CancelUpload method
+func NewCancelUploadRequest(server string, workspaceID WorkspaceID, uploadID UploadPath) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "uploadId", uploadID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/uploads/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetUploadRequest constructs an http.Request for the GetUpload method
+func NewGetUploadRequest(server string, workspaceID WorkspaceID, uploadID UploadPath) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "uploadId", uploadID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/uploads/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCompleteUploadRequest constructs an http.Request for the CompleteUpload method
+func NewCompleteUploadRequest(server string, workspaceID WorkspaceID, uploadID UploadPath) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "uploadId", uploadID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/uploads/" + pathParam1 + "/complete"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewWriteUploadRequestWithBody constructs an http.Request for the WriteUpload method, with any body, and a specified content type
+func NewWriteUploadRequestWithBody(server string, workspaceID WorkspaceID, uploadID UploadPath, params *WriteUploadParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "uploadId", uploadID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/uploads/" + pathParam1 + "/content"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "offset", params.Offset, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int64"}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 func (c *Client) applyEditors(ctx context.Context, req *http.Request, additionalEditors []RequestEditorFn) error {
 	for _, r := range c.RequestEditors {
 		if err := r(ctx, req); err != nil {
@@ -13677,6 +19287,24 @@ func WithBaseURL(baseURL string) ClientOption {
 // ClientWithResponsesInterface is the interface specification for the client with responses above.
 type ClientWithResponsesInterface interface {
 
+	// CompleteAccountResetWithBodyWithResponse Set a new password with a one-time reset code.
+	//
+	// Ends every session of the account. Removes its second factors when the code was issued for that.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /account-resets/complete (the `CompleteAccountReset` operationId).
+	CompleteAccountResetWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CompleteAccountResetResponse, error)
+
+	// CompleteAccountResetWithResponse Set a new password with a one-time reset code.
+	//
+	// Ends every session of the account. Removes its second factors when the code was issued for that.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /account-resets/complete (the `CompleteAccountReset` operationId).
+	CompleteAccountResetWithResponse(ctx context.Context, body CompleteAccountResetJSONRequestBody, reqEditors ...RequestEditorFn) (*CompleteAccountResetResponse, error)
+
 	// ListInstallationAuditsWithResponse List records that belong to no workspace, such as sign-ins and setup, newest first.
 	//
 	// Requires an installation administrator.
@@ -13694,6 +19322,67 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /audit/checkpoint (the `GetInstallationCheckpoint` operationId).
 	GetInstallationCheckpointWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetInstallationCheckpointResponse, error)
+
+	// ListInstallationDestinationsWithResponse List where audit records are delivered, and whether delivery works.
+	//
+	// Requires an installation administrator.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /audit/destinations (the `ListInstallationDestinations` operationId).
+	ListInstallationDestinationsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListInstallationDestinationsResponse, error)
+
+	// CreateInstallationDestinationWithBodyWithResponse Deliver sealed audit records to an HTTPS endpoint.
+	//
+	// Runtime sends batches of newline-delimited JSON with `POST`, starting with the oldest record kept. It repeats a batch until the endpoint answers with a 2xx status, so the endpoint must ignore records it already has. Each record is identified by `chain` and `sequence`. Requires an installation administrator.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /audit/destinations (the `CreateInstallationDestination` operationId).
+	CreateInstallationDestinationWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateInstallationDestinationResponse, error)
+
+	// CreateInstallationDestinationWithResponse Deliver sealed audit records to an HTTPS endpoint.
+	//
+	// Runtime sends batches of newline-delimited JSON with `POST`, starting with the oldest record kept. It repeats a batch until the endpoint answers with a 2xx status, so the endpoint must ignore records it already has. Each record is identified by `chain` and `sequence`. Requires an installation administrator.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /audit/destinations (the `CreateInstallationDestination` operationId).
+	CreateInstallationDestinationWithResponse(ctx context.Context, body CreateInstallationDestinationJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateInstallationDestinationResponse, error)
+
+	// DeleteInstallationDestinationWithResponse Stop delivering to a destination and forget it.
+	//
+	// Requires an installation administrator.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /audit/destinations/{destinationId} (the `DeleteInstallationDestination` operationId).
+	DeleteInstallationDestinationWithResponse(ctx context.Context, destinationID DestinationID, reqEditors ...RequestEditorFn) (*DeleteInstallationDestinationResponse, error)
+
+	// GetInstallationDestinationWithResponse Read a destination and the state of its delivery.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /audit/destinations/{destinationId} (the `GetInstallationDestination` operationId).
+	GetInstallationDestinationWithResponse(ctx context.Context, destinationID DestinationID, reqEditors ...RequestEditorFn) (*GetInstallationDestinationResponse, error)
+
+	// UpdateInstallationDestinationWithBodyWithResponse Rename, enable, or disable a destination, or replace its credential.
+	//
+	// The address cannot change. Create another destination instead. Requires an installation administrator.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /audit/destinations/{destinationId} (the `UpdateInstallationDestination` operationId).
+	UpdateInstallationDestinationWithBodyWithResponse(ctx context.Context, destinationID DestinationID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateInstallationDestinationResponse, error)
+
+	// UpdateInstallationDestinationWithResponse Rename, enable, or disable a destination, or replace its credential.
+	//
+	// The address cannot change. Create another destination instead. Requires an installation administrator.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /audit/destinations/{destinationId} (the `UpdateInstallationDestination` operationId).
+	UpdateInstallationDestinationWithResponse(ctx context.Context, destinationID DestinationID, body UpdateInstallationDestinationJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateInstallationDestinationResponse, error)
 
 	// ExportInstallationAuditsWithResponse Export sealed audit records in sequence order.
 	//
@@ -13721,6 +19410,24 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /audit/key (the `GetAuditKey` operationId).
 	GetAuditKeyWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetAuditKeyResponse, error)
+
+	// RestartInstallationAuditsWithBodyWithResponse Continue a broken audit log in a new segment.
+	//
+	// Accepts the damage that a verification reported and seals later records in a new segment. Nothing stored is changed or removed. The break, its reason, and the person who accepted it stay in every later verification and export. The request names the reviewed problem, and fails with `audit_break_changed` when the log is broken in a different way. Requires an installation administrator.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /audit/restart (the `RestartInstallationAudits` operationId).
+	RestartInstallationAuditsWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RestartInstallationAuditsResponse, error)
+
+	// RestartInstallationAuditsWithResponse Continue a broken audit log in a new segment.
+	//
+	// Accepts the damage that a verification reported and seals later records in a new segment. Nothing stored is changed or removed. The break, its reason, and the person who accepted it stay in every later verification and export. The request names the reviewed problem, and fails with `audit_break_changed` when the log is broken in a different way. Requires an installation administrator.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /audit/restart (the `RestartInstallationAudits` operationId).
+	RestartInstallationAuditsWithResponse(ctx context.Context, body RestartInstallationAuditsJSONRequestBody, reqEditors ...RequestEditorFn) (*RestartInstallationAuditsResponse, error)
 
 	// GetInstallationRetentionWithResponse Read how long audit records are kept.
 	//
@@ -13758,12 +19465,120 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /audit/verification (the `VerifyInstallationAudits` operationId).
 	VerifyInstallationAuditsWithResponse(ctx context.Context, params *VerifyInstallationAuditsParams, reqEditors ...RequestEditorFn) (*VerifyInstallationAuditsResponse, error)
 
+	// ListIdentityProvidersWithResponse List OpenID Connect providers.
+	//
+	// Never returns a client secret. Requires a signed-in installation administrator.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /identity-providers (the `ListIdentityProviders` operationId).
+	ListIdentityProvidersWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListIdentityProvidersResponse, error)
+
+	// CreateIdentityProviderWithBodyWithResponse Add an OpenID Connect provider.
+	//
+	// Reads the issuer's discovery document first, and fails with `provider_unavailable` when it cannot. Requires a signed-in installation administrator. Fails with `fresh_sign_in_required` when the session is more than 15 minutes old.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /identity-providers (the `CreateIdentityProvider` operationId).
+	CreateIdentityProviderWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateIdentityProviderResponse, error)
+
+	// CreateIdentityProviderWithResponse Add an OpenID Connect provider.
+	//
+	// Reads the issuer's discovery document first, and fails with `provider_unavailable` when it cannot. Requires a signed-in installation administrator. Fails with `fresh_sign_in_required` when the session is more than 15 minutes old.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /identity-providers (the `CreateIdentityProvider` operationId).
+	CreateIdentityProviderWithResponse(ctx context.Context, body CreateIdentityProviderJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateIdentityProviderResponse, error)
+
+	// DeleteIdentityProviderWithResponse Remove a provider and every identity linked to it.
+	//
+	// Fails with `provider_in_use` while a workspace maps its groups. Requires a signed-in installation administrator. Fails with `fresh_sign_in_required` when the session is more than 15 minutes old.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /identity-providers/{providerId} (the `DeleteIdentityProvider` operationId).
+	DeleteIdentityProviderWithResponse(ctx context.Context, providerID openapi_types.UUID, reqEditors ...RequestEditorFn) (*DeleteIdentityProviderResponse, error)
+
+	// UpdateIdentityProviderWithBodyWithResponse Change, disable, or enable a provider.
+	//
+	// Disabling it ends every session that it opened. Requires a signed-in installation administrator. Fails with `fresh_sign_in_required` when the session is more than 15 minutes old.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /identity-providers/{providerId} (the `UpdateIdentityProvider` operationId).
+	UpdateIdentityProviderWithBodyWithResponse(ctx context.Context, providerID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateIdentityProviderResponse, error)
+
+	// UpdateIdentityProviderWithResponse Change, disable, or enable a provider.
+	//
+	// Disabling it ends every session that it opened. Requires a signed-in installation administrator. Fails with `fresh_sign_in_required` when the session is more than 15 minutes old.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /identity-providers/{providerId} (the `UpdateIdentityProvider` operationId).
+	UpdateIdentityProviderWithResponse(ctx context.Context, providerID openapi_types.UUID, body UpdateIdentityProviderJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateIdentityProviderResponse, error)
+
+	// ListMasterKeysWithResponse List the installation's master keys and what still depends on each.
+	//
+	// Never returns a key. Requires an installation administrator.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /master-keys (the `ListMasterKeys` operationId).
+	ListMasterKeysWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListMasterKeysResponse, error)
+
+	// ActivateMasterKeyWithBodyWithResponse Make a master key the one that encrypts and signs.
+	//
+	// Fails with `master_key_missing` until every running server holds the key. Stored data moves to it in the background, and the previous key retires when nothing needs it. Requires an installation administrator.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /master-keys/{keyId}/activation (the `ActivateMasterKey` operationId).
+	ActivateMasterKeyWithBodyWithResponse(ctx context.Context, keyID string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ActivateMasterKeyResponse, error)
+
+	// ActivateMasterKeyWithResponse Make a master key the one that encrypts and signs.
+	//
+	// Fails with `master_key_missing` until every running server holds the key. Stored data moves to it in the background, and the previous key retires when nothing needs it. Requires an installation administrator.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /master-keys/{keyId}/activation (the `ActivateMasterKey` operationId).
+	ActivateMasterKeyWithResponse(ctx context.Context, keyID string, body ActivateMasterKeyJSONRequestBody, reqEditors ...RequestEditorFn) (*ActivateMasterKeyResponse, error)
+
 	// GetPrincipalWithResponse Read the caller and their permissions in each workspace.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /me (the `GetPrincipal` operationId).
 	GetPrincipalWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetPrincipalResponse, error)
+
+	// LinkIdentityWithBodyWithResponse Begin linking a provider's identity to the signed-in account.
+	//
+	// Open the returned address in the same browser. Fails with `fresh_sign_in_required` when the session is more than 15 minutes old.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /me/identities (the `LinkIdentity` operationId).
+	LinkIdentityWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*LinkIdentityResponse, error)
+
+	// LinkIdentityWithResponse Begin linking a provider's identity to the signed-in account.
+	//
+	// Open the returned address in the same browser. Fails with `fresh_sign_in_required` when the session is more than 15 minutes old.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /me/identities (the `LinkIdentity` operationId).
+	LinkIdentityWithResponse(ctx context.Context, body LinkIdentityJSONRequestBody, reqEditors ...RequestEditorFn) (*LinkIdentityResponse, error)
+
+	// UnlinkIdentityWithResponse Remove a linked identity.
+	//
+	// Fails with `last_sign_in_method` when the account could no longer sign in. Fails with `fresh_sign_in_required` when the session is more than 15 minutes old.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /me/identities/{identityId} (the `UnlinkIdentity` operationId).
+	UnlinkIdentityWithResponse(ctx context.Context, identityID openapi_types.UUID, reqEditors ...RequestEditorFn) (*UnlinkIdentityResponse, error)
 
 	// ChangePasswordWithBodyWithResponse Change the signed-in user's password and end their other sessions.
 	//
@@ -13779,6 +19594,67 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PUT /me/password (the `ChangePassword` operationId).
 	ChangePasswordWithResponse(ctx context.Context, body ChangePasswordJSONRequestBody, reqEditors ...RequestEditorFn) (*ChangePasswordResponse, error)
 
+	// ReplaceRecoveryCodesWithResponse Replace all recovery codes.
+	//
+	// Fails with `fresh_sign_in_required` when the session is more than 15 minutes old.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /me/recovery-codes (the `ReplaceRecoveryCodes` operationId).
+	ReplaceRecoveryCodesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ReplaceRecoveryCodesResponse, error)
+
+	// CreateSecondFactorWithBodyWithResponse Begin adding an authenticator app or passkey.
+	//
+	// It protects nothing until it is confirmed. Fails with `fresh_sign_in_required` when the session is more than 15 minutes old.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /me/second-factors (the `CreateSecondFactor` operationId).
+	CreateSecondFactorWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateSecondFactorResponse, error)
+
+	// CreateSecondFactorWithResponse Begin adding an authenticator app or passkey.
+	//
+	// It protects nothing until it is confirmed. Fails with `fresh_sign_in_required` when the session is more than 15 minutes old.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /me/second-factors (the `CreateSecondFactor` operationId).
+	CreateSecondFactorWithResponse(ctx context.Context, body CreateSecondFactorJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateSecondFactorResponse, error)
+
+	// DeleteSecondFactorWithResponse Remove a second factor.
+	//
+	// Fails with `fresh_sign_in_required` when the session is more than 15 minutes old.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /me/second-factors/{factorId} (the `DeleteSecondFactor` operationId).
+	DeleteSecondFactorWithResponse(ctx context.Context, factorID openapi_types.UUID, reqEditors ...RequestEditorFn) (*DeleteSecondFactorResponse, error)
+
+	// ConfirmSecondFactorWithBodyWithResponse Finish adding a second factor.
+	//
+	// The first one also returns recovery codes, which are shown only here. Ends the other sessions of the account.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /me/second-factors/{factorId}/confirm (the `ConfirmSecondFactor` operationId).
+	ConfirmSecondFactorWithBodyWithResponse(ctx context.Context, factorID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ConfirmSecondFactorResponse, error)
+
+	// ConfirmSecondFactorWithResponse Finish adding a second factor.
+	//
+	// The first one also returns recovery codes, which are shown only here. Ends the other sessions of the account.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /me/second-factors/{factorId}/confirm (the `ConfirmSecondFactor` operationId).
+	ConfirmSecondFactorWithResponse(ctx context.Context, factorID openapi_types.UUID, body ConfirmSecondFactorJSONRequestBody, reqEditors ...RequestEditorFn) (*ConfirmSecondFactorResponse, error)
+
+	// GetAccountSecurityWithResponse Read how the signed-in user can prove who they are.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /me/security (the `GetAccountSecurity` operationId).
+	GetAccountSecurityWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetAccountSecurityResponse, error)
+
 	// CreateSessionWithBodyWithResponse Sign in with an email address and password.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -13792,6 +19668,33 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /sessions (the `CreateSession` operationId).
 	CreateSessionWithResponse(ctx context.Context, body CreateSessionJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateSessionResponse, error)
+
+	// GetSignInChallengeWithResponse Read the second factor that a sign-in still needs.
+	//
+	// Identifies the sign-in by the cookie that the first step set.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /sessions/challenge (the `GetSignInChallenge` operationId).
+	GetSignInChallengeWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetSignInChallengeResponse, error)
+
+	// AnswerSignInChallengeWithBodyWithResponse Finish signing in with a second factor.
+	//
+	// Send exactly one of `code`, `recoveryCode`, and `passkey`. A challenge ends after five wrong answers or five minutes.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /sessions/challenge (the `AnswerSignInChallenge` operationId).
+	AnswerSignInChallengeWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AnswerSignInChallengeResponse, error)
+
+	// AnswerSignInChallengeWithResponse Finish signing in with a second factor.
+	//
+	// Send exactly one of `code`, `recoveryCode`, and `passkey`. A challenge ends after five wrong answers or five minutes.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /sessions/challenge (the `AnswerSignInChallenge` operationId).
+	AnswerSignInChallengeWithResponse(ctx context.Context, body AnswerSignInChallengeJSONRequestBody, reqEditors ...RequestEditorFn) (*AnswerSignInChallengeResponse, error)
 
 	// DeleteSessionWithResponse Sign out.
 	//
@@ -13824,6 +19727,67 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /setup (the `CompleteSetup` operationId).
 	CompleteSetupWithResponse(ctx context.Context, body CompleteSetupJSONRequestBody, reqEditors ...RequestEditorFn) (*CompleteSetupResponse, error)
+
+	// GetSignInMethodsWithResponse List the ways to sign in.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /sign-in-methods (the `GetSignInMethods` operationId).
+	GetSignInMethodsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetSignInMethodsResponse, error)
+
+	// StartProviderSignInWithBodyWithResponse Begin signing in through an identity provider.
+	//
+	// Open the returned address in the same browser. The provider returns the person to `/sign-ins/callback`.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /sign-ins (the `StartProviderSignIn` operationId).
+	StartProviderSignInWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*StartProviderSignInResponse, error)
+
+	// StartProviderSignInWithResponse Begin signing in through an identity provider.
+	//
+	// Open the returned address in the same browser. The provider returns the person to `/sign-ins/callback`.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /sign-ins (the `StartProviderSignIn` operationId).
+	StartProviderSignInWithResponse(ctx context.Context, body StartProviderSignInJSONRequestBody, reqEditors ...RequestEditorFn) (*StartProviderSignInResponse, error)
+
+	// FinishProviderSignInWithResponse Receive the answer of an identity provider.
+	//
+	// Register this address with the provider. It always redirects to the dashboard, with an error code in `error` when the sign-in failed.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /sign-ins/callback (the `FinishProviderSignIn` operationId).
+	FinishProviderSignInWithResponse(ctx context.Context, params *FinishProviderSignInParams, reqEditors ...RequestEditorFn) (*FinishProviderSignInResponse, error)
+
+	// ListUsersWithResponse List the accounts of the installation.
+	//
+	// Requires a signed-in installation administrator.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /users (the `ListUsers` operationId).
+	ListUsersWithResponse(ctx context.Context, params *ListUsersParams, reqEditors ...RequestEditorFn) (*ListUsersResponse, error)
+
+	// CreateAccountResetWithBodyWithResponse Issue a one-time code that lets somebody set a new password.
+	//
+	// Give the code to the person yourself. It is shown only here and works for one hour. Every workspace of the account records it. Requires a signed-in installation administrator. Fails with `fresh_sign_in_required` when the session is more than 15 minutes old.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /users/{userId}/reset (the `CreateAccountReset` operationId).
+	CreateAccountResetWithBodyWithResponse(ctx context.Context, userID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateAccountResetResponse, error)
+
+	// CreateAccountResetWithResponse Issue a one-time code that lets somebody set a new password.
+	//
+	// Give the code to the person yourself. It is shown only here and works for one hour. Every workspace of the account records it. Requires a signed-in installation administrator. Fails with `fresh_sign_in_required` when the session is more than 15 minutes old.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /users/{userId}/reset (the `CreateAccountReset` operationId).
+	CreateAccountResetWithResponse(ctx context.Context, userID openapi_types.UUID, body CreateAccountResetJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateAccountResetResponse, error)
 
 	// GetBuildWithResponse Read the server's version.
 	//
@@ -13954,6 +19918,45 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PUT /workspaces/{workspaceId}/applications/{scopeId}/targets/{environmentId} (the `PutTarget` operationId).
 	PutTargetWithResponse(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, environmentID EnvironmentPath, body PutTargetJSONRequestBody, reqEditors ...RequestEditorFn) (*PutTargetResponse, error)
 
+	// ListAssetsWithResponse List assets at scopes the caller can read, or that such scopes reference.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/assets (the `ListAssets` operationId).
+	ListAssetsWithResponse(ctx context.Context, workspaceID WorkspaceID, params *ListAssetsParams, reqEditors ...RequestEditorFn) (*ListAssetsResponse, error)
+
+	// ArchiveAssetWithResponse Archive an asset.
+	//
+	// Frees its name. Entries and releases that reference it keep working. Content that nothing references is deleted after the grace period.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /workspaces/{workspaceId}/assets/{assetId} (the `ArchiveAsset` operationId).
+	ArchiveAssetWithResponse(ctx context.Context, workspaceID WorkspaceID, assetID AssetPath, reqEditors ...RequestEditorFn) (*ArchiveAssetResponse, error)
+
+	// GetAssetWithResponse Read an asset.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/assets/{assetId} (the `GetAsset` operationId).
+	GetAssetWithResponse(ctx context.Context, workspaceID WorkspaceID, assetID AssetPath, reqEditors ...RequestEditorFn) (*GetAssetResponse, error)
+
+	// ListAssetVersionsWithResponse List an asset's versions, newest first.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/assets/{assetId}/versions (the `ListAssetVersions` operationId).
+	ListAssetVersionsWithResponse(ctx context.Context, workspaceID WorkspaceID, assetID AssetPath, params *ListAssetVersionsParams, reqEditors ...RequestEditorFn) (*ListAssetVersionsResponse, error)
+
+	// ReadAssetWithResponse Download one version.
+	//
+	// Redirects to a short-lived storage address when storage can serve the bytes itself. Do not send Runtime credentials to that address.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/assets/{assetId}/versions/{version}/content (the `ReadAsset` operationId).
+	ReadAssetWithResponse(ctx context.Context, workspaceID WorkspaceID, assetID AssetPath, version int, reqEditors ...RequestEditorFn) (*ReadAssetResponse, error)
+
 	// ListAuditsWithResponse List audit records, newest first.
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -13970,6 +19973,67 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /workspaces/{workspaceId}/audit/checkpoint (the `GetCheckpoint` operationId).
 	GetCheckpointWithResponse(ctx context.Context, workspaceID WorkspaceID, reqEditors ...RequestEditorFn) (*GetCheckpointResponse, error)
 
+	// ListDestinationsWithResponse List where audit records are delivered, and whether delivery works.
+	//
+	// Requires `audit.read` for the whole workspace.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/audit/destinations (the `ListDestinations` operationId).
+	ListDestinationsWithResponse(ctx context.Context, workspaceID WorkspaceID, reqEditors ...RequestEditorFn) (*ListDestinationsResponse, error)
+
+	// CreateDestinationWithBodyWithResponse Deliver sealed audit records to an HTTPS endpoint.
+	//
+	// Runtime sends batches of newline-delimited JSON with `POST`, starting with the oldest record kept. It repeats a batch until the endpoint answers with a 2xx status, so the endpoint must ignore records it already has. Each record is identified by `chain` and `sequence`. Requires `policy.manage` for the whole workspace.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/audit/destinations (the `CreateDestination` operationId).
+	CreateDestinationWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateDestinationResponse, error)
+
+	// CreateDestinationWithResponse Deliver sealed audit records to an HTTPS endpoint.
+	//
+	// Runtime sends batches of newline-delimited JSON with `POST`, starting with the oldest record kept. It repeats a batch until the endpoint answers with a 2xx status, so the endpoint must ignore records it already has. Each record is identified by `chain` and `sequence`. Requires `policy.manage` for the whole workspace.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/audit/destinations (the `CreateDestination` operationId).
+	CreateDestinationWithResponse(ctx context.Context, workspaceID WorkspaceID, body CreateDestinationJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateDestinationResponse, error)
+
+	// DeleteDestinationWithResponse Stop delivering to a destination and forget it.
+	//
+	// Requires `policy.manage` for the whole workspace.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /workspaces/{workspaceId}/audit/destinations/{destinationId} (the `DeleteDestination` operationId).
+	DeleteDestinationWithResponse(ctx context.Context, workspaceID WorkspaceID, destinationID DestinationID, reqEditors ...RequestEditorFn) (*DeleteDestinationResponse, error)
+
+	// GetDestinationWithResponse Read a destination and the state of its delivery.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/audit/destinations/{destinationId} (the `GetDestination` operationId).
+	GetDestinationWithResponse(ctx context.Context, workspaceID WorkspaceID, destinationID DestinationID, reqEditors ...RequestEditorFn) (*GetDestinationResponse, error)
+
+	// UpdateDestinationWithBodyWithResponse Rename, enable, or disable a destination, or replace its credential.
+	//
+	// The address cannot change. Create another destination instead. Requires `policy.manage` for the whole workspace.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /workspaces/{workspaceId}/audit/destinations/{destinationId} (the `UpdateDestination` operationId).
+	UpdateDestinationWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, destinationID DestinationID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateDestinationResponse, error)
+
+	// UpdateDestinationWithResponse Rename, enable, or disable a destination, or replace its credential.
+	//
+	// The address cannot change. Create another destination instead. Requires `policy.manage` for the whole workspace.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /workspaces/{workspaceId}/audit/destinations/{destinationId} (the `UpdateDestination` operationId).
+	UpdateDestinationWithResponse(ctx context.Context, workspaceID WorkspaceID, destinationID DestinationID, body UpdateDestinationJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateDestinationResponse, error)
+
 	// ExportAuditsWithResponse Export sealed audit records in sequence order.
 	//
 	// Streams newline-delimited JSON. The export is audited before the first byte. The `header` line says whether the file is `complete`, which only an unfiltered export by someone who can read the whole workspace is. A complete file proves that no record between its first and last sequence is missing or altered. Any other file proves only that Runtime exported it and that it has not changed since. A file without a `trailer` line was cut short. Continue it by passing the last sequence received as `after`.
@@ -13978,6 +20042,24 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /workspaces/{workspaceId}/audit/export (the `ExportAudits` operationId).
 	ExportAuditsWithResponse(ctx context.Context, workspaceID WorkspaceID, params *ExportAuditsParams, reqEditors ...RequestEditorFn) (*ExportAuditsResponse, error)
+
+	// RestartAuditsWithBodyWithResponse Continue a broken audit log in a new segment.
+	//
+	// Accepts the damage that a verification reported and seals later records in a new segment. Nothing stored is changed or removed. The break, its reason, and the person who accepted it stay in every later verification and export. The request names the reviewed problem, and fails with `audit_break_changed` when the log is broken in a different way. Requires `policy.manage` for the whole workspace.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/audit/restart (the `RestartAudits` operationId).
+	RestartAuditsWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RestartAuditsResponse, error)
+
+	// RestartAuditsWithResponse Continue a broken audit log in a new segment.
+	//
+	// Accepts the damage that a verification reported and seals later records in a new segment. Nothing stored is changed or removed. The break, its reason, and the person who accepted it stay in every later verification and export. The request names the reviewed problem, and fails with `audit_break_changed` when the log is broken in a different way. Requires `policy.manage` for the whole workspace.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/audit/restart (the `RestartAudits` operationId).
+	RestartAuditsWithResponse(ctx context.Context, workspaceID WorkspaceID, body RestartAuditsJSONRequestBody, reqEditors ...RequestEditorFn) (*RestartAuditsResponse, error)
 
 	// GetRetentionWithResponse Read how long audit records are kept.
 	//
@@ -14385,6 +20467,38 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with DELETE /workspaces/{workspaceId}/grants/{grantId} (the `DeleteGrant` operationId).
 	DeleteGrantWithResponse(ctx context.Context, workspaceID WorkspaceID, grantID openapi_types.UUID, reqEditors ...RequestEditorFn) (*DeleteGrantResponse, error)
 
+	// ListGroupMappingsWithResponse List the roles that an identity provider's groups give.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/group-mappings (the `ListGroupMappings` operationId).
+	ListGroupMappingsWithResponse(ctx context.Context, workspaceID WorkspaceID, params *ListGroupMappingsParams, reqEditors ...RequestEditorFn) (*ListGroupMappingsResponse, error)
+
+	// CreateGroupMappingWithBodyWithResponse Give a role to everyone in an identity provider's group.
+	//
+	// Applied when somebody signs in through the provider. Leaving the group removes the role at the next sign-in. The rules of `POST /grants` apply.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/group-mappings (the `CreateGroupMapping` operationId).
+	CreateGroupMappingWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateGroupMappingResponse, error)
+
+	// CreateGroupMappingWithResponse Give a role to everyone in an identity provider's group.
+	//
+	// Applied when somebody signs in through the provider. Leaving the group removes the role at the next sign-in. The rules of `POST /grants` apply.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/group-mappings (the `CreateGroupMapping` operationId).
+	CreateGroupMappingWithResponse(ctx context.Context, workspaceID WorkspaceID, body CreateGroupMappingJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateGroupMappingResponse, error)
+
+	// DeleteGroupMappingWithResponse Delete a group mapping and every grant it made.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /workspaces/{workspaceId}/group-mappings/{mappingId} (the `DeleteGroupMapping` operationId).
+	DeleteGroupMappingWithResponse(ctx context.Context, workspaceID WorkspaceID, mappingID openapi_types.UUID, reqEditors ...RequestEditorFn) (*DeleteGroupMappingResponse, error)
+
 	// ListInstancesWithResponse List instances.
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -14688,6 +20802,38 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /workspaces/{workspaceId}/releases/{releaseId}/manifest (the `GetManifest` operationId).
 	GetManifestWithResponse(ctx context.Context, workspaceID WorkspaceID, releaseID ReleaseID, reqEditors ...RequestEditorFn) (*GetManifestResponse, error)
 
+	// GetContentRetentionWithResponse Read how long releases and revisions keep the assets they use.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/retention (the `GetContentRetention` operationId).
+	GetContentRetentionWithResponse(ctx context.Context, workspaceID WorkspaceID, reqEditors ...RequestEditorFn) (*GetContentRetentionResponse, error)
+
+	// SetContentRetentionWithBodyWithResponse Replace the content retention rule.
+	//
+	// Releases that are deployed, being deployed, or needed to roll back are always kept. An administration policy may require a proposal instead.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /workspaces/{workspaceId}/retention (the `SetContentRetention` operationId).
+	SetContentRetentionWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetContentRetentionResponse, error)
+
+	// SetContentRetentionWithResponse Replace the content retention rule.
+	//
+	// Releases that are deployed, being deployed, or needed to roll back are always kept. An administration policy may require a proposal instead.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /workspaces/{workspaceId}/retention (the `SetContentRetention` operationId).
+	SetContentRetentionWithResponse(ctx context.Context, workspaceID WorkspaceID, body SetContentRetentionJSONRequestBody, reqEditors ...RequestEditorFn) (*SetContentRetentionResponse, error)
+
+	// PreviewContentRetentionWithResponse Show what a content retention rule would remove, without changing it.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/retention/preview (the `PreviewContentRetention` operationId).
+	PreviewContentRetentionWithResponse(ctx context.Context, workspaceID WorkspaceID, params *PreviewContentRetentionParams, reqEditors ...RequestEditorFn) (*PreviewContentRetentionResponse, error)
+
 	// ListRevisionsWithResponse List revisions, newest first.
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -14708,6 +20854,58 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /workspaces/{workspaceId}/revisions/{number}/entries (the `InspectRevision` operationId).
 	InspectRevisionWithResponse(ctx context.Context, workspaceID WorkspaceID, number int64, params *InspectRevisionParams, reqEditors ...RequestEditorFn) (*InspectRevisionResponse, error)
+
+	// ListRolesWithResponse List built-in and custom roles.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/roles (the `ListRoles` operationId).
+	ListRolesWithResponse(ctx context.Context, workspaceID WorkspaceID, reqEditors ...RequestEditorFn) (*ListRolesResponse, error)
+
+	// CreateRoleWithBodyWithResponse Define a custom role.
+	//
+	// Requires `access.manage` for the whole workspace, and every permission that the role includes.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/roles (the `CreateRole` operationId).
+	CreateRoleWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateRoleResponse, error)
+
+	// CreateRoleWithResponse Define a custom role.
+	//
+	// Requires `access.manage` for the whole workspace, and every permission that the role includes.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/roles (the `CreateRole` operationId).
+	CreateRoleWithResponse(ctx context.Context, workspaceID WorkspaceID, body CreateRoleJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateRoleResponse, error)
+
+	// DeleteRoleWithResponse Delete a custom role.
+	//
+	// Fails with `role_in_use` while a grant or group mapping names it.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /workspaces/{workspaceId}/roles/{roleId} (the `DeleteRole` operationId).
+	DeleteRoleWithResponse(ctx context.Context, workspaceID WorkspaceID, roleID openapi_types.UUID, reqEditors ...RequestEditorFn) (*DeleteRoleResponse, error)
+
+	// UpdateRoleWithBodyWithResponse Change a custom role for everyone who holds it.
+	//
+	// Requires `access.manage` for the whole workspace, and every permission that the role will include. Fails with `role_changed` when `version` is not the current one.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /workspaces/{workspaceId}/roles/{roleId} (the `UpdateRole` operationId).
+	UpdateRoleWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, roleID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateRoleResponse, error)
+
+	// UpdateRoleWithResponse Change a custom role for everyone who holds it.
+	//
+	// Requires `access.manage` for the whole workspace, and every permission that the role will include. Fails with `role_changed` when `version` is not the current one.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PATCH /workspaces/{workspaceId}/roles/{roleId} (the `UpdateRole` operationId).
+	UpdateRoleWithResponse(ctx context.Context, workspaceID WorkspaceID, roleID openapi_types.UUID, body UpdateRoleJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateRoleResponse, error)
 
 	// ListScopesWithResponse List the scope tree.
 	//
@@ -14794,6 +20992,24 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /workspaces/{workspaceId}/secrets/{secretId} (the `GetSecret` operationId).
 	GetSecretWithResponse(ctx context.Context, workspaceID WorkspaceID, secretID SecretID, reqEditors ...RequestEditorFn) (*GetSecretResponse, error)
 
+	// ReleaseSecretWithResponse Create releases with the newest version for every outdated application.
+	//
+	// Each release repeats the configuration revision that the application runs now, so nothing but secret versions changes. It deploys nothing. Repeat the request with `nextCursor` until there is none. Applications that the caller cannot release are reported as skipped.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/secrets/{secretId}/releases (the `ReleaseSecret` operationId).
+	ReleaseSecretWithResponse(ctx context.Context, workspaceID WorkspaceID, secretID SecretID, params *ReleaseSecretParams, reqEditors ...RequestEditorFn) (*ReleaseSecretResponse, error)
+
+	// ListSecretUsageWithResponse List the applications that use a secret and whether they have its newest version.
+	//
+	// Lists only the applications and environments whose releases the caller can read.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/secrets/{secretId}/usage (the `ListSecretUsage` operationId).
+	ListSecretUsageWithResponse(ctx context.Context, workspaceID WorkspaceID, secretID SecretID, params *ListSecretUsageParams, reqEditors ...RequestEditorFn) (*ListSecretUsageResponse, error)
+
 	// ListVersionsWithResponse List a secret's versions, newest first.
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -14864,6 +21080,104 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with DELETE /workspaces/{workspaceId}/tokens/{tokenId} (the `RevokeToken` operationId).
 	RevokeTokenWithResponse(ctx context.Context, workspaceID WorkspaceID, tokenID openapi_types.UUID, reqEditors ...RequestEditorFn) (*RevokeTokenResponse, error)
+
+	// ListUploadsWithResponse List the caller's unfinished uploads.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/uploads (the `ListUploads` operationId).
+	ListUploadsWithResponse(ctx context.Context, workspaceID WorkspaceID, params *ListUploadsParams, reqEditors ...RequestEditorFn) (*ListUploadsResponse, error)
+
+	// CreateUploadWithBodyWithResponse Start uploading an asset version, or resume an identical unfinished upload.
+	//
+	// Creates the asset when its scope has none with this name. The response says how many bytes were already received.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/uploads (the `CreateUpload` operationId).
+	CreateUploadWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateUploadResponse, error)
+
+	// CreateUploadWithResponse Start uploading an asset version, or resume an identical unfinished upload.
+	//
+	// Creates the asset when its scope has none with this name. The response says how many bytes were already received.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/uploads (the `CreateUpload` operationId).
+	CreateUploadWithResponse(ctx context.Context, workspaceID WorkspaceID, body CreateUploadJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateUploadResponse, error)
+
+	// CancelUploadWithResponse Abandon an upload and delete what it stored.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /workspaces/{workspaceId}/uploads/{uploadId} (the `CancelUpload` operationId).
+	CancelUploadWithResponse(ctx context.Context, workspaceID WorkspaceID, uploadID UploadPath, reqEditors ...RequestEditorFn) (*CancelUploadResponse, error)
+
+	// GetUploadWithResponse Read an upload's progress.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/uploads/{uploadId} (the `GetUpload` operationId).
+	GetUploadWithResponse(ctx context.Context, workspaceID WorkspaceID, uploadID UploadPath, reqEditors ...RequestEditorFn) (*GetUploadResponse, error)
+
+	// CompleteUploadWithResponse Verify the digest and create the version.
+	//
+	// Repeating it returns the same version. Content equal to the asset's newest version returns that version.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/uploads/{uploadId}/complete (the `CompleteUpload` operationId).
+	CompleteUploadWithResponse(ctx context.Context, workspaceID WorkspaceID, uploadID UploadPath, reqEditors ...RequestEditorFn) (*CompleteUploadResponse, error)
+
+	// WriteUploadWithBodyWithResponse Send the next part.
+	//
+	// Every part but the last must have exactly `partSize` bytes. Parts are sent in order. A part at another offset fails with `upload_offset`, whose `received` detail says where to continue. Only refusals are audited.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /workspaces/{workspaceId}/uploads/{uploadId}/content (the `WriteUpload` operationId).
+	WriteUploadWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, uploadID UploadPath, params *WriteUploadParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*WriteUploadResponse, error)
+}
+
+type CompleteAccountResetResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r CompleteAccountResetResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r CompleteAccountResetResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CompleteAccountResetResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CompleteAccountResetResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CompleteAccountResetResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
 }
 
 type ListInstallationAuditsResponse struct {
@@ -14956,6 +21270,239 @@ func (r GetInstallationCheckpointResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetInstallationCheckpointResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListInstallationDestinationsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DestinationList
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListInstallationDestinationsResponse) GetJSON200() *DestinationList {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListInstallationDestinationsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListInstallationDestinationsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListInstallationDestinationsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListInstallationDestinationsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListInstallationDestinationsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CreateInstallationDestinationResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *Destination
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CreateInstallationDestinationResponse) GetJSON201() *Destination {
+	return r.JSON201
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r CreateInstallationDestinationResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateInstallationDestinationResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateInstallationDestinationResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateInstallationDestinationResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateInstallationDestinationResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeleteInstallationDestinationResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r DeleteInstallationDestinationResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteInstallationDestinationResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteInstallationDestinationResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteInstallationDestinationResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteInstallationDestinationResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetInstallationDestinationResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Destination
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetInstallationDestinationResponse) GetJSON200() *Destination {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetInstallationDestinationResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetInstallationDestinationResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetInstallationDestinationResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetInstallationDestinationResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetInstallationDestinationResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type UpdateInstallationDestinationResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Destination
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r UpdateInstallationDestinationResponse) GetJSON200() *Destination {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r UpdateInstallationDestinationResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r UpdateInstallationDestinationResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UpdateInstallationDestinationResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UpdateInstallationDestinationResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UpdateInstallationDestinationResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -15093,6 +21640,47 @@ func (r GetAuditKeyResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetAuditKeyResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RestartInstallationAuditsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r RestartInstallationAuditsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r RestartInstallationAuditsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RestartInstallationAuditsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RestartInstallationAuditsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RestartInstallationAuditsResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -15243,6 +21831,287 @@ func (r VerifyInstallationAuditsResponse) ContentType() string {
 	return ""
 }
 
+type ListIdentityProvidersResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *IdentityProviderList
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListIdentityProvidersResponse) GetJSON200() *IdentityProviderList {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListIdentityProvidersResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListIdentityProvidersResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListIdentityProvidersResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListIdentityProvidersResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListIdentityProvidersResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CreateIdentityProviderResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *IdentityProvider
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CreateIdentityProviderResponse) GetJSON201() *IdentityProvider {
+	return r.JSON201
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r CreateIdentityProviderResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateIdentityProviderResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateIdentityProviderResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateIdentityProviderResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateIdentityProviderResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeleteIdentityProviderResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r DeleteIdentityProviderResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteIdentityProviderResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteIdentityProviderResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteIdentityProviderResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteIdentityProviderResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type UpdateIdentityProviderResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *IdentityProvider
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r UpdateIdentityProviderResponse) GetJSON200() *IdentityProvider {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r UpdateIdentityProviderResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r UpdateIdentityProviderResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UpdateIdentityProviderResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UpdateIdentityProviderResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UpdateIdentityProviderResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListMasterKeysResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *MasterKeyList
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListMasterKeysResponse) GetJSON200() *MasterKeyList {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListMasterKeysResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListMasterKeysResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListMasterKeysResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListMasterKeysResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListMasterKeysResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ActivateMasterKeyResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *MasterKeyList
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ActivateMasterKeyResponse) GetJSON200() *MasterKeyList {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ActivateMasterKeyResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ActivateMasterKeyResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ActivateMasterKeyResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ActivateMasterKeyResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ActivateMasterKeyResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetPrincipalResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -15291,6 +22160,102 @@ func (r GetPrincipalResponse) ContentType() string {
 	return ""
 }
 
+// LinkIdentityResponse201Headers the declared response headers of an HTTP 201 response for LinkIdentity
+type LinkIdentityResponse201Headers struct {
+	SetCookie *string
+}
+
+type LinkIdentityResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *ProviderRedirect
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+	// Headers201 the parsed response headers for an HTTP 201 response
+	Headers201 *LinkIdentityResponse201Headers
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r LinkIdentityResponse) GetJSON201() *ProviderRedirect {
+	return r.JSON201
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r LinkIdentityResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r LinkIdentityResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r LinkIdentityResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r LinkIdentityResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r LinkIdentityResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type UnlinkIdentityResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r UnlinkIdentityResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r UnlinkIdentityResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UnlinkIdentityResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UnlinkIdentityResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UnlinkIdentityResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ChangePasswordResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -15332,8 +22297,246 @@ func (r ChangePasswordResponse) ContentType() string {
 	return ""
 }
 
+type ReplaceRecoveryCodesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *RecoveryCodes
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r ReplaceRecoveryCodesResponse) GetJSON201() *RecoveryCodes {
+	return r.JSON201
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ReplaceRecoveryCodesResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ReplaceRecoveryCodesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ReplaceRecoveryCodesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ReplaceRecoveryCodesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ReplaceRecoveryCodesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CreateSecondFactorResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *SecondFactorSetup
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CreateSecondFactorResponse) GetJSON201() *SecondFactorSetup {
+	return r.JSON201
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r CreateSecondFactorResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateSecondFactorResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateSecondFactorResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateSecondFactorResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateSecondFactorResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeleteSecondFactorResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r DeleteSecondFactorResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteSecondFactorResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteSecondFactorResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteSecondFactorResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteSecondFactorResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ConfirmSecondFactorResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *RecoveryCodes
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ConfirmSecondFactorResponse) GetJSON200() *RecoveryCodes {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ConfirmSecondFactorResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ConfirmSecondFactorResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ConfirmSecondFactorResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ConfirmSecondFactorResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ConfirmSecondFactorResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetAccountSecurityResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *AccountSecurity
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetAccountSecurityResponse) GetJSON200() *AccountSecurity {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetAccountSecurityResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetAccountSecurityResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetAccountSecurityResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetAccountSecurityResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetAccountSecurityResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 // CreateSessionResponse201Headers the declared response headers of an HTTP 201 response for CreateSession
 type CreateSessionResponse201Headers struct {
+	SetCookie *string
+}
+
+// CreateSessionResponse202Headers the declared response headers of an HTTP 202 response for CreateSession
+type CreateSessionResponse202Headers struct {
 	SetCookie *string
 }
 
@@ -15342,15 +22545,24 @@ type CreateSessionResponse struct {
 	HTTPResponse *http.Response
 	// JSON201 the response for an HTTP 201 `application/json` response
 	JSON201 *Session
+	// JSON202 the response for an HTTP 202 `application/json` response
+	JSON202 *SignInChallenge
 	// JSONDefault the response for an HTTP default `application/json` response
 	JSONDefault *Error
 	// Headers201 the parsed response headers for an HTTP 201 response
 	Headers201 *CreateSessionResponse201Headers
+	// Headers202 the parsed response headers for an HTTP 202 response
+	Headers202 *CreateSessionResponse202Headers
 }
 
 // GetJSON201 returns the response for an HTTP 201 `application/json` response
 func (r CreateSessionResponse) GetJSON201() *Session {
 	return r.JSON201
+}
+
+// GetJSON202 returns the response for an HTTP 202 `application/json` response
+func (r CreateSessionResponse) GetJSON202() *SignInChallenge {
+	return r.JSON202
 }
 
 // GetJSONDefault returns the response for an HTTP default `application/json` response
@@ -15387,11 +22599,121 @@ func (r CreateSessionResponse) ContentType() string {
 	return ""
 }
 
+type GetSignInChallengeResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *SignInChallenge
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetSignInChallengeResponse) GetJSON200() *SignInChallenge {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetSignInChallengeResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetSignInChallengeResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetSignInChallengeResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetSignInChallengeResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetSignInChallengeResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// AnswerSignInChallengeResponse201Headers the declared response headers of an HTTP 201 response for AnswerSignInChallenge
+type AnswerSignInChallengeResponse201Headers struct {
+	SetCookie *string
+}
+
+type AnswerSignInChallengeResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *Session
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+	// Headers201 the parsed response headers for an HTTP 201 response
+	Headers201 *AnswerSignInChallengeResponse201Headers
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r AnswerSignInChallengeResponse) GetJSON201() *Session {
+	return r.JSON201
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r AnswerSignInChallengeResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r AnswerSignInChallengeResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r AnswerSignInChallengeResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r AnswerSignInChallengeResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r AnswerSignInChallengeResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type DeleteSessionResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *SessionEnded
 	// JSONDefault the response for an HTTP default `application/json` response
 	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r DeleteSessionResponse) GetJSON200() *SessionEnded {
+	return r.JSON200
 }
 
 // GetJSONDefault returns the response for an HTTP default `application/json` response
@@ -15525,6 +22847,246 @@ func (r CompleteSetupResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r CompleteSetupResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetSignInMethodsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *SignInMethods
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetSignInMethodsResponse) GetJSON200() *SignInMethods {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetSignInMethodsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetSignInMethodsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetSignInMethodsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetSignInMethodsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetSignInMethodsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// StartProviderSignInResponse201Headers the declared response headers of an HTTP 201 response for StartProviderSignIn
+type StartProviderSignInResponse201Headers struct {
+	SetCookie *string
+}
+
+type StartProviderSignInResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *ProviderRedirect
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+	// Headers201 the parsed response headers for an HTTP 201 response
+	Headers201 *StartProviderSignInResponse201Headers
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r StartProviderSignInResponse) GetJSON201() *ProviderRedirect {
+	return r.JSON201
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r StartProviderSignInResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r StartProviderSignInResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r StartProviderSignInResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r StartProviderSignInResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r StartProviderSignInResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type FinishProviderSignInResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r FinishProviderSignInResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r FinishProviderSignInResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r FinishProviderSignInResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r FinishProviderSignInResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r FinishProviderSignInResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListUsersResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *UserPage
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListUsersResponse) GetJSON200() *UserPage {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListUsersResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListUsersResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListUsersResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListUsersResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListUsersResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CreateAccountResetResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *AccountReset
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CreateAccountResetResponse) GetJSON201() *AccountReset {
+	return r.JSON201
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r CreateAccountResetResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateAccountResetResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateAccountResetResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateAccountResetResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateAccountResetResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -16148,6 +23710,239 @@ func (r PutTargetResponse) ContentType() string {
 	return ""
 }
 
+type ListAssetsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *AssetPage
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListAssetsResponse) GetJSON200() *AssetPage {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListAssetsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListAssetsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListAssetsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListAssetsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListAssetsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ArchiveAssetResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ArchiveAssetResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ArchiveAssetResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ArchiveAssetResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ArchiveAssetResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ArchiveAssetResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetAssetResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Asset
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetAssetResponse) GetJSON200() *Asset {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetAssetResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetAssetResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetAssetResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetAssetResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetAssetResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListAssetVersionsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *AssetVersionPage
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListAssetVersionsResponse) GetJSON200() *AssetVersionPage {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListAssetVersionsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListAssetVersionsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListAssetVersionsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListAssetVersionsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListAssetVersionsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// ReadAssetResponse200Headers the declared response headers of an HTTP 200 response for ReadAsset
+type ReadAssetResponse200Headers struct {
+	ETag *string
+}
+
+type ReadAssetResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *ReadAssetResponse200Headers
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ReadAssetResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ReadAssetResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ReadAssetResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ReadAssetResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ReadAssetResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListAuditsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -16244,6 +24039,239 @@ func (r GetCheckpointResponse) ContentType() string {
 	return ""
 }
 
+type ListDestinationsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DestinationList
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListDestinationsResponse) GetJSON200() *DestinationList {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListDestinationsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListDestinationsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListDestinationsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListDestinationsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListDestinationsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CreateDestinationResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *Destination
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CreateDestinationResponse) GetJSON201() *Destination {
+	return r.JSON201
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r CreateDestinationResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateDestinationResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateDestinationResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateDestinationResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateDestinationResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeleteDestinationResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r DeleteDestinationResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteDestinationResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteDestinationResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteDestinationResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteDestinationResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetDestinationResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Destination
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetDestinationResponse) GetJSON200() *Destination {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetDestinationResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetDestinationResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetDestinationResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetDestinationResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetDestinationResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type UpdateDestinationResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Destination
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r UpdateDestinationResponse) GetJSON200() *Destination {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r UpdateDestinationResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r UpdateDestinationResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UpdateDestinationResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UpdateDestinationResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UpdateDestinationResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ExportAuditsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -16279,6 +24307,47 @@ func (r ExportAuditsResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ExportAuditsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RestartAuditsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r RestartAuditsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r RestartAuditsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RestartAuditsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RestartAuditsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RestartAuditsResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -18074,6 +26143,143 @@ func (r DeleteGrantResponse) ContentType() string {
 	return ""
 }
 
+type ListGroupMappingsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *GroupMappingPage
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListGroupMappingsResponse) GetJSON200() *GroupMappingPage {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListGroupMappingsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListGroupMappingsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListGroupMappingsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListGroupMappingsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListGroupMappingsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CreateGroupMappingResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *GroupMapping
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CreateGroupMappingResponse) GetJSON201() *GroupMapping {
+	return r.JSON201
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r CreateGroupMappingResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateGroupMappingResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateGroupMappingResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateGroupMappingResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateGroupMappingResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeleteGroupMappingResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r DeleteGroupMappingResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteGroupMappingResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteGroupMappingResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteGroupMappingResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteGroupMappingResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListInstancesResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -19452,6 +27658,150 @@ func (r GetManifestResponse) ContentType() string {
 	return ""
 }
 
+type GetContentRetentionResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ContentRetention
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetContentRetentionResponse) GetJSON200() *ContentRetention {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetContentRetentionResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetContentRetentionResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetContentRetentionResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetContentRetentionResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetContentRetentionResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SetContentRetentionResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ContentRetention
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SetContentRetentionResponse) GetJSON200() *ContentRetention {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r SetContentRetentionResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r SetContentRetentionResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SetContentRetentionResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SetContentRetentionResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SetContentRetentionResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PreviewContentRetentionResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *RetentionPreview
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PreviewContentRetentionResponse) GetJSON200() *RetentionPreview {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r PreviewContentRetentionResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r PreviewContentRetentionResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PreviewContentRetentionResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PreviewContentRetentionResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PreviewContentRetentionResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListRevisionsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -19590,6 +27940,191 @@ func (r InspectRevisionResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r InspectRevisionResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListRolesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *RoleList
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListRolesResponse) GetJSON200() *RoleList {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListRolesResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListRolesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListRolesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListRolesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListRolesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CreateRoleResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *RoleDefinition
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CreateRoleResponse) GetJSON201() *RoleDefinition {
+	return r.JSON201
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r CreateRoleResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateRoleResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateRoleResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateRoleResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateRoleResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeleteRoleResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r DeleteRoleResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteRoleResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteRoleResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteRoleResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteRoleResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type UpdateRoleResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *RoleDefinition
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r UpdateRoleResponse) GetJSON200() *RoleDefinition {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r UpdateRoleResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r UpdateRoleResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UpdateRoleResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UpdateRoleResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UpdateRoleResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -19980,6 +28515,102 @@ func (r GetSecretResponse) ContentType() string {
 	return ""
 }
 
+type ReleaseSecretResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *SecretReleasePage
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ReleaseSecretResponse) GetJSON200() *SecretReleasePage {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ReleaseSecretResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ReleaseSecretResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ReleaseSecretResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ReleaseSecretResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ReleaseSecretResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListSecretUsageResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *SecretUsagePage
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListSecretUsageResponse) GetJSON200() *SecretUsagePage {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListSecretUsageResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListSecretUsageResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListSecretUsageResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListSecretUsageResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListSecretUsageResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListVersionsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -20309,6 +28940,317 @@ func (r RevokeTokenResponse) ContentType() string {
 	return ""
 }
 
+type ListUploadsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *UploadPage
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListUploadsResponse) GetJSON200() *UploadPage {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListUploadsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListUploadsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListUploadsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListUploadsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListUploadsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CreateUploadResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *Upload
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CreateUploadResponse) GetJSON201() *Upload {
+	return r.JSON201
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r CreateUploadResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateUploadResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateUploadResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateUploadResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateUploadResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CancelUploadResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r CancelUploadResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r CancelUploadResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CancelUploadResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CancelUploadResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CancelUploadResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetUploadResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Upload
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetUploadResponse) GetJSON200() *Upload {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetUploadResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetUploadResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetUploadResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetUploadResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetUploadResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CompleteUploadResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *AssetVersion
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CompleteUploadResponse) GetJSON201() *AssetVersion {
+	return r.JSON201
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r CompleteUploadResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r CompleteUploadResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CompleteUploadResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CompleteUploadResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CompleteUploadResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type WriteUploadResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Upload
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r WriteUploadResponse) GetJSON200() *Upload {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r WriteUploadResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r WriteUploadResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r WriteUploadResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r WriteUploadResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r WriteUploadResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// CompleteAccountResetWithBodyWithResponse Set a new password with a one-time reset code.
+//
+// Ends every session of the account. Removes its second factors when the code was issued for that.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /account-resets/complete (the `CompleteAccountReset` operationId).
+func (c *ClientWithResponses) CompleteAccountResetWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CompleteAccountResetResponse, error) {
+	rsp, err := c.CompleteAccountResetWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCompleteAccountResetResponse(rsp)
+}
+
+// CompleteAccountResetWithResponse Set a new password with a one-time reset code.
+//
+// Ends every session of the account. Removes its second factors when the code was issued for that.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /account-resets/complete (the `CompleteAccountReset` operationId).
+func (c *ClientWithResponses) CompleteAccountResetWithResponse(ctx context.Context, body CompleteAccountResetJSONRequestBody, reqEditors ...RequestEditorFn) (*CompleteAccountResetResponse, error) {
+	rsp, err := c.CompleteAccountReset(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCompleteAccountResetResponse(rsp)
+}
+
 // ListInstallationAuditsWithResponse List records that belong to no workspace, such as sign-ins and setup, newest first.
 //
 // Requires an installation administrator.
@@ -20337,6 +29279,109 @@ func (c *ClientWithResponses) GetInstallationCheckpointWithResponse(ctx context.
 		return nil, err
 	}
 	return ParseGetInstallationCheckpointResponse(rsp)
+}
+
+// ListInstallationDestinationsWithResponse List where audit records are delivered, and whether delivery works.
+//
+// Requires an installation administrator.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /audit/destinations (the `ListInstallationDestinations` operationId).
+func (c *ClientWithResponses) ListInstallationDestinationsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListInstallationDestinationsResponse, error) {
+	rsp, err := c.ListInstallationDestinations(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListInstallationDestinationsResponse(rsp)
+}
+
+// CreateInstallationDestinationWithBodyWithResponse Deliver sealed audit records to an HTTPS endpoint.
+//
+// Runtime sends batches of newline-delimited JSON with `POST`, starting with the oldest record kept. It repeats a batch until the endpoint answers with a 2xx status, so the endpoint must ignore records it already has. Each record is identified by `chain` and `sequence`. Requires an installation administrator.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /audit/destinations (the `CreateInstallationDestination` operationId).
+func (c *ClientWithResponses) CreateInstallationDestinationWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateInstallationDestinationResponse, error) {
+	rsp, err := c.CreateInstallationDestinationWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateInstallationDestinationResponse(rsp)
+}
+
+// CreateInstallationDestinationWithResponse Deliver sealed audit records to an HTTPS endpoint.
+//
+// Runtime sends batches of newline-delimited JSON with `POST`, starting with the oldest record kept. It repeats a batch until the endpoint answers with a 2xx status, so the endpoint must ignore records it already has. Each record is identified by `chain` and `sequence`. Requires an installation administrator.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /audit/destinations (the `CreateInstallationDestination` operationId).
+func (c *ClientWithResponses) CreateInstallationDestinationWithResponse(ctx context.Context, body CreateInstallationDestinationJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateInstallationDestinationResponse, error) {
+	rsp, err := c.CreateInstallationDestination(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateInstallationDestinationResponse(rsp)
+}
+
+// DeleteInstallationDestinationWithResponse Stop delivering to a destination and forget it.
+//
+// Requires an installation administrator.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /audit/destinations/{destinationId} (the `DeleteInstallationDestination` operationId).
+func (c *ClientWithResponses) DeleteInstallationDestinationWithResponse(ctx context.Context, destinationID DestinationID, reqEditors ...RequestEditorFn) (*DeleteInstallationDestinationResponse, error) {
+	rsp, err := c.DeleteInstallationDestination(ctx, destinationID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteInstallationDestinationResponse(rsp)
+}
+
+// GetInstallationDestinationWithResponse Read a destination and the state of its delivery.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /audit/destinations/{destinationId} (the `GetInstallationDestination` operationId).
+func (c *ClientWithResponses) GetInstallationDestinationWithResponse(ctx context.Context, destinationID DestinationID, reqEditors ...RequestEditorFn) (*GetInstallationDestinationResponse, error) {
+	rsp, err := c.GetInstallationDestination(ctx, destinationID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetInstallationDestinationResponse(rsp)
+}
+
+// UpdateInstallationDestinationWithBodyWithResponse Rename, enable, or disable a destination, or replace its credential.
+//
+// The address cannot change. Create another destination instead. Requires an installation administrator.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /audit/destinations/{destinationId} (the `UpdateInstallationDestination` operationId).
+func (c *ClientWithResponses) UpdateInstallationDestinationWithBodyWithResponse(ctx context.Context, destinationID DestinationID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateInstallationDestinationResponse, error) {
+	rsp, err := c.UpdateInstallationDestinationWithBody(ctx, destinationID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateInstallationDestinationResponse(rsp)
+}
+
+// UpdateInstallationDestinationWithResponse Rename, enable, or disable a destination, or replace its credential.
+//
+// The address cannot change. Create another destination instead. Requires an installation administrator.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /audit/destinations/{destinationId} (the `UpdateInstallationDestination` operationId).
+func (c *ClientWithResponses) UpdateInstallationDestinationWithResponse(ctx context.Context, destinationID DestinationID, body UpdateInstallationDestinationJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateInstallationDestinationResponse, error) {
+	rsp, err := c.UpdateInstallationDestination(ctx, destinationID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateInstallationDestinationResponse(rsp)
 }
 
 // ExportInstallationAuditsWithResponse Export sealed audit records in sequence order.
@@ -20382,6 +29427,36 @@ func (c *ClientWithResponses) GetAuditKeyWithResponse(ctx context.Context, reqEd
 		return nil, err
 	}
 	return ParseGetAuditKeyResponse(rsp)
+}
+
+// RestartInstallationAuditsWithBodyWithResponse Continue a broken audit log in a new segment.
+//
+// Accepts the damage that a verification reported and seals later records in a new segment. Nothing stored is changed or removed. The break, its reason, and the person who accepted it stay in every later verification and export. The request names the reviewed problem, and fails with `audit_break_changed` when the log is broken in a different way. Requires an installation administrator.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /audit/restart (the `RestartInstallationAudits` operationId).
+func (c *ClientWithResponses) RestartInstallationAuditsWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RestartInstallationAuditsResponse, error) {
+	rsp, err := c.RestartInstallationAuditsWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRestartInstallationAuditsResponse(rsp)
+}
+
+// RestartInstallationAuditsWithResponse Continue a broken audit log in a new segment.
+//
+// Accepts the damage that a verification reported and seals later records in a new segment. Nothing stored is changed or removed. The break, its reason, and the person who accepted it stay in every later verification and export. The request names the reviewed problem, and fails with `audit_break_changed` when the log is broken in a different way. Requires an installation administrator.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /audit/restart (the `RestartInstallationAudits` operationId).
+func (c *ClientWithResponses) RestartInstallationAuditsWithResponse(ctx context.Context, body RestartInstallationAuditsJSONRequestBody, reqEditors ...RequestEditorFn) (*RestartInstallationAuditsResponse, error) {
+	rsp, err := c.RestartInstallationAudits(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRestartInstallationAuditsResponse(rsp)
 }
 
 // GetInstallationRetentionWithResponse Read how long audit records are kept.
@@ -20444,6 +29519,141 @@ func (c *ClientWithResponses) VerifyInstallationAuditsWithResponse(ctx context.C
 	return ParseVerifyInstallationAuditsResponse(rsp)
 }
 
+// ListIdentityProvidersWithResponse List OpenID Connect providers.
+//
+// Never returns a client secret. Requires a signed-in installation administrator.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /identity-providers (the `ListIdentityProviders` operationId).
+func (c *ClientWithResponses) ListIdentityProvidersWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListIdentityProvidersResponse, error) {
+	rsp, err := c.ListIdentityProviders(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListIdentityProvidersResponse(rsp)
+}
+
+// CreateIdentityProviderWithBodyWithResponse Add an OpenID Connect provider.
+//
+// Reads the issuer's discovery document first, and fails with `provider_unavailable` when it cannot. Requires a signed-in installation administrator. Fails with `fresh_sign_in_required` when the session is more than 15 minutes old.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /identity-providers (the `CreateIdentityProvider` operationId).
+func (c *ClientWithResponses) CreateIdentityProviderWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateIdentityProviderResponse, error) {
+	rsp, err := c.CreateIdentityProviderWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateIdentityProviderResponse(rsp)
+}
+
+// CreateIdentityProviderWithResponse Add an OpenID Connect provider.
+//
+// Reads the issuer's discovery document first, and fails with `provider_unavailable` when it cannot. Requires a signed-in installation administrator. Fails with `fresh_sign_in_required` when the session is more than 15 minutes old.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /identity-providers (the `CreateIdentityProvider` operationId).
+func (c *ClientWithResponses) CreateIdentityProviderWithResponse(ctx context.Context, body CreateIdentityProviderJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateIdentityProviderResponse, error) {
+	rsp, err := c.CreateIdentityProvider(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateIdentityProviderResponse(rsp)
+}
+
+// DeleteIdentityProviderWithResponse Remove a provider and every identity linked to it.
+//
+// Fails with `provider_in_use` while a workspace maps its groups. Requires a signed-in installation administrator. Fails with `fresh_sign_in_required` when the session is more than 15 minutes old.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /identity-providers/{providerId} (the `DeleteIdentityProvider` operationId).
+func (c *ClientWithResponses) DeleteIdentityProviderWithResponse(ctx context.Context, providerID openapi_types.UUID, reqEditors ...RequestEditorFn) (*DeleteIdentityProviderResponse, error) {
+	rsp, err := c.DeleteIdentityProvider(ctx, providerID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteIdentityProviderResponse(rsp)
+}
+
+// UpdateIdentityProviderWithBodyWithResponse Change, disable, or enable a provider.
+//
+// Disabling it ends every session that it opened. Requires a signed-in installation administrator. Fails with `fresh_sign_in_required` when the session is more than 15 minutes old.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /identity-providers/{providerId} (the `UpdateIdentityProvider` operationId).
+func (c *ClientWithResponses) UpdateIdentityProviderWithBodyWithResponse(ctx context.Context, providerID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateIdentityProviderResponse, error) {
+	rsp, err := c.UpdateIdentityProviderWithBody(ctx, providerID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateIdentityProviderResponse(rsp)
+}
+
+// UpdateIdentityProviderWithResponse Change, disable, or enable a provider.
+//
+// Disabling it ends every session that it opened. Requires a signed-in installation administrator. Fails with `fresh_sign_in_required` when the session is more than 15 minutes old.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /identity-providers/{providerId} (the `UpdateIdentityProvider` operationId).
+func (c *ClientWithResponses) UpdateIdentityProviderWithResponse(ctx context.Context, providerID openapi_types.UUID, body UpdateIdentityProviderJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateIdentityProviderResponse, error) {
+	rsp, err := c.UpdateIdentityProvider(ctx, providerID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateIdentityProviderResponse(rsp)
+}
+
+// ListMasterKeysWithResponse List the installation's master keys and what still depends on each.
+//
+// Never returns a key. Requires an installation administrator.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /master-keys (the `ListMasterKeys` operationId).
+func (c *ClientWithResponses) ListMasterKeysWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListMasterKeysResponse, error) {
+	rsp, err := c.ListMasterKeys(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListMasterKeysResponse(rsp)
+}
+
+// ActivateMasterKeyWithBodyWithResponse Make a master key the one that encrypts and signs.
+//
+// Fails with `master_key_missing` until every running server holds the key. Stored data moves to it in the background, and the previous key retires when nothing needs it. Requires an installation administrator.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /master-keys/{keyId}/activation (the `ActivateMasterKey` operationId).
+func (c *ClientWithResponses) ActivateMasterKeyWithBodyWithResponse(ctx context.Context, keyID string, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ActivateMasterKeyResponse, error) {
+	rsp, err := c.ActivateMasterKeyWithBody(ctx, keyID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseActivateMasterKeyResponse(rsp)
+}
+
+// ActivateMasterKeyWithResponse Make a master key the one that encrypts and signs.
+//
+// Fails with `master_key_missing` until every running server holds the key. Stored data moves to it in the background, and the previous key retires when nothing needs it. Requires an installation administrator.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /master-keys/{keyId}/activation (the `ActivateMasterKey` operationId).
+func (c *ClientWithResponses) ActivateMasterKeyWithResponse(ctx context.Context, keyID string, body ActivateMasterKeyJSONRequestBody, reqEditors ...RequestEditorFn) (*ActivateMasterKeyResponse, error) {
+	rsp, err := c.ActivateMasterKey(ctx, keyID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseActivateMasterKeyResponse(rsp)
+}
+
 // GetPrincipalWithResponse Read the caller and their permissions in each workspace.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -20455,6 +29665,51 @@ func (c *ClientWithResponses) GetPrincipalWithResponse(ctx context.Context, reqE
 		return nil, err
 	}
 	return ParseGetPrincipalResponse(rsp)
+}
+
+// LinkIdentityWithBodyWithResponse Begin linking a provider's identity to the signed-in account.
+//
+// Open the returned address in the same browser. Fails with `fresh_sign_in_required` when the session is more than 15 minutes old.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /me/identities (the `LinkIdentity` operationId).
+func (c *ClientWithResponses) LinkIdentityWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*LinkIdentityResponse, error) {
+	rsp, err := c.LinkIdentityWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseLinkIdentityResponse(rsp)
+}
+
+// LinkIdentityWithResponse Begin linking a provider's identity to the signed-in account.
+//
+// Open the returned address in the same browser. Fails with `fresh_sign_in_required` when the session is more than 15 minutes old.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /me/identities (the `LinkIdentity` operationId).
+func (c *ClientWithResponses) LinkIdentityWithResponse(ctx context.Context, body LinkIdentityJSONRequestBody, reqEditors ...RequestEditorFn) (*LinkIdentityResponse, error) {
+	rsp, err := c.LinkIdentity(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseLinkIdentityResponse(rsp)
+}
+
+// UnlinkIdentityWithResponse Remove a linked identity.
+//
+// Fails with `last_sign_in_method` when the account could no longer sign in. Fails with `fresh_sign_in_required` when the session is more than 15 minutes old.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /me/identities/{identityId} (the `UnlinkIdentity` operationId).
+func (c *ClientWithResponses) UnlinkIdentityWithResponse(ctx context.Context, identityID openapi_types.UUID, reqEditors ...RequestEditorFn) (*UnlinkIdentityResponse, error) {
+	rsp, err := c.UnlinkIdentity(ctx, identityID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUnlinkIdentityResponse(rsp)
 }
 
 // ChangePasswordWithBodyWithResponse Change the signed-in user's password and end their other sessions.
@@ -20483,6 +29738,109 @@ func (c *ClientWithResponses) ChangePasswordWithResponse(ctx context.Context, bo
 	return ParseChangePasswordResponse(rsp)
 }
 
+// ReplaceRecoveryCodesWithResponse Replace all recovery codes.
+//
+// Fails with `fresh_sign_in_required` when the session is more than 15 minutes old.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /me/recovery-codes (the `ReplaceRecoveryCodes` operationId).
+func (c *ClientWithResponses) ReplaceRecoveryCodesWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ReplaceRecoveryCodesResponse, error) {
+	rsp, err := c.ReplaceRecoveryCodes(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReplaceRecoveryCodesResponse(rsp)
+}
+
+// CreateSecondFactorWithBodyWithResponse Begin adding an authenticator app or passkey.
+//
+// It protects nothing until it is confirmed. Fails with `fresh_sign_in_required` when the session is more than 15 minutes old.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /me/second-factors (the `CreateSecondFactor` operationId).
+func (c *ClientWithResponses) CreateSecondFactorWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateSecondFactorResponse, error) {
+	rsp, err := c.CreateSecondFactorWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateSecondFactorResponse(rsp)
+}
+
+// CreateSecondFactorWithResponse Begin adding an authenticator app or passkey.
+//
+// It protects nothing until it is confirmed. Fails with `fresh_sign_in_required` when the session is more than 15 minutes old.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /me/second-factors (the `CreateSecondFactor` operationId).
+func (c *ClientWithResponses) CreateSecondFactorWithResponse(ctx context.Context, body CreateSecondFactorJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateSecondFactorResponse, error) {
+	rsp, err := c.CreateSecondFactor(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateSecondFactorResponse(rsp)
+}
+
+// DeleteSecondFactorWithResponse Remove a second factor.
+//
+// Fails with `fresh_sign_in_required` when the session is more than 15 minutes old.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /me/second-factors/{factorId} (the `DeleteSecondFactor` operationId).
+func (c *ClientWithResponses) DeleteSecondFactorWithResponse(ctx context.Context, factorID openapi_types.UUID, reqEditors ...RequestEditorFn) (*DeleteSecondFactorResponse, error) {
+	rsp, err := c.DeleteSecondFactor(ctx, factorID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteSecondFactorResponse(rsp)
+}
+
+// ConfirmSecondFactorWithBodyWithResponse Finish adding a second factor.
+//
+// The first one also returns recovery codes, which are shown only here. Ends the other sessions of the account.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /me/second-factors/{factorId}/confirm (the `ConfirmSecondFactor` operationId).
+func (c *ClientWithResponses) ConfirmSecondFactorWithBodyWithResponse(ctx context.Context, factorID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ConfirmSecondFactorResponse, error) {
+	rsp, err := c.ConfirmSecondFactorWithBody(ctx, factorID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseConfirmSecondFactorResponse(rsp)
+}
+
+// ConfirmSecondFactorWithResponse Finish adding a second factor.
+//
+// The first one also returns recovery codes, which are shown only here. Ends the other sessions of the account.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /me/second-factors/{factorId}/confirm (the `ConfirmSecondFactor` operationId).
+func (c *ClientWithResponses) ConfirmSecondFactorWithResponse(ctx context.Context, factorID openapi_types.UUID, body ConfirmSecondFactorJSONRequestBody, reqEditors ...RequestEditorFn) (*ConfirmSecondFactorResponse, error) {
+	rsp, err := c.ConfirmSecondFactor(ctx, factorID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseConfirmSecondFactorResponse(rsp)
+}
+
+// GetAccountSecurityWithResponse Read how the signed-in user can prove who they are.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /me/security (the `GetAccountSecurity` operationId).
+func (c *ClientWithResponses) GetAccountSecurityWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetAccountSecurityResponse, error) {
+	rsp, err := c.GetAccountSecurity(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetAccountSecurityResponse(rsp)
+}
+
 // CreateSessionWithBodyWithResponse Sign in with an email address and password.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -20507,6 +29865,51 @@ func (c *ClientWithResponses) CreateSessionWithResponse(ctx context.Context, bod
 		return nil, err
 	}
 	return ParseCreateSessionResponse(rsp)
+}
+
+// GetSignInChallengeWithResponse Read the second factor that a sign-in still needs.
+//
+// Identifies the sign-in by the cookie that the first step set.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /sessions/challenge (the `GetSignInChallenge` operationId).
+func (c *ClientWithResponses) GetSignInChallengeWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetSignInChallengeResponse, error) {
+	rsp, err := c.GetSignInChallenge(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetSignInChallengeResponse(rsp)
+}
+
+// AnswerSignInChallengeWithBodyWithResponse Finish signing in with a second factor.
+//
+// Send exactly one of `code`, `recoveryCode`, and `passkey`. A challenge ends after five wrong answers or five minutes.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /sessions/challenge (the `AnswerSignInChallenge` operationId).
+func (c *ClientWithResponses) AnswerSignInChallengeWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AnswerSignInChallengeResponse, error) {
+	rsp, err := c.AnswerSignInChallengeWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAnswerSignInChallengeResponse(rsp)
+}
+
+// AnswerSignInChallengeWithResponse Finish signing in with a second factor.
+//
+// Send exactly one of `code`, `recoveryCode`, and `passkey`. A challenge ends after five wrong answers or five minutes.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /sessions/challenge (the `AnswerSignInChallenge` operationId).
+func (c *ClientWithResponses) AnswerSignInChallengeWithResponse(ctx context.Context, body AnswerSignInChallengeJSONRequestBody, reqEditors ...RequestEditorFn) (*AnswerSignInChallengeResponse, error) {
+	rsp, err := c.AnswerSignInChallenge(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAnswerSignInChallengeResponse(rsp)
 }
 
 // DeleteSessionWithResponse Sign out.
@@ -20563,6 +29966,109 @@ func (c *ClientWithResponses) CompleteSetupWithResponse(ctx context.Context, bod
 		return nil, err
 	}
 	return ParseCompleteSetupResponse(rsp)
+}
+
+// GetSignInMethodsWithResponse List the ways to sign in.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /sign-in-methods (the `GetSignInMethods` operationId).
+func (c *ClientWithResponses) GetSignInMethodsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetSignInMethodsResponse, error) {
+	rsp, err := c.GetSignInMethods(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetSignInMethodsResponse(rsp)
+}
+
+// StartProviderSignInWithBodyWithResponse Begin signing in through an identity provider.
+//
+// Open the returned address in the same browser. The provider returns the person to `/sign-ins/callback`.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /sign-ins (the `StartProviderSignIn` operationId).
+func (c *ClientWithResponses) StartProviderSignInWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*StartProviderSignInResponse, error) {
+	rsp, err := c.StartProviderSignInWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseStartProviderSignInResponse(rsp)
+}
+
+// StartProviderSignInWithResponse Begin signing in through an identity provider.
+//
+// Open the returned address in the same browser. The provider returns the person to `/sign-ins/callback`.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /sign-ins (the `StartProviderSignIn` operationId).
+func (c *ClientWithResponses) StartProviderSignInWithResponse(ctx context.Context, body StartProviderSignInJSONRequestBody, reqEditors ...RequestEditorFn) (*StartProviderSignInResponse, error) {
+	rsp, err := c.StartProviderSignIn(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseStartProviderSignInResponse(rsp)
+}
+
+// FinishProviderSignInWithResponse Receive the answer of an identity provider.
+//
+// Register this address with the provider. It always redirects to the dashboard, with an error code in `error` when the sign-in failed.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /sign-ins/callback (the `FinishProviderSignIn` operationId).
+func (c *ClientWithResponses) FinishProviderSignInWithResponse(ctx context.Context, params *FinishProviderSignInParams, reqEditors ...RequestEditorFn) (*FinishProviderSignInResponse, error) {
+	rsp, err := c.FinishProviderSignIn(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseFinishProviderSignInResponse(rsp)
+}
+
+// ListUsersWithResponse List the accounts of the installation.
+//
+// Requires a signed-in installation administrator.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /users (the `ListUsers` operationId).
+func (c *ClientWithResponses) ListUsersWithResponse(ctx context.Context, params *ListUsersParams, reqEditors ...RequestEditorFn) (*ListUsersResponse, error) {
+	rsp, err := c.ListUsers(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListUsersResponse(rsp)
+}
+
+// CreateAccountResetWithBodyWithResponse Issue a one-time code that lets somebody set a new password.
+//
+// Give the code to the person yourself. It is shown only here and works for one hour. Every workspace of the account records it. Requires a signed-in installation administrator. Fails with `fresh_sign_in_required` when the session is more than 15 minutes old.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /users/{userId}/reset (the `CreateAccountReset` operationId).
+func (c *ClientWithResponses) CreateAccountResetWithBodyWithResponse(ctx context.Context, userID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateAccountResetResponse, error) {
+	rsp, err := c.CreateAccountResetWithBody(ctx, userID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateAccountResetResponse(rsp)
+}
+
+// CreateAccountResetWithResponse Issue a one-time code that lets somebody set a new password.
+//
+// Give the code to the person yourself. It is shown only here and works for one hour. Every workspace of the account records it. Requires a signed-in installation administrator. Fails with `fresh_sign_in_required` when the session is more than 15 minutes old.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /users/{userId}/reset (the `CreateAccountReset` operationId).
+func (c *ClientWithResponses) CreateAccountResetWithResponse(ctx context.Context, userID openapi_types.UUID, body CreateAccountResetJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateAccountResetResponse, error) {
+	rsp, err := c.CreateAccountReset(ctx, userID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateAccountResetResponse(rsp)
 }
 
 // GetBuildWithResponse Read the server's version.
@@ -20796,6 +30302,75 @@ func (c *ClientWithResponses) PutTargetWithResponse(ctx context.Context, workspa
 	return ParsePutTargetResponse(rsp)
 }
 
+// ListAssetsWithResponse List assets at scopes the caller can read, or that such scopes reference.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/assets (the `ListAssets` operationId).
+func (c *ClientWithResponses) ListAssetsWithResponse(ctx context.Context, workspaceID WorkspaceID, params *ListAssetsParams, reqEditors ...RequestEditorFn) (*ListAssetsResponse, error) {
+	rsp, err := c.ListAssets(ctx, workspaceID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListAssetsResponse(rsp)
+}
+
+// ArchiveAssetWithResponse Archive an asset.
+//
+// Frees its name. Entries and releases that reference it keep working. Content that nothing references is deleted after the grace period.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /workspaces/{workspaceId}/assets/{assetId} (the `ArchiveAsset` operationId).
+func (c *ClientWithResponses) ArchiveAssetWithResponse(ctx context.Context, workspaceID WorkspaceID, assetID AssetPath, reqEditors ...RequestEditorFn) (*ArchiveAssetResponse, error) {
+	rsp, err := c.ArchiveAsset(ctx, workspaceID, assetID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseArchiveAssetResponse(rsp)
+}
+
+// GetAssetWithResponse Read an asset.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/assets/{assetId} (the `GetAsset` operationId).
+func (c *ClientWithResponses) GetAssetWithResponse(ctx context.Context, workspaceID WorkspaceID, assetID AssetPath, reqEditors ...RequestEditorFn) (*GetAssetResponse, error) {
+	rsp, err := c.GetAsset(ctx, workspaceID, assetID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetAssetResponse(rsp)
+}
+
+// ListAssetVersionsWithResponse List an asset's versions, newest first.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/assets/{assetId}/versions (the `ListAssetVersions` operationId).
+func (c *ClientWithResponses) ListAssetVersionsWithResponse(ctx context.Context, workspaceID WorkspaceID, assetID AssetPath, params *ListAssetVersionsParams, reqEditors ...RequestEditorFn) (*ListAssetVersionsResponse, error) {
+	rsp, err := c.ListAssetVersions(ctx, workspaceID, assetID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListAssetVersionsResponse(rsp)
+}
+
+// ReadAssetWithResponse Download one version.
+//
+// Redirects to a short-lived storage address when storage can serve the bytes itself. Do not send Runtime credentials to that address.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/assets/{assetId}/versions/{version}/content (the `ReadAsset` operationId).
+func (c *ClientWithResponses) ReadAssetWithResponse(ctx context.Context, workspaceID WorkspaceID, assetID AssetPath, version int, reqEditors ...RequestEditorFn) (*ReadAssetResponse, error) {
+	rsp, err := c.ReadAsset(ctx, workspaceID, assetID, version, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReadAssetResponse(rsp)
+}
+
 // ListAuditsWithResponse List audit records, newest first.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -20824,6 +30399,109 @@ func (c *ClientWithResponses) GetCheckpointWithResponse(ctx context.Context, wor
 	return ParseGetCheckpointResponse(rsp)
 }
 
+// ListDestinationsWithResponse List where audit records are delivered, and whether delivery works.
+//
+// Requires `audit.read` for the whole workspace.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/audit/destinations (the `ListDestinations` operationId).
+func (c *ClientWithResponses) ListDestinationsWithResponse(ctx context.Context, workspaceID WorkspaceID, reqEditors ...RequestEditorFn) (*ListDestinationsResponse, error) {
+	rsp, err := c.ListDestinations(ctx, workspaceID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListDestinationsResponse(rsp)
+}
+
+// CreateDestinationWithBodyWithResponse Deliver sealed audit records to an HTTPS endpoint.
+//
+// Runtime sends batches of newline-delimited JSON with `POST`, starting with the oldest record kept. It repeats a batch until the endpoint answers with a 2xx status, so the endpoint must ignore records it already has. Each record is identified by `chain` and `sequence`. Requires `policy.manage` for the whole workspace.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/audit/destinations (the `CreateDestination` operationId).
+func (c *ClientWithResponses) CreateDestinationWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateDestinationResponse, error) {
+	rsp, err := c.CreateDestinationWithBody(ctx, workspaceID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateDestinationResponse(rsp)
+}
+
+// CreateDestinationWithResponse Deliver sealed audit records to an HTTPS endpoint.
+//
+// Runtime sends batches of newline-delimited JSON with `POST`, starting with the oldest record kept. It repeats a batch until the endpoint answers with a 2xx status, so the endpoint must ignore records it already has. Each record is identified by `chain` and `sequence`. Requires `policy.manage` for the whole workspace.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/audit/destinations (the `CreateDestination` operationId).
+func (c *ClientWithResponses) CreateDestinationWithResponse(ctx context.Context, workspaceID WorkspaceID, body CreateDestinationJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateDestinationResponse, error) {
+	rsp, err := c.CreateDestination(ctx, workspaceID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateDestinationResponse(rsp)
+}
+
+// DeleteDestinationWithResponse Stop delivering to a destination and forget it.
+//
+// Requires `policy.manage` for the whole workspace.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /workspaces/{workspaceId}/audit/destinations/{destinationId} (the `DeleteDestination` operationId).
+func (c *ClientWithResponses) DeleteDestinationWithResponse(ctx context.Context, workspaceID WorkspaceID, destinationID DestinationID, reqEditors ...RequestEditorFn) (*DeleteDestinationResponse, error) {
+	rsp, err := c.DeleteDestination(ctx, workspaceID, destinationID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteDestinationResponse(rsp)
+}
+
+// GetDestinationWithResponse Read a destination and the state of its delivery.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/audit/destinations/{destinationId} (the `GetDestination` operationId).
+func (c *ClientWithResponses) GetDestinationWithResponse(ctx context.Context, workspaceID WorkspaceID, destinationID DestinationID, reqEditors ...RequestEditorFn) (*GetDestinationResponse, error) {
+	rsp, err := c.GetDestination(ctx, workspaceID, destinationID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetDestinationResponse(rsp)
+}
+
+// UpdateDestinationWithBodyWithResponse Rename, enable, or disable a destination, or replace its credential.
+//
+// The address cannot change. Create another destination instead. Requires `policy.manage` for the whole workspace.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /workspaces/{workspaceId}/audit/destinations/{destinationId} (the `UpdateDestination` operationId).
+func (c *ClientWithResponses) UpdateDestinationWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, destinationID DestinationID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateDestinationResponse, error) {
+	rsp, err := c.UpdateDestinationWithBody(ctx, workspaceID, destinationID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateDestinationResponse(rsp)
+}
+
+// UpdateDestinationWithResponse Rename, enable, or disable a destination, or replace its credential.
+//
+// The address cannot change. Create another destination instead. Requires `policy.manage` for the whole workspace.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /workspaces/{workspaceId}/audit/destinations/{destinationId} (the `UpdateDestination` operationId).
+func (c *ClientWithResponses) UpdateDestinationWithResponse(ctx context.Context, workspaceID WorkspaceID, destinationID DestinationID, body UpdateDestinationJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateDestinationResponse, error) {
+	rsp, err := c.UpdateDestination(ctx, workspaceID, destinationID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateDestinationResponse(rsp)
+}
+
 // ExportAuditsWithResponse Export sealed audit records in sequence order.
 //
 // Streams newline-delimited JSON. The export is audited before the first byte. The `header` line says whether the file is `complete`, which only an unfiltered export by someone who can read the whole workspace is. A complete file proves that no record between its first and last sequence is missing or altered. Any other file proves only that Runtime exported it and that it has not changed since. A file without a `trailer` line was cut short. Continue it by passing the last sequence received as `after`.
@@ -20837,6 +30515,36 @@ func (c *ClientWithResponses) ExportAuditsWithResponse(ctx context.Context, work
 		return nil, err
 	}
 	return ParseExportAuditsResponse(rsp)
+}
+
+// RestartAuditsWithBodyWithResponse Continue a broken audit log in a new segment.
+//
+// Accepts the damage that a verification reported and seals later records in a new segment. Nothing stored is changed or removed. The break, its reason, and the person who accepted it stay in every later verification and export. The request names the reviewed problem, and fails with `audit_break_changed` when the log is broken in a different way. Requires `policy.manage` for the whole workspace.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/audit/restart (the `RestartAudits` operationId).
+func (c *ClientWithResponses) RestartAuditsWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RestartAuditsResponse, error) {
+	rsp, err := c.RestartAuditsWithBody(ctx, workspaceID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRestartAuditsResponse(rsp)
+}
+
+// RestartAuditsWithResponse Continue a broken audit log in a new segment.
+//
+// Accepts the damage that a verification reported and seals later records in a new segment. Nothing stored is changed or removed. The break, its reason, and the person who accepted it stay in every later verification and export. The request names the reviewed problem, and fails with `audit_break_changed` when the log is broken in a different way. Requires `policy.manage` for the whole workspace.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/audit/restart (the `RestartAudits` operationId).
+func (c *ClientWithResponses) RestartAuditsWithResponse(ctx context.Context, workspaceID WorkspaceID, body RestartAuditsJSONRequestBody, reqEditors ...RequestEditorFn) (*RestartAuditsResponse, error) {
+	rsp, err := c.RestartAudits(ctx, workspaceID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRestartAuditsResponse(rsp)
 }
 
 // GetRetentionWithResponse Read how long audit records are kept.
@@ -21545,6 +31253,62 @@ func (c *ClientWithResponses) DeleteGrantWithResponse(ctx context.Context, works
 	return ParseDeleteGrantResponse(rsp)
 }
 
+// ListGroupMappingsWithResponse List the roles that an identity provider's groups give.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/group-mappings (the `ListGroupMappings` operationId).
+func (c *ClientWithResponses) ListGroupMappingsWithResponse(ctx context.Context, workspaceID WorkspaceID, params *ListGroupMappingsParams, reqEditors ...RequestEditorFn) (*ListGroupMappingsResponse, error) {
+	rsp, err := c.ListGroupMappings(ctx, workspaceID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListGroupMappingsResponse(rsp)
+}
+
+// CreateGroupMappingWithBodyWithResponse Give a role to everyone in an identity provider's group.
+//
+// Applied when somebody signs in through the provider. Leaving the group removes the role at the next sign-in. The rules of `POST /grants` apply.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/group-mappings (the `CreateGroupMapping` operationId).
+func (c *ClientWithResponses) CreateGroupMappingWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateGroupMappingResponse, error) {
+	rsp, err := c.CreateGroupMappingWithBody(ctx, workspaceID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateGroupMappingResponse(rsp)
+}
+
+// CreateGroupMappingWithResponse Give a role to everyone in an identity provider's group.
+//
+// Applied when somebody signs in through the provider. Leaving the group removes the role at the next sign-in. The rules of `POST /grants` apply.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/group-mappings (the `CreateGroupMapping` operationId).
+func (c *ClientWithResponses) CreateGroupMappingWithResponse(ctx context.Context, workspaceID WorkspaceID, body CreateGroupMappingJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateGroupMappingResponse, error) {
+	rsp, err := c.CreateGroupMapping(ctx, workspaceID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateGroupMappingResponse(rsp)
+}
+
+// DeleteGroupMappingWithResponse Delete a group mapping and every grant it made.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /workspaces/{workspaceId}/group-mappings/{mappingId} (the `DeleteGroupMapping` operationId).
+func (c *ClientWithResponses) DeleteGroupMappingWithResponse(ctx context.Context, workspaceID WorkspaceID, mappingID openapi_types.UUID, reqEditors ...RequestEditorFn) (*DeleteGroupMappingResponse, error) {
+	rsp, err := c.DeleteGroupMapping(ctx, workspaceID, mappingID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteGroupMappingResponse(rsp)
+}
+
 // ListInstancesWithResponse List instances.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -22082,6 +31846,62 @@ func (c *ClientWithResponses) GetManifestWithResponse(ctx context.Context, works
 	return ParseGetManifestResponse(rsp)
 }
 
+// GetContentRetentionWithResponse Read how long releases and revisions keep the assets they use.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/retention (the `GetContentRetention` operationId).
+func (c *ClientWithResponses) GetContentRetentionWithResponse(ctx context.Context, workspaceID WorkspaceID, reqEditors ...RequestEditorFn) (*GetContentRetentionResponse, error) {
+	rsp, err := c.GetContentRetention(ctx, workspaceID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetContentRetentionResponse(rsp)
+}
+
+// SetContentRetentionWithBodyWithResponse Replace the content retention rule.
+//
+// Releases that are deployed, being deployed, or needed to roll back are always kept. An administration policy may require a proposal instead.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /workspaces/{workspaceId}/retention (the `SetContentRetention` operationId).
+func (c *ClientWithResponses) SetContentRetentionWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetContentRetentionResponse, error) {
+	rsp, err := c.SetContentRetentionWithBody(ctx, workspaceID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetContentRetentionResponse(rsp)
+}
+
+// SetContentRetentionWithResponse Replace the content retention rule.
+//
+// Releases that are deployed, being deployed, or needed to roll back are always kept. An administration policy may require a proposal instead.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /workspaces/{workspaceId}/retention (the `SetContentRetention` operationId).
+func (c *ClientWithResponses) SetContentRetentionWithResponse(ctx context.Context, workspaceID WorkspaceID, body SetContentRetentionJSONRequestBody, reqEditors ...RequestEditorFn) (*SetContentRetentionResponse, error) {
+	rsp, err := c.SetContentRetention(ctx, workspaceID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetContentRetentionResponse(rsp)
+}
+
+// PreviewContentRetentionWithResponse Show what a content retention rule would remove, without changing it.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/retention/preview (the `PreviewContentRetention` operationId).
+func (c *ClientWithResponses) PreviewContentRetentionWithResponse(ctx context.Context, workspaceID WorkspaceID, params *PreviewContentRetentionParams, reqEditors ...RequestEditorFn) (*PreviewContentRetentionResponse, error) {
+	rsp, err := c.PreviewContentRetention(ctx, workspaceID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePreviewContentRetentionResponse(rsp)
+}
+
 // ListRevisionsWithResponse List revisions, newest first.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -22119,6 +31939,94 @@ func (c *ClientWithResponses) InspectRevisionWithResponse(ctx context.Context, w
 		return nil, err
 	}
 	return ParseInspectRevisionResponse(rsp)
+}
+
+// ListRolesWithResponse List built-in and custom roles.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/roles (the `ListRoles` operationId).
+func (c *ClientWithResponses) ListRolesWithResponse(ctx context.Context, workspaceID WorkspaceID, reqEditors ...RequestEditorFn) (*ListRolesResponse, error) {
+	rsp, err := c.ListRoles(ctx, workspaceID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListRolesResponse(rsp)
+}
+
+// CreateRoleWithBodyWithResponse Define a custom role.
+//
+// Requires `access.manage` for the whole workspace, and every permission that the role includes.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/roles (the `CreateRole` operationId).
+func (c *ClientWithResponses) CreateRoleWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateRoleResponse, error) {
+	rsp, err := c.CreateRoleWithBody(ctx, workspaceID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateRoleResponse(rsp)
+}
+
+// CreateRoleWithResponse Define a custom role.
+//
+// Requires `access.manage` for the whole workspace, and every permission that the role includes.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/roles (the `CreateRole` operationId).
+func (c *ClientWithResponses) CreateRoleWithResponse(ctx context.Context, workspaceID WorkspaceID, body CreateRoleJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateRoleResponse, error) {
+	rsp, err := c.CreateRole(ctx, workspaceID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateRoleResponse(rsp)
+}
+
+// DeleteRoleWithResponse Delete a custom role.
+//
+// Fails with `role_in_use` while a grant or group mapping names it.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /workspaces/{workspaceId}/roles/{roleId} (the `DeleteRole` operationId).
+func (c *ClientWithResponses) DeleteRoleWithResponse(ctx context.Context, workspaceID WorkspaceID, roleID openapi_types.UUID, reqEditors ...RequestEditorFn) (*DeleteRoleResponse, error) {
+	rsp, err := c.DeleteRole(ctx, workspaceID, roleID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteRoleResponse(rsp)
+}
+
+// UpdateRoleWithBodyWithResponse Change a custom role for everyone who holds it.
+//
+// Requires `access.manage` for the whole workspace, and every permission that the role will include. Fails with `role_changed` when `version` is not the current one.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /workspaces/{workspaceId}/roles/{roleId} (the `UpdateRole` operationId).
+func (c *ClientWithResponses) UpdateRoleWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, roleID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateRoleResponse, error) {
+	rsp, err := c.UpdateRoleWithBody(ctx, workspaceID, roleID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateRoleResponse(rsp)
+}
+
+// UpdateRoleWithResponse Change a custom role for everyone who holds it.
+//
+// Requires `access.manage` for the whole workspace, and every permission that the role will include. Fails with `role_changed` when `version` is not the current one.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PATCH /workspaces/{workspaceId}/roles/{roleId} (the `UpdateRole` operationId).
+func (c *ClientWithResponses) UpdateRoleWithResponse(ctx context.Context, workspaceID WorkspaceID, roleID openapi_types.UUID, body UpdateRoleJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateRoleResponse, error) {
+	rsp, err := c.UpdateRole(ctx, workspaceID, roleID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUpdateRoleResponse(rsp)
 }
 
 // ListScopesWithResponse List the scope tree.
@@ -22272,6 +32180,36 @@ func (c *ClientWithResponses) GetSecretWithResponse(ctx context.Context, workspa
 	return ParseGetSecretResponse(rsp)
 }
 
+// ReleaseSecretWithResponse Create releases with the newest version for every outdated application.
+//
+// Each release repeats the configuration revision that the application runs now, so nothing but secret versions changes. It deploys nothing. Repeat the request with `nextCursor` until there is none. Applications that the caller cannot release are reported as skipped.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/secrets/{secretId}/releases (the `ReleaseSecret` operationId).
+func (c *ClientWithResponses) ReleaseSecretWithResponse(ctx context.Context, workspaceID WorkspaceID, secretID SecretID, params *ReleaseSecretParams, reqEditors ...RequestEditorFn) (*ReleaseSecretResponse, error) {
+	rsp, err := c.ReleaseSecret(ctx, workspaceID, secretID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseReleaseSecretResponse(rsp)
+}
+
+// ListSecretUsageWithResponse List the applications that use a secret and whether they have its newest version.
+//
+// Lists only the applications and environments whose releases the caller can read.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/secrets/{secretId}/usage (the `ListSecretUsage` operationId).
+func (c *ClientWithResponses) ListSecretUsageWithResponse(ctx context.Context, workspaceID WorkspaceID, secretID SecretID, params *ListSecretUsageParams, reqEditors ...RequestEditorFn) (*ListSecretUsageResponse, error) {
+	rsp, err := c.ListSecretUsage(ctx, workspaceID, secretID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListSecretUsageResponse(rsp)
+}
+
 // ListVersionsWithResponse List a secret's versions, newest first.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -22397,6 +32335,134 @@ func (c *ClientWithResponses) RevokeTokenWithResponse(ctx context.Context, works
 	return ParseRevokeTokenResponse(rsp)
 }
 
+// ListUploadsWithResponse List the caller's unfinished uploads.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/uploads (the `ListUploads` operationId).
+func (c *ClientWithResponses) ListUploadsWithResponse(ctx context.Context, workspaceID WorkspaceID, params *ListUploadsParams, reqEditors ...RequestEditorFn) (*ListUploadsResponse, error) {
+	rsp, err := c.ListUploads(ctx, workspaceID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListUploadsResponse(rsp)
+}
+
+// CreateUploadWithBodyWithResponse Start uploading an asset version, or resume an identical unfinished upload.
+//
+// Creates the asset when its scope has none with this name. The response says how many bytes were already received.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/uploads (the `CreateUpload` operationId).
+func (c *ClientWithResponses) CreateUploadWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateUploadResponse, error) {
+	rsp, err := c.CreateUploadWithBody(ctx, workspaceID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateUploadResponse(rsp)
+}
+
+// CreateUploadWithResponse Start uploading an asset version, or resume an identical unfinished upload.
+//
+// Creates the asset when its scope has none with this name. The response says how many bytes were already received.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/uploads (the `CreateUpload` operationId).
+func (c *ClientWithResponses) CreateUploadWithResponse(ctx context.Context, workspaceID WorkspaceID, body CreateUploadJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateUploadResponse, error) {
+	rsp, err := c.CreateUpload(ctx, workspaceID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateUploadResponse(rsp)
+}
+
+// CancelUploadWithResponse Abandon an upload and delete what it stored.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /workspaces/{workspaceId}/uploads/{uploadId} (the `CancelUpload` operationId).
+func (c *ClientWithResponses) CancelUploadWithResponse(ctx context.Context, workspaceID WorkspaceID, uploadID UploadPath, reqEditors ...RequestEditorFn) (*CancelUploadResponse, error) {
+	rsp, err := c.CancelUpload(ctx, workspaceID, uploadID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCancelUploadResponse(rsp)
+}
+
+// GetUploadWithResponse Read an upload's progress.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/uploads/{uploadId} (the `GetUpload` operationId).
+func (c *ClientWithResponses) GetUploadWithResponse(ctx context.Context, workspaceID WorkspaceID, uploadID UploadPath, reqEditors ...RequestEditorFn) (*GetUploadResponse, error) {
+	rsp, err := c.GetUpload(ctx, workspaceID, uploadID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetUploadResponse(rsp)
+}
+
+// CompleteUploadWithResponse Verify the digest and create the version.
+//
+// Repeating it returns the same version. Content equal to the asset's newest version returns that version.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/uploads/{uploadId}/complete (the `CompleteUpload` operationId).
+func (c *ClientWithResponses) CompleteUploadWithResponse(ctx context.Context, workspaceID WorkspaceID, uploadID UploadPath, reqEditors ...RequestEditorFn) (*CompleteUploadResponse, error) {
+	rsp, err := c.CompleteUpload(ctx, workspaceID, uploadID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCompleteUploadResponse(rsp)
+}
+
+// WriteUploadWithBodyWithResponse Send the next part.
+//
+// Every part but the last must have exactly `partSize` bytes. Parts are sent in order. A part at another offset fails with `upload_offset`, whose `received` detail says where to continue. Only refusals are audited.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /workspaces/{workspaceId}/uploads/{uploadId}/content (the `WriteUpload` operationId).
+func (c *ClientWithResponses) WriteUploadWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, uploadID UploadPath, params *WriteUploadParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*WriteUploadResponse, error) {
+	rsp, err := c.WriteUploadWithBody(ctx, workspaceID, uploadID, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseWriteUploadResponse(rsp)
+}
+
+// ParseCompleteAccountResetResponse parses an HTTP response from a CompleteAccountResetWithResponse call
+func ParseCompleteAccountResetResponse(rsp *http.Response) (*CompleteAccountResetResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CompleteAccountResetResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseListInstallationAuditsResponse parses an HTTP response from a ListInstallationAuditsWithResponse call
 func ParseListInstallationAuditsResponse(rsp *http.Response) (*ListInstallationAuditsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -22446,6 +32512,167 @@ func ParseGetInstallationCheckpointResponse(rsp *http.Response) (*GetInstallatio
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest AuditCheckpoint
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListInstallationDestinationsResponse parses an HTTP response from a ListInstallationDestinationsWithResponse call
+func ParseListInstallationDestinationsResponse(rsp *http.Response) (*ListInstallationDestinationsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListInstallationDestinationsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DestinationList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreateInstallationDestinationResponse parses an HTTP response from a CreateInstallationDestinationWithResponse call
+func ParseCreateInstallationDestinationResponse(rsp *http.Response) (*CreateInstallationDestinationResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateInstallationDestinationResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest Destination
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteInstallationDestinationResponse parses an HTTP response from a DeleteInstallationDestinationWithResponse call
+func ParseDeleteInstallationDestinationResponse(rsp *http.Response) (*DeleteInstallationDestinationResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteInstallationDestinationResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetInstallationDestinationResponse parses an HTTP response from a GetInstallationDestinationWithResponse call
+func ParseGetInstallationDestinationResponse(rsp *http.Response) (*GetInstallationDestinationResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetInstallationDestinationResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Destination
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseUpdateInstallationDestinationResponse parses an HTTP response from a UpdateInstallationDestinationWithResponse call
+func ParseUpdateInstallationDestinationResponse(rsp *http.Response) (*UpdateInstallationDestinationResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UpdateInstallationDestinationResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Destination
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -22542,6 +32769,35 @@ func ParseGetAuditKeyResponse(rsp *http.Response) (*GetAuditKeyResponse, error) 
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRestartInstallationAuditsResponse parses an HTTP response from a RestartInstallationAuditsWithResponse call
+func ParseRestartInstallationAuditsResponse(rsp *http.Response) (*RestartInstallationAuditsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RestartInstallationAuditsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
 		var dest Error
@@ -22654,6 +32910,200 @@ func ParseVerifyInstallationAuditsResponse(rsp *http.Response) (*VerifyInstallat
 	return response, nil
 }
 
+// ParseListIdentityProvidersResponse parses an HTTP response from a ListIdentityProvidersWithResponse call
+func ParseListIdentityProvidersResponse(rsp *http.Response) (*ListIdentityProvidersResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListIdentityProvidersResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest IdentityProviderList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreateIdentityProviderResponse parses an HTTP response from a CreateIdentityProviderWithResponse call
+func ParseCreateIdentityProviderResponse(rsp *http.Response) (*CreateIdentityProviderResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateIdentityProviderResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest IdentityProvider
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteIdentityProviderResponse parses an HTTP response from a DeleteIdentityProviderWithResponse call
+func ParseDeleteIdentityProviderResponse(rsp *http.Response) (*DeleteIdentityProviderResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteIdentityProviderResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseUpdateIdentityProviderResponse parses an HTTP response from a UpdateIdentityProviderWithResponse call
+func ParseUpdateIdentityProviderResponse(rsp *http.Response) (*UpdateIdentityProviderResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UpdateIdentityProviderResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest IdentityProvider
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListMasterKeysResponse parses an HTTP response from a ListMasterKeysWithResponse call
+func ParseListMasterKeysResponse(rsp *http.Response) (*ListMasterKeysResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListMasterKeysResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest MasterKeyList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseActivateMasterKeyResponse parses an HTTP response from a ActivateMasterKeyWithResponse call
+func ParseActivateMasterKeyResponse(rsp *http.Response) (*ActivateMasterKeyResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ActivateMasterKeyResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest MasterKeyList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetPrincipalResponse parses an HTTP response from a GetPrincipalWithResponse call
 func ParseGetPrincipalResponse(rsp *http.Response) (*GetPrincipalResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -22674,6 +33124,81 @@ func ParseGetPrincipalResponse(rsp *http.Response) (*GetPrincipalResponse, error
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseLinkIdentityResponse parses an HTTP response from a LinkIdentityWithResponse call
+func ParseLinkIdentityResponse(rsp *http.Response) (*LinkIdentityResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &LinkIdentityResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest ProviderRedirect
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 201:
+		var headers LinkIdentityResponse201Headers
+		if values := rsp.Header.Values("Set-Cookie"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Set-Cookie", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.SetCookie = &value
+		}
+		response.Headers201 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseUnlinkIdentityResponse parses an HTTP response from a UnlinkIdentityWithResponse call
+func ParseUnlinkIdentityResponse(rsp *http.Response) (*UnlinkIdentityResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UnlinkIdentityResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
 		var dest Error
@@ -22716,6 +33241,167 @@ func ParseChangePasswordResponse(rsp *http.Response) (*ChangePasswordResponse, e
 	return response, nil
 }
 
+// ParseReplaceRecoveryCodesResponse parses an HTTP response from a ReplaceRecoveryCodesWithResponse call
+func ParseReplaceRecoveryCodesResponse(rsp *http.Response) (*ReplaceRecoveryCodesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ReplaceRecoveryCodesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest RecoveryCodes
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreateSecondFactorResponse parses an HTTP response from a CreateSecondFactorWithResponse call
+func ParseCreateSecondFactorResponse(rsp *http.Response) (*CreateSecondFactorResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateSecondFactorResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest SecondFactorSetup
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteSecondFactorResponse parses an HTTP response from a DeleteSecondFactorWithResponse call
+func ParseDeleteSecondFactorResponse(rsp *http.Response) (*DeleteSecondFactorResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteSecondFactorResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseConfirmSecondFactorResponse parses an HTTP response from a ConfirmSecondFactorWithResponse call
+func ParseConfirmSecondFactorResponse(rsp *http.Response) (*ConfirmSecondFactorResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ConfirmSecondFactorResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest RecoveryCodes
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetAccountSecurityResponse parses an HTTP response from a GetAccountSecurityWithResponse call
+func ParseGetAccountSecurityResponse(rsp *http.Response) (*GetAccountSecurityResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetAccountSecurityResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest AccountSecurity
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseCreateSessionResponse parses an HTTP response from a CreateSessionWithResponse call
 func ParseCreateSessionResponse(rsp *http.Response) (*CreateSessionResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -22725,6 +33411,102 @@ func ParseCreateSessionResponse(rsp *http.Response) (*CreateSessionResponse, err
 	}
 
 	response := &CreateSessionResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest Session
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 202:
+		var dest SignInChallenge
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON202 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 201:
+		var headers CreateSessionResponse201Headers
+		if values := rsp.Header.Values("Set-Cookie"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Set-Cookie", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.SetCookie = &value
+		}
+		response.Headers201 = &headers
+	case rsp.StatusCode == 202:
+		var headers CreateSessionResponse202Headers
+		if values := rsp.Header.Values("Set-Cookie"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Set-Cookie", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.SetCookie = &value
+		}
+		response.Headers202 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseGetSignInChallengeResponse parses an HTTP response from a GetSignInChallengeWithResponse call
+func ParseGetSignInChallengeResponse(rsp *http.Response) (*GetSignInChallengeResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetSignInChallengeResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest SignInChallenge
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseAnswerSignInChallengeResponse parses an HTTP response from a AnswerSignInChallengeWithResponse call
+func ParseAnswerSignInChallengeResponse(rsp *http.Response) (*AnswerSignInChallengeResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &AnswerSignInChallengeResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
 	}
@@ -22748,7 +33530,7 @@ func ParseCreateSessionResponse(rsp *http.Response) (*CreateSessionResponse, err
 
 	switch {
 	case rsp.StatusCode == 201:
-		var headers CreateSessionResponse201Headers
+		var headers AnswerSignInChallengeResponse201Headers
 		if values := rsp.Header.Values("Set-Cookie"); len(values) > 0 {
 			var value string
 			if err := runtime.BindStyledParameterWithOptions("simple", "Set-Cookie", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
@@ -22776,6 +33558,13 @@ func ParseDeleteSessionResponse(rsp *http.Response) (*DeleteSessionResponse, err
 	}
 
 	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest SessionEnded
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
 	case rsp.StatusCode == 204:
 		break // No content-type
 
@@ -22865,6 +33654,180 @@ func ParseCompleteSetupResponse(rsp *http.Response) (*CompleteSetupResponse, err
 			headers.SetCookie = &value
 		}
 		response.Headers201 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseGetSignInMethodsResponse parses an HTTP response from a GetSignInMethodsWithResponse call
+func ParseGetSignInMethodsResponse(rsp *http.Response) (*GetSignInMethodsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetSignInMethodsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest SignInMethods
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseStartProviderSignInResponse parses an HTTP response from a StartProviderSignInWithResponse call
+func ParseStartProviderSignInResponse(rsp *http.Response) (*StartProviderSignInResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &StartProviderSignInResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest ProviderRedirect
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 201:
+		var headers StartProviderSignInResponse201Headers
+		if values := rsp.Header.Values("Set-Cookie"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "Set-Cookie", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.SetCookie = &value
+		}
+		response.Headers201 = &headers
+	}
+
+	return response, nil
+}
+
+// ParseFinishProviderSignInResponse parses an HTTP response from a FinishProviderSignInWithResponse call
+func ParseFinishProviderSignInResponse(rsp *http.Response) (*FinishProviderSignInResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &FinishProviderSignInResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 303:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListUsersResponse parses an HTTP response from a ListUsersWithResponse call
+func ParseListUsersResponse(rsp *http.Response) (*ListUsersResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListUsersResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest UserPage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreateAccountResetResponse parses an HTTP response from a CreateAccountResetWithResponse call
+func ParseCreateAccountResetResponse(rsp *http.Response) (*CreateAccountResetResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateAccountResetResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest AccountReset
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
 	}
 
 	return response, nil
@@ -23301,6 +34264,176 @@ func ParsePutTargetResponse(rsp *http.Response) (*PutTargetResponse, error) {
 	return response, nil
 }
 
+// ParseListAssetsResponse parses an HTTP response from a ListAssetsWithResponse call
+func ParseListAssetsResponse(rsp *http.Response) (*ListAssetsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListAssetsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest AssetPage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseArchiveAssetResponse parses an HTTP response from a ArchiveAssetWithResponse call
+func ParseArchiveAssetResponse(rsp *http.Response) (*ArchiveAssetResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ArchiveAssetResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetAssetResponse parses an HTTP response from a GetAssetWithResponse call
+func ParseGetAssetResponse(rsp *http.Response) (*GetAssetResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetAssetResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Asset
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListAssetVersionsResponse parses an HTTP response from a ListAssetVersionsWithResponse call
+func ParseListAssetVersionsResponse(rsp *http.Response) (*ListAssetVersionsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListAssetVersionsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest AssetVersionPage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseReadAssetResponse parses an HTTP response from a ReadAssetWithResponse call
+func ParseReadAssetResponse(rsp *http.Response) (*ReadAssetResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ReadAssetResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 307:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers ReadAssetResponse200Headers
+		if values := rsp.Header.Values("ETag"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "ETag", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ETag = &value
+		}
+		response.Headers200 = &headers
+	}
+
+	return response, nil
+}
+
 // ParseListAuditsResponse parses an HTTP response from a ListAuditsWithResponse call
 func ParseListAuditsResponse(rsp *http.Response) (*ListAuditsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -23367,6 +34500,167 @@ func ParseGetCheckpointResponse(rsp *http.Response) (*GetCheckpointResponse, err
 	return response, nil
 }
 
+// ParseListDestinationsResponse parses an HTTP response from a ListDestinationsWithResponse call
+func ParseListDestinationsResponse(rsp *http.Response) (*ListDestinationsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListDestinationsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DestinationList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreateDestinationResponse parses an HTTP response from a CreateDestinationWithResponse call
+func ParseCreateDestinationResponse(rsp *http.Response) (*CreateDestinationResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateDestinationResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest Destination
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteDestinationResponse parses an HTTP response from a DeleteDestinationWithResponse call
+func ParseDeleteDestinationResponse(rsp *http.Response) (*DeleteDestinationResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteDestinationResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetDestinationResponse parses an HTTP response from a GetDestinationWithResponse call
+func ParseGetDestinationResponse(rsp *http.Response) (*GetDestinationResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetDestinationResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Destination
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseUpdateDestinationResponse parses an HTTP response from a UpdateDestinationWithResponse call
+func ParseUpdateDestinationResponse(rsp *http.Response) (*UpdateDestinationResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UpdateDestinationResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Destination
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseExportAuditsResponse parses an HTTP response from a ExportAuditsWithResponse call
 func ParseExportAuditsResponse(rsp *http.Response) (*ExportAuditsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -23381,6 +34675,35 @@ func ParseExportAuditsResponse(rsp *http.Response) (*ExportAuditsResponse, error
 	}
 
 	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRestartAuditsResponse parses an HTTP response from a RestartAuditsWithResponse call
+func ParseRestartAuditsResponse(rsp *http.Response) (*RestartAuditsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RestartAuditsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
 		var dest Error
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
@@ -24636,6 +35959,101 @@ func ParseDeleteGrantResponse(rsp *http.Response) (*DeleteGrantResponse, error) 
 	return response, nil
 }
 
+// ParseListGroupMappingsResponse parses an HTTP response from a ListGroupMappingsWithResponse call
+func ParseListGroupMappingsResponse(rsp *http.Response) (*ListGroupMappingsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListGroupMappingsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest GroupMappingPage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreateGroupMappingResponse parses an HTTP response from a CreateGroupMappingWithResponse call
+func ParseCreateGroupMappingResponse(rsp *http.Response) (*CreateGroupMappingResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateGroupMappingResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest GroupMapping
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteGroupMappingResponse parses an HTTP response from a DeleteGroupMappingWithResponse call
+func ParseDeleteGroupMappingResponse(rsp *http.Response) (*DeleteGroupMappingResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteGroupMappingResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseListInstancesResponse parses an HTTP response from a ListInstancesWithResponse call
 func ParseListInstancesResponse(rsp *http.Response) (*ListInstancesResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -25591,6 +37009,105 @@ func ParseGetManifestResponse(rsp *http.Response) (*GetManifestResponse, error) 
 	return response, nil
 }
 
+// ParseGetContentRetentionResponse parses an HTTP response from a GetContentRetentionWithResponse call
+func ParseGetContentRetentionResponse(rsp *http.Response) (*GetContentRetentionResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetContentRetentionResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ContentRetention
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSetContentRetentionResponse parses an HTTP response from a SetContentRetentionWithResponse call
+func ParseSetContentRetentionResponse(rsp *http.Response) (*SetContentRetentionResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SetContentRetentionResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ContentRetention
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePreviewContentRetentionResponse parses an HTTP response from a PreviewContentRetentionWithResponse call
+func ParsePreviewContentRetentionResponse(rsp *http.Response) (*PreviewContentRetentionResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PreviewContentRetentionResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest RetentionPreview
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseListRevisionsResponse parses an HTTP response from a ListRevisionsWithResponse call
 func ParseListRevisionsResponse(rsp *http.Response) (*ListRevisionsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -25673,6 +37190,134 @@ func ParseInspectRevisionResponse(rsp *http.Response) (*InspectRevisionResponse,
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest EntryPage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListRolesResponse parses an HTTP response from a ListRolesWithResponse call
+func ParseListRolesResponse(rsp *http.Response) (*ListRolesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListRolesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest RoleList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreateRoleResponse parses an HTTP response from a CreateRoleWithResponse call
+func ParseCreateRoleResponse(rsp *http.Response) (*CreateRoleResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateRoleResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest RoleDefinition
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteRoleResponse parses an HTTP response from a DeleteRoleWithResponse call
+func ParseDeleteRoleResponse(rsp *http.Response) (*DeleteRoleResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteRoleResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseUpdateRoleResponse parses an HTTP response from a UpdateRoleWithResponse call
+func ParseUpdateRoleResponse(rsp *http.Response) (*UpdateRoleResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UpdateRoleResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest RoleDefinition
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -25954,6 +37599,72 @@ func ParseGetSecretResponse(rsp *http.Response) (*GetSecretResponse, error) {
 	return response, nil
 }
 
+// ParseReleaseSecretResponse parses an HTTP response from a ReleaseSecretWithResponse call
+func ParseReleaseSecretResponse(rsp *http.Response) (*ReleaseSecretResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ReleaseSecretResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest SecretReleasePage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListSecretUsageResponse parses an HTTP response from a ListSecretUsageWithResponse call
+func ParseListSecretUsageResponse(rsp *http.Response) (*ListSecretUsageResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListSecretUsageResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest SecretUsagePage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseListVersionsResponse parses an HTTP response from a ListVersionsWithResponse call
 func ParseListVersionsResponse(rsp *http.Response) (*ListVersionsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -26168,6 +37879,200 @@ func ParseRevokeTokenResponse(rsp *http.Response) (*RevokeTokenResponse, error) 
 	switch {
 	case rsp.StatusCode == 204:
 		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListUploadsResponse parses an HTTP response from a ListUploadsWithResponse call
+func ParseListUploadsResponse(rsp *http.Response) (*ListUploadsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListUploadsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest UploadPage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreateUploadResponse parses an HTTP response from a CreateUploadWithResponse call
+func ParseCreateUploadResponse(rsp *http.Response) (*CreateUploadResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateUploadResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest Upload
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCancelUploadResponse parses an HTTP response from a CancelUploadWithResponse call
+func ParseCancelUploadResponse(rsp *http.Response) (*CancelUploadResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CancelUploadResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetUploadResponse parses an HTTP response from a GetUploadWithResponse call
+func ParseGetUploadResponse(rsp *http.Response) (*GetUploadResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetUploadResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Upload
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCompleteUploadResponse parses an HTTP response from a CompleteUploadWithResponse call
+func ParseCompleteUploadResponse(rsp *http.Response) (*CompleteUploadResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CompleteUploadResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest AssetVersion
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseWriteUploadResponse parses an HTTP response from a WriteUploadWithResponse call
+func ParseWriteUploadResponse(rsp *http.Response) (*WriteUploadResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &WriteUploadResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Upload
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
 		var dest Error

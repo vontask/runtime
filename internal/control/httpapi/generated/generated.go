@@ -96,6 +96,7 @@ const (
 	CapacityReasonCodeCapabilityMissing   CapacityReasonCode = "capability_missing"
 	CapacityReasonCodeCordoned            CapacityReasonCode = "cordoned"
 	CapacityReasonCodeIncompatible        CapacityReasonCode = "incompatible"
+	CapacityReasonCodeInstanceLimit       CapacityReasonCode = "instance_limit"
 	CapacityReasonCodeInsufficientCPU     CapacityReasonCode = "insufficient_cpu"
 	CapacityReasonCodeInsufficientMemory  CapacityReasonCode = "insufficient_memory"
 	CapacityReasonCodeLabelMismatch       CapacityReasonCode = "label_mismatch"
@@ -113,6 +114,8 @@ func (e CapacityReasonCode) Valid() bool {
 	case CapacityReasonCodeCordoned:
 		return true
 	case CapacityReasonCodeIncompatible:
+		return true
+	case CapacityReasonCodeInstanceLimit:
 		return true
 	case CapacityReasonCodeInsufficientCPU:
 		return true
@@ -223,6 +226,48 @@ func (e DeploymentStepState) Valid() bool {
 	}
 }
 
+// Defines values for DestinationKind.
+const (
+	HTTPS  DestinationKind = "https"
+	Stream DestinationKind = "stream"
+)
+
+// Valid indicates whether the value is a known member of the DestinationKind enum.
+func (e DestinationKind) Valid() bool {
+	switch e {
+	case HTTPS:
+		return true
+	case Stream:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DestinationState.
+const (
+	DestinationStateCurrent  DestinationState = "current"
+	DestinationStateDisabled DestinationState = "disabled"
+	DestinationStateFailing  DestinationState = "failing"
+	DestinationStatePending  DestinationState = "pending"
+)
+
+// Valid indicates whether the value is a known member of the DestinationState enum.
+func (e DestinationState) Valid() bool {
+	switch e {
+	case DestinationStateCurrent:
+		return true
+	case DestinationStateDisabled:
+		return true
+	case DestinationStateFailing:
+		return true
+	case DestinationStatePending:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DiffStatus.
 const (
 	Added   DiffStatus = "added"
@@ -270,6 +315,7 @@ func (e DraftState) Valid() bool {
 
 // Defines values for EntryKind.
 const (
+	EntryKindAsset     EntryKind = "asset"
 	EntryKindExclusion EntryKind = "exclusion"
 	EntryKindFile      EntryKind = "file"
 	EntryKindPatch     EntryKind = "patch"
@@ -280,6 +326,8 @@ const (
 // Valid indicates whether the value is a known member of the EntryKind enum.
 func (e EntryKind) Valid() bool {
 	switch e {
+	case EntryKindAsset:
+		return true
 	case EntryKindExclusion:
 		return true
 	case EntryKindFile:
@@ -346,6 +394,33 @@ func (e InstanceState) Valid() bool {
 	case InstanceStateStopped:
 		return true
 	case InstanceStateUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for MasterKeyState.
+const (
+	Abandoned MasterKeyState = "abandoned"
+	Active    MasterKeyState = "active"
+	Available MasterKeyState = "available"
+	Retired   MasterKeyState = "retired"
+	Retiring  MasterKeyState = "retiring"
+)
+
+// Valid indicates whether the value is a known member of the MasterKeyState enum.
+func (e MasterKeyState) Valid() bool {
+	switch e {
+	case Abandoned:
+		return true
+	case Active:
+		return true
+	case Available:
+		return true
+	case Retired:
+		return true
+	case Retiring:
 		return true
 	default:
 		return false
@@ -439,11 +514,19 @@ const (
 	PermissionAgentManage        Permission = "agent.manage"
 	PermissionAgentRead          Permission = "agent.read"
 	PermissionAuditRead          Permission = "audit.read"
+	PermissionBackupCreate       Permission = "backup.create"
+	PermissionBackupRead         Permission = "backup.read"
+	PermissionBackupRestore      Permission = "backup.restore"
+	PermissionConfigEnforce      Permission = "config.enforce"
 	PermissionConfigPublish      Permission = "config.publish"
 	PermissionConfigRead         Permission = "config.read"
 	PermissionConfigWrite        Permission = "config.write"
+	PermissionConsoleRead        Permission = "console.read"
+	PermissionConsoleWrite       Permission = "console.write"
 	PermissionDeploymentCreate   Permission = "deployment.create"
 	PermissionEnvironmentManage  Permission = "environment.manage"
+	PermissionFileRead           Permission = "file.read"
+	PermissionFileWrite          Permission = "file.write"
 	PermissionGovernanceOverride Permission = "governance.override"
 	PermissionInstanceControl    Permission = "instance.control"
 	PermissionInstanceRead       Permission = "instance.read"
@@ -452,6 +535,7 @@ const (
 	PermissionProposalReview     Permission = "proposal.review"
 	PermissionReleaseCreate      Permission = "release.create"
 	PermissionReleaseRead        Permission = "release.read"
+	PermissionScheduleManage     Permission = "schedule.manage"
 	PermissionScopeManage        Permission = "scope.manage"
 	PermissionSecretRead         Permission = "secret.read"
 	PermissionSecretReveal       Permission = "secret.reveal"
@@ -472,15 +556,31 @@ func (e Permission) Valid() bool {
 		return true
 	case PermissionAuditRead:
 		return true
+	case PermissionBackupCreate:
+		return true
+	case PermissionBackupRead:
+		return true
+	case PermissionBackupRestore:
+		return true
+	case PermissionConfigEnforce:
+		return true
 	case PermissionConfigPublish:
 		return true
 	case PermissionConfigRead:
 		return true
 	case PermissionConfigWrite:
 		return true
+	case PermissionConsoleRead:
+		return true
+	case PermissionConsoleWrite:
+		return true
 	case PermissionDeploymentCreate:
 		return true
 	case PermissionEnvironmentManage:
+		return true
+	case PermissionFileRead:
+		return true
+	case PermissionFileWrite:
 		return true
 	case PermissionGovernanceOverride:
 		return true
@@ -497,6 +597,8 @@ func (e Permission) Valid() bool {
 	case PermissionReleaseCreate:
 		return true
 	case PermissionReleaseRead:
+		return true
+	case PermissionScheduleManage:
 		return true
 	case PermissionScopeManage:
 		return true
@@ -561,22 +663,41 @@ func (e PolicyReason) Valid() bool {
 
 // Defines values for ProposalAction.
 const (
-	ActionGrantCreate     ProposalAction = "grant.create"
-	ActionGrantDelete     ProposalAction = "grant.delete"
-	ActionMemberDelete    ProposalAction = "member.delete"
-	ActionPolicyCreate    ProposalAction = "policy.create"
-	ActionPolicyDelete    ProposalAction = "policy.delete"
-	ActionPolicyUpdate    ProposalAction = "policy.update"
-	ActionRetentionUpdate ProposalAction = "retention.update"
-	ActionScopeMove       ProposalAction = "scope.move"
+	ActionAuditRestart      ProposalAction = "audit.restart"
+	ActionContentRetention  ProposalAction = "content_retention.update"
+	ActionDestinationDelete ProposalAction = "destination.delete"
+	ActionDestinationUpdate ProposalAction = "destination.update"
+	ActionGrantCreate       ProposalAction = "grant.create"
+	ActionGrantDelete       ProposalAction = "grant.delete"
+	ActionMappingCreate     ProposalAction = "group_mapping.create"
+	ActionMappingDelete     ProposalAction = "group_mapping.delete"
+	ActionMemberDelete      ProposalAction = "member.delete"
+	ActionPolicyCreate      ProposalAction = "policy.create"
+	ActionPolicyDelete      ProposalAction = "policy.delete"
+	ActionPolicyUpdate      ProposalAction = "policy.update"
+	ActionRetentionUpdate   ProposalAction = "retention.update"
+	ActionRoleUpdate        ProposalAction = "role.update"
+	ActionScopeMove         ProposalAction = "scope.move"
 )
 
 // Valid indicates whether the value is a known member of the ProposalAction enum.
 func (e ProposalAction) Valid() bool {
 	switch e {
+	case ActionAuditRestart:
+		return true
+	case ActionContentRetention:
+		return true
+	case ActionDestinationDelete:
+		return true
+	case ActionDestinationUpdate:
+		return true
 	case ActionGrantCreate:
 		return true
 	case ActionGrantDelete:
+		return true
+	case ActionMappingCreate:
+		return true
+	case ActionMappingDelete:
 		return true
 	case ActionMemberDelete:
 		return true
@@ -587,6 +708,8 @@ func (e ProposalAction) Valid() bool {
 	case ActionPolicyUpdate:
 		return true
 	case ActionRetentionUpdate:
+		return true
+	case ActionRoleUpdate:
 		return true
 	case ActionScopeMove:
 		return true
@@ -662,6 +785,7 @@ func (e ReadinessKind) Valid() bool {
 const (
 	Admin     Role = "admin"
 	Auditor   Role = "auditor"
+	Custom    Role = "custom"
 	Developer Role = "developer"
 	Operator  Role = "operator"
 	Viewer    Role = "viewer"
@@ -673,6 +797,8 @@ func (e Role) Valid() bool {
 	case Admin:
 		return true
 	case Auditor:
+		return true
+	case Custom:
 		return true
 	case Developer:
 		return true
@@ -724,6 +850,48 @@ func (e ScopeKind) Valid() bool {
 	}
 }
 
+// Defines values for SecondFactorKind.
+const (
+	FactorPasskey SecondFactorKind = "passkey"
+	FactorTOTP    SecondFactorKind = "totp"
+)
+
+// Valid indicates whether the value is a known member of the SecondFactorKind enum.
+func (e SecondFactorKind) Valid() bool {
+	switch e {
+	case FactorPasskey:
+		return true
+	case FactorTOTP:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SecretUsageState.
+const (
+	SecretUsageStateCurrent  SecretUsageState = "current"
+	SecretUsageStateOutdated SecretUsageState = "outdated"
+	SecretUsageStatePinned   SecretUsageState = "pinned"
+	SecretUsageStateReleased SecretUsageState = "released"
+)
+
+// Valid indicates whether the value is a known member of the SecretUsageState enum.
+func (e SecretUsageState) Valid() bool {
+	switch e {
+	case SecretUsageStateCurrent:
+		return true
+	case SecretUsageStateOutdated:
+		return true
+	case SecretUsageStatePinned:
+		return true
+	case SecretUsageStateReleased:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SubjectKind.
 const (
 	SubjectKindToken SubjectKind = "token"
@@ -740,6 +908,41 @@ func (e SubjectKind) Valid() bool {
 	default:
 		return false
 	}
+}
+
+// AccountRecovery defines model for AccountRecovery.
+type AccountRecovery struct {
+	Code     string      `json:"code"`
+	Password NewPassword `json:"password"`
+}
+
+// AccountReset defines model for AccountReset.
+type AccountReset struct {
+	Code      string    `json:"code"`
+	ExpiresAt time.Time `json:"expiresAt"`
+}
+
+// AccountResetCreate defines model for AccountResetCreate.
+type AccountResetCreate struct {
+	// ClearSecondFactors Also remove the account's second factors and recovery codes when the code is used.
+	ClearSecondFactors bool `json:"clearSecondFactors"`
+}
+
+// AccountSecurity defines model for AccountSecurity.
+type AccountSecurity struct {
+	// Fresh Whether this sign-in is recent enough to change the account's security.
+	Fresh      bool             `json:"fresh"`
+	Identities []LinkedIdentity `json:"identities"`
+
+	// PasskeysAvailable Browsers offer passkeys only on a domain name with HTTPS, or on localhost.
+	PasskeysAvailable bool `json:"passkeysAvailable"`
+
+	// Password Whether the account has a password.
+	Password bool `json:"password"`
+
+	// RecoveryCodes How many recovery codes are unused.
+	RecoveryCodes int            `json:"recoveryCodes"`
+	SecondFactors []SecondFactor `json:"secondFactors"`
 }
 
 // Actor Who performed an action. The name is the one recorded at the time.
@@ -781,8 +984,11 @@ type AgentPage struct {
 type AgentProvider struct {
 	Available    bool     `json:"available"`
 	Capabilities []string `json:"capabilities"`
-	Message      *string  `json:"message,omitempty"`
-	Name         string   `json:"name"`
+
+	// InstanceLimit The most instances the provider can hold, when something limits them.
+	InstanceLimit *int    `json:"instanceLimit,omitempty"`
+	Message       *string `json:"message,omitempty"`
+	Name          string  `json:"name"`
 }
 
 // AgentState defines model for AgentState.
@@ -816,6 +1022,57 @@ type ApprovalReadiness struct {
 	Impact       *string       `json:"impact,omitempty"`
 	Ready        bool          `json:"ready"`
 	Requirements []Requirement `json:"requirements"`
+}
+
+// Asset defines model for Asset.
+type Asset struct {
+	ArchivedAt *time.Time         `json:"archivedAt,omitempty"`
+	CreatedAt  time.Time          `json:"createdAt"`
+	ID         openapi_types.UUID `json:"id"`
+	Latest     AssetVersion       `json:"latest"`
+	Name       string             `json:"name"`
+	ScopeID    openapi_types.UUID `json:"scopeId"`
+	UpdatedAt  time.Time          `json:"updatedAt"`
+}
+
+// AssetPage defines model for AssetPage.
+type AssetPage struct {
+	Items      []Asset `json:"items"`
+	NextCursor *string `json:"nextCursor,omitempty"`
+}
+
+// AssetReference One exact version of an asset. The caller must be able to read that version.
+type AssetReference struct {
+	Digest     *string            `json:"digest,omitempty"`
+	Executable *bool              `json:"executable,omitempty"`
+	ID         openapi_types.UUID `json:"id"`
+	Name       *string            `json:"name,omitempty"`
+	Size       *int64             `json:"size,omitempty"`
+
+	// Version The newest version is pinned when this is absent.
+	Version *int `json:"version,omitempty"`
+}
+
+// AssetVersion defines model for AssetVersion.
+type AssetVersion struct {
+	AssetID openapi_types.UUID `json:"assetId"`
+
+	// Author Who performed an action. The name is the one recorded at the time.
+	Author Actor `json:"author"`
+
+	// Available False once unused content was deleted.
+	Available bool      `json:"available"`
+	CreatedAt time.Time `json:"createdAt"`
+	Digest    string    `json:"digest"`
+	Label     *string   `json:"label,omitempty"`
+	Size      int64     `json:"size"`
+	Version   int       `json:"version"`
+}
+
+// AssetVersionPage defines model for AssetVersionPage.
+type AssetVersionPage struct {
+	Items      []AssetVersion `json:"items"`
+	NextCursor *string        `json:"nextCursor,omitempty"`
 }
 
 // Audit Names are the ones recorded at the time. Records outlive the resources they describe.
@@ -859,6 +1116,28 @@ type Audit struct {
 	ScopeID      openapi_types.UUID `json:"scopeId"`
 }
 
+// AuditBreak defines model for AuditBreak.
+type AuditBreak struct {
+	// Actor The name of who accepted it.
+	Actor string    `json:"actor"`
+	At    time.Time `json:"at"`
+
+	// Cause `review` when a person accepted the damage, `restore` when Runtime found the database restored or moved, and `key` when a lost master key was given up.
+	Cause string `json:"cause"`
+	Code  string `json:"code"`
+
+	// LostThrough The newest sequence that a server remembers sealing.
+	LostThrough *int64  `json:"lostThrough,omitempty"`
+	Reason      *string `json:"reason,omitempty"`
+
+	// Segment The segment that started after the break.
+	Segment  int64 `json:"segment"`
+	Sequence int64 `json:"sequence"`
+
+	// Strays Unsealed records that the new segment sealed.
+	Strays int64 `json:"strays"`
+}
+
 // AuditCheckpoint A signed statement that the chain had this hash at this sequence.
 type AuditCheckpoint struct {
 	At time.Time `json:"at"`
@@ -885,7 +1164,10 @@ type AuditHash = string
 type AuditHealth struct {
 	// BrokenChains Chains whose latest check found a problem.
 	BrokenChains int64 `json:"brokenChains"`
-	Healthy      bool  `json:"healthy"`
+
+	// FailingDestinations Destinations that did not accept the latest delivery.
+	FailingDestinations int64 `json:"failingDestinations"`
+	Healthy             bool  `json:"healthy"`
 
 	// LostRefusals Refusals this server process could not record since it started.
 	LostRefusals   int64 `json:"lostRefusals"`
@@ -906,6 +1188,9 @@ type AuditKey struct {
 
 	// PublicKey The 32-byte key encoded as base64.
 	PublicKey []byte `json:"publicKey"`
+
+	// Statements Signed statements that link the key to earlier and later ones. A copy of any one of them verifies the others.
+	Statements *[]AuditCheckpoint `json:"statements,omitempty"`
 }
 
 // AuditOutcome defines model for AuditOutcome.
@@ -929,6 +1214,16 @@ type AuditProblem struct {
 	Sequence int64 `json:"sequence"`
 }
 
+// AuditRestart defines model for AuditRestart.
+type AuditRestart struct {
+	// Code The code of the problem that was reviewed.
+	Code   string `json:"code"`
+	Reason string `json:"reason"`
+
+	// Sequence The sequence of that problem.
+	Sequence int64 `json:"sequence"`
+}
+
 // AuditRetention defines model for AuditRetention.
 type AuditRetention struct {
 	ChangedAt *time.Time `json:"changedAt,omitempty"`
@@ -946,13 +1241,34 @@ type AuditRetentionPut struct {
 	Days *int `json:"days,omitempty"`
 }
 
+// AuditSegment A part of the log that a break closed.
+type AuditSegment struct {
+	// After The sequence before its first record.
+	After int64 `json:"after"`
+
+	// End The last sequence the segment could have used.
+	End    int64 `json:"end"`
+	Number int64 `json:"number"`
+
+	// ProvenThrough The last sequence that a valid signature covers.
+	ProvenThrough int64 `json:"provenThrough"`
+
+	// UnprovenRecords Rows kept after the last proven one.
+	UnprovenRecords int64 `json:"unprovenRecords"`
+}
+
 // AuditVerification defines model for AuditVerification.
 type AuditVerification struct {
+	Breaks *[]AuditBreak `json:"breaks,omitempty"`
+
 	// Checked Records whose hash was recalculated.
 	Checked int64 `json:"checked"`
 
 	// Checkpoint A signed statement that the chain had this hash at this sequence.
 	Checkpoint *AuditCheckpoint `json:"checkpoint,omitempty"`
+
+	// Intact Whether the log is valid and was never restarted after a break.
+	Intact bool `json:"intact"`
 
 	// Pending Records that are not sealed yet and so not protected.
 	Pending int64         `json:"pending"`
@@ -960,7 +1276,15 @@ type AuditVerification struct {
 
 	// Pruned A signed statement that the chain had this hash at this sequence.
 	Pruned *AuditCheckpoint `json:"pruned,omitempty"`
-	Valid  bool             `json:"valid"`
+
+	// Segments The segments that breaks closed.
+	Segments *[]AuditSegment `json:"segments,omitempty"`
+
+	// Unproven Records that earlier breaks left without proof.
+	Unproven int64 `json:"unproven"`
+
+	// Valid Whether everything that the log claims to prove holds.
+	Valid bool `json:"valid"`
 }
 
 // Blocker defines model for Blocker.
@@ -986,6 +1310,9 @@ type CapacityAgent struct {
 	AgentID   openapi_types.UUID `json:"agentId"`
 	Available Resources          `json:"available"`
 	Cordoned  bool               `json:"cordoned"`
+
+	// FreeInstances How many more instances fit, when a provider limits them.
+	FreeInstances *int `json:"freeInstances,omitempty"`
 
 	// Fresh Whether the agent reported before the deadline.
 	Fresh      bool       `json:"fresh"`
@@ -1020,7 +1347,9 @@ type CapacityReasonCode string
 
 // Change defines model for Change.
 type Change struct {
-	Delete bool `json:"delete"`
+	// Asset One exact version of an asset. The caller must be able to read that version.
+	Asset  *AssetReference `json:"asset,omitempty"`
+	Delete bool            `json:"delete"`
 
 	// EntryID The published entry this change replaces or deletes.
 	EntryID       *openapi_types.UUID  `json:"entryId,omitempty"`
@@ -1051,7 +1380,9 @@ type ChangePage struct {
 
 // ChangePut Unless `delete` is true, the property named by `kind` is required. An exclusion has no payload. `include` and `exclude` cannot be combined.
 type ChangePut struct {
-	Delete *bool `json:"delete,omitempty"`
+	// Asset One exact version of an asset. The caller must be able to read that version.
+	Asset  *AssetReference `json:"asset,omitempty"`
+	Delete *bool           `json:"delete,omitempty"`
 
 	// EnvironmentID Omit to apply to every environment.
 	EnvironmentID *openapi_types.UUID   `json:"environmentId,omitempty"`
@@ -1073,6 +1404,15 @@ type ChangePut struct {
 	Workload *WorkloadDocument `json:"workload,omitempty"`
 }
 
+// ClientID defines model for ClientID.
+type ClientID = string
+
+// ClientScopes Scopes to request besides `openid`, `email`, and `profile`. Many providers need one to send groups.
+type ClientScopes = []string
+
+// ClientSecret Leave out for a public client.
+type ClientSecret = string
+
 // CommentCreate defines model for CommentCreate.
 type CommentCreate struct {
 	Comment string `json:"comment"`
@@ -1084,6 +1424,18 @@ type Conflict struct {
 	EntryID  openapi_types.UUID `json:"entryId"`
 	Path     string             `json:"path"`
 	Revision int64              `json:"revision"`
+}
+
+// ContentRetention A release or revision is kept when either of its limits covers it. When both are absent, all are kept. Only releases that use assets expire. An expired release keeps its history but cannot be deployed.
+type ContentRetention struct {
+	// GraceDays How long unreferenced asset content is kept.
+	GraceDays int `json:"graceDays"`
+
+	// ReleaseCount The newest releases of each application and environment to keep.
+	ReleaseCount  *int `json:"releaseCount,omitempty"`
+	ReleaseDays   *int `json:"releaseDays,omitempty"`
+	RevisionCount *int `json:"revisionCount,omitempty"`
+	RevisionDays  *int `json:"revisionDays,omitempty"`
 }
 
 // Decision defines model for Decision.
@@ -1182,6 +1534,68 @@ type DeploymentStep struct {
 
 // DeploymentStepState defines model for DeploymentStepState.
 type DeploymentStepState string
+
+// Destination defines model for Destination.
+type Destination struct {
+	// Authenticated Whether requests carry a credential. Its value is never returned.
+	Authenticated bool `json:"authenticated"`
+
+	// Code Why the latest attempt failed.
+	Code        *string    `json:"code,omitempty"`
+	CreatedAt   time.Time  `json:"createdAt"`
+	DeliveredAt *time.Time `json:"deliveredAt,omitempty"`
+
+	// DeliveredThrough Absent for a stream, which covers every log.
+	DeliveredThrough *int64             `json:"deliveredThrough,omitempty"`
+	Enabled          bool               `json:"enabled"`
+	FailingSince     *time.Time         `json:"failingSince,omitempty"`
+	ID               openapi_types.UUID `json:"id"`
+
+	// Kind Only the operator can configure a stream.
+	Kind          DestinationKind `json:"kind"`
+	Name          string          `json:"name"`
+	NextAttemptAt *time.Time      `json:"nextAttemptAt,omitempty"`
+
+	// PendingRecords Sealed records not delivered yet.
+	PendingRecords int64            `json:"pendingRecords"`
+	State          DestinationState `json:"state"`
+
+	// Status The HTTP status of the latest failed attempt.
+	Status *int    `json:"status,omitempty"`
+	URL    *string `json:"url,omitempty"`
+}
+
+// DestinationKind Only the operator can configure a stream.
+type DestinationKind string
+
+// DestinationCreate defines model for DestinationCreate.
+type DestinationCreate struct {
+	// Credential Sent as a bearer token.
+	Credential *string `json:"credential,omitempty"`
+
+	// Enabled Create it disabled when a policy governs administration, and propose to enable it.
+	Enabled *bool  `json:"enabled,omitempty"`
+	Name    string `json:"name"`
+
+	// URL An HTTPS address without a user, query, or fragment.
+	URL string `json:"url"`
+}
+
+// DestinationList defines model for DestinationList.
+type DestinationList struct {
+	Items []Destination `json:"items"`
+}
+
+// DestinationState defines model for DestinationState.
+type DestinationState string
+
+// DestinationUpdate defines model for DestinationUpdate.
+type DestinationUpdate struct {
+	// Credential An empty value removes it.
+	Credential *string `json:"credential,omitempty"`
+	Enabled    *bool   `json:"enabled,omitempty"`
+	Name       *string `json:"name,omitempty"`
+}
 
 // Diff defines model for Diff.
 type Diff struct {
@@ -1284,6 +1698,8 @@ type Effective struct {
 
 // EffectiveFile defines model for EffectiveFile.
 type EffectiveFile struct {
+	// Asset Whether the bytes are in asset storage instead of the content endpoints.
+	Asset      *bool  `json:"asset,omitempty"`
 	Digest     string `json:"digest"`
 	Executable bool   `json:"executable"`
 	Path       string `json:"path"`
@@ -1341,6 +1757,8 @@ type EnrolmentPage struct {
 
 // Entry One version of an entry. Exactly the property named by `kind` holds its payload, except that an exclusion and a deleted version have none.
 type Entry struct {
+	// Asset One exact version of an asset. The caller must be able to read that version.
+	Asset         *AssetReference      `json:"asset,omitempty"`
 	Deleted       bool                 `json:"deleted"`
 	EnvironmentID *openapi_types.UUID  `json:"environmentId,omitempty"`
 	Exclude       []openapi_types.UUID `json:"exclude"`
@@ -1441,6 +1859,9 @@ type Event struct {
 
 // FileContent defines model for FileContent.
 type FileContent struct {
+	// Asset Whether the bytes are in asset storage instead of the content endpoints.
+	Asset *bool `json:"asset,omitempty"`
+
 	// Digest Lowercase hexadecimal SHA-256.
 	Digest     string `json:"digest"`
 	Executable bool   `json:"executable"`
@@ -1464,27 +1885,135 @@ type Grant struct {
 	EnvironmentID *openapi_types.UUID `json:"environmentId,omitempty"`
 	ID            openapi_types.UUID  `json:"id"`
 
-	// Role Each role from `viewer` to `admin` includes the ones before it. `auditor` stands apart. It reads configuration and the audit log and changes nothing.
-	Role    Role               `json:"role"`
-	ScopeID openapi_types.UUID `json:"scopeId"`
-	Subject Subject            `json:"subject"`
+	// MappingID The group mapping that made this grant. Only deleting the mapping removes it.
+	MappingID *openapi_types.UUID `json:"mappingId,omitempty"`
+
+	// Role Each role from `viewer` to `admin` includes the ones before it. `auditor` stands apart. It reads configuration and the audit log and changes nothing. `custom` stands for the workspace role that `roleId` names.
+	Role   Role                `json:"role"`
+	RoleID *openapi_types.UUID `json:"roleId,omitempty"`
+
+	// RoleName The name of a custom role.
+	RoleName *string            `json:"roleName,omitempty"`
+	ScopeID  openapi_types.UUID `json:"scopeId"`
+	Subject  Subject            `json:"subject"`
 }
 
 // GrantCreate defines model for GrantCreate.
 type GrantCreate struct {
 	EnvironmentID *openapi_types.UUID `json:"environmentId,omitempty"`
 
-	// Role Each role from `viewer` to `admin` includes the ones before it. `auditor` stands apart. It reads configuration and the audit log and changes nothing.
-	Role        Role               `json:"role"`
-	ScopeID     openapi_types.UUID `json:"scopeId"`
-	SubjectID   openapi_types.UUID `json:"subjectId"`
-	SubjectKind SubjectKind        `json:"subjectKind"`
+	// Role Each role from `viewer` to `admin` includes the ones before it. `auditor` stands apart. It reads configuration and the audit log and changes nothing. `custom` stands for the workspace role that `roleId` names.
+	Role Role `json:"role"`
+
+	// RoleID Required for `custom` and refused for a built-in role.
+	RoleID      *openapi_types.UUID `json:"roleId,omitempty"`
+	ScopeID     openapi_types.UUID  `json:"scopeId"`
+	SubjectID   openapi_types.UUID  `json:"subjectId"`
+	SubjectKind SubjectKind         `json:"subjectKind"`
 }
 
 // GrantPage defines model for GrantPage.
 type GrantPage struct {
 	Items      []Grant `json:"items"`
 	NextCursor *string `json:"nextCursor,omitempty"`
+}
+
+// GroupMapping defines model for GroupMapping.
+type GroupMapping struct {
+	CreatedAt     time.Time           `json:"createdAt"`
+	EnvironmentID *openapi_types.UUID `json:"environmentId,omitempty"`
+	Group         string              `json:"group"`
+	ID            openapi_types.UUID  `json:"id"`
+	ProviderID    openapi_types.UUID  `json:"providerId"`
+	ProviderName  string              `json:"providerName"`
+
+	// Role Each role from `viewer` to `admin` includes the ones before it. `auditor` stands apart. It reads configuration and the audit log and changes nothing. `custom` stands for the workspace role that `roleId` names.
+	Role     Role                `json:"role"`
+	RoleID   *openapi_types.UUID `json:"roleId,omitempty"`
+	RoleName *string             `json:"roleName,omitempty"`
+	ScopeID  openapi_types.UUID  `json:"scopeId"`
+}
+
+// GroupMappingCreate defines model for GroupMappingCreate.
+type GroupMappingCreate struct {
+	EnvironmentID *openapi_types.UUID `json:"environmentId,omitempty"`
+
+	// Group Compared exactly with the values of the provider's groups claim.
+	Group      string             `json:"group"`
+	ProviderID openapi_types.UUID `json:"providerId"`
+
+	// Role Each role from `viewer` to `admin` includes the ones before it. `auditor` stands apart. It reads configuration and the audit log and changes nothing. `custom` stands for the workspace role that `roleId` names.
+	Role    Role                `json:"role"`
+	RoleID  *openapi_types.UUID `json:"roleId,omitempty"`
+	ScopeID openapi_types.UUID  `json:"scopeId"`
+}
+
+// GroupMappingPage defines model for GroupMappingPage.
+type GroupMappingPage struct {
+	Items      []GroupMapping `json:"items"`
+	NextCursor *string        `json:"nextCursor,omitempty"`
+}
+
+// GroupsClaim The claim that lists a person's groups. Defaults to `groups`.
+type GroupsClaim = string
+
+// IdentityProvider defines model for IdentityProvider.
+type IdentityProvider struct {
+	// CallbackURL Register this redirect address with the provider.
+	CallbackURL     string             `json:"callbackUrl"`
+	ClientID        string             `json:"clientId"`
+	ClientSecretSet bool               `json:"clientSecretSet"`
+	CreatedAt       time.Time          `json:"createdAt"`
+	Enabled         bool               `json:"enabled"`
+	GroupsClaim     string             `json:"groupsClaim"`
+	ID              openapi_types.UUID `json:"id"`
+	Issuer          string             `json:"issuer"`
+	Name            string             `json:"name"`
+	Provision       bool               `json:"provision"`
+	Scopes          []string           `json:"scopes"`
+}
+
+// IdentityProviderCreate defines model for IdentityProviderCreate.
+type IdentityProviderCreate struct {
+	ClientID ClientID `json:"clientId"`
+
+	// ClientSecret Leave out for a public client.
+	ClientSecret *ClientSecret `json:"clientSecret,omitempty"`
+
+	// GroupsClaim The claim that lists a person's groups. Defaults to `groups`.
+	GroupsClaim *GroupsClaim `json:"groupsClaim,omitempty"`
+
+	// Issuer The issuer exactly as the provider states it. It must use HTTPS, except on this machine.
+	Issuer string      `json:"issuer"`
+	Name   DisplayName `json:"name"`
+
+	// Provision Create an account for a new person whose address the provider has verified.
+	Provision *bool `json:"provision,omitempty"`
+
+	// Scopes Scopes to request besides `openid`, `email`, and `profile`. Many providers need one to send groups.
+	Scopes *ClientScopes `json:"scopes,omitempty"`
+}
+
+// IdentityProviderList defines model for IdentityProviderList.
+type IdentityProviderList struct {
+	Items []IdentityProvider `json:"items"`
+}
+
+// IdentityProviderUpdate defines model for IdentityProviderUpdate.
+type IdentityProviderUpdate struct {
+	ClientID *ClientID `json:"clientId,omitempty"`
+
+	// ClientSecret Leave out for a public client.
+	ClientSecret *ClientSecret `json:"clientSecret,omitempty"`
+	Enabled      *bool         `json:"enabled,omitempty"`
+
+	// GroupsClaim The claim that lists a person's groups. Defaults to `groups`.
+	GroupsClaim *GroupsClaim `json:"groupsClaim,omitempty"`
+	Name        *DisplayName `json:"name,omitempty"`
+	Provision   *bool        `json:"provision,omitempty"`
+
+	// Scopes Scopes to request besides `openid`, `email`, and `profile`. Many providers need one to send groups.
+	Scopes *ClientScopes `json:"scopes,omitempty"`
 }
 
 // InstallationAudit A record that belongs to no workspace.
@@ -1582,6 +2111,18 @@ type InstanceState string
 // Labels defines model for Labels.
 type Labels map[string]string
 
+// LinkedIdentity defines model for LinkedIdentity.
+type LinkedIdentity struct {
+	CreatedAt time.Time `json:"createdAt"`
+
+	// Email The address the provider last reported.
+	Email        *string            `json:"email,omitempty"`
+	ID           openapi_types.UUID `json:"id"`
+	LastUsedAt   *time.Time         `json:"lastUsedAt,omitempty"`
+	ProviderID   openapi_types.UUID `json:"providerId"`
+	ProviderName string             `json:"providerName"`
+}
+
 // Manifest defines model for Manifest.
 type Manifest struct {
 	Files     []ManifestFile     `json:"files"`
@@ -1592,6 +2133,8 @@ type Manifest struct {
 
 // ManifestFile defines model for ManifestFile.
 type ManifestFile struct {
+	// Asset Whether the bytes are in asset storage instead of the content endpoints.
+	Asset      *bool  `json:"asset,omitempty"`
 	Digest     string `json:"digest"`
 	Executable *bool  `json:"executable,omitempty"`
 	Path       string `json:"path"`
@@ -1610,6 +2153,53 @@ type ManifestVariable struct {
 	Literal *string         `json:"literal,omitempty"`
 	Name    string          `json:"name"`
 	Secret  *ManifestSecret `json:"secret,omitempty"`
+}
+
+// MasterKey defines model for MasterKey.
+type MasterKey struct {
+	ActivatedAt *time.Time `json:"activatedAt,omitempty"`
+
+	// Held Whether the answering server holds the key.
+	Held  bool   `json:"held"`
+	KeyID string `json:"keyId"`
+
+	// Replicas Running servers that hold the key.
+	Replicas  int            `json:"replicas"`
+	RetiredAt *time.Time     `json:"retiredAt,omitempty"`
+	State     MasterKeyState `json:"state"`
+	Usage     MasterKeyUsage `json:"usage"`
+}
+
+// MasterKeyState defines model for MasterKey.State.
+type MasterKeyState string
+
+// MasterKeyActivation defines model for MasterKeyActivation.
+type MasterKeyActivation struct {
+	// Abandon Give up the previous key because nobody holds it. What only it could decrypt is lost, and audit logs continue in a new segment.
+	Abandon *bool  `json:"abandon,omitempty"`
+	Reason  string `json:"reason"`
+}
+
+// MasterKeyList defines model for MasterKeyList.
+type MasterKeyList struct {
+	Items []MasterKey `json:"items"`
+
+	// Replicas Running servers.
+	Replicas   int            `json:"replicas"`
+	Unassigned MasterKeyUsage `json:"unassigned"`
+}
+
+// MasterKeyUsage defines model for MasterKeyUsage.
+type MasterKeyUsage struct {
+	// AuditChains Audit logs whose newest signatures need the key.
+	AuditChains int64 `json:"auditChains"`
+
+	// Credentials Credentials of audit destinations.
+	Credentials    int64 `json:"credentials"`
+	SecretVersions int64 `json:"secretVersions"`
+
+	// SignInSecrets Client secrets of identity providers and keys of authenticator apps.
+	SignInSecrets int64 `json:"signInSecrets"`
 }
 
 // Member defines model for Member.
@@ -1880,9 +2470,13 @@ type PrincipalGrant struct {
 	EnvironmentID *openapi_types.UUID `json:"environmentId,omitempty"`
 	Permissions   []Permission        `json:"permissions"`
 
-	// Role Each role from `viewer` to `admin` includes the ones before it. `auditor` stands apart. It reads configuration and the audit log and changes nothing.
-	Role    Role               `json:"role"`
-	ScopeID openapi_types.UUID `json:"scopeId"`
+	// Role Each role from `viewer` to `admin` includes the ones before it. `auditor` stands apart. It reads configuration and the audit log and changes nothing. `custom` stands for the workspace role that `roleId` names.
+	Role   Role                `json:"role"`
+	RoleID *openapi_types.UUID `json:"roleId,omitempty"`
+
+	// RoleName The name of a custom role.
+	RoleName *string            `json:"roleName,omitempty"`
+	ScopeID  openapi_types.UUID `json:"scopeId"`
 }
 
 // Proposal A listing includes the readiness only on request.
@@ -1917,15 +2511,24 @@ type ProposalAction string
 // ProposalChange One administrative request, with the properties its own endpoint takes.
 type ProposalChange struct {
 	Action ProposalAction `json:"action"`
-	Grant  *GrantCreate   `json:"grant,omitempty"`
+
+	// ContentRetention A release or revision is kept when either of its limits covers it. When both are absent, all are kept. Only releases that use assets expire. An expired release keeps its history but cannot be deployed.
+	ContentRetention *ContentRetention `json:"contentRetention,omitempty"`
+
+	// Enabled Whether an audit destination receives records.
+	Enabled *bool               `json:"enabled,omitempty"`
+	Grant   *GrantCreate        `json:"grant,omitempty"`
+	Mapping *GroupMappingCreate `json:"mapping,omitempty"`
 
 	// ParentID The new parent of a moved scope.
 	ParentID *openapi_types.UUID `json:"parentId,omitempty"`
 	Policy   *PolicyCreate       `json:"policy,omitempty"`
 
-	// ResourceID The policy, grant, user, or scope to change.
+	// ResourceID The policy, grant, user, scope, audit destination, role, or group mapping to change.
 	ResourceID *openapi_types.UUID `json:"resourceId,omitempty"`
+	Restart    *AuditRestart       `json:"restart,omitempty"`
 	Retention  *AuditRetentionPut  `json:"retention,omitempty"`
+	Role       *RoleUpdate         `json:"role,omitempty"`
 	Update     *PolicyUpdate       `json:"update,omitempty"`
 }
 
@@ -1969,6 +2572,22 @@ type Provenance struct {
 	ScopePath string             `json:"scopePath"`
 }
 
+// ProviderOption defines model for ProviderOption.
+type ProviderOption struct {
+	ID   openapi_types.UUID `json:"id"`
+	Name string             `json:"name"`
+}
+
+// ProviderRedirect defines model for ProviderRedirect.
+type ProviderRedirect struct {
+	URL string `json:"url"`
+}
+
+// ProviderSignIn defines model for ProviderSignIn.
+type ProviderSignIn struct {
+	ProviderID openapi_types.UUID `json:"providerId"`
+}
+
 // Readiness defines model for Readiness.
 type Readiness struct {
 	Kind           *ReadinessKind `json:"kind,omitempty"`
@@ -1980,6 +2599,12 @@ type Readiness struct {
 // ReadinessKind defines model for Readiness.Kind.
 type ReadinessKind string
 
+// RecoveryCodes defines model for RecoveryCodes.
+type RecoveryCodes struct {
+	// Codes Empty when the account keeps the codes it has.
+	Codes []string `json:"codes"`
+}
+
 // Release defines model for Release.
 type Release struct {
 	ApplicationID openapi_types.UUID `json:"applicationId"`
@@ -1989,9 +2614,12 @@ type Release struct {
 	CreatedAt     time.Time          `json:"createdAt"`
 	Digest        string             `json:"digest"`
 	EnvironmentID openapi_types.UUID `json:"environmentId"`
-	FileCount     int                `json:"fileCount"`
-	ID            openapi_types.UUID `json:"id"`
-	Revision      int64              `json:"revision"`
+
+	// ExpiredAt Set once retention stops keeping its assets. It can no longer be deployed.
+	ExpiredAt *time.Time         `json:"expiredAt,omitempty"`
+	FileCount int                `json:"fileCount"`
+	ID        openapi_types.UUID `json:"id"`
+	Revision  int64              `json:"revision"`
 }
 
 // ReleaseCreate defines model for ReleaseCreate.
@@ -2046,6 +2674,21 @@ type Resources struct {
 	MemoryBytes *int64 `json:"memoryBytes,omitempty"`
 }
 
+// RetentionPreview What a rule would remove at this moment, including content that is unreferenced already.
+type RetentionPreview struct {
+	// DueVersions Those among them whose grace period is already over.
+	DueVersions int `json:"dueVersions"`
+
+	// Releases Releases that would expire at the next collection.
+	Releases int `json:"releases"`
+
+	// Size Stored bytes that would be deleted once the grace period ends.
+	Size int64 `json:"size"`
+
+	// Versions Asset versions that nothing would reach any more.
+	Versions int `json:"versions"`
+}
+
 // Revision defines model for Revision.
 type Revision struct {
 	// Author Who performed an action. The name is the one recorded at the time.
@@ -2064,8 +2707,46 @@ type RevisionPage struct {
 	NextCursor *string    `json:"nextCursor,omitempty"`
 }
 
-// Role Each role from `viewer` to `admin` includes the ones before it. `auditor` stands apart. It reads configuration and the audit log and changes nothing.
+// Role Each role from `viewer` to `admin` includes the ones before it. `auditor` stands apart. It reads configuration and the audit log and changes nothing. `custom` stands for the workspace role that `roleId` names.
 type Role string
+
+// RoleCreate defines model for RoleCreate.
+type RoleCreate struct {
+	Description *string         `json:"description,omitempty"`
+	Name        DisplayName     `json:"name"`
+	Permissions RolePermissions `json:"permissions"`
+}
+
+// RoleDefinition defines model for RoleDefinition.
+type RoleDefinition struct {
+	Description *string `json:"description,omitempty"`
+
+	// ID Absent for a built-in role.
+	ID          *openapi_types.UUID `json:"id,omitempty"`
+	Name        string              `json:"name"`
+	Permissions []Permission        `json:"permissions"`
+
+	// Role Each role from `viewer` to `admin` includes the ones before it. `auditor` stands apart. It reads configuration and the audit log and changes nothing. `custom` stands for the workspace role that `roleId` names.
+	Role      Role       `json:"role"`
+	UpdatedAt *time.Time `json:"updatedAt,omitempty"`
+	Version   *int       `json:"version,omitempty"`
+}
+
+// RoleList defines model for RoleList.
+type RoleList struct {
+	Items []RoleDefinition `json:"items"`
+}
+
+// RolePermissions defines model for RolePermissions.
+type RolePermissions = []Permission
+
+// RoleUpdate defines model for RoleUpdate.
+type RoleUpdate struct {
+	Description *string          `json:"description,omitempty"`
+	Name        *DisplayName     `json:"name,omitempty"`
+	Permissions *RolePermissions `json:"permissions,omitempty"`
+	Version     int              `json:"version"`
+}
 
 // Scope defines model for Scope.
 type Scope struct {
@@ -2113,6 +2794,46 @@ type ScopeUpdate struct {
 	Slug *Slug `json:"slug,omitempty"`
 }
 
+// SecondFactor defines model for SecondFactor.
+type SecondFactor struct {
+	CreatedAt  time.Time          `json:"createdAt"`
+	ID         openapi_types.UUID `json:"id"`
+	Kind       SecondFactorKind   `json:"kind"`
+	LastUsedAt *time.Time         `json:"lastUsedAt,omitempty"`
+	Name       string             `json:"name"`
+}
+
+// SecondFactorConfirm defines model for SecondFactorConfirm.
+type SecondFactorConfirm struct {
+	Code *string `json:"code,omitempty"`
+
+	// Passkey The browser's `PublicKeyCredential` as JSON.
+	Passkey *map[string]any `json:"passkey,omitempty"`
+}
+
+// SecondFactorCreate defines model for SecondFactorCreate.
+type SecondFactorCreate struct {
+	Kind SecondFactorKind `json:"kind"`
+	Name DisplayName      `json:"name"`
+}
+
+// SecondFactorKind defines model for SecondFactorKind.
+type SecondFactorKind string
+
+// SecondFactorSetup defines model for SecondFactorSetup.
+type SecondFactorSetup struct {
+	ID openapi_types.UUID `json:"id"`
+
+	// Passkey The options for `navigator.credentials.create`, with binary values encoded as base64url.
+	Passkey *map[string]any `json:"passkey,omitempty"`
+
+	// Secret The base32 key for an authenticator app. Shown only here.
+	Secret *string `json:"secret,omitempty"`
+
+	// URI The same key as an `otpauth` address.
+	URI *string `json:"uri,omitempty"`
+}
+
 // Secret A secret belongs to a scope and optionally one environment. Only entries at that scope or beneath it may reference the secret, and a secret limited to an environment needs an entry limited to the same one.
 type Secret struct {
 	CreatedAt     time.Time           `json:"createdAt"`
@@ -2147,6 +2868,51 @@ type SecretReference struct {
 	Version *int `json:"version,omitempty"`
 }
 
+// SecretRelease defines model for SecretRelease.
+type SecretRelease struct {
+	ApplicationID openapi_types.UUID `json:"applicationId"`
+
+	// Code Why no release was created.
+	Code          *string            `json:"code,omitempty"`
+	EnvironmentID openapi_types.UUID `json:"environmentId"`
+	Message       *string            `json:"message,omitempty"`
+	Release       *Release           `json:"release,omitempty"`
+}
+
+// SecretReleasePage defines model for SecretReleasePage.
+type SecretReleasePage struct {
+	Items      []SecretRelease `json:"items"`
+	NextCursor *string         `json:"nextCursor,omitempty"`
+}
+
+// SecretUsage defines model for SecretUsage.
+type SecretUsage struct {
+	ApplicationID openapi_types.UUID `json:"applicationId"`
+	Deployed      bool               `json:"deployed"`
+	EnvironmentID openapi_types.UUID `json:"environmentId"`
+
+	// PendingReleaseID The release that has the newest version.
+	PendingReleaseID *openapi_types.UUID `json:"pendingReleaseId,omitempty"`
+
+	// ReleaseID The release that runs now, or the newest one if none does.
+	ReleaseID openapi_types.UUID `json:"releaseId"`
+
+	// State `current` when the application runs the newest version, `released` when a release with it waits to be deployed, `outdated` when neither is so, and `pinned` when its configuration names an older version.
+	State SecretUsageState `json:"state"`
+
+	// Version The oldest version that release uses.
+	Version int `json:"version"`
+}
+
+// SecretUsagePage defines model for SecretUsagePage.
+type SecretUsagePage struct {
+	Items      []SecretUsage `json:"items"`
+	NextCursor *string       `json:"nextCursor,omitempty"`
+}
+
+// SecretUsageState `current` when the application runs the newest version, `released` when a release with it waits to be deployed, `outdated` when neither is so, and `pinned` when its configuration names an older version.
+type SecretUsageState string
+
 // SecretValue defines model for SecretValue.
 type SecretValue = string
 
@@ -2162,6 +2928,12 @@ type SessionCreate struct {
 	Password string       `json:"password"`
 }
 
+// SessionEnded defines model for SessionEnded.
+type SessionEnded struct {
+	// SignOutURL Open this address to sign out at the identity provider as well.
+	SignOutURL string `json:"signOutUrl"`
+}
+
 // Setup defines model for Setup.
 type Setup struct {
 	Required bool `json:"required"`
@@ -2175,6 +2947,34 @@ type SetupComplete struct {
 
 	// Token The setup token configured for or printed by the server.
 	Token string `json:"token"`
+}
+
+// SignInAnswer defines model for SignInAnswer.
+type SignInAnswer struct {
+	// Code The code an authenticator app shows.
+	Code *string `json:"code,omitempty"`
+
+	// Passkey The browser's `PublicKeyCredential` as JSON.
+	Passkey      *map[string]any `json:"passkey,omitempty"`
+	RecoveryCode *string         `json:"recoveryCode,omitempty"`
+}
+
+// SignInChallenge defines model for SignInChallenge.
+type SignInChallenge struct {
+	ExpiresAt time.Time          `json:"expiresAt"`
+	Methods   []SecondFactorKind `json:"methods"`
+
+	// Passkey The options for `navigator.credentials.get`, with binary values encoded as base64url.
+	Passkey *map[string]any `json:"passkey,omitempty"`
+
+	// RecoveryCodes Whether an unused recovery code remains.
+	RecoveryCodes bool `json:"recoveryCodes"`
+}
+
+// SignInMethods defines model for SignInMethods.
+type SignInMethods struct {
+	Password  bool             `json:"password"`
+	Providers []ProviderOption `json:"providers"`
 }
 
 // Slug Lowercase letters, digits, and single hyphens between them.
@@ -2242,6 +3042,9 @@ type Token struct {
 	LastUsedAt *time.Time `json:"lastUsedAt,omitempty"`
 	Name       string     `json:"name"`
 
+	// Networks The only networks the token works from. Absent when it works from any address.
+	Networks *[]string `json:"networks,omitempty"`
+
 	// OwnerID The user who created the token. A token created by another token has the same owner.
 	OwnerID   openapi_types.UUID `json:"ownerId"`
 	OwnerName string             `json:"ownerName"`
@@ -2251,6 +3054,9 @@ type Token struct {
 type TokenCreate struct {
 	ExpiresAt *time.Time  `json:"expiresAt,omitempty"`
 	Name      DisplayName `json:"name"`
+
+	// Networks Addresses or networks, such as `203.0.113.7` or `10.0.0.0/8`, that the token works from. A token created by a limited token has the same limit or a narrower one.
+	Networks *[]string `json:"networks,omitempty"`
 }
 
 // TokenCreated defines model for TokenCreated.
@@ -2265,6 +3071,42 @@ type TokenPage struct {
 	NextCursor *string `json:"nextCursor,omitempty"`
 }
 
+// Upload defines model for Upload.
+type Upload struct {
+	CreatedAt time.Time `json:"createdAt"`
+	Digest    string    `json:"digest"`
+
+	// ExpiresAt Every part extends this.
+	ExpiresAt time.Time          `json:"expiresAt"`
+	ID        openapi_types.UUID `json:"id"`
+	Label     *string            `json:"label,omitempty"`
+	Name      string             `json:"name"`
+	PartSize  int64              `json:"partSize"`
+
+	// Received The offset of the next part.
+	Received int64              `json:"received"`
+	ScopeID  openapi_types.UUID `json:"scopeId"`
+	Size     int64              `json:"size"`
+}
+
+// UploadCreate defines model for UploadCreate.
+type UploadCreate struct {
+	// Digest SHA-256 of the whole file.
+	Digest string `json:"digest"`
+
+	// Label Text for people, such as `1.4.2`.
+	Label   *string            `json:"label,omitempty"`
+	Name    string             `json:"name"`
+	ScopeID openapi_types.UUID `json:"scopeId"`
+	Size    int64              `json:"size"`
+}
+
+// UploadPage defines model for UploadPage.
+type UploadPage struct {
+	Items      []Upload `json:"items"`
+	NextCursor *string  `json:"nextCursor,omitempty"`
+}
+
 // User defines model for User.
 type User struct {
 	// Administrator Whether the user may create workspaces.
@@ -2272,6 +3114,23 @@ type User struct {
 	Email         string             `json:"email"`
 	ID            openapi_types.UUID `json:"id"`
 	Name          string             `json:"name"`
+}
+
+// UserAccount defines model for UserAccount.
+type UserAccount struct {
+	CreatedAt time.Time `json:"createdAt"`
+	Password  bool      `json:"password"`
+
+	// Providers The names of linked identity providers.
+	Providers    []string `json:"providers"`
+	SecondFactor bool     `json:"secondFactor"`
+	User         User     `json:"user"`
+}
+
+// UserPage defines model for UserPage.
+type UserPage struct {
+	Items      []UserAccount `json:"items"`
+	NextCursor *string       `json:"nextCursor,omitempty"`
 }
 
 // VariableSource Exactly one of `literal` and `secret` is set.
@@ -2329,6 +3188,9 @@ type Workload struct {
 	Readiness   *Readiness         `json:"readiness,omitempty"`
 	Resources   *Resources         `json:"resources,omitempty"`
 	StopSeconds *int               `json:"stopSeconds,omitempty"`
+
+	// User A numeric user, or user and group joined by a colon.
+	User *string `json:"user,omitempty"`
 }
 
 // WorkloadDocument A partial workload combined with inherited layers by JSON Merge Patch. A null property removes the inherited value.
@@ -2374,6 +3236,9 @@ type AgentFilter = openapi_types.UUID
 // ApplicationFilter defines model for ApplicationFilter.
 type ApplicationFilter = openapi_types.UUID
 
+// AssetPath defines model for AssetPath.
+type AssetPath = openapi_types.UUID
+
 // AuditActionFilter defines model for AuditActionFilter.
 type AuditActionFilter = string
 
@@ -2406,6 +3271,9 @@ type Cursor = string
 
 // DeploymentPath defines model for DeploymentPath.
 type DeploymentPath = openapi_types.UUID
+
+// DestinationID defines model for DestinationId.
+type DestinationID = openapi_types.UUID
 
 // DraftFilter defines model for DraftFilter.
 type DraftFilter = openapi_types.UUID
@@ -2448,6 +3316,9 @@ type ScopeID = openapi_types.UUID
 
 // SecretID defines model for SecretId.
 type SecretID = openapi_types.UUID
+
+// UploadPath defines model for UploadPath.
+type UploadPath = openapi_types.UUID
 
 // WorkspaceID defines model for WorkspaceId.
 type WorkspaceID = openapi_types.UUID
@@ -2510,6 +3381,25 @@ type VerifyInstallationAuditsParams struct {
 	Hash *AuditHash `form:"hash,omitempty" json:"hash,omitempty"`
 }
 
+// FinishProviderSignInParams defines parameters for FinishProviderSignIn.
+type FinishProviderSignInParams struct {
+	State *string `form:"state,omitempty" json:"state,omitempty"`
+	Code  *string `form:"code,omitempty" json:"code,omitempty"`
+	Iss   *string `form:"iss,omitempty" json:"iss,omitempty"`
+	Error *string `form:"error,omitempty" json:"error,omitempty"`
+}
+
+// ListUsersParams defines parameters for ListUsers.
+type ListUsersParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// Email Return only the account with this address.
+	Email *string `form:"email,omitempty" json:"email,omitempty"`
+}
+
 // ListWorkspacesParams defines parameters for ListWorkspaces.
 type ListWorkspacesParams struct {
 	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
@@ -2550,6 +3440,26 @@ type ReadEffectiveParams struct {
 
 	// DraftID Apply this draft over the revision.
 	DraftID *DraftFilter `form:"draftId,omitempty" json:"draftId,omitempty"`
+}
+
+// ListAssetsParams defines parameters for ListAssets.
+type ListAssetsParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor  *Cursor      `form:"cursor,omitempty" json:"cursor,omitempty"`
+	ScopeID *ScopeFilter `form:"scopeId,omitempty" json:"scopeId,omitempty"`
+
+	// Archived Include archived assets.
+	Archived *bool `form:"archived,omitempty" json:"archived,omitempty"`
+}
+
+// ListAssetVersionsParams defines parameters for ListAssetVersions.
+type ListAssetVersionsParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
 // ListAuditsParams defines parameters for ListAudits.
@@ -2723,6 +3633,14 @@ type ListGrantsParams struct {
 	ScopeID *openapi_types.UUID `form:"scopeId,omitempty" json:"scopeId,omitempty"`
 }
 
+// ListGroupMappingsParams defines parameters for ListGroupMappings.
+type ListGroupMappingsParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
 // ListInstancesParams defines parameters for ListInstances.
 type ListInstancesParams struct {
 	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
@@ -2823,6 +3741,15 @@ type ReadReleaseParams struct {
 	Path FilePath `form:"path" json:"path"`
 }
 
+// PreviewContentRetentionParams defines parameters for PreviewContentRetention.
+type PreviewContentRetentionParams struct {
+	ReleaseCount  *int `form:"releaseCount,omitempty" json:"releaseCount,omitempty"`
+	ReleaseDays   *int `form:"releaseDays,omitempty" json:"releaseDays,omitempty"`
+	RevisionCount *int `form:"revisionCount,omitempty" json:"revisionCount,omitempty"`
+	RevisionDays  *int `form:"revisionDays,omitempty" json:"revisionDays,omitempty"`
+	GraceDays     int  `form:"graceDays" json:"graceDays"`
+}
+
 // ListRevisionsParams defines parameters for ListRevisions.
 type ListRevisionsParams struct {
 	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
@@ -2869,6 +3796,20 @@ type ListSecretsParams struct {
 	ScopeID *ScopeFilter `form:"scopeId,omitempty" json:"scopeId,omitempty"`
 }
 
+// ReleaseSecretParams defines parameters for ReleaseSecret.
+type ReleaseSecretParams struct {
+	// Cursor The `nextCursor` of the previous page.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// ListSecretUsageParams defines parameters for ListSecretUsage.
+type ListSecretUsageParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
 // ListVersionsParams defines parameters for ListVersions.
 type ListVersionsParams struct {
 	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
@@ -2895,17 +3836,69 @@ type ListTokensParams struct {
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
+// ListUploadsParams defines parameters for ListUploads.
+type ListUploadsParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
+// WriteUploadParams defines parameters for WriteUpload.
+type WriteUploadParams struct {
+	Offset int64 `form:"offset" json:"offset"`
+}
+
+// CompleteAccountResetJSONRequestBody defines body for CompleteAccountReset for application/json ContentType.
+type CompleteAccountResetJSONRequestBody = AccountRecovery
+
+// CreateInstallationDestinationJSONRequestBody defines body for CreateInstallationDestination for application/json ContentType.
+type CreateInstallationDestinationJSONRequestBody = DestinationCreate
+
+// UpdateInstallationDestinationJSONRequestBody defines body for UpdateInstallationDestination for application/json ContentType.
+type UpdateInstallationDestinationJSONRequestBody = DestinationUpdate
+
+// RestartInstallationAuditsJSONRequestBody defines body for RestartInstallationAudits for application/json ContentType.
+type RestartInstallationAuditsJSONRequestBody = AuditRestart
+
 // SetInstallationRetentionJSONRequestBody defines body for SetInstallationRetention for application/json ContentType.
 type SetInstallationRetentionJSONRequestBody = AuditRetentionPut
+
+// CreateIdentityProviderJSONRequestBody defines body for CreateIdentityProvider for application/json ContentType.
+type CreateIdentityProviderJSONRequestBody = IdentityProviderCreate
+
+// UpdateIdentityProviderJSONRequestBody defines body for UpdateIdentityProvider for application/json ContentType.
+type UpdateIdentityProviderJSONRequestBody = IdentityProviderUpdate
+
+// ActivateMasterKeyJSONRequestBody defines body for ActivateMasterKey for application/json ContentType.
+type ActivateMasterKeyJSONRequestBody = MasterKeyActivation
+
+// LinkIdentityJSONRequestBody defines body for LinkIdentity for application/json ContentType.
+type LinkIdentityJSONRequestBody = ProviderSignIn
 
 // ChangePasswordJSONRequestBody defines body for ChangePassword for application/json ContentType.
 type ChangePasswordJSONRequestBody = PasswordChange
 
+// CreateSecondFactorJSONRequestBody defines body for CreateSecondFactor for application/json ContentType.
+type CreateSecondFactorJSONRequestBody = SecondFactorCreate
+
+// ConfirmSecondFactorJSONRequestBody defines body for ConfirmSecondFactor for application/json ContentType.
+type ConfirmSecondFactorJSONRequestBody = SecondFactorConfirm
+
 // CreateSessionJSONRequestBody defines body for CreateSession for application/json ContentType.
 type CreateSessionJSONRequestBody = SessionCreate
 
+// AnswerSignInChallengeJSONRequestBody defines body for AnswerSignInChallenge for application/json ContentType.
+type AnswerSignInChallengeJSONRequestBody = SignInAnswer
+
 // CompleteSetupJSONRequestBody defines body for CompleteSetup for application/json ContentType.
 type CompleteSetupJSONRequestBody = SetupComplete
+
+// StartProviderSignInJSONRequestBody defines body for StartProviderSignIn for application/json ContentType.
+type StartProviderSignInJSONRequestBody = ProviderSignIn
+
+// CreateAccountResetJSONRequestBody defines body for CreateAccountReset for application/json ContentType.
+type CreateAccountResetJSONRequestBody = AccountResetCreate
 
 // CreateWorkspaceJSONRequestBody defines body for CreateWorkspace for application/json ContentType.
 type CreateWorkspaceJSONRequestBody = WorkspaceCreate
@@ -2918,6 +3911,15 @@ type UpdateAgentJSONRequestBody = AgentUpdate
 
 // PutTargetJSONRequestBody defines body for PutTarget for application/json ContentType.
 type PutTargetJSONRequestBody = TargetPut
+
+// CreateDestinationJSONRequestBody defines body for CreateDestination for application/json ContentType.
+type CreateDestinationJSONRequestBody = DestinationCreate
+
+// UpdateDestinationJSONRequestBody defines body for UpdateDestination for application/json ContentType.
+type UpdateDestinationJSONRequestBody = DestinationUpdate
+
+// RestartAuditsJSONRequestBody defines body for RestartAudits for application/json ContentType.
+type RestartAuditsJSONRequestBody = AuditRestart
 
 // SetRetentionJSONRequestBody defines body for SetRetention for application/json ContentType.
 type SetRetentionJSONRequestBody = AuditRetentionPut
@@ -2955,6 +3957,9 @@ type UpdateEnvironmentJSONRequestBody = EnvironmentUpdate
 // CreateGrantJSONRequestBody defines body for CreateGrant for application/json ContentType.
 type CreateGrantJSONRequestBody = GrantCreate
 
+// CreateGroupMappingJSONRequestBody defines body for CreateGroupMapping for application/json ContentType.
+type CreateGroupMappingJSONRequestBody = GroupMappingCreate
+
 // CommandInstanceJSONRequestBody defines body for CommandInstance for application/json ContentType.
 type CommandInstanceJSONRequestBody = InstanceCommand
 
@@ -2985,6 +3990,15 @@ type RejectProposalJSONRequestBody = CommentCreate
 // CreateReleaseJSONRequestBody defines body for CreateRelease for application/json ContentType.
 type CreateReleaseJSONRequestBody = ReleaseCreate
 
+// SetContentRetentionJSONRequestBody defines body for SetContentRetention for application/json ContentType.
+type SetContentRetentionJSONRequestBody = ContentRetention
+
+// CreateRoleJSONRequestBody defines body for CreateRole for application/json ContentType.
+type CreateRoleJSONRequestBody = RoleCreate
+
+// UpdateRoleJSONRequestBody defines body for UpdateRole for application/json ContentType.
+type UpdateRoleJSONRequestBody = RoleUpdate
+
 // CreateScopeJSONRequestBody defines body for CreateScope for application/json ContentType.
 type CreateScopeJSONRequestBody = ScopeCreate
 
@@ -3000,14 +4014,35 @@ type CreateVersionJSONRequestBody = VersionCreate
 // CreateTokenJSONRequestBody defines body for CreateToken for application/json ContentType.
 type CreateTokenJSONRequestBody = TokenCreate
 
+// CreateUploadJSONRequestBody defines body for CreateUpload for application/json ContentType.
+type CreateUploadJSONRequestBody = UploadCreate
+
 // ServerInterface represents all server handlers.
 type ServerInterface interface {
+	// CompleteAccountReset Set a new password with a one-time reset code.
+	// (POST /account-resets/complete)
+	CompleteAccountReset(w http.ResponseWriter, r *http.Request)
 	// ListInstallationAudits List records that belong to no workspace, such as sign-ins and setup, newest first.
 	// (GET /audit)
 	ListInstallationAudits(w http.ResponseWriter, r *http.Request, params ListInstallationAuditsParams)
 	// GetInstallationCheckpoint Read the signed checkpoint of the newest sealed record.
 	// (GET /audit/checkpoint)
 	GetInstallationCheckpoint(w http.ResponseWriter, r *http.Request)
+	// ListInstallationDestinations List where audit records are delivered, and whether delivery works.
+	// (GET /audit/destinations)
+	ListInstallationDestinations(w http.ResponseWriter, r *http.Request)
+	// CreateInstallationDestination Deliver sealed audit records to an HTTPS endpoint.
+	// (POST /audit/destinations)
+	CreateInstallationDestination(w http.ResponseWriter, r *http.Request)
+	// DeleteInstallationDestination Stop delivering to a destination and forget it.
+	// (DELETE /audit/destinations/{destinationId})
+	DeleteInstallationDestination(w http.ResponseWriter, r *http.Request, destinationID DestinationID)
+	// GetInstallationDestination Read a destination and the state of its delivery.
+	// (GET /audit/destinations/{destinationId})
+	GetInstallationDestination(w http.ResponseWriter, r *http.Request, destinationID DestinationID)
+	// UpdateInstallationDestination Rename, enable, or disable a destination, or replace its credential.
+	// (PATCH /audit/destinations/{destinationId})
+	UpdateInstallationDestination(w http.ResponseWriter, r *http.Request, destinationID DestinationID)
 	// ExportInstallationAudits Export sealed audit records in sequence order.
 	// (POST /audit/export)
 	ExportInstallationAudits(w http.ResponseWriter, r *http.Request, params ExportInstallationAuditsParams)
@@ -3017,6 +4052,9 @@ type ServerInterface interface {
 	// GetAuditKey Read the public key that verifies checkpoints and exports.
 	// (GET /audit/key)
 	GetAuditKey(w http.ResponseWriter, r *http.Request)
+	// RestartInstallationAudits Continue a broken audit log in a new segment.
+	// (POST /audit/restart)
+	RestartInstallationAudits(w http.ResponseWriter, r *http.Request)
 	// GetInstallationRetention Read how long audit records are kept.
 	// (GET /audit/retention)
 	GetInstallationRetention(w http.ResponseWriter, r *http.Request)
@@ -3026,15 +4064,60 @@ type ServerInterface interface {
 	// VerifyInstallationAudits Recalculate the hash chain and report the first problem.
 	// (GET /audit/verification)
 	VerifyInstallationAudits(w http.ResponseWriter, r *http.Request, params VerifyInstallationAuditsParams)
+	// ListIdentityProviders List OpenID Connect providers.
+	// (GET /identity-providers)
+	ListIdentityProviders(w http.ResponseWriter, r *http.Request)
+	// CreateIdentityProvider Add an OpenID Connect provider.
+	// (POST /identity-providers)
+	CreateIdentityProvider(w http.ResponseWriter, r *http.Request)
+	// DeleteIdentityProvider Remove a provider and every identity linked to it.
+	// (DELETE /identity-providers/{providerId})
+	DeleteIdentityProvider(w http.ResponseWriter, r *http.Request, providerID openapi_types.UUID)
+	// UpdateIdentityProvider Change, disable, or enable a provider.
+	// (PATCH /identity-providers/{providerId})
+	UpdateIdentityProvider(w http.ResponseWriter, r *http.Request, providerID openapi_types.UUID)
+	// ListMasterKeys List the installation's master keys and what still depends on each.
+	// (GET /master-keys)
+	ListMasterKeys(w http.ResponseWriter, r *http.Request)
+	// ActivateMasterKey Make a master key the one that encrypts and signs.
+	// (POST /master-keys/{keyId}/activation)
+	ActivateMasterKey(w http.ResponseWriter, r *http.Request, keyID string)
 	// GetPrincipal Read the caller and their permissions in each workspace.
 	// (GET /me)
 	GetPrincipal(w http.ResponseWriter, r *http.Request)
+	// LinkIdentity Begin linking a provider's identity to the signed-in account.
+	// (POST /me/identities)
+	LinkIdentity(w http.ResponseWriter, r *http.Request)
+	// UnlinkIdentity Remove a linked identity.
+	// (DELETE /me/identities/{identityId})
+	UnlinkIdentity(w http.ResponseWriter, r *http.Request, identityID openapi_types.UUID)
 	// ChangePassword Change the signed-in user's password and end their other sessions.
 	// (PUT /me/password)
 	ChangePassword(w http.ResponseWriter, r *http.Request)
+	// ReplaceRecoveryCodes Replace all recovery codes.
+	// (POST /me/recovery-codes)
+	ReplaceRecoveryCodes(w http.ResponseWriter, r *http.Request)
+	// CreateSecondFactor Begin adding an authenticator app or passkey.
+	// (POST /me/second-factors)
+	CreateSecondFactor(w http.ResponseWriter, r *http.Request)
+	// DeleteSecondFactor Remove a second factor.
+	// (DELETE /me/second-factors/{factorId})
+	DeleteSecondFactor(w http.ResponseWriter, r *http.Request, factorID openapi_types.UUID)
+	// ConfirmSecondFactor Finish adding a second factor.
+	// (POST /me/second-factors/{factorId}/confirm)
+	ConfirmSecondFactor(w http.ResponseWriter, r *http.Request, factorID openapi_types.UUID)
+	// GetAccountSecurity Read how the signed-in user can prove who they are.
+	// (GET /me/security)
+	GetAccountSecurity(w http.ResponseWriter, r *http.Request)
 	// CreateSession Sign in with an email address and password.
 	// (POST /sessions)
 	CreateSession(w http.ResponseWriter, r *http.Request)
+	// GetSignInChallenge Read the second factor that a sign-in still needs.
+	// (GET /sessions/challenge)
+	GetSignInChallenge(w http.ResponseWriter, r *http.Request)
+	// AnswerSignInChallenge Finish signing in with a second factor.
+	// (POST /sessions/challenge)
+	AnswerSignInChallenge(w http.ResponseWriter, r *http.Request)
 	// DeleteSession Sign out.
 	// (DELETE /sessions/current)
 	DeleteSession(w http.ResponseWriter, r *http.Request)
@@ -3044,6 +4127,21 @@ type ServerInterface interface {
 	// CompleteSetup Create the first administrator and sign them in.
 	// (POST /setup)
 	CompleteSetup(w http.ResponseWriter, r *http.Request)
+	// GetSignInMethods List the ways to sign in.
+	// (GET /sign-in-methods)
+	GetSignInMethods(w http.ResponseWriter, r *http.Request)
+	// StartProviderSignIn Begin signing in through an identity provider.
+	// (POST /sign-ins)
+	StartProviderSignIn(w http.ResponseWriter, r *http.Request)
+	// FinishProviderSignIn Receive the answer of an identity provider.
+	// (GET /sign-ins/callback)
+	FinishProviderSignIn(w http.ResponseWriter, r *http.Request, params FinishProviderSignInParams)
+	// ListUsers List the accounts of the installation.
+	// (GET /users)
+	ListUsers(w http.ResponseWriter, r *http.Request, params ListUsersParams)
+	// CreateAccountReset Issue a one-time code that lets somebody set a new password.
+	// (POST /users/{userId}/reset)
+	CreateAccountReset(w http.ResponseWriter, r *http.Request, userID openapi_types.UUID)
 	// GetBuild Read the server's version.
 	// (GET /version)
 	GetBuild(w http.ResponseWriter, r *http.Request)
@@ -3083,15 +4181,48 @@ type ServerInterface interface {
 	// PutTarget Create or replace an application's settings in an environment.
 	// (PUT /workspaces/{workspaceId}/applications/{scopeId}/targets/{environmentId})
 	PutTarget(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, scopeID ScopeID, environmentID EnvironmentPath)
+	// ListAssets List assets at scopes the caller can read, or that such scopes reference.
+	// (GET /workspaces/{workspaceId}/assets)
+	ListAssets(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, params ListAssetsParams)
+	// ArchiveAsset Archive an asset.
+	// (DELETE /workspaces/{workspaceId}/assets/{assetId})
+	ArchiveAsset(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, assetID AssetPath)
+	// GetAsset Read an asset.
+	// (GET /workspaces/{workspaceId}/assets/{assetId})
+	GetAsset(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, assetID AssetPath)
+	// ListAssetVersions List an asset's versions, newest first.
+	// (GET /workspaces/{workspaceId}/assets/{assetId}/versions)
+	ListAssetVersions(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, assetID AssetPath, params ListAssetVersionsParams)
+	// ReadAsset Download one version.
+	// (GET /workspaces/{workspaceId}/assets/{assetId}/versions/{version}/content)
+	ReadAsset(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, assetID AssetPath, version int)
 	// ListAudits List audit records, newest first.
 	// (GET /workspaces/{workspaceId}/audit)
 	ListAudits(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, params ListAuditsParams)
 	// GetCheckpoint Read the signed checkpoint of the newest sealed record.
 	// (GET /workspaces/{workspaceId}/audit/checkpoint)
 	GetCheckpoint(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID)
+	// ListDestinations List where audit records are delivered, and whether delivery works.
+	// (GET /workspaces/{workspaceId}/audit/destinations)
+	ListDestinations(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID)
+	// CreateDestination Deliver sealed audit records to an HTTPS endpoint.
+	// (POST /workspaces/{workspaceId}/audit/destinations)
+	CreateDestination(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID)
+	// DeleteDestination Stop delivering to a destination and forget it.
+	// (DELETE /workspaces/{workspaceId}/audit/destinations/{destinationId})
+	DeleteDestination(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, destinationID DestinationID)
+	// GetDestination Read a destination and the state of its delivery.
+	// (GET /workspaces/{workspaceId}/audit/destinations/{destinationId})
+	GetDestination(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, destinationID DestinationID)
+	// UpdateDestination Rename, enable, or disable a destination, or replace its credential.
+	// (PATCH /workspaces/{workspaceId}/audit/destinations/{destinationId})
+	UpdateDestination(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, destinationID DestinationID)
 	// ExportAudits Export sealed audit records in sequence order.
 	// (POST /workspaces/{workspaceId}/audit/export)
 	ExportAudits(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, params ExportAuditsParams)
+	// RestartAudits Continue a broken audit log in a new segment.
+	// (POST /workspaces/{workspaceId}/audit/restart)
+	RestartAudits(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID)
 	// GetRetention Read how long audit records are kept.
 	// (GET /workspaces/{workspaceId}/audit/retention)
 	GetRetention(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID)
@@ -3206,6 +4337,15 @@ type ServerInterface interface {
 	// DeleteGrant Remove a grant.
 	// (DELETE /workspaces/{workspaceId}/grants/{grantId})
 	DeleteGrant(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, grantID openapi_types.UUID)
+	// ListGroupMappings List the roles that an identity provider's groups give.
+	// (GET /workspaces/{workspaceId}/group-mappings)
+	ListGroupMappings(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, params ListGroupMappingsParams)
+	// CreateGroupMapping Give a role to everyone in an identity provider's group.
+	// (POST /workspaces/{workspaceId}/group-mappings)
+	CreateGroupMapping(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID)
+	// DeleteGroupMapping Delete a group mapping and every grant it made.
+	// (DELETE /workspaces/{workspaceId}/group-mappings/{mappingId})
+	DeleteGroupMapping(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, mappingID openapi_types.UUID)
 	// ListInstances List instances.
 	// (GET /workspaces/{workspaceId}/instances)
 	ListInstances(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, params ListInstancesParams)
@@ -3293,6 +4433,15 @@ type ServerInterface interface {
 	// GetManifest Read a release's files, variables, and workload.
 	// (GET /workspaces/{workspaceId}/releases/{releaseId}/manifest)
 	GetManifest(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, releaseID ReleaseID)
+	// GetContentRetention Read how long releases and revisions keep the assets they use.
+	// (GET /workspaces/{workspaceId}/retention)
+	GetContentRetention(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID)
+	// SetContentRetention Replace the content retention rule.
+	// (PUT /workspaces/{workspaceId}/retention)
+	SetContentRetention(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID)
+	// PreviewContentRetention Show what a content retention rule would remove, without changing it.
+	// (GET /workspaces/{workspaceId}/retention/preview)
+	PreviewContentRetention(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, params PreviewContentRetentionParams)
 	// ListRevisions List revisions, newest first.
 	// (GET /workspaces/{workspaceId}/revisions)
 	ListRevisions(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, params ListRevisionsParams)
@@ -3302,6 +4451,18 @@ type ServerInterface interface {
 	// InspectRevision List the entry versions a revision wrote, including deletions.
 	// (GET /workspaces/{workspaceId}/revisions/{number}/entries)
 	InspectRevision(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, number int64, params InspectRevisionParams)
+	// ListRoles List built-in and custom roles.
+	// (GET /workspaces/{workspaceId}/roles)
+	ListRoles(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID)
+	// CreateRole Define a custom role.
+	// (POST /workspaces/{workspaceId}/roles)
+	CreateRole(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID)
+	// DeleteRole Delete a custom role.
+	// (DELETE /workspaces/{workspaceId}/roles/{roleId})
+	DeleteRole(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, roleID openapi_types.UUID)
+	// UpdateRole Change a custom role for everyone who holds it.
+	// (PATCH /workspaces/{workspaceId}/roles/{roleId})
+	UpdateRole(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, roleID openapi_types.UUID)
 	// ListScopes List the scope tree.
 	// (GET /workspaces/{workspaceId}/scopes)
 	ListScopes(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, params ListScopesParams)
@@ -3326,6 +4487,12 @@ type ServerInterface interface {
 	// GetSecret Read a secret's metadata.
 	// (GET /workspaces/{workspaceId}/secrets/{secretId})
 	GetSecret(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, secretID SecretID)
+	// ReleaseSecret Create releases with the newest version for every outdated application.
+	// (POST /workspaces/{workspaceId}/secrets/{secretId}/releases)
+	ReleaseSecret(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, secretID SecretID, params ReleaseSecretParams)
+	// ListSecretUsage List the applications that use a secret and whether they have its newest version.
+	// (GET /workspaces/{workspaceId}/secrets/{secretId}/usage)
+	ListSecretUsage(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, secretID SecretID, params ListSecretUsageParams)
 	// ListVersions List a secret's versions, newest first.
 	// (GET /workspaces/{workspaceId}/secrets/{secretId}/versions)
 	ListVersions(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, secretID SecretID, params ListVersionsParams)
@@ -3347,6 +4514,24 @@ type ServerInterface interface {
 	// RevokeToken Revoke an API token.
 	// (DELETE /workspaces/{workspaceId}/tokens/{tokenId})
 	RevokeToken(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, tokenID openapi_types.UUID)
+	// ListUploads List the caller's unfinished uploads.
+	// (GET /workspaces/{workspaceId}/uploads)
+	ListUploads(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, params ListUploadsParams)
+	// CreateUpload Start uploading an asset version, or resume an identical unfinished upload.
+	// (POST /workspaces/{workspaceId}/uploads)
+	CreateUpload(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID)
+	// CancelUpload Abandon an upload and delete what it stored.
+	// (DELETE /workspaces/{workspaceId}/uploads/{uploadId})
+	CancelUpload(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, uploadID UploadPath)
+	// GetUpload Read an upload's progress.
+	// (GET /workspaces/{workspaceId}/uploads/{uploadId})
+	GetUpload(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, uploadID UploadPath)
+	// CompleteUpload Verify the digest and create the version.
+	// (POST /workspaces/{workspaceId}/uploads/{uploadId}/complete)
+	CompleteUpload(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, uploadID UploadPath)
+	// WriteUpload Send the next part.
+	// (PUT /workspaces/{workspaceId}/uploads/{uploadId}/content)
+	WriteUpload(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, uploadID UploadPath, params WriteUploadParams)
 }
 
 // ServerInterfaceWrapper converts contexts to parameters.
@@ -3357,6 +4542,20 @@ type ServerInterfaceWrapper struct {
 }
 
 type MiddlewareFunc func(http.Handler) http.Handler
+
+// CompleteAccountReset operation middleware
+func (siw *ServerInterfaceWrapper) CompleteAccountReset(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CompleteAccountReset(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
 
 // ListInstallationAudits operation middleware
 func (siw *ServerInterfaceWrapper) ListInstallationAudits(w http.ResponseWriter, r *http.Request) {
@@ -3513,6 +4712,112 @@ func (siw *ServerInterfaceWrapper) GetInstallationCheckpoint(w http.ResponseWrit
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetInstallationCheckpoint(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListInstallationDestinations operation middleware
+func (siw *ServerInterfaceWrapper) ListInstallationDestinations(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListInstallationDestinations(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateInstallationDestination operation middleware
+func (siw *ServerInterfaceWrapper) CreateInstallationDestination(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateInstallationDestination(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteInstallationDestination operation middleware
+func (siw *ServerInterfaceWrapper) DeleteInstallationDestination(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "destinationId" -------------
+	var destinationID DestinationID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "destinationId", r.PathValue("destinationId"), &destinationID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "destinationId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteInstallationDestination(w, r, destinationID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetInstallationDestination operation middleware
+func (siw *ServerInterfaceWrapper) GetInstallationDestination(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "destinationId" -------------
+	var destinationID DestinationID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "destinationId", r.PathValue("destinationId"), &destinationID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "destinationId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetInstallationDestination(w, r, destinationID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateInstallationDestination operation middleware
+func (siw *ServerInterfaceWrapper) UpdateInstallationDestination(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "destinationId" -------------
+	var destinationID DestinationID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "destinationId", r.PathValue("destinationId"), &destinationID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "destinationId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateInstallationDestination(w, r, destinationID)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -3687,6 +4992,20 @@ func (siw *ServerInterfaceWrapper) GetAuditKey(w http.ResponseWriter, r *http.Re
 	handler.ServeHTTP(w, r)
 }
 
+// RestartInstallationAudits operation middleware
+func (siw *ServerInterfaceWrapper) RestartInstallationAudits(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RestartInstallationAudits(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetInstallationRetention operation middleware
 func (siw *ServerInterfaceWrapper) GetInstallationRetention(w http.ResponseWriter, r *http.Request) {
 
@@ -3761,11 +5080,171 @@ func (siw *ServerInterfaceWrapper) VerifyInstallationAudits(w http.ResponseWrite
 	handler.ServeHTTP(w, r)
 }
 
+// ListIdentityProviders operation middleware
+func (siw *ServerInterfaceWrapper) ListIdentityProviders(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListIdentityProviders(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateIdentityProvider operation middleware
+func (siw *ServerInterfaceWrapper) CreateIdentityProvider(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateIdentityProvider(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteIdentityProvider operation middleware
+func (siw *ServerInterfaceWrapper) DeleteIdentityProvider(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "providerId" -------------
+	var providerID openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "providerId", r.PathValue("providerId"), &providerID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "providerId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteIdentityProvider(w, r, providerID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateIdentityProvider operation middleware
+func (siw *ServerInterfaceWrapper) UpdateIdentityProvider(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "providerId" -------------
+	var providerID openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "providerId", r.PathValue("providerId"), &providerID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "providerId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateIdentityProvider(w, r, providerID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListMasterKeys operation middleware
+func (siw *ServerInterfaceWrapper) ListMasterKeys(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListMasterKeys(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ActivateMasterKey operation middleware
+func (siw *ServerInterfaceWrapper) ActivateMasterKey(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "keyId" -------------
+	var keyID string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "keyId", r.PathValue("keyId"), &keyID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "keyId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ActivateMasterKey(w, r, keyID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetPrincipal operation middleware
 func (siw *ServerInterfaceWrapper) GetPrincipal(w http.ResponseWriter, r *http.Request) {
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetPrincipal(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// LinkIdentity operation middleware
+func (siw *ServerInterfaceWrapper) LinkIdentity(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.LinkIdentity(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UnlinkIdentity operation middleware
+func (siw *ServerInterfaceWrapper) UnlinkIdentity(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "identityId" -------------
+	var identityID openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "identityId", r.PathValue("identityId"), &identityID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "identityId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UnlinkIdentity(w, r, identityID)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -3789,11 +5268,133 @@ func (siw *ServerInterfaceWrapper) ChangePassword(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
+// ReplaceRecoveryCodes operation middleware
+func (siw *ServerInterfaceWrapper) ReplaceRecoveryCodes(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReplaceRecoveryCodes(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateSecondFactor operation middleware
+func (siw *ServerInterfaceWrapper) CreateSecondFactor(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateSecondFactor(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteSecondFactor operation middleware
+func (siw *ServerInterfaceWrapper) DeleteSecondFactor(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "factorId" -------------
+	var factorID openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "factorId", r.PathValue("factorId"), &factorID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "factorId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteSecondFactor(w, r, factorID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ConfirmSecondFactor operation middleware
+func (siw *ServerInterfaceWrapper) ConfirmSecondFactor(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "factorId" -------------
+	var factorID openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "factorId", r.PathValue("factorId"), &factorID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "factorId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ConfirmSecondFactor(w, r, factorID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAccountSecurity operation middleware
+func (siw *ServerInterfaceWrapper) GetAccountSecurity(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAccountSecurity(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // CreateSession operation middleware
 func (siw *ServerInterfaceWrapper) CreateSession(w http.ResponseWriter, r *http.Request) {
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.CreateSession(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetSignInChallenge operation middleware
+func (siw *ServerInterfaceWrapper) GetSignInChallenge(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetSignInChallenge(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AnswerSignInChallenge operation middleware
+func (siw *ServerInterfaceWrapper) AnswerSignInChallenge(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AnswerSignInChallenge(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -3836,6 +5437,191 @@ func (siw *ServerInterfaceWrapper) CompleteSetup(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.CompleteSetup(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetSignInMethods operation middleware
+func (siw *ServerInterfaceWrapper) GetSignInMethods(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetSignInMethods(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// StartProviderSignIn operation middleware
+func (siw *ServerInterfaceWrapper) StartProviderSignIn(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StartProviderSignIn(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// FinishProviderSignIn operation middleware
+func (siw *ServerInterfaceWrapper) FinishProviderSignIn(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params FinishProviderSignInParams
+
+	// ------------- Optional query parameter "state" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "state", r.URL.Query(), &params.State, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "state"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "state", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "code" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "code", r.URL.Query(), &params.Code, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "code"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "code", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "iss" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "iss", r.URL.Query(), &params.Iss, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "iss"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "iss", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "error" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "error", r.URL.Query(), &params.Error, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "error"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "error", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.FinishProviderSignIn(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListUsers operation middleware
+func (siw *ServerInterfaceWrapper) ListUsers(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListUsersParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "email" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "email", r.URL.Query(), &params.Email, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "email"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "email", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListUsers(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateAccountReset operation middleware
+func (siw *ServerInterfaceWrapper) CreateAccountReset(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "userId" -------------
+	var userID openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "userId", r.PathValue("userId"), &userID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "userId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateAccountReset(w, r, userID)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -4399,6 +6185,265 @@ func (siw *ServerInterfaceWrapper) PutTarget(w http.ResponseWriter, r *http.Requ
 	handler.ServeHTTP(w, r)
 }
 
+// ListAssets operation middleware
+func (siw *ServerInterfaceWrapper) ListAssets(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListAssetsParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "scopeId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "scopeId", r.URL.Query(), &params.ScopeID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "scopeId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "scopeId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "archived" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "archived", r.URL.Query(), &params.Archived, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "archived"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "archived", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAssets(w, r, workspaceID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ArchiveAsset operation middleware
+func (siw *ServerInterfaceWrapper) ArchiveAsset(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "assetId" -------------
+	var assetID AssetPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "assetId", r.PathValue("assetId"), &assetID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "assetId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ArchiveAsset(w, r, workspaceID, assetID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetAsset operation middleware
+func (siw *ServerInterfaceWrapper) GetAsset(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "assetId" -------------
+	var assetID AssetPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "assetId", r.PathValue("assetId"), &assetID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "assetId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetAsset(w, r, workspaceID, assetID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListAssetVersions operation middleware
+func (siw *ServerInterfaceWrapper) ListAssetVersions(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "assetId" -------------
+	var assetID AssetPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "assetId", r.PathValue("assetId"), &assetID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "assetId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListAssetVersionsParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListAssetVersions(w, r, workspaceID, assetID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ReadAsset operation middleware
+func (siw *ServerInterfaceWrapper) ReadAsset(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "assetId" -------------
+	var assetID AssetPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "assetId", r.PathValue("assetId"), &assetID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "assetId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "version" -------------
+	var version int
+
+	err = runtime.BindStyledParameterWithOptions("simple", "version", r.PathValue("version"), &version, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "version", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReadAsset(w, r, workspaceID, assetID, version)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListAudits operation middleware
 func (siw *ServerInterfaceWrapper) ListAudits(w http.ResponseWriter, r *http.Request) {
 
@@ -4610,6 +6655,163 @@ func (siw *ServerInterfaceWrapper) GetCheckpoint(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
+// ListDestinations operation middleware
+func (siw *ServerInterfaceWrapper) ListDestinations(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListDestinations(w, r, workspaceID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateDestination operation middleware
+func (siw *ServerInterfaceWrapper) CreateDestination(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateDestination(w, r, workspaceID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteDestination operation middleware
+func (siw *ServerInterfaceWrapper) DeleteDestination(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "destinationId" -------------
+	var destinationID DestinationID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "destinationId", r.PathValue("destinationId"), &destinationID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "destinationId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteDestination(w, r, workspaceID, destinationID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetDestination operation middleware
+func (siw *ServerInterfaceWrapper) GetDestination(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "destinationId" -------------
+	var destinationID DestinationID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "destinationId", r.PathValue("destinationId"), &destinationID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "destinationId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetDestination(w, r, workspaceID, destinationID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateDestination operation middleware
+func (siw *ServerInterfaceWrapper) UpdateDestination(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "destinationId" -------------
+	var destinationID DestinationID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "destinationId", r.PathValue("destinationId"), &destinationID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "destinationId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateDestination(w, r, workspaceID, destinationID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ExportAudits operation middleware
 func (siw *ServerInterfaceWrapper) ExportAudits(w http.ResponseWriter, r *http.Request) {
 
@@ -4773,6 +6975,32 @@ func (siw *ServerInterfaceWrapper) ExportAudits(w http.ResponseWriter, r *http.R
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ExportAudits(w, r, workspaceID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RestartAudits operation middleware
+func (siw *ServerInterfaceWrapper) RestartAudits(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RestartAudits(w, r, workspaceID)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -6473,6 +8701,122 @@ func (siw *ServerInterfaceWrapper) DeleteGrant(w http.ResponseWriter, r *http.Re
 	handler.ServeHTTP(w, r)
 }
 
+// ListGroupMappings operation middleware
+func (siw *ServerInterfaceWrapper) ListGroupMappings(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListGroupMappingsParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListGroupMappings(w, r, workspaceID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateGroupMapping operation middleware
+func (siw *ServerInterfaceWrapper) CreateGroupMapping(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateGroupMapping(w, r, workspaceID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteGroupMapping operation middleware
+func (siw *ServerInterfaceWrapper) DeleteGroupMapping(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "mappingId" -------------
+	var mappingID openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "mappingId", r.PathValue("mappingId"), &mappingID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "mappingId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteGroupMapping(w, r, workspaceID, mappingID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListInstances operation middleware
 func (siw *ServerInterfaceWrapper) ListInstances(w http.ResponseWriter, r *http.Request) {
 
@@ -7915,6 +10259,152 @@ func (siw *ServerInterfaceWrapper) GetManifest(w http.ResponseWriter, r *http.Re
 	handler.ServeHTTP(w, r)
 }
 
+// GetContentRetention operation middleware
+func (siw *ServerInterfaceWrapper) GetContentRetention(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetContentRetention(w, r, workspaceID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetContentRetention operation middleware
+func (siw *ServerInterfaceWrapper) SetContentRetention(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetContentRetention(w, r, workspaceID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PreviewContentRetention operation middleware
+func (siw *ServerInterfaceWrapper) PreviewContentRetention(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params PreviewContentRetentionParams
+
+	// ------------- Optional query parameter "releaseCount" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "releaseCount", r.URL.Query(), &params.ReleaseCount, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "releaseCount"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "releaseCount", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "releaseDays" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "releaseDays", r.URL.Query(), &params.ReleaseDays, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "releaseDays"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "releaseDays", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "revisionCount" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "revisionCount", r.URL.Query(), &params.RevisionCount, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "revisionCount"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "revisionCount", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "revisionDays" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "revisionDays", r.URL.Query(), &params.RevisionDays, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "revisionDays"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "revisionDays", Err: err})
+		}
+		return
+	}
+
+	// ------------- Required query parameter "graceDays" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "graceDays", r.URL.Query(), &params.GraceDays, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "graceDays"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "graceDays", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PreviewContentRetention(w, r, workspaceID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListRevisions operation middleware
 func (siw *ServerInterfaceWrapper) ListRevisions(w http.ResponseWriter, r *http.Request) {
 
@@ -8060,6 +10550,128 @@ func (siw *ServerInterfaceWrapper) InspectRevision(w http.ResponseWriter, r *htt
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.InspectRevision(w, r, workspaceID, number, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListRoles operation middleware
+func (siw *ServerInterfaceWrapper) ListRoles(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListRoles(w, r, workspaceID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateRole operation middleware
+func (siw *ServerInterfaceWrapper) CreateRole(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateRole(w, r, workspaceID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteRole operation middleware
+func (siw *ServerInterfaceWrapper) DeleteRole(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "roleId" -------------
+	var roleID openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "roleId", r.PathValue("roleId"), &roleID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "roleId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteRole(w, r, workspaceID, roleID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// UpdateRole operation middleware
+func (siw *ServerInterfaceWrapper) UpdateRole(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "roleId" -------------
+	var roleID openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "roleId", r.PathValue("roleId"), &roleID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "roleId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UpdateRole(w, r, workspaceID, roleID)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -8452,6 +11064,121 @@ func (siw *ServerInterfaceWrapper) GetSecret(w http.ResponseWriter, r *http.Requ
 	handler.ServeHTTP(w, r)
 }
 
+// ReleaseSecret operation middleware
+func (siw *ServerInterfaceWrapper) ReleaseSecret(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "secretId" -------------
+	var secretID SecretID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "secretId", r.PathValue("secretId"), &secretID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "secretId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ReleaseSecretParams
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ReleaseSecret(w, r, workspaceID, secretID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListSecretUsage operation middleware
+func (siw *ServerInterfaceWrapper) ListSecretUsage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "secretId" -------------
+	var secretID SecretID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "secretId", r.PathValue("secretId"), &secretID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "secretId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListSecretUsageParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListSecretUsage(w, r, workspaceID, secretID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListVersions operation middleware
 func (siw *ServerInterfaceWrapper) ListVersions(w http.ResponseWriter, r *http.Request) {
 
@@ -8792,6 +11519,243 @@ func (siw *ServerInterfaceWrapper) RevokeToken(w http.ResponseWriter, r *http.Re
 	handler.ServeHTTP(w, r)
 }
 
+// ListUploads operation middleware
+func (siw *ServerInterfaceWrapper) ListUploads(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListUploadsParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListUploads(w, r, workspaceID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateUpload operation middleware
+func (siw *ServerInterfaceWrapper) CreateUpload(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateUpload(w, r, workspaceID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CancelUpload operation middleware
+func (siw *ServerInterfaceWrapper) CancelUpload(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "uploadId" -------------
+	var uploadID UploadPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "uploadId", r.PathValue("uploadId"), &uploadID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "uploadId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CancelUpload(w, r, workspaceID, uploadID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetUpload operation middleware
+func (siw *ServerInterfaceWrapper) GetUpload(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "uploadId" -------------
+	var uploadID UploadPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "uploadId", r.PathValue("uploadId"), &uploadID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "uploadId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetUpload(w, r, workspaceID, uploadID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CompleteUpload operation middleware
+func (siw *ServerInterfaceWrapper) CompleteUpload(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "uploadId" -------------
+	var uploadID UploadPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "uploadId", r.PathValue("uploadId"), &uploadID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "uploadId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CompleteUpload(w, r, workspaceID, uploadID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// WriteUpload operation middleware
+func (siw *ServerInterfaceWrapper) WriteUpload(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "uploadId" -------------
+	var uploadID UploadPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "uploadId", r.PathValue("uploadId"), &uploadID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "uploadId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params WriteUploadParams
+
+	// ------------- Required query parameter "offset" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "offset", r.URL.Query(), &params.Offset, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "offset"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "offset", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.WriteUpload(w, r, workspaceID, uploadID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 type UnescapedCookieParamError struct {
 	ParamName string
 	Err       error
@@ -8917,8 +11881,27 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/setup", wrapper.CompleteSetup)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/sessions", wrapper.CreateSession)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/sessions/current", wrapper.DeleteSession)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/sessions/challenge", wrapper.GetSignInChallenge)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/sessions/challenge", wrapper.AnswerSignInChallenge)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/sign-in-methods", wrapper.GetSignInMethods)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/sign-ins", wrapper.StartProviderSignIn)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/sign-ins/callback", wrapper.FinishProviderSignIn)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/account-resets/complete", wrapper.CompleteAccountReset)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/me", wrapper.GetPrincipal)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/me/password", wrapper.ChangePassword)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/me/security", wrapper.GetAccountSecurity)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/me/second-factors", wrapper.CreateSecondFactor)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/me/second-factors/{factorId}/confirm", wrapper.ConfirmSecondFactor)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/me/second-factors/{factorId}", wrapper.DeleteSecondFactor)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/me/recovery-codes", wrapper.ReplaceRecoveryCodes)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/me/identities", wrapper.LinkIdentity)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/me/identities/{identityId}", wrapper.UnlinkIdentity)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/users", wrapper.ListUsers)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/users/{userId}/reset", wrapper.CreateAccountReset)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/identity-providers", wrapper.ListIdentityProviders)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/identity-providers", wrapper.CreateIdentityProvider)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/identity-providers/{providerId}", wrapper.DeleteIdentityProvider)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/identity-providers/{providerId}", wrapper.UpdateIdentityProvider)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces", wrapper.ListWorkspaces)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces", wrapper.CreateWorkspace)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}", wrapper.GetWorkspace)
@@ -8929,6 +11912,13 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/grants", wrapper.ListGrants)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/grants", wrapper.CreateGrant)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/workspaces/{workspaceId}/grants/{grantId}", wrapper.DeleteGrant)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/roles", wrapper.ListRoles)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/roles", wrapper.CreateRole)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/workspaces/{workspaceId}/roles/{roleId}", wrapper.DeleteRole)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/workspaces/{workspaceId}/roles/{roleId}", wrapper.UpdateRole)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/group-mappings", wrapper.ListGroupMappings)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/group-mappings", wrapper.CreateGroupMapping)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/workspaces/{workspaceId}/group-mappings/{mappingId}", wrapper.DeleteGroupMapping)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/tokens", wrapper.ListTokens)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/tokens", wrapper.CreateToken)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/workspaces/{workspaceId}/tokens/{tokenId}", wrapper.RevokeToken)
@@ -8959,9 +11949,25 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/revisions/{number}/entries", wrapper.InspectRevision)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/applications/{scopeId}/effective", wrapper.GetEffective)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/applications/{scopeId}/effective/content", wrapper.ReadEffective)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/assets", wrapper.ListAssets)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/workspaces/{workspaceId}/assets/{assetId}", wrapper.ArchiveAsset)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/assets/{assetId}", wrapper.GetAsset)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/assets/{assetId}/versions", wrapper.ListAssetVersions)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/assets/{assetId}/versions/{version}/content", wrapper.ReadAsset)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/uploads", wrapper.ListUploads)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/uploads", wrapper.CreateUpload)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/workspaces/{workspaceId}/uploads/{uploadId}", wrapper.CancelUpload)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/uploads/{uploadId}", wrapper.GetUpload)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/workspaces/{workspaceId}/uploads/{uploadId}/content", wrapper.WriteUpload)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/uploads/{uploadId}/complete", wrapper.CompleteUpload)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/retention", wrapper.GetContentRetention)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/workspaces/{workspaceId}/retention", wrapper.SetContentRetention)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/retention/preview", wrapper.PreviewContentRetention)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/secrets", wrapper.ListSecrets)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/secrets", wrapper.CreateSecret)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/secrets/{secretId}", wrapper.GetSecret)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/secrets/{secretId}/usage", wrapper.ListSecretUsage)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/secrets/{secretId}/releases", wrapper.ReleaseSecret)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/secrets/{secretId}/versions", wrapper.ListVersions)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/secrets/{secretId}/versions", wrapper.CreateVersion)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/secrets/{secretId}/versions/{version}/reveal", wrapper.RevealVersion)
@@ -9018,6 +12024,20 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/audit/checkpoint", wrapper.GetCheckpoint)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/audit/retention", wrapper.GetRetention)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/workspaces/{workspaceId}/audit/retention", wrapper.SetRetention)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/audit/restart", wrapper.RestartAudits)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/audit/destinations", wrapper.ListDestinations)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/audit/destinations", wrapper.CreateDestination)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/workspaces/{workspaceId}/audit/destinations/{destinationId}", wrapper.DeleteDestination)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/audit/destinations/{destinationId}", wrapper.GetDestination)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/workspaces/{workspaceId}/audit/destinations/{destinationId}", wrapper.UpdateDestination)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/audit/restart", wrapper.RestartInstallationAudits)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/audit/destinations", wrapper.ListInstallationDestinations)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/audit/destinations", wrapper.CreateInstallationDestination)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/audit/destinations/{destinationId}", wrapper.DeleteInstallationDestination)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/audit/destinations/{destinationId}", wrapper.GetInstallationDestination)
+	m.HandleFunc(http.MethodPatch+" "+options.BaseURL+"/audit/destinations/{destinationId}", wrapper.UpdateInstallationDestination)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/master-keys", wrapper.ListMasterKeys)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/master-keys/{keyId}/activation", wrapper.ActivateMasterKey)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/audit", wrapper.ListInstallationAudits)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/audit/export", wrapper.ExportInstallationAudits)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/audit/verification", wrapper.VerifyInstallationAudits)

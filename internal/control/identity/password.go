@@ -7,9 +7,18 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"net/http"
 	"strings"
 
+	"github.com/jackc/pgx/v5"
 	"golang.org/x/crypto/argon2"
+
+	"github.com/vontask/runtime/internal/control/access"
+	"github.com/vontask/runtime/internal/control/audit"
+	"github.com/vontask/runtime/internal/control/database"
+	"github.com/vontask/runtime/internal/control/fault"
+	"github.com/vontask/runtime/internal/control/httpapi"
+	"github.com/vontask/runtime/internal/control/httpapi/generated"
 )
 
 const (
@@ -90,4 +99,92 @@ func derive(ctx context.Context, password string, salt []byte) ([]byte, error) {
 	}()
 
 	return argon2.IDKey([]byte(password), salt, hashPasses, memoryKiB, hashThreads, keyLength), nil
+}
+
+func (handler *Handler) ChangePassword(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	principal, err := personal(ctx)
+
+	if err != nil {
+		httpapi.Fail(w, r, err)
+
+		return
+	}
+
+	var body generated.PasswordChange
+
+	if err := httpapi.Decode(r, &body); err != nil {
+		httpapi.Fail(w, r, err)
+
+		return
+	}
+
+	if err := handler.replace(ctx, principal, body); err != nil {
+		httpapi.Fail(w, r, err)
+
+		return
+	}
+
+	httpapi.Respond(w, r, http.StatusNoContent, nil)
+}
+
+func (handler *Handler) replace(ctx context.Context, principal access.Principal, body generated.PasswordChange) error {
+	// A stolen session must not allow unlimited guesses at the current password.
+	key := "password\n" + principal.ID.String()
+
+	if err := Spend(ctx, handler.pool, Budget{Key: key, Uses: guessLimit, Span: attemptWindow}); err != nil {
+		return err
+	}
+
+	var current *string
+
+	row := handler.pool.QueryRow(ctx, "SELECT password_hash FROM users WHERE id = $1", principal.ID)
+
+	if err := row.Scan(&current); err != nil {
+		return fmt.Errorf("read password: %w", err)
+	}
+
+	if current == nil {
+		return fault.Conflict("no_password", "This account has no password. An administrator can issue a reset code.")
+	}
+
+	matches, err := verify(ctx, body.CurrentPassword, *current)
+
+	if err != nil {
+		return err
+	}
+
+	if !matches {
+		return fault.New(http.StatusForbidden, "credentials_rejected", "The current password is incorrect.")
+	}
+
+	replacement, err := Hash(ctx, body.NewPassword)
+
+	if err != nil {
+		return err
+	}
+
+	return database.Transact(ctx, handler.pool, func(tx pgx.Tx) error {
+		const update = "UPDATE users SET password_hash = $2 WHERE id = $1 AND password_hash = $3"
+
+		tag, err := tx.Exec(ctx, update, principal.ID, replacement, current)
+
+		if err != nil {
+			return fmt.Errorf("change password: %w", err)
+		}
+
+		if tag.RowsAffected() == 0 {
+			return fault.Conflict("conflict", "The password was changed by another request.")
+		}
+
+		if err := revoke(ctx, tx, principal.ID, principal.Session); err != nil {
+			return err
+		}
+
+		if err := refund(ctx, tx, key); err != nil {
+			return err
+		}
+
+		return audit.Write(ctx, tx, audit.Record{Action: "password.changed", Kind: "user", Resource: principal.ID})
+	})
 }

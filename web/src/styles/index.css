@@ -332,3 +332,52 @@
         }
     }
 }
+
+/* Unlayered, so that it wins over the utilities that remove outlines where a background already marks the place. */
+[role="menuitem"]:focus-visible,
+[cmdk-item][data-selected="true"] {
+    outline: 2px solid var(--here);
+    outline-offset: -2px;
+}
+
+/*
+ * Forced colours drop backgrounds and shadows, which here carry borders, selection, and measured amounts. Borders that
+ * are transparent otherwise become visible, and the bars keep their own colours.
+ */
+@media (forced-colors: active) {
+    input:not([type="radio"]),
+    select,
+    textarea {
+        border: 1px solid FieldText !important;
+    }
+
+    button,
+    [role="dialog"],
+    [role="menu"],
+    [data-radix-collection-item][data-state] {
+        border: 1px solid transparent;
+    }
+
+    input:focus-visible,
+    select:focus-visible,
+    textarea:focus-visible {
+        outline: 2px solid Highlight !important;
+    }
+
+    [aria-current]:not([aria-current="false"]),
+    [aria-selected="true"],
+    label:has(> input[type="radio"]:checked) {
+        outline: 2px solid Highlight !important;
+        outline-offset: -2px;
+    }
+
+    [role="meter"],
+    [role="img"][aria-label] span,
+    .progress-segment {
+        forced-color-adjust: none;
+    }
+
+    [role="meter"] {
+        border: 1px solid CanvasText;
+    }
+}

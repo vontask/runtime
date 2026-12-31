@@ -87,10 +87,6 @@ type Journal struct {
 	broken  bool
 	drifts  map[string]*protocol.Record
 	pressed bool
-
-	// offered is the loss summary being delivered. It must not change until it is acknowledged, or the control plane
-	// could not recognise it as a repeat.
-	offered *protocol.Loss
 }
 
 // heading is the durable part that changes in place.
@@ -110,6 +106,10 @@ type heading struct {
 	Offset int64 `json:"offset"`
 
 	Lost *protocol.Loss `json:"lost,omitempty"`
+
+	// Offered is the loss summary being delivered. It must not change until it is acknowledged, even across a restart,
+	// or the control plane could not recognise it as a repeat.
+	Offered *protocol.Loss `json:"offered,omitempty"`
 }
 
 type frame struct {
@@ -232,6 +232,10 @@ func (journal *Journal) Admits() bool {
 
 	journal.broken = false
 
+	if journal.header.Lost != nil {
+		notify(journal.arrived)
+	}
+
 	return journal.fits(widest, ordinary)
 }
 
@@ -247,11 +251,17 @@ func (journal *Journal) Batch(limit int) (protocol.Batch, bool, error) {
 		return batch, false, nil
 	}
 
-	if lost := journal.header.Lost; lost != nil && journal.offered == nil {
-		journal.offered = &protocol.Loss{Counts: maps.Clone(lost.Counts), First: lost.First, Last: lost.Last}
+	if lost := journal.header.Lost; lost != nil && journal.header.Offered == nil {
+		header := journal.header
+		header.Offered = &protocol.Loss{Counts: maps.Clone(lost.Counts), First: lost.First, Last: lost.Last}
+
+		// A summary that could change after a restart waits until the disk accepts it. Records do not.
+		if journal.save(header) != nil {
+			journal.broken = true
+		}
 	}
 
-	batch.Lost = journal.offered
+	batch.Lost = journal.header.Offered
 
 	for _, item := range journal.frames[:min(limit, len(journal.frames))] {
 		record, _, err := journal.read(item.offset)
@@ -297,6 +307,7 @@ func (journal *Journal) Acknowledge(batch protocol.Batch, receipt protocol.Recei
 
 	if settled {
 		header.Lost = subtractLoss(header.Lost, batch.Lost)
+		header.Offered = nil
 	}
 
 	if count == 0 && !settled {
@@ -307,10 +318,6 @@ func (journal *Journal) Acknowledge(batch protocol.Batch, receipt protocol.Recei
 		journal.broken = true
 
 		return false, err
-	}
-
-	if settled {
-		journal.offered = nil
 	}
 
 	journal.frames = slices.Delete(journal.frames, 0, count)

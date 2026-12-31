@@ -10,6 +10,8 @@ import {AccountPanel} from "./account-panel";
 import {EnvironmentPanel} from "./environment-panel";
 import {GeneralPanel} from "./general-panel";
 import {MemberPanel} from "./member-panel";
+import {RetentionPanel} from "./retention-panel";
+import {RolePanel} from "./role-panel";
 import {TokenPanel} from "./token-panel";
 
 interface Panel {
@@ -22,8 +24,10 @@ interface Panel {
 const PANELS: readonly Panel[] = [
     {key: "environments", label: "Environments", view: EnvironmentPanel, allowed: () => true},
     {key: "members", label: "Members", view: MemberPanel, allowed: ({holds}) => holds("access.manage")},
+    {key: "roles", label: "Roles", view: RolePanel, allowed: ({holds}) => holds("access.manage")},
     {key: "tokens", label: "API tokens", view: TokenPanel, allowed: ({can}) => can("token.manage")},
     {key: "policies", label: "Policies", view: PolicyPanel, allowed: ({holds}) => holds("config.read")},
+    {key: "retention", label: "Retention", view: RetentionPanel, allowed: ({can}) => can("config.read")},
     {key: "workspace", label: "Workspace", view: GeneralPanel, allowed: ({can}) => can("workspace.manage")},
     {key: "account", label: "Account", view: AccountPanel, allowed: ({principal}) => principal.kind === "user"},
 ];

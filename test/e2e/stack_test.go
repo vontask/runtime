@@ -567,7 +567,7 @@ func filter(instance string) string {
 	return "label=com.vontask.runtime.instance=" + instance
 }
 
-// discard removes the containers of every instance this agent has held, and no others.
+// discard removes the containers of every instance this agent has held and the networks it created, and no others.
 func (stack *stack) discard() {
 	instances, err := filepath.Glob(filepath.Join(stack.directory, "agent", "instances", "*"))
 
@@ -589,6 +589,46 @@ func (stack *stack) discard() {
 			if err := exec.Command("docker", "rm", "--force", "--volumes", id).Run(); err != nil {
 				stack.t.Errorf("remove container %s: %v", id, err)
 			}
+		}
+	}
+
+	stack.disconnect()
+}
+
+func (stack *stack) disconnect() {
+	content, err := os.ReadFile(filepath.Join(stack.directory, "agent", "identity.json"))
+
+	if os.IsNotExist(err) {
+		return
+	}
+
+	var stored struct {
+		Identity struct {
+			AgentID string `json:"agentId"`
+		} `json:"identity"`
+	}
+
+	if err := errors.Join(err, json.Unmarshal(content, &stored)); err != nil {
+		stack.t.Errorf("read agent identity: %v", err)
+
+		return
+	}
+
+	// An agent that never enrolled has created nothing.
+	if stored.Identity.AgentID == "" {
+		return
+	}
+
+	owner := "label=com.vontask.runtime.agent=" + stored.Identity.AgentID
+	listed, err := exec.Command("docker", "network", "ls", "--quiet", "--filter", owner).Output()
+
+	if err != nil {
+		stack.t.Errorf("list networks: %v", err)
+	}
+
+	for _, id := range strings.Fields(string(listed)) {
+		if err := exec.Command("docker", "network", "rm", id).Run(); err != nil {
+			stack.t.Errorf("remove network %s: %v", id, err)
 		}
 	}
 }

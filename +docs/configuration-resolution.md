@@ -6,7 +6,7 @@ environment. It is a pure function. The same revision and target always produce 
 ## Annotated Contents
 
 - [Layers](#layers) - **Mandatory:** The order in which scopes and environments apply.
-- [Entry kinds](#entry-kinds) - **Mandatory:** Files, patches, exclusions, variables, and workloads.
+- [Entry kinds](#entry-kinds) - **Mandatory:** Files, assets, patches, exclusions, variables, and workloads.
 - [Selection and protection](#selection-and-protection) - **Mandatory:** Selectors and mandatory entries.
 - [Semantic patches](#semantic-patches) - **Mandatory:** Operations, list handling, and conflicts.
 - [Format support](#format-support) - **Mandatory:** What each format preserves.
@@ -25,8 +25,10 @@ An environment layer at a shared scope is weaker than a general entry at a more 
 
 - **File.** Replaces whatever earlier layers produced at that path, including their patches. Holds bytes, an executable
   flag, and a template flag.
+- **Asset.** Behaves like a file whose bytes are one exact version of an asset, as `asset-storage.md` describes. It is
+  never a template.
 - **Patch.** Changes the structured document produced by earlier layers. A patch with nothing beneath it fails with
-  `patch_without_base`.
+  `patch_without_base`, and one on an asset fails with `patch_on_asset`.
 - **Exclusion.** Removes the inherited file at that path. A more specific layer may add the path again.
 - **Variable.** Defines one name as a literal or a secret reference. The most specific definition replaces the whole
   definition, including its source.
@@ -43,8 +45,8 @@ A shared entry may list scope IDs to include or exclude. An ID covers its whole 
 entry is skipped for that application and does not hide anything beneath it. An entry cannot use both lists.
 
 A mandatory entry cannot be replaced, patched, excluded, or redefined by a more specific scope. Publication rejects
-the attempt with `mandatory_override`. Resolution enforces the rule again. The entry's own scope may still
-vary it by environment.
+the attempt with `mandatory_override`. Resolution enforces the rule again. The entry's own scope may still vary it by
+environment. Making, changing, or removing a mandatory entry needs `config.enforce`.
 
 ## Semantic patches
 
@@ -110,11 +112,11 @@ valid reference is left alone, so shell expansions such as `${HOME}` survive.
 
 A release records public literals and exact secret versions. It never contains a secret value. The agent receives values
 with the operation that needs them and substitutes them while staging. Values are inserted verbatim and are never
-expanded again.
+expanded again. A new secret version reaches an application only through a new release, as `key-rotation.md` defines.
 
-The `runtime.` prefix is reserved. The agent supplies `runtime.instance.id` and `runtime.instance.name`, which differ
-between replicas of one release. Defining a reserved name fails with `variable_reserved`. Referencing one that does not
-exist fails with `variable_undefined`.
+The `runtime.` prefix is reserved for values the agent supplies for each instance, which `agent-protocol.md` lists. A
+release never contains them. Defining a reserved name fails with `variable_reserved`. Referencing one that does not
+exist, or the port of a name the workload does not declare, fails with `variable_undefined`.
 
 ## Provenance
 

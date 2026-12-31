@@ -80,26 +80,22 @@ function Drawer(): ReactElement {
     );
 }
 
-function FeedStatus(): ReactElement | null {
+function FeedStatus(): ReactElement {
     const {feed} = useWorkspace();
 
-    if (feed !== "lost") {
-        return null;
-    }
-
+    // The region is always present, because one that arrives with its text is often not announced.
     return (
-        <Tooltip content="Live updates stopped. This page refreshes every 15 seconds until they return.">
-            <span role="status" tabIndex={0} className="flex items-center gap-1.5 px-2 text-note text-warn">
-                <Glyph tone="unknown" />
-                <span className="max-sm:sr-only">Reconnecting</span>
-            </span>
-        </Tooltip>
+        <span role="status" className="contents">
+            {feed === "lost" && (
+                <Tooltip content="Live updates stopped. This page refreshes every 15 seconds until they return.">
+                    <span tabIndex={0} className="flex items-center gap-1.5 px-2 text-note text-warn">
+                        <Glyph tone="unknown" />
+                        <span className="max-sm:sr-only">Reconnecting</span>
+                    </span>
+                </Tooltip>
+            )}
+        </span>
     );
-}
-
-function isTyping(target: EventTarget | null): boolean {
-    return target instanceof HTMLElement
-        && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
 }
 
 export function Shell(): ReactElement {
@@ -115,9 +111,8 @@ export function Shell(): ReactElement {
 
     useEffect(() => {
         function handle(event: KeyboardEvent): void {
-            const chord: boolean = event.key.toLowerCase() === "k" && (event.ctrlKey || event.metaKey);
-
-            if (chord || (event.key === "/" && !isTyping(event.target))) {
+            // A shortcut of one character would fire for people who dictate or who press keys by accident.
+            if (event.key.toLowerCase() === "k" && (event.ctrlKey || event.metaKey)) {
                 event.preventDefault();
 
                 setPaletteOpen(true);

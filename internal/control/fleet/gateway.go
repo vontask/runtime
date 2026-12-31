@@ -2,6 +2,7 @@ package fleet
 
 import (
 	"context"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -57,6 +58,8 @@ func (handler *Handler) Gateway() http.Handler {
 	router.HandleFunc("POST "+protocol.PathOperations+"/{id}/results", handler.authenticated(handler.serveResult))
 	router.HandleFunc("POST "+protocol.PathEvidence, handler.authenticated(handler.serveEvidence))
 	router.HandleFunc("GET "+protocol.PathBlobs+"/{digest}", handler.authenticated(handler.serveBlob))
+	router.HandleFunc("GET "+protocol.PathAssets+"/{digest}", handler.authenticated(handler.serveLocation))
+	router.HandleFunc("GET "+protocol.PathAssets+"/{digest}/content", handler.authenticated(handler.serveAsset))
 	router.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		httpapi.Fail(w, r, fault.Missing("endpoint"))
 	})
@@ -263,19 +266,34 @@ func (handler *Handler) serveEnrolment(w http.ResponseWriter, r *http.Request) {
 	httpapi.Respond(w, r, http.StatusCreated, identity)
 }
 
+// enrolAgent spends a token once. An agent that lost the response repeats its request and gets the same identity, which
+// it proves with the digest of the credential it created before the first request.
 func (handler *Handler) enrolAgent(ctx context.Context, body protocol.Enrolment) (protocol.Identity, error) {
+	// The lock comes before any other condition, so a repeat that overlaps the first request sees its outcome.
 	const find = `
-		SELECT id, workspace_id, name FROM enrolments
-		WHERE digest = $1 AND used_at IS NULL AND revoked_at IS NULL AND expires_at > $2 FOR UPDATE`
+		SELECT id, workspace_id, name, used_at IS NULL AND expires_at > $2, agent_id FROM enrolments
+		WHERE digest = $1 AND revoked_at IS NULL FOR UPDATE`
+
+	const repeat = "SELECT name FROM agents WHERE id = $1 AND digest = $2 AND revoked_at IS NULL"
 
 	const insert = `
 		INSERT INTO agents (id, workspace_id, name, digest, build, platform, labels, created_at)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8)`
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8) ON CONFLICT (digest) DO NOTHING`
 
 	const use = "UPDATE enrolments SET used_at = $2, agent_id = $3 WHERE id = $1"
 
 	if err := checkLabels(body.Labels); err != nil {
 		return protocol.Identity{}, err
+	}
+
+	if !digestPattern.MatchString(body.Credential) {
+		return protocol.Identity{}, fault.Invalid("The credential must be a SHA-256 digest in lowercase hexadecimal.")
+	}
+
+	digest, err := hex.DecodeString(body.Credential)
+
+	if err != nil {
+		return protocol.Identity{}, fmt.Errorf("decode credential digest: %w", err)
 	}
 
 	if body.Labels == nil {
@@ -288,7 +306,7 @@ func (handler *Handler) enrolAgent(ctx context.Context, body protocol.Enrolment)
 		return protocol.Identity{}, fmt.Errorf("create agent ID: %w", err)
 	}
 
-	value, digest := credential.Generate(credential.PrefixAgent)
+	identity := protocol.Identity{AgentID: id.String()}
 
 	err = database.Transact(ctx, handler.pool, func(tx pgx.Tx) error {
 		now, err := handler.clock(ctx, tx)
@@ -299,10 +317,23 @@ func (handler *Handler) enrolAgent(ctx context.Context, body protocol.Enrolment)
 
 		var enrolment, workspace uuid.UUID
 		var name *string
+		var usable bool
+		var agent *uuid.UUID
 
-		err = tx.QueryRow(ctx, find, credential.Digest(body.Token), now).Scan(&enrolment, &workspace, &name)
+		err = tx.QueryRow(ctx, find, credential.Digest(body.Token), now).
+			Scan(&enrolment, &workspace, &name, &usable, &agent)
 
-		if errors.Is(err, pgx.ErrNoRows) {
+		if err == nil && agent != nil {
+			err = tx.QueryRow(ctx, repeat, *agent, digest).Scan(&identity.Name)
+
+			if err == nil {
+				identity.AgentID = agent.String()
+
+				return nil
+			}
+		}
+
+		if errors.Is(err, pgx.ErrNoRows) || (err == nil && !usable) {
 			return fault.New(
 				http.StatusUnauthorized, "enrolment_invalid",
 				"The enrolment token is unknown, used, revoked, or expired.",
@@ -323,13 +354,19 @@ func (handler *Handler) enrolAgent(ctx context.Context, body protocol.Enrolment)
 			chosen = "agent"
 		}
 
-		err = runStatement(
-			ctx, tx, "create agent", insert, id, workspace, chosen, digest, cleanText(body.Build, 100),
-			cleanText(body.Platform, 100), body.Labels, now,
+		identity.Name = chosen
+
+		tag, err := tx.Exec(
+			ctx, insert, id, workspace, chosen, digest, cleanText(body.Build, 100), cleanText(body.Platform, 100),
+			body.Labels, now,
 		)
 
 		if err != nil {
-			return err
+			return fmt.Errorf("create agent: %w", err)
+		}
+
+		if tag.RowsAffected() == 0 {
+			return fault.Conflict("credential_used", "The credential belongs to an agent that has already enrolled.")
 		}
 
 		if err := runStatement(ctx, tx, "use enrolment", use, enrolment, now, id); err != nil {
@@ -351,7 +388,7 @@ func (handler *Handler) enrolAgent(ctx context.Context, body protocol.Enrolment)
 		return protocol.Identity{}, err
 	}
 
-	return protocol.Identity{AgentID: id.String(), Credential: value}, nil
+	return identity, nil
 }
 
 func (handler *Handler) serveReport(w http.ResponseWriter, r *http.Request, caller agentIdentity) error {
@@ -361,11 +398,13 @@ func (handler *Handler) serveReport(w http.ResponseWriter, r *http.Request, call
 		return err
 	}
 
-	if err := handler.acceptReport(r.Context(), caller, report); err != nil {
+	verdict, err := handler.acceptReport(r.Context(), caller, report)
+
+	if err != nil {
 		return err
 	}
 
-	w.WriteHeader(http.StatusNoContent)
+	httpapi.Respond(w, r, http.StatusOK, verdict)
 
 	return nil
 }

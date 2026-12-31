@@ -9,7 +9,9 @@ import (
 	"errors"
 	"io"
 	"log/slog"
+	"math"
 	"net/http"
+	"strconv"
 
 	"github.com/vontask/runtime/internal/control/fault"
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
@@ -67,6 +69,29 @@ func Respond(w http.ResponseWriter, r *http.Request, status int, value any) {
 
 // Fail writes the structured error body. Errors other than fault.Error are logged and hidden from the caller.
 func Fail(w http.ResponseWriter, r *http.Request, err error) {
+	failure := Report(r, err)
+
+	detail := generated.ErrorDetail{
+		Code:      failure.Code,
+		Message:   failure.Message,
+		RequestID: Correlation(r.Context()),
+	}
+
+	if failure.Details != nil {
+		detail.Details = &failure.Details
+	}
+
+	if failure.Wait > 0 {
+		w.Header().Set("Retry-After", strconv.Itoa(int(math.Ceil(failure.Wait.Seconds()))))
+	}
+
+	w.Header().Set("Cache-Control", "no-store")
+
+	Respond(w, r, failure.Status, generated.ErrorBody{Error: detail})
+}
+
+// Report logs and records a failure as Fail does, for a handler that answers in another way.
+func Report(r *http.Request, err error) *fault.Error {
 	ctx := r.Context()
 
 	var failure *fault.Error
@@ -93,19 +118,7 @@ func Fail(w http.ResponseWriter, r *http.Request, err error) {
 		observe(failure)
 	}
 
-	detail := generated.ErrorDetail{
-		Code:      failure.Code,
-		Message:   failure.Message,
-		RequestID: Correlation(ctx),
-	}
-
-	if failure.Details != nil {
-		detail.Details = &failure.Details
-	}
-
-	w.Header().Set("Cache-Control", "no-store")
-
-	Respond(w, r, failure.Status, generated.ErrorBody{Error: detail})
+	return failure
 }
 
 // Decode reads one JSON value and rejects unknown properties. Its errors never quote the body.

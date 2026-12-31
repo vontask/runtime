@@ -1,8 +1,10 @@
 package server
 
 import (
+	"github.com/vontask/runtime/internal/control/assets"
 	"github.com/vontask/runtime/internal/control/audit"
 	"github.com/vontask/runtime/internal/control/configuration"
+	"github.com/vontask/runtime/internal/control/delivery"
 	"github.com/vontask/runtime/internal/control/events"
 	"github.com/vontask/runtime/internal/control/fleet"
 	"github.com/vontask/runtime/internal/control/governance"
@@ -26,6 +28,8 @@ type (
 	releasesHandler   = releases.Handler
 	fleetHandler      = fleet.Handler
 	governanceHandler = governance.Handler
+	deliveryHandler   = delivery.Handler
+	assetsHandler     = assets.Handler
 )
 
 // handlers serves the whole contract. Each domain promotes its own endpoints.
@@ -40,6 +44,8 @@ type handlers struct {
 	*releasesHandler
 	*fleetHandler
 	*governanceHandler
+	*deliveryHandler
+	*assetsHandler
 }
 
 var _ generated.ServerInterface = handlers{}

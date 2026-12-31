@@ -153,14 +153,14 @@ commits and replace the source table in the same change.
 | Capability | Evidence | Status | Runtime |
 | --- | --- | --- | --- |
 | Accounts, sessions, and passwords | `P2:routes/api-client.php` | **Implemented** | `internal/control/server/identity_test.go` |
-| Password reset | `P2:app/Notifications/SendPasswordReset.php` | **Required** | A signed-in user can change a password. Nobody can recover a forgotten one |
-| Two-factor authentication | `P2:routes/api-client.php` | **Required** | Single sign-on does not protect password accounts |
-| Passkeys | `LP:app/Livewire/Passkeys.php` | **Required** | Pelican only. Part of the second-factor addition |
-| OAuth sign-in | `LP:app/Extensions/OAuth/Schemas` | **Planned** | Pelican only. OpenID Connect in [2](../ROADMAP.md#2-permissions-and-workspace-isolation) |
+| Password reset | `P2:app/Notifications/SendPasswordReset.php` | **Implemented** | A reset code from an administrator or the server, without email. `internal/control/server/factor_test.go` |
+| Two-factor authentication | `P2:routes/api-client.php` | **Implemented** | Authenticator codes and recovery codes. `internal/control/server/factor_test.go` |
+| Passkeys | `LP:app/Livewire/Passkeys.php` | **Implemented** | Pelican only. A second factor, not a replacement for the password. `internal/control/server/factor_test.go` |
+| OAuth sign-in | `LP:app/Extensions/OAuth/Schemas` | **Implemented** | Pelican only. OpenID Connect providers. `internal/control/server/sign_in_test.go` |
 | CAPTCHA | `LP:app/Extensions/Captcha` | **Excluded** | Depends on an external service. Sign-in limits already apply |
-| Subusers with separate permissions | `P2:app/Models/Permission.php`, `LP:app/Enums/SubuserPermission.php` | **Partial** | Grants by scope and environment: `internal/control/server/access_test.go`. Delegated access to one instance is in [17C](../ROADMAP.md#phase-c-operational-management) |
-| Administrator roles | `LP:app/Enums/RolePermissionModels.php` | **Partial** | Five fixed roles, tested as above. Custom roles are in [2](../ROADMAP.md#2-permissions-and-workspace-isolation). Pterodactyl has one administrator flag |
-| API keys | `P2:app/Models/ApiKey.php` | **Partial** | Scopes, expiry, and revocation: `internal/control/server/identity_test.go`. Address limits are a [required addition](#required-additions) |
+| Subusers with separate permissions | `P2:app/Models/Permission.php`, `LP:app/Enums/SubuserPermission.php` | **Partial** | Grants by scope and environment: `internal/control/server/access_test.go`. A delegated instance is its own application. Quotas for it are in [17C](../ROADMAP.md#phase-c-operational-management) |
+| Administrator roles | `LP:app/Enums/RolePermissionModels.php` | **Implemented** | Five built-in roles and custom ones. `internal/control/server/role_test.go`. Pterodactyl has one administrator flag |
+| API keys | `P2:app/Models/ApiKey.php` | **Implemented** | Scopes, expiry, and revocation: `internal/control/server/identity_test.go`. Address limits: `internal/control/server/role_test.go` |
 | Activity log | `P2:app/Models/ActivityLog.php`, `W:server/activity.go` | **Implemented** | Sealed audit records: `internal/control/server/audit_test.go`. Wings only logs an error when it cannot store an entry |
 | Approvals and policies | None | **Implemented** | Neither panel offers it. `internal/control/governance/publication_test.go` |
 | Notices to people | `P2:app/Notifications/ServerInstalled.php`, `LP:app/Notifications/BackupCompleted.php` | **Required** | Webhooks reach systems, not people |
@@ -171,7 +171,7 @@ commits and replace the source table in the same change.
 | Capability | Evidence | Status | Runtime |
 | --- | --- | --- | --- |
 | API for users and administrators | `P2:routes/api-client.php`, `P2:routes/api-application.php`, `P2:routes/api-admin.php` | **Implemented** | One contract for every client. `internal/control/httpapi/httpapi_test.go` |
-| Request limits | `P2:config/http.php`, `P2:app/Enum/ResourceLimit.php` | **Partial** | Sign-in only. The rest is in [2](../ROADMAP.md#2-permissions-and-workspace-isolation) |
+| Request limits | `P2:config/http.php`, `P2:app/Enum/ResourceLimit.php` | **Implemented** | Authentication and expensive requests. `internal/control/server/role_test.go` |
 | Safe repetition of requests | None. `external_id` is only unique | **Implemented** | Neither panel offers it. `internal/control/fleet/queue_test.go::TestIdempotencyKeyRepeatsTheAnswer` |
 | External identifiers for billing systems | `P2:routes/api-application.php` | **Excluded** | Selling hosting is not a goal. Integrations keep Runtime's stable IDs |
 | Webhooks | `LP:app/Jobs/ProcessWebhook.php` | **Planned** | Pelican only, and a signature depends on the webhook type. Signed delivery is in [12](../ROADMAP.md#12-telemetry-and-external-automation) |
@@ -189,8 +189,6 @@ Each of these needs a roadmap entry before the phase that owns it is designed.
 
 | Addition | Milestone | What it must provide |
 | --- | --- | --- |
-| Second factor and account recovery | 2 | Codes or passkeys for password accounts, recovery codes, and an audited reset that needs no email service |
-| Address limits for API tokens | 2 | Optional address ranges, with refusals audited |
 | Bulk lifecycle commands | 11 | Start, stop, or restart a selection, with a limit on how many are unavailable |
 | Notices to people | 12 | Chosen events by email, separate from webhooks, and without secret values |
 | Crash policy | 17B | Attempts within a period, whether a clean exit counts, and a record with the exit code and memory exhaustion |

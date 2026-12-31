@@ -1,6 +1,7 @@
 package ledger
 
 import (
+	"bytes"
 	"crypto/ed25519"
 	"crypto/hkdf"
 	"crypto/sha256"
@@ -8,6 +9,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -28,6 +30,15 @@ const (
 
 	// PurposeExport states the digest of an export and, in Sequence, how many records it holds.
 	PurposeExport = "export"
+
+	// PurposeRestart states the digest of a chain's history and the sequence its newest segment follows.
+	PurposeRestart = "restart"
+
+	// PurposeEndorse states in Hash an earlier public key whose signatures the signing key vouches for.
+	PurposeEndorse = "endorse"
+
+	// PurposeSucceed states in Hash the public key that replaces the signing key.
+	PurposeSucceed = "succeed"
 )
 
 const (
@@ -85,7 +96,9 @@ type Key struct {
 	public ed25519.PublicKey
 }
 
-func newKey(public ed25519.PublicKey) Key {
+// newKey copies the key, because its argument may be part of a statement that is still being read.
+func newKey(content []byte) Key {
+	public := ed25519.PublicKey(bytes.Clone(content))
 	digest := sha256.Sum256(public)
 
 	return Key{ID: hex.EncodeToString(digest[:8]), public: public}
@@ -111,6 +124,42 @@ func (key Key) Bytes() []byte {
 func (key Key) Accepts(checkpoint Checkpoint, purpose string, chain string) bool {
 	return checkpoint.Purpose == purpose && checkpoint.Chain == chain && checkpoint.KeyID == key.ID &&
 		ed25519.Verify(key.public, checkpoint.message(), checkpoint.Signature)
+}
+
+// Keys accepts what any one of them signed.
+type Keys []Key
+
+// Accepts reports whether one of the keys signed the checkpoint for this purpose and chain.
+func (keys Keys) Accepts(checkpoint Checkpoint, purpose string, chain string) bool {
+	return slices.ContainsFunc(keys, func(key Key) bool {
+		return key.Accepts(checkpoint, purpose, chain)
+	})
+}
+
+// Extend adds every key that one of the keys vouches for, directly or through another. The purpose decides whether that
+// leads to earlier keys or later ones.
+func (keys Keys) Extend(statements []Checkpoint, purpose string) Keys {
+	extended := slices.Clone(keys)
+
+	// Every pass adds a key or ends the search.
+	for grown := true; grown; {
+		grown = false
+
+		for _, statement := range statements {
+			named := newKey(statement.Hash[:])
+
+			known := slices.ContainsFunc(extended, func(key Key) bool {
+				return key.ID == named.ID
+			})
+
+			if !known && extended.Accepts(statement, purpose, Installation) {
+				extended = append(extended, named)
+				grown = true
+			}
+		}
+	}
+
+	return extended
 }
 
 // Signer holds the private key. It never leaves the process.
@@ -140,6 +189,11 @@ func NewSigner(master []byte) (*Signer, error) {
 // Key returns the public half.
 func (signer *Signer) Key() Key {
 	return signer.key
+}
+
+// Name makes a statement about another public key.
+func (signer *Signer) Name(purpose string, key Key, at time.Time) Checkpoint {
+	return signer.Sign(purpose, Installation, Link{Hash: Hash(key.public)}, at)
 }
 
 // Sign states that the link had this meaning for the chain at this time.

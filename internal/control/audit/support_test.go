@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"log/slog"
 	"net/http"
@@ -20,7 +21,9 @@ import (
 	"github.com/vontask/runtime/internal/control/audit"
 	"github.com/vontask/runtime/internal/control/database"
 	"github.com/vontask/runtime/internal/control/databasetest"
+	"github.com/vontask/runtime/internal/control/fault"
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
+	"github.com/vontask/runtime/internal/control/keyring"
 	"github.com/vontask/runtime/internal/ledger"
 )
 
@@ -77,14 +80,113 @@ func open(t *testing.T) *fixture {
 func (fixture *fixture) server(master byte) *audit.Sealer {
 	fixture.Helper()
 
-	logger := slog.New(slog.NewJSONHandler(fixture.logs, nil))
-	sealer, err := audit.NewSealer(fixture.pool, bytes.Repeat([]byte{master}, 32), logger)
+	return audit.NewSealer(fixture.pool, fixture.ring(master), slog.New(slog.NewJSONHandler(fixture.logs, nil)))
+}
+
+// ring returns the keys of one server.
+func (fixture *fixture) ring(masters ...byte) *keyring.Ring {
+	fixture.Helper()
+
+	ring, err := keyring.New(fixture.pool, func() ([][]byte, error) {
+		var secrets [][]byte
+
+		for _, master := range masters {
+			secrets = append(secrets, secret(master))
+		}
+
+		return secrets, nil
+	}, slog.New(slog.NewJSONHandler(fixture.logs, nil)))
 
 	if err != nil {
 		fixture.Fatal(err)
 	}
 
-	return sealer
+	return ring
+}
+
+// restore returns a fixture on a copy of the database as it is now, which stands for a backup that is put to use later.
+func (fixture *fixture) restore() *fixture {
+	fixture.Helper()
+
+	name := "copy_" + strings.ReplaceAll(uuid.NewString(), "-", "")
+	configuration := fixture.pool.Config().ConnConfig.Copy()
+	source := configuration.Database
+	configuration.Database = "postgres"
+
+	server, err := pgx.ConnectConfig(fixture.Context(), configuration)
+
+	if err != nil {
+		fixture.Fatal(err)
+	}
+
+	defer func() {
+		_ = server.Close(context.Background())
+	}()
+
+	fixture.pool.Reset()
+
+	// A database cannot be copied while anyone is connected to it.
+	for _, statement := range []string{
+		"SELECT pg_terminate_backend(pid, 5000) FROM pg_stat_activity WHERE datname = '" + source + "'",
+		"CREATE DATABASE " + name + " TEMPLATE " + source,
+	} {
+		if _, err := server.Exec(fixture.Context(), statement); err != nil {
+			fixture.Fatalf("%s: %v", statement, err)
+		}
+	}
+
+	fixture.Cleanup(func() {
+		server, err := pgx.ConnectConfig(context.Background(), configuration)
+
+		if err != nil {
+			fixture.Error(err)
+
+			return
+		}
+
+		defer func() {
+			_ = server.Close(context.Background())
+		}()
+
+		if _, err := server.Exec(context.Background(), "DROP DATABASE "+name+" WITH (FORCE)"); err != nil {
+			fixture.Error(err)
+		}
+	})
+
+	address := fixture.pool.Config()
+	address.ConnConfig.Database = name
+
+	pool, err := pgxpool.NewWithConfig(fixture.Context(), address)
+
+	if err != nil {
+		fixture.Fatal(err)
+	}
+
+	fixture.Cleanup(pool.Close)
+
+	restored := *fixture
+	restored.pool = pool
+	restored.logs = &journal{}
+	restored.sealer = restored.server(1)
+
+	return &restored
+}
+
+func secret(master byte) []byte {
+	return bytes.Repeat([]byte{master}, 32)
+}
+
+// public returns the key that verifies what the installation signs.
+func (fixture *fixture) public(master byte) ledger.Key {
+	fixture.Helper()
+
+	signer, err := ledger.NewSigner(secret(master))
+
+	if err != nil {
+		fixture.Fatal(err)
+	}
+
+	return signer.Key()
 }
 
 func (fixture *fixture) execute(statement string, arguments ...any) {
@@ -375,6 +477,17 @@ func (service *service) expect(
 	}
 
 	return content
+}
+
+// failed returns the code of a fault, or nothing for any other error.
+func failed(err error) string {
+	var failure *fault.Error
+
+	if !errors.As(err, &failure) {
+		return ""
+	}
+
+	return failure.Code
 }
 
 func decode[Result any](t testing.TB, content string) Result {

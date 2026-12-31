@@ -768,6 +768,22 @@ func (handler *Handler) performChange(
 		_, err = handler.scopes.ChangeScope(ctx, tx, workspace, resource, generated.ScopeUpdate{ParentID: change.ParentID})
 	case change.Action == generated.ActionRetentionUpdate && change.Retention != nil:
 		err = handler.records.ChangeRetention(ctx, tx, workspace, change.Retention.Days)
+	case change.Action == generated.ActionContentRetention && change.ContentRetention != nil:
+		err = handler.content.ChangeRetention(ctx, tx, workspace, *change.ContentRetention)
+	case change.Action == generated.ActionAuditRestart && change.Restart != nil:
+		err = handler.records.RestartChain(ctx, tx, workspace, *change.Restart)
+	case change.Action == generated.ActionDestinationUpdate && change.Enabled != nil:
+		_, err = handler.destinations.ChangeDestination(ctx, tx, workspace, resource, generated.DestinationUpdate{
+			Enabled: change.Enabled,
+		})
+	case change.Action == generated.ActionDestinationDelete:
+		err = handler.destinations.RemoveDestination(ctx, tx, workspace, resource)
+	case change.Action == generated.ActionRoleUpdate && change.Role != nil:
+		_, err = handler.members.ChangeRole(ctx, tx, workspace, resource, *change.Role)
+	case change.Action == generated.ActionMappingCreate && change.Mapping != nil:
+		_, err = handler.members.AddMapping(ctx, tx, workspace, *change.Mapping)
+	case change.Action == generated.ActionMappingDelete:
+		err = handler.members.RemoveMapping(ctx, tx, workspace, resource)
 	default:
 		err = fault.Invalid("The change lacks a property that its action needs.")
 	}
@@ -928,8 +944,8 @@ func readableProposal(first int) string {
 	// ReadableDraft and Clause each take the caller's ID and one list of roles in consecutive parameters.
 	reviewing := strings.Replace(
 		access.Clause("p.scope_id", "p.environment_id", first),
-		fmt.Sprintf("held.role = ANY ($%d)", first+1),
-		fmt.Sprintf("held.role = ANY ($%d)", first+2), 1,
+		fmt.Sprintf("held.authority && $%d::text[]", first+1),
+		fmt.Sprintf("held.authority && $%d::text[]", first+2), 1,
 	)
 
 	return `(CASE WHEN p.draft_id IS NOT NULL THEN ` + configuration.ReadableDraft(first) + `

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"time"
 
 	"github.com/google/uuid"
@@ -46,6 +47,8 @@ type assignment struct {
 
 	environment uuid.UUID
 
+	placement int64
+
 	provider string
 
 	state *string
@@ -55,8 +58,18 @@ type assignment struct {
 	release *uuid.UUID
 }
 
+// matches reports whether an observation belongs to this assignment. An agent that lost its record reports no placement,
+// which is unambiguous only while the instance has never been placed twice.
+func (item assignment) matches(placement int64) bool {
+	return placement == item.placement || (placement == 0 && item.placement == 1)
+}
+
 // acceptReport replaces an agent's observed state. A report older than the last accepted one changes nothing.
-func (handler *Handler) acceptReport(ctx context.Context, caller agentIdentity, report protocol.Report) error {
+func (handler *Handler) acceptReport(
+	ctx context.Context,
+	caller agentIdentity,
+	report protocol.Report,
+) (protocol.Verdict, error) {
 	const lock = `
 		SELECT report_sequence, reported_at, memory_bytes, cpu_millis, labels FROM agents
 		WHERE id = $1 AND revoked_at IS NULL FOR NO KEY UPDATE`
@@ -68,11 +81,13 @@ func (handler *Handler) acceptReport(ctx context.Context, caller agentIdentity, 
 
 	const forget = "DELETE FROM instance_observations WHERE agent_id = $1 AND instance_id = ANY ($2)"
 
+	var verdict protocol.Verdict
+
 	if err := checkReport(report); err != nil {
-		return err
+		return verdict, err
 	}
 
-	return database.Transact(ctx, handler.pool, func(tx pgx.Tx) error {
+	err := database.Transact(ctx, handler.pool, func(tx pgx.Tx) error {
 		var sequence, memory, cpu int64
 		var reported *time.Time
 		var labels map[string]string
@@ -129,6 +144,12 @@ func (handler *Handler) acceptReport(ctx context.Context, caller agentIdentity, 
 			return err
 		}
 
+		verdict.Fenced, err = findFenced(ctx, tx, caller, report.Instances)
+
+		if err != nil {
+			return err
+		}
+
 		returned := reported == nil || !reported.After(freshAfter(now))
 
 		if !returned && len(missing) == 0 {
@@ -145,6 +166,55 @@ func (handler *Handler) acceptReport(ctx context.Context, caller agentIdentity, 
 
 		return notifyWaiter(ctx, tx, uuid.Nil)
 	})
+
+	return verdict, err
+}
+
+// findFenced returns the reported instances that now belong to another agent or to a newer placement. An unknown or
+// removed instance is not fenced, because nothing else can be running it.
+func findFenced(
+	ctx context.Context,
+	tx pgx.Tx,
+	caller agentIdentity,
+	reported []protocol.Instance,
+) ([]protocol.Fence, error) {
+	const statement = `
+		SELECT id, placement, agent_id IS NOT DISTINCT FROM $3 FROM instances
+		WHERE workspace_id = $1 AND id = ANY ($2) AND removed_at IS NULL AND placement > 0 ORDER BY id`
+
+	ids := make([]uuid.UUID, 0, len(reported))
+	held := make(map[uuid.UUID]int64, len(reported))
+
+	for _, instance := range reported {
+		if id, err := uuid.Parse(instance.ID); err == nil {
+			ids = append(ids, id)
+			held[id] = instance.Placement
+		}
+	}
+
+	var fenced []protocol.Fence
+	var item assignment
+	var owned bool
+
+	rows, err := tx.Query(ctx, statement, caller.workspace, ids, caller.id)
+
+	if err != nil {
+		return nil, fmt.Errorf("find fenced instances: %w", err)
+	}
+
+	_, err = pgx.ForEachRow(rows, []any{&item.id, &item.placement, &owned}, func() error {
+		if !owned || !item.matches(held[item.id]) {
+			fenced = append(fenced, protocol.Fence{InstanceID: item.id.String(), Placement: item.placement})
+		}
+
+		return nil
+	})
+
+	if err != nil {
+		return nil, fmt.Errorf("find fenced instances: %w", err)
+	}
+
+	return fenced, nil
 }
 
 func checkReport(report protocol.Report) error {
@@ -157,6 +227,10 @@ func checkReport(report protocol.Report) error {
 	for _, provider := range report.Providers {
 		if provider.Name == "" || len(provider.Name) > 63 || names[provider.Name] {
 			return fault.Invalid("Provider names must be unique and have between 1 and 63 characters.")
+		}
+
+		if provider.Limit != nil && (*provider.Limit < 0 || *provider.Limit > math.MaxInt32) {
+			return fault.Invalid("A provider's instance limit is out of range.")
 		}
 
 		names[provider.Name] = true
@@ -185,11 +259,12 @@ func storeProviders(ctx context.Context, tx pgx.Tx, caller agentIdentity, report
 	const remove = "DELETE FROM agent_providers WHERE agent_id = $1 AND name <> ALL ($2)"
 
 	const store = `
-		INSERT INTO agent_providers (workspace_id, agent_id, name, available, message, capabilities)
-		SELECT $1, $2, item.name, item.available, item.message, item.capabilities
-		FROM jsonb_to_recordset($3::jsonb) AS item (name text, available boolean, message text, capabilities text[])
+		INSERT INTO agent_providers (workspace_id, agent_id, name, available, message, capabilities, instance_limit)
+		SELECT $1, $2, item.name, item.available, item.message, item.capabilities, item."limit"
+		FROM jsonb_to_recordset($3::jsonb)
+			AS item (name text, available boolean, message text, capabilities text[], "limit" integer)
 		ON CONFLICT (agent_id, name) DO UPDATE SET available = excluded.available, message = excluded.message,
-			capabilities = excluded.capabilities`
+			capabilities = excluded.capabilities, instance_limit = excluded.instance_limit`
 
 	names := make([]string, len(reported))
 	providers := make([]provider, len(reported))
@@ -207,6 +282,7 @@ func storeProviders(ctx context.Context, tx pgx.Tx, caller agentIdentity, report
 			Available:    item.Available,
 			Message:      optionalText(cleanText(item.Message, messageLimit)),
 			Capabilities: capabilities,
+			Limit:        item.Limit,
 		}
 	}
 
@@ -237,11 +313,11 @@ func findMissing(
 		return nil, err
 	}
 
-	listed := make(map[string]bool, len(report.Instances))
+	listed := make(map[string]int64, len(report.Instances))
 	answered := make(map[string]bool, len(report.Providers))
 
 	for _, instance := range report.Instances {
-		listed[instance.ID] = true
+		listed[instance.ID] = instance.Placement
 	}
 
 	for _, provider := range report.Providers {
@@ -251,7 +327,9 @@ func findMissing(
 	missing := []uuid.UUID{}
 
 	for _, item := range assigned {
-		if item.state != nil && !listed[item.id.String()] && answered[item.provider] {
+		placement, exists := listed[item.id.String()]
+
+		if item.state != nil && (!exists || !item.matches(placement)) && answered[item.provider] {
 			missing = append(missing, item.id)
 		}
 	}
@@ -261,13 +339,14 @@ func findMissing(
 
 func loadAssignments(ctx context.Context, tx pgx.Tx, caller agentIdentity) ([]assignment, error) {
 	const statement = `
-		SELECT i.id, i.application_id, i.environment_id, i.provider, o.state, o.ready, o.release_id
+		SELECT i.id, i.application_id, i.environment_id, i.placement, i.provider, o.state, o.ready, o.release_id
 		FROM instances i LEFT JOIN instance_observations o ON o.instance_id = i.id
 		WHERE i.agent_id = $1 AND i.workspace_id = $2 AND i.removed_at IS NULL`
 
 	scan := func(row pgx.CollectableRow) (item assignment, err error) {
 		err = row.Scan(
-			&item.id, &item.application, &item.environment, &item.provider, &item.state, &item.ready, &item.release,
+			&item.id, &item.application, &item.environment, &item.placement, &item.provider, &item.state, &item.ready,
+			&item.release,
 		)
 
 		return item, err
@@ -276,7 +355,7 @@ func loadAssignments(ctx context.Context, tx pgx.Tx, caller agentIdentity) ([]as
 	return collectRows(ctx, tx, scan, "load assigned instances", statement, caller.id, caller.workspace)
 }
 
-// storeObservations ignores instances that are not assigned to the agent.
+// storeObservations ignores instances that are not assigned to the agent, and those of an earlier placement.
 func storeObservations(
 	ctx context.Context,
 	tx pgx.Tx,
@@ -315,7 +394,7 @@ func storeObservations(
 	for _, instance := range reported {
 		known, exists := index[instance.ID]
 
-		if !exists {
+		if !exists || !known.matches(instance.Placement) {
 			continue
 		}
 

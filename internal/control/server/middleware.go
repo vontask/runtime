@@ -6,10 +6,12 @@ import (
 	"log/slog"
 	"net/http"
 	"runtime/debug"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
 
+	"github.com/vontask/runtime/internal/control/assets"
 	"github.com/vontask/runtime/internal/control/httpapi"
 )
 
@@ -46,6 +48,17 @@ func (recorder *recorder) Unwrap() http.ResponseWriter {
 	return recorder.ResponseWriter
 }
 
+// chooseLimit allows larger bodies only for asset parts, whose handler reads the body after it has authorised the caller.
+func chooseLimit(r *http.Request) int64 {
+	path := strings.TrimPrefix(r.URL.Path, basePath+"/workspaces/")
+
+	if r.Method == http.MethodPut && strings.Contains(path, "/uploads/") && strings.HasSuffix(path, "/content") {
+		return assets.PartLimit + 1
+	}
+
+	return bodyLimit
+}
+
 // observe assigns the request ID, limits the request, contains panics, and logs the outcome. It never logs paths with
 // query strings, headers, or bodies.
 func observe(logger *slog.Logger, next http.Handler) http.Handler {
@@ -54,7 +67,7 @@ func observe(logger *slog.Logger, next http.Handler) http.Handler {
 		id := uuid.NewString()
 
 		r = r.WithContext(httpapi.Correlate(r.Context(), id))
-		r.Body = http.MaxBytesReader(w, r.Body, bodyLimit)
+		r.Body = http.MaxBytesReader(w, r.Body, chooseLimit(r))
 
 		header := w.Header()
 		header.Set("X-Request-ID", id)

@@ -53,6 +53,7 @@ const ALL: Schema<"Permission">[] = [
     "config.publish", "release.create", "deployment.create", "target.write", "instance.control", "secret.write",
     "secret.reveal", "access.manage", "token.manage", "workspace.manage", "environment.manage", "agent.manage",
     "scope.manage", "audit.read", "proposal.review", "policy.manage", "governance.override",
+    "config.enforce",
 ];
 
 export const workspace: Schema<"Workspace"> = {
@@ -547,7 +548,63 @@ const EVENT_PATCH: Schema<"PatchDocument"> = {
     ],
 };
 
+function assetVersion(version: number, label: string, minutes: number): Schema<"AssetVersion"> {
+    return {
+        assetId: uuid("asset/claims"),
+        version,
+        label,
+        digest: digest(`asset/claims/${version}`),
+        size: 4_812_044 + version * 90_112,
+        available: version > 1,
+        author: version % 2 === 0 ? mira : pipeline,
+        createdAt: ago(minutes),
+    };
+}
+
+export const assetVersions: Schema<"AssetVersion">[] = [
+    assetVersion(3, "1.4.2", 60 * 20),
+    assetVersion(2, "1.4.0", 60 * 24 * 12),
+    assetVersion(1, "1.3.9", 60 * 24 * 60),
+];
+
+export const assets: Schema<"Asset">[] = [
+    {
+        id: uuid("asset/claims"),
+        scopeId: games.id,
+        name: "claims.jar",
+        latest: assetVersions[0]!,
+        createdAt: ago(60 * 24 * 60),
+        updatedAt: ago(60 * 20),
+    },
+    {
+        id: uuid("asset/world"),
+        scopeId: survival.id,
+        name: "northreach-spawn.zip",
+        latest: {
+            assetId: uuid("asset/world"),
+            version: 1,
+            digest: digest("asset/world"),
+            size: 2.6 * GIB,
+            available: true,
+            author: jonas,
+            createdAt: ago(60 * 24 * 30),
+        },
+        createdAt: ago(60 * 24 * 30),
+        updatedAt: ago(60 * 24 * 30),
+    },
+];
+
 export const entries: Schema<"Entry">[] = [
+    entry(games, "asset", "plugins/claims.jar", {
+        asset: {
+            id: uuid("asset/claims"),
+            version: 2,
+            name: "claims.jar",
+            digest: assetVersions[1]!.digest,
+            size: assetVersions[1]!.size,
+        },
+        revision: 40,
+    }),
     entry(root, "variable", "TZ", {variable: {literal: "Australia/Brisbane"}, revision: 3}),
     entry(root, "variable", "LOG_SINK", {
         variable: {literal: "https://logs.tidewater.example"},
@@ -602,9 +659,12 @@ export function effective(environmentId: string): Schema<"Effective"> {
 
     const excluded = new Set(used.filter(item => item.kind === "exclusion").map(item => item.path));
 
-    const paths = [...new Set(used.filter(item => item.kind === "file").map(item => item.path))]
+    const paths = [...new Set(used.filter(({kind}) => kind === "file" || kind === "asset").map(item => item.path))]
         .filter(path => !excluded.has(path))
         .sort();
+
+    const {size, digest: sum} = assetVersions[1]!;
+    const pinned = {size, digest: sum};
 
     return {
         applicationId: apps.north.id,
@@ -614,8 +674,9 @@ export function effective(environmentId: string): Schema<"Effective"> {
         files: paths.map(path => ({
             path,
             ...content(path),
+            ...(path.endsWith(".jar") ? {...pinned, asset: true} : {}),
             provenance: used
-                .filter(item => item.path === path && (item.kind === "file" || item.kind === "patch"))
+                .filter(item => item.path === path && ["file", "asset", "patch"].includes(item.kind))
                 .map(origin),
         })),
         variables: used.filter(item => item.kind === "variable").map(item => ({
@@ -819,6 +880,7 @@ export const tokens: Schema<"Token">[] = [
         createdAt: ago(60 * 24 * 40),
         lastUsedAt: ago(88),
         expiresAt: ago(-60 * 24 * 50),
+        networks: ["203.0.113.0/24", "2001:db8:40::/48"],
     },
     {
         id: uuid("monitor"),
@@ -826,6 +888,51 @@ export const tokens: Schema<"Token">[] = [
         ownerId: uuid("mira"),
         ownerName: "Mira Okafor",
         createdAt: ago(60 * 24 * 2),
+    },
+];
+
+export const methods: Schema<"SignInMethods"> = {
+    password: true,
+    providers: [{id: uuid("directory"), name: "Tidewater Directory"}],
+};
+
+export const challenge: Schema<"SignInChallenge"> = {
+    methods: ["totp", "passkey"],
+    recoveryCodes: true,
+    passkey: {challenge: "c2FtcGxl"},
+    expiresAt: ago(-5),
+};
+
+export const security: Schema<"AccountSecurity"> = {
+    password: true,
+    passkeysAvailable: true,
+    fresh: true,
+    secondFactors: [
+        {id: uuid("phone"), kind: "totp", name: "Pixel", createdAt: ago(60 * 24 * 30), lastUsedAt: ago(60 * 9)},
+        {id: uuid("key"), kind: "passkey", name: "Security key", createdAt: ago(60 * 24 * 12)},
+    ],
+    recoveryCodes: 2,
+    identities: [
+        {
+            id: uuid("identity"),
+            providerId: uuid("directory"),
+            providerName: "Tidewater Directory",
+            email: "mira@tidewater.example",
+            createdAt: ago(60 * 24 * 60),
+        },
+    ],
+};
+
+export const roles: Schema<"RoleDefinition">[] = [
+    {role: "viewer", name: "viewer", permissions: ["config.read"]},
+    {
+        role: "custom",
+        id: uuid("role"),
+        name: "Release manager",
+        description: "Ships releases and cannot change configuration.",
+        permissions: ["config.read", "release.read", "release.create", "deployment.create", "console.read"],
+        version: 3,
+        updatedAt: ago(60 * 24 * 4),
     },
 ];
 
@@ -896,6 +1003,7 @@ export const health: Schema<"AuditHealth"> = {
     lostRefusals: 0,
     brokenChains: 0,
     verificationFailures: 0,
+    failingDestinations: 0,
 };
 
 export const auditKey: Schema<"AuditKey"> = {

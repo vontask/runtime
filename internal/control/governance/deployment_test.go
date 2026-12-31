@@ -2,15 +2,18 @@ package governance_test
 
 import (
 	"bytes"
+	"encoding/hex"
 	"encoding/json"
 	"io"
 	"net/http"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/google/uuid"
 
+	"github.com/vontask/runtime/internal/control/credential"
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
 	"github.com/vontask/runtime/internal/protocol"
 	"github.com/vontask/runtime/internal/release"
@@ -26,15 +29,17 @@ func (f *fixture) agent(t *testing.T) *agent {
 	t.Helper()
 
 	created := expect[generated.EnrolmentCreated](t, f.root, 201, post, f.prefix+"/enrolments", object{"name": "one"})
-	caller := &agent{url: f.control.URL, header: http.Header{protocol.HeaderVersion: {"1"}}}
+	value, digest := credential.Generate(credential.PrefixAgent)
+	caller := &agent{url: f.control.URL, header: http.Header{protocol.HeaderVersion: {strconv.Itoa(protocol.Version)}}}
+	enrolment := protocol.Enrolment{Token: created.Token, Credential: hex.EncodeToString(digest)}
 
 	var identity protocol.Identity
 
-	if status := caller.send(t, protocol.PathEnrol, protocol.Enrolment{Token: created.Token}, &identity); status != 201 {
+	if status := caller.send(t, protocol.PathEnrol, enrolment, &identity); status != 201 {
 		t.Fatalf("enrol: %d", status)
 	}
 
-	caller.header.Set("Authorization", "Bearer "+identity.Credential)
+	caller.header.Set("Authorization", "Bearer "+value)
 
 	report := protocol.Report{
 		Sequence: 1, Capacity: release.Resources{MemoryBytes: 1 << 30},
@@ -44,7 +49,7 @@ func (f *fixture) agent(t *testing.T) *agent {
 		}}},
 	}
 
-	if status := caller.send(t, protocol.PathReports, report, nil); status != 204 {
+	if status := caller.send(t, protocol.PathReports, report, nil); status != 200 {
 		t.Fatalf("report: %d", status)
 	}
 

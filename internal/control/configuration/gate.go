@@ -120,6 +120,11 @@ type imprint struct {
 	Version *int `json:"version"`
 
 	Workload []byte `json:"workload"`
+
+	// The last two are left out for other kinds, so approvals given before assets existed still match.
+	Asset *uuid.UUID `json:"asset,omitempty"`
+
+	AssetVersion *int `json:"assetVersion,omitempty"`
 }
 
 func (proposal proposal) describePublication(request Request) (Publication, error) {
@@ -192,6 +197,9 @@ func digestContent(changes []record) (string, error) {
 			Secret:     change.secret,
 			Version:    change.version,
 			Workload:   change.workload,
+
+			Asset:        change.asset.id,
+			AssetVersion: change.asset.version,
 		}
 	}
 
@@ -302,6 +310,10 @@ func digestFiles(result resolve.Result, variables map[string]string) map[string]
 
 		if file.Template {
 			parts = append(parts, digestReferences(variables, result.Content[file.Digest])...)
+		}
+
+		if file.Asset {
+			parts = append(parts, "asset")
 		}
 
 		digests[file.Path] = release.HashContent([]byte(strings.Join(parts, "\n")))

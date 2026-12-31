@@ -56,6 +56,9 @@ type Provider interface {
 type Spec struct {
 	Instance string
 
+	// Owner is the ID of the agent, which marks what the provider creates.
+	Owner string
+
 	// Name is readable and never an identity.
 	Name string
 
@@ -68,6 +71,9 @@ type Spec struct {
 // Observation is what a provider found for one instance.
 type Observation struct {
 	Exists bool
+
+	// Owner is the ID of the agent that created the instance, or empty when that is not recorded.
+	Owner string
 
 	State protocol.State
 
@@ -90,6 +96,9 @@ func (observation Observation) running() bool {
 	return observation.State == protocol.StateRunning
 }
 
+// isolation changes whenever a provider restricts instances in a new way, which existing ones must then adopt.
+const isolation = 1
+
 // Digest covers only what requires the instance to be recreated. Readiness and names may change in place.
 func (spec Spec) Digest() (string, error) {
 	workload := spec.Workload
@@ -97,9 +106,10 @@ func (spec Spec) Digest() (string, error) {
 	workload.Live = false
 
 	content, err := json.Marshal(struct {
+		Isolation int
 		Directory string
 		Workload  release.Workload
-	}{spec.Directory, workload})
+	}{isolation, spec.Directory, workload})
 
 	return release.HashContent(content), err
 }

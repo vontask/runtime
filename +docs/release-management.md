@@ -41,8 +41,12 @@ number. Never move or reuse a tag: images and attestations may already identify 
 `deploy/compose.yaml` runs PostgreSQL and the server, and an agent when the `agent` profile is selected. The operator:
 
 - Supplies the version, public URL, database password, setup token, and a master key file.
-- Keeps a copy of the master key apart from database backups. Stored secrets cannot be decrypted without it.
-- Puts a TLS reverse proxy in front of the server, which listens on the host's loopback address only.
+- Keeps a copy of the master key apart from database backups. Stored secrets cannot be decrypted without it, and a
+  backup needs the key that was active when it was made. `key-rotation.md` gives the steps to replace the key.
+- Sends the audit log to other storage if required, as `audit-log.md` defines.
+- Backs up the asset store with the database, because each refers to the other.
+- Puts a TLS reverse proxy in front of the server, which listens on the host's loopback address only, and sets
+  `RUNTIME_TRUSTED_PROXIES` to the address the proxy connects from. `account-access.md` explains what fails without it.
 
 The agent controls the host's container engine through its socket, which is equivalent to root access on that machine.
 Its data directory has the same path inside and outside the container, because the engine resolves application mounts

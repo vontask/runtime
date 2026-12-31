@@ -14,15 +14,23 @@ import (
 	"sync"
 
 	"github.com/vontask/runtime/internal/protocol"
+	"github.com/vontask/runtime/internal/release"
 )
 
 // block is how many report sequences are reserved by one write to disk.
 const block = 1000
 
-// credentials is the stored outcome of enrolment.
+// credentials is the agent's identity with one control plane. It is stored before enrolment, so a request whose
+// response was lost can be repeated with the same credential.
 type credentials struct {
 	Address string `json:"address"`
 
+	// Token is the digest of the token the credential was created for. Another token starts another enrolment.
+	Token string `json:"token,omitempty"`
+
+	Credential string `json:"credential"`
+
+	// Identity is empty until the control plane has confirmed the enrolment.
 	Identity protocol.Identity `json:"identity"`
 }
 
@@ -133,6 +141,9 @@ func (sequence *Sequence) Next() (int64, error) {
 	return sequence.current, nil
 }
 
+// errCorrupt means that a record was read but holds something other than what was written.
+var errCorrupt = errors.New("the record is damaged")
+
 func readRecord(path string, target any) error {
 	content, err := os.ReadFile(path)
 
@@ -141,10 +152,22 @@ func readRecord(path string, target any) error {
 	}
 
 	if err := json.Unmarshal(content, target); err != nil {
-		return fmt.Errorf("decode %s: %w", filepath.Base(path), err)
+		return fmt.Errorf("decode %s: %w: %w", filepath.Base(path), errCorrupt, err)
 	}
 
 	return nil
+}
+
+// quarantine copies a damaged record to a name that starts with prefix and depends on its content, so a repeated copy
+// changes nothing.
+func quarantine(path, prefix string) error {
+	content, err := os.ReadFile(path)
+
+	if err != nil {
+		return err
+	}
+
+	return writeContent(prefix+"."+release.HashContent(content)[:12]+".damaged", content)
 }
 
 // writeRecord replaces a private file atomically and flushes it.
@@ -155,6 +178,10 @@ func writeRecord(path string, value any) error {
 		return err
 	}
 
+	return writeContent(path, content)
+}
+
+func writeContent(path string, content []byte) error {
 	directory := filepath.Dir(path)
 	file, err := os.CreateTemp(directory, ".record-*.tmp")
 

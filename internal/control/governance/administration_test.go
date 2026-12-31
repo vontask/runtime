@@ -28,6 +28,7 @@ func TestAdministrativeChangesNeedApproval(t *testing.T) {
 	refuse(t, f.root, "approval_required", remove, f.prefix+"/members/"+f.ben.id.String(), nil)
 	refuse(t, f.root, "approval_required", patch, scopes+f.app.String(), object{"parentId": f.right})
 	refuse(t, f.root, "approval_required", put, f.prefix+"/audit/retention", object{"days": 30})
+	refuse(t, f.root, "approval_required", put, f.prefix+"/retention", object{"releaseCount": 1, "graceDays": 1})
 
 	// Renaming neither moves nor weakens anything.
 	expect[any](t, f.root, 200, patch, scopes+f.app.String(), object{"name": "App"})
@@ -40,6 +41,7 @@ func TestAdministrativeChangesNeedApproval(t *testing.T) {
 		{"action": "grant.delete", "resourceId": f.cat.grant},
 		{"action": "scope.move", "resourceId": f.app, "parentId": f.right},
 		{"action": "retention.update", "retention": object{"days": 90}},
+		{"action": "content_retention.update", "contentRetention": object{"releaseCount": 5, "graceDays": 3}},
 		{"action": "member.delete", "resourceId": f.cat.id},
 	}
 
@@ -64,6 +66,44 @@ func TestAdministrativeChangesNeedApproval(t *testing.T) {
 
 	if f.count(t, "SELECT count(*) FROM members WHERE user_id = $1", f.cat.id) != 0 {
 		t.Fatal("the member was not removed")
+	}
+
+	const rule = `SELECT count(*) FROM content_retention r JOIN audits a ON a.workspace_id = r.workspace_id
+		WHERE r.release_count = 5 AND r.grace_days = 3 AND a.action = 'content_retention.updated'
+			AND a.outcome = 'succeeded'`
+
+	if f.count(t, rule) != 1 {
+		t.Fatal("content retention was not changed and audited once")
+	}
+}
+
+// An approval covers the rule it replaces, because the same limits remove more after a longer rule than a shorter one.
+func TestContentRetentionProposalIsBoundToTheRule(t *testing.T) {
+	f := newFixture(t)
+	path := f.prefix + "/retention"
+
+	expect[any](t, f.root, 200, put, path, object{"releaseCount": 10, "graceDays": 14})
+
+	f.policy(t, "administration", f.base, asks(1))
+
+	change := func(count int) object {
+		return object{
+			"action": "content_retention.update", "contentRetention": object{"releaseCount": count, "graceDays": 14},
+		}
+	}
+
+	refuse(t, f.root, "invalid_request", post, f.prefix+"/proposals",
+		object{"reason": "Because", "change": object{"action": "content_retention.update"}})
+
+	stale, first := f.request(t, f.root, change(5)), f.request(t, f.root, change(50))
+
+	approve(t, f.ben, stale)
+	approve(t, f.ben, first)
+	expect[any](t, f.root, 200, post, first+"/publish", nil)
+	refuse(t, f.root, "approval_required", post, stale+"/publish", nil)
+
+	if rule := expect[generated.ContentRetention](t, f.root, 200, get, path, nil); *rule.ReleaseCount != 50 {
+		t.Fatalf("rule = %+v", rule)
 	}
 }
 

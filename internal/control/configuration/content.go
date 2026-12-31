@@ -52,6 +52,11 @@ func StoreBlob(ctx context.Context, tx pgx.Tx, workspace uuid.UUID, content []by
 	return digest, nil
 }
 
+// StoredElsewhere refuses to serve an asset as ordinary content, whose limits do not suit it.
+func StoredElsewhere() error {
+	return fault.Conflict("content_is_asset", "This path is an asset. Download the asset version instead.")
+}
+
 // WriteContent responds with raw bytes. The content type and disposition stop a browser from rendering them.
 func WriteContent(w http.ResponseWriter, digest string, content []byte) {
 	header := w.Header()

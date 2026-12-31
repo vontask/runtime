@@ -3,8 +3,10 @@ package governance
 import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/vontask/runtime/internal/control/assets"
 	"github.com/vontask/runtime/internal/control/audit"
 	"github.com/vontask/runtime/internal/control/configuration"
+	"github.com/vontask/runtime/internal/control/delivery"
 	"github.com/vontask/runtime/internal/control/fleet"
 	"github.com/vontask/runtime/internal/control/membership"
 	"github.com/vontask/runtime/internal/control/workspace"
@@ -25,6 +27,10 @@ type Handler struct {
 	scopes *workspace.Handler
 
 	records *audit.Handler
+
+	destinations *delivery.Handler
+
+	content *assets.Handler
 }
 
 // Options holds the domains whose changes a proposal can carry out. Each one must use a Gate itself.
@@ -38,6 +44,10 @@ type Options struct {
 	Scopes *workspace.Handler
 
 	Records *audit.Handler
+
+	Destinations *delivery.Handler
+
+	Content *assets.Handler
 }
 
 func NewHandler(pool *pgxpool.Pool, options Options) *Handler {
@@ -48,5 +58,8 @@ func NewHandler(pool *pgxpool.Pool, options Options) *Handler {
 		members:  options.Members,
 		scopes:   options.Scopes,
 		records:  options.Records,
+		content:  options.Content,
+
+		destinations: options.Destinations,
 	}
 }

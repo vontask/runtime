@@ -5,6 +5,7 @@ type Change = Schema<"Change">;
 
 export const KIND_ICONS: Readonly<Record<Schema<"EntryKind">, IconName>> = {
     file: "file",
+    asset: "asset",
     patch: "patch",
     exclusion: "exclusion",
     variable: "variable",
@@ -13,6 +14,7 @@ export const KIND_ICONS: Readonly<Record<Schema<"EntryKind">, IconName>> = {
 
 const KIND_VERBS: Readonly<Record<Schema<"EntryKind">, string>> = {
     file: "File",
+    asset: "Asset",
     patch: "Patch",
     exclusion: "Excluded",
     variable: "Variable",

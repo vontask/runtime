@@ -127,19 +127,31 @@ describe("administrative changes", () => {
         nameSubject: () => undefined,
         findPolicy: () => undefined,
         findGrant: () => undefined,
+        findRole: () => undefined,
     };
 
     const grant = {subjectKind: "user", subjectId: "u1", role: "viewer", scopeId: "games"} as const;
 
     it("stay readable when what they name is hidden or gone", () => {
         expect(describeChange({action: "grant.create", grant}, hidden))
-            .toBe("Make a person viewer on a scope you cannot see");
+            .toBe("Give a person the viewer role on a scope you cannot see");
 
         expect(describeChange({action: "grant.delete", resourceId: "g1"}, hidden)).toBe("Remove a grant");
+        expect(describeChange({action: "role.update", resourceId: "r1"}, hidden)).toBe("Change a custom role");
+
+        expect(describeChange({action: "grant.create", grant: {...grant, role: "custom", roleId: "r1"}}, hidden))
+            .toBe("Give a person the custom role on a scope you cannot see");
+
         expect(describeChange({action: "retention.update", retention: {}}, hidden)).toBe("Keep audit records for good");
+
+        expect(describeChange({action: "content_retention.update"}, hidden))
+            .toBe("Change which releases and revisions keep their assets");
     });
 
     it("ask for the permission that applying them takes", () => {
+        expect(readDemand({action: "content_retention.update"}, hidden))
+            .toEqual({permission: "policy.manage", place: {}});
+
         expect(readDemand({action: "grant.create", grant}, hidden))
             .toEqual({permission: "access.manage", place: {scopeId: "games"}});
 

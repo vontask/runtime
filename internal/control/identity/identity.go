@@ -1,17 +1,20 @@
-// Package identity proves who is calling. It owns users, passwords, browser sessions, and token authentication.
+// Package identity proves who is calling. It owns users, passwords, second factors, identity providers,
+// browser sessions, and token authentication.
 package identity
 
 import (
 	"context"
 	"crypto/subtle"
+	"crypto/x509"
 	"errors"
 	"fmt"
-	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
+	"slices"
 	"strings"
-	"time"
 
+	"github.com/go-webauthn/webauthn/webauthn"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -24,28 +27,81 @@ import (
 	"github.com/vontask/runtime/internal/control/fault"
 	"github.com/vontask/runtime/internal/control/httpapi"
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
+	"github.com/vontask/runtime/internal/control/secrets"
 )
 
-const (
-	cookieName = "runtime_session"
+// ReasonAddress is recorded when a token was used from outside its networks.
+const ReasonAddress = "address_refused"
 
-	sessionLifetime = 7 * 24 * time.Hour
+// Synchronise makes somebody's access match the groups that a provider reported.
+type Synchronise func(
+	ctx context.Context, tx pgx.Tx, user generated.User, provider uuid.UUID, groups []string,
+) error
 
-	failureLimit = 10
-)
+// Options configures how people sign in.
+type Options struct {
+	// Origin is the server's public URL.
+	Origin *url.URL
 
-// Handler serves setup, sessions, and the caller's own account.
+	// Setup is the token that creates the first administrator. An empty one disables setup.
+	Setup string
+
+	Vault *secrets.Vault
+
+	// Roots verifies identity providers instead of the system's certificates when it is set.
+	Roots *x509.CertPool
+
+	Synchronise Synchronise
+}
+
+// Handler serves setup, sign-in, identity providers, and the caller's own account.
 type Handler struct {
 	pool *pgxpool.Pool
 
 	origin *url.URL
 
 	setup string
+
+	vault *secrets.Vault
+
+	synchronise Synchronise
+
+	parties *parties
+
+	// passkeys is nil when browsers would not allow them at this address.
+	passkeys *webauthn.WebAuthn
 }
 
-// NewHandler takes the server's public URL and the setup token. An empty setup token disables setup.
-func NewHandler(pool *pgxpool.Pool, origin *url.URL, setup string) *Handler {
-	return &Handler{pool: pool, origin: origin, setup: setup}
+func NewHandler(pool *pgxpool.Pool, options Options) (*Handler, error) {
+	handler := &Handler{
+		pool:        pool,
+		origin:      options.Origin,
+		setup:       options.Setup,
+		vault:       options.Vault,
+		synchronise: options.Synchronise,
+		parties:     newParties(options.Roots),
+	}
+
+	host := options.Origin.Hostname()
+	_, literal := netip.ParseAddr(host)
+
+	if literal == nil || (options.Origin.Scheme != "https" && host != "localhost") {
+		return handler, nil
+	}
+
+	passkeys, err := webauthn.New(&webauthn.Config{
+		RPID:          host,
+		RPDisplayName: "Runtime",
+		RPOrigins:     []string{options.Origin.Scheme + "://" + options.Origin.Host},
+	})
+
+	if err != nil {
+		return nil, fmt.Errorf("prepare passkeys: %w", err)
+	}
+
+	handler.passkeys = passkeys
+
+	return handler, nil
 }
 
 // Email returns the form in which addresses are stored and compared.
@@ -79,10 +135,10 @@ func (handler *Handler) Authenticate(r *http.Request) (access.Principal, error) 
 			return access.Principal{}, unauthenticated
 		}
 
-		return handler.token(r.Context(), value, unauthenticated)
+		return handler.token(r, value, unauthenticated)
 	}
 
-	cookie, err := r.Cookie(cookieName)
+	cookie, err := r.Cookie(sessionCookie)
 
 	if err != nil {
 		return access.Principal{}, unauthenticated
@@ -125,19 +181,22 @@ func (handler *Handler) Protect(r *http.Request, required bool) error {
 	return nil
 }
 
-func (handler *Handler) token(ctx context.Context, value string, rejected *fault.Error) (access.Principal, error) {
+func (handler *Handler) token(r *http.Request, value string, rejected *fault.Error) (access.Principal, error) {
 	const touch = "UPDATE tokens SET last_used_at = now() WHERE id = $1"
 
 	const read = `
 		SELECT t.id, t.name, t.workspace_id, u.id, u.name,
 			t.last_used_at IS NULL OR t.last_used_at < now() - interval '5 minutes',
-			t.revoked_at IS NOT NULL, coalesce(t.expires_at <= now(), false)
+			t.revoked_at IS NOT NULL, coalesce(t.expires_at <= now(), false), t.networks
 		FROM tokens t JOIN users u ON u.id = t.owner_id
 		WHERE t.digest = $1`
 
 	principal := access.Principal{Kind: access.KindToken}
 
 	var outdated, revoked, expired bool
+	var networks []netip.Prefix
+
+	ctx := r.Context()
 
 	err := handler.pool.QueryRow(ctx, read, credential.Digest(value)).Scan(
 		&principal.ID,
@@ -148,6 +207,7 @@ func (handler *Handler) token(ctx context.Context, value string, rejected *fault
 		&outdated,
 		&revoked,
 		&expired,
+		&networks,
 	)
 
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -158,12 +218,23 @@ func (handler *Handler) token(ctx context.Context, value string, rejected *fault
 		return access.Principal{}, fmt.Errorf("read token: %w", err)
 	}
 
-	if revoked || expired {
-		refused := *rejected
-		refused.Reason = "credential_expired"
+	caller := address(r)
 
-		if revoked {
+	elsewhere := len(networks) > 0 && !slices.ContainsFunc(networks, func(network netip.Prefix) bool {
+		return network.Contains(caller)
+	})
+
+	if revoked || expired || elsewhere {
+		refused := *rejected
+
+		switch {
+		case revoked:
 			refused.Reason = "credential_revoked"
+		case expired:
+			refused.Reason = "credential_expired"
+		default:
+			// The caller gets the same answer as for an unknown token, so a stolen one does not reveal its limits.
+			refused.Reason = ReasonAddress
 		}
 
 		return principal, &refused
@@ -276,7 +347,13 @@ func (handler *Handler) CompleteSetup(w http.ResponseWriter, r *http.Request) {
 			return err
 		}
 
-		opened, err = open(ctx, tx, user)
+		opened, err = open(ctx, tx, user, nil)
+
+		if err != nil {
+			return err
+		}
+
+		opened.browser, err = recognise(ctx, tx, r, user.ID)
 
 		return err
 	})
@@ -290,9 +367,9 @@ func (handler *Handler) CompleteSetup(w http.ResponseWriter, r *http.Request) {
 	handler.welcome(w, r, opened)
 }
 
-// Create inserts a user with a new ID. Hash is the result of Hash.
+// Create inserts a user with a new ID. Hash is the result of Hash, or empty for somebody without a password.
 func Create(ctx context.Context, tx pgx.Tx, user generated.User, hash string) (generated.User, error) {
-	const statement = "INSERT INTO users (id, email, name, administrator, password_hash) VALUES ($1, $2, $3, $4, $5)"
+	const statement = "INSERT INTO users (id, email, name, administrator, password_hash) VALUES ($1, $2, $3, $4, nullif($5, ''))"
 
 	id, err := uuid.NewV7()
 
@@ -313,286 +390,6 @@ func Create(ctx context.Context, tx pgx.Tx, user generated.User, hash string) (g
 	}
 
 	return user, nil
-}
-
-func (handler *Handler) CreateSession(w http.ResponseWriter, r *http.Request) {
-	const read = "SELECT id, name, administrator, password_hash FROM users WHERE email = $1"
-
-	ctx := r.Context()
-
-	var body generated.SessionCreate
-
-	if err := httpapi.Decode(r, &body); err != nil {
-		httpapi.Fail(w, r, err)
-
-		return
-	}
-
-	email, err := Email(body.Email)
-
-	if err != nil {
-		httpapi.Fail(w, r, err)
-
-		return
-	}
-
-	address, _, err := net.SplitHostPort(r.RemoteAddr)
-
-	if err != nil {
-		address = r.RemoteAddr
-	}
-
-	key := credential.Digest(email + "\n" + address)
-
-	// Counting before the check stops parallel guesses from exceeding the limit.
-	if err := handler.count(ctx, key); err != nil {
-		httpapi.Fail(w, r, err)
-
-		return
-	}
-
-	user := generated.User{Email: email}
-	hash := decoy
-
-	err = handler.pool.QueryRow(ctx, read, email).Scan(&user.ID, &user.Name, &user.Administrator, &hash)
-
-	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
-		httpapi.Fail(w, r, fmt.Errorf("read user: %w", err))
-
-		return
-	}
-
-	matches, err := verify(ctx, body.Password, hash)
-
-	if err != nil {
-		httpapi.Fail(w, r, err)
-
-		return
-	}
-
-	if !matches || user.ID == uuid.Nil {
-		rejected := fault.New(
-			http.StatusUnauthorized, "credentials_rejected", "The email address or password is incorrect.",
-		)
-
-		rejected.Subject = user.ID
-
-		httpapi.Fail(w, r, rejected)
-
-		return
-	}
-
-	var opened session
-
-	err = database.Transact(ctx, handler.pool, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, "DELETE FROM sign_in_failures WHERE key = $1", key); err != nil {
-			return fmt.Errorf("clear sign-in failures: %w", err)
-		}
-
-		opened, err = open(ctx, tx, user)
-
-		if err != nil {
-			return err
-		}
-
-		entrant := access.Attach(ctx, access.Principal{Kind: access.KindUser, ID: user.ID, Name: user.Name})
-
-		return audit.Write(entrant, tx, audit.Record{Action: "session.created", Kind: "session", Resource: user.ID})
-	})
-
-	if err != nil {
-		httpapi.Fail(w, r, err)
-
-		return
-	}
-
-	handler.welcome(w, r, opened)
-}
-
-func (handler *Handler) count(ctx context.Context, key []byte) error {
-	const statement = `
-		INSERT INTO sign_in_failures (key, failures, window_start) VALUES ($1, 1, now())
-		ON CONFLICT (key) DO UPDATE SET
-			failures = CASE WHEN sign_in_failures.window_start < now() - interval '15 minutes'
-				THEN 1 ELSE sign_in_failures.failures + 1 END,
-			window_start = CASE WHEN sign_in_failures.window_start < now() - interval '15 minutes'
-				THEN now() ELSE sign_in_failures.window_start END
-		RETURNING failures`
-
-	var failures int
-
-	if err := handler.pool.QueryRow(ctx, statement, key).Scan(&failures); err != nil {
-		return fmt.Errorf("count sign-in attempts: %w", err)
-	}
-
-	if failures > failureLimit {
-		return fault.New(http.StatusTooManyRequests, "rate_limited", "Too many attempts. Try again in 15 minutes.")
-	}
-
-	return nil
-}
-
-type session struct {
-	user generated.User
-
-	value string
-
-	expires time.Time
-}
-
-func open(ctx context.Context, tx pgx.Tx, user generated.User) (session, error) {
-	const statement = "INSERT INTO sessions (id, user_id, digest, expires_at) VALUES ($1, $2, $3, $4)"
-
-	id, err := uuid.NewV7()
-
-	if err != nil {
-		return session{}, fmt.Errorf("create session ID: %w", err)
-	}
-
-	value, digest := credential.Generate("")
-
-	expires := time.Now().UTC().Add(sessionLifetime)
-
-	if _, err := tx.Exec(ctx, statement, id, user.ID, digest, expires); err != nil {
-		return session{}, fmt.Errorf("create session: %w", err)
-	}
-
-	return session{user: user, value: value, expires: expires}, nil
-}
-
-func (handler *Handler) welcome(w http.ResponseWriter, r *http.Request, opened session) {
-	handler.remember(w, opened.value, opened.expires)
-
-	httpapi.Respond(w, r, http.StatusCreated, generated.Session{User: opened.user, ExpiresAt: opened.expires})
-}
-
-func (handler *Handler) remember(w http.ResponseWriter, value string, expires time.Time) {
-	http.SetCookie(w, &http.Cookie{
-		Name:     cookieName,
-		Value:    value,
-		Path:     "/api/",
-		Expires:  expires,
-		HttpOnly: true,
-		Secure:   handler.origin.Scheme == "https",
-		SameSite: http.SameSiteStrictMode,
-	})
-}
-
-func (handler *Handler) DeleteSession(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	principal := access.Current(ctx)
-
-	if principal.Session == uuid.Nil {
-		httpapi.Fail(w, r, fault.Conflict("no_session", "An API token has no session. Revoke the token instead."))
-
-		return
-	}
-
-	err := database.Transact(ctx, handler.pool, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, "DELETE FROM sessions WHERE id = $1", principal.Session); err != nil {
-			return fmt.Errorf("end session: %w", err)
-		}
-
-		return audit.Write(ctx, tx, audit.Record{Action: "session.deleted", Kind: "session", Resource: principal.ID})
-	})
-
-	if err != nil {
-		httpapi.Fail(w, r, err)
-
-		return
-	}
-
-	handler.remember(w, "", time.Unix(1, 0))
-
-	httpapi.Respond(w, r, http.StatusNoContent, nil)
-}
-
-func (handler *Handler) ChangePassword(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	principal := access.Current(ctx)
-
-	if principal.Kind != access.KindUser {
-		httpapi.Fail(w, r, fault.Forbidden("Only a signed-in user can change a password."))
-
-		return
-	}
-
-	var body generated.PasswordChange
-
-	if err := httpapi.Decode(r, &body); err != nil {
-		httpapi.Fail(w, r, err)
-
-		return
-	}
-
-	err := handler.replace(ctx, principal, body)
-
-	if err != nil {
-		httpapi.Fail(w, r, err)
-
-		return
-	}
-
-	httpapi.Respond(w, r, http.StatusNoContent, nil)
-}
-
-func (handler *Handler) replace(ctx context.Context, principal access.Principal, body generated.PasswordChange) error {
-	// A stolen session must not allow unlimited guesses at the current password.
-	key := credential.Digest("password\n" + principal.ID.String())
-
-	if err := handler.count(ctx, key); err != nil {
-		return err
-	}
-
-	var current string
-
-	row := handler.pool.QueryRow(ctx, "SELECT password_hash FROM users WHERE id = $1", principal.ID)
-
-	if err := row.Scan(&current); err != nil {
-		return fmt.Errorf("read password: %w", err)
-	}
-
-	matches, err := verify(ctx, body.CurrentPassword, current)
-
-	if err != nil {
-		return err
-	}
-
-	if !matches {
-		return fault.New(http.StatusForbidden, "credentials_rejected", "The current password is incorrect.")
-	}
-
-	replacement, err := Hash(ctx, body.NewPassword)
-
-	if err != nil {
-		return err
-	}
-
-	return database.Transact(ctx, handler.pool, func(tx pgx.Tx) error {
-		const update = "UPDATE users SET password_hash = $2 WHERE id = $1 AND password_hash = $3"
-
-		tag, err := tx.Exec(ctx, update, principal.ID, replacement, current)
-
-		if err != nil {
-			return fmt.Errorf("change password: %w", err)
-		}
-
-		if tag.RowsAffected() == 0 {
-			return fault.Conflict("conflict", "The password was changed by another request.")
-		}
-
-		const end = "DELETE FROM sessions WHERE user_id = $1 AND id <> $2"
-
-		if _, err := tx.Exec(ctx, end, principal.ID, principal.Session); err != nil {
-			return fmt.Errorf("end other sessions: %w", err)
-		}
-
-		if _, err := tx.Exec(ctx, "DELETE FROM sign_in_failures WHERE key = $1", key); err != nil {
-			return fmt.Errorf("clear sign-in failures: %w", err)
-		}
-
-		return audit.Write(ctx, tx, audit.Record{Action: "password.changed", Kind: "user", Resource: principal.ID})
-	})
 }
 
 func (handler *Handler) GetPrincipal(w http.ResponseWriter, r *http.Request) {
@@ -637,8 +434,8 @@ func (handler *Handler) GetPrincipal(w http.ResponseWriter, r *http.Request) {
 
 func (handler *Handler) workspaces(ctx context.Context, subject uuid.UUID) ([]generated.PrincipalAccess, error) {
 	const statement = `
-		SELECT w.id, w.slug, w.name, g.scope_id, g.environment_id, g.role
-		FROM grants g JOIN workspaces w ON w.id = g.workspace_id
+		SELECT w.id, w.slug, w.name, g.scope_id, g.environment_id, g.role, g.role_id, c.name, g.authority
+		FROM grants g JOIN workspaces w ON w.id = g.workspace_id LEFT JOIN roles c ON c.id = g.role_id
 		WHERE g.subject_id = $1 ORDER BY w.slug, g.id`
 
 	rows, err := handler.pool.Query(ctx, statement, subject)
@@ -654,6 +451,7 @@ func (handler *Handler) workspaces(ctx context.Context, subject uuid.UUID) ([]ge
 	for rows.Next() {
 		var workspace generated.PrincipalAccess
 		var grant generated.PrincipalGrant
+		var authority []string
 
 		err := rows.Scan(
 			&workspace.WorkspaceID,
@@ -662,13 +460,16 @@ func (handler *Handler) workspaces(ctx context.Context, subject uuid.UUID) ([]ge
 			&grant.ScopeID,
 			&grant.EnvironmentID,
 			&grant.Role,
+			&grant.RoleID,
+			&grant.RoleName,
+			&authority,
 		)
 
 		if err != nil {
 			return nil, fmt.Errorf("read grants: %w", err)
 		}
 
-		grant.Permissions = access.Permissions(string(grant.Role))
+		grant.Permissions = access.Expand(authority)
 
 		if count := len(workspaces); count == 0 || workspaces[count-1].WorkspaceID != workspace.WorkspaceID {
 			workspaces = append(workspaces, workspace)
@@ -681,16 +482,22 @@ func (handler *Handler) workspaces(ctx context.Context, subject uuid.UUID) ([]ge
 	return workspaces, rows.Err()
 }
 
-// Prune removes expired sessions and old sign-in counters.
+// Prune removes expired sessions, sign-ins, reset codes, counters, and browsers that nobody uses any more.
 func Prune(ctx context.Context, source database.Source) error {
-	if _, err := source.Exec(ctx, "DELETE FROM sessions WHERE expires_at < now()"); err != nil {
-		return fmt.Errorf("prune sessions: %w", err)
+	conditions := map[string]string{
+		"sessions":           "expires_at < now()",
+		"sign_in_flows":      "expires_at < now()",
+		"sign_in_challenges": "expires_at < now()",
+		"account_resets":     "expires_at < now()",
+		"usage_windows":      "ends_at < now()",
+		"second_factors":     "confirmed_at IS NULL AND created_at < now() - interval '1 day'",
+		"known_browsers":     "seen_at < now() - interval '180 days'",
 	}
 
-	const statement = "DELETE FROM sign_in_failures WHERE window_start < now() - interval '1 day'"
-
-	if _, err := source.Exec(ctx, statement); err != nil {
-		return fmt.Errorf("prune sign-in failures: %w", err)
+	for table, condition := range conditions {
+		if _, err := source.Exec(ctx, "DELETE FROM "+table+" WHERE "+condition); err != nil {
+			return fmt.Errorf("prune %s: %w", table, err)
+		}
 	}
 
 	return nil

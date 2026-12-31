@@ -2,8 +2,11 @@ package fleet_test
 
 import (
 	"context"
+	"encoding/hex"
 	"encoding/json"
 	"net/http"
+	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -11,9 +14,11 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/vontask/runtime/internal/control/credential"
 	"github.com/vontask/runtime/internal/control/fleet"
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
 	"github.com/vontask/runtime/internal/protocol"
+	"github.com/vontask/runtime/internal/release"
 )
 
 func TestConcurrentClaimsNeverShareWork(t *testing.T) {
@@ -140,7 +145,7 @@ func TestLeasesSurviveAControlPlaneRestart(t *testing.T) { // RC-GOV-14
 	if state() != "leased" {
 		t.Fatal("a database outage did not restart the wait")
 	}
-	status, _ := agent.send(t, http.MethodPost, protocol.PathOperations+"/"+held.ID+"/renewals", protocol.Renewal{Attempt: 1})
+	status, _ := agent.send(t, http.MethodPost, protocol.PathOperations+"/"+held.ID+"/renewals", protocol.Renewal{Attempt: 1, Placement: 1})
 	if status != 200 {
 		t.Fatalf("renewal: %d", status)
 	}
@@ -162,8 +167,8 @@ func TestEventsAreStoredOnce(t *testing.T) {
 		return protocol.Event{Sequence: sequence, Stage: "prepare", Message: "step", At: time.Now()}
 	}
 	path := protocol.PathOperations + "/" + operation.ID + "/renewals"
-	agent.send(t, http.MethodPost, path, protocol.Renewal{Attempt: 1, Events: []protocol.Event{event(1)}})
-	agent.send(t, http.MethodPost, path, protocol.Renewal{Attempt: 1, Events: []protocol.Event{event(1), event(2)}})
+	agent.send(t, http.MethodPost, path, protocol.Renewal{Attempt: 1, Placement: 1, Events: []protocol.Event{event(1)}})
+	agent.send(t, http.MethodPost, path, protocol.Renewal{Attempt: 1, Placement: 1, Events: []protocol.Event{event(1), event(2)}})
 	found := call[generated.Operation](t, main, 200, http.MethodGet, "/operations/"+operation.ID, nil)
 	if len(*found.Events) != 2 {
 		t.Fatalf("%d events were stored", len(*found.Events))
@@ -324,13 +329,22 @@ func TestIsolation(t *testing.T) {
 func TestEnrolmentTokensWorkOnce(t *testing.T) {
 	world := newWorld(t)
 	main := world.main
-	enrol := func(token, version string) (int, string) {
-		status, content := transmit(t, http.MethodPost, world.url+protocol.PathEnrol, protocol.Enrolment{Token: token, Name: "x"},
+	current := strconv.Itoa(protocol.Version)
+	var identity protocol.Identity
+	request := func(token, version, digest string) (int, string) {
+		status, content := transmit(t, http.MethodPost, world.url+protocol.PathEnrol, protocol.Enrolment{Token: token, Name: "x", Credential: digest},
 			http.Header{protocol.HeaderVersion: {version}})
 		if status == 201 {
+			if err := json.Unmarshal(content, &identity); err != nil {
+				t.Fatal(err)
+			}
 			return status, ""
 		}
 		return status, codeOf(t, content)
+	}
+	enrol := func(token, version string) (int, string) {
+		_, digest := credential.Generate(credential.PrefixAgent)
+		return request(token, version, hex.EncodeToString(digest))
 	}
 	create := func() generated.EnrolmentCreated {
 		return call[generated.EnrolmentCreated](t, main, 201, http.MethodPost, "/enrolments", object{"lifetimeMinutes": 5})
@@ -339,19 +353,143 @@ func TestEnrolmentTokensWorkOnce(t *testing.T) {
 	if _, code := enrol(used.Token, "99"); code != "protocol_unsupported" {
 		t.Fatalf("code %s", code)
 	}
-	if status, code := enrol(used.Token, "1"); status != 201 {
-		t.Fatalf("a refused version spent the token: %s", code)
+	if status, _ := request(used.Token, current, "vta_plain"); status != 400 {
+		t.Fatalf("a credential without a digest was accepted: %d", status)
+	}
+	_, digest := credential.Generate(credential.PrefixAgent)
+	mine := hex.EncodeToString(digest)
+	if status, code := request(used.Token, current, mine); status != 201 {
+		t.Fatalf("a refused request spent the token: %s", code)
+	}
+	first := identity
+	if status, code := request(late.Token, current, mine); status != 409 || code != "credential_used" {
+		t.Fatalf("two agents share a credential: %d %s", status, code)
 	}
 	main.refuse(t, "enrolment_used", http.MethodDelete, "/enrolments/"+used.Enrolment.ID.String(), nil)
 	call[any](t, main, 204, http.MethodDelete, "/enrolments/"+revoked.Enrolment.ID.String(), nil)
 	world.clock.advance(6 * time.Minute)
 	for _, token := range []string{used.Token, revoked.Token, late.Token, "nonsense"} {
-		if status, code := enrol(token, "1"); status != 401 || code != "enrolment_invalid" {
+		if status, code := enrol(token, current); status != 401 || code != "enrolment_invalid" {
 			t.Fatalf("status %d, code %s", status, code)
 		}
 	}
+	// The response may have been lost, so the agent that spent the token gets the same answer, even after expiry.
+	if status, code := request(used.Token, current, mine); status != 201 || identity != first {
+		t.Fatalf("the repeat got %d %s, %+v instead of %+v", status, code, identity, first)
+	}
+	if agents := query[int](t, world, "SELECT count(*) FROM agents"); agents != 1 {
+		t.Fatalf("%d agents exist", agents)
+	}
+	call[any](t, main, 204, http.MethodDelete, "/agents/"+first.AgentID, nil)
+	if status, _ := request(used.Token, current, mine); status != 401 {
+		t.Fatalf("a revoked agent enrolled again: %d", status)
+	}
 	if stored := query[int](t, world, "SELECT count(*) FROM audits WHERE action = 'agent.enrolled' AND outcome = 'denied'"); stored != 1 {
 		t.Fatalf("%d refusals were recorded", stored)
+	}
+}
+
+// Requests that overlap because the first one seemed lost still create one agent.
+func TestOverlappingEnrolmentsCreateOneAgent(t *testing.T) {
+	world := newWorld(t)
+	created := call[generated.EnrolmentCreated](t, world.main, 201, http.MethodPost, "/enrolments", object{})
+	_, digest := credential.Generate(credential.PrefixAgent)
+	statuses := make(chan int, 8)
+	for range cap(statuses) {
+		go func() {
+			status, _ := transmit(t, http.MethodPost, world.url+protocol.PathEnrol,
+				protocol.Enrolment{Token: created.Token, Credential: hex.EncodeToString(digest)}, http.Header{})
+			statuses <- status
+		}()
+	}
+	for range cap(statuses) {
+		if status := <-statuses; status != 201 {
+			t.Errorf("an overlapping request got %d", status)
+		}
+	}
+	if agents := query[int](t, world, "SELECT count(*) FROM agents"); agents != 1 {
+		t.Fatalf("%d agents exist", agents)
+	}
+}
+
+// An instance placed again fences the agent that held it: its lease, its result, its queue, and its reports.
+func TestNewerPlacementFencesTheOldAgent(t *testing.T) {
+	world := newWorld(t)
+	main := world.main
+	old, next := main.enrol(t, "one", 100*mebibyte), main.enrol(t, "two", 100*mebibyte)
+	next.labels = map[string]string{"spare": "yes"}
+	main.scale(t, 1, 1)
+	main.deploy(t, main.release(t, main.application, "first", mebibyte))
+	operation := old.claim(t)
+	if operation == nil {
+		old, next = next, old
+		operation = old.must(t)
+	}
+	if operation.Placement != 1 || operation.Ordinal != 0 || operation.Name == "" {
+		t.Fatalf("operation = %+v", operation)
+	}
+	verdict := func(agent *machine) protocol.Verdict {
+		t.Helper()
+		agent.sequence++
+		status, content := agent.send(t, http.MethodPost, protocol.PathReports, protocol.Report{
+			Sequence: agent.sequence, Providers: agent.providers, Capacity: release.Resources{MemoryBytes: 1 << 30},
+			Instances: []protocol.Instance{agent.instances[operation.InstanceID]},
+		})
+		var answer protocol.Verdict
+		if err := json.Unmarshal(content, &answer); err != nil || status != 200 {
+			t.Fatalf("report: %d %s", status, content)
+		}
+		return answer
+	}
+	old.succeed(t, operation)
+	if answer := verdict(old); len(answer.Fenced) != 0 {
+		t.Fatalf("the holder was fenced: %+v", answer)
+	}
+	call[any](t, main, 202, http.MethodPost, "/instances/"+operation.InstanceID+"/commands", object{"action": "restart"})
+	restart := old.must(t)
+	call[any](t, main, 202, http.MethodPost, "/instances/"+operation.InstanceID+"/commands", object{"action": "stop"})
+
+	// Moving instances is later work, so the test does what placement would do.
+	world.exec(t, "UPDATE instances SET agent_id = $1, placement = placement + 1", next.id)
+	if status, content := old.renew(t, restart.ID, restart.Attempt); status != 409 || codeOf(t, content) != "lease_lost" {
+		t.Fatalf("a fenced lease was renewed: %d %s", status, content)
+	}
+	status, content := old.result(t, restart, protocol.Result{Status: protocol.StatusSucceeded})
+	if status != 409 || codeOf(t, content) != "lease_lost" {
+		t.Fatalf("a fenced result was taken: %d %s", status, content)
+	}
+	if found := old.claim(t); found != nil {
+		t.Fatalf("a fenced agent got work: %+v", found)
+	}
+	fence := protocol.Fence{InstanceID: operation.InstanceID, Placement: 2}
+	if answer := verdict(old); !slices.Equal(answer.Fenced, []protocol.Fence{fence}) {
+		t.Fatalf("verdict = %+v", answer)
+	}
+	if seen := query[int](t, world, "SELECT count(*) FROM instance_observations WHERE agent_id = $1 AND reported_at = $2", old.id, world.clock.now); seen > 1 {
+		t.Fatal("a fenced report was stored")
+	}
+
+	// The same agent can hold a stale copy too. Neither its old generation nor a lost record counts.
+	for _, stale := range []int64{0, 1} {
+		next.instances[operation.InstanceID] = protocol.Instance{ID: operation.InstanceID, Placement: stale, State: protocol.StateRunning}
+		if answer := verdict(next); !slices.Equal(answer.Fenced, []protocol.Fence{fence}) {
+			t.Fatalf("placement %d: verdict = %+v", stale, answer)
+		}
+	}
+	next.instances[operation.InstanceID] = protocol.Instance{ID: operation.InstanceID, Placement: 2, State: protocol.StateRunning}
+	if answer := verdict(next); len(answer.Fenced) != 0 {
+		t.Fatalf("the new holder was fenced: %+v", answer)
+	}
+	if holder := query[string](t, world, "SELECT agent_id::text FROM instance_observations"); holder != next.id.String() {
+		t.Fatalf("the observation belongs to %s", holder)
+	}
+
+	// The abandoned attempt ends instead of returning to a queue that nobody may claim.
+	world.expire(t)
+	world.clock.advance(protocol.LeaseDuration + time.Second)
+	world.expire(t)
+	if code := query[string](t, world, "SELECT code FROM operations WHERE id = $1", restart.ID); code != "placement_superseded" {
+		t.Fatalf("code = %s", code)
 	}
 }
 
@@ -360,7 +498,7 @@ func TestUnsupportedProtocolIsVisible(t *testing.T) {
 	main := world.main
 	agent := main.enrol(t, "one", 0)
 	status, content := transmit(t, http.MethodPost, world.url+protocol.PathReports, protocol.Report{Sequence: 9}, http.Header{
-		"Authorization": {"Bearer " + agent.credential}, protocol.HeaderVersion: {"2"},
+		"Authorization": {"Bearer " + agent.credential}, protocol.HeaderVersion: {strconv.Itoa(protocol.Version + 1)},
 	})
 	if status != 400 || codeOf(t, content) != "protocol_unsupported" {
 		t.Fatalf("report: %d %s", status, content)

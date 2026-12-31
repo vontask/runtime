@@ -48,15 +48,18 @@ export function Copy({value, label, shown = false}: CopyProps): ReactElement {
     }
 
     return (
-        <Button
-            small
-            tone={shown ? "plain" : "quiet"}
-            icon={copied ? "check" : "copy"}
-            aria-label={copied ? "Copied" : label}
-            onClick={write}
-        >
-            {shown ? (copied ? "Copied" : "Copy") : undefined}
-        </Button>
+        <>
+            <span role="status" className="sr-only">{copied ? "Copied" : ""}</span>
+            <Button
+                small
+                tone={shown ? "plain" : "quiet"}
+                icon={copied ? "check" : "copy"}
+                aria-label={copied ? "Copied" : label}
+                onClick={write}
+            >
+                {shown ? (copied ? "Copied" : "Copy") : undefined}
+            </Button>
+        </>
     );
 }
 

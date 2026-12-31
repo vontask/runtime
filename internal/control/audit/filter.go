@@ -29,12 +29,12 @@ const matching = `
 	AND ($11::timestamptz IS NULL OR a.at < $11)`
 
 const (
-	// permitted keeps the records that the principal in parameter 12 may read through the roles in parameter 13. The
+	// permitted keeps the records that the principal in parameter 12 may read through the authority in parameter 13. The
 	// current lineage follows a scope that has moved. The recorded one serves a scope that no longer exists.
 	permitted = `
 		AND EXISTS (
 			SELECT 1 FROM grants g
-			WHERE g.workspace_id = $1 AND g.subject_id = $12 AND g.role = ANY ($13)
+			WHERE g.workspace_id = $1 AND g.subject_id = $12 AND g.authority && $13
 				AND g.scope_id = ANY (coalesce(s.lineage, a.lineage))
 				AND (g.environment_id IS NULL OR g.environment_id = a.environment_id)
 		)`

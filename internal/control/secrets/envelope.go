@@ -60,19 +60,27 @@ func (master *localMaster) Unwrap(
 	return openSealed(master.cipher, wrapped, nonce, associated)
 }
 
-// envelope is the stored form of one version.
-type envelope struct {
-	ciphertext []byte
+// Envelope is the stored form of one value.
+type Envelope struct {
+	Ciphertext []byte
 
-	nonce []byte
+	Nonce []byte
 
-	wrapped []byte
+	// Wrapped is the data key, encrypted by a master key.
+	Wrapped []byte
 
-	binding []byte
+	// Binding is the nonce that wrapped the data key.
+	Binding []byte
+
+	// KeyID names the master key. It is empty for a value stored before keys were tracked.
+	KeyID string
 }
 
 // identity places a version where its ciphertext belongs. Moving a row to another place makes it unreadable.
 type identity struct {
+	// kind separates values that are not secrets of a workspace. It is empty for those that are.
+	kind string
+
 	workspace uuid.UUID
 
 	secret uuid.UUID
@@ -81,7 +89,7 @@ type identity struct {
 }
 
 func (identity identity) associate(purpose string) []byte {
-	associated := []byte("vontask-runtime:" + purpose + ":")
+	associated := []byte("vontask-runtime:" + identity.kind + purpose + ":")
 
 	associated = append(associated, identity.workspace[:]...)
 	associated = append(associated, identity.secret[:]...)
@@ -89,7 +97,7 @@ func (identity identity) associate(purpose string) []byte {
 	return binary.BigEndian.AppendUint64(associated, uint64(identity.version))
 }
 
-func sealValue(ctx context.Context, master Master, identity identity, value string) (envelope, error) {
+func sealValue(ctx context.Context, master Master, identity identity, value string) (Envelope, error) {
 	key := make([]byte, keyLength)
 
 	_, _ = rand.Read(key)
@@ -97,7 +105,7 @@ func sealValue(ctx context.Context, master Master, identity identity, value stri
 	cipher, err := newCipher(key)
 
 	if err != nil {
-		return envelope{}, err
+		return Envelope{}, err
 	}
 
 	nonce := newNonce(cipher)
@@ -106,14 +114,14 @@ func sealValue(ctx context.Context, master Master, identity identity, value stri
 	wrapped, wrapping, err := master.Wrap(ctx, key, identity.associate("key"))
 
 	if err != nil {
-		return envelope{}, fmt.Errorf("wrap data key: %w", err)
+		return Envelope{}, fmt.Errorf("wrap data key: %w", err)
 	}
 
-	return envelope{ciphertext: ciphertext, nonce: nonce, wrapped: wrapped, binding: wrapping}, nil
+	return Envelope{Ciphertext: ciphertext, Nonce: nonce, Wrapped: wrapped, Binding: wrapping}, nil
 }
 
-func openValue(ctx context.Context, master Master, identity identity, sealed envelope) (string, error) {
-	key, err := master.Unwrap(ctx, sealed.wrapped, sealed.binding, identity.associate("key"))
+func openValue(ctx context.Context, master Master, identity identity, sealed Envelope) (string, error) {
+	key, err := master.Unwrap(ctx, sealed.Wrapped, sealed.Binding, identity.associate("key"))
 
 	if err != nil {
 		return "", fmt.Errorf("unwrap data key: %w", err)
@@ -125,7 +133,7 @@ func openValue(ctx context.Context, master Master, identity identity, sealed env
 		return "", err
 	}
 
-	value, err := openSealed(cipher, sealed.ciphertext, sealed.nonce, identity.associate("value"))
+	value, err := openSealed(cipher, sealed.Ciphertext, sealed.Nonce, identity.associate("value"))
 
 	if err != nil {
 		return "", err

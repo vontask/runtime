@@ -54,6 +54,7 @@ func TestGovernance(t *testing.T) {
 	}
 
 	app.attest(checkpoint)
+	stack.web("playwright", "test", "--config", live, "administration")
 	app.search()
 }
 

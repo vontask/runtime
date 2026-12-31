@@ -3,6 +3,7 @@ package fault
 
 import (
 	"net/http"
+	"time"
 
 	"github.com/google/uuid"
 )
@@ -25,6 +26,9 @@ type Error struct {
 
 	// Subject is the resource to audit when the request does not name it.
 	Subject uuid.UUID
+
+	// Wait tells the caller when to try again. Zero says nothing.
+	Wait time.Duration
 }
 
 // Unwrap returns the hidden cause.

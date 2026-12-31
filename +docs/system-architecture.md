@@ -26,8 +26,8 @@ work through the database and none depends on process memory for correctness.
 
 ## Trust boundaries
 
-- **Users.** Sessions and API tokens identify a principal. The server authorises every request against
-  the workspace, scope, and environment it affects. Hiding a control in the dashboard is a convenience.
+- **Users.** Sessions and API tokens identify a principal, as `account-access.md` defines. The server authorises every
+  request against the workspace, scope, and environment it affects. Hiding a control in the dashboard is a convenience.
 - **Workspaces.** Every workspace-owned row carries its workspace ID. A lookup that crosses a workspace returns the
   same `not_found` error as a missing row.
 - **Agents.** An agent exchanges a single-use enrolment token for its own credential and belongs to one workspace. It
@@ -38,7 +38,8 @@ work through the database and none depends on process memory for correctness.
 
 Tokens, credentials, and sessions are stored as SHA-256 digests. Secret values are encrypted with AES-256-GCM
 using a per-version data key wrapped by the installation's master key, and the workspace, secret, and version IDs are
-authenticated as associated data.
+authenticated as associated data. The database names the master key in use, and `key-rotation.md` defines how it changes
+while servers run.
 
 ## Package map
 
@@ -48,6 +49,7 @@ cmd/                 runtime, runtime-agent, and runtime-server entry points
 internal/release     manifest format shared by server and agent
 internal/protocol    agent wire format
 internal/ledger      audit chain, signatures, and export format, no I/O beyond streams
+internal/asset       storage of large files on a filesystem or in S3-compatible storage
 internal/patch       semantic patches, no I/O
 internal/resolve     inheritance, provenance, and substitution, no I/O
 internal/deploy      crash-safe release promotion on a filesystem

@@ -45,6 +45,9 @@ type provider struct {
 	Message *string `json:"message"`
 
 	Capabilities []string `json:"capabilities"`
+
+	// Limit is the most instances the provider can hold, when the agent knows of one.
+	Limit *int `json:"limit"`
 }
 
 // machine is an agent as placement sees it.
@@ -69,6 +72,9 @@ type machine struct {
 
 	// load counts every instance on the agent.
 	load int
+
+	// held counts them by provider.
+	held map[string]int
 
 	providers []provider
 }
@@ -185,7 +191,30 @@ func (host *machine) admits(name string, labels map[string]string, wanted demand
 
 	offered, _ := host.find(name)
 
+	if offered.Limit != nil && host.held[name] >= *offered.Limit {
+		message := fmt.Sprintf("The %s provider has room for %d instances and all are taken.", name, *offered.Limit)
+
+		return &reason{generated.CapacityReasonCodeInstanceLimit, message}
+	}
+
 	return host.fits(reservation{}, wanted.within(offered))
+}
+
+// spare returns how many more instances fit the provider with the least room, or nil when none has a limit.
+func (host *machine) spare() *int {
+	var least *int
+
+	for _, offered := range host.providers {
+		if offered.Limit == nil {
+			continue
+		}
+
+		if room := max(*offered.Limit-host.held[offered.Name], 0); least == nil || room < *least {
+			least = &room
+		}
+	}
+
+	return least
 }
 
 func (host *machine) supports(name string, wanted demand) *reason {
@@ -263,7 +292,10 @@ func loadMachines(
 	const statement = `
 		SELECT a.id, a.name, a.labels, a.cordoned, a.protocol, a.reported_at, a.memory_bytes, a.cpu_millis,
 			` + providerColumn + `, held.memory, held.cpu, held.load,
-			ARRAY(SELECT unnest(i.reserved_ports) FROM instances i WHERE i.agent_id = a.id AND i.removed_at IS NULL)
+			ARRAY(SELECT unnest(i.reserved_ports) FROM instances i WHERE i.agent_id = a.id AND i.removed_at IS NULL),
+			coalesce((SELECT jsonb_object_agg(counted.provider, counted.number) FROM (
+				SELECT i.provider, count(*) AS number FROM instances i
+				WHERE i.agent_id = a.id AND i.removed_at IS NULL GROUP BY i.provider) counted), '{}')
 		FROM agents a
 		CROSS JOIN LATERAL (
 			SELECT coalesce(sum(i.reserved_memory_bytes), 0)::bigint AS memory,
@@ -291,6 +323,7 @@ func loadMachines(
 			&host.used.cpu,
 			&host.load,
 			&host.used.ports,
+			&host.held,
 		)
 
 		host.compatible = version != nil && *version == protocol.Version
@@ -311,7 +344,7 @@ const (
 	// providerColumn describes the providers of agent a.
 	providerColumn = `coalesce((
 		SELECT jsonb_agg(jsonb_build_object('name', p.name, 'available', p.available, 'message', p.message,
-			'capabilities', p.capabilities) ORDER BY p.name)
+			'capabilities', p.capabilities, 'limit', p.instance_limit) ORDER BY p.name)
 		FROM agent_providers p WHERE p.agent_id = a.id), '[]')`
 
 	// observationJoins adds what is known about instance i.

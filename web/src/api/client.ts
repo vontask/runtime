@@ -75,13 +75,27 @@ export async function unwrap<Data>(request: Promise<Outcome<Data>>): Promise<Non
     return outcome.data;
 }
 
-/** Accepts a successful response that has no body. */
-export async function settle(request: Promise<Outcome<unknown>>): Promise<void> {
-    const outcome: Outcome<unknown> = await awaitOutcome(request);
+/** Returns the body of a successful response, which may have none. */
+export async function accept<Data>(request: Promise<Outcome<Data>>): Promise<Data | undefined> {
+    const outcome: Outcome<Data> = await awaitOutcome(request);
 
     if (!outcome.response.ok) {
         throw readFailure(outcome.error, outcome.response.status);
     }
+
+    return outcome.response.status === 204 ? undefined : outcome.data;
+}
+
+/** Accepts a successful response that has no body. */
+export async function settle(request: Promise<Outcome<unknown>>): Promise<void> {
+    await accept(request);
+}
+
+/** Ends the session. Returns the address that also ends it at the identity provider, if there is one. */
+export async function signOut(): Promise<string | undefined> {
+    const ended: Schema<"SessionEnded"> | undefined = await accept(api.DELETE("/sessions/current"));
+
+    return ended?.signOutUrl;
 }
 
 export function isCode(error: unknown, ...codes: readonly string[]): boolean {

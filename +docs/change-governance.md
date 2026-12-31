@@ -161,14 +161,19 @@ An `administration` policy covers these changes at its scope, beneath it, and ab
 
 - creating, editing, or deleting a policy of any kind;
 - creating or deleting a grant, and removing a member with their grants;
-- changing audit retention;
+- creating or deleting a group mapping;
+- changing the permissions of a custom role, wherever the role is held or mapped;
+- changing audit retention, or restarting a broken audit log;
+- changing how long releases and revisions keep their assets;
+- enabling, disabling, or deleting an audit destination;
 - moving a scope.
 
 Without such a policy they are made directly, except that a scope move always takes every policy of any kind above the
 scope, beneath it, and at its destination. A move could otherwise leave a requirement behind.
 
 Renames, new members without grants, tokens, and archiving an environment are not covered. A new token has no permission
-until it receives a grant.
+until it receives a grant. Creating or deleting an unused role changes nobody's access and is not covered either. The
+access that a provider's groups give at sign-in is not asked about again, because the mapping was.
 
 The proposal holds the request that the direct endpoint would take. Publishing it runs the same operation with the
 publisher's own permissions, so approval never replaces a permission. Its approvals are bound to the request and what it

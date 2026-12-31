@@ -3,11 +3,13 @@ package fleet_test
 import (
 	"bytes"
 	"context"
+	"encoding/hex"
 	"encoding/json"
 	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"sync"
 	"testing"
 	"time"
@@ -19,6 +21,7 @@ import (
 	"github.com/vontask/runtime/internal/control/access"
 	"github.com/vontask/runtime/internal/control/audit"
 	"github.com/vontask/runtime/internal/control/configuration"
+	"github.com/vontask/runtime/internal/control/credential"
 	"github.com/vontask/runtime/internal/control/database"
 	"github.com/vontask/runtime/internal/control/databasetest"
 	"github.com/vontask/runtime/internal/control/fleet"
@@ -398,8 +401,9 @@ func docker() []protocol.Provider {
 func (tenant *tenant) enrol(t *testing.T, name string, memory int64) *machine {
 	t.Helper()
 	created := call[generated.EnrolmentCreated](t, tenant, 201, http.MethodPost, "/enrolments", object{"name": name})
+	value, digest := credential.Generate(credential.PrefixAgent)
 	status, content := transmit(t, http.MethodPost, tenant.world.url+protocol.PathEnrol,
-		protocol.Enrolment{Token: created.Token, Name: name}, http.Header{})
+		protocol.Enrolment{Token: created.Token, Name: name, Credential: hex.EncodeToString(digest)}, http.Header{})
 	if status != 201 {
 		t.Fatalf("enrol: %d %s", status, content)
 	}
@@ -408,7 +412,7 @@ func (tenant *tenant) enrol(t *testing.T, name string, memory int64) *machine {
 		t.Fatal(err)
 	}
 	made := &machine{
-		tenant: tenant, id: uuid.MustParse(identity.AgentID), credential: identity.Credential, memory: memory,
+		tenant: tenant, id: uuid.MustParse(identity.AgentID), credential: value, memory: memory,
 		providers: docker(), instances: map[string]protocol.Instance{},
 	}
 	made.report(t)
@@ -419,7 +423,7 @@ func (machine *machine) send(t *testing.T, method, path string, body any) (int, 
 	t.Helper()
 	header := http.Header{}
 	header.Set("Authorization", "Bearer "+machine.credential)
-	header.Set(protocol.HeaderVersion, "1")
+	header.Set(protocol.HeaderVersion, strconv.Itoa(protocol.Version))
 	return transmit(t, method, machine.tenant.world.url+path, body, header)
 }
 
@@ -433,7 +437,7 @@ func (machine *machine) report(t *testing.T) {
 	for _, instance := range machine.instances {
 		report.Instances = append(report.Instances, instance)
 	}
-	if status, content := machine.send(t, http.MethodPost, protocol.PathReports, report); status != 204 {
+	if status, content := machine.send(t, http.MethodPost, protocol.PathReports, report); status != 200 {
 		t.Fatalf("report: %d %s", status, content)
 	}
 }
@@ -465,7 +469,7 @@ func (machine *machine) must(t *testing.T) *protocol.Operation {
 
 func (machine *machine) result(t *testing.T, operation *protocol.Operation, result protocol.Result) (int, []byte) {
 	t.Helper()
-	result.Attempt = operation.Attempt
+	result.Attempt, result.Placement = operation.Attempt, operation.Placement
 	return machine.send(t, http.MethodPost, protocol.PathOperations+"/"+operation.ID+"/results", result)
 }
 

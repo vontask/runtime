@@ -108,7 +108,7 @@ export function TargetDialog({node, environment, target, onClose}: DialogProps):
                     label="Provider"
                     hint={providers.length > 0
                         ? `Your agents offer ${providers.join(", ")}.`
-                        : "docker runs containers. files only maintains files."}
+                        : "The docker provider runs containers. The files provider only maintains files."}
                 >
                     {links => (
                         <Input

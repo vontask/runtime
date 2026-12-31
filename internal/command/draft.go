@@ -60,6 +60,9 @@ type edit struct {
 	secret  string
 	version int
 	literal bool
+
+	asset  string
+	number int
 }
 
 func (input *edit) bind(cmd *cobra.Command, kinds ...client.EntryKind) {
@@ -79,6 +82,9 @@ func (input *edit) bind(cmd *cobra.Command, kinds ...client.EntryKind) {
 			flags.StringVar(&input.value, "value", "", "public literal value, never a secret")
 			flags.StringVar(&input.secret, "secret", "", "secret name or ID to reference")
 			flags.IntVar(&input.version, "secret-version", 0, "secret version (default latest at release)")
+		case client.EntryKindAsset:
+			flags.StringVar(&input.asset, "asset", "", "asset name or ID to reference")
+			flags.IntVar(&input.number, "asset-version", 0, "asset version (default the newest now)")
 		}
 	}
 }
@@ -163,9 +169,31 @@ func (cli *console) fill(ctx context.Context, space uuid.UUID, body *client.Chan
 		}
 	case client.EntryKindVariable:
 		return cli.define(ctx, space, body, input)
+	case client.EntryKindAsset:
+		return cli.refer(ctx, space, body, input)
 	case client.EntryKindExclusion:
 	default:
-		return usage("--kind must be file, patch, exclusion, variable, or workload")
+		return usage("--kind must be file, asset, patch, exclusion, variable, or workload")
+	}
+
+	return nil
+}
+
+func (cli *console) refer(ctx context.Context, space uuid.UUID, body *client.ChangePut, input *edit) error {
+	if input.asset == "" {
+		return usage("Name the asset with --asset.")
+	}
+
+	found, err := cli.stock(ctx, space, input.asset, nil)
+
+	if err != nil {
+		return err
+	}
+
+	body.Asset = &client.AssetReference{ID: found, Executable: &input.executable}
+
+	if input.number > 0 {
+		body.Asset.Version = &input.number
 	}
 
 	return nil
@@ -663,7 +691,11 @@ func (cli *console) assignments() *cobra.Command {
 
 		input.bind(cmd, kind)
 
-		if kind != client.EntryKindExclusion {
+		if kind == client.EntryKindAsset {
+			cmd.Flags().BoolVar(&input.executable, "executable", false, "mark the file executable")
+		}
+
+		if kind != client.EntryKindExclusion && kind != client.EntryKindAsset {
 			cmd.Flags().StringVarP(&input.file, "file", "f", "", "input file, - for standard input")
 		}
 
@@ -679,7 +711,11 @@ func (cli *console) assignments() *cobra.Command {
 	patch.Example = "  echo '{\"operations\":[{\"op\":\"set\",\"path\":[\"max\"],\"value\":50}]}' |\n" +
 		"    runtime draft set patch \"Raise limits\" bukkit/practice config.yml -f -"
 
-	return group("set", "Add or replace a change in a draft.", file, patch,
+	asset := build(client.EntryKindAsset, "asset <draft> <scope> <path>", "Place an uploaded asset at a path.", 3)
+
+	asset.Example = "  runtime draft set asset \"Update plugin\" bukkit plugins/Plugin.jar --asset Plugin.jar"
+
+	return group("set", "Add or replace a change in a draft.", file, asset, patch,
 		build(client.EntryKindExclusion, "exclusion <draft> <scope> <path>", "Remove an inherited file.", 3),
 		build(client.EntryKindVariable, "variable <draft> <scope> <name>", "Define a variable.", 3),
 		build(client.EntryKindWorkload, "workload <draft> <scope>", "Set how an application runs.", 2))
@@ -772,10 +808,11 @@ func (cli *console) apply() *cobra.Command {
 			return show(cli, revisions, revision)
 		})
 
-	input.bind(cmd, client.EntryKindFile, client.EntryKindVariable)
+	input.bind(cmd, client.EntryKindFile, client.EntryKindVariable, client.EntryKindAsset)
 
 	cmd.Flags().StringVarP(&input.file, "file", "f", "", "input file, - for standard input")
-	cmd.Flags().StringVar(&kind, "kind", string(client.EntryKindFile), "file, patch, exclusion, variable, or workload")
+	cmd.Flags().StringVar(&kind, "kind", string(client.EntryKindFile),
+		"file, asset, patch, exclusion, variable, or workload")
 	cmd.Flags().StringVarP(&message, "message", "m", "", "revision message")
 	cmd.Flags().BoolVar(&rehearsal, "dry-run", false, "preview and discard without publishing")
 

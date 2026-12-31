@@ -6,6 +6,7 @@ import type {ScopeNode} from "@/api/access";
 import type {Schema} from "@/api/client";
 import {contentQuery, secretsQuery, type ContentSource} from "@/api/queries";
 import {useWorkspace, type Environment} from "@/app/workspace";
+import {AssetField} from "@/features/assets/asset-field";
 import {useDraft, useEdit} from "@/features/drafts/working-draft";
 import {Button} from "@/ui/button";
 import {CodeView} from "@/ui/code";
@@ -17,7 +18,7 @@ import {formatBytes, readReach, type EntryKind, type Held, type Reach} from "./l
 import {PatchEditor, readRows, writeRows, type Row} from "./patch-editor";
 import {ReachField} from "./reach-field";
 
-type Payload = Partial<Pick<Schema<"ChangePut">, "file" | "patch" | "variable" | "workload">>;
+type Payload = Partial<Pick<Schema<"ChangePut">, "file" | "asset" | "patch" | "variable" | "workload">>;
 
 interface EditorProps {
     readonly node: ScopeNode;
@@ -32,11 +33,17 @@ const EVERYWHERE = "";
 
 const TITLES: Readonly<Record<EntryKind, string>> = {
     file: "File",
+    asset: "Asset",
     patch: "Patch",
     exclusion: "Exclude",
     variable: "Variable",
     workload: "How it runs",
 };
+
+/** Stable, so the heading takes focus once, when the editor replaces what was focused. */
+function focusHeading(heading: HTMLHeadingElement | null): void {
+    heading?.focus();
+}
 
 /** Edits one entry at the viewed scope. Saving adds it to the working draft and changes nothing that is running. */
 export function EntryEditor({node, item, kind, environment, effective, onClose}: EditorProps): ReactElement {
@@ -85,7 +92,11 @@ export function EntryEditor({node, item, kind, environment, effective, onClose}:
         <article className="px-4 pt-3 pb-16 sm:px-8">
             <header className="mb-4">
                 <p className="text-ink-mute">{TITLES[kind]} on {subject}</p>
-                <h2 className={kind === "workload" ? "text-lead font-semibold" : "font-mono text-base font-semibold break-all"}>
+                <h2
+                    ref={focusHeading}
+                    tabIndex={-1}
+                    className={kind === "workload" ? "text-lead font-semibold" : "font-mono text-base font-semibold break-all"}
+                >
                     {kind === "workload" ? "How it runs" : item.path}
                 </h2>
             </header>
@@ -138,6 +149,8 @@ function EditorBodyView({kind, body}: {readonly kind: EntryKind; readonly body: 
     switch (kind) {
         case "file":
             return <FileLoader body={body} />;
+        case "asset":
+            return <AssetForm body={body} />;
         case "patch":
             return <PatchForm body={body} />;
         case "variable":
@@ -184,7 +197,7 @@ function pickSource({held, item, effective}: EditorBody, draftId: string | undef
     }
 
     // Replacing an inherited file starts from what the application receives today.
-    return effective !== undefined && item.file !== undefined
+    return effective !== undefined && item.file !== undefined && item.file.asset !== true
         ? {kind: "effective", path: item.path, scopeId: effective.applicationId, environmentId: effective.environmentId}
         : undefined;
 }
@@ -308,6 +321,28 @@ function FileForm({body, text, size}: FileProps): ReactElement {
                 </label>
             </div>
             <SaveBar body={body} blocked={binary} onSave={save} />
+        </>
+    );
+}
+
+function AssetForm({body}: {readonly body: EditorBody}): ReactElement {
+    const {node, held, onSave} = body;
+    const [reference, setAssetReference] = useState(held?.change?.asset ?? held?.entry?.asset);
+
+    return (
+        <>
+            <AssetField value={reference} scopeId={node.scope.id} onChange={setAssetReference} />
+            <SaveBar
+                body={body}
+                blocked={reference === undefined}
+                onSave={() => reference !== undefined && onSave({
+                    asset: {
+                        id: reference.id,
+                        ...(reference.version === undefined ? {} : {version: reference.version}),
+                        executable: reference.executable ?? false,
+                    },
+                })}
+            />
         </>
     );
 }

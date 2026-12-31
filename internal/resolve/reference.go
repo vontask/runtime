@@ -23,6 +23,21 @@ const (
 
 	// InstanceName is the reserved name of the instance's readable label.
 	InstanceName = "runtime.instance.name"
+
+	// InstanceOrdinal is the reserved name of the instance's position among its target's replicas.
+	InstanceOrdinal = "runtime.instance.ordinal"
+
+	// AgentID is the reserved name of the UUID of the agent that runs the instance.
+	AgentID = "runtime.agent.id"
+
+	// AgentName is the reserved name of that agent's readable name.
+	AgentName = "runtime.agent.name"
+
+	// MachineAddress is the reserved name of the address where other machines reach the instance's host ports.
+	MachineAddress = "runtime.machine.address"
+
+	// PortPrefix precedes the name of a workload port. The value is its port on the machine.
+	PortPrefix = "runtime.port."
 )
 
 var (
@@ -54,9 +69,10 @@ type Undefined struct {
 	Paths []string
 }
 
-// ReservedVariableNames returns every name the agent must supply, in sorted order.
+// ReservedVariableNames returns every name the agent supplies for any workload, in sorted order. It also supplies one
+// below PortPrefix for each port the workload declares.
 func ReservedVariableNames() []string {
-	return []string{InstanceID, InstanceName}
+	return []string{AgentID, AgentName, InstanceID, InstanceName, InstanceOrdinal, MachineAddress}
 }
 
 // ValidVariableName reports whether a name can be referenced: segments of lowercase letters, digits, and hyphens,

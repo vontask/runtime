@@ -26,6 +26,8 @@ var (
 	errSuperseded = errors.New("a newer operation has already acted on this instance")
 
 	errLedger = errors.New("the record of earlier operations cannot be read")
+
+	errFenced = errors.New("the instance has been placed again since this operation was issued")
 )
 
 // ledger remembers what each instance's operations did, so that a repeated one cannot act twice. It outlives the
@@ -44,6 +46,13 @@ type book struct {
 	// Floor is the newest operation that was dropped to keep the book bounded.
 	Floor string `json:"floor,omitempty"`
 
+	// Placement is the newest generation of the instance's assignment that any operation carried. It outlives the
+	// instance's own record, which a removal takes away.
+	Placement int64 `json:"placement,omitempty"`
+
+	// Rebuilt is true after a damaged book was replaced, until an operation arrives that cannot have acted before.
+	Rebuilt bool `json:"rebuilt,omitempty"`
+
 	Deeds []deed `json:"deeds"`
 
 	damaged bool
@@ -59,6 +68,11 @@ type deed struct {
 	Digest string `json:"digest,omitempty"`
 
 	Attempt int `json:"attempt"`
+
+	Placement int64 `json:"placement"`
+
+	// Doubtful is true when an earlier attempt may have acted but its record was lost.
+	Doubtful bool `json:"doubtful,omitempty"`
 
 	// Restarting is true once Process holds the process that a restart replaces.
 	Restarting bool `json:"restarting,omitempty"`
@@ -81,7 +95,7 @@ type failure struct {
 	Message string `json:"message"`
 }
 
-// openLedger reads every book. A damaged one stops operations on its own instance only.
+// openLedger reads every book. A damaged one stops operations on its own instance only, until mend replaces it.
 func openLedger(directory string, trip func(string) error) (*ledger, error) {
 	entries, err := os.ReadDir(directory)
 
@@ -129,8 +143,12 @@ func (ledger *ledger) enter(operation protocol.Operation) (deed, error) {
 		return deed{}, errLedger
 	}
 
-	if operation.Attempt < 1 || (known && owner != operation.InstanceID) {
+	if operation.Attempt < 1 || operation.Placement < 1 || (known && owner != operation.InstanceID) {
 		return deed{}, errRepeated
+	}
+
+	if operation.Placement < current.Placement {
+		return deed{}, errFenced
 	}
 
 	entry := deed{Operation: operation.ID, Kind: operation.Kind}
@@ -146,6 +164,8 @@ func (ledger *ledger) enter(operation protocol.Operation) (deed, error) {
 			return deed{}, errRepeated
 		}
 
+		// The control plane issues a first attempt once, so only a later one can have acted before.
+		entry.Doubtful = current.Rebuilt && operation.Attempt > 1
 		index = len(current.Deeds)
 	} else {
 		earlier := current.Deeds[index]
@@ -158,6 +178,7 @@ func (ledger *ledger) enter(operation protocol.Operation) (deed, error) {
 	}
 
 	entry.Attempt = operation.Attempt
+	entry.Placement = operation.Placement
 
 	if err := ledger.amend(operation.InstanceID, entry); err != nil {
 		return deed{}, err
@@ -173,6 +194,74 @@ func (ledger *ledger) enter(operation protocol.Operation) (deed, error) {
 	return entry, nil
 }
 
+// mend keeps the bytes of a damaged book aside and starts a new one that knows its history is missing. The observe
+// function runs before the damaged book is replaced, so an interruption cannot hide the damage.
+func (ledger *ledger) mend(instance string, observe func()) error {
+	var content book
+
+	location := filepath.Join(ledger.directory, instance+".json")
+	err := readRecord(location, &content)
+
+	if err == nil {
+		ledger.adopt(instance, content)
+
+		return nil
+	}
+
+	if !errors.Is(err, errCorrupt) {
+		return fmt.Errorf("%w: %w", errLedger, err)
+	}
+
+	if err := ledger.trip("ledger:quarantine"); err != nil {
+		return err
+	}
+
+	if err := quarantine(location, filepath.Join(ledger.directory, instance)); err != nil {
+		return fmt.Errorf("%w: keep damaged record: %w", errLedger, err)
+	}
+
+	observe()
+
+	if err := ledger.trip("ledger:rebuild"); err != nil {
+		return err
+	}
+
+	content = book{Rebuilt: true}
+
+	if err := writeRecord(location, content); err != nil {
+		return fmt.Errorf("%w: replace damaged record: %w", errLedger, err)
+	}
+
+	ledger.adopt(instance, content)
+
+	return nil
+}
+
+// broken lists the instances whose book is damaged.
+func (ledger *ledger) broken() []string {
+	ledger.mutex.Lock()
+
+	defer ledger.mutex.Unlock()
+
+	var damaged []string
+
+	for instance, content := range ledger.books {
+		if content.damaged {
+			damaged = append(damaged, instance)
+		}
+	}
+
+	return damaged
+}
+
+func (ledger *ledger) placement(instance string) int64 {
+	ledger.mutex.Lock()
+
+	defer ledger.mutex.Unlock()
+
+	return ledger.books[instance].Placement
+}
+
 // amend replaces what is known about one operation. It returns once that is on disk.
 func (ledger *ledger) amend(instance string, entry deed) error {
 	ledger.mutex.Lock()
@@ -182,11 +271,18 @@ func (ledger *ledger) amend(instance string, entry deed) error {
 	ledger.mutex.Unlock()
 
 	current.Deeds = slices.Clone(current.Deeds)
+	current.Placement = max(current.Placement, entry.Placement)
 
 	if index := current.find(entry.Operation); index >= 0 {
 		current.Deeds[index] = entry
 	} else {
 		current.Deeds = append(current.Deeds, entry)
+
+		// Operations on one instance are issued in order, so everything older has ended.
+		if current.Rebuilt && !entry.Doubtful {
+			current.Rebuilt = false
+			current.Floor = entry.Operation
+		}
 	}
 
 	var dropped []deed

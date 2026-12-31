@@ -1,8 +1,98 @@
 package mcp_test
 
 import (
+	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
+	"net/http"
 	"testing"
+
+	"github.com/vontask/runtime/internal/control/controltest"
+	"github.com/vontask/runtime/internal/control/httpapi/generated"
 )
+
+// upload publishes a version of an asset owned by the workspace root, which this server cannot do itself.
+func (h *harness) upload(name, content string) generated.AssetVersion {
+	h.t.Helper()
+
+	sum := sha256.Sum256([]byte(content))
+
+	started := create[generated.Upload](h.t, h.root, h.prefix+"/uploads", object{
+		"scopeId": h.space.RootScopeID, "name": name, "digest": hex.EncodeToString(sum[:]), "size": len(content),
+	})
+
+	path := h.prefix + "/uploads/" + started.ID.String()
+	address := h.control.URL + "/api/v1" + path + "/content?offset=0"
+	request, err := http.NewRequestWithContext(h.t.Context(), http.MethodPut, address, bytes.NewReader([]byte(content)))
+
+	if err != nil {
+		h.t.Fatal(err)
+	}
+
+	h.root.Authorise(request)
+	request.Header.Set("Content-Type", "application/octet-stream")
+
+	response, err := http.DefaultClient.Do(request)
+
+	if err != nil {
+		h.t.Fatal(err)
+	}
+
+	_ = response.Body.Close()
+
+	if response.StatusCode != http.StatusOK {
+		h.t.Fatalf("the upload returned %d", response.StatusCode)
+	}
+
+	return controltest.Expect[generated.AssetVersion](h.t, h.root, 201, http.MethodPost, path+"/complete", nil)
+}
+
+func TestDraftsPlaceAssets(t *testing.T) {
+	h := newHarness(t)
+
+	admin := h.connect(h.token(h.root, "agent", "admin"))
+	first := h.upload("plugin.jar", "one")
+
+	h.upload("plugin.jar", "two")
+
+	if found := admin.call("find", object{"kind": "asset"})["items"].([]any); len(found) != 1 ||
+		field(found[0].(object), "id") != first.AssetID.String() {
+		t.Fatalf("assets: %v", found)
+	}
+
+	draft := admin.draft("Plugins",
+		object{"kind": "asset", "path": "plugins/a.jar", "asset": "plugin.jar"},
+		object{
+			"kind": "asset", "path": "plugins/b.jar", "asset": first.AssetID.String(), "assetVersion": 1,
+			"executable": true,
+		},
+	)
+
+	placed := map[string]object{}
+
+	for _, item := range admin.call("inspect", object{"kind": "draft", "id": draft})["related"].(object)["items"].([]any) {
+		change := item.(object)
+
+		placed[field(change, "path")] = change["asset"].(object)
+	}
+
+	if newest := placed["plugins/a.jar"]; newest["version"] != 2.0 || newest["executable"] == true {
+		t.Fatalf("by name: %v", newest)
+	}
+
+	if pinned := placed["plugins/b.jar"]; pinned["version"] != 1.0 || pinned["executable"] != true {
+		t.Fatalf("by ID and version: %v", pinned)
+	}
+
+	entry := object{"draft": draft, "action": "set", "scope": "app", "kind": "asset", "path": "plugins/c.jar"}
+
+	admin.refuse("usage", "edit_draft", entry)
+
+	entry["asset"] = "missing.jar"
+
+	admin.refuse("not_found", "edit_draft", entry)
+	admin.call("publish_draft", object{"draft": draft})
+}
 
 func (s *session) settle(kind, id string) object {
 	s.harness.t.Helper()

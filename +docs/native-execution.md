@@ -44,17 +44,17 @@ None of these blocks present work. Each must be settled in its owning guide befo
 
 | Present contract | What it obstructs | Change required |
 | --- | --- | --- |
-| Agents only make requests, and claims return one operation | Console, live metrics, and file browsing | An outbound session channel opened by the agent. Losing it may end a session but never affect an operation |
+| Agents only make requests, and claims return one operation | Console, live metrics, and file browsing | The session channel that `agent-protocol.md` defines |
 | An operation is the only way to change an instance | Console commands, file edits, and SFTP | Sessions with their own authorisation, attribution, and limits. Writes to managed paths wait for, or are refused during, an operation |
-| An instance never moves to another agent | Migration, draining, and evacuation | A placement generation that fences the old agent, so two machines never run or write the same instance |
-| Templates know only an instance's ID and name | Allocated ports, addresses, and values that differ between replicas | Values supplied by Runtime for each instance, resolved on the agent and absent from the release digest |
+| The reconciler never moves an instance | Migration, draining, and evacuation | A recorded move that copies data and issues a new placement generation once the old agent has stopped the instance |
+| Published ports are open on every address of the machine | Private backends behind a proxy | Ports limited to chosen addresses, and networks that chosen instances share |
 | The workload lists only memory and CPU, and they are placement reservations | Enforced limits, disk quotas, and overcommitment | Separate reservations from limits, and add disk and input and output |
 | One `files` directory holds configuration and data | Volumes, shared storage, and separate backup and quota rules | Named volumes declared by the workload. The `files` directory remains the managed area |
 | Resources are part of a release | Resizing one instance without a deployment | Decide which settings belong to the target, and keep releases reproducible |
 | A workload has one image and command | Installation, upgrades, and one-off jobs | Installation steps as recorded, repeatable operations with their own image and limits |
-| Grants stop at an application and environment | Access to one instance | Grants on an instance, or a documented rule that delegated instances are separate applications |
-| `operator` covers every lifecycle action | Delegating only the console, or only files | Separate permissions for console, files, backups, and schedules, granted through existing roles or custom ones |
-| An agent belongs to one workspace | Several tenants sharing a machine | Keep it until isolation between instances is proven. Tenants on one machine share a workspace until then |
+| Grants stop at an application and environment | Access to one instance | None. `domain-model.md` makes a delegated instance a separate application |
+| `operator` covers every lifecycle action | Delegating only the console, or only files | Each route checks the console, file, backup, or schedule permission that `domain-model.md` reserves. Custom roles grant them separately |
+| An agent belongs to one workspace | Several tenants sharing a machine | Close the gaps that `agent-protocol.md` lists under container isolation. Tenants on one machine share a workspace until then |
 | Rendered files may contain secrets | File browsing, SFTP, and backups | Reading a rendered file needs permission to reveal the secrets in it. Backups leave out or encrypt rendered files |
 | PostgreSQL holds all history | Console output and metrics from many instances | Keep recent output on the agent and long history in configurable storage. The database holds only references |
 

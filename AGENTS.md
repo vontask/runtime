@@ -46,7 +46,9 @@ you are changing.
 
 - [`+docs/system-architecture.md`](+docs/system-architecture.md): processes, trust boundaries, package map, and operation coordination.
 - [`+docs/domain-model.md`](+docs/domain-model.md): vocabulary, revisions, desired and observed state, and permissions.
+- [`+docs/account-access.md`](+docs/account-access.md): sign-in, second factors, recovery, caller addresses, and limits.
 - [`+docs/configuration-resolution.md`](+docs/configuration-resolution.md): inheritance, semantic patches, and variables.
+- [`+docs/asset-storage.md`](+docs/asset-storage.md): plugins, archives, and other large files, from upload to deletion.
 - [`+docs/deployment-integrity.md`](+docs/deployment-integrity.md): staging, promotion, ownership, and recovery.
 - [`+docs/deployment-rollouts.md`](+docs/deployment-rollouts.md): placement, scaling, rollouts, the gate, and evidence intake.
 - [`+docs/agent-protocol.md`](+docs/agent-protocol.md): agent requests, leases, reports, and providers.
@@ -55,6 +57,7 @@ you are changing.
 - [`+docs/panel-providers.md`](+docs/panel-providers.md): Pterodactyl and Pelican contracts, races, and file access.
 - [`+docs/change-governance.md`](+docs/change-governance.md): policies, proposals, approvals, and live drift.
 - [`+docs/audit-log.md`](+docs/audit-log.md): coverage, attribution, integrity, and failure behaviour.
+- [`+docs/key-rotation.md`](+docs/key-rotation.md): replacing the master key, and rotating secrets.
 - [`+docs/disconnected-operation.md`](+docs/disconnected-operation.md): retained policy, offline limits, evidence, and reconnection.
 - [`+docs/decision-log.md`](+docs/decision-log.md): settled decisions and open questions.
 - [`+docs/development-workflow.md`](+docs/development-workflow.md): tasks, test suites, and the local environment.

@@ -1,0 +1,207 @@
+package asset
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"os"
+	"path"
+	"path/filepath"
+	"runtime"
+	"time"
+)
+
+const (
+	objectsPath = "objects"
+
+	stagingPath = "staging"
+
+	// attempts covers another request removing a directory that has just become empty.
+	attempts = 5
+
+	pause = 10 * time.Millisecond
+)
+
+// Local keeps objects on a filesystem that every control plane process shares.
+type Local struct {
+	directory string
+}
+
+// NewLocal prepares the directory. Uploads are staged inside it, so that finishing one is a rename.
+func NewLocal(directory string) (*Local, error) {
+	for _, name := range []string{objectsPath, stagingPath} {
+		if err := os.MkdirAll(filepath.Join(directory, name), 0o700); err != nil {
+			return nil, fmt.Errorf("create asset directory: %w", err)
+		}
+	}
+
+	return &Local{directory: directory}, nil
+}
+
+// Begin needs no session, because the key names the staging file.
+func (store *Local) Begin(context.Context, string) (string, error) {
+	return "local", nil
+}
+
+func (store *Local) Write(_ context.Context, part Part, content []byte) (string, error) {
+	staged := store.staged(part.Key)
+	file, err := os.OpenFile(staged, os.O_CREATE|os.O_WRONLY, 0o600)
+
+	if err != nil {
+		return "", fmt.Errorf("open staged asset: %w", err)
+	}
+
+	_, err = file.WriteAt(content, part.Offset)
+
+	if err == nil {
+		err = file.Sync()
+	}
+
+	if err := errors.Join(err, file.Close()); err != nil {
+		return "", fmt.Errorf("write staged asset: %w", err)
+	}
+
+	if part.Offset == 0 {
+		return "", flush(filepath.Dir(staged))
+	}
+
+	return "", nil
+}
+
+func (store *Local) Finish(_ context.Context, whole Whole) error {
+	staged, target := store.staged(whole.Key), store.locate(whole.Key)
+	info, err := os.Stat(target)
+
+	if err == nil && info.Size() == whole.Size {
+		return nil
+	}
+
+	if err := seal(staged, whole.Size); err != nil {
+		return fmt.Errorf("finish staged asset: %w", err)
+	}
+
+	for attempt := 1; ; attempt++ {
+		err := os.MkdirAll(filepath.Dir(target), 0o700)
+
+		if err == nil {
+			err = os.Rename(staged, target)
+		}
+
+		if err == nil {
+			break
+		}
+
+		// Windows refuses access to a directory while it is being removed.
+		if attempt == attempts || (!errors.Is(err, fs.ErrNotExist) && !errors.Is(err, fs.ErrPermission)) {
+			return fmt.Errorf("publish asset: %w", err)
+		}
+
+		time.Sleep(pause)
+	}
+
+	// Every new directory needs its own flush before the object is certain to survive a crash.
+	for directory := path.Dir(whole.Key); ; directory = path.Dir(directory) {
+		if err := flush(filepath.Join(store.directory, objectsPath, filepath.FromSlash(directory))); err != nil {
+			return err
+		}
+
+		if directory == "." {
+			return nil
+		}
+	}
+}
+
+// seal removes bytes that a crash left after the last recorded part.
+func seal(staged string, size int64) error {
+	file, err := os.OpenFile(staged, os.O_WRONLY, 0)
+
+	if err != nil {
+		return err
+	}
+
+	info, err := file.Stat()
+
+	if err == nil && info.Size() < size {
+		err = io.ErrUnexpectedEOF
+	}
+
+	if err == nil {
+		err = file.Truncate(size)
+	}
+
+	if err == nil {
+		err = file.Sync()
+	}
+
+	return errors.Join(err, file.Close())
+}
+
+func (store *Local) Open(_ context.Context, key string, offset int64) (io.ReadCloser, error) {
+	file, err := os.Open(store.locate(key))
+
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, ErrMissing
+	}
+
+	if err != nil {
+		return nil, fmt.Errorf("open asset: %w", err)
+	}
+
+	if _, err := file.Seek(offset, io.SeekStart); err != nil {
+		return nil, errors.Join(fmt.Errorf("seek asset: %w", err), file.Close())
+	}
+
+	return file, nil
+}
+
+func (store *Local) Locate(context.Context, string, string) (string, error) {
+	return "", nil
+}
+
+func (store *Local) Discard(_ context.Context, key string) error {
+	target := store.locate(key)
+
+	for _, name := range []string{store.staged(key), target} {
+		if err := os.Remove(name); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return fmt.Errorf("remove asset: %w", err)
+		}
+	}
+
+	// Removing a directory that still holds something fails, which is what keeps it.
+	directory := filepath.Dir(target)
+
+	if os.Remove(directory) == nil {
+		_ = os.Remove(filepath.Dir(directory))
+	}
+
+	return nil
+}
+
+func (store *Local) locate(key string) string {
+	return filepath.Join(store.directory, objectsPath, filepath.FromSlash(key))
+}
+
+func (store *Local) staged(key string) string {
+	return filepath.Join(store.directory, stagingPath, path.Base(key))
+}
+
+func flush(directory string) error {
+	// Windows cannot flush a directory and orders its metadata through the journal instead.
+	if runtime.GOOS == "windows" {
+		return nil
+	}
+
+	handle, err := os.Open(directory)
+
+	if err != nil {
+		return fmt.Errorf("open directory: %w", err)
+	}
+
+	if err := errors.Join(handle.Sync(), handle.Close()); err != nil {
+		return fmt.Errorf("flush directory: %w", err)
+	}
+
+	return nil
+}

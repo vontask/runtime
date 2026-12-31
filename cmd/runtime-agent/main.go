@@ -7,6 +7,7 @@ import (
 	"flag"
 	"fmt"
 	"log/slog"
+	"net/netip"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -71,7 +72,7 @@ func execute(arguments []string) int {
 
 func run(arguments []string) error {
 	logger := slog.New(slog.NewTextHandler(os.Stderr, nil))
-	settings, selected, err := parse(arguments, os.Getenv)
+	settings, selected, networks, err := parse(arguments, os.Getenv)
 
 	if err != nil {
 		return err
@@ -82,7 +83,7 @@ func run(arguments []string) error {
 	for _, name := range selected {
 		switch name {
 		case "docker":
-			docker, err := agent.NewDocker()
+			docker, err := agent.NewDocker(networks)
 
 			if err != nil {
 				return err
@@ -120,7 +121,7 @@ func run(arguments []string) error {
 
 // parse reads each flag's default from its environment variable. The enrolment token has no flag because other users
 // can read a process's arguments.
-func parse(arguments []string, lookup func(string) string) (agent.Settings, []string, error) {
+func parse(arguments []string, lookup func(string) string) (agent.Settings, []string, []netip.Prefix, error) {
 	settings := agent.Settings{
 		Token:      lookup("RUNTIME_ENROLMENT_TOKEN"),
 		Build:      build.Version(),
@@ -153,7 +154,7 @@ func parse(arguments []string, lookup func(string) string) (agent.Settings, []st
 		flags.Int64Var(target, name, fallback, description+" ($"+variable+")")
 	}
 
-	var labels, providers, grace string
+	var labels, providers, grace, retention, exposure, ports, networks string
 	var concurrency int64
 
 	hostname, _ := os.Hostname()
@@ -162,7 +163,14 @@ func parse(arguments []string, lookup func(string) string) (agent.Settings, []st
 	text(&settings.Directory, "data", "RUNTIME_DATA_DIRECTORY", defaultDirectory(), "Directory for instances and state")
 	text(&settings.Name, "name", "RUNTIME_AGENT_NAME", hostname, "Name shown for this agent")
 	text(&labels, "labels", "RUNTIME_AGENT_LABELS", "", "Placement labels, such as region=au,disk=ssd")
+	text(&settings.Location, "address", "RUNTIME_MACHINE_ADDRESS", "", "Address of this machine, or empty to detect")
+	text(&ports, "ports", "RUNTIME_PORT_RANGE", "20000-29999", "Host ports for workload ports that name none")
+	text(&networks, "networks", "RUNTIME_NETWORK_RANGES", "10.213.0.0/16,172.30.0.0/16",
+		"Private ranges to divide into one Docker network for each instance")
 	text(&providers, "providers", "RUNTIME_PROVIDERS", "docker,files", "Providers to enable")
+	text(&retention, "retention", "RUNTIME_RETENTION", "720h", "Time to keep a removed instance's files, or never")
+	text(&exposure, "secret-retention", "RUNTIME_SECRET_RETENTION", "168h",
+		"Time to keep rendered files of superseded releases, or never")
 	text(&grace, "grace", "RUNTIME_SHUTDOWN_GRACE", "1m", "Time allowed for running operations at shutdown")
 
 	number(&concurrency, "concurrency", "RUNTIME_CONCURRENCY", 4, "Operations to run at once")
@@ -173,7 +181,7 @@ func parse(arguments []string, lookup func(string) string) (agent.Settings, []st
 	number(&settings.Evidence, "evidence", "RUNTIME_EVIDENCE_BYTES", 16<<20, "Space reserved for the audit journal")
 
 	if err := flags.Parse(arguments); err != nil {
-		return agent.Settings{}, nil, err
+		return agent.Settings{}, nil, nil, err
 	}
 
 	if flags.NArg() > 0 {
@@ -197,6 +205,28 @@ func parse(arguments []string, lookup func(string) string) (agent.Settings, []st
 		failures = append(failures, errors.New("the shutdown grace must be a positive duration such as 90s"))
 	}
 
+	if settings.Retention, err = parsePeriod(retention); err != nil {
+		failures = append(failures, fmt.Errorf("the retention %w", err))
+	}
+
+	if settings.Exposure, err = parsePeriod(exposure); err != nil {
+		failures = append(failures, fmt.Errorf("the secret retention %w", err))
+	}
+
+	if settings.Ports, err = parseRange(ports); err != nil {
+		failures = append(failures, err)
+	}
+
+	ranges, err := splitRanges(networks)
+
+	if err != nil {
+		failures = append(failures, err)
+	}
+
+	if strings.ContainsFunc(settings.Location, func(letter rune) bool { return letter <= ' ' || letter == '/' }) {
+		failures = append(failures, errors.New("the machine address must be a host name or an IP address"))
+	}
+
 	if settings.Labels, err = splitLabels(labels); err != nil {
 		failures = append(failures, err)
 	}
@@ -209,7 +239,50 @@ func parse(arguments []string, lookup func(string) string) (agent.Settings, []st
 		}
 	}
 
-	return settings, selected, errors.Join(failures...)
+	return settings, selected, ranges, errors.Join(failures...)
+}
+
+func splitRanges(text string) ([]netip.Prefix, error) {
+	var ranges []netip.Prefix
+
+	for part := range strings.SplitSeq(text, ",") {
+		item, err := netip.ParsePrefix(strings.TrimSpace(part))
+
+		if err != nil {
+			return nil, fmt.Errorf("network range %q must have the form 10.213.0.0/16", part)
+		}
+
+		ranges = append(ranges, item)
+	}
+
+	return ranges, agent.CheckNetworks(ranges)
+}
+
+// parsePeriod returns a negative duration for never.
+func parsePeriod(text string) (time.Duration, error) {
+	if text == "never" {
+		return -1, nil
+	}
+
+	period, err := time.ParseDuration(text)
+
+	if err != nil || period <= 0 {
+		return 0, errors.New("must be a positive duration such as 720h, or never")
+	}
+
+	return period, nil
+}
+
+func parseRange(text string) (agent.Range, error) {
+	first, last, _ := strings.Cut(text, "-")
+	low, failure := strconv.ParseUint(first, 10, 16)
+	high, err := strconv.ParseUint(last, 10, 16)
+
+	if failure != nil || err != nil || low == 0 || low > high {
+		return agent.Range{}, errors.New("the port range must have the form 20000-29999")
+	}
+
+	return agent.Range{First: int(low), Last: int(high)}, nil
 }
 
 func splitLabels(text string) (map[string]string, error) {

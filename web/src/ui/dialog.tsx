@@ -1,5 +1,5 @@
 import {Dialog as Primitive} from "radix-ui";
-import type {FormEvent, ReactElement, ReactNode} from "react";
+import {useState, type FormEvent, type ReactElement, type ReactNode} from "react";
 
 import {Button, type ButtonTone} from "./button";
 import {Refusal} from "./notice";
@@ -13,13 +13,49 @@ interface DialogProps {
     readonly onClose: () => void;
 }
 
+/** What held focus when a dialog opened. A menu item is gone by the time it closes, so its trigger stands in. */
+function findOpener(): HTMLElement | null {
+    const focused: Element | null = document.activeElement;
+    const menu: Element | null | undefined = focused?.closest("[role=menu]");
+
+    if (menu !== null && menu !== undefined) {
+        return document.getElementById(menu.getAttribute("aria-labelledby") ?? "");
+    }
+
+    return focused instanceof HTMLElement ? focused : null;
+}
+
+/** Radix returns focus only to its own trigger, which a dialog opened from code does not have. */
+export function useReturnFocus(open: boolean): (event: Event) => void {
+    const [opener, setOpener] = useState<HTMLElement | null>(() => open ? findOpener() : null);
+    const [shown, setShown] = useState(open);
+
+    if (open !== shown) {
+        setShown(open);
+
+        if (open) {
+            setOpener(findOpener());
+        }
+    }
+
+    return event => {
+        const target: HTMLElement | null = opener?.isConnected === true ? opener : document.getElementById("content");
+
+        event.preventDefault();
+        target?.focus();
+    };
+}
+
 export function Dialog({open, title, summary, wide = false, children, onClose}: DialogProps): ReactElement {
+    const returnFocus = useReturnFocus(open);
+
     return (
         <Primitive.Root open={open} onOpenChange={next => !next && onClose()}>
             <Primitive.Portal>
                 <Primitive.Overlay className="fixed inset-0 z-40 bg-veil" />
                 <Primitive.Content
                     aria-describedby={undefined}
+                    onCloseAutoFocus={returnFocus}
                     className={`fixed inset-x-0 bottom-0 z-50 flex max-h-[92dvh] flex-col bg-raised shadow-float data-[state=open]:animate-rise sm:inset-x-auto sm:top-[12dvh] sm:bottom-auto sm:left-1/2 sm:max-h-[78dvh] sm:-translate-x-1/2 sm:rounded-md ${wide ? "sm:w-[min(56rem,94vw)]" : "sm:w-[min(30rem,94vw)]"}`}
                 >
                     <header className="flex items-start justify-between gap-4 px-5 pt-4 pb-3">

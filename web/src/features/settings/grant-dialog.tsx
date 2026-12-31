@@ -1,17 +1,18 @@
-import {useMutation, useQueryClient} from "@tanstack/react-query";
+import {useMutation, useQuery, useQueryClient} from "@tanstack/react-query";
 import {useState} from "react";
 import type {ReactElement} from "react";
 
 import {api, unwrap, type Schema} from "@/api/client";
+import {rolesQuery} from "@/api/queries";
 import {useWorkspace} from "@/app/workspace";
 import {needsApproval, ProposeDialog} from "@/features/governance/propose-dialog";
 import {PlaceField, type PlaceValue} from "@/features/scopes/place-field";
 import {Dialog, Form} from "@/ui/dialog";
 import {Field, Select} from "@/ui/field";
 
-import {ROLES} from "./roles";
+import {labelPermission, ROLES} from "./roles";
 
-type Role = Schema<"Role">;
+type Role = keyof typeof ROLES;
 
 export type GrantSubject = Schema<"Subject">;
 
@@ -22,7 +23,10 @@ interface DialogProps {
 
 export function GrantDialog({subject, onClose}: DialogProps): ReactElement {
     const {id, tree, can} = useWorkspace();
-    const [role, setGrantRole] = useState<Role>("viewer");
+    const roles = useQuery(rolesQuery(id));
+
+    /** A built-in role by name, or a custom one by ID. */
+    const [chosen, setGrantRole] = useState("viewer");
 
     const [place, setGrantPlace] = useState<PlaceValue>({
         scopeId: can("access.manage") ? tree.root?.scope.id ?? "" : "",
@@ -30,11 +34,13 @@ export function GrantDialog({subject, onClose}: DialogProps): ReactElement {
     });
 
     const client = useQueryClient();
+    const custom: readonly Schema<"RoleDefinition">[] = roles.data?.items.filter(item => item.role === "custom") ?? [];
+    const definition: Schema<"RoleDefinition"> | undefined = custom.find(item => item.id === chosen);
 
     const grant: Schema<"GrantCreate"> = {
         subjectKind: subject.kind,
         subjectId: subject.id,
-        role,
+        ...(definition?.id === undefined ? {role: chosen as Role} : {role: "custom", roleId: definition.id}),
         scopeId: place.scopeId,
         ...(place.environmentId === undefined ? {} : {environmentId: place.environmentId}),
     };
@@ -71,12 +77,20 @@ export function GrantDialog({subject, onClose}: DialogProps): ReactElement {
                 onSubmit={() => mutation.mutate()}
                 onCancel={onClose}
             >
-                <Field label="Role" hint={ROLES[role].detail}>
+                <Field
+                    label="Role"
+                    hint={definition?.permissions.map(labelPermission).join(", ") ?? ROLES[chosen as Role].detail}
+                >
                     {links => (
-                        <Select {...links} value={role} onChange={event => setGrantRole(event.target.value as Role)}>
+                        <Select {...links} value={chosen} onChange={event => setGrantRole(event.target.value)}>
                             {Object.entries(ROLES).map(([key, {label}]) => (
                                 <option key={key} value={key}>{label}</option>
                             ))}
+                            {custom.length > 0 && (
+                                <optgroup label="Custom roles">
+                                    {custom.map(({id: key, name}) => <option key={key} value={key}>{name}</option>)}
+                                </optgroup>
+                            )}
                         </Select>
                     )}
                 </Field>

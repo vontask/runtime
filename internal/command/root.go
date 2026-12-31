@@ -153,11 +153,13 @@ func (cli *console) root() *cobra.Command {
 	_ = root.RegisterFlagCompletionFunc("output", cobra.FixedCompletions(formats, cobra.ShellCompDirectiveNoFileComp))
 
 	root.AddCommand(
-		cli.version(), cli.setup(), cli.login(), cli.logout(), cli.me(), cli.password(), cli.contexts(),
-		cli.workspaces(), cli.members(), cli.grants(), cli.tokens(), cli.environments(), cli.scopes(),
+		cli.version(), cli.setup(), cli.login(), cli.logout(), cli.me(), cli.password(), cli.account(), cli.contexts(),
+		cli.users(), cli.providers(),
+		cli.workspaces(), cli.members(), cli.roles(), cli.grants(), cli.mappings(), cli.tokens(), cli.environments(), cli.scopes(),
 		cli.applications(), cli.entries(), cli.drafts(), cli.apply(), cli.revisions(), cli.effective(),
+		cli.assets(), cli.uploads(), cli.retention(),
 		cli.secrets(), cli.releases(), cli.targets(), cli.deploy(), cli.deployments(), cli.rollback(),
-		cli.instances(), cli.agents(), cli.enrolments(), cli.operations(), cli.capacity(), cli.audit(),
+		cli.instances(), cli.agents(), cli.enrolments(), cli.operations(), cli.capacity(), cli.audit(), cli.masterKeys(),
 		cli.policies(), cli.proposals(), cli.events(), cli.protocol(),
 	)
 

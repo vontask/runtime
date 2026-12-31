@@ -72,8 +72,9 @@ navigation. "All environments" compares environments and is not merely an absent
 | Instances | What runs where |
 | Agents | Which machines there are, and what they can take |
 | Secrets | Which encrypted values exist |
+| Assets | Which large files exist, and in which versions |
 | Activity | Who did what, and whether the records can be trusted |
-| Settings | Environments, people, tokens, policies, and the workspace |
+| Settings | Environments, people, roles, tokens, policies, retention, and the workspace |
 
 A scope has the views Running (Contents for a group), Configuration, and, for an application, Releases. A scope that
 holds a policy also has Policies, which shows every rule in effect there and the policy it comes from.
@@ -84,7 +85,6 @@ Future capabilities have these places:
 
 | Capability | Place |
 | --- | --- |
-| Assets | A rail area beside Secrets |
 | Discovery and providers | Views under Agents |
 | Loop and live drift | The application's Running view, with captured changes in Changes |
 
@@ -202,7 +202,7 @@ Each page designs these states:
 
 ## Keyboard and assistive technology
 
-WCAG 2.2 AA is the floor, and `pnpm test:visual` checks what can be checked automatically. `Ctrl K` or `⌘K` opens search.
+WCAG 2.2 AA is the floor. [Accessibility](accessibility.md) says how it is checked. `Ctrl K` or `⌘K` opens search.
 The tree is one tab stop with arrow keys, Home, End, and first-letter search. Focus is always visible in petrol. Changing
 state is announced through a status region. Input text is at least 16px on touch, so phones do not zoom.
 

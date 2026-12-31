@@ -494,7 +494,8 @@ func (pass *pass) place(ctx context.Context) error {
 	const aim = "UPDATE instances SET desired_release_id = $2 WHERE id = $1"
 
 	const assign = `
-		UPDATE instances SET agent_id = $2, reserved_memory_bytes = $3, reserved_cpu_millis = $4, reserved_ports = $5
+		UPDATE instances SET agent_id = $2, placement = placement + 1, reserved_memory_bytes = $3,
+			reserved_cpu_millis = $4, reserved_ports = $5
 		WHERE id = $1`
 
 	placed := map[uuid.UUID]int{}
@@ -556,6 +557,7 @@ func (pass *pass) place(ctx context.Context) error {
 		chosen.adjust(reservation{}, held)
 
 		chosen.load++
+		chosen.held[pass.target.provider]++
 		placed[chosen.id]++
 		item.agent = &chosen.id
 		item.held = held

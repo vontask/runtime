@@ -3,6 +3,8 @@ package audit
 import (
 	"context"
 	"fmt"
+	"math"
+	"slices"
 	"time"
 
 	"github.com/google/uuid"
@@ -10,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/vontask/runtime/internal/control/database"
+	"github.com/vontask/runtime/internal/control/keyring"
 	"github.com/vontask/runtime/internal/ledger"
 )
 
@@ -20,12 +23,13 @@ const pruneBatch = 5000
 func (sealer *Sealer) Prune(ctx context.Context) error {
 	const statement = "SELECT id FROM audit_chains WHERE retention_days IS NOT NULL ORDER BY id"
 
-	return sealer.visit(ctx, statement, sealer.shorten)
+	return sealer.visit(ctx, sealer.shorten, statement)
 }
 
 // shorten prunes one batch and reports whether more may be due.
 func (sealer *Sealer) shorten(ctx context.Context, chain uuid.UUID) (bool, error) {
 	var more bool
+	var lost ledger.Link
 	var problem *ledger.Problem
 
 	err := database.Transact(ctx, sealer.pool, func(tx pgx.Tx) error {
@@ -35,7 +39,26 @@ func (sealer *Sealer) shorten(ctx context.Context, chain uuid.UUID) (bool, error
 			return err
 		}
 
-		if !sealer.Key().Accepts(*current.retention, ledger.PurposeRetention, title(chain)) {
+		key, err := sealer.ring.Writer(ctx, tx)
+
+		if err != nil {
+			return err
+		}
+
+		trust, err := sealer.ring.Trust(ctx, tx)
+
+		if err != nil {
+			return err
+		}
+
+		incarnation, err := incarnate(ctx, tx)
+
+		// The sealer decides first how a chain from another database or an abandoned key continues.
+		if err != nil || moved(current.incarnation, incarnation) || slices.Contains(trust.Abandoned, current.head.KeyID) {
+			return err
+		}
+
+		if !trust.Current.Accepts(*current.retention, ledger.PurposeRetention, title(chain)) {
 			problem = &ledger.Problem{
 				Code: ledger.CodeSignature, Message: "The retention limit was changed outside Runtime.",
 			}
@@ -43,13 +66,14 @@ func (sealer *Sealer) shorten(ctx context.Context, chain uuid.UUID) (bool, error
 			return nil
 		}
 
-		problem, err = sealer.examine(ctx, tx, chain, current.head)
+		problem, err = sealer.examine(ctx, tx, chain, current, trust)
+		lost = missed(problem, current.head, sealer.memories(chain, current))
 
 		if err != nil || problem != nil {
 			return err
 		}
 
-		more, problem, err = sealer.cut(ctx, tx, chain, current.retention.Sequence)
+		more, problem, err = sealer.cut(ctx, tx, chain, current.retention.Sequence, trust, key.Signer)
 
 		return err
 	})
@@ -59,18 +83,21 @@ func (sealer *Sealer) shorten(ctx context.Context, chain uuid.UUID) (bool, error
 	}
 
 	if problem != nil {
-		return false, sealer.flag(ctx, chain, problem)
+		return false, sealer.flag(ctx, chain, problem, lost)
 	}
 
 	return more, nil
 }
 
-// cut verifies the records it removes, because evidence of tampering would vanish with them.
+// cut verifies the records it removes, because evidence of tampering would vanish with them. It never passes records that
+// a break left unproven, nor records that are still waiting to be delivered.
 func (sealer *Sealer) cut(
 	ctx context.Context,
 	tx pgx.Tx,
 	chain uuid.UUID,
 	days int64,
+	trust keyring.Trust,
+	signer *ledger.Signer,
 ) (bool, *ledger.Problem, error) {
 	var cutoff time.Time
 
@@ -78,28 +105,39 @@ func (sealer *Sealer) cut(
 		return false, nil, fmt.Errorf("read retention limit: %w", err)
 	}
 
-	anchor, err := readAnchor(ctx, tx, chain)
+	anchor, err := readAnchor(ctx, tx, chain, trust.Current)
 
 	if err != nil {
 		return false, nil, err
 	}
 
-	if anchor.Sequence > 0 && !sealer.Key().Accepts(anchor, ledger.PurposePrune, title(chain)) {
+	past, problem, err := readPast(ctx, tx, chain, trust.Past)
+
+	if err != nil || problem != nil || past.damaged(anchor) {
+		return false, problem, err
+	}
+
+	if anchor.Sequence > 0 && !trust.Current.Accepts(anchor, ledger.PurposePrune, title(chain)) {
 		return false, &ledger.Problem{
 			Code: ledger.CodeSignature, Sequence: anchor.Sequence,
 			Message: "This installation's key did not sign the last pruning.",
 		}, nil
 	}
 
-	seals, err := readSeals(ctx, tx, chain, anchor.Sequence, pruneBatch)
+	link, through := prunable(anchor.Link(), past)
+	guarded, err := sealer.guard(ctx, tx, chain)
+
+	if err != nil {
+		return false, nil, err
+	}
+
+	seals, err := readSeals(ctx, tx, chain, link.Sequence, min(through, guarded), pruneBatch)
 
 	if err != nil {
 		return false, nil, err
 	}
 
 	var expired []uuid.UUID
-
-	link := anchor.Link()
 
 	for _, stored := range seals {
 		next, problem, err := followSeal(link, stored)
@@ -126,17 +164,39 @@ func (sealer *Sealer) cut(
 		return false, nil, err
 	}
 
-	signed := sealer.signer.Sign(ledger.PurposePrune, title(chain), link, time.Now())
+	signed := signer.Sign(ledger.PurposePrune, title(chain), link, time.Now())
 
 	if err := storeCheckpoint(ctx, tx, chain, signed); err != nil {
 		return false, nil, err
 	}
 
-	return len(expired) == pruneBatch, nil, noteChain(ctx, tx, chain, Record{
+	// The next segment may hold expired records too.
+	more := len(expired) == pruneBatch || link.Sequence == through
+
+	return more, nil, noteChain(ctx, tx, chain, Record{
 		Action:  "audit.pruned",
 		Kind:    "audit",
 		Details: map[string]any{"count": len(expired), "through": link.Sequence, "days": days},
 	})
+}
+
+// prunable returns the link to continue pruning from and the last sequence that may go. It passes a closed segment only
+// when a break left nothing unproven in it.
+func prunable(anchor ledger.Link, past past) (ledger.Link, int64) {
+	segments := past.history.Segments
+	link := anchor
+
+	for index := past.history.Find(anchor.Sequence); index < len(segments); index++ {
+		segment := segments[index]
+
+		if link != segment.Proven || segment.Unproven.Records > 0 {
+			return link, max(link.Sequence, segment.Proven.Sequence)
+		}
+
+		link = past.history.Start(index+1, past.origin)
+	}
+
+	return link, math.MaxInt64
 }
 
 func removePrefix(ctx context.Context, tx pgx.Tx, chain uuid.UUID, through int64, records []uuid.UUID) error {
@@ -193,8 +253,14 @@ func (sealer *Sealer) retain(
 	}
 
 	if days != nil {
+		key, err := sealer.ring.Writer(ctx, tx)
+
+		if err != nil {
+			return err
+		}
+
 		link := ledger.Link{Sequence: int64(*days)}
-		signed := sealer.signer.Sign(ledger.PurposeRetention, title(chain), link, time.Now())
+		signed := key.Signer.Sign(ledger.PurposeRetention, title(chain), link, time.Now())
 
 		details["days"] = *days
 		values = []any{chain, signed.Sequence, signed.At, signed.KeyID, signed.Signature}

@@ -143,12 +143,13 @@ function VerificationSection({chain}: PanelProps): ReactElement {
 }
 
 function VerificationResult({result}: {readonly result: Schema<"AuditVerification">}): ReactElement {
-    const {valid, checked, pending, problem, pruned} = result;
+    const {valid, intact, checked, pending, unproven, problem, pruned, breaks = []} = result;
+    const verdict: string = intact ? "Intact" : "Valid, with accepted breaks";
 
     return (
         <div className="grid gap-2 border-t border-rule py-3">
             <span className="text-lead font-semibold">
-                <Status tone={valid ? "settled" : "failed"}>{valid ? "Intact" : "Altered"}</Status>
+                <Status tone={valid ? "settled" : "failed"}>{valid ? verdict : "Altered"}</Status>
             </span>
             {problem !== undefined && (
                 <Callout tone="warning">
@@ -169,12 +170,23 @@ function VerificationResult({result}: {readonly result: Schema<"AuditVerificatio
                 {pending > 0 && ` ${count(pending, "newer record")} not sealed yet, so not covered.`}
                 {pruned !== undefined
                     && ` Records up to ${pruned.sequence.toLocaleString("en-AU")} were removed by the retention limit.`}
+                {unproven > 0 && ` Earlier breaks left ${count(unproven, "record")} without proof.`}
             </p>
+            {breaks.map(({segment, code, sequence, actor, at, reason}) => (
+                <p key={segment} className="text-ink-soft">
+                    {actor} accepted a break at record {sequence.toLocaleString("en-AU")} on {formatExact(at)}
+                    {reason === undefined ? "." : `: ${reason}`} <code className="font-mono text-note">{code}</code>
+                </p>
+            ))}
         </div>
     );
 }
 
-function RetentionSection({chain}: PanelProps): ReactElement {
+interface RetentionProps extends PanelProps {
+    readonly title?: string;
+}
+
+export function RetentionSection({chain, title = "Retention"}: RetentionProps): ReactElement {
     const {can} = useWorkspace();
     const {data, error, refetch} = useQuery(retentionQuery(chain));
     const [editing, setEditorOpen] = useState(false);
@@ -182,7 +194,7 @@ function RetentionSection({chain}: PanelProps): ReactElement {
 
     return (
         <Section
-            title="Retention"
+            title={title}
             actions={editable && data !== undefined && (
                 <Button onClick={() => setEditorOpen(true)}>Change retention</Button>
             )}

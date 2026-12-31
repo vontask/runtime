@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"io"
 	"log/slog"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -35,6 +36,8 @@ type Control struct {
 
 	// Logs holds what the server logged. A request is logged after its response is sent.
 	Logs *Journal
+
+	seeds *Seeds
 }
 
 // Journal is a buffer that the server may write while a test reads it.
@@ -69,6 +72,11 @@ type Caller struct {
 	Cookie *http.Cookie
 
 	Origin string
+
+	// Header is added to every request.
+	Header http.Header
+
+	seeds *Seeds
 }
 
 // Response is a received reply.
@@ -80,17 +88,40 @@ type Response struct {
 	Body []byte
 }
 
-// Start serves a control plane until the test ends.
-func Start(t testing.TB) *Control {
+// Start serves a control plane until the test ends. Options change its settings first.
+func Start(t testing.TB, options ...func(*settings.Settings)) *Control {
 	t.Helper()
 
-	pool := databasetest.Open(t)
+	return serve(t, databasetest.Open(t), &Seeds{}, options...)
+}
+
+// Join serves a second control plane on the same database, as another replica would.
+func Join(t testing.TB, control *Control, options ...func(*settings.Settings)) *Control {
+	t.Helper()
+
+	return serve(t, control.Pool, control.seeds, options...)
+}
+
+func serve(t testing.TB, pool *pgxpool.Pool, seeds *Seeds, options ...func(*settings.Settings)) *Control {
+	t.Helper()
+
 	listener := httptest.NewUnstartedServer(nil)
 	address := "http://" + listener.Listener.Addr().String()
 	origin, _ := url.Parse(address)
 	logs := &Journal{}
 
-	configured := settings.Settings{Origin: origin, Setup: SetupToken, Master: make([]byte, 32)}
+	configured := settings.Settings{
+		Origin: origin,
+		Setup:  SetupToken,
+		Masters: func() ([][]byte, error) {
+			return [][]byte{make([]byte, 32)}, nil
+		},
+		Assets: settings.Assets{Directory: t.TempDir(), Limit: 1 << 30},
+	}
+
+	for _, option := range options {
+		option(&configured)
+	}
 
 	control, err := server.New(t.Context(), pool, configured, slog.New(slog.NewJSONHandler(logs, nil)))
 
@@ -110,19 +141,22 @@ func Start(t testing.TB) *Control {
 		listener.Close()
 		cancel()
 		wait()
+		seeds.search(t, pool, logs)
 	})
 
-	return &Control{Pool: pool, URL: address, Logs: logs}
+	return &Control{Pool: pool, URL: address, Logs: logs, seeds: seeds}
 }
 
 // Anonymous returns a caller without a credential.
 func (control *Control) Anonymous() *Caller {
-	return &Caller{URL: control.URL, Origin: control.URL}
+	return &Caller{URL: control.URL, Origin: control.URL, seeds: control.seeds}
 }
 
 // Bearer returns a caller that uses an API token.
 func (control *Control) Bearer(token string) *Caller {
-	return &Caller{URL: control.URL, Token: token}
+	control.seeds.Add(token)
+
+	return &Caller{URL: control.URL, Token: token, seeds: control.seeds}
 }
 
 // Setup creates the first administrator, root@example.com, and returns their session.
@@ -159,7 +193,9 @@ func (control *Control) open(t testing.TB, path string, body any) *Caller {
 		t.Fatal(err)
 	}
 
-	return &Caller{URL: control.URL, Cookie: cookie, Origin: control.URL}
+	control.seeds.Add(cookie.Value)
+
+	return &Caller{URL: control.URL, Cookie: cookie, Origin: control.URL, seeds: control.seeds}
 }
 
 // Send performs one request. The path excludes /api/v1. A nil body sends none.
@@ -176,6 +212,8 @@ func (caller *Caller) Send(t testing.TB, method string, path string, body any) R
 		}
 
 		content = bytes.NewReader(encoded)
+
+		caller.seeds.learn(path, encoded)
 	}
 
 	request, err := http.NewRequestWithContext(t.Context(), method, caller.URL+"/api/v1"+path, content)
@@ -200,12 +238,16 @@ func (caller *Caller) Send(t testing.TB, method string, path string, body any) R
 		t.Fatal(err)
 	}
 
+	caller.seeds.inspect(t, method, path, received)
+
 	return Response{Status: response.StatusCode, Header: response.Header, Body: received}
 }
 
 // Authorise adds the caller's credential to a request built elsewhere.
 func (caller *Caller) Authorise(request *http.Request) {
 	request.Header.Set("Content-Type", "application/json")
+
+	maps.Copy(request.Header, caller.Header)
 
 	if caller.Origin != "" {
 		request.Header.Set("Origin", caller.Origin)

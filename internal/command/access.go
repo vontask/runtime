@@ -3,6 +3,7 @@ package command
 import (
 	"context"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -23,7 +24,7 @@ var grants = view[client.Grant]{
 	titles: []string{"ID", "SUBJECT", "KIND", "ROLE", "SCOPE ID", "ENVIRONMENT ID"},
 	row: func(item client.Grant) []string {
 		return []string{
-			item.ID.String(), item.Subject.Name, string(item.Subject.Kind), string(item.Role),
+			item.ID.String(), item.Subject.Name, string(item.Subject.Kind), titled(item.Role, item.RoleName),
 			item.ScopeID.String(), optional(item.EnvironmentID),
 		}
 	},
@@ -31,9 +32,17 @@ var grants = view[client.Grant]{
 }
 
 var tokens = view[client.Token]{
-	titles: []string{"NAME", "ID", "EXPIRES", "LAST USED"},
+	titles: []string{"NAME", "ID", "EXPIRES", "LAST USED", "NETWORKS"},
 	row: func(item client.Token) []string {
-		return []string{item.Name, item.ID.String(), elapsed(item.ExpiresAt), elapsed(item.LastUsedAt)}
+		var networks []string
+
+		if item.Networks != nil {
+			networks = *item.Networks
+		}
+
+		return []string{
+			item.Name, item.ID.String(), elapsed(item.ExpiresAt), elapsed(item.LastUsedAt), strings.Join(networks, ", "),
+		}
 	},
 	name: func(item client.Token) string { return item.ID.String() },
 }
@@ -171,7 +180,11 @@ func (cli *console) grants() *cobra.Command {
 				return nil, err
 			}
 
-			body := client.GrantCreate{Role: client.Role(role), SubjectKind: client.SubjectKindUser}
+			body := client.GrantCreate{SubjectKind: client.SubjectKindUser}
+
+			if body.Role, body.RoleID, err = cli.award(ctx, space, role); err != nil {
+				return nil, err
+			}
 
 			if body.ScopeID, err = cli.scope(ctx, space, scope); err != nil {
 				return nil, err
@@ -201,7 +214,7 @@ func (cli *console) grants() *cobra.Command {
 			return api.CreateGrant(ctx, space, body)
 		})
 
-	create.Flags().StringVar(&role, "role", "", "viewer, developer, operator, or admin")
+	create.Flags().StringVar(&role, "role", "", "built-in role, or a custom role's name or ID")
 	create.Flags().StringVar(&scope, "scope", "", "scope the grant covers, \".\" for the whole workspace")
 	create.Flags().StringVar(&env, "env", "", "limit the grant to one environment")
 	create.Flags().StringVar(&member, "member", "", "member email or user ID")
@@ -231,6 +244,7 @@ func (cli *console) grants() *cobra.Command {
 
 func (cli *console) tokens() *cobra.Command {
 	var lifetime time.Duration
+	var networks []string
 
 	list := listed(cli, "list", "List API tokens.", 0, tokens, func(ctx context.Context, _ []string) (pager, error) {
 		api, space, err := cli.scoped(ctx)
@@ -258,6 +272,10 @@ func (cli *console) tokens() *cobra.Command {
 
 			body := client.TokenCreate{Name: arguments[0]}
 
+			if len(networks) > 0 {
+				body.Networks = &networks
+			}
+
 			if lifetime > 0 {
 				expiry := time.Now().Add(lifetime).UTC()
 
@@ -268,6 +286,7 @@ func (cli *console) tokens() *cobra.Command {
 		})
 
 	create.Flags().DurationVar(&lifetime, "expires-in", 0, "lifetime, such as 720h (default no expiry)")
+	create.Flags().StringSliceVar(&networks, "network", nil, "address or range the token works from, repeatable")
 
 	revoke := removal("revoke <token>", "Revoke an API token by name or ID.", 1,
 		func(ctx context.Context, arguments []string) (*http.Response, error) {

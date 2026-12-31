@@ -1,11 +1,12 @@
 import {useQuery} from "@tanstack/react-query";
-import {useState} from "react";
+import {useRef, useState} from "react";
 import type {ReactElement} from "react";
 
 import type {ScopeNode} from "@/api/access";
-import type {Schema} from "@/api/client";
+import {isCode, type Schema} from "@/api/client";
 import {contentQuery, entryQuery, type ContentSource} from "@/api/queries";
 import {useWorkspace, type Environment} from "@/app/workspace";
+import {AssetSummary} from "@/features/assets/asset-field";
 import {useDraft, useRemoval, useUndo} from "@/features/drafts/working-draft";
 import {Button} from "@/ui/button";
 import {CodeView} from "@/ui/code";
@@ -34,8 +35,8 @@ interface PaneProps {
     readonly item: Item;
     readonly layers: readonly Layer[];
     readonly effective: Schema<"Effective"> | undefined;
-    /** Opens the editor immediately for an item that was just named. */
-    readonly fresh: boolean;
+    /** Opens this editor immediately for an item that was just named. */
+    readonly fresh: EntryKind | undefined;
     readonly onClose: () => void;
 }
 
@@ -48,6 +49,8 @@ function describeRole(kind: EntryKind, first: boolean): string {
     switch (kind) {
         case "file":
             return first ? "Provides the file" : "Replaces the file";
+        case "asset":
+            return first ? "Provides the asset" : "Replaces it with an asset";
         case "patch":
             return "Patches values";
         case "exclusion":
@@ -81,7 +84,10 @@ function LayerRow(props: LayerProps): ReactElement {
     const change = held?.change;
     const removed: boolean = change?.delete === true;
     const solid: string = here ? "bg-here" : winner ? "bg-ink" : "bg-ink-mute";
-    const patchable: boolean = item.kind === "file" && detectFormat(item.path) !== undefined;
+
+    const patchable: boolean = item.kind === "file"
+        && item.file?.asset !== true
+        && detectFormat(item.path) !== undefined;
 
     return (
         <li className={`relative flex min-h-9 flex-wrap items-center gap-x-3 pr-1 ${viewed ? "bg-hover" : ""}`}>
@@ -143,6 +149,11 @@ function LayerRow(props: LayerProps): ReactElement {
                                     Replace file
                                 </MenuItem>
                             )}
+                            {item.kind === "file" && held?.kind !== "asset" && (
+                                <MenuItem icon="asset" note="Use an uploaded file" onSelect={() => onEdit("asset")}>
+                                    Replace with an asset
+                                </MenuItem>
+                            )}
                             {item.kind === "file" && held?.kind !== "exclusion" && (
                                 <MenuItem
                                     icon="exclusion"
@@ -177,10 +188,21 @@ export function ItemPane({node, item, layers, effective, fresh, onClose}: PanePr
     const [viewed, setViewedKey] = useState<string>();
 
     const [session, setEditSession] = useState<Session | undefined>(() => {
-        const wanted: boolean = fresh || (kind === "workload" && provenance.length === 0);
+        const wanted: boolean = fresh !== undefined || (kind === "workload" && provenance.length === 0);
 
-        return wanted ? {kind, environment: writable ? undefined : environment} : undefined;
+        return wanted ? {kind: fresh ?? kind, environment: writable ? undefined : environment} : undefined;
     });
+
+    const edited = useRef(false);
+
+    /** Takes focus back when the editor closes, or when choosing the item hid the list that had it. */
+    function claimFocus(heading: HTMLHeadingElement | null): void {
+        if (heading !== null && (edited.current || document.activeElement?.checkVisibility() === false)) {
+            edited.current = false;
+
+            heading.focus();
+        }
+    }
 
     const sources = new Map(provenance.map(source => [createKey(source.scopeId, source.environmentId), source]));
     const [base] = provenance;
@@ -206,6 +228,8 @@ export function ItemPane({node, item, layers, effective, fresh, onClose}: PanePr
                 environment={session.environment}
                 effective={effective}
                 onClose={() => {
+                    edited.current = true;
+
                     setEditSession(undefined);
 
                     if (provenance.length === 0) {
@@ -220,7 +244,11 @@ export function ItemPane({node, item, layers, effective, fresh, onClose}: PanePr
         <article className="px-4 pt-3 pb-16 sm:px-8">
             <Button small tone="quiet" icon="left" className="mb-2 -ml-2 lg:hidden" onClick={onClose}>All items</Button>
             <header className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                <h2 className={kind === "workload" ? "text-lead font-semibold" : "font-mono text-base font-semibold break-all"}>
+                <h2
+                    ref={claimFocus}
+                    tabIndex={-1}
+                    className={kind === "workload" ? "text-lead font-semibold" : "font-mono text-base font-semibold break-all"}
+                >
                     {kind === "workload" ? "How it runs" : path}
                 </h2>
                 {kind !== "workload" && <Copy value={path} label={kind === "file" ? "Copy path" : "Copy name"} />}
@@ -229,6 +257,7 @@ export function ItemPane({node, item, layers, effective, fresh, onClose}: PanePr
                         {[
                             formatBytes(file.size),
                             detectFormat(path),
+                            file.asset ? "asset" : undefined,
                             file.template ? "template" : undefined,
                             file.executable ? "executable" : undefined,
                         ].filter(Boolean).join(", ")}
@@ -295,7 +324,7 @@ function ResultView({item, effective}: ResultProps): ReactElement | null {
             return <VariableValue source={variable.source} />;
         }
 
-        if (file !== undefined) {
+        if (file !== undefined && file.asset !== true) {
             return (
                 <ContentView
                     path={path}
@@ -317,7 +346,7 @@ function ResultView({item, effective}: ResultProps): ReactElement | null {
         return null;
     }
 
-    if (provenance.length > 1) {
+    if (provenance.length > 1 && file?.asset !== true) {
         return <p className="text-ink-mute">Select a layer to read what it sets.</p>;
     }
 
@@ -331,13 +360,13 @@ interface SourceProps {
 
 /** What one layer contributes on its own. */
 function SourceView({item, source}: SourceProps): ReactElement {
-    const {draft} = useDraft();
+    const {draft, changes} = useDraft();
     const {entryId, changeId, kind, scopeId, environmentId} = source;
 
     const held: Held | undefined = item.held.find(entry => entry.scopeId === scopeId
         && entry.environmentId === environmentId);
 
-    const payload = held?.change ?? held?.entry;
+    const payload = held?.change ?? held?.entry ?? changes.find(change => change.id === changeId);
 
     if (kind === "exclusion") {
         return <p className="text-ink-soft">This layer leaves {item.path} out.</p>;
@@ -367,9 +396,13 @@ function InheritedView({entryId}: {readonly entryId: string | undefined}): React
     return data === undefined ? <Pending /> : <PayloadView payload={data} />;
 }
 
-type Payload = Pick<Schema<"Entry">, "patch" | "variable" | "workload">;
+type Payload = Pick<Schema<"Entry">, "asset" | "patch" | "variable" | "workload">;
 
 export function PayloadView({payload}: {readonly payload: Payload}): ReactElement | null {
+    if (payload.asset !== undefined) {
+        return <AssetSummary reference={payload.asset} />;
+    }
+
     if (payload.patch !== undefined) {
         return <PatchList operations={payload.patch.operations} />;
     }
@@ -415,6 +448,10 @@ interface ContentProps {
 export function ContentView({path, source}: ContentProps): ReactElement {
     const {id} = useWorkspace();
     const {data, error, refetch} = useQuery(contentQuery(id, source));
+
+    if (isCode(error, "content_is_asset")) {
+        return <p className="text-ink-soft">An asset. Download it from the Assets page.</p>;
+    }
 
     if (error !== null) {
         return <Failure error={error} subject="this file" retry={refetch} />;

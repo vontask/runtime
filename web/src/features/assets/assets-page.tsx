@@ -1,0 +1,172 @@
+import {useMutation, useQuery, useQueryClient} from "@tanstack/react-query";
+import {useState} from "react";
+import type {ReactElement} from "react";
+
+import {api, settle, type Schema} from "@/api/client";
+import {assetsQuery, assetVersionsQuery} from "@/api/queries";
+import {useWorkspace} from "@/app/workspace";
+import {formatBytes} from "@/features/configuration/layers";
+import {ScopeLink} from "@/features/fleet/scope-link";
+import {Button, buttonClass} from "@/ui/button";
+import {Digest} from "@/ui/copy";
+import {Dialog, Form} from "@/ui/dialog";
+import {Cell, Ledger} from "@/ui/ledger";
+import {Moment} from "@/ui/moment";
+import {Empty, Failure, Pending} from "@/ui/notice";
+import {Page} from "@/ui/page";
+import {useToast} from "@/ui/toast";
+
+import {UploadDialog} from "./upload-dialog";
+
+type Asset = Schema<"Asset">;
+
+export function AssetsPage(): ReactElement {
+    const {id, holds} = useWorkspace();
+    const {data, error, refetch} = useQuery(assetsQuery(id));
+    const [uploading, setUploadOpen] = useState(false);
+    const [opened, setOpenedId] = useState<string>();
+    const assets: readonly Asset[] = data ?? [];
+    const selected: Asset | undefined = assets.find(asset => asset.id === opened);
+
+    const upload: ReactElement | false = holds("config.write") && (
+        <Button tone="primary" icon="add" onClick={() => setUploadOpen(true)}>Upload asset</Button>
+    );
+
+    return (
+        <Page
+            title="Assets"
+            summary="Plugins, archives, and other large files. Configuration refers to one version of each."
+            actions={assets.length > 0 && upload}
+        >
+            {error !== null && <Failure error={error} subject="assets" retry={refetch} />}
+            {data === undefined && error === null && <Pending />}
+            {data !== undefined && assets.length === 0 && (
+                <Empty title="No assets" action={upload}>
+                    Upload a file here, then add it at a path in a group's or application's configuration.
+                </Empty>
+            )}
+            {assets.length > 0 && (
+                <Ledger label="Assets" columns={["Name", "On", "Newest version", "Size", "Uploaded"]}>
+                    {assets.map(asset => (
+                        <tr key={asset.id}>
+                            <Cell>
+                                <button
+                                    type="button"
+                                    onClick={() => setOpenedId(asset.id)}
+                                    className="text-left font-mono text-code font-semibold break-all decoration-edge underline-offset-3 hover:underline"
+                                >
+                                    {asset.name}
+                                </button>
+                            </Cell>
+                            <Cell label="On"><ScopeLink scopeId={asset.scopeId} /></Cell>
+                            <Cell label="Newest version">
+                                <span className="font-mono text-code">v{asset.latest.version}</span>
+                                {asset.latest.label !== undefined && (
+                                    <span className="ml-2 text-ink-soft">{asset.latest.label}</span>
+                                )}
+                            </Cell>
+                            <Cell label="Size">{formatBytes(asset.latest.size)}</Cell>
+                            <Cell label="Uploaded"><Moment at={asset.latest.createdAt} /></Cell>
+                        </tr>
+                    ))}
+                </Ledger>
+            )}
+            {uploading && <UploadDialog onClose={() => setUploadOpen(false)} />}
+            {selected !== undefined && <AssetDialog asset={selected} onClose={() => setOpenedId(undefined)} />}
+        </Page>
+    );
+}
+
+interface DialogProps {
+    readonly asset: Asset;
+    readonly onClose: () => void;
+}
+
+function AssetDialog({asset, onClose}: DialogProps): ReactElement {
+    const {id, can} = useWorkspace();
+    const {name, scopeId} = asset;
+    const versions = useQuery(assetVersionsQuery(id, asset.id));
+    const [step, setDialogStep] = useState<"versions" | "upload" | "archive">("versions");
+    const client = useQueryClient();
+    const announce = useToast();
+
+    const archival = useMutation({
+        mutationFn: () => settle(api.DELETE("/workspaces/{workspaceId}/assets/{assetId}", {
+            params: {path: {workspaceId: id, assetId: asset.id}},
+        })),
+        onSuccess: async () => {
+            announce(`${name} archived`);
+
+            onClose();
+
+            await client.invalidateQueries({queryKey: [id, "asset"]});
+        },
+    });
+
+    if (step === "upload") {
+        return <UploadDialog asset={asset} onClose={() => setDialogStep("versions")} />;
+    }
+
+    if (step === "archive") {
+        return (
+            <Dialog open title={`Archive ${name}?`} onClose={onClose}>
+                <Form
+                    action="Archive asset"
+                    tone="danger"
+                    busy={archival.isPending}
+                    error={archival.error}
+                    onSubmit={() => archival.mutate()}
+                    onCancel={() => setDialogStep("versions")}
+                >
+                    <p className="text-ink-soft">
+                        Configuration and releases that use it keep working, and its name becomes free. Versions that
+                        nothing uses are deleted after the workspace's grace period. This cannot be undone.
+                    </p>
+                </Form>
+            </Dialog>
+        );
+    }
+
+    return (
+        <Dialog open title={name} summary={<>On <ScopeLink scopeId={scopeId} /></>} onClose={onClose}>
+            <div className="grid grid-cols-[minmax(0,1fr)] gap-4 overflow-y-auto px-5 pt-1 pb-5">
+                {versions.error !== null
+                    && <Failure error={versions.error} subject="versions" retry={versions.refetch} />}
+                {versions.isPending && <Pending rows={2} />}
+                <ul className="border-t border-edge">
+                    {versions.data?.map(({version, label, digest, size, available, author, createdAt}) => (
+                        <li key={version} className="flex items-center gap-3 border-b border-rule py-2">
+                            <div className="min-w-0 flex-1">
+                                <p>
+                                    <span className="font-mono text-code font-semibold">v{version}</span>
+                                    {label !== undefined && <span className="ml-2">{label}</span>}
+                                    <span className="ml-2 text-ink-soft">{formatBytes(size)}</span>
+                                </p>
+                                <p className="text-ink-soft"><Moment at={createdAt} /> by {author.name}</p>
+                                <Digest value={digest} />
+                            </div>
+                            {available
+                                ? (
+                                    <a
+                                        href={`/api/v1/workspaces/${id}/assets/${asset.id}/versions/${version}/content`}
+                                        download={name}
+                                        aria-label={`Download v${version}`}
+                                        className={buttonClass("quiet", true)}
+                                    >
+                                        Download
+                                    </a>
+                                )
+                                : <span className="text-note text-ink-mute">Deleted, nothing used it</span>}
+                        </li>
+                    ))}
+                </ul>
+            </div>
+            {can("config.write", {scopeId}) && (
+                <footer className="flex justify-end gap-2 border-t border-rule px-5 py-3">
+                    <Button tone="quiet" onClick={() => setDialogStep("archive")}>Archive</Button>
+                    <Button tone="primary" icon="add" onClick={() => setDialogStep("upload")}>New version</Button>
+                </footer>
+            )}
+        </Dialog>
+    );
+}

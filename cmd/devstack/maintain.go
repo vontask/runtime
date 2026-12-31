@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"crypto/sha256"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -13,6 +14,8 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"github.com/vontask/runtime/internal/protocol"
 )
 
 // reset removes this checkout's containers, volumes, and development data. Containers created by the development
@@ -66,6 +69,49 @@ func remove(ctx context.Context, data string) error {
 		}
 
 		fmt.Println("removed container", id)
+	}
+
+	return disconnect(ctx, data)
+}
+
+// disconnect removes the networks that this environment's own agent created. Its record names the agent.
+func disconnect(ctx context.Context, data string) error {
+	content, err := os.ReadFile(filepath.Join(data, "agent", "identity.json"))
+
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+
+	if err != nil {
+		return err
+	}
+
+	var stored struct {
+		Identity protocol.Identity `json:"identity"`
+	}
+
+	// A damaged record must not stop a reset, but then nothing shows which networks belong here.
+	_ = json.Unmarshal(content, &stored)
+
+	if stored.Identity.AgentID == "" {
+		fmt.Println("skipped networks because the agent has no readable identity")
+
+		return nil
+	}
+
+	filter := "label=com.vontask.runtime.agent=" + stored.Identity.AgentID
+	listed, err := exec.CommandContext(ctx, "docker", "network", "ls", "--quiet", "--filter", filter).Output()
+
+	if err != nil {
+		return fmt.Errorf("list networks: %w", err)
+	}
+
+	for _, id := range strings.Fields(string(listed)) {
+		if err := exec.CommandContext(ctx, "docker", "network", "rm", id).Run(); err != nil {
+			return fmt.Errorf("remove network %s: %w", id, err)
+		}
+
+		fmt.Println("removed network", id)
 	}
 
 	return nil

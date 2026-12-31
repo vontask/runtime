@@ -6,16 +6,22 @@ Agents make outbound HTTPS requests to the control plane. Managed machines need 
 ## Annotated Contents
 
 - [Requests](#requests) - **Mandatory:** The endpoints and their authority.
+- [Enrolment](#enrolment) - **Mandatory:** Repeating a request whose response was lost, and storing the credential.
 - [Leases](#leases) - **Mandatory:** Timing, renewal, and fencing.
+- [Placement generations](#placement-generations) - **Mandatory:** Which agent may run or write an instance.
 - [Operations](#operations) - **Mandatory:** What each operation kind guarantees.
+- [Instance values](#instance-values) - **Mandatory:** Values resolved on the agent, and allocated ports.
+- [Damaged records](#damaged-records) - **Mandatory:** Recovery without repeating an effect of unknown outcome.
 - [Reports](#reports) - **Mandatory:** How observed state is replaced.
 - [Providers](#providers) - **Mandatory:** Capabilities instead of assumed uniformity.
+- [Container isolation](#container-isolation) - **Mandatory:** What containers may do, and what is not isolated.
+- [Session channel](#session-channel) - **Mandatory:** Concurrent console, metrics, and file sessions.
 
 ## Requests
 
 | Request | Purpose |
 | --- | --- |
-| `POST /agent/v1/enrol` | Exchange a single-use token for an agent ID and credential |
+| `POST /agent/v1/enrol` | Exchange a single-use token for an agent ID and register the agent's credential |
 | `POST /agent/v1/reports` | Replace the agent's observed state, capacity, and provider capabilities |
 | `POST /agent/v1/claims` | Wait for one operation. Returns `204` when the wait ends without work |
 | `POST /agent/v1/operations/{id}/renewals` | Extend a lease and deliver progress events |
@@ -23,9 +29,22 @@ Agents make outbound HTTPS requests to the control plane. Managed machines need 
 | `POST /agent/v1/evidence` | Deliver journalled audit events. Returns the highest sequence committed |
 | `GET /agent/v1/policies` | Read the signed policy bundle for this agent |
 | `GET /agent/v1/blobs/{digest}` | Read content referenced by a release assigned to this agent |
+| `GET /agent/v1/assets/{digest}` | Ask where to download an asset of such a release |
+| `GET /agent/v1/assets/{digest}/content` | Download it here when storage has no address of its own. Accepts `Range: bytes=N-` |
 
 All requests except enrolment carry `Authorization: Bearer <credential>` and `Runtime-Protocol: <integer>`. Errors use
 the public API's structured error body.
+
+## Enrolment
+
+The agent creates its own credential, stores it, and only then sends its SHA-256 digest with the token. The server
+never sees the credential during enrolment. A token enrols one agent. The same token with the same digest returns the
+same identity again, even after the token has expired, so a lost response costs nothing. The same token with any other
+digest is refused, which makes a stolen token useless once it has been spent. Revoking the agent ends repetition too.
+
+The credential is stored in the agent's data directory. On Linux only the agent's account can open that directory. On
+Windows an access list that inherits nothing admits the agent's account, the system, and administrators. The agent
+applies this protection at every start and does not run without it.
 
 ## Leases
 
@@ -38,6 +57,21 @@ that the operation runs to completion.
 
 The agent writes a finished result to disk before sending it and retries until the server accepts or rejects it.
 
+## Placement generations
+
+An instance's identity does not depend on a machine. Each assignment to an agent has a placement generation, which
+rises whenever the instance is assigned again. Operations, renewals, results, and reports carry it, and the server
+accepts only the current one from the agent it was given to.
+
+The agent stores the newest generation it has accepted beside the instance and refuses an older one with
+`placement_superseded`. The answer to a report names every reported instance whose assignment has moved on. For each,
+the agent records the fence, stops the application, and neither starts nor changes the instance again. A restart does
+not lift the fence. Only an operation with at least the fencing generation does. Files stay where they are.
+
+An agent out of contact cannot learn of a fence. The server may therefore issue a new generation only when the old agent
+has acknowledged that the instance is stopped, or when an operator declares that machine lost and accepts the risk.
+Every open operation of the instance ends first.
+
 ## Operations
 
 - `deploy` ensures the instance exists with the release's workload definition, promotes the release, starts it if it
@@ -45,9 +79,48 @@ The agent writes a finished result to disk before sending it and retries until t
 - `start`, `stop`, and `restart` change only the process.
 - `remove` deletes the provider's instance and moves its files to a dated retention directory. Before the move it erases
   everything that may hold a secret: files rendered from templates, backups of them, and stored release trees. Other
-  application data is never erased immediately.
+  application data is erased when its retention ends, as `deployment-integrity.md` describes.
 
-An agent runs operations for different instances concurrently up to its configured limit.
+An agent runs operations for different instances concurrently up to its configured limit. One instance never has two,
+because an operation holds the instance for as long as it runs.
+
+## Instance values
+
+The agent supplies values that differ between instances of one release. A file marked as a template, or a workload
+environment value, refers to them like any variable, for example `${runtime.port.web}`.
+
+| Name | Value |
+| --- | --- |
+| `runtime.instance.id`, `runtime.instance.name` | The instance's UUID and readable name |
+| `runtime.instance.ordinal` | Its number among the target's replicas |
+| `runtime.agent.id`, `runtime.agent.name` | The agent that runs it, with the name it enrolled under |
+| `runtime.machine.address` | The configured address of the machine, or the one it uses to reach the control plane |
+| `runtime.port.<name>` | The port on the machine for the workload port with that name |
+
+The release holds only the reference, so its digest is the same for every instance. More names may be added below
+`runtime.`, which no user variable may use. `configuration-resolution.md` defines the errors.
+
+A workload port that names no host port gets one from the agent's range. The instance keeps it until it is removed, also
+across releases and restarts, unless something else on the machine has taken it while the application is stopped. The
+port is fixed when a release is staged, so a rollback finds the port its files name. Fixed host ports should lie outside
+the range. A deployment fails with `ports_exhausted` when no port is free. A value that cannot be determined fails a
+deployment that refers to it with `variable_undefined`.
+
+A change in one of these values affects a running application only when a deployment renders its files again, and only
+if the release refers to the value.
+
+## Damaged records
+
+An agent that cannot read a stored record keeps its bytes beside the replacement, journals `record.rebuilt`, and
+continues from what it observes:
+
+- A damaged operation record loses which attempts have run. A first attempt is safe to run. For a later one the agent
+  compares the instance with the intended result, and reports `outcome_unknown` where repeating could take an
+  application down or remove files a second time.
+- A damaged instance record is rebuilt from the provider. An application found stopped stays stopped until an operation
+  starts it, because it may have been stopped on purpose.
+
+`outcome_unknown` is a failure. A new operation, chosen by a person or the reconciler, resolves it.
 
 ## Reports
 
@@ -59,7 +132,8 @@ own receive time for freshness, so agent clock errors cannot make stale state lo
 
 ## Providers
 
-A provider declares its capabilities, and the server refuses an operation or placement the provider cannot perform.
+A provider declares its capabilities, and the server refuses an operation or placement the provider cannot perform. It
+may also report the most instances it can hold.
 
 | Provider | Lifecycle | Behaviour |
 | --- | --- | --- |
@@ -68,3 +142,76 @@ A provider declares its capabilities, and the server refuses an operation or pla
 
 Providers label what they create with the instance ID. After a restart the agent finds its instances from those labels,
 so losing agent state cannot cause a duplicate.
+
+## Container isolation
+
+Every container starts with these restrictions, which a workload cannot lift:
+
+- It keeps no Linux capability. The one exception is an image that starts as root, which gets `CHOWN`, `DAC_OVERRIDE`,
+  `FOWNER`, `KILL`, `SETGID`, and `SETUID`, because its entrypoint commonly prepares files and then changes user.
+- It cannot gain privileges, so programs such as `sudo` do not work inside.
+- It runs as the image's user, or as the numeric `user` of the workload. Set one whenever an image starts as root
+  without needing to.
+- It has a network of its own. Another instance reaches only its published ports.
+- It is limited to 2,048 processes and threads.
+- The instance's `files` directory is the only host path it sees.
+
+### Instance networks
+
+The agent chooses the address range of each network itself, because Docker's own pools run out after about 30. It divides
+the private ranges in `RUNTIME_NETWORK_RANGES` into blocks of 16 addresses. The default, `10.213.0.0/16,172.30.0.0/16`,
+allows 8,192 instances. The agent skips every block that overlaps a route of the machine or another Docker network, and
+takes the next one when another program claims a block first. A route that covers half of all addresses or more, such as
+the default route, reserves nothing. A network that exists keeps its range after a restart or a changed setting.
+
+When no block is free, a deployment fails with `networks_exhausted` before it touches the running release. The agent
+reports the most instances it can hold, so the server normally stops placing instances there first.
+
+The agent sees the routes of the system it runs in. With a remote engine, with Docker Desktop, or inside a container
+without host networking, set ranges that the engine's own machine does not use.
+
+The agent also labels what it creates with its own ID. Every hour it removes each network that carries its ID, has no
+container, and belongs to an instance it has no record or files of. It never removes a network without its ID, and it
+ignores the containers of other agents on the same engine.
+
+### Limits of isolation
+
+This contains faults and ordinary compromise. **It is not enough for tenants who distrust each other:**
+
+- Containers share the machine's kernel, and root in a container is root to the kernel unless Docker remaps users.
+- A published port is open on every address of the machine, to other instances as well.
+- Disk space, disk throughput, network throughput, and log size have no limit.
+- Outbound traffic is unrestricted, including to the machine itself and to services on its private networks.
+- An agent controls Docker, so whoever controls the agent controls the machine.
+
+## Session channel
+
+Consoles, live metrics, and file sessions need data in both directions without inbound access. The agent opens one
+WebSocket to `/agent/v1/sessions` with its credential and keeps it open. It is separate from every other request.
+
+**Multiplexing.** The channel carries many sessions as numbered streams. The server opens streams and the agent accepts
+or refuses each one. Frames hold at most 32 KiB, and each stream has its own credit in both directions, so a stalled
+file transfer cannot hold up a console. Senders take turns between streams.
+
+**Authorisation.** A session is for one person, instance, and kind of access, and reading and writing are different
+kinds. The server checks the caller's permission when a session opens, repeats the check while it lasts, and closes it
+when access ends. It sends the agent the session's ID, instance, placement generation, access, and expiry. The agent
+refuses anything outside that, and everything for an instance it is fenced from. Reading a rendered file needs
+permission to reveal the secrets in it.
+
+**Attribution.** The server audits who opened and closed a session, and every command and written path with the
+session's ID. It does so before the agent receives them, and refuses them when it cannot. Output is never audited. The
+agent journals file changes under the same ID.
+
+**Limits.** Sessions are limited for each person, instance, and agent, and refused beyond that with `session_limit`. A
+reader that falls behind loses console output or metric samples and is told how much. File data is never dropped. It
+waits for credit, and a stream that makes no progress is closed.
+
+**Independence.** Losing the channel ends its sessions and nothing else. It does not count as lost contact, and never
+touches leases, operations, evidence, or applications. Sessions hold no lock on the instance. A write to a managed path
+is the exception: it takes the instance as an operation does, for that write only, and is refused with `instance_busy`
+instead of waiting. A session cannot be resumed. A console asks for retained output from its last position when it is
+opened again.
+
+**Several servers.** The server that holds an agent's channel records so in the database. Another server that receives a
+session for that agent forwards it there. If the record is stale, opening fails and the client retries.

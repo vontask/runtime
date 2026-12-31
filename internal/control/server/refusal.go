@@ -12,6 +12,7 @@ import (
 	"github.com/vontask/runtime/internal/control/access"
 	"github.com/vontask/runtime/internal/control/audit"
 	"github.com/vontask/runtime/internal/control/fault"
+	"github.com/vontask/runtime/internal/control/identity"
 )
 
 const unauthenticated = "unauthenticated"
@@ -86,7 +87,7 @@ func (contract *contract) record(r *http.Request, operation *openapi3.Operation,
 		record.Environment = nil
 	}
 
-	if attempt.principal.Kind == access.KindUnknown {
+	if attempt.principal.Kind == access.KindUnknown || failure.Reason == identity.ReasonAddress {
 		address, _, err := net.SplitHostPort(r.RemoteAddr)
 
 		if err != nil {

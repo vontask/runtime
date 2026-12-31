@@ -35,7 +35,15 @@ dashboard has no private API.
 operation state.
 
 **Configuration bytes in PostgreSQL, large assets elsewhere.** Entries are limited to 1 MiB and stored by digest, which
-keeps publication transactional. Larger content belongs in asset storage.
+keeps publication transactional. Larger content belongs in asset storage. An entry refers to an asset by ID and exact
+version, so uploading a new version changes no application until someone publishes it.
+
+**Uploads through the control plane, downloads direct.** Many agents fetch each asset, but someone uploads it once.
+Receiving uploads lets the server verify the digest as the bytes arrive and keeps addresses that can write away from
+clients. The cost is the server's bandwidth for each upload.
+
+**An asset's digest reveals nothing.** Accepting an upload without its bytes when the workspace already holds them would
+save transfers, but anyone who can upload could then test which files the workspace has.
 
 **No positional list patches.** An index silently changes meaning when a shared list gains an item.
 
@@ -45,6 +53,16 @@ publication. Binding only to the draft would miss an ancestor change that alters
 **Audit sealing after commit.** Extending a hash chain inside each change would serialise a workspace's operations
 and invite deadlocks. The cost is a short unsealed interval. Writers queue their records instead of the sealer following
 transaction IDs, because one long transaction would hold back every chain and a restored database restarts those IDs.
+
+**A broken audit log continues in a new segment.** Repairing or signing damaged records again would make tampering
+look authentic. Leaving the log unsealed forever would protect nothing that follows. A signed account of the break keeps
+both the damage and the later records provable.
+
+**The database names the active master key.** Choosing it in each server's configuration would let servers write with
+different keys during a rollout, and an old server could keep writing with a key that was about to be removed.
+
+**Rotating a secret creates releases and never deploys them.** Deploying by itself would bypass the policies and timing
+that an environment has for every other change.
 
 **Governance is opt-in and never restricted by edition.** An installation without policies behaves as if the feature did
 not exist.
@@ -61,16 +79,47 @@ shutdown explicitly.
 permissions, and state. Consoles, files, schedules, and backups therefore attach to instances and use the same
 operations, grants, policies, and audit log. External panels stay supported as providers.
 
+**One session channel for each agent, separate from operations.** Consoles over the claim loop would delay work, and one
+connection for each session would multiply reconnection and limits. A single multiplexed WebSocket keeps both apart, so
+losing it costs a console and never a deployment. Sessions therefore cannot carry anything that must be durable.
+
+**Placement generations fence machines.** An attempt number protects one operation, not an instance that has moved. A
+generation in every operation, lease, report, and local record lets an old agent refuse by itself. While that agent is
+unreachable only an operator may declare it lost, because no timeout proves that its application has stopped.
+
+**The agent supplies per-instance values and ports.** Choosing ports on the server would need a view of everything else
+on the machine. Because the release holds only references, its digest stays the same for all replicas. The cost is that
+a preview cannot show the final value.
+
+**An unknown outcome is reported, not repeated.** After a record is damaged, repeating would restore progress in most
+cases and take a healthy application down in the rest. A person can tell them apart, and the agent cannot.
+
+**The agent creates its own credential.** A credential issued by the server is lost with the response, and issuing
+another for the same token would let a thief use it. A digest chosen before the request makes repetition safe.
+
+**A network for each instance.** A shared network without communication between containers would need no extra address
+ranges, but one setting would then separate every instance, and private networks between chosen instances would have no
+place. The agent assigns the ranges, because Docker's address pools allow too few networks and need a change to each
+machine's Docker configuration.
+
+**Custom roles are sets of permissions, without exceptions.** A rule that denies would make the answer depend on the
+order of grants, and somebody reading a list of grants could no longer tell what they allow.
+
+**An email address never links accounts.** Accepting a verified one would trust every provider with every account. The
+cost is one extra step for people who already have a password.
+
+**A provider sign-in still asks for the second factor.** Runtime cannot check how a provider authenticated somebody, and
+skipping the factor would let the weakest provider decide how well an account is protected.
+
+**Password sign-in cannot be switched off.** An installation that accepted only provider sign-ins would be unreachable
+during an outage of the provider. The cost is that a password remains something to protect.
+
 ## Open questions
 
-- How an outbound session channel for consoles and files is authorised, relayed between servers, and limited.
-- Which per-instance values Runtime supplies, such as allocated ports, and how they stay outside the release digest.
-- How moving an instance between agents is fenced while the old machine is unreachable.
+- How an operator's declaration that a machine is lost is confirmed, and what happens if that machine returns.
 - How an operator recovers the journal of a revoked or lost agent, and how that evidence is labelled.
 - How a rendered tree records substitution positions so Loop can restore `${name}` without searching for secret values.
-- How a file entry refers to content in asset storage. Migrating applications with managed binaries depends on this.
 - Which thresholds suspend Loop publication after a large disappearance of managed files.
 - How Loop chooses a publisher when several instances of one application edit the same file.
-- Whether mandatory entries need a separate permission from ordinary shared entries.
 - How a self-update is supervised so a failed agent update restores the previous binary.
 - Which Git integration modes are supported first and how each maps commits to drafts.

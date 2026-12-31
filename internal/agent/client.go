@@ -77,7 +77,7 @@ func NewClient(address, credential string, transport http.RoundTripper) (*Client
 	}, nil
 }
 
-// Enrol exchanges a single-use token for the credential used by later requests.
+// Enrol spends a single-use token on this agent's own credential. Repeating the same request is safe.
 func (client *Client) Enrol(ctx context.Context, enrolment protocol.Enrolment) (protocol.Identity, error) {
 	var identity protocol.Identity
 
@@ -87,20 +87,20 @@ func (client *Client) Enrol(ctx context.Context, enrolment protocol.Enrolment) (
 		return protocol.Identity{}, err
 	}
 
-	if identity.AgentID == "" || identity.Credential == "" {
+	if identity.AgentID == "" {
 		return protocol.Identity{}, errors.New("the control plane returned an incomplete identity")
 	}
-
-	client.credential = identity.Credential
 
 	return identity, nil
 }
 
-// Report replaces the agent's observed state.
-func (client *Client) Report(ctx context.Context, report protocol.Report) error {
-	_, err := client.exchange(ctx, patience, protocol.PathReports, report, nil)
+// Report replaces the agent's observed state and returns what the agent no longer holds.
+func (client *Client) Report(ctx context.Context, report protocol.Report) (protocol.Verdict, error) {
+	var verdict protocol.Verdict
 
-	return err
+	_, err := client.exchange(ctx, patience, protocol.PathReports, report, &verdict)
+
+	return verdict, err
 }
 
 // Claim waits for one operation and returns nil when the wait ends without work.
@@ -216,11 +216,16 @@ func (client *Client) send(ctx context.Context, method, path string, body io.Rea
 		return nil, err
 	}
 
-	request.Header.Set(protocol.HeaderVersion, strconv.Itoa(protocol.Version))
-
 	if body != nil {
 		request.Header.Set("Content-Type", "application/json")
 	}
+
+	return client.perform(ctx, request)
+}
+
+// perform sends a request to the control plane with the agent's credential.
+func (client *Client) perform(ctx context.Context, request *http.Request) (*http.Response, error) {
+	request.Header.Set(protocol.HeaderVersion, strconv.Itoa(protocol.Version))
 
 	if client.credential != "" {
 		request.Header.Set("Authorization", "Bearer "+client.credential)

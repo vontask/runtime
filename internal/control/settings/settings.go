@@ -2,10 +2,12 @@
 package settings
 
 import (
+	"crypto/x509"
 	"encoding/base64"
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/netip"
 	"net/url"
 	"os"
 	"strings"
@@ -24,14 +26,29 @@ type Settings struct {
 	// Origin is the public URL's scheme and host. Browser requests must come from it.
 	Origin *url.URL
 
-	// Master wraps the data key of every secret version.
-	Master []byte
+	// Masters returns the master keys, which encrypt stored secrets and sign the audit log. It reads the file again on
+	// every call, so a key can be added while the server runs.
+	Masters func() ([][]byte, error)
+
+	// Networks lists private networks that audit records may be delivered to.
+	Networks []netip.Prefix
+
+	// Proxies lists the networks of reverse proxies whose X-Forwarded-For header is believed.
+	Proxies []netip.Prefix
+
+	// Roots verifies identity providers and the receivers of audit records instead of the system's certificates when it is set.
+	Roots *x509.CertPool
+
+	// Stream is where the operator wants a copy of every sealed audit record: a file path, "stdout", or nothing.
+	Stream string
 
 	// Setup authorises creation of the first administrator. The server generates one when it is empty.
 	Setup string
 
 	// Dashboard is a directory of built dashboard files, or empty to serve only the API.
 	Dashboard string
+
+	Assets Assets
 
 	Level slog.Level
 }
@@ -43,6 +60,7 @@ func Load(lookup func(string) string) (Settings, error) {
 		Listen:    lookup("RUNTIME_LISTEN"),
 		Setup:     lookup("RUNTIME_SETUP_TOKEN"),
 		Dashboard: lookup("RUNTIME_DASHBOARD_DIR"),
+		Stream:    lookup("RUNTIME_AUDIT_STREAM"),
 	}
 
 	var problems []error
@@ -61,9 +79,21 @@ func Load(lookup func(string) string) (Settings, error) {
 		problems = append(problems, err)
 	}
 
-	master, err := unlock(lookup("RUNTIME_MASTER_KEY_FILE"))
+	path := lookup("RUNTIME_MASTER_KEY_FILE")
 
-	if err != nil {
+	settings.Masters = func() ([][]byte, error) {
+		return unlock(path)
+	}
+
+	if _, err := settings.Masters(); err != nil {
+		problems = append(problems, err)
+	}
+
+	if settings.Networks, err = allow("RUNTIME_DELIVERY_NETWORKS", lookup("RUNTIME_DELIVERY_NETWORKS")); err != nil {
+		problems = append(problems, err)
+	}
+
+	if settings.Proxies, err = trust(lookup("RUNTIME_TRUSTED_PROXIES")); err != nil {
 		problems = append(problems, err)
 	}
 
@@ -73,8 +103,12 @@ func Load(lookup func(string) string) (Settings, error) {
 		}
 	}
 
+	assets, failures := loadAssets(lookup)
+
+	problems = append(problems, failures...)
+
+	settings.Assets = assets
 	settings.Origin = origin
-	settings.Master = master
 
 	return settings, errors.Join(problems...)
 }
@@ -93,7 +127,42 @@ func locate(address string) (*url.URL, error) {
 	return origin, nil
 }
 
-func unlock(path string) ([]byte, error) {
+// trust refuses a network that contains every address, because then any caller could choose the address they appear to
+// have.
+func trust(list string) ([]netip.Prefix, error) {
+	networks, err := allow("RUNTIME_TRUSTED_PROXIES", list)
+
+	for _, network := range networks {
+		if network.Bits() == 0 {
+			return nil, errors.New("RUNTIME_TRUSTED_PROXIES must not trust every address")
+		}
+	}
+
+	return networks, err
+}
+
+func allow(name string, list string) ([]netip.Prefix, error) {
+	var networks []netip.Prefix
+
+	for _, text := range strings.Split(list, ",") {
+		if strings.TrimSpace(text) == "" {
+			continue
+		}
+
+		network, err := netip.ParsePrefix(strings.TrimSpace(text))
+
+		if err != nil {
+			return nil, errors.New(name + " must list networks such as 10.0.0.0/8, separated by commas")
+		}
+
+		networks = append(networks, network.Masked())
+	}
+
+	return networks, nil
+}
+
+// unlock reads one key from each line that is not empty.
+func unlock(path string) ([][]byte, error) {
 	if path == "" {
 		return nil, errors.New("RUNTIME_MASTER_KEY_FILE is required")
 	}
@@ -104,11 +173,23 @@ func unlock(path string) ([]byte, error) {
 		return nil, fmt.Errorf("read RUNTIME_MASTER_KEY_FILE: %w", err)
 	}
 
-	master, err := base64.StdEncoding.DecodeString(strings.TrimSpace(string(content)))
+	var masters [][]byte
 
-	if err != nil || len(master) != masterLength {
-		return nil, fmt.Errorf("RUNTIME_MASTER_KEY_FILE must contain %d bytes encoded as base64", masterLength)
+	for _, line := range strings.Fields(string(content)) {
+		master, err := base64.StdEncoding.DecodeString(line)
+
+		if err != nil || len(master) != masterLength {
+			return nil, fmt.Errorf(
+				"each line of RUNTIME_MASTER_KEY_FILE must contain %d bytes encoded as base64", masterLength,
+			)
+		}
+
+		masters = append(masters, master)
 	}
 
-	return master, nil
+	if len(masters) == 0 {
+		return nil, errors.New("RUNTIME_MASTER_KEY_FILE holds no key")
+	}
+
+	return masters, nil
 }

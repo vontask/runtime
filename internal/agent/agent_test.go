@@ -22,7 +22,7 @@ func (r *rig) start() func() {
 	r.t.Helper()
 	agent, err := New(Settings{
 		Address: r.plane.server.URL, Token: "token", Directory: r.directory, Name: "host", Build: "test",
-		Providers: []Provider{r.engine, Files{}}, Substitute: resolve.Substitute, Clock: r.clock, Concurrency: 2, Evidence: smallest, fault: r.fault,
+		Providers: []Provider{r.engine, Files{}}, Substitute: resolve.Substitute, Clock: r.clock, Concurrency: 2, Evidence: smallest, fault: r.fault, Location: r.location,
 		Logger: slog.New(slog.NewTextHandler(r.logs, nil)),
 	})
 	if err != nil {
@@ -60,6 +60,100 @@ func (r *rig) start() func() {
 func succeed(t *testing.T, result protocol.Result) {
 	t.Helper()
 	if result.Status != protocol.StatusSucceeded {
+		t.Fatalf("result = %+v", result)
+	}
+}
+
+// A lost response, before or after a restart, leads to the same agent. Another token starts over.
+func TestEnrolmentIsRepeatedWithTheSameCredential(t *testing.T) {
+	r := newRig(t)
+	r.plane.with(func() { r.plane.lost = 1 << 30 })
+	stop := r.start()
+	r.until("the response is lost", func() bool {
+		enrolled := 0
+		r.plane.with(func() { enrolled = r.plane.enrolled })
+
+		return enrolled == 1
+	})
+	stop()
+	var owner string
+	r.plane.with(func() { r.plane.lost, owner = 0, r.plane.owner })
+	stop = r.start()
+	succeed(t, r.deploy("o1", r.release("r1", "one", "first")))
+	stop()
+	r.start()
+	r.push(protocol.Operation{ID: "o2", Kind: protocol.KindStop})
+	succeed(t, r.result("o2"))
+	r.plane.with(func() {
+		if r.plane.owner != owner {
+			t.Error("the agent changed its credential")
+		}
+	})
+	var stored credentials
+	if err := readRecord(filepath.Join(r.directory, "identity.json"), &stored); err != nil || stored.Identity.AgentID != "agent" {
+		t.Fatalf("stored = %+v, %v", stored, err)
+	}
+	if text := r.logs.String(); strings.Contains(text, stored.Credential) {
+		t.Fatal("the credential was logged")
+	}
+}
+
+// An agent that holds an older placement stops the application, refuses to run or write it, and remembers that offline.
+func TestOlderPlacementRefusesToRunOrWrite(t *testing.T) {
+	r := newRig(t)
+	stop := r.start()
+	succeed(t, r.deploy("o1", r.release("r1", "one", "first")))
+	r.plane.with(func() { r.plane.fences = []protocol.Fence{{InstanceID: "i1", Placement: 3}} })
+	r.until("the application is stopped", func() bool { return count(r.engine.history(), "stop one") == 1 })
+	r.until("the fence is recorded", r.recorded("instance.fenced:ended"))
+	r.latest(func(report protocol.Report) bool {
+		return report.Instances[0].State == protocol.StateStopped && report.Instances[0].Placement == 1
+	})
+	history := r.engine.history()
+	refused := func(id string, placement int64) {
+		t.Helper()
+		for _, kind := range []protocol.Kind{protocol.KindDeploy, protocol.KindStart, protocol.KindRestart, protocol.KindRemove} {
+			operation := protocol.Operation{ID: id + string(kind), Kind: kind, Running: true, Placement: placement}
+			if kind == protocol.KindDeploy {
+				operation.Release = r.release("r2", "two", "second")
+			}
+			r.push(operation)
+			if result := r.result(operation.ID); result.Code != codeFenced || result.Placement != placement {
+				t.Fatalf("result = %+v", result)
+			}
+		}
+		if got := r.engine.history(); !slices.Equal(got, history) || r.live("i1", "app.yml") != "first" {
+			t.Fatalf("a fenced instance changed: %v", got)
+		}
+	}
+	refused("a", 1)
+	refused("b", 2)
+	stop()
+
+	// The machine restarts without the control plane, and its engine started the application by itself.
+	r.down(true)
+	r.engine.with(func() { r.engine.processes["i1"].running, r.engine.log = true, nil })
+	stop = r.start()
+	r.until("the application is stopped again", func() bool { return slices.Equal(r.engine.history(), []string{"stop one"}) })
+	r.pass(2 * protocol.ReportInterval)
+	if got := r.engine.history(); !slices.Equal(got, []string{"stop one"}) {
+		t.Fatalf("history = %v", got)
+	}
+	r.down(false)
+	history = r.engine.history()
+	refused("c", 2)
+
+	// A placement that belongs to this agent again is accepted, and everything older stays refused after a restart.
+	r.plane.with(func() { r.plane.fences = nil })
+	r.push(protocol.Operation{ID: "o9", Kind: protocol.KindDeploy, Running: true, Placement: 3, Release: r.release("r3", "three", "third")})
+	succeed(t, r.result("o9"))
+	r.latest(func(report protocol.Report) bool {
+		return report.Instances[0].Placement == 3 && report.Instances[0].Ready
+	})
+	stop()
+	r.start()
+	r.push(protocol.Operation{ID: "late", Kind: protocol.KindStop, Placement: 2})
+	if result := r.result("late"); result.Code != codeFenced || r.live("i1", "app.yml") != "third" {
 		t.Fatalf("result = %+v", result)
 	}
 }
@@ -117,6 +211,10 @@ func TestFailedPreparationNeverStopsTheApplication(t *testing.T) {
 	r.engine.with(func() { r.engine.onPrepare = func(context.Context, Spec) error { return errors.New("no such image") } })
 	result := r.deploy("o2", r.release("r2", "two", "second"))
 	if result.Code != codeProvider || !result.Instance.Ready {
+		t.Fatalf("result = %+v", result)
+	}
+	r.engine.with(func() { r.engine.onPrepare = func(context.Context, Spec) error { return ErrNetworks } })
+	if result := r.deploy("o5", r.release("r5", "two", "second")); result.Code != codeNetworks || !result.Instance.Ready {
 		t.Fatalf("result = %+v", result)
 	}
 	if result := r.deploy("o4", r.release("r4", "one", "${undefined}")); result.Code != codeUndefined || !strings.Contains(result.Message, "app.yml") {
@@ -461,6 +559,34 @@ func TestConcurrencyIsBounded(t *testing.T) {
 	}
 	r.engine.with(func() {
 		if r.engine.concurrent != 2 {
+			t.Errorf("concurrent = %d", r.engine.concurrent)
+		}
+	})
+}
+
+func TestOneInstanceNeverHasTwoOperations(t *testing.T) {
+	r := newRig(t)
+	r.start()
+	wait, reached, proceed := gate()
+	r.engine.with(func() { r.engine.onPrepare = func(ctx context.Context, _ Spec) error { return wait(ctx) } })
+	push := func(id, instance string) {
+		r.push(protocol.Operation{ID: id, InstanceID: instance, Kind: protocol.KindDeploy, Running: true, Release: r.release(id, "one", "first")})
+	}
+	push("o1", "i1")
+	r.until("the first operation starts", arrived(reached))
+	push("o2", "i1")
+	r.until("the second operation is claimed", func() bool { return strings.Contains(r.logs.String(), "operation=o2") })
+	r.pass(5 * time.Second)
+	select {
+	case <-reached:
+		t.Fatal("two operations prepared one instance")
+	default:
+	}
+	close(proceed)
+	succeed(t, r.result("o1"))
+	succeed(t, r.result("o2"))
+	r.engine.with(func() {
+		if r.engine.concurrent != 1 {
 			t.Errorf("concurrent = %d", r.engine.concurrent)
 		}
 	})

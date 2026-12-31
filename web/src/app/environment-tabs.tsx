@@ -20,6 +20,8 @@ function EnvironmentTab({label, value, selected}: TabProps): ReactElement {
             to="."
             search={previous => ({...previous, env: value})}
             replace
+            // Otherwise "All environments" counts as the current page whichever environment is chosen.
+            activeOptions={{explicitUndefined: true}}
             aria-current={selected ? "true" : undefined}
             className={`relative flex h-9 shrink-0 items-center border-x border-t px-3.5 whitespace-nowrap -outline-offset-2 pointer-coarse:h-11 ${colour}`}
         >

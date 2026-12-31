@@ -14,16 +14,17 @@ import (
 
 	"github.com/vontask/runtime/internal/control/access"
 	"github.com/vontask/runtime/internal/control/database"
+	"github.com/vontask/runtime/internal/control/keyring"
 	"github.com/vontask/runtime/internal/release"
 )
 
 // Vault encrypts and decrypts secret versions.
 type Vault struct {
-	master Master
+	ring *keyring.Ring
 }
 
-func NewVault(master Master) *Vault {
-	return &Vault{master: master}
+func NewVault(ring *keyring.Ring) *Vault {
+	return &Vault{ring: ring}
 }
 
 // Open returns the value of every reference, using one query. It fails when any version is missing, belongs to another
@@ -35,7 +36,8 @@ func (vault *Vault) Open(
 	references []release.Secret,
 ) (map[release.Secret]string, error) {
 	const statement = `
-		SELECT v.secret_id, v.version, v.ciphertext, v.nonce, v.wrapped_key, v.key_nonce
+		SELECT v.secret_id, v.version, v.ciphertext, v.nonce, v.wrapped_key, v.key_nonce,
+			coalesce(v.key_id, '')
 		FROM secret_versions v
 		JOIN unnest($2::uuid[], $3::int[]) AS wanted (secret_id, version) USING (secret_id, version)
 		WHERE v.workspace_id = $1`
@@ -76,7 +78,7 @@ func (vault *Vault) Open(
 	type record struct {
 		identity identity
 
-		sealed envelope
+		sealed Envelope
 	}
 
 	records, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (record, error) {
@@ -85,10 +87,11 @@ func (vault *Vault) Open(
 		err := row.Scan(
 			&found.identity.secret,
 			&found.identity.version,
-			&found.sealed.ciphertext,
-			&found.sealed.nonce,
-			&found.sealed.wrapped,
-			&found.sealed.binding,
+			&found.sealed.Ciphertext,
+			&found.sealed.Nonce,
+			&found.sealed.Wrapped,
+			&found.sealed.Binding,
+			&found.sealed.KeyID,
 		)
 
 		return found, err
@@ -103,7 +106,7 @@ func (vault *Vault) Open(
 	}
 
 	for _, found := range records {
-		value, err := openValue(ctx, vault.master, found.identity, found.sealed)
+		value, err := vault.open(ctx, found.identity, found.sealed)
 
 		if err != nil {
 			return nil, fmt.Errorf("open secret %s version %d: %w", found.identity.secret, found.identity.version, err)
@@ -119,8 +122,8 @@ func (vault *Vault) Open(
 func (vault *Vault) store(ctx context.Context, tx pgx.Tx, identity identity, value string) error {
 	const statement = `
 		INSERT INTO secret_versions (id, workspace_id, secret_id, version, ciphertext, nonce, wrapped_key, key_nonce,
-			author_kind, author_id, author_name)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`
+			key_id, author_kind, author_id, author_name)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`
 
 	id, err := uuid.NewV7()
 
@@ -128,7 +131,7 @@ func (vault *Vault) store(ctx context.Context, tx pgx.Tx, identity identity, val
 		return fmt.Errorf("create version ID: %w", err)
 	}
 
-	sealed, err := sealValue(ctx, vault.master, identity, value)
+	sealed, err := vault.seal(ctx, tx, identity, value)
 
 	if err != nil {
 		return err
@@ -143,10 +146,11 @@ func (vault *Vault) store(ctx context.Context, tx pgx.Tx, identity identity, val
 		identity.workspace,
 		identity.secret,
 		identity.version,
-		sealed.ciphertext,
-		sealed.nonce,
-		sealed.wrapped,
-		sealed.binding,
+		sealed.Ciphertext,
+		sealed.Nonce,
+		sealed.Wrapped,
+		sealed.Binding,
+		sealed.KeyID,
 		author.Kind,
 		author.Identifier(),
 		author.Name,

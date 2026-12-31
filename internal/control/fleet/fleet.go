@@ -59,6 +59,9 @@ type Options struct {
 
 	Reader Reader
 
+	// Assets supplies asset content. Without one, a release that uses assets cannot be staged.
+	Assets Assets
+
 	Vault Vault
 
 	// Clock defaults to the database's clock, so that replicas agree about time.
@@ -81,6 +84,8 @@ type Handler struct {
 	loader Loader
 
 	reader Reader
+
+	assets Assets
 
 	vault Vault
 
@@ -108,6 +113,7 @@ func NewHandler(pool *pgxpool.Pool, options Options) *Handler {
 		pool:    pool,
 		loader:  options.Loader,
 		reader:  options.Reader,
+		assets:  options.Assets,
 		vault:   options.Vault,
 		clock:   clock,
 		gate:    options.Gate,

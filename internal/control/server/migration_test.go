@@ -1,0 +1,127 @@
+package server_test
+
+import (
+	"os"
+	"slices"
+	"testing"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/stdlib"
+	"github.com/pressly/goose/v3"
+
+	"github.com/vontask/runtime/internal/control/databasetest"
+)
+
+// Downgrading keeps built-in grants, drops what the older version cannot represent, and never widens access.
+func TestAccessMigrationsMoveBothWays(t *testing.T) {
+	const before, after = 60, 71
+
+	pool := databasetest.Open(t)
+	connection := stdlib.OpenDBFromPool(pool)
+
+	t.Cleanup(func() { _ = connection.Close() })
+
+	provider, err := goose.NewProvider(goose.DialectPostgres, connection, os.DirFS("../database/migrations"))
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	move := func(version int64, up bool) {
+		t.Helper()
+
+		if up {
+			_, err = provider.UpTo(t.Context(), version)
+		} else {
+			_, err = provider.DownTo(t.Context(), version)
+		}
+
+		pool.Reset()
+
+		if err != nil {
+			t.Fatalf("move to %d: %v", version, err)
+		}
+	}
+
+	run := func(statement string, arguments ...any) {
+		t.Helper()
+
+		if _, err := pool.Exec(t.Context(), statement, arguments...); err != nil {
+			t.Fatalf("%s: %v", statement, err)
+		}
+	}
+
+	list := func(statement string) []string {
+		t.Helper()
+
+		rows, err := pool.Query(t.Context(), statement)
+
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		found, err := pgx.CollectRows(rows, pgx.RowTo[string])
+
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		return found
+	}
+
+	move(before, false)
+
+	user, space, root := uuid.New(), uuid.New(), uuid.New()
+
+	run("INSERT INTO users (id, email, name, password_hash) VALUES ($1, 'ada@example.com', 'Ada', 'hash')", user)
+	run(`WITH space AS (INSERT INTO workspaces (id, slug, name, root_scope_id) VALUES ($1, 'main', 'Main', $2))
+		INSERT INTO scopes (id, workspace_id, kind, slug, name, lineage) VALUES ($2, $1, 'root', '', 'Main', ARRAY[$2::uuid])`,
+		space, root)
+	run("INSERT INTO members (workspace_id, user_id) VALUES ($1, $2)", space, user)
+	run(`INSERT INTO grants (id, workspace_id, user_id, role, scope_id)
+		SELECT gen_random_uuid(), $1, $2, role, $3 FROM unnest(ARRAY['admin', 'viewer']) AS role`, space, user, root)
+
+	move(after, true)
+
+	const authorities = "SELECT array_to_string(authority, ',') FROM grants ORDER BY 1"
+
+	if found := list(authorities); !slices.Equal(found, []string{"admin", "viewer"}) {
+		t.Fatalf("existing grants became %v", found)
+	}
+
+	role, issuer, mapping, guest := uuid.New(), uuid.New(), uuid.New(), uuid.New()
+
+	run("INSERT INTO users (id, email, name) VALUES ($1, 'eve@example.com', 'Eve')", guest)
+	run("INSERT INTO roles (id, workspace_id, name, permissions) VALUES ($1, $2, 'Reader', '{config.read}')", role, space)
+	run(`INSERT INTO identity_providers (id, name, issuer, client_id, groups_claim)
+		VALUES ($1, 'Directory', 'https://id.example.com', 'runtime', 'groups')`, issuer)
+	run(`INSERT INTO group_mappings (id, workspace_id, provider_id, group_name, role, scope_id)
+		VALUES ($1, $2, $3, 'staff', 'admin', $4)`, mapping, space, issuer, root)
+	run("INSERT INTO members (workspace_id, user_id, provider_id) VALUES ($1, $2, $3)", space, guest, issuer)
+	run(`INSERT INTO grants (id, workspace_id, user_id, role, scope_id, mapping_id)
+		VALUES (gen_random_uuid(), $1, $2, 'admin', $3, $4)`, space, guest, root, mapping)
+	run(`INSERT INTO grants (id, workspace_id, user_id, role, role_id, scope_id)
+		VALUES (gen_random_uuid(), $1, $2, 'custom', $3, $4)`, space, user, role, root)
+	run(`INSERT INTO tokens (id, workspace_id, name, owner_id, digest, networks)
+		SELECT gen_random_uuid(), $1, name, $2, sha256(name::bytea), networks::cidr[]
+		FROM (VALUES ('free', '{}'), ('limited', '{192.0.2.0/24}')) AS item (name, networks)`, space, user)
+
+	move(before, false)
+
+	if found := list("SELECT u.name || ' ' || role FROM grants g JOIN users u ON u.id = g.user_id ORDER BY 1"); !slices.Equal(
+		found, []string{"Ada admin", "Ada viewer"},
+	) {
+		t.Fatalf("grants after the downgrade: %v", found)
+	}
+
+	if found := list("SELECT name FROM tokens WHERE revoked_at IS NULL"); !slices.Equal(found, []string{"free"}) {
+		t.Fatalf("a token that lost its networks still works: %v", found)
+	}
+
+	if found := list("SELECT password_hash FROM users WHERE name = 'Eve'"); !slices.Equal(found, []string{""}) {
+		t.Fatalf("an account without a password has %v", found)
+	}
+
+	move(after, true)
+}

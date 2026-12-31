@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"testing"
 	"time"
@@ -51,7 +52,7 @@ func (auditor *auditor) take(batch protocol.Batch) protocol.Receipt {
 		auditor.sequence[batch.Journal] = record.Sequence
 		auditor.records = append(auditor.records, record)
 	}
-	if batch.Lost != nil {
+	if batch.Lost != nil && (len(auditor.losses) == 0 || !reflect.DeepEqual(auditor.losses[len(auditor.losses)-1], *batch.Lost)) {
 		auditor.losses = append(auditor.losses, *batch.Lost)
 	}
 
@@ -198,6 +199,65 @@ func TestJournalRepeatsIdenticalBatchUntilAcknowledged(t *testing.T) {
 	}
 	if progress, _ := journal.Acknowledge(first, protocol.Receipt{Sequence: 1}); progress {
 		t.Fatal("a late receipt was applied twice")
+	}
+}
+
+// RC-GOV-11: each loss is counted once whichever step a restart interrupts, before or after the receipt.
+func TestLossIsCountedOnceAcrossRestarts(t *testing.T) {
+	for step := 1; ; step++ {
+		location := filepath.Join(t.TempDir(), "evidence.journal")
+		openJournal(t, location, nil).Close()
+		seen := 0
+		clock := &fakeClock{}
+		journal, err := OpenJournal(location, smallest, clock, func(string) error {
+			if seen++; seen >= step {
+				return errCrash
+			}
+
+			return nil
+		})
+		receiver := &auditor{}
+		counted := 0
+		lose := func() {
+			clock.advance(time.Second)
+			journal.lose(event(0))
+			// Only what reached the disk can survive the end of the process.
+			if !journal.broken {
+				counted++
+			}
+		}
+		if err == nil {
+			lose()
+			batch, exists, _ := journal.Batch(10)
+			if exists {
+				receiver.take(batch)
+			}
+			lose()
+			batch, exists, _ = journal.Batch(10)
+			if exists {
+				_, _ = journal.Acknowledge(batch, receiver.take(batch))
+			}
+		}
+		_ = journal.Close()
+		reopened := openJournal(t, location, nil)
+		receiver.collect(t, reopened)
+		_ = reopened.Close()
+		total := 0
+		for _, loss := range receiver.losses {
+			total += int(loss.Counts[protocol.ActionPromote])
+		}
+		// A header whose flush failed may still have reached the disk. A loss counted twice would exceed two.
+		if total < counted || total > 2 {
+			t.Fatalf("step %d: counted %d losses, delivered %+v", step, counted, receiver.losses)
+		}
+		if seen < step {
+			if total != 2 || counted != 2 {
+				t.Fatalf("counted %d, delivered %d", counted, total)
+			}
+			t.Logf("interrupted at %d steps", step-1)
+
+			return
+		}
 	}
 }
 

@@ -7,7 +7,9 @@ info:
     means there is no value. A resource in another workspace, or one the caller cannot see, returns `not_found`.
     Requests that authenticate with the session cookie and change state must carry an `Origin` header matching the
     server's public URL. An operation's `x-audit` extension is the audit action recorded when it succeeds, fails, or is
-    denied. A change whose audit record cannot be written fails with `audit_unavailable` and has no effect.
+    denied. A change whose audit record cannot be written fails with `audit_unavailable` and has no effect. An operation
+    with the `x-rate-limit` extension is counted for each caller. Exceeding a limit fails with `rate_limited`, and the
+    `Retry-After` header gives the seconds to wait.
   license:
     name: AGPL-3.0
 servers:
@@ -20,6 +22,7 @@ tags:
   - name: workspaces
   - name: access
   - name: configuration
+  - name: assets
   - name: secrets
   - name: releases
   - name: fleet
@@ -78,6 +81,10 @@ paths:
           description: Signed in
           headers: {Set-Cookie: {schema: {type: string}}}
           content: {application/json: {schema: {$ref: '#/components/schemas/Session'}}}
+        '202':
+          description: The password is correct and the account also needs a second factor
+          headers: {Set-Cookie: {schema: {type: string}}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/SignInChallenge'}}}
         default: {$ref: '#/components/responses/Error'}
 
   /sessions/current:
@@ -87,7 +94,102 @@ paths:
       tags: [identity]
       summary: Sign out.
       responses:
+        '200': {description: Signed out here but not at the provider, content: {application/json: {schema: {$ref: '#/components/schemas/SessionEnded'}}}}
         '204': {description: Signed out}
+        default: {$ref: '#/components/responses/Error'}
+
+  /sessions/challenge:
+    get:
+      operationId: getSignInChallenge
+      tags: [identity]
+      summary: Read the second factor that a sign-in still needs.
+      description: >-
+        Identifies the sign-in by the cookie that the first step set.
+      security: []
+      responses:
+        '200': {description: Challenge, content: {application/json: {schema: {$ref: '#/components/schemas/SignInChallenge'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: answerSignInChallenge
+      x-audit: session.created
+      tags: [identity]
+      summary: Finish signing in with a second factor.
+      description: >-
+        Send exactly one of `code`, `recoveryCode`, and `passkey`. A challenge ends after five wrong answers or five
+        minutes.
+      security: []
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/SignInAnswer'}}}
+      responses:
+        '201':
+          description: Signed in
+          headers: {Set-Cookie: {schema: {type: string}}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/Session'}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /sign-in-methods:
+    get:
+      operationId: getSignInMethods
+      tags: [identity]
+      summary: List the ways to sign in.
+      security: []
+      responses:
+        '200': {description: Methods, content: {application/json: {schema: {$ref: '#/components/schemas/SignInMethods'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /sign-ins:
+    post:
+      operationId: startProviderSignIn
+      x-audit: session.created
+      tags: [identity]
+      summary: Begin signing in through an identity provider.
+      description: >-
+        Open the returned address in the same browser. The provider returns the person to `/sign-ins/callback`.
+      security: []
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/ProviderSignIn'}}}
+      responses:
+        '201':
+          description: Address to open
+          headers: {Set-Cookie: {schema: {type: string}}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/ProviderRedirect'}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /sign-ins/callback:
+    get:
+      operationId: finishProviderSignIn
+      x-audit: session.created
+      tags: [identity]
+      summary: Receive the answer of an identity provider.
+      description: >-
+        Register this address with the provider. It always redirects to the dashboard, with an error code in `error`
+        when the sign-in failed.
+      security: []
+      parameters:
+        - {name: state, in: query, schema: {type: string, maxLength: 200}}
+        - {name: code, in: query, schema: {type: string, maxLength: 4096}}
+        - {name: iss, in: query, schema: {type: string, maxLength: 1024}}
+        - {name: error, in: query, schema: {type: string, maxLength: 200}}
+      responses:
+        '303': {description: Redirect to the dashboard}
+        default: {$ref: '#/components/responses/Error'}
+
+  /account-resets/complete:
+    post:
+      operationId: completeAccountReset
+      x-audit: account.recovered
+      tags: [identity]
+      summary: Set a new password with a one-time reset code.
+      description: >-
+        Ends every session of the account. Removes its second factors when the code was issued for that.
+      security: []
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/AccountRecovery'}}}
+      responses:
+        '204': {description: Password set}
         default: {$ref: '#/components/responses/Error'}
 
   /me:
@@ -102,6 +204,7 @@ paths:
   /me/password:
     put:
       operationId: changePassword
+      x-rate-limit: expensive
       x-audit: password.changed
       tags: [identity]
       summary: Change the signed-in user's password and end their other sessions.
@@ -110,6 +213,201 @@ paths:
         content: {application/json: {schema: {$ref: '#/components/schemas/PasswordChange'}}}
       responses:
         '204': {description: Password changed}
+        default: {$ref: '#/components/responses/Error'}
+
+  /me/security:
+    get:
+      operationId: getAccountSecurity
+      tags: [identity]
+      summary: Read how the signed-in user can prove who they are.
+      responses:
+        '200': {description: Sign-in methods and second factors, content: {application/json: {schema: {$ref: '#/components/schemas/AccountSecurity'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /me/second-factors:
+    post:
+      operationId: createSecondFactor
+      x-audit: second_factor.prepared
+      tags: [identity]
+      summary: Begin adding an authenticator app or passkey.
+      description: >-
+        It protects nothing until it is confirmed. Fails with `fresh_sign_in_required` when the session is more than 15
+        minutes old.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/SecondFactorCreate'}}}
+      responses:
+        '201': {description: What the app or browser needs, content: {application/json: {schema: {$ref: '#/components/schemas/SecondFactorSetup'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /me/second-factors/{factorId}/confirm:
+    parameters:
+      - {name: factorId, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      operationId: confirmSecondFactor
+      x-audit: second_factor.created
+      tags: [identity]
+      summary: Finish adding a second factor.
+      description: >-
+        The first one also returns recovery codes, which are shown only here. Ends the other sessions of the account.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/SecondFactorConfirm'}}}
+      responses:
+        '200': {description: Second factor added, content: {application/json: {schema: {$ref: '#/components/schemas/RecoveryCodes'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /me/second-factors/{factorId}:
+    parameters:
+      - {name: factorId, in: path, required: true, schema: {type: string, format: uuid}}
+    delete:
+      operationId: deleteSecondFactor
+      x-audit: second_factor.deleted
+      tags: [identity]
+      summary: Remove a second factor.
+      description: >-
+        Fails with `fresh_sign_in_required` when the session is more than 15 minutes old.
+      responses:
+        '204': {description: Removed}
+        default: {$ref: '#/components/responses/Error'}
+
+  /me/recovery-codes:
+    post:
+      operationId: replaceRecoveryCodes
+      x-audit: recovery_codes.replaced
+      tags: [identity]
+      summary: Replace all recovery codes.
+      description: >-
+        Fails with `fresh_sign_in_required` when the session is more than 15 minutes old.
+      responses:
+        '201': {description: New codes, content: {application/json: {schema: {$ref: '#/components/schemas/RecoveryCodes'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /me/identities:
+    post:
+      operationId: linkIdentity
+      x-audit: identity.linked
+      tags: [identity]
+      summary: Begin linking a provider's identity to the signed-in account.
+      description: >-
+        Open the returned address in the same browser. Fails with `fresh_sign_in_required` when the session is more than
+        15 minutes old.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/ProviderSignIn'}}}
+      responses:
+        '201':
+          description: Address to open
+          headers: {Set-Cookie: {schema: {type: string}}}
+          content: {application/json: {schema: {$ref: '#/components/schemas/ProviderRedirect'}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /me/identities/{identityId}:
+    parameters:
+      - {name: identityId, in: path, required: true, schema: {type: string, format: uuid}}
+    delete:
+      operationId: unlinkIdentity
+      x-audit: identity.unlinked
+      tags: [identity]
+      summary: Remove a linked identity.
+      description: >-
+        Fails with `last_sign_in_method` when the account could no longer sign in. Fails with `fresh_sign_in_required`
+        when the session is more than 15 minutes old.
+      responses:
+        '204': {description: Removed}
+        default: {$ref: '#/components/responses/Error'}
+
+  /users:
+    get:
+      operationId: listUsers
+      x-audit: user.read
+      tags: [identity]
+      summary: List the accounts of the installation.
+      description: >-
+        Requires a signed-in installation administrator.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - {name: email, in: query, description: Return only the account with this address., schema: {type: string, maxLength: 254}}
+      responses:
+        '200': {description: Users, content: {application/json: {schema: {$ref: '#/components/schemas/UserPage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /users/{userId}/reset:
+    parameters:
+      - {name: userId, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      operationId: createAccountReset
+      x-audit: account.reset_issued
+      tags: [identity]
+      summary: Issue a one-time code that lets somebody set a new password.
+      description: >-
+        Give the code to the person yourself. It is shown only here and works for one hour. Every workspace of the
+        account records it. Requires a signed-in installation administrator. Fails with `fresh_sign_in_required` when
+        the session is more than 15 minutes old.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/AccountResetCreate'}}}
+      responses:
+        '201': {description: Reset code, content: {application/json: {schema: {$ref: '#/components/schemas/AccountReset'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /identity-providers:
+    get:
+      operationId: listIdentityProviders
+      x-audit: identity_provider.read
+      tags: [identity]
+      summary: List OpenID Connect providers.
+      description: >-
+        Never returns a client secret. Requires a signed-in installation administrator.
+      responses:
+        '200': {description: Providers, content: {application/json: {schema: {$ref: '#/components/schemas/IdentityProviderList'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: createIdentityProvider
+      x-rate-limit: expensive
+      x-audit: identity_provider.created
+      tags: [identity]
+      summary: Add an OpenID Connect provider.
+      description: >-
+        Reads the issuer's discovery document first, and fails with `provider_unavailable` when it cannot. Requires a
+        signed-in installation administrator. Fails with `fresh_sign_in_required` when the session is more than 15
+        minutes old.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/IdentityProviderCreate'}}}
+      responses:
+        '201': {description: Provider, content: {application/json: {schema: {$ref: '#/components/schemas/IdentityProvider'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /identity-providers/{providerId}:
+    parameters:
+      - {name: providerId, in: path, required: true, schema: {type: string, format: uuid}}
+    patch:
+      operationId: updateIdentityProvider
+      x-rate-limit: expensive
+      x-audit: identity_provider.updated
+      tags: [identity]
+      summary: Change, disable, or enable a provider.
+      description: >-
+        Disabling it ends every session that it opened. Requires a signed-in installation administrator. Fails with
+        `fresh_sign_in_required` when the session is more than 15 minutes old.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/IdentityProviderUpdate'}}}
+      responses:
+        '200': {description: Provider, content: {application/json: {schema: {$ref: '#/components/schemas/IdentityProvider'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    delete:
+      operationId: deleteIdentityProvider
+      x-audit: identity_provider.deleted
+      tags: [identity]
+      summary: Remove a provider and every identity linked to it.
+      description: >-
+        Fails with `provider_in_use` while a workspace maps its groups. Requires a signed-in installation administrator.
+        Fails with `fresh_sign_in_required` when the session is more than 15 minutes old.
+      responses:
+        '204': {description: Removed}
         default: {$ref: '#/components/responses/Error'}
 
   /workspaces:
@@ -174,6 +472,7 @@ paths:
         default: {$ref: '#/components/responses/Error'}
     post:
       operationId: createMember
+      x-rate-limit: expensive
       x-audit: member.created
       tags: [access]
       summary: Add a user to the workspace.
@@ -240,6 +539,102 @@ paths:
       summary: Remove a grant.
       responses:
         '204': {description: Grant removed}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/roles:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: listRoles
+      x-audit: role.read
+      tags: [access]
+      summary: List built-in and custom roles.
+      responses:
+        '200': {description: Roles, content: {application/json: {schema: {$ref: '#/components/schemas/RoleList'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: createRole
+      x-audit: role.created
+      tags: [access]
+      summary: Define a custom role.
+      description: >-
+        Requires `access.manage` for the whole workspace, and every permission that the role includes.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/RoleCreate'}}}
+      responses:
+        '201': {description: Role, content: {application/json: {schema: {$ref: '#/components/schemas/RoleDefinition'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/roles/{roleId}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - {name: roleId, in: path, required: true, schema: {type: string, format: uuid}}
+    patch:
+      operationId: updateRole
+      x-audit: role.updated
+      tags: [access]
+      summary: Change a custom role for everyone who holds it.
+      description: >-
+        Requires `access.manage` for the whole workspace, and every permission that the role will include. Fails with
+        `role_changed` when `version` is not the current one.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/RoleUpdate'}}}
+      responses:
+        '200': {description: Role, content: {application/json: {schema: {$ref: '#/components/schemas/RoleDefinition'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    delete:
+      operationId: deleteRole
+      x-audit: role.deleted
+      tags: [access]
+      summary: Delete a custom role.
+      description: >-
+        Fails with `role_in_use` while a grant or group mapping names it.
+      responses:
+        '204': {description: Role deleted}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/group-mappings:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: listGroupMappings
+      x-audit: group_mapping.read
+      tags: [access]
+      summary: List the roles that an identity provider's groups give.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200': {description: Group mappings, content: {application/json: {schema: {$ref: '#/components/schemas/GroupMappingPage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: createGroupMapping
+      x-audit: group_mapping.created
+      tags: [access]
+      summary: Give a role to everyone in an identity provider's group.
+      description: >-
+        Applied when somebody signs in through the provider. Leaving the group removes the role at the next sign-in. The
+        rules of `POST /grants` apply.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/GroupMappingCreate'}}}
+      responses:
+        '201': {description: Group mapping, content: {application/json: {schema: {$ref: '#/components/schemas/GroupMapping'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/group-mappings/{mappingId}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - {name: mappingId, in: path, required: true, schema: {type: string, format: uuid}}
+    delete:
+      operationId: deleteGroupMapping
+      x-audit: group_mapping.deleted
+      tags: [access]
+      summary: Delete a group mapping and every grant it made.
+      responses:
+        '204': {description: Group mapping deleted}
         default: {$ref: '#/components/responses/Error'}
 
   /workspaces/{workspaceId}/tokens:
@@ -532,6 +927,7 @@ paths:
       - $ref: '#/components/parameters/DraftPath'
     get:
       operationId: previewDraft
+      x-rate-limit: expensive
       tags: [configuration]
       summary: List the applications and environments a draft affects.
       description: Violations and conflicts are repeated on every page.
@@ -548,6 +944,7 @@ paths:
       - $ref: '#/components/parameters/DraftPath'
     get:
       operationId: getDraftReadiness
+      x-rate-limit: expensive
       tags: [governance]
       summary: Read what stands between a draft and its publication.
       description: >-
@@ -563,6 +960,7 @@ paths:
       - $ref: '#/components/parameters/DraftPath'
     get:
       operationId: diffDraft
+      x-rate-limit: expensive
       tags: [configuration]
       summary: Compare one application's effective configuration with and without a draft.
       parameters:
@@ -578,6 +976,7 @@ paths:
       - $ref: '#/components/parameters/DraftPath'
     post:
       operationId: publishDraft
+      x-rate-limit: expensive
       x-audit: revision.published
       tags: [configuration]
       summary: Publish a draft as the next revision.
@@ -638,6 +1037,7 @@ paths:
       - $ref: '#/components/parameters/ScopeId'
     get:
       operationId: getEffective
+      x-rate-limit: expensive
       tags: [configuration]
       summary: Resolve an application's configuration for an environment.
       parameters:
@@ -663,6 +1063,202 @@ paths:
         - $ref: '#/components/parameters/DraftFilter'
       responses:
         '200': {$ref: '#/components/responses/Content'}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/assets:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: listAssets
+      tags: [assets]
+      summary: List assets at scopes the caller can read, or that such scopes reference.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/ScopeFilter'
+        - {name: archived, in: query, description: Include archived assets., schema: {type: boolean, default: false}}
+      responses:
+        '200': {description: Assets, content: {application/json: {schema: {$ref: '#/components/schemas/AssetPage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/assets/{assetId}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/AssetPath'
+    get:
+      operationId: getAsset
+      tags: [assets]
+      summary: Read an asset.
+      responses:
+        '200': {description: Asset, content: {application/json: {schema: {$ref: '#/components/schemas/Asset'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    delete:
+      operationId: archiveAsset
+      x-audit: asset.archived
+      tags: [assets]
+      summary: Archive an asset.
+      description: >-
+        Frees its name. Entries and releases that reference it keep working. Content that nothing references is deleted
+        after the grace period.
+      responses:
+        '204': {description: Archived}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/assets/{assetId}/versions:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/AssetPath'
+    get:
+      operationId: listAssetVersions
+      tags: [assets]
+      summary: List an asset's versions, newest first.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200': {description: Versions, content: {application/json: {schema: {$ref: '#/components/schemas/AssetVersionPage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/assets/{assetId}/versions/{version}/content:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/AssetPath'
+      - {name: version, in: path, required: true, schema: {type: integer, minimum: 1}}
+    get:
+      operationId: readAsset
+      tags: [assets]
+      summary: Download one version.
+      description: >-
+        Redirects to a short-lived storage address when storage can serve the bytes itself. Do not send Runtime
+        credentials to that address.
+      responses:
+        '200': {$ref: '#/components/responses/Content'}
+        '307': {description: Storage address}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/uploads:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: listUploads
+      tags: [assets]
+      summary: List the caller's unfinished uploads.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200': {description: Uploads, content: {application/json: {schema: {$ref: '#/components/schemas/UploadPage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: createUpload
+      x-audit: upload.created
+      tags: [assets]
+      summary: Start uploading an asset version, or resume an identical unfinished upload.
+      description: >-
+        Creates the asset when its scope has none with this name. The response says how many bytes were already received.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/UploadCreate'}}}
+      responses:
+        '201': {description: Upload, content: {application/json: {schema: {$ref: '#/components/schemas/Upload'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/uploads/{uploadId}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/UploadPath'
+    get:
+      operationId: getUpload
+      tags: [assets]
+      summary: Read an upload's progress.
+      responses:
+        '200': {description: Upload, content: {application/json: {schema: {$ref: '#/components/schemas/Upload'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    delete:
+      operationId: cancelUpload
+      x-audit: upload.cancelled
+      tags: [assets]
+      summary: Abandon an upload and delete what it stored.
+      responses:
+        '204': {description: Abandoned}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/uploads/{uploadId}/content:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/UploadPath'
+    put:
+      operationId: writeUpload
+      x-audit: upload.written
+      tags: [assets]
+      summary: Send the next part.
+      description: >-
+        Every part but the last must have exactly `partSize` bytes. Parts are sent in order. A part at another offset
+        fails with `upload_offset`, whose `received` detail says where to continue. Only refusals are audited.
+      parameters:
+        - {name: offset, in: query, required: true, schema: {type: integer, format: int64, minimum: 0}}
+      requestBody:
+        required: true
+        content: {application/octet-stream: {schema: {type: string, format: binary}}}
+      responses:
+        '200': {description: Upload, content: {application/json: {schema: {$ref: '#/components/schemas/Upload'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/uploads/{uploadId}/complete:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/UploadPath'
+    post:
+      operationId: completeUpload
+      x-audit: asset.published
+      tags: [assets]
+      summary: Verify the digest and create the version.
+      description: >-
+        Repeating it returns the same version. Content equal to the asset's newest version returns that version.
+      responses:
+        '201': {description: Version, content: {application/json: {schema: {$ref: '#/components/schemas/AssetVersion'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/retention:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: getContentRetention
+      tags: [assets]
+      summary: Read how long releases and revisions keep the assets they use.
+      responses:
+        '200': {description: Retention, content: {application/json: {schema: {$ref: '#/components/schemas/ContentRetention'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    put:
+      operationId: setContentRetention
+      x-audit: content_retention.updated
+      tags: [assets]
+      summary: Replace the content retention rule.
+      description: >-
+        Releases that are deployed, being deployed, or needed to roll back are always kept. An administration policy may
+        require a proposal instead.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/ContentRetention'}}}
+      responses:
+        '200': {description: Retention, content: {application/json: {schema: {$ref: '#/components/schemas/ContentRetention'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/retention/preview:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: previewContentRetention
+      tags: [assets]
+      summary: Show what a content retention rule would remove, without changing it.
+      parameters:
+        - {name: releaseCount, in: query, schema: {type: integer, minimum: 1, maximum: 100000}}
+        - {name: releaseDays, in: query, schema: {type: integer, minimum: 1, maximum: 36500}}
+        - {name: revisionCount, in: query, schema: {type: integer, minimum: 1, maximum: 100000}}
+        - {name: revisionDays, in: query, schema: {type: integer, minimum: 1, maximum: 36500}}
+        - {name: graceDays, in: query, required: true, schema: {type: integer, minimum: 1, maximum: 3650}}
+      responses:
+        '200': {description: Preview, content: {application/json: {schema: {$ref: '#/components/schemas/RetentionPreview'}}}}
         default: {$ref: '#/components/responses/Error'}
 
   /workspaces/{workspaceId}/secrets:
@@ -701,6 +1297,41 @@ paths:
       summary: Read a secret's metadata.
       responses:
         '200': {description: Secret, content: {application/json: {schema: {$ref: '#/components/schemas/Secret'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/secrets/{secretId}/usage:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/SecretId'
+    get:
+      operationId: listSecretUsage
+      tags: [secrets]
+      summary: List the applications that use a secret and whether they have its newest version.
+      description: Lists only the applications and environments whose releases the caller can read.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200': {description: Usage, content: {application/json: {schema: {$ref: '#/components/schemas/SecretUsagePage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/secrets/{secretId}/releases:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/SecretId'
+    post:
+      operationId: releaseSecret
+      x-audit: release.created
+      tags: [secrets]
+      summary: Create releases with the newest version for every outdated application.
+      description: >-
+        Each release repeats the configuration revision that the application runs now, so nothing but secret versions
+        changes. It deploys nothing. Repeat the request with `nextCursor` until there is none. Applications that the
+        caller cannot release are reported as skipped.
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200': {description: Releases, content: {application/json: {schema: {$ref: '#/components/schemas/SecretReleasePage'}}}}
         default: {$ref: '#/components/responses/Error'}
 
   /workspaces/{workspaceId}/secrets/{secretId}/versions:
@@ -761,6 +1392,7 @@ paths:
         default: {$ref: '#/components/responses/Error'}
     post:
       operationId: createRelease
+      x-rate-limit: expensive
       x-audit: release.created
       tags: [releases]
       summary: Resolve a revision into an immutable release.
@@ -1458,6 +2090,7 @@ paths:
       - $ref: '#/components/parameters/WorkspaceId'
     post:
       operationId: exportAudits
+      x-rate-limit: expensive
       x-audit: audit.exported
       tags: [history]
       summary: Export sealed audit records in sequence order.
@@ -1493,6 +2126,7 @@ paths:
       - $ref: '#/components/parameters/WorkspaceId'
     get:
       operationId: verifyAudits
+      x-rate-limit: expensive
       x-audit: audit.read
       tags: [history]
       summary: Recalculate the hash chain and report the first problem.
@@ -1546,6 +2180,195 @@ paths:
         '200': {description: Retention, content: {application/json: {schema: {$ref: '#/components/schemas/AuditRetention'}}}}
         default: {$ref: '#/components/responses/Error'}
 
+  /workspaces/{workspaceId}/audit/restart:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    post:
+      operationId: restartAudits
+      x-audit: audit.restarted
+      tags: [history]
+      summary: Continue a broken audit log in a new segment.
+      description: >-
+        Accepts the damage that a verification reported and seals later records in a new segment. Nothing stored is
+        changed or removed. The break, its reason, and the person who accepted it stay in every later verification and
+        export. The request names the reviewed problem, and fails with `audit_break_changed` when the log is broken in
+        a different way. Requires `policy.manage` for the whole workspace.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/AuditRestart'}}}
+      responses:
+        '204': {description: Restarted}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/audit/destinations:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: listDestinations
+      x-audit: audit.read
+      tags: [history]
+      summary: List where audit records are delivered, and whether delivery works.
+      description: Requires `audit.read` for the whole workspace.
+      responses:
+        '200': {description: Destinations, content: {application/json: {schema: {$ref: '#/components/schemas/DestinationList'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: createDestination
+      x-audit: destination.created
+      tags: [history]
+      summary: Deliver sealed audit records to an HTTPS endpoint.
+      description: >-
+        Runtime sends batches of newline-delimited JSON with `POST`, starting with the oldest record kept. It repeats a
+        batch until the endpoint answers with a 2xx status, so the endpoint must ignore records it already has. Each
+        record is identified by `chain` and `sequence`. Requires `policy.manage` for the whole workspace.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/DestinationCreate'}}}
+      responses:
+        '201': {description: Destination, content: {application/json: {schema: {$ref: '#/components/schemas/Destination'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/audit/destinations/{destinationId}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/DestinationId'
+    get:
+      operationId: getDestination
+      x-audit: audit.read
+      tags: [history]
+      summary: Read a destination and the state of its delivery.
+      responses:
+        '200': {description: Destination, content: {application/json: {schema: {$ref: '#/components/schemas/Destination'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    patch:
+      operationId: updateDestination
+      x-audit: destination.updated
+      tags: [history]
+      summary: Rename, enable, or disable a destination, or replace its credential.
+      description: >-
+        The address cannot change. Create another destination instead. Requires `policy.manage` for the whole workspace.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/DestinationUpdate'}}}
+      responses:
+        '200': {description: Destination, content: {application/json: {schema: {$ref: '#/components/schemas/Destination'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    delete:
+      operationId: deleteDestination
+      x-audit: destination.deleted
+      tags: [history]
+      summary: Stop delivering to a destination and forget it.
+      description: Requires `policy.manage` for the whole workspace.
+      responses:
+        '204': {description: Deleted}
+        default: {$ref: '#/components/responses/Error'}
+
+  /audit/restart:
+    post:
+      operationId: restartInstallationAudits
+      x-audit: audit.restarted
+      tags: [history]
+      summary: Continue a broken audit log in a new segment.
+      description: >-
+        Accepts the damage that a verification reported and seals later records in a new segment. Nothing stored is
+        changed or removed. The break, its reason, and the person who accepted it stay in every later verification and
+        export. The request names the reviewed problem, and fails with `audit_break_changed` when the log is broken in
+        a different way. Requires an installation administrator.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/AuditRestart'}}}
+      responses:
+        '204': {description: Restarted}
+        default: {$ref: '#/components/responses/Error'}
+
+  /audit/destinations:
+    get:
+      operationId: listInstallationDestinations
+      x-audit: audit.read
+      tags: [history]
+      summary: List where audit records are delivered, and whether delivery works.
+      description: Requires an installation administrator.
+      responses:
+        '200': {description: Destinations, content: {application/json: {schema: {$ref: '#/components/schemas/DestinationList'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: createInstallationDestination
+      x-audit: destination.created
+      tags: [history]
+      summary: Deliver sealed audit records to an HTTPS endpoint.
+      description: >-
+        Runtime sends batches of newline-delimited JSON with `POST`, starting with the oldest record kept. It repeats a
+        batch until the endpoint answers with a 2xx status, so the endpoint must ignore records it already has. Each
+        record is identified by `chain` and `sequence`. Requires an installation administrator.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/DestinationCreate'}}}
+      responses:
+        '201': {description: Destination, content: {application/json: {schema: {$ref: '#/components/schemas/Destination'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /audit/destinations/{destinationId}:
+    parameters:
+      - $ref: '#/components/parameters/DestinationId'
+    get:
+      operationId: getInstallationDestination
+      x-audit: audit.read
+      tags: [history]
+      summary: Read a destination and the state of its delivery.
+      responses:
+        '200': {description: Destination, content: {application/json: {schema: {$ref: '#/components/schemas/Destination'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    patch:
+      operationId: updateInstallationDestination
+      x-audit: destination.updated
+      tags: [history]
+      summary: Rename, enable, or disable a destination, or replace its credential.
+      description: >-
+        The address cannot change. Create another destination instead. Requires an installation administrator.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/DestinationUpdate'}}}
+      responses:
+        '200': {description: Destination, content: {application/json: {schema: {$ref: '#/components/schemas/Destination'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    delete:
+      operationId: deleteInstallationDestination
+      x-audit: destination.deleted
+      tags: [history]
+      summary: Stop delivering to a destination and forget it.
+      description: Requires an installation administrator.
+      responses:
+        '204': {description: Deleted}
+        default: {$ref: '#/components/responses/Error'}
+
+  /master-keys:
+    get:
+      operationId: listMasterKeys
+      tags: [secrets]
+      summary: List the installation's master keys and what still depends on each.
+      description: Never returns a key. Requires an installation administrator.
+      responses:
+        '200': {description: Master keys, content: {application/json: {schema: {$ref: '#/components/schemas/MasterKeyList'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /master-keys/{keyId}/activation:
+    parameters:
+      - {name: keyId, in: path, required: true, schema: {type: string, minLength: 1, maxLength: 64}}
+    post:
+      operationId: activateMasterKey
+      x-audit: master_key.activated
+      tags: [secrets]
+      summary: Make a master key the one that encrypts and signs.
+      description: >-
+        Fails with `master_key_missing` until every running server holds the key. Stored data moves to it in the
+        background, and the previous key retires when nothing needs it. Requires an installation administrator.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/MasterKeyActivation'}}}
+      responses:
+        '200': {description: Master keys, content: {application/json: {schema: {$ref: '#/components/schemas/MasterKeyList'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
   /audit:
     get:
       operationId: listInstallationAudits
@@ -1571,6 +2394,7 @@ paths:
   /audit/export:
     post:
       operationId: exportInstallationAudits
+      x-rate-limit: expensive
       x-audit: audit.exported
       tags: [history]
       summary: Export sealed audit records in sequence order.
@@ -1602,6 +2426,7 @@ paths:
   /audit/verification:
     get:
       operationId: verifyInstallationAudits
+      x-rate-limit: expensive
       x-audit: audit.read
       tags: [history]
       summary: Recalculate the hash chain and report the first problem.
@@ -1703,6 +2528,9 @@ components:
     DeploymentPath: {name: deploymentId, in: path, required: true, schema: {type: string, format: uuid}}
     PolicyPath: {name: policyId, in: path, required: true, schema: {type: string, format: uuid}}
     ProposalPath: {name: proposalId, in: path, required: true, schema: {type: string, format: uuid}}
+    AssetPath: {name: assetId, in: path, required: true, schema: {type: string, format: uuid}}
+    UploadPath: {name: uploadId, in: path, required: true, schema: {type: string, format: uuid}}
+    DestinationId: {name: destinationId, in: path, required: true, schema: {type: string, format: uuid}}
     SecretId: {name: secretId, in: path, required: true, schema: {type: string, format: uuid}}
     ReleaseId: {name: releaseId, in: path, required: true, schema: {type: string, format: uuid}}
     Limit: {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 200, default: 50}}
@@ -1792,6 +2620,210 @@ components:
       properties:
         user: {$ref: '#/components/schemas/User'}
         expiresAt: {type: string, format: date-time}
+    SignInMethods:
+      type: object
+      required: [password, providers]
+      properties:
+        password: {type: boolean}
+        providers: {type: array, items: {$ref: '#/components/schemas/ProviderOption'}}
+    ProviderOption:
+      type: object
+      required: [id, name]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+    SecondFactorKind:
+      type: string
+      enum: [totp, passkey]
+      x-enum-varnames: [FactorTOTP, FactorPasskey]
+    SignInChallenge:
+      type: object
+      required: [methods, recoveryCodes, expiresAt]
+      properties:
+        methods: {type: array, items: {$ref: '#/components/schemas/SecondFactorKind'}}
+        recoveryCodes: {type: boolean, description: Whether an unused recovery code remains.}
+        passkey:
+          type: object
+          description: The options for `navigator.credentials.get`, with binary values encoded as base64url.
+          additionalProperties: true
+        expiresAt: {type: string, format: date-time}
+    SignInAnswer:
+      type: object
+      minProperties: 1
+      maxProperties: 1
+      properties:
+        code: {type: string, pattern: '^[0-9]{6}$', description: The code an authenticator app shows.}
+        recoveryCode: {type: string, minLength: 1, maxLength: 64}
+        passkey: {type: object, description: The browser's `PublicKeyCredential` as JSON., additionalProperties: true}
+    ProviderSignIn:
+      type: object
+      required: [providerId]
+      properties:
+        providerId: {type: string, format: uuid}
+    ProviderRedirect:
+      type: object
+      required: [url]
+      properties:
+        url: {type: string}
+    SessionEnded:
+      type: object
+      required: [signOutUrl]
+      properties:
+        signOutUrl: {type: string, description: Open this address to sign out at the identity provider as well.}
+    AccountRecovery:
+      type: object
+      required: [code, password]
+      properties:
+        code: {type: string, minLength: 1, maxLength: 200}
+        password: {$ref: '#/components/schemas/NewPassword'}
+    AccountResetCreate:
+      type: object
+      required: [clearSecondFactors]
+      properties:
+        clearSecondFactors:
+          type: boolean
+          description: Also remove the account's second factors and recovery codes when the code is used.
+    AccountReset:
+      type: object
+      required: [code, expiresAt]
+      properties:
+        code: {type: string}
+        expiresAt: {type: string, format: date-time}
+    AccountSecurity:
+      type: object
+      required: [password, passkeysAvailable, fresh, secondFactors, recoveryCodes, identities]
+      properties:
+        password: {type: boolean, description: Whether the account has a password.}
+        passkeysAvailable:
+          type: boolean
+          description: Browsers offer passkeys only on a domain name with HTTPS, or on localhost.
+        fresh: {type: boolean, description: Whether this sign-in is recent enough to change the account's security.}
+        secondFactors: {type: array, items: {$ref: '#/components/schemas/SecondFactor'}}
+        recoveryCodes: {type: integer, description: How many recovery codes are unused.}
+        identities: {type: array, items: {$ref: '#/components/schemas/LinkedIdentity'}}
+    SecondFactor:
+      type: object
+      required: [id, kind, name, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        kind: {$ref: '#/components/schemas/SecondFactorKind'}
+        name: {type: string}
+        createdAt: {type: string, format: date-time}
+        lastUsedAt: {type: string, format: date-time}
+    SecondFactorCreate:
+      type: object
+      required: [kind, name]
+      properties:
+        kind: {$ref: '#/components/schemas/SecondFactorKind'}
+        name: {$ref: '#/components/schemas/DisplayName'}
+    SecondFactorSetup:
+      type: object
+      required: [id]
+      properties:
+        id: {type: string, format: uuid}
+        secret: {type: string, description: The base32 key for an authenticator app. Shown only here.}
+        uri: {type: string, description: The same key as an `otpauth` address.}
+        passkey:
+          type: object
+          description: The options for `navigator.credentials.create`, with binary values encoded as base64url.
+          additionalProperties: true
+    SecondFactorConfirm:
+      type: object
+      minProperties: 1
+      maxProperties: 1
+      properties:
+        code: {type: string, pattern: '^[0-9]{6}$'}
+        passkey: {type: object, description: The browser's `PublicKeyCredential` as JSON., additionalProperties: true}
+    RecoveryCodes:
+      type: object
+      required: [codes]
+      properties:
+        codes: {type: array, description: Empty when the account keeps the codes it has., items: {type: string}}
+    LinkedIdentity:
+      type: object
+      required: [id, providerId, providerName, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        providerId: {type: string, format: uuid}
+        providerName: {type: string}
+        email: {type: string, description: The address the provider last reported.}
+        createdAt: {type: string, format: date-time}
+        lastUsedAt: {type: string, format: date-time}
+    UserAccount:
+      type: object
+      required: [user, password, secondFactor, providers, createdAt]
+      properties:
+        user: {$ref: '#/components/schemas/User'}
+        password: {type: boolean}
+        secondFactor: {type: boolean}
+        providers: {type: array, items: {type: string}, description: The names of linked identity providers.}
+        createdAt: {type: string, format: date-time}
+    UserPage:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/UserAccount'}}
+        nextCursor: {type: string}
+    IdentityProvider:
+      type: object
+      required: [id, name, issuer, clientId, clientSecretSet, scopes, groupsClaim, provision, enabled, callbackUrl, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        issuer: {type: string}
+        clientId: {type: string}
+        clientSecretSet: {type: boolean}
+        scopes: {type: array, items: {type: string}}
+        groupsClaim: {type: string}
+        provision: {type: boolean}
+        enabled: {type: boolean}
+        callbackUrl: {type: string, description: Register this redirect address with the provider.}
+        createdAt: {type: string, format: date-time}
+    IdentityProviderList:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/IdentityProvider'}}
+    ClientID: {type: string, minLength: 1, maxLength: 500}
+    ClientSecret: {type: string, minLength: 1, maxLength: 4096, description: Leave out for a public client.}
+    ClientScopes:
+      type: array
+      maxItems: 20
+      description: Scopes to request besides `openid`, `email`, and `profile`. Many providers need one to send groups.
+      items: {type: string, pattern: '^[!#-\[\]-~]+$', maxLength: 100}
+    GroupsClaim:
+      type: string
+      minLength: 1
+      maxLength: 200
+      description: The claim that lists a person's groups. Defaults to `groups`.
+    IdentityProviderCreate:
+      type: object
+      required: [name, issuer, clientId]
+      properties:
+        name: {$ref: '#/components/schemas/DisplayName'}
+        issuer:
+          type: string
+          minLength: 8
+          maxLength: 1024
+          description: The issuer exactly as the provider states it. It must use HTTPS, except on this machine.
+        clientId: {$ref: '#/components/schemas/ClientID'}
+        clientSecret: {$ref: '#/components/schemas/ClientSecret'}
+        scopes: {$ref: '#/components/schemas/ClientScopes'}
+        groupsClaim: {$ref: '#/components/schemas/GroupsClaim'}
+        provision:
+          type: boolean
+          description: Create an account for a new person whose address the provider has verified.
+    IdentityProviderUpdate:
+      type: object
+      minProperties: 1
+      properties:
+        name: {$ref: '#/components/schemas/DisplayName'}
+        clientId: {$ref: '#/components/schemas/ClientID'}
+        clientSecret: {$ref: '#/components/schemas/ClientSecret'}
+        scopes: {$ref: '#/components/schemas/ClientScopes'}
+        groupsClaim: {$ref: '#/components/schemas/GroupsClaim'}
+        provision: {type: boolean}
+        enabled: {type: boolean}
     PasswordChange:
       type: object
       required: [currentPassword, newPassword]
@@ -1851,14 +2883,16 @@ components:
         scopeId: {type: string, format: uuid}
         environmentId: {type: string, format: uuid, description: Absent when the grant covers every environment.}
         role: {$ref: '#/components/schemas/Role'}
+        roleId: {type: string, format: uuid}
+        roleName: {type: string, description: The name of a custom role.}
         permissions: {type: array, items: {$ref: '#/components/schemas/Permission'}}
     SubjectKind: {type: string, enum: [user, token]}
     Role:
       type: string
       description: >-
         Each role from `viewer` to `admin` includes the ones before it. `auditor` stands apart. It reads configuration
-        and the audit log and changes nothing.
-      enum: [viewer, developer, operator, admin, auditor]
+        and the audit log and changes nothing. `custom` stands for the workspace role that `roleId` names.
+      enum: [viewer, developer, operator, admin, auditor, custom]
     Permission:
       type: string
       enum:
@@ -1886,6 +2920,15 @@ components:
         - proposal.review
         - policy.manage
         - governance.override
+        - config.enforce
+        - console.read
+        - console.write
+        - file.read
+        - file.write
+        - backup.read
+        - backup.create
+        - backup.restore
+        - schedule.manage
 
     Workspace:
       type: object
@@ -1944,6 +2987,9 @@ components:
         id: {type: string, format: uuid}
         subject: {$ref: '#/components/schemas/Subject'}
         role: {$ref: '#/components/schemas/Role'}
+        roleId: {type: string, format: uuid}
+        roleName: {type: string, description: The name of a custom role.}
+        mappingId: {type: string, format: uuid, description: The group mapping that made this grant. Only deleting the mapping removes it.}
         scopeId: {type: string, format: uuid}
         environmentId: {type: string, format: uuid}
         createdAt: {type: string, format: date-time}
@@ -1967,6 +3013,79 @@ components:
         subjectKind: {$ref: '#/components/schemas/SubjectKind'}
         subjectId: {type: string, format: uuid}
         role: {$ref: '#/components/schemas/Role'}
+        roleId: {type: string, format: uuid, description: Required for `custom` and refused for a built-in role.}
+        scopeId: {type: string, format: uuid}
+        environmentId: {type: string, format: uuid}
+    RoleDefinition:
+      type: object
+      required: [role, name, permissions]
+      properties:
+        role: {$ref: '#/components/schemas/Role'}
+        id: {type: string, format: uuid, description: Absent for a built-in role.}
+        name: {type: string}
+        description: {type: string}
+        permissions: {type: array, items: {$ref: '#/components/schemas/Permission'}}
+        version: {type: integer}
+        updatedAt: {type: string, format: date-time}
+    RoleList:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/RoleDefinition'}}
+    RolePermissions:
+      type: array
+      minItems: 1
+      maxItems: 100
+      uniqueItems: true
+      items: {$ref: '#/components/schemas/Permission'}
+    RoleCreate:
+      type: object
+      required: [name, permissions]
+      properties:
+        name: {$ref: '#/components/schemas/DisplayName'}
+        description: {type: string, maxLength: 500}
+        permissions: {$ref: '#/components/schemas/RolePermissions'}
+    RoleUpdate:
+      type: object
+      required: [version]
+      minProperties: 2
+      properties:
+        version: {type: integer, minimum: 1}
+        name: {$ref: '#/components/schemas/DisplayName'}
+        description: {type: string, maxLength: 500}
+        permissions: {$ref: '#/components/schemas/RolePermissions'}
+    GroupMapping:
+      type: object
+      required: [id, providerId, providerName, group, role, scopeId, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        providerId: {type: string, format: uuid}
+        providerName: {type: string}
+        group: {type: string}
+        role: {$ref: '#/components/schemas/Role'}
+        roleId: {type: string, format: uuid}
+        roleName: {type: string}
+        scopeId: {type: string, format: uuid}
+        environmentId: {type: string, format: uuid}
+        createdAt: {type: string, format: date-time}
+    GroupMappingPage:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/GroupMapping'}}
+        nextCursor: {type: string}
+    GroupMappingCreate:
+      type: object
+      required: [providerId, group, role, scopeId]
+      properties:
+        providerId: {type: string, format: uuid}
+        group:
+          type: string
+          minLength: 1
+          maxLength: 500
+          description: Compared exactly with the values of the provider's groups claim.
+        role: {$ref: '#/components/schemas/Role'}
+        roleId: {type: string, format: uuid}
         scopeId: {type: string, format: uuid}
         environmentId: {type: string, format: uuid}
     Token:
@@ -1980,6 +3099,10 @@ components:
         createdAt: {type: string, format: date-time}
         expiresAt: {type: string, format: date-time}
         lastUsedAt: {type: string, format: date-time, description: Accurate to within a few minutes.}
+        networks:
+          type: array
+          description: The only networks the token works from. Absent when it works from any address.
+          items: {type: string}
     TokenPage:
       type: object
       required: [items]
@@ -1992,6 +3115,13 @@ components:
       properties:
         name: {$ref: '#/components/schemas/DisplayName'}
         expiresAt: {type: string, format: date-time}
+        networks:
+          type: array
+          maxItems: 50
+          description: >-
+            Addresses or networks, such as `203.0.113.7` or `10.0.0.0/8`, that the token works from. A token created by
+            a limited token has the same limit or a narrower one.
+          items: {type: string, minLength: 1, maxLength: 50}
     TokenCreated:
       type: object
       required: [token, value]
@@ -2061,7 +3191,7 @@ components:
         slug: {$ref: '#/components/schemas/Slug'}
         name: {$ref: '#/components/schemas/DisplayName'}
 
-    EntryKind: {type: string, enum: [file, patch, exclusion, variable, workload]}
+    EntryKind: {type: string, enum: [file, patch, exclusion, variable, workload, asset]}
     Entry:
       type: object
       description: >-
@@ -2083,6 +3213,7 @@ components:
         patch: {$ref: '#/components/schemas/PatchDocument'}
         variable: {$ref: '#/components/schemas/VariableSource'}
         workload: {$ref: '#/components/schemas/WorkloadDocument'}
+        asset: {$ref: '#/components/schemas/AssetReference'}
     EntryPage:
       type: object
       required: [items]
@@ -2097,6 +3228,7 @@ components:
         size: {type: integer, format: int64}
         executable: {type: boolean}
         template: {type: boolean, description: 'Whether `${name}` references are substituted.'}
+        asset: {type: boolean, description: 'Whether the bytes are in asset storage instead of the content endpoints.'}
     FileInput:
       type: object
       description: >-
@@ -2148,6 +3280,103 @@ components:
         id: {type: string, format: uuid}
         name: {type: string, readOnly: true}
         version: {type: integer, minimum: 1, description: A release uses the latest version when this is absent.}
+    AssetReference:
+      type: object
+      description: One exact version of an asset. The caller must be able to read that version.
+      required: [id]
+      properties:
+        id: {type: string, format: uuid}
+        version: {type: integer, minimum: 1, description: The newest version is pinned when this is absent.}
+        executable: {type: boolean, default: false}
+        name: {type: string, readOnly: true}
+        digest: {type: string, readOnly: true}
+        size: {type: integer, format: int64, readOnly: true}
+    Asset:
+      type: object
+      required: [id, scopeId, name, latest, createdAt, updatedAt]
+      properties:
+        id: {type: string, format: uuid}
+        scopeId: {type: string, format: uuid}
+        name: {type: string}
+        latest: {$ref: '#/components/schemas/AssetVersion'}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+        archivedAt: {type: string, format: date-time}
+    AssetPage:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Asset'}}
+        nextCursor: {type: string}
+    AssetVersion:
+      type: object
+      required: [assetId, version, digest, size, available, author, createdAt]
+      properties:
+        assetId: {type: string, format: uuid}
+        version: {type: integer}
+        digest: {type: string}
+        size: {type: integer, format: int64}
+        label: {type: string}
+        available: {type: boolean, description: False once unused content was deleted.}
+        author: {$ref: '#/components/schemas/Actor'}
+        createdAt: {type: string, format: date-time}
+    AssetVersionPage:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/AssetVersion'}}
+        nextCursor: {type: string}
+    UploadCreate:
+      type: object
+      required: [scopeId, name, digest, size]
+      properties:
+        scopeId: {type: string, format: uuid}
+        name: {type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$'}
+        label: {type: string, maxLength: 100, description: 'Text for people, such as `1.4.2`.'}
+        digest: {type: string, pattern: '^[0-9a-f]{64}$', description: SHA-256 of the whole file.}
+        size: {type: integer, format: int64, minimum: 1}
+    Upload:
+      type: object
+      required: [id, scopeId, name, digest, size, partSize, received, createdAt, expiresAt]
+      properties:
+        id: {type: string, format: uuid}
+        scopeId: {type: string, format: uuid}
+        name: {type: string}
+        label: {type: string}
+        digest: {type: string}
+        size: {type: integer, format: int64}
+        partSize: {type: integer, format: int64}
+        received: {type: integer, format: int64, description: The offset of the next part.}
+        createdAt: {type: string, format: date-time}
+        expiresAt: {type: string, format: date-time, description: Every part extends this.}
+    UploadPage:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Upload'}}
+        nextCursor: {type: string}
+    ContentRetention:
+      type: object
+      description: >-
+        A release or revision is kept when either of its limits covers it. When both are absent, all are kept. Only
+        releases that use assets expire. An expired release keeps its history but cannot be deployed.
+      required: [graceDays]
+      properties:
+        releaseCount: {type: integer, minimum: 1, maximum: 100000, description: The newest releases of each application and environment to keep.}
+        releaseDays: {type: integer, minimum: 1, maximum: 36500}
+        revisionCount: {type: integer, minimum: 1, maximum: 100000}
+        revisionDays: {type: integer, minimum: 1, maximum: 36500}
+        graceDays: {type: integer, minimum: 1, maximum: 3650, description: How long unreferenced asset content is kept.}
+    RetentionPreview:
+      type: object
+      description: >-
+        What a rule would remove at this moment, including content that is unreferenced already.
+      required: [releases, versions, dueVersions, size]
+      properties:
+        releases: {type: integer, description: Releases that would expire at the next collection.}
+        versions: {type: integer, description: Asset versions that nothing would reach any more.}
+        dueVersions: {type: integer, description: Those among them whose grace period is already over.}
+        size: {type: integer, format: int64, description: Stored bytes that would be deleted once the grace period ends.}
     WorkloadDocument:
       type: object
       description: >-
@@ -2206,6 +3435,7 @@ components:
         patch: {$ref: '#/components/schemas/PatchDocument'}
         variable: {$ref: '#/components/schemas/VariableSource'}
         workload: {$ref: '#/components/schemas/WorkloadDocument'}
+        asset: {$ref: '#/components/schemas/AssetReference'}
         updatedAt: {type: string, format: date-time}
     ChangePage:
       type: object
@@ -2232,6 +3462,7 @@ components:
         patch: {$ref: '#/components/schemas/PatchDocument'}
         variable: {$ref: '#/components/schemas/VariableSource'}
         workload: {$ref: '#/components/schemas/WorkloadDocument'}
+        asset: {$ref: '#/components/schemas/AssetReference'}
     Preview:
       type: object
       required: [items, violations, conflicts]
@@ -2350,6 +3581,7 @@ components:
         size: {type: integer, format: int64}
         executable: {type: boolean}
         template: {type: boolean}
+        asset: {type: boolean, description: 'Whether the bytes are in asset storage instead of the content endpoints.'}
         provenance:
           type: array
           description: Contributing entries in the order they applied. The first supplied the base content.
@@ -2440,6 +3672,7 @@ components:
         fileCount: {type: integer}
         author: {$ref: '#/components/schemas/Actor'}
         createdAt: {type: string, format: date-time}
+        expiredAt: {type: string, format: date-time, description: Set once retention stops keeping its assets. It can no longer be deployed.}
     ReleasePage:
       type: object
       required: [items]
@@ -2470,6 +3703,7 @@ components:
         size: {type: integer, format: int64}
         executable: {type: boolean}
         template: {type: boolean}
+        asset: {type: boolean, description: 'Whether the bytes are in asset storage instead of the content endpoints.'}
     ManifestVariable:
       type: object
       required: [name]
@@ -2488,6 +3722,7 @@ components:
       properties:
         image: {type: string}
         command: {type: array, items: {type: string}}
+        user: {type: string, description: 'A numeric user, or user and group joined by a colon.'}
         environment: {type: object, additionalProperties: {type: string}}
         ports: {type: array, items: {$ref: '#/components/schemas/Port'}}
         mount: {type: string}
@@ -2768,7 +4003,7 @@ components:
         - ProposalCancelled
     ProposalAction:
       type: string
-      enum: [policy.create, policy.update, policy.delete, grant.create, grant.delete, member.delete, scope.move, retention.update]
+      enum: [policy.create, policy.update, policy.delete, grant.create, grant.delete, member.delete, scope.move, retention.update, audit.restart, destination.update, destination.delete, role.update, group_mapping.create, group_mapping.delete, content_retention.update]
       x-enum-varnames:
         - ActionPolicyCreate
         - ActionPolicyUpdate
@@ -2778,6 +4013,13 @@ components:
         - ActionMemberDelete
         - ActionScopeMove
         - ActionRetentionUpdate
+        - ActionAuditRestart
+        - ActionDestinationUpdate
+        - ActionDestinationDelete
+        - ActionRoleUpdate
+        - ActionMappingCreate
+        - ActionMappingDelete
+        - ActionContentRetention
     ProposalChange:
       type: object
       description: >-
@@ -2785,12 +4027,17 @@ components:
       required: [action]
       properties:
         action: {$ref: '#/components/schemas/ProposalAction'}
-        resourceId: {type: string, format: uuid, description: 'The policy, grant, user, or scope to change.'}
+        resourceId: {type: string, format: uuid, description: 'The policy, grant, user, scope, audit destination, role, or group mapping to change.'}
         policy: {$ref: '#/components/schemas/PolicyCreate'}
         update: {$ref: '#/components/schemas/PolicyUpdate'}
         grant: {$ref: '#/components/schemas/GrantCreate'}
         parentId: {type: string, format: uuid, description: The new parent of a moved scope.}
         retention: {$ref: '#/components/schemas/AuditRetentionPut'}
+        restart: {$ref: '#/components/schemas/AuditRestart'}
+        enabled: {type: boolean, description: Whether an audit destination receives records.}
+        role: {$ref: '#/components/schemas/RoleUpdate'}
+        mapping: {$ref: '#/components/schemas/GroupMappingCreate'}
+        contentRetention: {$ref: '#/components/schemas/ContentRetention'}
     ProposalCreate:
       type: object
       description: >-
@@ -2958,6 +4205,7 @@ components:
         available: {type: boolean}
         message: {type: string}
         capabilities: {type: array, items: {type: string}}
+        instanceLimit: {type: integer, description: 'The most instances the provider can hold, when something limits them.'}
     AgentPage:
       type: object
       required: [items]
@@ -3074,6 +4322,7 @@ components:
         total: {$ref: '#/components/schemas/Resources'}
         reserved: {$ref: '#/components/schemas/Resources'}
         available: {$ref: '#/components/schemas/Resources'}
+        freeInstances: {type: integer, description: 'How many more instances fit, when a provider limits them.'}
     CapacityDemand:
       type: object
       required: [applicationId, environmentId, instances, provider, labels, resources, reasons]
@@ -3092,7 +4341,7 @@ components:
         agentId: {type: string, format: uuid}
         code:
           type: string
-          enum: [stale, cordoned, incompatible, provider_missing, provider_unavailable, capability_missing, label_mismatch, insufficient_memory, insufficient_cpu, port_conflict]
+          enum: [stale, cordoned, incompatible, provider_missing, provider_unavailable, capability_missing, label_mismatch, insufficient_memory, insufficient_cpu, port_conflict, instance_limit]
         message: {type: string}
 
     AuditOutcome: {type: string, enum: [succeeded, failed, denied]}
@@ -3176,9 +4425,13 @@ components:
         signature: {type: string, format: byte, description: An Ed25519 signature encoded as base64.}
     AuditVerification:
       type: object
-      required: [valid, checked, pending]
+      required: [valid, intact, checked, pending, unproven]
       properties:
-        valid: {type: boolean}
+        valid: {type: boolean, description: Whether everything that the log claims to prove holds.}
+        intact: {type: boolean, description: Whether the log is valid and was never restarted after a break.}
+        unproven: {type: integer, format: int64, description: Records that earlier breaks left without proof.}
+        segments: {type: array, description: The segments that breaks closed., items: {$ref: '#/components/schemas/AuditSegment'}}
+        breaks: {type: array, items: {$ref: '#/components/schemas/AuditBreak'}}
         checked: {type: integer, format: int64, description: Records whose hash was recalculated.}
         pending: {type: integer, format: int64, description: Records that are not sealed yet and so not protected.}
         problem: {$ref: '#/components/schemas/AuditProblem'}
@@ -3191,6 +4444,160 @@ components:
         code: {type: string, description: Stable identifier. New codes may be added., example: record_altered}
         sequence: {type: integer, format: int64, description: Where the chain stops matching. Zero when no sequence applies.}
         message: {type: string}
+    AuditRestart:
+      type: object
+      required: [reason, code, sequence]
+      properties:
+        reason: {type: string, minLength: 1, maxLength: 2000}
+        code: {type: string, minLength: 1, maxLength: 100, description: The code of the problem that was reviewed.}
+        sequence: {type: integer, format: int64, minimum: 0, description: The sequence of that problem.}
+    AuditSegment:
+      type: object
+      description: A part of the log that a break closed.
+      required: [number, after, provenThrough, end, unprovenRecords]
+      properties:
+        number: {type: integer, format: int64}
+        after: {type: integer, format: int64, description: The sequence before its first record.}
+        provenThrough: {type: integer, format: int64, description: The last sequence that a valid signature covers.}
+        end: {type: integer, format: int64, description: The last sequence the segment could have used.}
+        unprovenRecords: {type: integer, format: int64, description: Rows kept after the last proven one.}
+    AuditBreak:
+      type: object
+      required: [segment, cause, code, sequence, actor, at, strays]
+      properties:
+        segment: {type: integer, format: int64, description: The segment that started after the break.}
+        cause:
+          type: string
+          description: >-
+            `review` when a person accepted the damage, `restore` when Runtime found the database restored or moved, and
+            `key` when a lost master key was given up.
+        code: {type: string}
+        sequence: {type: integer, format: int64}
+        reason: {type: string}
+        actor: {type: string, description: The name of who accepted it.}
+        at: {type: string, format: date-time}
+        lostThrough: {type: integer, format: int64, description: The newest sequence that a server remembers sealing.}
+        strays: {type: integer, format: int64, description: Unsealed records that the new segment sealed.}
+    DestinationState:
+      type: string
+      enum: [current, pending, failing, disabled]
+    Destination:
+      type: object
+      required: [id, name, kind, enabled, authenticated, state, pendingRecords, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        kind: {type: string, enum: [https, stream], description: Only the operator can configure a stream.}
+        url: {type: string}
+        enabled: {type: boolean}
+        authenticated: {type: boolean, description: Whether requests carry a credential. Its value is never returned.}
+        state: {$ref: '#/components/schemas/DestinationState'}
+        pendingRecords: {type: integer, format: int64, description: Sealed records not delivered yet.}
+        deliveredThrough: {type: integer, format: int64, description: 'Absent for a stream, which covers every log.'}
+        deliveredAt: {type: string, format: date-time}
+        failingSince: {type: string, format: date-time}
+        code: {type: string, description: Why the latest attempt failed.}
+        status: {type: integer, description: The HTTP status of the latest failed attempt.}
+        nextAttemptAt: {type: string, format: date-time}
+        createdAt: {type: string, format: date-time}
+    DestinationList:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/Destination'}}
+    DestinationCreate:
+      type: object
+      required: [name, url]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 100}
+        url: {type: string, minLength: 1, maxLength: 2000, description: 'An HTTPS address without a user, query, or fragment.'}
+        credential: {type: string, minLength: 1, maxLength: 8192, writeOnly: true, description: Sent as a bearer token.}
+        enabled:
+          type: boolean
+          default: true
+          description: Create it disabled when a policy governs administration, and propose to enable it.
+    DestinationUpdate:
+      type: object
+      minProperties: 1
+      properties:
+        name: {type: string, minLength: 1, maxLength: 100}
+        enabled: {type: boolean}
+        credential: {type: string, maxLength: 8192, writeOnly: true, description: An empty value removes it.}
+    MasterKeyUsage:
+      type: object
+      required: [secretVersions, credentials, signInSecrets, auditChains]
+      properties:
+        secretVersions: {type: integer, format: int64}
+        credentials: {type: integer, format: int64, description: Credentials of audit destinations.}
+        signInSecrets: {type: integer, format: int64, description: Client secrets of identity providers and keys of authenticator apps.}
+        auditChains: {type: integer, format: int64, description: Audit logs whose newest signatures need the key.}
+    MasterKey:
+      type: object
+      required: [keyId, state, held, replicas, usage]
+      properties:
+        keyId: {type: string}
+        state: {type: string, enum: [available, active, retiring, retired, abandoned]}
+        held: {type: boolean, description: Whether the answering server holds the key.}
+        replicas: {type: integer, description: Running servers that hold the key.}
+        activatedAt: {type: string, format: date-time}
+        retiredAt: {type: string, format: date-time}
+        usage: {$ref: '#/components/schemas/MasterKeyUsage'}
+    MasterKeyList:
+      type: object
+      required: [items, replicas, unassigned]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/MasterKey'}}
+        replicas: {type: integer, description: Running servers.}
+        unassigned: {$ref: '#/components/schemas/MasterKeyUsage'}
+    MasterKeyActivation:
+      type: object
+      required: [reason]
+      properties:
+        reason: {type: string, minLength: 1, maxLength: 2000}
+        abandon:
+          type: boolean
+          default: false
+          description: >-
+            Give up the previous key because nobody holds it. What only it could decrypt is lost, and audit logs continue
+            in a new segment.
+    SecretUsageState:
+      type: string
+      description: >-
+        `current` when the application runs the newest version, `released` when a release with it waits to be deployed,
+        `outdated` when neither is so, and `pinned` when its configuration names an older version.
+      enum: [current, released, outdated, pinned]
+    SecretUsage:
+      type: object
+      required: [applicationId, environmentId, releaseId, version, state, deployed]
+      properties:
+        applicationId: {type: string, format: uuid}
+        environmentId: {type: string, format: uuid}
+        releaseId: {type: string, format: uuid, description: 'The release that runs now, or the newest one if none does.'}
+        version: {type: integer, description: The oldest version that release uses.}
+        state: {$ref: '#/components/schemas/SecretUsageState'}
+        deployed: {type: boolean}
+        pendingReleaseId: {type: string, format: uuid, description: The release that has the newest version.}
+    SecretUsagePage:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/SecretUsage'}}
+        nextCursor: {type: string}
+    SecretRelease:
+      type: object
+      required: [applicationId, environmentId]
+      properties:
+        applicationId: {type: string, format: uuid}
+        environmentId: {type: string, format: uuid}
+        release: {$ref: '#/components/schemas/Release'}
+        code: {type: string, description: Why no release was created.}
+        message: {type: string}
+    SecretReleasePage:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/SecretRelease'}}
+        nextCursor: {type: string}
     AuditRetention:
       type: object
       properties:
@@ -3208,9 +4615,14 @@ components:
         keyId: {type: string}
         algorithm: {type: string, example: Ed25519}
         publicKey: {type: string, format: byte, description: The 32-byte key encoded as base64.}
+        statements:
+          type: array
+          description: >-
+            Signed statements that link the key to earlier and later ones. A copy of any one of them verifies the others.
+          items: {$ref: '#/components/schemas/AuditCheckpoint'}
     AuditHealth:
       type: object
-      required: [healthy, pendingRecords, sealingLagSeconds, lostRefusals, brokenChains, verificationFailures]
+      required: [healthy, pendingRecords, sealingLagSeconds, lostRefusals, brokenChains, verificationFailures, failingDestinations]
       properties:
         healthy: {type: boolean}
         pendingRecords: {type: integer, format: int64}
@@ -3218,6 +4630,7 @@ components:
         lostRefusals: {type: integer, format: int64, description: Refusals this server process could not record since it started.}
         brokenChains: {type: integer, format: int64, description: Chains whose latest check found a problem.}
         verificationFailures: {type: integer, format: int64, description: Problems this server process found since it started.}
+        failingDestinations: {type: integer, format: int64, description: Destinations that did not accept the latest delivery.}
     Event:
       type: object
       required: [id, type, at]

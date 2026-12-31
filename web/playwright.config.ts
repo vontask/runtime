@@ -14,7 +14,10 @@ export default defineConfig({
         timezoneId: "Australia/Brisbane",
     },
     webServer: {
-        command: `pnpm exec vite preview --host 127.0.0.1 --port ${PORT} --strictPort`,
+        // Building first means the suite never judges a bundle older than the source.
+        command: "pnpm exec vite build --logLevel warn && "
+            + `pnpm exec vite preview --host 127.0.0.1 --port ${PORT} --strictPort`,
+        timeout: 180_000,
         url: `http://127.0.0.1:${PORT}`,
         reuseExistingServer: false,
     },

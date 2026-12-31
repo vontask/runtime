@@ -94,6 +94,10 @@ working meanwhile, use the container images.
 - A test creates its own containers, databases, ports, and directories, and removes them even when it fails. It never
   depends on a running development environment.
 
+- Tests of S3-compatible storage start a [Versity Gateway](https://github.com/versity/versitygw) container. Setting
+  `RUNTIME_TEST_LARGE_ASSETS=1` for `internal/control/assets` also deploys an asset of 2.5 GiB, which needs about 15 GiB
+  below `.data/` for a few minutes.
+
 ## Generated code
 
 Change `api/openapi.yaml` first, then run `task generate` and commit the output. The Go generator is pinned in the

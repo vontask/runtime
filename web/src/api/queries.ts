@@ -33,6 +33,24 @@ export const principalQuery = queryOptions({
     staleTime: 60_000,
 });
 
+export const methodsQuery = queryOptions({
+    queryKey: ["methods"],
+    queryFn: ({signal}) => unwrap(api.GET("/sign-in-methods", {signal})),
+});
+
+/** The second factor that a sign-in in this browser still needs. Most visitors have none. */
+export const challengeQuery = queryOptions({
+    queryKey: ["challenge"],
+    queryFn: ({signal}) => unwrap(api.GET("/sessions/challenge", {signal})),
+    retry: false,
+    gcTime: 0,
+});
+
+export const securityQuery = queryOptions({
+    queryKey: ["security"],
+    queryFn: ({signal}) => unwrap(api.GET("/me/security", {signal})),
+});
+
 export const versionQuery = queryOptions({
     queryKey: ["version"],
     queryFn: ({signal}) => unwrap(api.GET("/version", {signal})),
@@ -138,6 +156,46 @@ export function versionsQuery(workspaceId: string, secretId: string) {
     });
 }
 
+export function assetsQuery(workspaceId: string) {
+    return queryOptions({
+        queryKey: [workspaceId, "asset"],
+        queryFn: ({signal}) => collect(cursor => unwrap(api.GET("/workspaces/{workspaceId}/assets", {
+            signal,
+            params: {path: {workspaceId}, query: {limit, cursor}},
+        }))),
+    });
+}
+
+export function assetVersionsQuery(workspaceId: string, assetId: string) {
+    return queryOptions({
+        queryKey: [workspaceId, "asset", assetId, "versions"],
+        queryFn: ({signal}) => collect(cursor => unwrap(api.GET(
+            "/workspaces/{workspaceId}/assets/{assetId}/versions",
+            {signal, params: {path: {workspaceId, assetId}, query: {limit, cursor}}},
+        ))),
+    });
+}
+
+export function contentRetentionQuery(workspaceId: string) {
+    return queryOptions({
+        queryKey: [workspaceId, "content-retention"],
+        queryFn: ({signal}) => unwrap(api.GET("/workspaces/{workspaceId}/retention", {
+            signal,
+            params: {path: {workspaceId}},
+        })),
+    });
+}
+
+export function retentionPreviewQuery(workspaceId: string, rule: Schema<"ContentRetention">) {
+    return queryOptions({
+        queryKey: [workspaceId, "content-retention", "preview", rule],
+        queryFn: ({signal}) => unwrap(api.GET("/workspaces/{workspaceId}/retention/preview", {
+            signal,
+            params: {path: {workspaceId}, query: rule},
+        })),
+    });
+}
+
 export function membersQuery(workspaceId: string) {
     return queryOptions({
         queryKey: [workspaceId, "member"],
@@ -155,6 +213,16 @@ export function grantsQuery(workspaceId: string) {
             signal,
             params: {path: {workspaceId}, query: {limit, cursor}},
         }))),
+    });
+}
+
+export function rolesQuery(workspaceId: string) {
+    return queryOptions({
+        queryKey: [workspaceId, "role"],
+        queryFn: ({signal}) => unwrap(api.GET("/workspaces/{workspaceId}/roles", {
+            signal,
+            params: {path: {workspaceId}},
+        })),
     });
 }
 

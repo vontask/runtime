@@ -1,0 +1,912 @@
+package server_test
+
+import (
+	"bytes"
+	"cmp"
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"io"
+	"maps"
+	"net/http"
+	"net/url"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/getkin/kin-openapi/openapi3"
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+
+	"github.com/vontask/runtime/api"
+	"github.com/vontask/runtime/internal/control/controltest"
+	"github.com/vontask/runtime/internal/control/credential"
+	"github.com/vontask/runtime/internal/control/httpapi/generated"
+	"github.com/vontask/runtime/internal/protocol"
+	"github.com/vontask/runtime/internal/release"
+)
+
+// marker is part of every name and value that only people with access to the first application may see.
+const marker = "hidden"
+
+// unprotected lists the operations that need no credential. A new one must be added here on purpose.
+var unprotected = []string{
+	"answerSignInChallenge", "completeAccountReset", "completeSetup", "createSession", "finishProviderSignIn",
+	"getBuild", "getSetup", "getSignInChallenge", "getSignInMethods", "startProviderSignIn",
+}
+
+// personal lists the operations outside a workspace that everyone may use, because they cover only the
+// caller. The key that verifies audit exports is public.
+var personal = []string{
+	"changePassword", "confirmSecondFactor", "createSecondFactor", "deleteSecondFactor", "deleteSession",
+	"getAccountSecurity", "getAuditKey", "getPrincipal", "linkIdentity", "listWorkspaces",
+	"replaceRecoveryCodes", "unlinkIdentity",
+}
+
+// shared lists the operations that return what belongs to the whole workspace. An agent serves every application, and
+// someone who manages access to one application needs to find the member, token, or role to grant.
+var shared = []string{"getAgent", "getCapacity", "listAgents", "listMembers", "listRoles", "listTokens"}
+
+// passing holds tables that change with any request or on a timer. usage holds columns that record only when something
+// was used.
+var (
+	passing = []string{
+		"audits", "audit_chains", "audit_checkpoints", "audit_positions", "audit_queue", "audit_repeats", "audit_seals",
+		"event_horizon", "events", "goose_db_version", "known_browsers", "server_replicas", "sessions", "sign_in_flows",
+		"usage_windows",
+	}
+
+	usage = []string{"last_used_at", "last_seen_at"}
+)
+
+// endpoint is one operation of the OpenAPI document.
+type endpoint struct {
+	id     string
+	method string
+	path   string
+
+	public bool
+
+	operation *openapi3.Operation
+}
+
+func (endpoint *endpoint) workspace() bool {
+	return strings.HasPrefix(endpoint.path, "/workspaces/{workspaceId}")
+}
+
+// endpoints returns every operation, reads first and deletions last, so that a fixture lasts as long as possible.
+func endpoints(t *testing.T) []endpoint {
+	t.Helper()
+
+	document, err := openapi3.NewLoader().LoadFromData(api.Document)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var found []endpoint
+
+	for path, item := range document.Paths.Map() {
+		for method, operation := range item.Operations() {
+			operation.Parameters = append(slices.Clone(item.Parameters), operation.Parameters...)
+
+			found = append(found, endpoint{
+				id: operation.OperationID, method: method, path: path, operation: operation,
+				public: operation.Security != nil && len(*operation.Security) == 0,
+			})
+		}
+	}
+
+	order := func(endpoint endpoint) int {
+		switch {
+		case endpoint.id == "deleteSession":
+			return 3
+		case endpoint.method == remove:
+			return 2
+		case endpoint.method != get:
+			return 1
+		default:
+			return 0
+		}
+	}
+
+	slices.SortFunc(found, func(first, second endpoint) int {
+		return cmp.Or(cmp.Compare(order(first), order(second)), cmp.Compare(first.id, second.id))
+	})
+
+	return found
+}
+
+// estate is a workspace that holds one of everything in one application, and a second application beside it.
+type estate struct {
+	control *controltest.Control
+	root    *controltest.Caller
+
+	workspace generated.Workspace
+	prefix    string
+	near, far uuid.UUID
+
+	// values are the path parameters and body fields, by name.
+	values map[string]any
+
+	// bodies replace the generated body of an operation, for schemas whose optional fields depend on each other.
+	bodies map[string][]any
+
+	// secret holds the identifiers that a response to somebody without access must not contain.
+	secret []string
+}
+
+func (estate *estate) hide(name string, id uuid.UUID) {
+	estate.values[name] = id
+	estate.secret = append(estate.secret, id.String())
+}
+
+func newEstate(t *testing.T) *estate {
+	t.Helper()
+
+	provider := provide(t)
+	control := connect(t, provider)
+	root := control.Setup(t)
+	workspace, prefix := controltest.Tenant(t, root, "main")
+	estate := &estate{
+		control: control, root: root, workspace: workspace, prefix: prefix,
+		values: map[string]any{"workspaceId": workspace.ID}, bodies: map[string][]any{},
+	}
+
+	group := addScope(t, root, prefix, workspace.RootScopeID, "group", "hidden-group").ID
+	estate.near = addScope(t, root, prefix, group, "application", "hidden-app").ID
+	estate.far = addScope(t, root, prefix, workspace.RootScopeID, "application", "far").ID
+	estate.secret = append(estate.secret, group.String())
+	estate.hide("scopeId", estate.near)
+	estate.hide("applicationId", estate.near)
+
+	environment := addEnvironment(t, root, prefix, "live").ID
+	estate.values["parentId"] = group
+	estate.values["environmentId"] = environment
+
+	estate.populate(t, environment)
+	estate.enlist(t, provider)
+	estate.roll(t, environment)
+	estate.propose()
+
+	return estate
+}
+
+// populate adds configuration, a secret, assets, and governance.
+func (estate *estate) populate(t *testing.T, environment uuid.UUID) {
+	t.Helper()
+
+	root, prefix := estate.root, estate.prefix
+	draft := create[generated.Draft](t, root, prefix+"/drafts", object{"title": "First"})
+	change := object{"scopeId": estate.near, "kind": "file", "path": "hidden.txt", "file": object{"text": "hidden text"}}
+
+	succeed(t, root, 200, put, prefix+"/drafts/"+draft.ID.String()+"/changes", change)
+	succeed(t, root, 201, post, prefix+"/drafts/"+draft.ID.String()+"/publish", object{})
+
+	entries := read[generated.EntryPage](t, root, prefix+"/scopes/"+estate.near.String()+"/entries")
+
+	estate.hide("entryId", entries.Items[0].ID)
+	estate.values["number"] = 1
+	estate.values["path"] = "hidden.txt"
+
+	draft = create[generated.Draft](t, root, prefix+"/drafts", object{"title": "hidden draft"})
+	change["file"] = object{"text": "hidden change"}
+	change["path"] = "hidden-other.txt"
+	added := controltest.Expect[generated.Change](
+		t, root, 200, put, prefix+"/drafts/"+draft.ID.String()+"/changes", change,
+	)
+
+	estate.hide("draftId", draft.ID)
+	estate.hide("changeId", added.ID)
+	estate.bodies["putChange"] = []any{object{
+		"scopeId": estate.near, "kind": "file", "path": "stolen.txt", "file": object{"text": "stolen"},
+	}}
+
+	secret := create[generated.Secret](t, root, prefix+"/secrets", object{
+		"scopeId": estate.near, "name": "hidden-secret", "value": "hidden-secret-value",
+	})
+
+	estate.hide("secretId", secret.ID)
+	estate.values["version"] = 1
+
+	content := []byte("hidden asset")
+	digest := sha256.Sum256(content)
+	request := object{
+		"scopeId": estate.near, "name": "hidden.jar", "digest": hex.EncodeToString(digest[:]), "size": len(content),
+	}
+	upload := create[generated.Upload](t, root, prefix+"/uploads", request)
+	location := prefix + "/uploads/" + upload.ID.String()
+
+	if response := estate.send(t, root, put, location+"/content?offset=0", content); response.Status != 200 {
+		t.Fatalf("upload: %d %s", response.Status, response.Body)
+	}
+
+	stored := controltest.Expect[generated.AssetVersion](t, root, 201, post, location+"/complete", nil)
+
+	request["name"] = "hidden-second.jar"
+	request["digest"] = strings.Repeat("a", 64)
+	pending := create[generated.Upload](t, root, prefix+"/uploads", request)
+
+	estate.hide("assetId", stored.AssetID)
+	estate.hide("uploadId", pending.ID)
+
+	// This policy covers only the first application, so its publications need an approval.
+	policy := create[generated.Policy](t, root, prefix+"/policies", object{
+		"kind": "publication", "scopeId": estate.near,
+		"settings": object{"mandatory": false, "approvals": 1, "separateAuthors": true, "separatePublisher": false},
+	})
+	proposal := create[generated.Proposal](t, root, prefix+"/proposals", object{
+		"draftId": draft.ID, "reason": "hidden reason",
+	})
+
+	estate.hide("policyId", policy.ID)
+	estate.hide("proposalId", proposal.ID)
+}
+
+// enlist adds people, access, and everything that belongs to the installation.
+func (estate *estate) enlist(t *testing.T, provider *issuer) {
+	t.Helper()
+
+	root, prefix := estate.root, estate.prefix
+	_, victim := addMember(t, estate.control, root, prefix, "hidden-ada")
+	granted := create[generated.Grant](t, root, prefix+"/grants", grant(victim, "user", "viewer", estate.near, nil))
+	role := create[generated.RoleDefinition](t, root, prefix+"/roles", object{
+		"name": "Hidden role", "permissions": []string{"config.read"},
+	})
+	token := create[generated.TokenCreated](t, root, prefix+"/tokens", object{"name": "hidden-token"}).Token
+	registered, _ := register(t, root, provider, false)
+	mapping := create[generated.GroupMapping](t, root, prefix+"/group-mappings", object{
+		"providerId": registered.ID, "group": "hidden-staff", "role": "viewer", "scopeId": estate.near,
+	})
+
+	estate.hide("userId", victim)
+	estate.hide("subjectId", victim)
+	estate.hide("grantId", granted.ID)
+	estate.hide("mappingId", mapping.ID)
+	estate.hide("tokenId", token.ID)
+	estate.hide("providerId", registered.ID)
+	estate.values["roleId"] = role.ID
+
+	factor := create[generated.SecondFactorSetup](t, root, "/me/second-factors", object{
+		"kind": "totp", "name": "hidden phone",
+	})
+	identity := uuid.New()
+
+	execute(t, estate.control, `INSERT INTO identities (id, user_id, provider_id, subject, email)
+		SELECT $1, id, $2, 'hidden-subject', 'hidden@example.com' FROM users WHERE administrator`, identity, registered.ID)
+
+	estate.hide("factorId", factor.ID)
+	estate.hide("identityId", identity)
+
+	// A public address is required, and nothing is sent to it while the destination is disabled.
+	destination := object{"name": "hidden-archive", "url": "https://1.1.1.1/audit", "enabled": false}
+	local := create[generated.Destination](t, root, prefix+"/audit/destinations", destination)
+	global := create[generated.Destination](t, root, "/audit/destinations", destination)
+
+	estate.hide("destinationId", local.ID)
+	estate.hide("installation destinationId", global.ID)
+
+	keys := read[generated.MasterKeyList](t, root, "/master-keys")
+
+	estate.values["keyId"] = keys.Items[0].KeyID
+}
+
+// propose lists a proposal for every action, each about something hidden.
+func (estate *estate) propose() {
+	settings := object{"mandatory": false, "approvals": 1, "separateAuthors": true, "separatePublisher": false}
+	granted := grant(estate.values["userId"].(uuid.UUID), "user", "developer", estate.near, nil)
+	mapped := object{
+		"providerId": estate.values["providerId"], "group": "stolen", "role": "viewer", "scopeId": estate.near,
+	}
+
+	estate.bodies["createProposal"] = []any{object{"reason": "Because", "draftId": estate.values["draftId"]}}
+
+	for _, change := range []object{
+		{"action": "policy.create", "policy": object{
+			"kind": "deployment", "scopeId": estate.near, "settings": settings,
+		}},
+		{"action": "policy.update", "resourceId": estate.values["policyId"], "update": object{
+			"version": 1, "settings": settings,
+		}},
+		{"action": "policy.delete", "resourceId": estate.values["policyId"]},
+		{"action": "grant.create", "grant": granted},
+		{"action": "grant.delete", "resourceId": estate.values["grantId"]},
+		{"action": "member.delete", "resourceId": estate.values["userId"]},
+		{"action": "scope.move", "resourceId": estate.near, "parentId": estate.workspace.RootScopeID},
+		{"action": "retention.update", "retention": object{"days": 30}},
+		{"action": "content_retention.update", "contentRetention": object{"graceDays": 3}},
+		{"action": "destination.update", "resourceId": estate.values["destinationId"], "enabled": false},
+		{"action": "destination.delete", "resourceId": estate.values["destinationId"]},
+		{"action": "role.update", "resourceId": estate.values["roleId"], "role": object{"version": 1, "name": "stolen"}},
+		{"action": "group_mapping.create", "mapping": mapped},
+		{"action": "group_mapping.delete", "resourceId": estate.values["mappingId"]},
+	} {
+		estate.bodies["createProposal"] = append(
+			estate.bodies["createProposal"], object{"reason": "Because", "change": change},
+		)
+	}
+}
+
+// roll enrols an agent and requests a rollout, which leaves an instance and a queued operation.
+func (estate *estate) roll(t *testing.T, environment uuid.UUID) {
+	t.Helper()
+
+	root, prefix := estate.root, estate.prefix
+	enrolment := create[generated.EnrolmentCreated](t, root, prefix+"/enrolments", object{"name": "hidden-agent"})
+	value, digest := credential.Generate(credential.PrefixAgent)
+
+	estate.report(t, "", protocol.PathEnrol, protocol.Enrolment{
+		Token: enrolment.Token, Credential: hex.EncodeToString(digest),
+	})
+	estate.report(t, value, protocol.PathReports, protocol.Report{
+		Sequence: 1, Capacity: release.Resources{MemoryBytes: 1 << 30},
+		Providers: []protocol.Provider{{Name: "docker", Available: true, Capabilities: []protocol.Capability{
+			protocol.CapabilityFiles, protocol.CapabilityLifecycle, protocol.CapabilityReadiness,
+			protocol.CapabilityResources, protocol.CapabilityPorts,
+		}}},
+	})
+
+	target := fmt.Sprintf("%s/applications/%s/targets/%s", prefix, estate.near, environment)
+
+	succeed(t, root, 200, put, target, object{"replicas": 1, "provider": "docker"})
+
+	built := create[generated.Release](t, root, prefix+"/releases", object{
+		"applicationId": estate.near, "environmentId": environment,
+	})
+	deployment := create[generated.Deployment](t, root, prefix+"/deployments", object{"releaseId": built.ID})
+
+	estate.hide("releaseId", built.ID)
+	estate.hide("deploymentId", deployment.ID)
+	estate.values["revision"] = 1
+
+	for deadline := time.Now().Add(20 * time.Second); ; time.Sleep(20 * time.Millisecond) {
+		operations := read[generated.OperationPage](t, root, prefix+"/operations").Items
+
+		if len(operations) != 0 {
+			estate.hide("operationId", operations[0].ID)
+
+			break
+		}
+
+		if time.Now().After(deadline) {
+			t.Fatal("no operation was queued")
+		}
+	}
+
+	estate.hide("instanceId", read[generated.InstancePage](t, root, prefix+"/instances").Items[0].ID)
+	estate.hide("agentId", read[generated.AgentPage](t, root, prefix+"/agents").Items[0].ID)
+
+	pending := create[generated.EnrolmentCreated](t, root, prefix+"/enrolments", object{"name": "hidden-next"})
+
+	estate.hide("enrolmentId", pending.Enrolment.ID)
+}
+
+func (estate *estate) report(t *testing.T, token string, path string, body any) {
+	t.Helper()
+
+	encoded, _ := json.Marshal(body)
+	request, _ := http.NewRequestWithContext(t.Context(), post, estate.control.URL+path, bytes.NewReader(encoded))
+
+	request.Header.Set(protocol.HeaderVersion, strconv.Itoa(protocol.Version))
+	request.Header.Set("Content-Type", "application/json")
+
+	if token != "" {
+		request.Header.Set("Authorization", "Bearer "+token)
+	}
+
+	response, err := http.DefaultClient.Do(request)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	defer response.Body.Close()
+
+	if response.StatusCode >= 300 {
+		content, _ := io.ReadAll(response.Body)
+
+		t.Fatalf("%s: %d %s", path, response.StatusCode, content)
+	}
+}
+
+// send performs a request without decoding it. Binary bodies are sent as they are, and a stream is read for a moment.
+func (estate *estate) send(
+	t *testing.T,
+	caller *controltest.Caller,
+	method string,
+	path string,
+	body any,
+) controltest.Response {
+	t.Helper()
+
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+
+	defer cancel()
+
+	content, binary := body.([]byte)
+
+	if !binary && body != nil {
+		content, _ = json.Marshal(body)
+	}
+
+	request, err := http.NewRequestWithContext(ctx, method, caller.URL+"/api/v1"+path, bytes.NewReader(content))
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	caller.Authorise(request)
+
+	if binary {
+		request.Header.Set("Content-Type", "application/octet-stream")
+	}
+
+	// Without an event ID the stream would hold only what happens from now on.
+	request.Header.Set("Last-Event-ID", "1-0")
+	request.Header.Set("Idempotency-Key", uuid.NewString())
+
+	client := http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	response, err := client.Do(request)
+
+	if err != nil {
+		t.Fatalf("%s %s: %v", method, path, err)
+	}
+
+	defer response.Body.Close()
+
+	streaming := strings.HasPrefix(response.Header.Get("Content-Type"), "text/event-stream")
+
+	if streaming {
+		defer time.AfterFunc(700*time.Millisecond, cancel).Stop()
+	}
+
+	received, err := io.ReadAll(response.Body)
+
+	if err != nil && !streaming {
+		t.Fatalf("%s %s: %v", method, path, err)
+	}
+
+	// An event without a scope tells every member that something changed, and holds only an identifier.
+	if streaming {
+		received = bytes.Join(slices.DeleteFunc(bytes.Split(received, []byte("\n")), func(line []byte) bool {
+			return !bytes.Contains(line, []byte(`"scopeId"`))
+		}), []byte("\n"))
+	}
+
+	return controltest.Response{Status: response.StatusCode, Header: response.Header, Body: received}
+}
+
+// request is one call of an operation.
+type request struct {
+	path string
+	body any
+}
+
+var placeholder = regexp.MustCompile(`\{(\w+)\}`)
+
+// requests builds calls that the contract accepts, so that authorisation is what answers them. One leaves out every
+// optional query parameter, and one names a hidden resource in each that takes an identifier.
+func (estate *estate) requests(t *testing.T, endpoint *endpoint, workspace uuid.UUID) []request {
+	t.Helper()
+
+	path := placeholder.ReplaceAllStringFunc(endpoint.path, func(match string) string {
+		name := match[1 : len(match)-1]
+
+		if name == "workspaceId" {
+			return workspace.String()
+		}
+
+		return url.PathEscape(fmt.Sprint(estate.value(t, endpoint, name)))
+	})
+	required, filtered := url.Values{}, url.Values{}
+
+	for _, reference := range endpoint.operation.Parameters {
+		parameter := reference.Value
+
+		if parameter.In != "query" {
+			continue
+		}
+
+		identifier := parameter.Schema.Value.Format == "uuid" && parameter.Name != "principalId" &&
+			parameter.Name != "resourceId"
+
+		if parameter.Required || identifier {
+			value := fmt.Sprint(estate.example(t, endpoint, parameter.Name, parameter.Schema.Value))
+
+			filtered.Set(parameter.Name, value)
+
+			if parameter.Required {
+				required.Set(parameter.Name, value)
+			}
+		}
+	}
+
+	bodies := estate.bodies[endpoint.id]
+
+	if bodies == nil {
+		bodies = []any{estate.body(t, endpoint)}
+	}
+
+	var found []request
+
+	for _, query := range []string{required.Encode(), filtered.Encode()} {
+		for _, body := range bodies {
+			found = append(found, request{path: strings.TrimSuffix(path+"?"+query, "?"), body: body})
+		}
+
+		if len(required) == len(filtered) {
+			break
+		}
+	}
+
+	return found
+}
+
+func (estate *estate) value(t *testing.T, endpoint *endpoint, name string) any {
+	t.Helper()
+
+	if value, ok := estate.values["installation "+name]; ok && !endpoint.workspace() {
+		return value
+	}
+
+	value, ok := estate.values[name]
+
+	if !ok {
+		t.Fatalf("%s: the fixture has no %s, so nothing proves that it stays hidden", endpoint.id, name)
+	}
+
+	return value
+}
+
+func (estate *estate) body(t *testing.T, endpoint *endpoint) any {
+	t.Helper()
+
+	if endpoint.operation.RequestBody == nil {
+		return nil
+	}
+
+	for kind, content := range endpoint.operation.RequestBody.Value.Content {
+		if kind != "application/json" {
+			return []byte("stolen")
+		}
+
+		return estate.example(t, endpoint, "", content.Schema.Value)
+	}
+
+	return nil
+}
+
+// example returns a value that satisfies the schema, with only the properties that it needs.
+func (estate *estate) example(t *testing.T, endpoint *endpoint, name string, schema *openapi3.Schema) any {
+	t.Helper()
+
+	switch {
+	case schema.Format == "uuid":
+		return estate.value(t, endpoint, name)
+	case len(schema.Enum) != 0:
+		return schema.Enum[0]
+	case schema.Type.Is("object"):
+		return estate.compose(t, endpoint, schema)
+	case schema.Type.Is("array"):
+		if schema.MinItems == 0 {
+			return []any{}
+		}
+
+		return []any{estate.example(t, endpoint, name, schema.Items.Value)}
+	case schema.Type.Is("boolean"):
+		return false
+	case schema.Type.Is("integer"):
+		if schema.Min != nil {
+			return int64(*schema.Min)
+		}
+
+		return 1
+	}
+
+	known := map[string]string{
+		"email": "stolen@example.com", "url": "https://192.0.2.1/stolen", "issuer": "https://192.0.2.1",
+		"path": "hidden.txt", "currentPassword": "not the password", "hash": strings.Repeat("a", 64),
+	}
+
+	if value, ok := known[name]; ok {
+		return value
+	}
+
+	for _, candidate := range []string{"stolen", "000000", strings.Repeat("b", 64), "stolen words"} {
+		if schema.VisitJSON(candidate) == nil {
+			return candidate
+		}
+	}
+
+	t.Fatalf("%s: no example fits %s", endpoint.id, name)
+
+	return nil
+}
+
+func (estate *estate) compose(t *testing.T, endpoint *endpoint, schema *openapi3.Schema) any {
+	t.Helper()
+
+	composed := object{}
+	names := slices.Sorted(maps.Keys(schema.Properties))
+
+	for _, name := range append(slices.Clone(schema.Required), names...) {
+		if composed[name] == nil && (slices.Contains(schema.Required, name) || uint64(len(composed)) < schema.MinProps) {
+			composed[name] = estate.example(t, endpoint, name, schema.Properties[name].Value)
+		}
+	}
+
+	return composed
+}
+
+// rows returns the lasting content of the database, by table.
+func (estate *estate) rows(t *testing.T) map[string][]string {
+	t.Helper()
+
+	query := func(statement string, arguments ...any) []string {
+		found, err := estate.control.Pool.Query(t.Context(), statement, arguments...)
+
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		values, err := pgx.CollectRows(found, pgx.RowTo[string])
+
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		return values
+	}
+
+	content := map[string][]string{}
+
+	for _, table := range query("SELECT tablename::text FROM pg_tables WHERE schemaname = 'public'") {
+		if !slices.Contains(passing, table) {
+			content[table] = query("SELECT (to_jsonb(item) - $1::text[])::text FROM "+table+" AS item", usage)
+		}
+	}
+
+	return content
+}
+
+// unharmed fails the test when a row that existed before has changed or gone.
+func (estate *estate) unharmed(t *testing.T, before, after map[string][]string) {
+	t.Helper()
+
+	for table, rows := range before {
+		for _, row := range rows {
+			if !slices.Contains(after[table], row) {
+				t.Errorf("%s lost or changed %s", table, row)
+			}
+		}
+	}
+}
+
+// untouched also fails the test when a new row belongs to the workspace or names something hidden in it.
+func (estate *estate) untouched(t *testing.T, before, after map[string][]string) {
+	t.Helper()
+
+	estate.unharmed(t, before, after)
+
+	for table, rows := range after {
+		for _, row := range rows {
+			added := !slices.Contains(before[table], row)
+
+			if added && (strings.Contains(row, estate.workspace.ID.String()) || estate.reveals(row, "")) {
+				t.Errorf("%s gained %s", table, row)
+			}
+		}
+	}
+}
+
+// reveals reports whether the content holds something hidden that the caller did not send.
+func (estate *estate) reveals(content string, sent string) bool {
+	return strings.Contains(strings.ToLower(content), marker) || slices.ContainsFunc(estate.secret, func(id string) bool {
+		return strings.Contains(content, id) && !strings.Contains(sent, id)
+	})
+}
+
+// call sends every request of an operation and fails the test when a response reveals something hidden, or when the
+// contract refused the request before anything checked the caller.
+func (estate *estate) call(
+	t *testing.T,
+	caller *controltest.Caller,
+	endpoint *endpoint,
+	workspace uuid.UUID,
+	check func(code string, response controltest.Response) bool,
+) {
+	t.Helper()
+
+	for _, request := range estate.requests(t, endpoint, workspace) {
+		response := estate.send(t, caller, endpoint.method, request.path, request.body)
+		code := failure(response)
+
+		if code == "invalid_request" || !check(code, response) {
+			t.Errorf("%s (%s %s): %d %s", endpoint.id, endpoint.method, request.path, response.Status, response.Body)
+		} else if !slices.Contains(shared, endpoint.id) && estate.reveals(string(response.Body), request.path) {
+			t.Errorf("%s (%s %s) reveals %s", endpoint.id, endpoint.method, request.path, response.Body)
+		}
+	}
+}
+
+// failure returns the error code of a refused request.
+func failure(response controltest.Response) string {
+	var body generated.ErrorBody
+
+	if response.Status < 400 {
+		return ""
+	}
+
+	_ = json.Unmarshal(response.Body, &body)
+
+	return cmp.Or(body.Error.Code, "unstructured")
+}
+
+func TestEveryEndpointIsIsolated(t *testing.T) {
+	estate := newEstate(t)
+	control, root, prefix := estate.control, estate.root, estate.prefix
+	operations := endpoints(t)
+
+	other, otherPrefix := controltest.Tenant(t, root, "other")
+	stranger, strangerID := addMember(t, control, root, otherPrefix, "eve")
+
+	succeed(t, root, 201, post, otherPrefix+"/grants", grant(strangerID, "user", "admin", other.RootScopeID, nil))
+
+	outsider, outsiderID := addMember(t, control, root, prefix, "omar")
+
+	succeed(t, root, 201, post, prefix+"/grants", grant(outsiderID, "user", "admin", estate.far, nil))
+
+	idle, _ := addMember(t, control, root, prefix, "ida")
+	removed, removedID := addMember(t, control, root, prefix, "rex")
+
+	succeed(t, root, 201, post, prefix+"/grants", grant(removedID, "user", "admin", estate.workspace.RootScopeID, nil))
+	succeed(t, root, 204, remove, prefix+"/members/"+removedID.String(), nil)
+
+	token := create[generated.TokenCreated](t, root, prefix+"/tokens", object{"name": "revoked"})
+
+	succeed(t, root, 201, post, prefix+"/grants",
+		grant(token.Token.ID, "token", "admin", estate.workspace.RootScopeID, nil))
+
+	revoked := control.Bearer(token.Value)
+
+	succeed(t, revoked, 200, get, prefix, nil)
+	succeed(t, root, 204, remove, prefix+"/tokens/"+token.Token.ID.String(), nil)
+
+	ended, _ := addMember(t, control, root, prefix, "max")
+
+	succeed(t, ended, 204, remove, "/sessions/current", nil)
+
+	t.Run("public operations are listed", func(t *testing.T) {
+		var found []string
+
+		for _, endpoint := range operations {
+			if endpoint.public {
+				found = append(found, endpoint.id)
+			}
+		}
+
+		slices.Sort(found)
+
+		if !slices.Equal(found, unprotected) {
+			t.Fatalf("public operations are %v", found)
+		}
+	})
+
+	before := estate.rows(t)
+
+	for name, caller := range map[string]*controltest.Caller{
+		"revoked token": revoked, "ended session": ended, "no credential": control.Anonymous(),
+	} {
+		t.Run(name, func(t *testing.T) {
+			for _, endpoint := range operations {
+				if endpoint.public {
+					continue
+				}
+
+				estate.call(t, caller, &endpoint, estate.workspace.ID, func(code string, _ controltest.Response) bool {
+					return code == "unauthenticated"
+				})
+			}
+
+			estate.untouched(t, before, estate.rows(t))
+		})
+	}
+
+	for name, caller := range map[string]*controltest.Caller{
+		"member of another workspace": stranger, "removed member": removed,
+	} {
+		t.Run(name, func(t *testing.T) {
+			for _, endpoint := range operations {
+				if endpoint.public || endpoint.id == "deleteSession" {
+					continue
+				}
+
+				estate.call(t, caller, &endpoint, estate.workspace.ID, func(code string, _ controltest.Response) bool {
+					switch {
+					case endpoint.workspace():
+						return code == "not_found"
+					case slices.Contains(personal, endpoint.id):
+						return true
+					default:
+						return code == "forbidden" || code == "not_found"
+					}
+				})
+			}
+
+			estate.untouched(t, before, estate.rows(t))
+		})
+	}
+
+	// The stranger administers the other workspace, so only the identifiers in the request are foreign.
+	t.Run("foreign identifiers in an own workspace", func(t *testing.T) {
+		own := func(row string) bool { return strings.Contains(row, other.ID.String()) }
+
+		for table := range before {
+			before[table] = slices.DeleteFunc(before[table], own)
+		}
+
+		for _, endpoint := range operations {
+			if !endpoint.workspace() {
+				continue
+			}
+
+			foreign := strings.Count(endpoint.path, "{") > 1
+
+			estate.call(t, stranger, &endpoint, other.ID, func(code string, _ controltest.Response) bool {
+				return !foreign || code == "not_found"
+			})
+		}
+
+		estate.untouched(t, before, estate.rows(t))
+	})
+
+	for name, caller := range map[string]*controltest.Caller{
+		"administrator of another application": outsider, "member without access": idle,
+	} {
+		t.Run(name, func(t *testing.T) {
+			for _, endpoint := range operations {
+				if !endpoint.workspace() {
+					continue
+				}
+
+				estate.call(t, caller, &endpoint, estate.workspace.ID, func(string, controltest.Response) bool {
+					return true
+				})
+			}
+
+			estate.unharmed(t, before, estate.rows(t))
+		})
+	}
+
+	// The same requests reach the resources when an administrator sends them, so the refusals above were about access.
+	t.Run("administrator", func(t *testing.T) {
+		for _, endpoint := range operations {
+			if endpoint.public {
+				continue
+			}
+
+			for _, request := range estate.requests(t, &endpoint, estate.workspace.ID) {
+				response := estate.send(t, root, endpoint.method, request.path, request.body)
+
+				switch failure(response) {
+				case "unauthenticated", "forbidden", "not_found", "invalid_request", "internal", "unstructured":
+					t.Errorf("%s (%s %s): %d %s", endpoint.id, endpoint.method, request.path, response.Status, response.Body)
+				}
+
+				if endpoint.id == "streamEvents" && !estate.reveals(string(response.Body), "") {
+					t.Errorf("the stream replayed nothing hidden: %s", response.Body)
+				}
+			}
+
+			// Starting to add another app would replace one that was never confirmed.
+			if endpoint.id == "confirmSecondFactor" {
+				execute(t, control, "UPDATE second_factors SET confirmed_at = now() WHERE id = $1", estate.values["factorId"])
+			}
+		}
+	})
+}

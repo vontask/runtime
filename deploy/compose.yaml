@@ -31,9 +31,16 @@ services:
       RUNTIME_DATABASE_URL: postgres://runtime:${RUNTIME_DATABASE_PASSWORD}@postgres:5432/runtime?sslmode=disable
       RUNTIME_PUBLIC_URL: ${RUNTIME_PUBLIC_URL:?set the address users open}
       RUNTIME_SETUP_TOKEN: ${RUNTIME_SETUP_TOKEN:-}
+      # Addresses of your reverse proxy as this container sees them. Without them every caller shares its address.
+      RUNTIME_TRUSTED_PROXIES: ${RUNTIME_TRUSTED_PROXIES:-}
+      # One key on each line. Follow +docs/key-rotation.md to replace the key.
       RUNTIME_MASTER_KEY_FILE: /run/secrets/master-key
+      # S3-compatible storage lets agents download without passing through this server. See +docs/asset-storage.md.
+      RUNTIME_ASSET_DIRECTORY: /var/lib/runtime/assets
     secrets:
       - master-key
+    volumes:
+      - assets:/var/lib/runtime/assets
     ports:
       - "127.0.0.1:8080:8080"
     read_only: true
@@ -66,4 +73,5 @@ secrets:
     file: ${RUNTIME_MASTER_KEY_PATH:-./master.key}
 
 volumes:
+  assets:
   postgres:

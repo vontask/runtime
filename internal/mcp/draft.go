@@ -32,7 +32,7 @@ type editInput struct {
 	Action    string `json:"action" jsonschema:"set, delete a published entry, remove a drafted change, or discard"`
 	Workspace string `json:"workspace,omitempty" jsonschema:"workspace slug or ID"`
 	Scope     string `json:"scope,omitempty" jsonschema:"scope path or ID, . for the root (set, delete)"`
-	Path      string `json:"path,omitempty" jsonschema:"file path or variable name (set, delete)"`
+	Path      string `json:"path,omitempty" jsonschema:"file or asset path, or variable name (set, delete)"`
 	Kind      string `json:"kind,omitempty" jsonschema:"kind of entry, default file (set, delete)"`
 	Change    string `json:"changeId,omitempty" jsonschema:"drafted change to remove"`
 
@@ -41,8 +41,10 @@ type editInput struct {
 	Value       *string  `json:"value,omitempty" jsonschema:"public literal of a variable, never a secret"`
 	Secret      string   `json:"secret,omitempty" jsonschema:"name or ID of the secret a variable refers to"`
 	Version     int      `json:"secretVersion,omitempty" jsonschema:"secret version, default latest at release"`
+	Asset       string   `json:"asset,omitempty" jsonschema:"name or ID of the uploaded asset that an asset entry places"`
+	Pinned      int      `json:"assetVersion,omitempty" jsonschema:"asset version, default the newest now"`
 	Document    any      `json:"document,omitempty" jsonschema:"patch or workload document"`
-	Executable  bool     `json:"executable,omitempty" jsonschema:"mark the file executable"`
+	Executable  bool     `json:"executable,omitempty" jsonschema:"mark the file or asset executable"`
 	Template    bool     `json:"template,omitempty" jsonschema:"substitute ${name} variables"`
 	Mandatory   bool     `json:"mandatory,omitempty" jsonschema:"forbid more specific scopes from overriding"`
 	Include     []string `json:"include,omitempty" jsonschema:"apply only beneath these scopes"`
@@ -67,7 +69,7 @@ func (link *bridge) drafting() {
 	register(link, "edit_draft", "Add, replace, or remove a change in an open draft, or discard the draft.",
 		replaces, choices[editInput](map[string][]string{
 			"action": {"set", "delete", "remove", "discard"},
-			"kind":   {"file", "patch", "exclusion", "variable", "workload"},
+			"kind":   {"file", "patch", "exclusion", "variable", "workload", "asset"},
 		}), bounded(link, link.edit))
 
 	register(link, "publish_draft",
@@ -263,6 +265,8 @@ func (link *bridge) change(ctx context.Context, space uuid.UUID, input editInput
 		body[kind] = input.Document
 	case "variable":
 		body["variable"], err = link.variable(ctx, space, input)
+	case "asset":
+		body["asset"], err = link.asset(ctx, space, input)
 	}
 
 	return body, err
@@ -304,6 +308,41 @@ func (link *bridge) variable(ctx context.Context, space uuid.UUID, input editInp
 	}
 
 	return map[string]any{"secret": reference}, nil
+}
+
+// asset refers to content that was uploaded before. The bytes of an asset never pass through this server.
+func (link *bridge) asset(ctx context.Context, space uuid.UUID, input editInput) (map[string]any, error) {
+	if input.Asset == "" {
+		return nil, invalid("An asset entry needs the name or ID of an uploaded asset.")
+	}
+
+	found, err := uuid.Parse(input.Asset)
+
+	if err != nil {
+		items, err := drain[client.Asset](func(limit *int, cursor *string) (*http.Response, error) {
+			return link.api.ListAssets(ctx, space, &client.ListAssetsParams{Limit: limit, Cursor: cursor})
+		})
+
+		if err != nil {
+			return nil, err
+		}
+
+		match, err := pick("asset", input.Asset, items, func(item client.Asset) string { return item.Name })
+
+		if err != nil {
+			return nil, err
+		}
+
+		found = match.ID
+	}
+
+	reference := map[string]any{"id": found, "executable": input.Executable}
+
+	if input.Pinned > 0 {
+		reference["version"] = input.Pinned
+	}
+
+	return reference, nil
 }
 
 func (link *bridge) publish(ctx context.Context, input publishInput) (report, error) {

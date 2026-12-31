@@ -28,7 +28,8 @@ func (engine *Engine) Purge() error {
 		}
 	}
 
-	if err := engine.redact(rendered, kept); err != nil {
+	// Such a backup is usually an edited copy that still holds the secret.
+	if err := engine.scan(rendered, kept, engine.state.remove); err != nil {
 		return fmt.Errorf("erase backups: %w", err)
 	}
 
@@ -121,8 +122,8 @@ func (engine *Engine) expunge(target string) error {
 	return engine.files.remove(target)
 }
 
-// redact erases backups of rendered files. Such a backup is usually an edited copy that still holds the secret.
-func (engine *Engine) redact(rendered, kept map[string]bool) error {
+// scan visits every backup of a rendered file.
+func (engine *Engine) scan(rendered, kept map[string]bool, visit func(name string) error) error {
 	return fs.WalkDir(engine.state.root.FS(), backupsPath, func(name string, entry fs.DirEntry, err error) error {
 		if errors.Is(err, fs.ErrNotExist) {
 			return nil
@@ -141,7 +142,7 @@ func (engine *Engine) redact(rendered, kept map[string]bool) error {
 
 		// The first two components are the backup directory and the promotion.
 		if staged || holdsRendered(strings.SplitN(name, "/", 3)[2], rendered) {
-			return engine.state.remove(name)
+			return visit(name)
 		}
 
 		return nil

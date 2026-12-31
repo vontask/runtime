@@ -134,6 +134,7 @@ func up(ctx context.Context, root string) error {
 			"RUNTIME_MASTER_KEY_FILE=" + key,
 			"RUNTIME_SETUP_TOKEN=" + token,
 			"RUNTIME_PUBLIC_URL=" + dashboardURL,
+			"RUNTIME_ASSET_DIRECTORY=" + filepath.Join(data, "assets"),
 		},
 	})
 

@@ -277,7 +277,13 @@ func (cli *console) login() *cobra.Command {
 			return err
 		}
 
-		return cli.signIn(api.CreateSession(ctx, client.SessionCreate{Email: email, Password: password}))
+		response, err := api.CreateSession(ctx, client.SessionCreate{Email: email, Password: password})
+
+		if err == nil && response.StatusCode == http.StatusAccepted {
+			response, err = cli.complete(ctx, api, response)
+		}
+
+		return cli.signIn(response, err)
 	}
 
 	cmd := leaf("login", "Sign in and store the credential in the current context.", 0, run)

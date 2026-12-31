@@ -212,6 +212,10 @@ func checkProcessRules(workload release.Workload) []string {
 		problems = append(problems, "command must begin with a program")
 	}
 
+	if !release.ValidUser(workload.User) {
+		problems = append(problems, "user must be a number, or two numbers joined by a colon")
+	}
+
 	for index, argument := range workload.Command {
 		if strings.ContainsRune(argument, 0) {
 			problems = append(problems, fmt.Sprintf("command.%d must not contain a null character", index))

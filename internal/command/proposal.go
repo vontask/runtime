@@ -323,7 +323,7 @@ func (cli *console) request() *cobra.Command {
 	var file, reason string
 	var tickets []string
 
-	cmd := leaf("request", "Propose a policy, grant, member, scope, or retention change.", 0,
+	cmd := leaf("request", "Propose an administrative change, such as a policy, grant, or audit setting.", 0,
 		func(ctx context.Context, _ []string) error {
 			if reason == "" {
 				return usage("--reason is required.")

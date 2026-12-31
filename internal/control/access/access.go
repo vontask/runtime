@@ -74,7 +74,7 @@ func Require(ctx context.Context, source database.Source, request Request) error
 // Held returns every permission the caller has at the request's scope and environment, ignoring its permission.
 func Held(ctx context.Context, source database.Source, request Request) ([]Permission, error) {
 	const statement = `
-		SELECT DISTINCT g.role
+		SELECT DISTINCT unnest(g.authority)
 		FROM scopes s
 		JOIN grants g ON g.workspace_id = s.workspace_id AND g.scope_id = ANY (s.lineage)
 		WHERE s.workspace_id = $1
@@ -97,21 +97,13 @@ func Held(ctx context.Context, source database.Source, request Request) ([]Permi
 		return nil, fmt.Errorf("read grants: %w", err)
 	}
 
-	var held []Permission
-
-	for _, role := range granted {
-		held = append(held, Permissions(role)...)
-	}
-
-	slices.Sort(held)
-
-	return slices.Compact(held), nil
+	return Expand(granted), nil
 }
 
 // Anywhere allows an action that needs the permission at any scope in the workspace.
 func Anywhere(ctx context.Context, source database.Source, workspace uuid.UUID, permission Permission) error {
 	const statement = `
-		SELECT count(*) > 0, coalesce(bool_or(role = ANY ($3)), false)
+		SELECT count(*) > 0, coalesce(bool_or(authority && $3), false)
 		FROM grants WHERE workspace_id = $1 AND subject_id = $2`
 
 	var visible, allowed bool
@@ -144,7 +136,7 @@ func Clause(scope string, environment string, first int) string {
 	return `EXISTS (
 		SELECT 1 FROM grants held JOIN scopes covered ON covered.workspace_id = held.workspace_id
 		WHERE covered.id = ` + scope + ` AND held.scope_id = ANY (covered.lineage)
-			AND held.subject_id = ` + subject + ` AND held.role = ANY (` + roles + `)
+			AND held.subject_id = ` + subject + ` AND held.authority && ` + roles + `::text[]
 			AND (held.environment_id IS NULL OR held.environment_id = ` + environment + `))`
 }
 

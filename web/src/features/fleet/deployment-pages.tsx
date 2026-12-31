@@ -125,7 +125,11 @@ export function DeploymentPage(): ReactElement {
                 <Progress progress={progress} />
                 <span className="flex items-center gap-2">
                     {previousReleaseId !== undefined && (
-                        <><ReleaseName releaseId={previousReleaseId} /><span aria-label="to">→</span></>
+                        <>
+                            <ReleaseName releaseId={previousReleaseId} />
+                            <span aria-hidden="true">→</span>
+                            <span className="sr-only">to</span>
+                        </>
                     )}
                     <ReleaseName releaseId={releaseId} />
                 </span>
@@ -188,7 +192,7 @@ function Progress({progress}: {readonly progress: Schema<"DeploymentProgress">})
                 {Array.from({length: total}, (_, index) => {
                     const colour: string = pickColour(index, succeeded, failed);
 
-                    return <span key={index} className={`h-3.5 w-2 -skew-x-[18deg] ${colour}`} />;
+                    return <span key={index} className={`progress-segment h-3.5 w-2 -skew-x-[18deg] ${colour}`} />;
                 })}
             </span>
             {describeProgress(progress)}

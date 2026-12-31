@@ -35,7 +35,22 @@ const (
 	ProposalReview     = generated.PermissionProposalReview
 	PolicyManage       = generated.PermissionPolicyManage
 	GovernanceOverride = generated.PermissionGovernanceOverride
+
+	// ConfigEnforce covers entries that are mandatory or become so.
+	ConfigEnforce = generated.PermissionConfigEnforce
+
+	ConsoleRead    = generated.PermissionConsoleRead
+	ConsoleWrite   = generated.PermissionConsoleWrite
+	FileRead       = generated.PermissionFileRead
+	FileWrite      = generated.PermissionFileWrite
+	BackupRead     = generated.PermissionBackupRead
+	BackupCreate   = generated.PermissionBackupCreate
+	BackupRestore  = generated.PermissionBackupRestore
+	ScheduleManage = generated.PermissionScheduleManage
 )
+
+// RoleCustom is the role of a grant whose permissions come from a role the workspace defined.
+const RoleCustom = string(generated.Custom)
 
 // ranks lists the cumulative roles from least to most capable with the permissions each one adds.
 var ranks = []struct {
@@ -44,8 +59,11 @@ var ranks = []struct {
 	adds []Permission
 }{
 	{"viewer", []Permission{ConfigRead, ReleaseRead, InstanceRead, OperationRead, AgentRead, SecretRead}},
-	{"developer", []Permission{ConfigWrite, ConfigPublish, ReleaseCreate, ProposalReview}},
-	{"operator", []Permission{DeploymentCreate, TargetWrite, InstanceControl, SecretWrite}},
+	{"developer", []Permission{ConfigWrite, ConfigPublish, ReleaseCreate, ProposalReview, ConfigEnforce}},
+	{"operator", []Permission{
+		DeploymentCreate, TargetWrite, InstanceControl, SecretWrite, ConsoleRead, ConsoleWrite, FileRead, FileWrite,
+		BackupRead, BackupCreate, BackupRestore, ScheduleManage,
+	}},
 	{"admin", []Permission{
 		SecretReveal, AccessManage, TokenManage, WorkspaceManage, EnvironmentManage,
 		AgentManage, ScopeManage, AuditRead, PolicyManage, GovernanceOverride,
@@ -67,14 +85,43 @@ var roles = func() map[string][]Permission {
 	return index
 }()
 
-// Permissions returns everything a role allows. An unknown role allows nothing.
+// Builtin lists the built-in roles, starting with the least capable.
+func Builtin() []string {
+	names := make([]string, 0, len(roles))
+
+	for _, rank := range ranks {
+		names = append(names, rank.role)
+	}
+
+	return append(names, "auditor")
+}
+
+// Permissions returns everything a built-in role allows. A custom or unknown role allows nothing here.
 func Permissions(role string) []Permission {
 	return slices.Clone(roles[role])
 }
 
-// Roles returns the roles that include a permission, for use with Clause.
+// Expand returns the permissions that a grant's authority stands for. Each element is a built-in role or a permission.
+func Expand(authority []string) []Permission {
+	var held []Permission
+
+	for _, element := range authority {
+		if included, builtin := roles[element]; builtin {
+			held = append(held, included...)
+		} else {
+			held = append(held, Permission(element))
+		}
+	}
+
+	slices.Sort(held)
+
+	return slices.Compact(held)
+}
+
+// Roles returns the authority that allows a permission: the built-in roles that include it, and the permission itself
+// for custom roles. Compare it with grants.authority using the && operator, as Clause does.
 func Roles(permission Permission) []string {
-	holders := []string{}
+	holders := []string{string(permission)}
 
 	for role, allowed := range roles {
 		if slices.Contains(allowed, permission) {

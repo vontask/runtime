@@ -145,6 +145,12 @@ func (handler *Handler) ReadEffective(
 	}
 
 	for _, file := range focused.after.result.Manifest.Files {
+		if file.Path == params.Path && file.Asset {
+			httpapi.Fail(w, r, StoredElsewhere())
+
+			return
+		}
+
 		if file.Path == params.Path {
 			WriteContent(w, file.Digest, focused.after.result.Content[file.Digest])
 
@@ -297,6 +303,7 @@ func (focus focus) publicEffective() (generated.Effective, error) {
 			Size:       file.Size,
 			Executable: file.Executable,
 			Template:   file.Template,
+			Asset:      optionalFlag(file.Asset),
 			Provenance: focus.snapshot.publicOrigins(result.Files[file.Path]),
 		})
 	}
@@ -494,7 +501,9 @@ func describeFile(
 		described.After = publicFile(*pair.after)
 	}
 
-	described.Binary = isBinary(first) || isBinary(second)
+	stored := (pair.before != nil && pair.before.Asset) || (pair.after != nil && pair.after.Asset)
+
+	described.Binary = stored || isBinary(first) || isBinary(second)
 
 	if described.Binary {
 		return described
@@ -531,5 +540,15 @@ func publicFile(file release.File) *generated.FileContent {
 		Size:       file.Size,
 		Executable: file.Executable,
 		Template:   file.Template,
+		Asset:      optionalFlag(file.Asset),
 	}
+}
+
+// optionalFlag omits a false flag, as the manifest does.
+func optionalFlag(set bool) *bool {
+	if !set {
+		return nil
+	}
+
+	return &set
 }

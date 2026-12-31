@@ -57,9 +57,9 @@ export function drawStrata(
 
 export type ItemKind = "file" | "variable" | "workload";
 
-/** Files, patches, and exclusions compete for one path, so they are one item to a reader. */
+/** Files, assets, patches, and exclusions compete for one path, so they are one item to a reader. */
 export function resolveKind(kind: EntryKind): ItemKind {
-    return kind === "patch" || kind === "exclusion" ? "file" : kind;
+    return kind === "asset" || kind === "patch" || kind === "exclusion" ? "file" : kind;
 }
 
 /** Something held at the viewed scope, as published and as the working draft would change it. */

@@ -218,7 +218,7 @@ func findReviewers(ctx context.Context, reader database.Source, matter matter) (
 		SELECT c.principal, c.person FROM (
 			SELECT DISTINCT g.subject_id AS principal, coalesce(g.user_id, t.owner_id) AS person
 			FROM grants g LEFT JOIN tokens t ON t.id = g.token_id
-			WHERE g.workspace_id = $1 AND g.role = ANY ($4)
+			WHERE g.workspace_id = $1 AND g.authority && $4::text[]
 				AND (t.id IS NULL OR (t.revoked_at IS NULL AND (t.expires_at IS NULL OR t.expires_at > now())))
 		) c
 		JOIN members m ON m.workspace_id = $1 AND m.user_id = c.person
@@ -227,7 +227,7 @@ func findReviewers(ctx context.Context, reader database.Source, matter matter) (
 			WHERE NOT EXISTS (
 				SELECT 1 FROM grants held JOIN scopes covered ON covered.workspace_id = held.workspace_id
 				WHERE held.workspace_id = $1 AND covered.id = place.scope AND held.scope_id = ANY (covered.lineage)
-					AND held.subject_id = c.principal AND held.role = ANY ($4)
+					AND held.subject_id = c.principal AND held.authority && $4::text[]
 					AND (held.environment_id IS NULL OR held.environment_id = place.environment)
 			)
 		)`

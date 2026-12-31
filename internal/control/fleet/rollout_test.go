@@ -120,7 +120,7 @@ func TestCancelStopsPendingWorkAndAsksAgentsToStop(t *testing.T) {
 		t.Fatal("the deployment is not cancelling")
 	}
 	status, content := agent.send(t, http.MethodPost, protocol.PathOperations+"/"+operation.ID+"/renewals",
-		protocol.Renewal{Attempt: operation.Attempt})
+		protocol.Renewal{Attempt: operation.Attempt, Placement: 1})
 	if status != 200 || !strings.Contains(string(content), `"cancel":true`) {
 		t.Fatalf("renewal: %d %s", status, content)
 	}
@@ -217,6 +217,42 @@ func TestNoCapacityUntilAnAgentArrives(t *testing.T) {
 	main.expect(t, deployment.ID, generated.DeploymentStateSucceeded)
 	if capacity := call[generated.Capacity](t, main, 200, http.MethodGet, "/capacity", nil); len(capacity.Unsatisfied) != 0 {
 		t.Fatal("capacity still reports a shortage")
+	}
+}
+
+func TestInstanceLimitStopsPlacement(t *testing.T) {
+	world := newWorld(t)
+	main := world.main
+	small := main.enrol(t, "small", 100*mebibyte)
+	limit := 2
+	small.providers[0].Limit = &limit
+	small.report(t)
+	release := main.release(t, main.application, "small", mebibyte)
+	main.scale(t, 3, 3)
+	deployment := main.deploy(t, release)
+	if count := drain(t, small); count != 2 {
+		t.Fatalf("placed %d instances on an agent that holds two", count)
+	}
+	small.report(t)
+	capacity := call[generated.Capacity](t, main, 200, http.MethodGet, "/capacity", nil)
+	if len(capacity.Unsatisfied) != 1 || capacity.Unsatisfied[0].Instances != 1 ||
+		capacity.Unsatisfied[0].Reasons[0].Code != generated.CapacityReasonCodeInstanceLimit {
+		t.Fatalf("unexpected capacity %+v", capacity)
+	}
+	if free := capacity.Agents[0].FreeInstances; free == nil || *free != 0 {
+		t.Fatalf("free instances = %v", free)
+	}
+	limit = 3
+	small.report(t)
+	world.reconcile(t)
+	if drain(t, small) != 1 {
+		t.Fatal("the freed address range was not used")
+	}
+	main.expect(t, deployment.ID, generated.DeploymentStateSucceeded)
+	limit = -1
+	small.sequence++
+	if status, _ := small.send(t, http.MethodPost, protocol.PathReports, protocol.Report{Sequence: small.sequence, Providers: small.providers}); status != 400 && status != 422 {
+		t.Fatalf("a negative limit was answered with %d", status)
 	}
 }
 

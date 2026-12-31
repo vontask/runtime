@@ -284,6 +284,7 @@ func scanAgent(now time.Time) pgx.RowToFunc[generated.Agent] {
 		for index, item := range providers {
 			agent.Providers[index] = generated.AgentProvider{
 				Name: item.Name, Available: item.Available, Message: item.Message, Capabilities: item.Capabilities,
+				InstanceLimit: item.Limit,
 			}
 		}
 

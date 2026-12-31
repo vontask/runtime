@@ -6,11 +6,13 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/getkin/kin-openapi/openapi3filter"
 	"github.com/getkin/kin-openapi/routers"
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/vontask/runtime/api"
 	"github.com/vontask/runtime/internal/control/access"
@@ -24,11 +26,20 @@ const (
 	basePath = "/api/v1"
 
 	auditExtension = "x-audit"
+
+	// limitExtension marks an operation that costs much more than it takes to request.
+	limitExtension = "x-rate-limit"
+
+	expensiveUses = 120
+
+	expensiveSpan = time.Minute
 )
 
 // contract authenticates each request and validates it against the OpenAPI document before a handler sees it.
 type contract struct {
 	document *openapi3.T
+
+	pool *pgxpool.Pool
 
 	identity *identity.Handler
 
@@ -37,6 +48,7 @@ type contract struct {
 
 func newContract(
 	ctx context.Context,
+	pool *pgxpool.Pool,
 	identity *identity.Handler,
 	journal *audit.Journal,
 ) (*contract, error) {
@@ -55,10 +67,15 @@ func newContract(
 			if _, named := operation.Extensions[auditExtension].(string); !named && method != http.MethodGet {
 				return nil, fmt.Errorf("%s %s changes state without naming an audit action", method, path)
 			}
+
+			// The budget belongs to a principal, so a public operation needs limits of its own.
+			if operation.Extensions[limitExtension] != nil && isPublic(operation) {
+				return nil, fmt.Errorf("%s %s is public and cannot have the general rate limit", method, path)
+			}
 		}
 	}
 
-	return &contract{document: document, identity: identity, journal: journal}, nil
+	return &contract{document: document, pool: pool, identity: identity, journal: journal}, nil
 }
 
 // wrap runs after routing, so the matched pattern names the operation.
@@ -74,7 +91,7 @@ func (contract *contract) wrap(next http.Handler) http.Handler {
 		}
 
 		operation := item.GetOperation(r.Method)
-		public := operation.Security != nil && len(*operation.Security) == 0
+		public := isPublic(operation)
 		principal := access.Unknown
 
 		watched, refused := access.Watch(r.Context())
@@ -108,6 +125,12 @@ func (contract *contract) wrap(next http.Handler) http.Handler {
 			return
 		}
 
+		if err := contract.limit(r, operation); err != nil {
+			httpapi.Fail(w, r, err)
+
+			return
+		}
+
 		if err := contract.check(r, item, operation); err != nil {
 			httpapi.Fail(w, r, err)
 
@@ -116,6 +139,23 @@ func (contract *contract) wrap(next http.Handler) http.Handler {
 
 		next.ServeHTTP(w, r)
 	})
+}
+
+func isPublic(operation *openapi3.Operation) bool {
+	return operation.Security != nil && len(*operation.Security) == 0
+}
+
+// limit gives each caller their own budget for each expensive operation, so nobody can use up somebody else's.
+func (contract *contract) limit(r *http.Request, operation *openapi3.Operation) error {
+	if operation.Extensions[limitExtension] == nil {
+		return nil
+	}
+
+	key := "operation\n" + operation.OperationID + "\n" + access.Current(r.Context()).ID.String()
+
+	return identity.Spend(
+		r.Context(), contract.pool, identity.Budget{Key: key, Uses: expensiveUses, Span: expensiveSpan},
+	)
 }
 
 func (contract *contract) check(r *http.Request, item *openapi3.PathItem, operation *openapi3.Operation) error {
@@ -142,6 +182,7 @@ func (contract *contract) check(r *http.Request, item *openapi3.PathItem, operat
 			AuthenticationFunc:         openapi3filter.NoopAuthenticationFunc,
 			ExcludeReadOnlyValidations: true,
 			SkipSettingDefaults:        true,
+			ExcludeRequestBody:         isBinary(operation),
 		},
 	})
 
@@ -150,6 +191,11 @@ func (contract *contract) check(r *http.Request, item *openapi3.PathItem, operat
 	}
 
 	return nil
+}
+
+// isBinary is true for an operation whose handler checks and streams the body itself. Validation would read all of it.
+func isBinary(operation *openapi3.Operation) bool {
+	return operation.RequestBody != nil && operation.RequestBody.Value.Content["application/octet-stream"] != nil
 }
 
 // explain names the failing field without repeating its value, which may be a password or secret.

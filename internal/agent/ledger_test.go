@@ -86,7 +86,8 @@ func TestReissuedOperationsContinueFromRecordedEffects(t *testing.T) {
 		}, func(r *rig, result protocol.Result) error {
 			got := r.engine.history()
 			if result.Status != protocol.StatusSucceeded || r.live("i1", "app.yml") != "second" || r.backups() != 1 ||
-				count(got, "create two") != 1 || count(got, "start two") != 1 || count(got, "stop two") != 0 {
+				count(got, "create two") != 1 || count(got, "start two") != 1 || count(got, "stop two") != 0 ||
+				count(got, "start one") != 1 || count(got, "stop one") != 1 {
 				return fmt.Errorf("content %q, %d backups", r.live("i1", "app.yml"), r.backups())
 			}
 
@@ -97,7 +98,8 @@ func TestReissuedOperationsContinueFromRecordedEffects(t *testing.T) {
 		}, func(r *rig, result protocol.Result) error {
 			got := r.engine.history()
 			if !result.RolledBack || result.Code != codeStart || r.live("i1", "app.yml") != "first" || r.backups() != 1 ||
-				count(got, "start broken") != 1 || count(got, "stop broken") != 1 || got[len(got)-1] != "start one" {
+				count(got, "start broken") != 1 || count(got, "stop broken") != 1 || got[len(got)-1] != "start one" ||
+				count(got, "start one") != 2 {
 				return fmt.Errorf("content %q, %d backups", r.live("i1", "app.yml"), r.backups())
 			}
 
@@ -219,6 +221,105 @@ func TestReissuedOperationsContinueFromRecordedEffects(t *testing.T) {
 	}
 }
 
+// RC-GOV-17: every operation is interrupted at every effect, its record is damaged, and it is reissued. No destructive
+// effect with an unknown outcome is repeated, and the damage is kept and reported.
+func TestDamagedRecordNeverRepeatsDestructiveEffects(t *testing.T) {
+	kinds := map[string]func(*rig) protocol.Operation{
+		"deploy": func(r *rig) protocol.Operation {
+			return protocol.Operation{Kind: protocol.KindDeploy, Running: true, Release: r.release("r2", "two", "second")}
+		},
+		"failing deploy": func(r *rig) protocol.Operation {
+			return protocol.Operation{Kind: protocol.KindDeploy, Running: true, Release: r.release("r2", "broken", "second")}
+		},
+		"restart": func(*rig) protocol.Operation { return protocol.Operation{Kind: protocol.KindRestart} },
+		"stop":    func(*rig) protocol.Operation { return protocol.Operation{Kind: protocol.KindStop} },
+		"remove":  func(*rig) protocol.Operation { return protocol.Operation{Kind: protocol.KindRemove} },
+	}
+	for name, build := range kinds {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			codes := map[string]int{}
+			for target := int64(2); ; target++ {
+				r := newRig(t)
+				stop := r.start()
+				succeed(t, r.deploy("o1", r.release("r1", "one", "first")))
+				stop()
+				point := &interruption{target: target}
+				r.fault = point.reach
+				stop = r.start()
+				r.latest(func(protocol.Report) bool { return true })
+				r.engine.with(func() { r.engine.onEffect = func(step string) { _ = point.reach(step) } })
+				operation := build(r)
+				operation.ID = "o2"
+				r.push(operation)
+				finished := false
+				r.until("the operation ends or is interrupted", func() bool {
+					r.plane.with(func() { _, finished = r.plane.results["o2"] })
+
+					return finished || point.hit.Load()
+				})
+				stop()
+				if !point.hit.Load() {
+					t.Logf("interrupted at %d effects, codes = %v", target-1, codes)
+
+					return
+				}
+				book := filepath.Join(r.directory, "ledger", "i1.json")
+				if err := os.WriteFile(book, []byte(`{"deeds":[{"oper`), 0o600); err != nil {
+					t.Fatal(err)
+				}
+				r.start()
+				operation.Attempt = 2
+				r.push(operation)
+				result := r.result("o2")
+				codes[result.Code]++
+				got := r.engine.history()
+				kept, _ := filepath.Glob(filepath.Join(r.directory, "ledger", "i1.*.damaged"))
+				retired, _ := filepath.Glob(filepath.Join(r.directory, "retired", "*"))
+				if count(got, "stop one") > 1 || count(got, "remove one") > 1 || count(got, "stop two") > 0 || count(got, "stop broken") > 1 ||
+					len(kept) != 1 || len(retired) > 1 {
+					t.Fatalf("interrupted at %d %s: result = %+v\nhistory = %v, kept = %v", target, point.name.Load(), result, got, kept)
+				}
+				known := result.Status == protocol.StatusSucceeded || result.Code == codeUncertain || (name == "failing deploy" && result.Code == codeStart)
+				if !known {
+					t.Fatalf("interrupted at %d %s: result = %+v\n%s", target, point.name.Load(), result, r.logs)
+				}
+				r.until("the damage is reported", r.recorded(protocol.ActionRebuild+":observed"))
+				if testing.Short() {
+					target += 4
+				}
+			}
+		})
+	}
+}
+
+// A damaged instance record is rebuilt from the provider, so a running application keeps running and stays controlled.
+func TestDamagedInstanceRecordIsRebuilt(t *testing.T) {
+	r := newRig(t)
+	stop := r.start()
+	succeed(t, r.deploy("o1", r.release("r1", "one", "first")))
+	stop()
+	record := filepath.Join(r.directory, "instances", "i1", "instance.json")
+	if err := os.WriteFile(record, []byte("\x00\x00"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	r.engine.with(func() { r.engine.down = true })
+	stop = r.start()
+	r.latest(func(protocol.Report) bool { return true })
+	r.engine.with(func() { r.engine.down = false })
+	r.until("the damage is reported", r.recorded(protocol.ActionRebuild+":observed"))
+	if kept, _ := filepath.Glob(record + ".*.damaged"); len(kept) != 1 {
+		t.Fatalf("kept = %v", kept)
+	}
+	stop()
+	// The rebuilt record still knows that the application should run.
+	r.engine.with(func() { r.engine.processes["i1"].running = false })
+	r.start()
+	r.until("the application runs again", func() bool { return count(r.engine.history(), "start one") == 2 })
+	r.push(protocol.Operation{ID: "o2", Kind: protocol.KindRestart})
+	succeed(t, r.result("o2"))
+}
+
 // RC-GOV-18: a late removal never touches what a newer operation created.
 func TestLateRemovalLeavesNewerInstanceAlone(t *testing.T) {
 	r := newRig(t)
@@ -302,7 +403,7 @@ func TestLedgerIsBounded(t *testing.T) {
 	}
 	id := func(number int) string { return fmt.Sprintf("0190b0c0-%04d-7000-8000-000000000000", number) }
 	for number := range remembered + 10 {
-		if _, err := records.enter(protocol.Operation{ID: id(number), InstanceID: "i1", Kind: protocol.KindStop, Attempt: 1}); err != nil {
+		if _, err := records.enter(protocol.Operation{ID: id(number), InstanceID: "i1", Kind: protocol.KindStop, Placement: 1, Attempt: 1}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -314,7 +415,7 @@ func TestLedgerIsBounded(t *testing.T) {
 		t.Fatalf("kept = %d, owners = %d", kept, len(records.owners))
 	}
 	for _, number := range []int{0, 9, 10, remembered + 9} {
-		if _, err := records.enter(protocol.Operation{ID: id(number), InstanceID: "i1", Kind: protocol.KindStop, Attempt: 1}); !errors.Is(err, errRepeated) {
+		if _, err := records.enter(protocol.Operation{ID: id(number), InstanceID: "i1", Kind: protocol.KindStop, Placement: 1, Attempt: 1}); !errors.Is(err, errRepeated) {
 			t.Fatalf("operation %d: err = %v", number, err)
 		}
 	}
@@ -325,10 +426,30 @@ func TestLedgerIsBounded(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := records.enter(protocol.Operation{ID: id(99), InstanceID: "i1", Attempt: 1}); !errors.Is(err, errLedger) {
+	if _, err := records.enter(protocol.Operation{ID: id(99), InstanceID: "i1", Placement: 1, Attempt: 1}); !errors.Is(err, errLedger) {
 		t.Fatalf("a damaged ledger was ignored: %v", err)
 	}
-	if _, err := records.enter(protocol.Operation{ID: id(98), InstanceID: "i2", Attempt: 1}); err != nil {
+	observed := 0
+	if err := records.mend("i1", func() { observed++ }); err != nil || observed != 1 {
+		t.Fatalf("mend = %v, observed %d times", err, observed)
+	}
+	kept, _ := filepath.Glob(filepath.Join(directory, "i1.*.damaged"))
+	if len(kept) != 1 {
+		t.Fatalf("kept = %v", kept)
+	}
+	if content, _ := os.ReadFile(kept[0]); string(content) != "{" {
+		t.Fatalf("the damaged bytes changed: %q", content)
+	}
+	if entry, err := records.enter(protocol.Operation{ID: id(98), InstanceID: "i1", Placement: 1, Attempt: 2}); err != nil || !entry.Doubtful {
+		t.Fatalf("a repeated attempt was trusted: %+v, %v", entry, err)
+	}
+	if entry, err := records.enter(protocol.Operation{ID: id(99), InstanceID: "i1", Placement: 1, Attempt: 1}); err != nil || entry.Doubtful {
+		t.Fatalf("a first attempt was doubted: %+v, %v", entry, err)
+	}
+	if _, err := records.enter(protocol.Operation{ID: id(97), InstanceID: "i1", Placement: 1, Attempt: 3}); !errors.Is(err, errRepeated) {
+		t.Fatalf("an older operation was accepted: %v", err)
+	}
+	if _, err := records.enter(protocol.Operation{ID: id(96), InstanceID: "i2", Placement: 1, Attempt: 1}); err != nil {
 		t.Fatal(err)
 	}
 }

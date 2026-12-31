@@ -16,6 +16,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/containerd/errdefs"
@@ -48,11 +49,22 @@ var unsafeName = regexp.MustCompile(`[^a-zA-Z0-9_.-]+`)
 type Docker struct {
 	engine *client.Client
 	http   *http.Client
+
+	// ranges are divided into one network for each instance, avoiding whatever routes returns.
+	ranges []netip.Prefix
+	routes func() ([]netip.Prefix, error)
+
+	// mutex is held from choosing a range until its network exists.
+	mutex sync.Mutex
 }
 
-// NewDocker reads the standard Docker environment variables and does not contact the engine. The caller must close the
-// provider.
-func NewDocker() (*Docker, error) {
+// NewDocker reads the standard Docker environment variables and does not contact the engine. Instance networks come
+// from ranges. The caller must close the provider.
+func NewDocker(ranges []netip.Prefix) (*Docker, error) {
+	if err := CheckNetworks(ranges); err != nil {
+		return nil, err
+	}
+
 	engine, err := client.New(client.FromEnv)
 
 	if err != nil {
@@ -65,6 +77,8 @@ func NewDocker() (*Docker, error) {
 	return &Docker{
 		engine: engine,
 		http:   &http.Client{Transport: transport, CheckRedirect: refuse, Timeout: probing},
+		ranges: ranges,
+		routes: readRoutes,
 	}, nil
 }
 
@@ -120,7 +134,7 @@ func (docker *Docker) Observe(ctx context.Context, instance string) (Observation
 	return Observation{State: protocol.StateStopped}, nil
 }
 
-// Prepare pulls the image when it is absent.
+// Prepare creates the instance's network and pulls the image when they are absent.
 func (docker *Docker) Prepare(ctx context.Context, spec Spec) error {
 	if _, _, err := convertPorts(spec.Workload.Ports); err != nil {
 		return err
@@ -136,7 +150,16 @@ func (docker *Docker) Prepare(ctx context.Context, spec Spec) error {
 		return fmt.Errorf("%w: mount must be an absolute directory other than /", ErrWorkload)
 	}
 
+	if user := spec.Workload.User; !release.ValidUser(user) {
+		return fmt.Errorf("%w: user must be a numeric user or user:group", ErrWorkload)
+	}
+
 	if err := checkReadiness(spec.Workload); err != nil {
+		return err
+	}
+
+	// Without a free address range, the release must fail before the running one is stopped.
+	if _, err := docker.connect(ctx, spec); err != nil {
 		return err
 	}
 
@@ -179,10 +202,18 @@ func (docker *Docker) Ensure(ctx context.Context, spec Spec) error {
 		return err
 	}
 
+	name, err := docker.connect(ctx, spec)
+
+	if err != nil {
+		return err
+	}
+
 	matched := false
 
 	for _, item := range existing {
-		if !matched && item.Labels[labelDigest] == digest && item.State != container.StateDead {
+		// A stopped container cannot start again once somebody has removed its network.
+		if !matched && item.Labels[labelDigest] == digest && item.State != container.StateDead &&
+			item.HostConfig.NetworkMode == name {
 			matched = true
 
 			continue
@@ -216,9 +247,14 @@ func (docker *Docker) Ensure(ctx context.Context, spec Spec) error {
 	workload := spec.Workload
 	settings := &container.Config{
 		Image:        workload.Image,
+		User:         workload.User,
 		Cmd:          workload.Command,
 		ExposedPorts: exposed,
 		Labels:       map[string]string{labelInstance: spec.Instance, labelDigest: digest, labelPorts: string(ports)},
+	}
+
+	if spec.Owner != "" {
+		settings.Labels[labelOwner] = spec.Owner
 	}
 
 	for _, name := range slices.Sorted(maps.Keys(workload.Environment)) {
@@ -230,6 +266,7 @@ func (docker *Docker) Ensure(ctx context.Context, spec Spec) error {
 	}
 
 	host := &container.HostConfig{
+		NetworkMode:  container.NetworkMode(name),
 		PortBindings: bindings,
 		// Start enables restarts, so a container that was only created stays down after a reboot.
 		RestartPolicy: container.RestartPolicy{Name: container.RestartPolicyDisabled},
@@ -238,6 +275,10 @@ func (docker *Docker) Ensure(ctx context.Context, spec Spec) error {
 
 	host.Memory = workload.Resources.MemoryBytes
 	host.NanoCPUs = workload.Resources.CPUMillis * 1_000_000
+
+	if err := docker.isolate(ctx, spec, host); err != nil {
+		return err
+	}
 
 	options := client.ContainerCreateOptions{Config: settings, HostConfig: host, Name: containerName(spec)}
 
@@ -319,7 +360,7 @@ func (docker *Docker) Ready(ctx context.Context, spec Spec, observation Observat
 	return probeSocket(ctx, address)
 }
 
-// Remove stops and deletes every container with the instance's identity.
+// Remove stops and deletes every container and network with the instance's identity.
 func (docker *Docker) Remove(ctx context.Context, instance string) error {
 	items, err := docker.find(ctx, client.Filters{}.Add("label", labelInstance+"="+instance))
 
@@ -337,7 +378,7 @@ func (docker *Docker) Remove(ctx context.Context, instance string) error {
 		}
 	}
 
-	return nil
+	return docker.disconnect(ctx, instance)
 }
 
 // find returns containers with the newest first.
@@ -550,6 +591,7 @@ func describeContainer(item container.InspectResponse) Observation {
 
 	if item.Config != nil {
 		observation.Digest = item.Config.Labels[labelDigest]
+		observation.Owner = item.Config.Labels[labelOwner]
 
 		// A damaged label loses port names, which only makes a readiness check wait.
 		_ = json.Unmarshal([]byte(item.Config.Labels[labelPorts]), &observation.Ports)

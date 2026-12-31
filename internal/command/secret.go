@@ -2,7 +2,9 @@ package command
 
 import (
 	"context"
+	"fmt"
 	"net/http"
+	"strconv"
 
 	"github.com/google/uuid"
 	"github.com/spf13/cobra"
@@ -27,6 +29,36 @@ var versions = view[client.Version]{
 		return []string{number(item.Version), item.Author.Name, moment(item.CreatedAt)}
 	},
 	name: func(item client.Version) string { return number(item.Version) },
+}
+
+var usages = view[client.SecretUsage]{
+	titles: []string{"APPLICATION ID", "ENVIRONMENT ID", "STATE", "VERSION", "RELEASE ID", "DEPLOYED", "PENDING RELEASE ID"},
+	row: func(item client.SecretUsage) []string {
+		return []string{
+			item.ApplicationID.String(), item.EnvironmentID.String(), string(item.State), number(item.Version),
+			item.ReleaseID.String(), strconv.FormatBool(item.Deployed), optional(item.PendingReleaseID),
+		}
+	},
+	name: func(item client.SecretUsage) string { return item.ApplicationID.String() },
+}
+
+var renewals = view[client.SecretRelease]{
+	titles: []string{"APPLICATION ID", "ENVIRONMENT ID", "RELEASE ID", "PROBLEM", "MESSAGE"},
+	row: func(item client.SecretRelease) []string {
+		return []string{
+			item.ApplicationID.String(), item.EnvironmentID.String(), releaseName(item), optional(item.Code),
+			optional(item.Message),
+		}
+	},
+	name: releaseName,
+}
+
+func releaseName(item client.SecretRelease) string {
+	if item.Release == nil {
+		return ""
+	}
+
+	return item.Release.ID.String()
 }
 
 // vault resolves a secret by ID or name, optionally among those of one scope.
@@ -172,6 +204,38 @@ func (cli *console) secrets() *cobra.Command {
 
 	add.Flags().StringVar(&path, "value-file", "", "file holding the value, taken exactly")
 
+	uses := listed(cli, "usage <secret>", "List the applications that use a secret, and which version.", 1, usages,
+		func(ctx context.Context, arguments []string) (pager, error) {
+			api, space, found, err := named(ctx, arguments[0])
+
+			if err != nil {
+				return nil, err
+			}
+
+			return func(limit *int, cursor *string) (*http.Response, error) {
+				return api.ListSecretUsage(ctx, space, found, &client.ListSecretUsageParams{Limit: limit, Cursor: cursor})
+			}, nil
+		})
+
+	release := leaf("release <secret>", "Create a release with the newest version for each affected application.", 1,
+		func(ctx context.Context, arguments []string) error {
+			api, space, found, err := named(ctx, arguments[0])
+
+			if err != nil {
+				return err
+			}
+
+			return cli.renew(func(_ *int, cursor *string) (*http.Response, error) {
+				return api.ReleaseSecret(ctx, space, found, &client.ReleaseSecretParams{Cursor: cursor})
+			})
+		})
+
+	release.Annotations = map[string]string{annotationWatch: "true"}
+	release.Long = release.Short + `
+
+Nothing is deployed. Deploy each release as usual, so that its policies apply.
+Applications whose configuration names an older version are listed and skipped.`
+
 	reveal := leaf("reveal <secret>", "Print a secret value. The server audits every call.", 1,
 		func(ctx context.Context, arguments []string) error {
 			api, space, found, err := named(ctx, arguments[0])
@@ -209,9 +273,39 @@ func (cli *console) secrets() *cobra.Command {
 
 	reveal.Flags().IntVar(&version, "version", 0, "version number (default latest)")
 
-	for _, cmd := range []*cobra.Command{list, get, create, history, add, reveal} {
+	for _, cmd := range []*cobra.Command{list, get, create, history, add, uses, release, reveal} {
 		cmd.Flags().StringVar(&scope, "scope", "", "scope that holds the secret")
 	}
 
-	return group("secret", "Manage secrets.", list, get, create, history, add, reveal)
+	return group("secret", "Manage secrets.", list, get, create, history, add, uses, release, reveal)
+}
+
+// renew shows every release and fails when an application was left without one.
+func (cli *console) renew(next pager) error {
+	result, err := collect[client.SecretRelease](0, next)
+
+	if err != nil {
+		return err
+	}
+
+	if err := present(cli, renewals, result); err != nil {
+		return err
+	}
+
+	skipped := 0
+
+	for _, item := range result.items {
+		if item.value.Release == nil {
+			skipped++
+		}
+	}
+
+	if skipped == 0 {
+		return nil
+	}
+
+	return &failure{
+		Code: "release_incomplete", Message: fmt.Sprintf("%d applications have no new release.", skipped),
+		exit: exitFailed,
+	}
 }

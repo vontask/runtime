@@ -8,7 +8,7 @@ Every concept below has a stable UUID. Names and slugs may change without affect
 - [Desired and observed state](#desired-and-observed-state) - **Mandatory:** Two records that must never overwrite each other.
 - [Scopes](#scopes) - **Mandatory:** The tree that carries both inheritance and permissions.
 - [Drafts and revisions](#drafts-and-revisions) - **Mandatory:** Atomic publication and optimistic conflicts.
-- [Permissions](#permissions) - **Mandatory:** Roles, grants, and impact-based authorisation.
+- [Permissions](#permissions) - **Mandatory:** Roles, grants, delegation, and impact-based authorisation.
 
 ## Concepts
 
@@ -19,6 +19,7 @@ Every concept below has a stable UUID. Names and slugs may change without affect
 | Application | A leaf scope describing something that can run |
 | Environment | A user-defined name such as Preview or Production AU. Its name never implies behaviour |
 | Entry | One versioned item of configuration held at a scope, optionally for one environment |
+| Asset | A named file with immutable versions, held at a scope and stored outside the database |
 | Draft | Unpublished changes to entries |
 | Revision | An immutable, numbered publication of a draft within a workspace |
 | Release | The resolved, immutable result of a revision for one application and environment |
@@ -29,6 +30,8 @@ Every concept below has a stable UUID. Names and slugs may change without affect
 | Operation | One durable unit of work for one instance |
 | Proposal | A submitted draft or administrative change awaiting or carrying decisions |
 | Policy | A versioned rule on approval or live changes, inherited through scopes |
+| Role | A built-in or workspace-defined set of permissions |
+| Grant | A role held by a user or token at a scope, optionally for one environment |
 | Secret | A named, encrypted value held at a scope, optionally for one environment. Its versions are immutable |
 
 An environment is not a machine: one agent may host several environments. A deployment is an attempt to change state,
@@ -64,8 +67,8 @@ The configuration at revision `N` is, for each entry, its latest version numbere
 new revision with the earlier content. Revisions are never rewritten or removed.
 
 An entry's key is its scope, optional environment, kind, and path. At one scope and environment, a path has at
-most one of `file`, `patch`, or `exclusion`. Those three kinds share one conflict key, so replacing a file with a patch
-conflicts with a concurrent edit to the file.
+most one of `file`, `asset`, `patch`, or `exclusion`. Those kinds share one conflict key, so replacing a file with a
+patch conflicts with a concurrent edit to the file.
 
 ## Permissions
 
@@ -75,12 +78,37 @@ everything beneath it. Grants only add. A grant at the root covers the workspace
 | Role | Adds |
 | --- | --- |
 | `viewer` | Read configuration, releases, instances, operations, and secret names |
-| `developer` | Edit and publish configuration, create releases |
-| `operator` | Deploy, scale, start, stop, restart, and write secret values |
-| `admin` | Reveal secrets, manage grants, tokens, environments, agents, and scopes |
+| `developer` | Edit, enforce, and publish configuration, create releases, and review proposals |
+| `operator` | Deploy, scale, start, stop, restart, write secret values, and use consoles, files, backups, and schedules |
+| `admin` | Reveal secrets, read the audit log, and manage roles, grants, tokens, environments, agents, scopes, and policies |
 
 Each role includes the ones above it. The separate `auditor` role reads configuration and the audit log and changes
-nothing. Permission names, rather than role names, are checked in code.
+nothing. Permission names, rather than role names, are checked in code. `GET /workspaces/{workspaceId}/roles` lists
+every role with its permissions.
+
+`console.read`, `console.write`, `file.read`, `file.write`, `backup.read`, `backup.create`, `backup.restore`, and
+`schedule.manage` are reserved for the capabilities in `native-execution.md`. No endpoint checks them.
+
+### Custom roles
+
+A workspace can define up to 100 roles from any of the permissions. No permission implies another, so a role that
+publishes configuration usually needs `config.read` as well. Creating or changing a role needs `access.manage` at the
+root for every environment, along with every permission the role includes. Deleting one needs only `access.manage`. A
+change applies immediately to everyone who holds the role. To avoid overwriting somebody else's edit, a request names
+the version it read and fails with `role_changed` if there is a newer one. A role cannot be deleted while a grant or
+group mapping uses it.
+
+### Delegation
+
+A user or token can grant only permissions it holds at that scope and environment. The same rule applies to a custom
+role, a group mapping, and a proposal that contains either, so an approval never raises the author's or publisher's
+access. A token has only its own grants, never those of the person who created it.
+
+A mapped grant follows a group of an identity provider. `account-access.md` defines when it appears and ends.
+
+Removing a member removes their grants and revokes the tokens they own in the workspace.
+
+### Rules
 
 - Publishing requires `config.publish` at the scope of every entry in the draft. A shared entry can only be
   changed by someone whose grant covers the shared scope, which necessarily covers every descendant it affects.
@@ -90,11 +118,17 @@ nothing. Permission names, rather than role names, are checked in code.
   descendants or entries that do not affect the application. An entry that a more specific one overrides still counts
   as contributing.
 - A draft is visible only to someone who can read every change in it. An empty draft is visible only to its author.
-- A user can grant only permissions they hold at that scope and environment.
+- `config.enforce` is needed as well as the ordinary permission to add, change, or remove a mandatory entry, to make an
+  entry mandatory, and to publish such a change. A custom role without it can still edit ordinary shared entries.
+- Grants stop at an application and environment. Someone who should reach only one instance gets a separate application
+  that holds it. An instance can be replaced or moved, so a grant on one would end or reach something else.
+- Agents, capacity, members, roles, and tokens belong to the workspace and not to a scope. Whoever holds the permission
+  to read them anywhere in the workspace sees all of them. Events without a scope reach every member who holds a grant,
+  and carry an ID without details.
 - An entry may reference only a secret held at its own scope or an ancestor. A secret limited to an environment needs an
   entry limited to the same one. Whoever adds the reference and whoever publishes it need `secret.read` where the secret
   is held. Otherwise anyone who can edit one application could read another's secrets.
 - Moving a scope requires `scope.manage` at its current parent and at the new one.
 - Only an installation administrator can create a workspace, which makes them its first `admin`. That status gives no
   access to other workspaces.
-- A workspace always keeps at least one user with `admin` at its root for every environment.
+- A workspace always keeps at least one user with a directly granted `admin` role at its root for every environment.

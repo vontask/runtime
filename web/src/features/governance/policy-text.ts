@@ -22,7 +22,7 @@ export const POLICY_KINDS: Readonly<Record<Schema<"PolicyKind">, KindText>> = {
     },
     administration: {
         label: "Administration",
-        detail: "a policy, a grant, a membership, a scope's position, or audit retention changes",
+        detail: "a policy, a grant, a membership, a scope's position, or a retention limit changes",
         carrier: "apply it",
     },
 };

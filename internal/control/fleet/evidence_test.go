@@ -226,8 +226,8 @@ func TestRevokedAgentIsRefusedEverywhere(t *testing.T) { // RC-GOV-15
 	}{
 		{http.MethodPost, protocol.PathReports, protocol.Report{Sequence: 99}},
 		{http.MethodPost, protocol.PathClaims, protocol.Claim{}},
-		{http.MethodPost, protocol.PathOperations + "/" + operation.ID + "/renewals", protocol.Renewal{Attempt: 1}},
-		{http.MethodPost, protocol.PathOperations + "/" + operation.ID + "/results", protocol.Result{Attempt: 1, Status: protocol.StatusSucceeded}},
+		{http.MethodPost, protocol.PathOperations + "/" + operation.ID + "/renewals", protocol.Renewal{Attempt: 1, Placement: 1}},
+		{http.MethodPost, protocol.PathOperations + "/" + operation.ID + "/results", protocol.Result{Attempt: 1, Placement: 1, Status: protocol.StatusSucceeded}},
 		{http.MethodPost, protocol.PathEvidence, protocol.Batch{Journal: diary.id, Records: []protocol.Record{diary.contact(t)}}},
 		{http.MethodGet, protocol.PathBlobs + "/" + operation.Release.Manifest.Files[0].Digest, nil},
 	} {

@@ -1,0 +1,89 @@
+// Package assettest runs an S3-compatible server for tests.
+package assettest
+
+import (
+	"context"
+	"testing"
+	"time"
+
+	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/aws/aws-sdk-go-v2/credentials"
+	"github.com/aws/aws-sdk-go-v2/service/s3"
+	"github.com/moby/moby/api/types/container"
+	"github.com/testcontainers/testcontainers-go"
+	"github.com/testcontainers/testcontainers-go/wait"
+
+	"github.com/vontask/runtime/internal/asset"
+)
+
+const (
+	image = "versity/versitygw:v1.12.0"
+
+	port = "7070/tcp"
+
+	bucket = "assets"
+
+	identifier = "test-access"
+
+	secret = "test-secret-key"
+
+	startTimeout = 3 * time.Minute
+)
+
+// Start serves an empty bucket until the test ends, and skips the test in short mode. A directory keeps the objects on
+// the host instead of in Docker's own storage. An empty one does not.
+func Start(t testing.TB, directory string) asset.Access {
+	t.Helper()
+
+	if testing.Short() {
+		t.Skip("needs an S3-compatible server in Docker, which -short leaves out")
+	}
+
+	ctx, cancel := context.WithTimeout(t.Context(), startTimeout)
+
+	defer cancel()
+
+	started, err := testcontainers.Run(
+		ctx,
+		image,
+		testcontainers.WithEnv(map[string]string{"ROOT_ACCESS_KEY": identifier, "ROOT_SECRET_KEY": secret}),
+		testcontainers.WithEntrypoint("/bin/sh", "-c"),
+		// Host directories may lack extended attributes, so metadata goes beside the objects.
+		testcontainers.WithCmd("mkdir -p /objects /metadata && exec versitygw --port :7070 posix --sidecar /metadata /objects"),
+		testcontainers.WithExposedPorts(port),
+		testcontainers.WithHostConfigModifier(func(host *container.HostConfig) {
+			if directory != "" {
+				host.Binds = append(host.Binds, directory+":/objects")
+			}
+		}),
+		testcontainers.WithWaitStrategy(wait.ForListeningPort(port)),
+	)
+
+	testcontainers.CleanupContainer(t, started)
+
+	if err != nil {
+		t.Fatalf("start S3-compatible server: %v", err)
+	}
+
+	endpoint, err := started.PortEndpoint(ctx, port, "http")
+
+	if err != nil {
+		t.Fatalf("locate S3-compatible server: %v", err)
+	}
+
+	client := s3.New(s3.Options{
+		Region:       "us-east-1",
+		BaseEndpoint: &endpoint,
+		UsePathStyle: true,
+		Credentials:  credentials.NewStaticCredentialsProvider(identifier, secret, ""),
+	})
+
+	if _, err := client.CreateBucket(ctx, &s3.CreateBucketInput{Bucket: aws.String(bucket)}); err != nil {
+		t.Fatalf("create bucket: %v", err)
+	}
+
+	return asset.Access{
+		Bucket: bucket, Endpoint: endpoint, Region: "us-east-1", Prefix: "runtime", Identifier: identifier,
+		Secret: secret, Path: true,
+	}
+}

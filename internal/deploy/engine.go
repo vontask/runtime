@@ -49,6 +49,9 @@ var (
 
 	// ErrUnavailable reports that the requested release was never promoted or confirmed.
 	ErrUnavailable = errors.New("no such local release")
+
+	// ErrSpace reports a release that would not fit on the disk.
+	ErrSpace = errors.New("not enough disk space")
 )
 
 // Substitute replaces variable references. It must fail when content names an undefined variable.
@@ -79,6 +82,9 @@ type Settings struct {
 	Space int64
 
 	Hook Hook
+
+	// Free returns the bytes available below a directory. It asks the operating system by default.
+	Free func(directory string) (int64, error)
 
 	// volatile skips flushes so that tests can interrupt thousands of promotions in reasonable time.
 	volatile bool

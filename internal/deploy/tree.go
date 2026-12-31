@@ -2,6 +2,7 @@ package deploy
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
@@ -34,7 +35,7 @@ const (
 
 const (
 	// renderer changes whenever the same inputs would produce different files, so older trees are not reused.
-	renderer = 2
+	renderer = 3
 
 	// workers bounds concurrent downloads and writes while staging.
 	workers = 4
@@ -55,14 +56,30 @@ type Package struct {
 
 	// Builtins holds the reserved variables that describe the instance.
 	Builtins map[string]string
+
+	// Ports holds a host port by name for workload ports that leave the choice to the agent.
+	Ports map[string]int
+}
+
+// valueSet holds the values for one tree and remembers which of the agent's own it used.
+type valueSet struct {
+	values   map[string]string
+	builtins map[string]string
+
+	mutex sync.Mutex
+	used  map[string]string
 }
 
 // Tree is a rendered release beside the live files.
 type Tree struct {
 	ID string `json:"id"`
 
-	// Inputs identifies the manifest, every variable value, and the renderer that produced the tree.
+	// Inputs identifies the manifest, every declared variable's value, the host ports, and the renderer that produced
+	// the tree.
 	Inputs string `json:"inputs"`
+
+	// Builtins holds the agent's own values that the content refers to. A change in any other needs no new tree.
+	Builtins map[string]string `json:"builtins,omitempty"`
 
 	Files []Entry `json:"files"`
 
@@ -76,7 +93,7 @@ type Tree struct {
 // Prepare downloads and renders a release without touching live files. It returns an existing tree when one was built
 // from the same inputs and still verifies.
 func (engine *Engine) Prepare(ctx context.Context, source Package) (Tree, error) {
-	values, inputs, err := source.resolve()
+	known, inputs, err := source.resolve()
 
 	if err != nil {
 		return Tree{}, err
@@ -91,7 +108,7 @@ func (engine *Engine) Prepare(ctx context.Context, source Package) (Tree, error)
 	for _, name := range slices.Backward(names) {
 		tree, err := engine.read(name)
 
-		if err != nil || tree.Inputs != inputs || engine.verify(tree) != nil {
+		if err != nil || tree.Inputs != inputs || !known.covers(tree.Builtins) || engine.verify(tree) != nil {
 			continue
 		}
 
@@ -100,13 +117,17 @@ func (engine *Engine) Prepare(ctx context.Context, source Package) (Tree, error)
 		return tree, nil
 	}
 
+	if err := engine.checkSpace(source.Manifest.Files); err != nil {
+		return Tree{}, err
+	}
+
 	id, err := engine.name()
 
 	if err != nil {
 		return Tree{}, err
 	}
 
-	tree, err := engine.build(ctx, id, inputs, source.Manifest, values)
+	tree, err := engine.build(ctx, id, inputs, source, known)
 
 	if err != nil {
 		// Recovery also removes an unready tree, so a failure here loses nothing.
@@ -143,8 +164,8 @@ func (engine *Engine) build(
 	ctx context.Context,
 	id string,
 	inputs string,
-	manifest release.Manifest,
-	values map[string]string,
+	source Package,
+	known *valueSet,
 ) (Tree, error) {
 	directory := path.Join(treesPath, id)
 
@@ -152,17 +173,23 @@ func (engine *Engine) build(
 		return Tree{}, err
 	}
 
-	files, err := engine.stage(ctx, path.Join(directory, contentName), manifest.Files, values)
+	files, err := engine.stage(ctx, path.Join(directory, contentName), source.Manifest.Files, known)
 
 	if err != nil {
 		return Tree{}, err
 	}
 
-	workload := manifest.Workload
+	workload := source.Manifest.Workload
 	workload.Environment = maps.Clone(workload.Environment)
+	workload.Ports = slices.Clone(workload.Ports)
+
+	for index := range workload.Ports {
+		port := &workload.Ports[index]
+		port.Host = cmp.Or(port.Host, source.Ports[port.Name])
+	}
 
 	for _, name := range slices.Sorted(maps.Keys(workload.Environment)) {
-		content, err := engine.settings.Substitute([]byte(workload.Environment[name]), values)
+		content, err := engine.settings.Substitute(known.mix([]byte(workload.Environment[name])))
 
 		if err != nil {
 			return Tree{}, fmt.Errorf("%w: environment variable %s: %w", ErrInvalid, name, err)
@@ -171,7 +198,7 @@ func (engine *Engine) build(
 		workload.Environment[name] = string(content)
 	}
 
-	tree := Tree{ID: id, Inputs: inputs, Files: files}
+	tree := Tree{ID: id, Inputs: inputs, Builtins: known.used, Files: files}
 	tree.Workload, err = engine.state.encode(path.Join(directory, workloadName), workload)
 
 	if err != nil {
@@ -193,7 +220,7 @@ func (engine *Engine) stage(
 	ctx context.Context,
 	directory string,
 	files []release.File,
-	values map[string]string,
+	known *valueSet,
 ) ([]Entry, error) {
 	scope, cancel := context.WithCancel(ctx)
 
@@ -208,7 +235,7 @@ func (engine *Engine) stage(
 	for range min(workers, len(files)) {
 		group.Go(func() {
 			for index := range indexes {
-				entries[index], failures[index] = engine.render(scope, directory, files[index], values)
+				entries[index], failures[index] = engine.render(scope, directory, files[index], known)
 
 				if failures[index] != nil && !errors.Is(failures[index], ErrInvalid) {
 					cancel()
@@ -243,7 +270,7 @@ func (engine *Engine) render(
 	ctx context.Context,
 	directory string,
 	file release.File,
-	values map[string]string,
+	known *valueSet,
 ) (Entry, error) {
 	target := path.Join(directory, file.Path)
 
@@ -251,8 +278,14 @@ func (engine *Engine) render(
 		return Entry{}, err
 	}
 
+	open := engine.settings.Objects.Open
+
+	if file.Asset {
+		open = engine.settings.Objects.OpenAsset
+	}
+
 	for attempt := 0; ; attempt++ {
-		object, err := engine.settings.Objects.Open(ctx, file.Digest, file.Size)
+		object, err := open(ctx, file.Digest, file.Size)
 
 		if err != nil {
 			return Entry{}, fmt.Errorf("file %q: %w", file.Path, err)
@@ -261,7 +294,7 @@ func (engine *Engine) render(
 		entry := Entry{Path: file.Path, Digest: file.Digest, Size: file.Size, Executable: file.Executable}
 
 		if file.Template {
-			entry, err = engine.expand(object, target, file, values)
+			entry, err = engine.expand(object, target, file, known)
 		} else {
 			_, err = engine.state.replace(target, object, stateMode(file.Executable), file.Digest)
 		}
@@ -287,7 +320,7 @@ func (engine *Engine) expand(
 	source io.Reader,
 	target string,
 	file release.File,
-	values map[string]string,
+	known *valueSet,
 ) (Entry, error) {
 	content, err := io.ReadAll(source)
 
@@ -299,7 +332,7 @@ func (engine *Engine) expand(
 		return Entry{}, fmt.Errorf("%w: cached template does not match its digest", ErrDamaged)
 	}
 
-	content, err = engine.settings.Substitute(content, values)
+	content, err = engine.settings.Substitute(known.mix(content))
 
 	if err != nil {
 		return Entry{}, fmt.Errorf("%w: %w", ErrInvalid, err)
@@ -314,6 +347,33 @@ func (engine *Engine) expand(
 		Executable: file.Executable,
 		Rendered:   true,
 	}, err
+}
+
+// mix returns the arguments of Substitute and notes which builtins the content names. Noting an escaped one too only
+// means that a tree is rendered again without need.
+func (known *valueSet) mix(content []byte) ([]byte, map[string]string) {
+	known.mutex.Lock()
+
+	defer known.mutex.Unlock()
+
+	for name, value := range known.builtins {
+		if bytes.Contains(content, []byte("${"+name+"}")) {
+			known.used[name] = value
+		}
+	}
+
+	return content, known.values
+}
+
+// covers reports whether a tree that used these builtins would look the same now.
+func (known *valueSet) covers(used map[string]string) bool {
+	for name, value := range used {
+		if current, exists := known.builtins[name]; !exists || current != value {
+			return false
+		}
+	}
+
+	return true
 }
 
 // load returns a tree only when its marker, manifest, workload, and every file still agree.
@@ -413,11 +473,12 @@ func (engine *Engine) name() (string, error) {
 	return fmt.Sprintf("%020d-%s", engine.settings.Now().UnixNano(), hex.EncodeToString(suffix)), nil
 }
 
-// resolve validates the package and returns its variable values with a digest of everything that affects rendering.
-func (source Package) resolve() (map[string]string, string, error) {
+// resolve validates the package and returns its variable values with a digest of everything that affects rendering
+// except builtins.
+func (source Package) resolve() (*valueSet, string, error) {
 	manifest := source.Manifest
 
-	if manifest.Format != release.Format {
+	if manifest.Format != release.Format && manifest.Format != release.FormatAssets {
 		return nil, "", fmt.Errorf("%w: unsupported manifest format %d", ErrInvalid, manifest.Format)
 	}
 
@@ -455,19 +516,22 @@ func (source Package) resolve() (map[string]string, string, error) {
 		values[variable.Name] = value
 	}
 
-	maps.Copy(values, source.Builtins)
-
 	inputs, err := json.Marshal(struct {
 		Renderer int
 		Digest   string
 		Values   map[string]string
-	}{renderer, digest, values})
+		Ports    map[string]int
+	}{renderer, digest, values, source.Ports})
 
 	if err != nil {
 		return nil, "", err
 	}
 
-	return values, release.HashContent(inputs), nil
+	maps.Copy(values, source.Builtins)
+
+	known := &valueSet{values: values, builtins: source.Builtins, used: make(map[string]string)}
+
+	return known, release.HashContent(inputs), nil
 }
 
 // checkFiles rejects trees that some supported filesystem could not represent.
@@ -477,6 +541,10 @@ func checkFiles(files []release.File) error {
 	for _, file := range files {
 		if err := release.CheckPath(file.Path); err != nil {
 			return fmt.Errorf("%w: %w", ErrInvalid, err)
+		}
+
+		if file.Asset && file.Template {
+			return fmt.Errorf("%w: asset %q cannot be a template", ErrInvalid, file.Path)
 		}
 
 		folded := strings.ToLower(file.Path)

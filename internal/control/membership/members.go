@@ -225,7 +225,7 @@ func (handler *Handler) DeleteMember(
 	httpapi.Respond(w, r, http.StatusNoContent, nil)
 }
 
-// RemoveMember ends a membership and every grant that came with it, as the context's principal.
+// RemoveMember ends a membership, its grants, and the member's API tokens, as the context's principal.
 func (handler *Handler) RemoveMember(ctx context.Context, tx pgx.Tx, workspace uuid.UUID, user uuid.UUID) error {
 	const read = `
 		SELECT EXISTS (SELECT 1 FROM members WHERE workspace_id = $1 AND user_id = $2),
@@ -274,6 +274,10 @@ func (handler *Handler) RemoveMember(ctx context.Context, tx pgx.Tx, workspace u
 		return err
 	}
 
+	if err := disarm(ctx, tx, workspace, user); err != nil {
+		return err
+	}
+
 	return audit.Write(ctx, tx, audit.Record{
 		Workspace: workspace,
 		Action:    "member.deleted",
@@ -291,12 +295,49 @@ func serialise(ctx context.Context, tx pgx.Tx, workspace uuid.UUID) error {
 	return nil
 }
 
-// retain fails when no user would administer the whole workspace. A token does not count because it can expire.
+// disarm revokes the API tokens of somebody who left. They know the values, and the tokens act for them.
+func disarm(ctx context.Context, tx pgx.Tx, workspace uuid.UUID, user uuid.UUID) error {
+	const statement = `
+		UPDATE tokens SET revoked_at = now()
+		WHERE workspace_id = $1 AND owner_id = $2 AND revoked_at IS NULL RETURNING id`
+
+	rows, err := tx.Query(ctx, statement, workspace, user)
+
+	if err != nil {
+		return fmt.Errorf("revoke tokens: %w", err)
+	}
+
+	revoked, err := pgx.CollectRows(rows, pgx.RowTo[uuid.UUID])
+
+	if err != nil {
+		return fmt.Errorf("revoke tokens: %w", err)
+	}
+
+	for _, id := range revoked {
+		err := audit.Write(ctx, tx, audit.Record{
+			Workspace: workspace,
+			Action:    "token.revoked",
+			Kind:      "token",
+			Resource:  id,
+			Details:   map[string]any{"ownerId": user},
+		})
+
+		if err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// retain fails when no user would administer the whole workspace. A token does not count because it can expire, and a
+// mapped grant does not because the provider can take it away.
 func retain(ctx context.Context, tx pgx.Tx, workspace uuid.UUID) error {
 	const statement = `
 		SELECT EXISTS (
 			SELECT 1 FROM grants g JOIN workspaces w ON w.id = g.workspace_id AND w.root_scope_id = g.scope_id
 			WHERE g.workspace_id = $1 AND g.role = 'admin' AND g.user_id IS NOT NULL AND g.environment_id IS NULL
+				AND g.mapping_id IS NULL
 		)`
 
 	var retained bool

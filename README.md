@@ -23,12 +23,14 @@ configuration, deploying it, rolling back a failed release, and following each s
 
 - **Configuration:** drafts, inheritance across groups and environments, semantic patches, variables, encrypted secrets,
   and reproducible releases.
+- **Assets:** resumable uploads of plugins, archives, and worlds to a local directory or S3-compatible storage, with
+  versions that configuration can inherit and override.
 - **Deployment:** placement, limited rollouts, readiness checks, crash recovery, and rollback, for Docker containers
   and for files that another system runs.
 - **Control:** scoped permissions, optional approval policies, and a tamper-evident audit log.
 
-Not available yet: Pterodactyl and other providers, storage for large assets, lifecycle hooks, metrics,
-and Loop, which will reconcile changes made directly on instances. The [roadmap](ROADMAP.md) has the exact status.
+Not available yet: Pterodactyl and other providers, lifecycle hooks, metrics, and Loop, which will reconcile changes
+made directly on instances. The [roadmap](ROADMAP.md) has the exact status.
 
 ## Development
 

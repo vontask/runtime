@@ -1,13 +1,16 @@
 package fleet_test
 
 import (
+	"encoding/hex"
 	"encoding/json"
 	"net/http"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/vontask/runtime/internal/control/controltest"
+	"github.com/vontask/runtime/internal/control/credential"
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
 	"github.com/vontask/runtime/internal/protocol"
 	"github.com/vontask/runtime/internal/release"
@@ -26,14 +29,16 @@ func TestWholeControlPlane(t *testing.T) {
 	controltest.Expect[generated.Target](t, root, 200, http.MethodPut, target, object{"replicas": 1, "provider": "docker"})
 	created := controltest.Expect[generated.EnrolmentCreated](t, root, 201, http.MethodPost, prefix+"/enrolments", object{"name": "one"})
 
-	status, content := transmit(t, http.MethodPost, control.URL+protocol.PathEnrol, protocol.Enrolment{Token: created.Token}, http.Header{})
+	value, digest := credential.Generate(credential.PrefixAgent)
+	status, content := transmit(t, http.MethodPost, control.URL+protocol.PathEnrol,
+		protocol.Enrolment{Token: created.Token, Credential: hex.EncodeToString(digest)}, http.Header{})
 	var identity protocol.Identity
 	if err := json.Unmarshal(content, &identity); err != nil || status != 201 {
 		t.Fatalf("enrol: %d %s", status, content)
 	}
-	header := http.Header{"Authorization": {"Bearer " + identity.Credential}, protocol.HeaderVersion: {"1"}}
+	header := http.Header{"Authorization": {"Bearer " + value}, protocol.HeaderVersion: {strconv.Itoa(protocol.Version)}}
 	report := protocol.Report{Sequence: 1, Capacity: release.Resources{MemoryBytes: 1 << 30}, Providers: docker()}
-	if status, content := transmit(t, http.MethodPost, control.URL+protocol.PathReports, report, header); status != 204 {
+	if status, content := transmit(t, http.MethodPost, control.URL+protocol.PathReports, report, header); status != 200 {
 		t.Fatalf("report: %d %s", status, content)
 	}
 
@@ -70,7 +75,7 @@ func TestWholeControlPlane(t *testing.T) {
 	if status, content := transmit(t, http.MethodGet, control.URL+blob, nil, header); status != 200 || string(content) != "${token}" {
 		t.Fatalf("blob: %d %s", status, content)
 	}
-	result := protocol.Result{Attempt: 1, Status: protocol.StatusSucceeded, Instance: &protocol.Instance{
+	result := protocol.Result{Attempt: 1, Placement: 1, Status: protocol.StatusSucceeded, Instance: &protocol.Instance{
 		ID: operation.InstanceID, State: protocol.StateRunning, Ready: true, ReleaseID: operation.Release.ID,
 	}}
 	if status, content := transmit(t, http.MethodPost, control.URL+protocol.PathOperations+"/"+operation.ID+"/results", result, header); status != 204 {
@@ -81,7 +86,7 @@ func TestWholeControlPlane(t *testing.T) {
 		t.Fatalf("the deployment is %s", found.State)
 	}
 	time.Sleep(50 * time.Millisecond)
-	for _, value := range []string{identity.Credential, created.Token, secretValue} {
+	for _, value := range []string{value, created.Token, secretValue} {
 		if strings.Contains(control.Logs.String(), value) {
 			t.Fatal("a credential or secret was logged")
 		}

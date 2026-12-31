@@ -65,9 +65,12 @@ var retentions = view[client.AuditRetention]{
 }
 
 var verifications = view[client.AuditVerification]{
-	titles: []string{"VALID", "CHECKED", "PENDING", "THROUGH", "PRUNED THROUGH", "PROBLEM"},
+	titles: []string{
+		"VALID", "INTACT", "CHECKED", "PENDING", "UNPROVEN", "THROUGH", "PRUNED THROUGH", "BREAKS", "PROBLEM", "SEQUENCE",
+	},
 	row: func(item client.AuditVerification) []string {
-		var through, pruned, problem string
+		var through, pruned, problem, sequence string
+		var breaks int
 
 		if item.Checkpoint != nil {
 			through = number(item.Checkpoint.Sequence)
@@ -79,17 +82,25 @@ var verifications = view[client.AuditVerification]{
 
 		if item.Problem != nil {
 			problem = item.Problem.Code
+			sequence = number(item.Problem.Sequence)
+		}
+
+		if item.Breaks != nil {
+			breaks = len(*item.Breaks)
 		}
 
 		return []string{
-			strconv.FormatBool(item.Valid), number(item.Checked), number(item.Pending), through, pruned, problem,
+			strconv.FormatBool(item.Valid), strconv.FormatBool(item.Intact), number(item.Checked), number(item.Pending),
+			number(item.Unproven), through, pruned, number(breaks), problem, sequence,
 		}
 	},
 	name: func(item client.AuditVerification) string { return strconv.FormatBool(item.Valid) },
 }
 
 var reports = view[ledger.Report]{
-	titles: []string{"VALID", "COMPLETE", "CHAIN", "RECORDS", "AFTER", "THROUGH", "PROBLEM"},
+	titles: []string{
+		"VALID", "INTACT", "COMPLETE", "CHAIN", "RECORDS", "UNPROVEN", "AFTER", "THROUGH", "BREAKS", "PROBLEM",
+	},
 	row: func(item ledger.Report) []string {
 		problem := ""
 
@@ -98,19 +109,21 @@ var reports = view[ledger.Report]{
 		}
 
 		return []string{
-			strconv.FormatBool(item.Valid), strconv.FormatBool(item.Complete), item.Chain, number(item.Records),
-			number(item.After), number(item.Through), problem,
+			strconv.FormatBool(item.Valid), strconv.FormatBool(item.Intact), strconv.FormatBool(item.Complete), item.Chain,
+			number(item.Records), number(item.Unproven), number(item.After), number(item.Through),
+			number(len(item.Breaks)), problem,
 		}
 	},
 	name: func(item ledger.Report) string { return strconv.FormatBool(item.Valid) },
 }
 
 var healths = view[client.AuditHealth]{
-	titles: []string{"HEALTHY", "PENDING", "LAG SECONDS", "BROKEN CHAINS", "FAILED CHECKS", "LOST REFUSALS"},
+	titles: []string{"HEALTHY", "PENDING", "LAG SECONDS", "BROKEN CHAINS", "FAILED CHECKS", "LOST REFUSALS", "FAILING DESTINATIONS"},
 	row: func(item client.AuditHealth) []string {
 		return []string{
 			strconv.FormatBool(item.Healthy), number(item.PendingRecords), number(item.SealingLagSeconds),
 			number(item.BrokenChains), number(item.VerificationFailures), number(item.LostRefusals),
+			number(item.FailingDestinations),
 		}
 	},
 	name: func(item client.AuditHealth) string { return strconv.FormatBool(item.Healthy) },
@@ -248,7 +261,7 @@ func (cli *console) audit() *cobra.Command {
 	return group(
 		"audit", "Read, export, and verify the audit history.",
 		cli.auditListing(), cli.auditExport(), cli.auditVerification(), cli.auditInspection(), cli.auditCheckpoint(),
-		cli.auditKey(), cli.auditRetention(), cli.auditHealth(),
+		cli.auditKey(), cli.auditRetention(), cli.auditHealth(), cli.auditRestart(), cli.auditDestinations(),
 	)
 }
 
@@ -429,8 +442,18 @@ func (cli *console) auditVerification() *cobra.Command {
 			return err
 		}
 
-		if err := show(cli, verifications, result); err != nil || result.value.Valid {
+		if err := show(cli, verifications, result); err != nil {
 			return err
+		}
+
+		if result.value.Breaks != nil {
+			for _, found := range *result.value.Breaks {
+				cli.broken(found.Segment, found.Code, found.Sequence, found.Actor, found.At, optional(found.Reason))
+			}
+		}
+
+		if result.value.Valid {
+			return nil
 		}
 
 		problem := client.AuditProblem{Code: "unknown", Message: "The server gave no reason."}
@@ -452,6 +475,16 @@ func (cli *console) auditVerification() *cobra.Command {
 
 func bindCheckpoint(cmd *cobra.Command, target *string) {
 	cmd.Flags().StringVar(target, "checkpoint", "", "file with a checkpoint saved earlier as JSON")
+}
+
+// broken says on standard error that an earlier break was accepted, because the log is valid in spite of it.
+func (cli *console) broken(segment int64, code string, sequence int64, actor string, at time.Time, reason string) {
+	if reason == "" {
+		reason = "no reason was given"
+	}
+
+	cli.note("Segment %d starts after a break (%s at sequence %d), accepted by %s on %s: %s",
+		segment, code, sequence, actor, moment(at), reason)
 }
 
 func unproven(code string, sequence int64, message string) error {
@@ -543,6 +576,10 @@ func (cli *console) auditInspection() *cobra.Command {
 
 			if err := show(cli, reports, record[ledger.Report]{value: report, raw: raw}); err != nil {
 				return err
+			}
+
+			for _, found := range report.Breaks {
+				cli.broken(found.Segment, found.Code, found.Sequence, found.Actor.Name, found.At, found.Reason)
 			}
 
 			if report.Problem != nil {

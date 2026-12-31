@@ -5,9 +5,11 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"github.com/vontask/runtime/internal/deploy"
@@ -36,6 +38,8 @@ const (
 
 	codePrepare = "preparation_failed"
 
+	codeSpace = "insufficient_space"
+
 	codeDamaged = "instance_damaged"
 
 	codeObstructed = "path_obstructed"
@@ -45,6 +49,10 @@ const (
 	codeStart = "start_failed"
 
 	codeProvider = "provider_failed"
+
+	codePorts = "ports_exhausted"
+
+	codeNetworks = "networks_exhausted"
 
 	codeUnsupported = "unsupported"
 
@@ -59,6 +67,10 @@ const (
 	codeAbandoned = "abandoned"
 
 	codeSuperseded = "superseded"
+
+	codeUncertain = "outcome_unknown"
+
+	codeFenced = "placement_superseded"
 
 	codeInternal = "internal"
 )
@@ -230,6 +242,16 @@ func (task *errand) begin() error {
 		return context.Cause(task.soft)
 	}
 
+	task.item.mutex.Lock()
+
+	fenced := task.item.fence > task.operation.Placement
+
+	task.item.mutex.Unlock()
+
+	if fenced {
+		return fail(codeFenced, errFenced)
+	}
+
 	if err := task.agent.journal.Append(task.record(protocol.PhaseAnnounced), ordinary); err != nil {
 		task.agent.logger.Error("An operation could not be announced.", "operation", task.operation.ID, "error", err)
 
@@ -251,7 +273,11 @@ func (task *errand) witness(action, label, code string, act func() error) error 
 }
 
 func (task *errand) conclude(err error) protocol.Result {
-	result := protocol.Result{Attempt: task.operation.Attempt, Status: protocol.StatusSucceeded}
+	result := protocol.Result{
+		Attempt:   task.operation.Attempt,
+		Placement: task.operation.Placement,
+		Status:    protocol.StatusSucceeded,
+	}
 
 	if err != nil {
 		var problem *trouble
@@ -298,11 +324,19 @@ func (task *errand) run() (*protocol.Result, error) {
 
 	task.deed, err = task.agent.ledger.enter(task.operation)
 
+	if errors.Is(err, errLedger) {
+		if err = task.agent.mend(item.id); err == nil {
+			task.deed, err = task.agent.ledger.enter(task.operation)
+		}
+	}
+
 	switch {
 	case errors.Is(err, errRepeated):
 		return nil, err
 	case errors.Is(err, errSuperseded):
 		return task.finish(fail(codeSuperseded, err))
+	case errors.Is(err, errFenced):
+		return task.finish(fail(codeFenced, err))
 	case err != nil:
 		return task.finish(fail(codeInternal, err))
 	}
@@ -319,7 +353,56 @@ func (task *errand) run() (*protocol.Result, error) {
 		return &result, nil
 	}
 
+	if err := task.agent.rebuild(task.soft, item); err != nil {
+		return task.finish(fail(codeProvider, fmt.Errorf("recover instance: %w", err)))
+	}
+
+	if err := task.accept(); err != nil {
+		return task.finish(err)
+	}
+
 	return task.finish(task.perform())
+}
+
+// accept records the operation's placement before anything acts on it, and refuses one older than the agent knows.
+func (task *errand) accept() error {
+	task.item.mutex.Lock()
+
+	settled := task.item.settled
+	known := max(settled.Placement, settled.Fenced, task.item.fence)
+
+	task.item.mutex.Unlock()
+
+	placement := task.operation.Placement
+
+	if placement < known {
+		return fail(codeFenced, errFenced)
+	}
+
+	if placement == settled.Placement && settled.Fenced == 0 {
+		return nil
+	}
+
+	// Recovery leaves a fenced instance alone, so whatever was interrupted before the fence still has to be repaired.
+	if settled.Fenced > 0 {
+		task.item.update(func() { task.item.recovered = false })
+	}
+
+	settled.Placement = placement
+	settled.Fenced = 0
+
+	// An instance without files has nothing to protect yet. Deploying to it stores the placement.
+	if _, err := os.Stat(task.item.directory); errors.Is(err, fs.ErrNotExist) {
+		task.item.update(func() { task.item.settled = settled })
+
+		return nil
+	}
+
+	if err := task.item.persist(settled); err != nil {
+		return fail(codeInternal, err)
+	}
+
+	return nil
 }
 
 // finish records how the attempt ended and decides whether the control plane gets a result.
@@ -374,12 +457,6 @@ func (task *errand) perform() error {
 		return task.remove()
 	}
 
-	settled := task.item.settlement()
-
-	if settled.Provider != "" && settled.Provider != task.operation.Provider {
-		return fail(codeUnsupported, fmt.Errorf("the instance belongs to provider %q", settled.Provider))
-	}
-
 	task.item.mutex.Lock()
 
 	recovered := task.item.recovered
@@ -390,6 +467,12 @@ func (task *errand) perform() error {
 		if err := task.agent.repair(task.soft, task.item); err != nil {
 			return fail(codeProvider, fmt.Errorf("recover instance: %w", err))
 		}
+	}
+
+	settled := task.item.settlement()
+
+	if settled.Provider != "" && settled.Provider != task.operation.Provider {
+		return fail(codeUnsupported, fmt.Errorf("the instance belongs to provider %q", settled.Provider))
 	}
 
 	engine, err := task.agent.open(task.item)
@@ -450,16 +533,33 @@ func (task *errand) deploy(engine *deploy.Engine) error {
 		return task.renounce(engine)
 	}
 
+	if task.deed.Doubtful {
+		state, err := engine.State()
+
+		if err != nil {
+			return task.interpret(codePromote, err)
+		}
+
+		// Trying again would take the application down a second time for a release that already failed.
+		if state.Previous.Release == source.ID && state.Active.Release != source.ID {
+			return fail(codeUncertain, errors.New("an earlier attempt replaced this release, and its record was lost"))
+		}
+	}
+
 	task.journey.record("prepare", "Preparing the release.")
+
+	builtins, ports, err := task.supply(source.Manifest.Workload)
+
+	if err != nil {
+		return err
+	}
 
 	tree, err := engine.Prepare(task.soft, deploy.Package{
 		Digest:   source.Digest,
 		Manifest: source.Manifest,
 		Secrets:  source.Secrets,
-		Builtins: map[string]string{
-			"runtime.instance.id":   task.operation.InstanceID,
-			"runtime.instance.name": task.operation.Name,
-		},
+		Builtins: builtins,
+		Ports:    ports,
 	})
 
 	if err != nil {
@@ -472,8 +572,20 @@ func (task *errand) deploy(engine *deploy.Engine) error {
 		return task.interpret(codePrepare, err)
 	}
 
-	settled := settlement{Provider: task.operation.Provider, Name: task.operation.Name}
-	spec := Spec{Instance: task.item.id, Name: settled.Name, Directory: liveDirectory(task.item), Workload: workload}
+	settled := settlement{
+		Provider:  task.operation.Provider,
+		Name:      task.operation.Name,
+		Placement: task.operation.Placement,
+		Ports:     ports,
+	}
+
+	spec := Spec{
+		Instance:  task.item.id,
+		Owner:     task.agent.id,
+		Name:      settled.Name,
+		Directory: liveDirectory(task.item),
+		Workload:  workload,
+	}
 
 	if err := task.provider.Prepare(task.soft, spec); err != nil {
 		return task.interpret(codeProvider, err)
@@ -508,6 +620,7 @@ func (task *errand) deploy(engine *deploy.Engine) error {
 	task.desired = task.item.settlement().Running
 	settled.Interrupted = true
 	settled.Running = task.operation.Running
+	settled.Incoming = deploy.Pointer{Tree: tree.ID, Release: source.ID}
 
 	if err := task.item.persist(settled); err != nil {
 		return fail(codeInternal, err)
@@ -778,7 +891,7 @@ func (task *errand) renounce(engine *deploy.Engine) error {
 		return err
 	}
 
-	settled := task.item.settlement()
+	settled := task.item.settlement().conclude()
 	settled.Interrupted = true
 	settled.Running = task.operation.Running
 
@@ -797,6 +910,7 @@ func (task *errand) renounce(engine *deploy.Engine) error {
 // unless the instance is damaged.
 func (task *errand) restore(engine *deploy.Engine, settled settlement, before Observation, cause error) error {
 	settled.Running = false
+	settled.Incoming = deploy.Pointer{}
 
 	if !task.assess(engine) {
 		return task.abort(settled, cause, "the previous files could not be restored, so it was left stopped")
@@ -806,6 +920,13 @@ func (task *errand) restore(engine *deploy.Engine, settled settlement, before Ob
 		settled.Running = task.desired
 
 		return task.abort(settled, cause, "the previous release is still in place")
+	}
+
+	// An interruption from here on must start the previous release instead of trying the promotion again.
+	settled.Running = true
+
+	if err := task.item.persist(settled); err != nil {
+		task.agent.logger.Error("Recording a failed promotion failed.", "instance", task.item.id, "error", err)
 	}
 
 	return task.revive(engine, settled, cause, true)
@@ -899,10 +1020,7 @@ func (task *errand) abort(settled settlement, cause error, outcome string) error
 }
 
 func (task *errand) settle(settled settlement) error {
-	settled.Interrupted = false
-	settled.Condemned = ""
-
-	return task.item.persist(settled)
+	return task.item.persist(settled.conclude())
 }
 
 func (task *errand) start(engine *deploy.Engine, restart bool) error {
@@ -926,11 +1044,15 @@ func (task *errand) start(engine *deploy.Engine, restart bool) error {
 		return task.interpret(codeProvider, err)
 	}
 
+	if restart && task.deed.Doubtful && !task.deed.Restarting && before.running() {
+		return fail(codeUncertain, errors.New("an earlier attempt may have restarted the application, so it was left running"))
+	}
+
 	if err := task.begin(); err != nil {
 		return err
 	}
 
-	settled := task.item.settlement()
+	settled := task.item.settlement().conclude()
 	settled.Interrupted = true
 	settled.Running = true
 
@@ -995,12 +1117,25 @@ func (task *errand) remove() error {
 		}
 	}
 
+	if task.deed.Doubtful && task.deed.Retired == "" {
+		// Files at both locations mean that the removal happened and something newer exists.
+		retired, err := task.agent.retired(task.item.id)
+
+		if err != nil {
+			return fail(codeInternal, err)
+		}
+
+		if _, err := os.Lstat(task.item.directory); err == nil && len(retired) > 0 {
+			return fail(codeUncertain, errors.New("an earlier attempt removed the instance, and its files exist again"))
+		}
+	}
+
 	if err := task.halt(); err != nil {
 		return err
 	}
 
 	if task.deed.Retired == "" {
-		task.deed.Retired = task.agent.clock.Now().UTC().Format("20060102T150405Z") + "-" + task.item.id
+		task.deed.Retired = task.agent.clock.Now().UTC().Format(stamp) + "-" + task.item.id
 
 		if err := task.agent.ledger.amend(task.item.id, task.deed); err != nil {
 			return fail(codeInternal, err)
@@ -1058,8 +1193,12 @@ func (task *errand) interpret(code string, err error) error {
 		return fail(codeUndefined, err)
 	case errors.Is(err, deploy.ErrInvalid), errors.Is(err, ErrWorkload):
 		return fail(codeInvalid, err)
+	case errors.Is(err, ErrNetworks):
+		return fail(codeNetworks, err)
 	case errors.Is(err, deploy.ErrObstructed):
 		return fail(codeObstructed, err)
+	case errors.Is(err, deploy.ErrSpace), errors.Is(err, syscall.ENOSPC):
+		return fail(codeSpace, err)
 	case errors.Is(err, deploy.ErrUnavailable):
 		return fail(codeMissing, err)
 	default:

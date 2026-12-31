@@ -1,7 +1,7 @@
 import {useQuery} from "@tanstack/react-query";
 import {useMemo} from "react";
 
-import {grantsQuery, membersQuery, policiesQuery} from "@/api/queries";
+import {grantsQuery, membersQuery, policiesQuery, rolesQuery} from "@/api/queries";
 import {useWorkspace} from "@/app/workspace";
 import {describePath} from "@/features/scopes/place-field";
 
@@ -19,6 +19,7 @@ export function useDirectory(): Lookup {
     const administers: boolean = holds("access.manage");
     const members = useQuery({...membersQuery(id), enabled: administers});
     const grants = useQuery({...grantsQuery(id), enabled: administers});
+    const roles = useQuery({...rolesQuery(id), enabled: administers});
     const policies = useQuery({...policiesQuery(id), enabled: holds("config.read")});
 
     return useMemo(() => {
@@ -48,6 +49,7 @@ export function useDirectory(): Lookup {
             nameSubject: subjectId => names.get(subjectId ?? "") ?? subjects.get(subjectId ?? ""),
             findPolicy: policyId => policies.data?.find(policy => policy.id === policyId),
             findGrant: grantId => grants.data?.find(grant => grant.id === grantId),
+            findRole: roleId => roleId === undefined ? undefined : roles.data?.items.find(role => role.id === roleId),
         };
-    }, [members.data, grants.data, policies.data, principal, findScope, name]);
+    }, [members.data, grants.data, roles.data, policies.data, principal, findScope, name]);
 }

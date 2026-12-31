@@ -140,5 +140,6 @@ func describeMachine(host *machine) generated.CapacityAgent {
 		Available: describeResources(
 			max(host.total.memory-host.used.memory, 0), max(host.total.cpu-host.used.cpu, 0),
 		),
+		FreeInstances: host.spare(),
 	}
 }

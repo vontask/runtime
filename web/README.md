@@ -1,7 +1,8 @@
 # Runtime Dashboard
 
 The web interface of Vontask Runtime. It uses only the public API in `api/openapi.yaml`. Read
-[`+docs/interface-design.md`](+docs/interface-design.md) before changing anything a person sees.
+[`+docs/interface-design.md`](+docs/interface-design.md) before changing anything a person sees, and
+[`+docs/accessibility.md`](+docs/accessibility.md) for how keyboard use, focus, announcements, and contrast are checked.
 
 ## Commands
 
@@ -12,7 +13,7 @@ Run these from `web/`.
 | `pnpm dev` | Serves the dashboard and proxies `/api` to `RUNTIME_SERVER_URL`, by default `http://127.0.0.1:8080` |
 | `pnpm build` | Type-checks and writes `dist/` |
 | `pnpm test` | Runs unit and component tests |
-| `pnpm test:visual` | Checks every screen in both themes and two sizes, and writes screenshots to `../.data/screenshots` |
+| `pnpm test:visual` | Builds `dist/`, then checks every screen in both themes and two sizes, and writes screenshots to `../.data/screenshots` |
 | `pnpm lint` | Runs ESLint |
 | `pnpm typecheck` | Runs the TypeScript compiler |
 | `pnpm generate` | Regenerates `src/api/generated` from the API contract |

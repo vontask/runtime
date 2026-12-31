@@ -43,7 +43,7 @@ function answerAudit(part: string | undefined): unknown {
         case "checkpoint":
             return data.checkpoint;
         case "verification":
-            return {valid: true, checked: 18_204, pending: 3, checkpoint: data.checkpoint};
+            return {valid: true, intact: true, unproven: 0, checked: 18_204, pending: 3, checkpoint: data.checkpoint};
         case "health":
             return data.health;
         case "key":
@@ -136,9 +136,20 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
 
         return id === undefined ? page(data.secrets) : find(data.secrets, id);
     },
+    retention: (_, [, part]) => part === "preview"
+        ? {releases: 12, versions: 5, dueVersions: 2, size: 184_320_000}
+        : {releaseCount: 50, releaseDays: 90, graceDays: 14},
+    assets: (_, [, id, part]) => {
+        if (part === "versions") {
+            return page(data.assetVersions);
+        }
+
+        return id === undefined ? page(data.assets) : find(data.assets, id);
+    },
     members: () => page(data.members),
     grants: () => page(data.grants),
     tokens: () => page(data.tokens),
+    roles: () => page(data.roles),
     proposals: (_, [, id, part]) => {
         if (part === "decisions") {
             return page(data.decisions);
@@ -190,6 +201,10 @@ export async function serve(target: Page, overrides: Overrides = {}): Promise<vo
             await answer(route, data.principal());
         } else if (path === "setup") {
             await answer(route, {required: false});
+        } else if (path === "sign-in-methods") {
+            await answer(route, data.methods);
+        } else if (path === "me/security") {
+            await answer(route, data.security);
         } else if (path === "version") {
             await answer(route, {version: "0.4.0"});
         } else if (path === "audit" || path.startsWith("audit/")) {

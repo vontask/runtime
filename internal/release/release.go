@@ -7,6 +7,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
+	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -14,6 +16,9 @@ import (
 
 // Format identifies the manifest layout. Agents refuse a format they do not know.
 const Format = 1
+
+// FormatAssets adds files whose bytes are in asset storage. A manifest without any keeps Format, and so its digest.
+const FormatAssets = 2
 
 // ErrPath reports a path that cannot be written safely on every supported filesystem.
 var ErrPath = errors.New("invalid path")
@@ -40,6 +45,9 @@ type File struct {
 	Executable bool `json:"executable,omitempty"`
 
 	Template bool `json:"template,omitempty"`
+
+	// Asset is true when the bytes are in asset storage. Such a file is never a template.
+	Asset bool `json:"asset,omitempty"`
 }
 
 // Variable holds either a public literal or a reference to one exact secret version.
@@ -64,6 +72,9 @@ type Workload struct {
 	Image string `json:"image,omitempty"`
 
 	Command []string `json:"command,omitempty"`
+
+	// User is a numeric user, or user and group joined by a colon, that replaces the image's own.
+	User string `json:"user,omitempty"`
 
 	Environment map[string]string `json:"environment,omitempty"`
 
@@ -129,6 +140,22 @@ func EncodeManifest(manifest Manifest) ([]byte, string, error) {
 	}
 
 	return content, HashContent(content), nil
+}
+
+// ValidUser accepts an empty user, which keeps the image's own. Names are refused because only the image could resolve
+// them.
+func ValidUser(user string) bool {
+	if user == "" {
+		return true
+	}
+
+	parts := strings.Split(user, ":")
+
+	return len(parts) <= 2 && !slices.ContainsFunc(parts, func(part string) bool {
+		_, err := strconv.ParseUint(part, 10, 31)
+
+		return err != nil
+	})
 }
 
 // CheckPath accepts only relative slash-separated paths outside Runtime's reserved directory.

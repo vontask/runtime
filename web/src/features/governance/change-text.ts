@@ -1,6 +1,6 @@
 import type {Permission, Place} from "@/api/access";
 import type {Schema} from "@/api/client";
-import {ROLES} from "@/features/settings/roles";
+import {nameRole} from "@/features/settings/roles";
 
 import {POLICY_KINDS} from "./policy-text";
 
@@ -16,6 +16,7 @@ export interface Directory {
     readonly nameSubject: (subjectId: string | undefined) => string | undefined;
     readonly findPolicy: (policyId: string | undefined) => Schema<"Policy"> | undefined;
     readonly findGrant: (grantId: string | undefined) => Schema<"Grant"> | undefined;
+    readonly findRole: (roleId: string | undefined) => Schema<"RoleDefinition"> | undefined;
 }
 
 function describeRetention(days: number | undefined): string {
@@ -24,8 +25,8 @@ function describeRetention(days: number | undefined): string {
 
 /** Names an administrative change as an instruction, so it reads the same in a list, a heading, and a dialog. */
 export function describeChange(change: Change, directory: Directory): string {
-    const {action, resourceId, policy, grant, parentId, retention} = change;
-    const {nameScope, nameContainer, nameSubject, findPolicy, findGrant} = directory;
+    const {action, resourceId, policy, grant, parentId, retention, restart, enabled, mapping} = change;
+    const {nameScope, nameContainer, nameSubject, findPolicy, findGrant, findRole} = directory;
 
     switch (action) {
         case "policy.create": {
@@ -44,24 +45,53 @@ export function describeChange(change: Change, directory: Directory): string {
                     + (nameScope(held.scopeId) ?? HIDDEN_SCOPE);
         }
         case "grant.create":
-            return grant === undefined
-                ? "Grant access"
-                : `Make ${nameSubject(grant.subjectId) ?? `a ${grant.subjectKind === "token" ? "token" : "person"}`} `
-                    + `${ROLES[grant.role].label.toLowerCase()} on ${nameScope(grant.scopeId) ?? HIDDEN_SCOPE}`;
+            if (grant === undefined) {
+                return "Grant access";
+            }
+
+            return `Give ${nameSubject(grant.subjectId) ?? `a ${grant.subjectKind === "token" ? "token" : "person"}`} `
+                + `the ${nameRole(grant.role, findRole(grant.roleId)?.name)} role on `
+                + (nameScope(grant.scopeId) ?? HIDDEN_SCOPE);
         case "grant.delete": {
             const held: Schema<"Grant"> | undefined = findGrant(resourceId);
 
             return held === undefined
                 ? "Remove a grant"
-                : `Remove ${held.subject.name}'s ${ROLES[held.role].label.toLowerCase()} access on `
+                : `Remove ${held.subject.name}'s ${nameRole(held.role, held.roleName)} access on `
                     + (nameScope(held.scopeId) ?? HIDDEN_SCOPE);
         }
         case "member.delete":
             return `Remove ${nameSubject(resourceId) ?? "a member"} from the workspace`;
+        case "role.update": {
+            const named: string | undefined = findRole(resourceId)?.name;
+
+            return named === undefined ? "Change a custom role" : `Change the ${named} role`;
+        }
+        case "group_mapping.create": {
+            if (mapping === undefined) {
+                return "Give an identity provider's group a role";
+            }
+
+            const role: string = nameRole(mapping.role, findRole(mapping.roleId)?.name);
+
+            return `Give the group ${mapping.group} the ${role} role on ${nameScope(mapping.scopeId) ?? HIDDEN_SCOPE}`;
+        }
+        case "group_mapping.delete":
+            return "Remove the access of an identity provider's group";
         case "scope.move":
             return `Move ${nameScope(resourceId) ?? "a scope"} into ${nameContainer(parentId) ?? HIDDEN_SCOPE}`;
         case "retention.update":
             return describeRetention(retention?.days);
+        case "content_retention.update":
+            return "Change which releases and revisions keep their assets";
+        case "audit.restart":
+            return restart === undefined
+                ? "Continue the broken audit log"
+                : `Continue the audit log after its break at record ${restart.sequence.toLocaleString("en-AU")}`;
+        case "destination.update":
+            return `${enabled === false ? "Stop" : "Start"} delivering audit records to a destination`;
+        case "destination.delete":
+            return "Delete an audit destination";
     }
 }
 
@@ -77,7 +107,7 @@ function pickPlace(held: Place | undefined): Place | undefined {
 
 /** What somebody needs to carry the change out. Approval never replaces it. */
 export function readDemand(change: Change, {findPolicy, findGrant}: Directory): Demand {
-    const {action, resourceId, policy, grant} = change;
+    const {action, resourceId, policy, grant, mapping} = change;
 
     switch (action) {
         case "policy.create":
@@ -89,11 +119,19 @@ export function readDemand(change: Change, {findPolicy, findGrant}: Directory): 
             return {permission: "access.manage", place: pickPlace(grant)};
         case "grant.delete":
             return {permission: "access.manage", place: pickPlace(findGrant(resourceId))};
+        case "group_mapping.create":
+            return {permission: "access.manage", place: pickPlace(mapping)};
+        case "group_mapping.delete":
+        case "role.update":
         case "member.delete":
             return {permission: "access.manage", place: {}};
         case "scope.move":
             return {permission: "scope.manage", place: {scopeId: resourceId}};
         case "retention.update":
+        case "content_retention.update":
+        case "audit.restart":
+        case "destination.update":
+        case "destination.delete":
             return {permission: "policy.manage", place: {}};
     }
 }

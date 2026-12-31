@@ -62,16 +62,33 @@ type record struct {
 
 	workload []byte
 
+	asset assetRecord
+
 	updated *time.Time
+}
+
+// assetRecord is the asset version that an entry pins. Every field is nil for other kinds.
+type assetRecord struct {
+	id *uuid.UUID
+
+	version *int
+
+	name *string
+
+	digest *string
+
+	size *int64
 }
 
 const (
 	payloadColumns = `x.digest, b.size, x.executable, x.template, x.patch, x.literal, x.secret_id, n.name,
-		n.latest_version, x.secret_version, x.workload`
+		n.latest_version, x.secret_version, x.workload, x.asset_id, x.asset_version, a.name, av.digest, av.size`
 
 	payloadSources = `
 		LEFT JOIN blobs b ON b.workspace_id = x.workspace_id AND b.digest = x.digest
-		LEFT JOIN secrets n ON n.workspace_id = x.workspace_id AND n.id = x.secret_id`
+		LEFT JOIN secrets n ON n.workspace_id = x.workspace_id AND n.id = x.secret_id
+		LEFT JOIN assets a ON a.workspace_id = x.workspace_id AND a.id = x.asset_id
+		LEFT JOIN asset_versions av ON av.asset_id = x.asset_id AND av.version = x.asset_version`
 
 	entryColumns = `e.id, NULL::uuid, e.scope_id, e.environment_id, x.kind, e.path, x.mandatory, x.include, x.exclude,
 		x.deleted, x.revision, ` + payloadColumns + `, NULL::timestamptz`
@@ -107,7 +124,7 @@ func readableEntry(first int) string {
 	return `(` + access.Clause("e.scope_id", "e.environment_id", first) + ` OR EXISTS (
 		SELECT 1 FROM grants g
 		JOIN scopes a ON a.workspace_id = g.workspace_id AND a.lineage @> ARRAY[g.scope_id, e.scope_id]
-		WHERE g.workspace_id = e.workspace_id AND g.subject_id = ` + subject + ` AND g.role = ANY (` + roles + `)
+		WHERE g.workspace_id = e.workspace_id AND g.subject_id = ` + subject + ` AND g.authority && ` + roles + `::text[]
 			AND (g.environment_id IS NULL OR e.environment_id IS NULL OR g.environment_id = e.environment_id)
 			AND a.kind = 'application' AND (cardinality(x.include) = 0 OR x.include && a.lineage)
 			AND NOT x.exclude && a.lineage))`
@@ -139,6 +156,11 @@ func scanRecord(row pgx.CollectableRow) (record, error) {
 		&found.latest,
 		&found.version,
 		&found.workload,
+		&found.asset.id,
+		&found.asset.version,
+		&found.asset.name,
+		&found.asset.digest,
+		&found.asset.size,
 		&found.updated,
 	)
 
@@ -155,6 +177,23 @@ func (record record) fileContent() *generated.FileContent {
 		Size:       *record.size,
 		Executable: record.executable,
 		Template:   record.template,
+	}
+}
+
+func (record record) assetReference() *generated.AssetReference {
+	asset := record.asset
+
+	if asset.id == nil {
+		return nil
+	}
+
+	return &generated.AssetReference{
+		ID:         *asset.id,
+		Version:    asset.version,
+		Executable: &record.executable,
+		Name:       asset.name,
+		Digest:     asset.digest,
+		Size:       asset.size,
 	}
 }
 
@@ -188,6 +227,7 @@ func (record record) publicEntry() generated.Entry {
 		Patch:         optionalDocument(record.patch),
 		Variable:      record.variableSource(),
 		Workload:      optionalDocument(record.workload),
+		Asset:         record.assetReference(),
 	}
 }
 
@@ -207,6 +247,7 @@ func (record record) publicChange() generated.Change {
 		Patch:         optionalDocument(record.patch),
 		Variable:      record.variableSource(),
 		Workload:      optionalDocument(record.workload),
+		Asset:         record.assetReference(),
 		UpdatedAt:     *record.updated,
 	}
 }

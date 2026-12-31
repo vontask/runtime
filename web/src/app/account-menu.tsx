@@ -2,7 +2,7 @@ import {useMutation, useQueryClient} from "@tanstack/react-query";
 import {useNavigate} from "@tanstack/react-router";
 import type {ReactElement} from "react";
 
-import {api, settle} from "@/api/client";
+import {signOut} from "@/api/client";
 import {Button} from "@/ui/button";
 import {Divider, Heading, Item, Menu} from "@/ui/menu";
 import {useToast} from "@/ui/toast";
@@ -18,8 +18,14 @@ export function AccountMenu(): ReactElement {
     const announce = useToast();
 
     const departure = useMutation({
-        mutationFn: () => settle(api.DELETE("/sessions/current")),
-        onSuccess: async () => {
+        mutationFn: signOut,
+        onSuccess: async address => {
+            if (address !== undefined) {
+                location.assign(address);
+
+                return;
+            }
+
             await navigate({to: "/sign-in"});
 
             client.clear();
@@ -47,7 +53,7 @@ export function AccountMenu(): ReactElement {
                         params: {workspace: slug, section: "account"},
                     })}
                 >
-                    Change password
+                    Account and password
                 </Item>
             )}
             <Item icon="leave" onSelect={() => departure.mutate()}>Sign out</Item>

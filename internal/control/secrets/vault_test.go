@@ -2,13 +2,16 @@ package secrets_test
 
 import (
 	"bytes"
+	"log/slog"
 	"strings"
 	"testing"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/vontask/runtime/internal/control/controltest"
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
+	"github.com/vontask/runtime/internal/control/keyring"
 	"github.com/vontask/runtime/internal/control/secrets"
 	"github.com/vontask/runtime/internal/release"
 )
@@ -31,19 +34,28 @@ func newFixture(t *testing.T) *fixture {
 	workspace, prefix := controltest.Tenant(t, root, "main")
 
 	// The same key as controltest.
-	return &fixture{control, root, workspace, prefix, newVault(t, make([]byte, 32))}
+	return &fixture{control, root, workspace, prefix, secrets.NewVault(newRing(t, control.Pool, 0))}
 }
 
-func newVault(t *testing.T, key []byte) *secrets.Vault {
+// newRing returns the ring of another server that holds the given keys. Each number stands for one key.
+func newRing(t *testing.T, pool *pgxpool.Pool, keys ...byte) *keyring.Ring {
 	t.Helper()
 
-	master, err := secrets.NewLocal(key)
+	ring, err := keyring.New(pool, func() ([][]byte, error) {
+		var masters [][]byte
+
+		for _, key := range keys {
+			masters = append(masters, bytes.Repeat([]byte{key}, 32))
+		}
+
+		return masters, nil
+	}, slog.New(slog.DiscardHandler))
 
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	return secrets.NewVault(master)
+	return ring
 }
 
 func (f *fixture) secret(t *testing.T, name, value string) string {
@@ -88,7 +100,7 @@ func TestVaultOpensExactVersions(t *testing.T) {
 		t.Fatal("another workspace opened the secret")
 	}
 
-	wrong := newVault(t, bytes.Repeat([]byte{1}, 32))
+	wrong := secrets.NewVault(newRing(t, f.control.Pool, 1))
 
 	if _, err := wrong.Open(t.Context(), f.control.Pool, f.workspace.ID, []release.Secret{first}); err == nil {
 		t.Fatal("another master key opened the secret")

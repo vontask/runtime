@@ -19,6 +19,9 @@ export async function openMenu(page: Page, trigger: string, item: string): Promi
     await page.getByRole("menuitem", {name: item, exact: true}).click();
 }
 
+/** Pages whose test expects a policy to refuse something. */
+export const refusals = new WeakSet<Page>();
+
 /** Fails a test whose page reported an error, which includes content blocked by the server's own policy. */
 async function watch(page: Page, run: (page: Page) => Promise<void>): Promise<void> {
     const problems: string[] = [];
@@ -27,7 +30,10 @@ async function watch(page: Page, run: (page: Page) => Promise<void>): Promise<vo
 
     page.on("console", message => {
         // The browser logs every refused request, and being signed out is a normal answer.
-        if (message.type() === "error" && !message.text().includes("status of 401")) {
+        const expected: boolean = message.text().includes("status of 401")
+            || (refusals.has(page) && message.text().includes("status of 403"));
+
+        if (message.type() === "error" && !expected) {
             problems.push(`${message.text()} (${message.location().url})`);
         }
     });

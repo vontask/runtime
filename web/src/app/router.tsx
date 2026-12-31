@@ -5,6 +5,7 @@ import type {ReactElement} from "react";
 
 import {ApiError} from "@/api/client";
 import {principalQuery} from "@/api/queries";
+import {AssetsPage} from "@/features/assets/assets-page";
 import {ChangesPage} from "@/features/drafts/changes-page";
 import {DraftPage} from "@/features/drafts/draft-page";
 import {RevisionPage} from "@/features/drafts/revision-page";
@@ -14,6 +15,8 @@ import {DeploymentPage, DeploymentsPage, OperationPage} from "@/features/fleet/d
 import {InstancesPage} from "@/features/fleet/instances-page";
 import {ProposalPage} from "@/features/governance/proposal-page";
 import {ActivityPage} from "@/features/history/activity-page";
+import {AccountPage} from "@/features/identity/account-page";
+import {ResetPage} from "@/features/identity/reset-page";
 import {SetupPage} from "@/features/identity/setup-page";
 import {SignInPage} from "@/features/identity/sign-in-page";
 import {WelcomePage} from "@/features/identity/welcome-page";
@@ -52,6 +55,21 @@ function readAddress({env, item}: Record<string, unknown>): AddressSearch {
         ...(environment === undefined ? {} : {env: environment}),
         ...(entry === undefined ? {} : {item: entry}),
     };
+}
+
+interface FailureSearch {
+    /** The code of a failed sign-in through an identity provider. */
+    readonly error?: string;
+}
+
+interface EntranceSearch extends FailureSearch {
+    readonly next?: string;
+}
+
+function readError(search: Record<string, unknown>): FailureSearch {
+    const error: string | undefined = readText(search["error"]);
+
+    return error === undefined ? {} : {error};
 }
 
 function WorkspaceLayout(): ReactElement | null {
@@ -101,12 +119,22 @@ const entrance = createRoute({
     getParentRoute: () => root,
     path: "/sign-in",
     component: SignInPage,
-    validateSearch: (search: Record<string, unknown>): {readonly next?: string} => {
+    validateSearch: (search: Record<string, unknown>): EntranceSearch => {
         const next: string | undefined = readText(search["next"]);
 
-        return next === undefined ? {} : {next};
+        return {...(next === undefined ? {} : {next}), ...readError(search)};
     },
 });
+
+/** A workspace's slug never starts with a hyphen, so these addresses cannot hide one. */
+const account = createRoute({
+    getParentRoute: () => root,
+    path: "/-/account",
+    component: AccountPage,
+    validateSearch: readError,
+});
+
+const reset = createRoute({getParentRoute: () => root, path: "/-/reset", component: ResetPage});
 
 const workspace = createRoute({
     getParentRoute: () => root,
@@ -135,6 +163,7 @@ const pages = [
     createRoute({getParentRoute, path: "/agents", component: AgentsPage}),
     createRoute({getParentRoute, path: "/agents/$agentId", component: AgentPage}),
     createRoute({getParentRoute, path: "/secrets", component: SecretsPage, staticData}),
+    createRoute({getParentRoute, path: "/assets", component: AssetsPage}),
     createRoute({getParentRoute, path: "/activity", component: ActivityPage}),
     createRoute({getParentRoute, path: "/activity/$view", component: ActivityPage}),
     createRoute({getParentRoute, path: "/settings", component: SettingsPage}),
@@ -142,7 +171,7 @@ const pages = [
 ] as const;
 
 export const router = createRouter({
-    routeTree: root.addChildren([welcome, setup, entrance, workspace.addChildren(pages)]),
+    routeTree: root.addChildren([welcome, setup, entrance, account, reset, workspace.addChildren(pages)]),
     defaultErrorComponent: Crash,
     defaultStructuralSharing: true,
 });

@@ -2,7 +2,9 @@ import type {ReactElement, ReactNode} from "react";
 
 import type {Schema} from "@/api/client";
 import {useWorkspace} from "@/app/workspace";
-import {ROLES} from "@/features/settings/roles";
+import {RetentionPreview} from "@/features/assets/retention-preview";
+import {countDays, describeLimits} from "@/features/assets/retention-text";
+import {labelPermission, labelRole, ROLES} from "@/features/settings/roles";
 
 import type {Directory} from "./change-text";
 import {PolicyPlace} from "./policy-place";
@@ -32,8 +34,8 @@ interface FactsProps {
 /** What an administrative change would do, beside what holds now where that is known. */
 export function ChangeFacts({change, directory, open}: FactsProps): ReactElement | null {
     const {findEnvironment, findScope} = useWorkspace();
-    const {action, resourceId, policy, update, grant, parentId, retention} = change;
-    const {names, nameScope, nameContainer, nameSubject, findPolicy, findGrant} = directory;
+    const {action, resourceId, policy, update, grant, parentId, retention, contentRetention, role, mapping} = change;
+    const {names, nameScope, nameContainer, nameSubject, findPolicy, findGrant, findRole} = directory;
     const held: Schema<"Policy"> | undefined = policy === undefined ? findPolicy(resourceId) : undefined;
     const access: Schema<"GrantCreate"> | Schema<"Grant"> | undefined = grant ?? findGrant(resourceId);
 
@@ -71,16 +73,55 @@ export function ChangeFacts({change, directory, open}: FactsProps): ReactElement
         const environment: string | undefined = findEnvironment(access.environmentId)?.name;
         const subject: string | undefined = "subject" in access ? access.subject.name : nameSubject(access.subjectId);
 
+        const custom: Schema<"RoleDefinition"> | undefined = findRole(access.roleId);
+
         return (
             <dl className="border-t border-edge">
                 <Fact label="Who">{subject ?? <code className="font-mono text-code">{resourceId}</code>}</Fact>
                 <Fact label="Role">
-                    {ROLES[access.role].label}
-                    <span className="block text-note text-ink-mute">{ROLES[access.role].detail}</span>
+                    {labelRole(access.role, custom?.name)}
+                    <span className="block text-note text-ink-mute">
+                        {access.role === "custom"
+                            ? custom?.permissions.map(labelPermission).join(", ")
+                            : ROLES[access.role].detail}
+                    </span>
                 </Fact>
                 <Fact label="Where">
                     {nameScope(access.scopeId) ?? "A scope you cannot see"}
                     {access.environmentId !== undefined && `, ${environment ?? "one environment"} only`}
+                </Fact>
+            </dl>
+        );
+    }
+
+    if (action === "role.update" && role !== undefined) {
+        const present: Schema<"RoleDefinition"> | undefined = findRole(resourceId);
+
+        return (
+            <dl className="border-t border-edge">
+                {role.name !== undefined && <Fact label="Name">{role.name}</Fact>}
+                {open && present !== undefined && (
+                    <Fact label="Allows now">{present.permissions.map(labelPermission).join(", ")}</Fact>
+                )}
+                {role.permissions !== undefined && (
+                    <Fact label={open ? "Would allow" : "Allowed"}>
+                        {role.permissions.map(labelPermission).join(", ")}
+                    </Fact>
+                )}
+            </dl>
+        );
+    }
+
+    if (action === "group_mapping.create" && mapping !== undefined) {
+        const environment: string | undefined = findEnvironment(mapping.environmentId)?.name;
+
+        return (
+            <dl className="border-t border-edge">
+                <Fact label="Group"><code className="font-mono text-code">{mapping.group}</code></Fact>
+                <Fact label="Role">{labelRole(mapping.role, findRole(mapping.roleId)?.name)}</Fact>
+                <Fact label="Where">
+                    {nameScope(mapping.scopeId) ?? "A scope you cannot see"}
+                    {mapping.environmentId !== undefined && `, ${environment ?? "one environment"} only`}
                 </Fact>
             </dl>
         );
@@ -101,6 +142,21 @@ export function ChangeFacts({change, directory, open}: FactsProps): ReactElement
 
     if (action === "retention.update" && retention?.days !== undefined) {
         return <p className="text-ink-soft">Older records are removed for good. An export keeps them elsewhere.</p>;
+    }
+
+    if (action === "content_retention.update" && contentRetention !== undefined) {
+        return (
+            <dl className="border-t border-edge">
+                <Fact label="Releases">
+                    {describeLimits(contentRetention.releaseCount, contentRetention.releaseDays)}
+                </Fact>
+                <Fact label="Revisions">
+                    {describeLimits(contentRetention.revisionCount, contentRetention.revisionDays)}
+                </Fact>
+                <Fact label="Grace period">{countDays(contentRetention.graceDays)}</Fact>
+                {open && <Fact label="Would remove"><RetentionPreview rule={contentRetention} /></Fact>}
+            </dl>
+        );
     }
 
     return null;

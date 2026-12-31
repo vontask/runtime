@@ -19,10 +19,12 @@ import (
 const (
 	// The digest comes from the deployment that brought the release, not from the release, because only that was
 	// judged. An instance created outside a rollout takes it from the latest one that started with the same release.
+	// The placement is the instance's own, so an operation can never outlive the assignment it was created for.
 	insertOperation = `
 		INSERT INTO operations (id, workspace_id, instance_id, agent_id, deployment_id, release_id, kind, running,
-			author_kind, author_id, author_name, created_at, release_digest)
+			author_kind, author_id, author_name, created_at, placement, release_digest)
 		VALUES ($1, $2, $3, $4, $5::uuid, $6::uuid, $7, $8, $9, $10, $11, $12, (
+			SELECT placement FROM instances WHERE id = $3), (
 			SELECT d.release_digest FROM deployments d JOIN instances i ON i.id = $3
 				AND i.application_id = d.application_id AND i.environment_id = d.environment_id
 			WHERE d.release_id = $6::uuid AND CASE WHEN $5::uuid IS NULL THEN d.state <> 'awaiting_approval'
@@ -78,7 +80,7 @@ func (handler *Handler) renewLease(
 			return err
 		}
 
-		if !current.leased || current.attempt != renewal.Attempt {
+		if !current.leased || current.attempt != renewal.Attempt || current.placement != renewal.Placement {
 			return lostLease()
 		}
 
@@ -141,7 +143,7 @@ func (handler *Handler) finishOperation(
 			return fault.Invalid("The result describes another instance.")
 		}
 
-		if !current.leased || current.attempt != result.Attempt {
+		if !current.leased || current.attempt != result.Attempt || current.placement != result.Placement {
 			var repeated bool
 
 			if err := tx.QueryRow(ctx, recorded, operation, result.Attempt, caller.id).Scan(&repeated); err != nil {
@@ -196,8 +198,10 @@ func (handler *Handler) finishOperation(
 
 func (handler *Handler) expireLease(ctx context.Context, operation uuid.UUID, owner uuid.UUID) (bool, error) {
 	const read = `
-		SELECT agent_id, attempt, max_attempts, cancelling FROM operations
-		WHERE id = $1 AND state = 'leased' AND lease_expires_at <= $2 FOR UPDATE`
+		SELECT o.agent_id, o.attempt, o.max_attempts, o.cancelling,
+			i.agent_id IS DISTINCT FROM o.agent_id OR i.placement <> o.placement
+		FROM operations o JOIN instances i ON i.id = o.instance_id
+		WHERE o.id = $1 AND o.state = 'leased' AND o.lease_expires_at <= $2 FOR UPDATE OF o`
 
 	const abandon = `
 		UPDATE operation_attempts SET state = 'expired', finished_at = $3 WHERE operation_id = $1 AND attempt = $2`
@@ -219,9 +223,9 @@ func (handler *Handler) expireLease(ctx context.Context, operation uuid.UUID, ow
 
 		var agent uuid.UUID
 		var attempt, limit int
-		var cancelling bool
+		var cancelling, moved bool
 
-		err = tx.QueryRow(ctx, read, operation, now).Scan(&agent, &attempt, &limit, &cancelling)
+		err = tx.QueryRow(ctx, read, operation, now).Scan(&agent, &attempt, &limit, &cancelling, &moved)
 
 		if errors.Is(err, pgx.ErrNoRows) {
 			// Another server recovered it, or the agent renewed or finished it.
@@ -236,14 +240,20 @@ func (handler *Handler) expireLease(ctx context.Context, operation uuid.UUID, ow
 			return err
 		}
 
-		if cancelling || attempt >= limit {
+		if moved || cancelling || attempt >= limit {
 			ended := outcome{
 				status:  protocol.StatusFailed,
 				code:    "attempts_exhausted",
 				message: "The agent never reported a result.",
 			}
 
-			if cancelling {
+			if moved {
+				ended = outcome{
+					status:  protocol.StatusFailed,
+					code:    "placement_superseded",
+					message: "The instance was placed again before the agent reported a result.",
+				}
+			} else if cancelling {
 				ended = outcome{
 					status:  protocol.StatusCancelled,
 					code:    "cancelled",
@@ -276,6 +286,9 @@ type attemptState struct {
 
 	attempt int
 
+	placement int64
+
+	// leased is false once the instance has been placed again, whatever the operation's own state says.
 	leased bool
 
 	cancelling bool
@@ -288,12 +301,14 @@ func lockAttempt(
 	operation uuid.UUID,
 ) (attemptState, error) {
 	const statement = `
-		SELECT o.instance_id, o.attempt, o.state = 'leased', o.cancelling
+		SELECT o.instance_id, o.attempt, o.placement, o.cancelling,
+			o.state = 'leased' AND i.agent_id = o.agent_id AND i.placement = o.placement
 		FROM operations o JOIN agents a ON a.id = o.agent_id AND a.revoked_at IS NULL
+		JOIN instances i ON i.id = o.instance_id
 		WHERE o.id = $1 AND o.agent_id = $2 AND o.workspace_id = $3 FOR UPDATE OF o`
 
 	scan := func(row pgx.CollectableRow) (state attemptState, err error) {
-		err = row.Scan(&state.instance, &state.attempt, &state.leased, &state.cancelling)
+		err = row.Scan(&state.instance, &state.attempt, &state.placement, &state.cancelling, &state.leased)
 
 		return state, err
 	}
@@ -584,6 +599,7 @@ func (handler *Handler) buildPayload(ctx context.Context, caller agentIdentity, 
 func (handler *Handler) checkLease(ctx context.Context, caller agentIdentity, held *lease) error {
 	const statement = `
 		SELECT EXISTS (SELECT 1 FROM operations o JOIN agents a ON a.id = o.agent_id AND a.revoked_at IS NULL
+			JOIN instances i ON i.id = o.instance_id AND i.agent_id = o.agent_id AND i.placement = o.placement
 			WHERE o.id = $1 AND o.agent_id = $2 AND o.attempt = $3 AND o.state = 'leased' AND o.lease_expires_at > $4)`
 
 	now, err := handler.clock(ctx, handler.pool)

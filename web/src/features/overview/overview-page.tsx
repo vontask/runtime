@@ -307,6 +307,12 @@ function describeHealth(workspace: Workspace, instances: readonly Schema<"Instan
         return `Nothing is meant to be running${place}.`;
     }
 
+    if (wanted.length === 1) {
+        return healthy === 1
+            ? `The one instance${place} is doing what it should.`
+            : `The one instance${place} is not doing what it should.`;
+    }
+
     return healthy === wanted.length
         ? `All ${wanted.length} instances${place} are doing what they should.`
         : `${healthy} of ${wanted.length} instances${place} are doing what they should.`;

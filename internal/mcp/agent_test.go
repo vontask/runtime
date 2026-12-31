@@ -3,11 +3,14 @@ package mcp_test
 import (
 	"bytes"
 	"context"
+	"encoding/hex"
 	"encoding/json"
 	"net/http"
+	"strconv"
 	"testing"
 	"time"
 
+	"github.com/vontask/runtime/internal/control/credential"
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
 	"github.com/vontask/runtime/internal/protocol"
 	"github.com/vontask/runtime/internal/release"
@@ -27,15 +30,17 @@ func (h *harness) enrol() {
 	h.t.Helper()
 
 	created := create[generated.EnrolmentCreated](h.t, h.root, h.prefix+"/enrolments", object{"name": "node"})
+	value, digest := credential.Generate(credential.PrefixAgent)
 	agent := &machine{t: h.t, address: h.control.URL, instances: map[string]protocol.Instance{}}
 
 	var identity protocol.Identity
 
 	agent.send(context.Background(), protocol.PathEnrol, protocol.Enrolment{
-		Token: created.Token, Name: "node", Build: "test", Platform: "linux/amd64", Labels: map[string]string{},
+		Token: created.Token, Credential: hex.EncodeToString(digest), Name: "node", Build: "test",
+		Platform: "linux/amd64", Labels: map[string]string{},
 	}, &identity)
 
-	agent.secret = identity.Credential
+	agent.secret = value
 
 	agent.report(context.Background())
 
@@ -74,7 +79,7 @@ func (agent *machine) send(ctx context.Context, path string, body, result any) {
 	}
 
 	request.Header.Set("Content-Type", "application/json")
-	request.Header.Set(protocol.HeaderVersion, "1")
+	request.Header.Set(protocol.HeaderVersion, strconv.Itoa(protocol.Version))
 
 	if agent.secret != "" {
 		request.Header.Set("Authorization", "Bearer "+agent.secret)
@@ -146,6 +151,7 @@ func (agent *machine) work(ctx context.Context) {
 	instance := agent.instances[operation.InstanceID]
 
 	instance.ID = operation.InstanceID
+	instance.Placement = operation.Placement
 	instance.State = protocol.StateStopped
 	instance.Ready = operation.Running
 
@@ -160,7 +166,7 @@ func (agent *machine) work(ctx context.Context) {
 	agent.instances[instance.ID] = instance
 
 	agent.send(ctx, protocol.PathOperations+"/"+operation.ID+"/results", protocol.Result{
-		Attempt: operation.Attempt, Status: protocol.StatusSucceeded, Instance: &instance,
+		Attempt: operation.Attempt, Placement: operation.Placement, Status: protocol.StatusSucceeded, Instance: &instance,
 	}, nil)
 	agent.report(ctx)
 }

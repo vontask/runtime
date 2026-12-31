@@ -76,6 +76,107 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/sessions/challenge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the second factor that a sign-in still needs.
+         * @description Identifies the sign-in by the cookie that the first step set.
+         */
+        get: operations["getSignInChallenge"];
+        put?: never;
+        /**
+         * Finish signing in with a second factor.
+         * @description Send exactly one of `code`, `recoveryCode`, and `passkey`. A challenge ends after five wrong answers or five minutes.
+         */
+        post: operations["answerSignInChallenge"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sign-in-methods": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the ways to sign in. */
+        get: operations["getSignInMethods"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sign-ins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Begin signing in through an identity provider.
+         * @description Open the returned address in the same browser. The provider returns the person to `/sign-ins/callback`.
+         */
+        post: operations["startProviderSignIn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sign-ins/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Receive the answer of an identity provider.
+         * @description Register this address with the provider. It always redirects to the dashboard, with an error code in `error` when the sign-in failed.
+         */
+        get: operations["finishProviderSignIn"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/account-resets/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set a new password with a one-time reset code.
+         * @description Ends every session of the account. Removes its second factors when the code was issued for that.
+         */
+        post: operations["completeAccountReset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me": {
         parameters: {
             query?: never;
@@ -108,6 +209,241 @@ export interface paths {
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/me/security": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read how the signed-in user can prove who they are. */
+        get: operations["getAccountSecurity"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/second-factors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Begin adding an authenticator app or passkey.
+         * @description It protects nothing until it is confirmed. Fails with `fresh_sign_in_required` when the session is more than 15 minutes old.
+         */
+        post: operations["createSecondFactor"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/second-factors/{factorId}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                factorId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Finish adding a second factor.
+         * @description The first one also returns recovery codes, which are shown only here. Ends the other sessions of the account.
+         */
+        post: operations["confirmSecondFactor"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/second-factors/{factorId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                factorId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a second factor.
+         * @description Fails with `fresh_sign_in_required` when the session is more than 15 minutes old.
+         */
+        delete: operations["deleteSecondFactor"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/recovery-codes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Replace all recovery codes.
+         * @description Fails with `fresh_sign_in_required` when the session is more than 15 minutes old.
+         */
+        post: operations["replaceRecoveryCodes"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/identities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Begin linking a provider's identity to the signed-in account.
+         * @description Open the returned address in the same browser. Fails with `fresh_sign_in_required` when the session is more than 15 minutes old.
+         */
+        post: operations["linkIdentity"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/identities/{identityId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                identityId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a linked identity.
+         * @description Fails with `last_sign_in_method` when the account could no longer sign in. Fails with `fresh_sign_in_required` when the session is more than 15 minutes old.
+         */
+        delete: operations["unlinkIdentity"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the accounts of the installation.
+         * @description Requires a signed-in installation administrator.
+         */
+        get: operations["listUsers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/users/{userId}/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Issue a one-time code that lets somebody set a new password.
+         * @description Give the code to the person yourself. It is shown only here and works for one hour. Every workspace of the account records it. Requires a signed-in installation administrator. Fails with `fresh_sign_in_required` when the session is more than 15 minutes old.
+         */
+        post: operations["createAccountReset"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/identity-providers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List OpenID Connect providers.
+         * @description Never returns a client secret. Requires a signed-in installation administrator.
+         */
+        get: operations["listIdentityProviders"];
+        put?: never;
+        /**
+         * Add an OpenID Connect provider.
+         * @description Reads the issuer's discovery document first, and fails with `provider_unavailable` when it cannot. Requires a signed-in installation administrator. Fails with `fresh_sign_in_required` when the session is more than 15 minutes old.
+         */
+        post: operations["createIdentityProvider"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/identity-providers/{providerId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                providerId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a provider and every identity linked to it.
+         * @description Fails with `provider_in_use` while a workspace maps its groups. Requires a signed-in installation administrator. Fails with `fresh_sign_in_required` when the session is more than 15 minutes old.
+         */
+        delete: operations["deleteIdentityProvider"];
+        options?: never;
+        head?: never;
+        /**
+         * Change, disable, or enable a provider.
+         * @description Disabling it ends every session that it opened. Requires a signed-in installation administrator. Fails with `fresh_sign_in_required` when the session is more than 15 minutes old.
+         */
+        patch: operations["updateIdentityProvider"];
         trace?: never;
     };
     "/workspaces": {
@@ -232,6 +568,99 @@ export interface paths {
         post?: never;
         /** Remove a grant. */
         delete: operations["deleteGrant"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/roles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /** List built-in and custom roles. */
+        get: operations["listRoles"];
+        put?: never;
+        /**
+         * Define a custom role.
+         * @description Requires `access.manage` for the whole workspace, and every permission that the role includes.
+         */
+        post: operations["createRole"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/roles/{roleId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                roleId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete a custom role.
+         * @description Fails with `role_in_use` while a grant or group mapping names it.
+         */
+        delete: operations["deleteRole"];
+        options?: never;
+        head?: never;
+        /**
+         * Change a custom role for everyone who holds it.
+         * @description Requires `access.manage` for the whole workspace, and every permission that the role will include. Fails with `role_changed` when `version` is not the current one.
+         */
+        patch: operations["updateRole"];
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/group-mappings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /** List the roles that an identity provider's groups give. */
+        get: operations["listGroupMappings"];
+        put?: never;
+        /**
+         * Give a role to everyone in an identity provider's group.
+         * @description Applied when somebody signs in through the provider. Leaving the group removes the role at the next sign-in. The rules of `POST /grants` apply.
+         */
+        post: operations["createGroupMapping"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/group-mappings/{mappingId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                mappingId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete a group mapping and every grant it made. */
+        delete: operations["deleteGroupMapping"];
         options?: never;
         head?: never;
         patch?: never;
@@ -728,6 +1157,225 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/workspaces/{workspaceId}/assets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /** List assets at scopes the caller can read, or that such scopes reference. */
+        get: operations["listAssets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/assets/{assetId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                assetId: components["parameters"]["AssetPath"];
+            };
+            cookie?: never;
+        };
+        /** Read an asset. */
+        get: operations["getAsset"];
+        put?: never;
+        post?: never;
+        /**
+         * Archive an asset.
+         * @description Frees its name. Entries and releases that reference it keep working. Content that nothing references is deleted after the grace period.
+         */
+        delete: operations["archiveAsset"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/assets/{assetId}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                assetId: components["parameters"]["AssetPath"];
+            };
+            cookie?: never;
+        };
+        /** List an asset's versions, newest first. */
+        get: operations["listAssetVersions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/assets/{assetId}/versions/{version}/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                assetId: components["parameters"]["AssetPath"];
+                version: number;
+            };
+            cookie?: never;
+        };
+        /**
+         * Download one version.
+         * @description Redirects to a short-lived storage address when storage can serve the bytes itself. Do not send Runtime credentials to that address.
+         */
+        get: operations["readAsset"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/uploads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /** List the caller's unfinished uploads. */
+        get: operations["listUploads"];
+        put?: never;
+        /**
+         * Start uploading an asset version, or resume an identical unfinished upload.
+         * @description Creates the asset when its scope has none with this name. The response says how many bytes were already received.
+         */
+        post: operations["createUpload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/uploads/{uploadId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                uploadId: components["parameters"]["UploadPath"];
+            };
+            cookie?: never;
+        };
+        /** Read an upload's progress. */
+        get: operations["getUpload"];
+        put?: never;
+        post?: never;
+        /** Abandon an upload and delete what it stored. */
+        delete: operations["cancelUpload"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/uploads/{uploadId}/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                uploadId: components["parameters"]["UploadPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Send the next part.
+         * @description Every part but the last must have exactly `partSize` bytes. Parts are sent in order. A part at another offset fails with `upload_offset`, whose `received` detail says where to continue. Only refusals are audited.
+         */
+        put: operations["writeUpload"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/uploads/{uploadId}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                uploadId: components["parameters"]["UploadPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Verify the digest and create the version.
+         * @description Repeating it returns the same version. Content equal to the asset's newest version returns that version.
+         */
+        post: operations["completeUpload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/retention": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /** Read how long releases and revisions keep the assets they use. */
+        get: operations["getContentRetention"];
+        /**
+         * Replace the content retention rule.
+         * @description Releases that are deployed, being deployed, or needed to roll back are always kept. An administration policy may require a proposal instead.
+         */
+        put: operations["setContentRetention"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/retention/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /** Show what a content retention rule would remove, without changing it. */
+        get: operations["previewContentRetention"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/workspaces/{workspaceId}/secrets": {
         parameters: {
             query?: never;
@@ -762,6 +1410,52 @@ export interface paths {
         get: operations["getSecret"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/secrets/{secretId}/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                secretId: components["parameters"]["SecretId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List the applications that use a secret and whether they have its newest version.
+         * @description Lists only the applications and environments whose releases the caller can read.
+         */
+        get: operations["listSecretUsage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/secrets/{secretId}/releases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                secretId: components["parameters"]["SecretId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create releases with the newest version for every outdated application.
+         * @description Each release repeats the configuration revision that the application runs now, so nothing but secret versions changes. It deploys nothing. Repeat the request with `nextCursor` until there is none. Applications that the caller cannot release are reported as skipped.
+         */
+        post: operations["releaseSecret"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1718,6 +2412,195 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/workspaces/{workspaceId}/audit/restart": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Continue a broken audit log in a new segment.
+         * @description Accepts the damage that a verification reported and seals later records in a new segment. Nothing stored is changed or removed. The break, its reason, and the person who accepted it stay in every later verification and export. The request names the reviewed problem, and fails with `audit_break_changed` when the log is broken in a different way. Requires `policy.manage` for the whole workspace.
+         */
+        post: operations["restartAudits"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/audit/destinations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List where audit records are delivered, and whether delivery works.
+         * @description Requires `audit.read` for the whole workspace.
+         */
+        get: operations["listDestinations"];
+        put?: never;
+        /**
+         * Deliver sealed audit records to an HTTPS endpoint.
+         * @description Runtime sends batches of newline-delimited JSON with `POST`, starting with the oldest record kept. It repeats a batch until the endpoint answers with a 2xx status, so the endpoint must ignore records it already has. Each record is identified by `chain` and `sequence`. Requires `policy.manage` for the whole workspace.
+         */
+        post: operations["createDestination"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/audit/destinations/{destinationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                destinationId: components["parameters"]["DestinationId"];
+            };
+            cookie?: never;
+        };
+        /** Read a destination and the state of its delivery. */
+        get: operations["getDestination"];
+        put?: never;
+        post?: never;
+        /**
+         * Stop delivering to a destination and forget it.
+         * @description Requires `policy.manage` for the whole workspace.
+         */
+        delete: operations["deleteDestination"];
+        options?: never;
+        head?: never;
+        /**
+         * Rename, enable, or disable a destination, or replace its credential.
+         * @description The address cannot change. Create another destination instead. Requires `policy.manage` for the whole workspace.
+         */
+        patch: operations["updateDestination"];
+        trace?: never;
+    };
+    "/audit/restart": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Continue a broken audit log in a new segment.
+         * @description Accepts the damage that a verification reported and seals later records in a new segment. Nothing stored is changed or removed. The break, its reason, and the person who accepted it stay in every later verification and export. The request names the reviewed problem, and fails with `audit_break_changed` when the log is broken in a different way. Requires an installation administrator.
+         */
+        post: operations["restartInstallationAudits"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/audit/destinations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List where audit records are delivered, and whether delivery works.
+         * @description Requires an installation administrator.
+         */
+        get: operations["listInstallationDestinations"];
+        put?: never;
+        /**
+         * Deliver sealed audit records to an HTTPS endpoint.
+         * @description Runtime sends batches of newline-delimited JSON with `POST`, starting with the oldest record kept. It repeats a batch until the endpoint answers with a 2xx status, so the endpoint must ignore records it already has. Each record is identified by `chain` and `sequence`. Requires an installation administrator.
+         */
+        post: operations["createInstallationDestination"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/audit/destinations/{destinationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                destinationId: components["parameters"]["DestinationId"];
+            };
+            cookie?: never;
+        };
+        /** Read a destination and the state of its delivery. */
+        get: operations["getInstallationDestination"];
+        put?: never;
+        post?: never;
+        /**
+         * Stop delivering to a destination and forget it.
+         * @description Requires an installation administrator.
+         */
+        delete: operations["deleteInstallationDestination"];
+        options?: never;
+        head?: never;
+        /**
+         * Rename, enable, or disable a destination, or replace its credential.
+         * @description The address cannot change. Create another destination instead. Requires an installation administrator.
+         */
+        patch: operations["updateInstallationDestination"];
+        trace?: never;
+    };
+    "/master-keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the installation's master keys and what still depends on each.
+         * @description Never returns a key. Requires an installation administrator.
+         */
+        get: operations["listMasterKeys"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/master-keys/{keyId}/activation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                keyId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make a master key the one that encrypts and signs.
+         * @description Fails with `master_key_missing` until every running server holds the key. Stored data moves to it in the background, and the previous key retires when nothing needs it. Requires an installation administrator.
+         */
+        post: operations["activateMasterKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/audit": {
         parameters: {
             query?: never;
@@ -1927,6 +2810,182 @@ export interface components {
             /** Format: date-time */
             expiresAt: string;
         };
+        SignInMethods: {
+            password: boolean;
+            providers: components["schemas"]["ProviderOption"][];
+        };
+        ProviderOption: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
+        /** @enum {string} */
+        SecondFactorKind: "totp" | "passkey";
+        SignInChallenge: {
+            methods: components["schemas"]["SecondFactorKind"][];
+            /** @description Whether an unused recovery code remains. */
+            recoveryCodes: boolean;
+            /** @description The options for `navigator.credentials.get`, with binary values encoded as base64url. */
+            passkey?: {
+                [key: string]: unknown;
+            };
+            /** Format: date-time */
+            expiresAt: string;
+        };
+        SignInAnswer: {
+            /** @description The code an authenticator app shows. */
+            code?: string;
+            recoveryCode?: string;
+            /** @description The browser's `PublicKeyCredential` as JSON. */
+            passkey?: {
+                [key: string]: unknown;
+            };
+        };
+        ProviderSignIn: {
+            /** Format: uuid */
+            providerId: string;
+        };
+        ProviderRedirect: {
+            url: string;
+        };
+        SessionEnded: {
+            /** @description Open this address to sign out at the identity provider as well. */
+            signOutUrl: string;
+        };
+        AccountRecovery: {
+            code: string;
+            password: components["schemas"]["NewPassword"];
+        };
+        AccountResetCreate: {
+            /** @description Also remove the account's second factors and recovery codes when the code is used. */
+            clearSecondFactors: boolean;
+        };
+        AccountReset: {
+            code: string;
+            /** Format: date-time */
+            expiresAt: string;
+        };
+        AccountSecurity: {
+            /** @description Whether the account has a password. */
+            password: boolean;
+            /** @description Browsers offer passkeys only on a domain name with HTTPS, or on localhost. */
+            passkeysAvailable: boolean;
+            /** @description Whether this sign-in is recent enough to change the account's security. */
+            fresh: boolean;
+            secondFactors: components["schemas"]["SecondFactor"][];
+            /** @description How many recovery codes are unused. */
+            recoveryCodes: number;
+            identities: components["schemas"]["LinkedIdentity"][];
+        };
+        SecondFactor: {
+            /** Format: uuid */
+            id: string;
+            kind: components["schemas"]["SecondFactorKind"];
+            name: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            lastUsedAt?: string;
+        };
+        SecondFactorCreate: {
+            kind: components["schemas"]["SecondFactorKind"];
+            name: components["schemas"]["DisplayName"];
+        };
+        SecondFactorSetup: {
+            /** Format: uuid */
+            id: string;
+            /** @description The base32 key for an authenticator app. Shown only here. */
+            secret?: string;
+            /** @description The same key as an `otpauth` address. */
+            uri?: string;
+            /** @description The options for `navigator.credentials.create`, with binary values encoded as base64url. */
+            passkey?: {
+                [key: string]: unknown;
+            };
+        };
+        SecondFactorConfirm: {
+            code?: string;
+            /** @description The browser's `PublicKeyCredential` as JSON. */
+            passkey?: {
+                [key: string]: unknown;
+            };
+        };
+        RecoveryCodes: {
+            /** @description Empty when the account keeps the codes it has. */
+            codes: string[];
+        };
+        LinkedIdentity: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            providerId: string;
+            providerName: string;
+            /** @description The address the provider last reported. */
+            email?: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            lastUsedAt?: string;
+        };
+        UserAccount: {
+            user: components["schemas"]["User"];
+            password: boolean;
+            secondFactor: boolean;
+            /** @description The names of linked identity providers. */
+            providers: string[];
+            /** Format: date-time */
+            createdAt: string;
+        };
+        UserPage: {
+            items: components["schemas"]["UserAccount"][];
+            nextCursor?: string;
+        };
+        IdentityProvider: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            issuer: string;
+            clientId: string;
+            clientSecretSet: boolean;
+            scopes: string[];
+            groupsClaim: string;
+            provision: boolean;
+            enabled: boolean;
+            /** @description Register this redirect address with the provider. */
+            callbackUrl: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        IdentityProviderList: {
+            items: components["schemas"]["IdentityProvider"][];
+        };
+        ClientID: string;
+        /** @description Leave out for a public client. */
+        ClientSecret: string;
+        /** @description Scopes to request besides `openid`, `email`, and `profile`. Many providers need one to send groups. */
+        ClientScopes: string[];
+        /** @description The claim that lists a person's groups. Defaults to `groups`. */
+        GroupsClaim: string;
+        IdentityProviderCreate: {
+            name: components["schemas"]["DisplayName"];
+            /** @description The issuer exactly as the provider states it. It must use HTTPS, except on this machine. */
+            issuer: string;
+            clientId: components["schemas"]["ClientID"];
+            clientSecret?: components["schemas"]["ClientSecret"];
+            scopes?: components["schemas"]["ClientScopes"];
+            groupsClaim?: components["schemas"]["GroupsClaim"];
+            /** @description Create an account for a new person whose address the provider has verified. */
+            provision?: boolean;
+        };
+        IdentityProviderUpdate: {
+            name?: components["schemas"]["DisplayName"];
+            clientId?: components["schemas"]["ClientID"];
+            clientSecret?: components["schemas"]["ClientSecret"];
+            scopes?: components["schemas"]["ClientScopes"];
+            groupsClaim?: components["schemas"]["GroupsClaim"];
+            provision?: boolean;
+            enabled?: boolean;
+        };
         PasswordChange: {
             currentPassword: string;
             newPassword: components["schemas"]["NewPassword"];
@@ -1986,17 +3045,21 @@ export interface components {
              */
             environmentId?: string;
             role: components["schemas"]["Role"];
+            /** Format: uuid */
+            roleId?: string;
+            /** @description The name of a custom role. */
+            roleName?: string;
             permissions: components["schemas"]["Permission"][];
         };
         /** @enum {string} */
         SubjectKind: "user" | "token";
         /**
-         * @description Each role from `viewer` to `admin` includes the ones before it. `auditor` stands apart. It reads configuration and the audit log and changes nothing.
+         * @description Each role from `viewer` to `admin` includes the ones before it. `auditor` stands apart. It reads configuration and the audit log and changes nothing. `custom` stands for the workspace role that `roleId` names.
          * @enum {string}
          */
-        Role: "viewer" | "developer" | "operator" | "admin" | "auditor";
+        Role: "viewer" | "developer" | "operator" | "admin" | "auditor" | "custom";
         /** @enum {string} */
-        Permission: "config.read" | "release.read" | "instance.read" | "operation.read" | "agent.read" | "secret.read" | "config.write" | "config.publish" | "release.create" | "deployment.create" | "target.write" | "instance.control" | "secret.write" | "secret.reveal" | "access.manage" | "token.manage" | "workspace.manage" | "environment.manage" | "agent.manage" | "scope.manage" | "audit.read" | "proposal.review" | "policy.manage" | "governance.override";
+        Permission: "config.read" | "release.read" | "instance.read" | "operation.read" | "agent.read" | "secret.read" | "config.write" | "config.publish" | "release.create" | "deployment.create" | "target.write" | "instance.control" | "secret.write" | "secret.reveal" | "access.manage" | "token.manage" | "workspace.manage" | "environment.manage" | "agent.manage" | "scope.manage" | "audit.read" | "proposal.review" | "policy.manage" | "governance.override" | "config.enforce" | "console.read" | "console.write" | "file.read" | "file.write" | "backup.read" | "backup.create" | "backup.restore" | "schedule.manage";
         Workspace: {
             /** Format: uuid */
             id: string;
@@ -2047,6 +3110,15 @@ export interface components {
             subject: components["schemas"]["Subject"];
             role: components["schemas"]["Role"];
             /** Format: uuid */
+            roleId?: string;
+            /** @description The name of a custom role. */
+            roleName?: string;
+            /**
+             * Format: uuid
+             * @description The group mapping that made this grant. Only deleting the mapping removes it.
+             */
+            mappingId?: string;
+            /** Format: uuid */
             scopeId: string;
             /** Format: uuid */
             environmentId?: string;
@@ -2068,6 +3140,75 @@ export interface components {
             /** Format: uuid */
             subjectId: string;
             role: components["schemas"]["Role"];
+            /**
+             * Format: uuid
+             * @description Required for `custom` and refused for a built-in role.
+             */
+            roleId?: string;
+            /** Format: uuid */
+            scopeId: string;
+            /** Format: uuid */
+            environmentId?: string;
+        };
+        RoleDefinition: {
+            role: components["schemas"]["Role"];
+            /**
+             * Format: uuid
+             * @description Absent for a built-in role.
+             */
+            id?: string;
+            name: string;
+            description?: string;
+            permissions: components["schemas"]["Permission"][];
+            version?: number;
+            /** Format: date-time */
+            updatedAt?: string;
+        };
+        RoleList: {
+            items: components["schemas"]["RoleDefinition"][];
+        };
+        RolePermissions: components["schemas"]["Permission"][];
+        RoleCreate: {
+            name: components["schemas"]["DisplayName"];
+            description?: string;
+            permissions: components["schemas"]["RolePermissions"];
+        };
+        RoleUpdate: {
+            version: number;
+            name?: components["schemas"]["DisplayName"];
+            description?: string;
+            permissions?: components["schemas"]["RolePermissions"];
+        };
+        GroupMapping: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            providerId: string;
+            providerName: string;
+            group: string;
+            role: components["schemas"]["Role"];
+            /** Format: uuid */
+            roleId?: string;
+            roleName?: string;
+            /** Format: uuid */
+            scopeId: string;
+            /** Format: uuid */
+            environmentId?: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        GroupMappingPage: {
+            items: components["schemas"]["GroupMapping"][];
+            nextCursor?: string;
+        };
+        GroupMappingCreate: {
+            /** Format: uuid */
+            providerId: string;
+            /** @description Compared exactly with the values of the provider's groups claim. */
+            group: string;
+            role: components["schemas"]["Role"];
+            /** Format: uuid */
+            roleId?: string;
             /** Format: uuid */
             scopeId: string;
             /** Format: uuid */
@@ -2092,6 +3233,8 @@ export interface components {
              * @description Accurate to within a few minutes.
              */
             lastUsedAt?: string;
+            /** @description The only networks the token works from. Absent when it works from any address. */
+            networks?: string[];
         };
         TokenPage: {
             items: components["schemas"]["Token"][];
@@ -2101,6 +3244,8 @@ export interface components {
             name: components["schemas"]["DisplayName"];
             /** Format: date-time */
             expiresAt?: string;
+            /** @description Addresses or networks, such as `203.0.113.7` or `10.0.0.0/8`, that the token works from. A token created by a limited token has the same limit or a narrower one. */
+            networks?: string[];
         };
         TokenCreated: {
             token: components["schemas"]["Token"];
@@ -2166,7 +3311,7 @@ export interface components {
             name?: components["schemas"]["DisplayName"];
         };
         /** @enum {string} */
-        EntryKind: "file" | "patch" | "exclusion" | "variable" | "workload";
+        EntryKind: "file" | "patch" | "exclusion" | "variable" | "workload" | "asset";
         /** @description One version of an entry. Exactly the property named by `kind` holds its payload, except that an exclusion and a deleted version have none. */
         Entry: {
             /** Format: uuid */
@@ -2191,6 +3336,7 @@ export interface components {
             patch?: components["schemas"]["PatchDocument"];
             variable?: components["schemas"]["VariableSource"];
             workload?: components["schemas"]["WorkloadDocument"];
+            asset?: components["schemas"]["AssetReference"];
         };
         EntryPage: {
             items: components["schemas"]["Entry"][];
@@ -2204,6 +3350,8 @@ export interface components {
             executable: boolean;
             /** @description Whether `${name}` references are substituted. */
             template: boolean;
+            /** @description Whether the bytes are in asset storage instead of the content endpoints. */
+            asset?: boolean;
         };
         /** @description Exactly one of `text` and `base64` is required. Content is limited to 1 MiB. */
         FileInput: {
@@ -2243,6 +3391,119 @@ export interface components {
             readonly name?: string;
             /** @description A release uses the latest version when this is absent. */
             version?: number;
+        };
+        /** @description One exact version of an asset. The caller must be able to read that version. */
+        AssetReference: {
+            /** Format: uuid */
+            id: string;
+            /** @description The newest version is pinned when this is absent. */
+            version?: number;
+            /** @default false */
+            executable?: boolean;
+            readonly name?: string;
+            readonly digest?: string;
+            /** Format: int64 */
+            readonly size?: number;
+        };
+        Asset: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            scopeId: string;
+            name: string;
+            latest: components["schemas"]["AssetVersion"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            /** Format: date-time */
+            archivedAt?: string;
+        };
+        AssetPage: {
+            items: components["schemas"]["Asset"][];
+            nextCursor?: string;
+        };
+        AssetVersion: {
+            /** Format: uuid */
+            assetId: string;
+            version: number;
+            digest: string;
+            /** Format: int64 */
+            size: number;
+            label?: string;
+            /** @description False once unused content was deleted. */
+            available: boolean;
+            author: components["schemas"]["Actor"];
+            /** Format: date-time */
+            createdAt: string;
+        };
+        AssetVersionPage: {
+            items: components["schemas"]["AssetVersion"][];
+            nextCursor?: string;
+        };
+        UploadCreate: {
+            /** Format: uuid */
+            scopeId: string;
+            name: string;
+            /** @description Text for people, such as `1.4.2`. */
+            label?: string;
+            /** @description SHA-256 of the whole file. */
+            digest: string;
+            /** Format: int64 */
+            size: number;
+        };
+        Upload: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            scopeId: string;
+            name: string;
+            label?: string;
+            digest: string;
+            /** Format: int64 */
+            size: number;
+            /** Format: int64 */
+            partSize: number;
+            /**
+             * Format: int64
+             * @description The offset of the next part.
+             */
+            received: number;
+            /** Format: date-time */
+            createdAt: string;
+            /**
+             * Format: date-time
+             * @description Every part extends this.
+             */
+            expiresAt: string;
+        };
+        UploadPage: {
+            items: components["schemas"]["Upload"][];
+            nextCursor?: string;
+        };
+        /** @description A release or revision is kept when either of its limits covers it. When both are absent, all are kept. Only releases that use assets expire. An expired release keeps its history but cannot be deployed. */
+        ContentRetention: {
+            /** @description The newest releases of each application and environment to keep. */
+            releaseCount?: number;
+            releaseDays?: number;
+            revisionCount?: number;
+            revisionDays?: number;
+            /** @description How long unreferenced asset content is kept. */
+            graceDays: number;
+        };
+        /** @description What a rule would remove at this moment, including content that is unreferenced already. */
+        RetentionPreview: {
+            /** @description Releases that would expire at the next collection. */
+            releases: number;
+            /** @description Asset versions that nothing would reach any more. */
+            versions: number;
+            /** @description Those among them whose grace period is already over. */
+            dueVersions: number;
+            /**
+             * Format: int64
+             * @description Stored bytes that would be deleted once the grace period ends.
+             */
+            size: number;
         };
         /** @description A partial workload combined with inherited layers by JSON Merge Patch. A null property removes the inherited value. */
         WorkloadDocument: {
@@ -2305,6 +3566,7 @@ export interface components {
             patch?: components["schemas"]["PatchDocument"];
             variable?: components["schemas"]["VariableSource"];
             workload?: components["schemas"]["WorkloadDocument"];
+            asset?: components["schemas"]["AssetReference"];
             /** Format: date-time */
             updatedAt: string;
         };
@@ -2333,6 +3595,7 @@ export interface components {
             patch?: components["schemas"]["PatchDocument"];
             variable?: components["schemas"]["VariableSource"];
             workload?: components["schemas"]["WorkloadDocument"];
+            asset?: components["schemas"]["AssetReference"];
         };
         Preview: {
             items: components["schemas"]["PreviewItem"][];
@@ -2447,6 +3710,8 @@ export interface components {
             size: number;
             executable: boolean;
             template: boolean;
+            /** @description Whether the bytes are in asset storage instead of the content endpoints. */
+            asset?: boolean;
             /** @description Contributing entries in the order they applied. The first supplied the base content. */
             provenance: components["schemas"]["Provenance"][];
         };
@@ -2538,6 +3803,11 @@ export interface components {
             author: components["schemas"]["Actor"];
             /** Format: date-time */
             createdAt: string;
+            /**
+             * Format: date-time
+             * @description Set once retention stops keeping its assets. It can no longer be deployed.
+             */
+            expiredAt?: string;
         };
         ReleasePage: {
             items: components["schemas"]["Release"][];
@@ -2567,6 +3837,8 @@ export interface components {
             size: number;
             executable?: boolean;
             template?: boolean;
+            /** @description Whether the bytes are in asset storage instead of the content endpoints. */
+            asset?: boolean;
         };
         ManifestVariable: {
             name: string;
@@ -2581,6 +3853,8 @@ export interface components {
         Workload: {
             image?: string;
             command?: string[];
+            /** @description A numeric user, or user and group joined by a colon. */
+            user?: string;
             environment?: {
                 [key: string]: string;
             };
@@ -2837,13 +4111,13 @@ export interface components {
         /** @enum {string} */
         ProposalState: "open" | "published" | "rejected" | "cancelled";
         /** @enum {string} */
-        ProposalAction: "policy.create" | "policy.update" | "policy.delete" | "grant.create" | "grant.delete" | "member.delete" | "scope.move" | "retention.update";
+        ProposalAction: "policy.create" | "policy.update" | "policy.delete" | "grant.create" | "grant.delete" | "member.delete" | "scope.move" | "retention.update" | "audit.restart" | "destination.update" | "destination.delete" | "role.update" | "group_mapping.create" | "group_mapping.delete" | "content_retention.update";
         /** @description One administrative request, with the properties its own endpoint takes. */
         ProposalChange: {
             action: components["schemas"]["ProposalAction"];
             /**
              * Format: uuid
-             * @description The policy, grant, user, or scope to change.
+             * @description The policy, grant, user, scope, audit destination, role, or group mapping to change.
              */
             resourceId?: string;
             policy?: components["schemas"]["PolicyCreate"];
@@ -2855,6 +4129,12 @@ export interface components {
              */
             parentId?: string;
             retention?: components["schemas"]["AuditRetentionPut"];
+            restart?: components["schemas"]["AuditRestart"];
+            /** @description Whether an audit destination receives records. */
+            enabled?: boolean;
+            role?: components["schemas"]["RoleUpdate"];
+            mapping?: components["schemas"]["GroupMappingCreate"];
+            contentRetention?: components["schemas"]["ContentRetention"];
         };
         /** @description Takes either a draft or a change. */
         ProposalCreate: {
@@ -3016,6 +4296,8 @@ export interface components {
             available: boolean;
             message?: string;
             capabilities: string[];
+            /** @description The most instances the provider can hold, when something limits them. */
+            instanceLimit?: number;
         };
         AgentPage: {
             items: components["schemas"]["Agent"][];
@@ -3130,6 +4412,8 @@ export interface components {
             total: components["schemas"]["Resources"];
             reserved: components["schemas"]["Resources"];
             available: components["schemas"]["Resources"];
+            /** @description How many more instances fit, when a provider limits them. */
+            freeInstances?: number;
         };
         CapacityDemand: {
             /** Format: uuid */
@@ -3147,7 +4431,7 @@ export interface components {
             /** Format: uuid */
             agentId: string;
             /** @enum {string} */
-            code: "stale" | "cordoned" | "incompatible" | "provider_missing" | "provider_unavailable" | "capability_missing" | "label_mismatch" | "insufficient_memory" | "insufficient_cpu" | "port_conflict";
+            code: "stale" | "cordoned" | "incompatible" | "provider_missing" | "provider_unavailable" | "capability_missing" | "label_mismatch" | "insufficient_memory" | "insufficient_cpu" | "port_conflict" | "instance_limit";
             message: string;
         };
         /** @enum {string} */
@@ -3265,7 +4549,18 @@ export interface components {
             signature: string;
         };
         AuditVerification: {
+            /** @description Whether everything that the log claims to prove holds. */
             valid: boolean;
+            /** @description Whether the log is valid and was never restarted after a break. */
+            intact: boolean;
+            /**
+             * Format: int64
+             * @description Records that earlier breaks left without proof.
+             */
+            unproven: number;
+            /** @description The segments that breaks closed. */
+            segments?: components["schemas"]["AuditSegment"][];
+            breaks?: components["schemas"]["AuditBreak"][];
             /**
              * Format: int64
              * @description Records whose hash was recalculated.
@@ -3293,6 +4588,218 @@ export interface components {
             sequence: number;
             message: string;
         };
+        AuditRestart: {
+            reason: string;
+            /** @description The code of the problem that was reviewed. */
+            code: string;
+            /**
+             * Format: int64
+             * @description The sequence of that problem.
+             */
+            sequence: number;
+        };
+        /** @description A part of the log that a break closed. */
+        AuditSegment: {
+            /** Format: int64 */
+            number: number;
+            /**
+             * Format: int64
+             * @description The sequence before its first record.
+             */
+            after: number;
+            /**
+             * Format: int64
+             * @description The last sequence that a valid signature covers.
+             */
+            provenThrough: number;
+            /**
+             * Format: int64
+             * @description The last sequence the segment could have used.
+             */
+            end: number;
+            /**
+             * Format: int64
+             * @description Rows kept after the last proven one.
+             */
+            unprovenRecords: number;
+        };
+        AuditBreak: {
+            /**
+             * Format: int64
+             * @description The segment that started after the break.
+             */
+            segment: number;
+            /** @description `review` when a person accepted the damage, `restore` when Runtime found the database restored or moved, and `key` when a lost master key was given up. */
+            cause: string;
+            code: string;
+            /** Format: int64 */
+            sequence: number;
+            reason?: string;
+            /** @description The name of who accepted it. */
+            actor: string;
+            /** Format: date-time */
+            at: string;
+            /**
+             * Format: int64
+             * @description The newest sequence that a server remembers sealing.
+             */
+            lostThrough?: number;
+            /**
+             * Format: int64
+             * @description Unsealed records that the new segment sealed.
+             */
+            strays: number;
+        };
+        /** @enum {string} */
+        DestinationState: "current" | "pending" | "failing" | "disabled";
+        Destination: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /**
+             * @description Only the operator can configure a stream.
+             * @enum {string}
+             */
+            kind: "https" | "stream";
+            url?: string;
+            enabled: boolean;
+            /** @description Whether requests carry a credential. Its value is never returned. */
+            authenticated: boolean;
+            state: components["schemas"]["DestinationState"];
+            /**
+             * Format: int64
+             * @description Sealed records not delivered yet.
+             */
+            pendingRecords: number;
+            /**
+             * Format: int64
+             * @description Absent for a stream, which covers every log.
+             */
+            deliveredThrough?: number;
+            /** Format: date-time */
+            deliveredAt?: string;
+            /** Format: date-time */
+            failingSince?: string;
+            /** @description Why the latest attempt failed. */
+            code?: string;
+            /** @description The HTTP status of the latest failed attempt. */
+            status?: number;
+            /** Format: date-time */
+            nextAttemptAt?: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        DestinationList: {
+            items: components["schemas"]["Destination"][];
+        };
+        DestinationCreate: {
+            name: string;
+            /** @description An HTTPS address without a user, query, or fragment. */
+            url: string;
+            /** @description Sent as a bearer token. */
+            credential?: string;
+            /**
+             * @description Create it disabled when a policy governs administration, and propose to enable it.
+             * @default true
+             */
+            enabled?: boolean;
+        };
+        DestinationUpdate: {
+            name?: string;
+            enabled?: boolean;
+            /** @description An empty value removes it. */
+            credential?: string;
+        };
+        MasterKeyUsage: {
+            /** Format: int64 */
+            secretVersions: number;
+            /**
+             * Format: int64
+             * @description Credentials of audit destinations.
+             */
+            credentials: number;
+            /**
+             * Format: int64
+             * @description Client secrets of identity providers and keys of authenticator apps.
+             */
+            signInSecrets: number;
+            /**
+             * Format: int64
+             * @description Audit logs whose newest signatures need the key.
+             */
+            auditChains: number;
+        };
+        MasterKey: {
+            keyId: string;
+            /** @enum {string} */
+            state: "available" | "active" | "retiring" | "retired" | "abandoned";
+            /** @description Whether the answering server holds the key. */
+            held: boolean;
+            /** @description Running servers that hold the key. */
+            replicas: number;
+            /** Format: date-time */
+            activatedAt?: string;
+            /** Format: date-time */
+            retiredAt?: string;
+            usage: components["schemas"]["MasterKeyUsage"];
+        };
+        MasterKeyList: {
+            items: components["schemas"]["MasterKey"][];
+            /** @description Running servers. */
+            replicas: number;
+            unassigned: components["schemas"]["MasterKeyUsage"];
+        };
+        MasterKeyActivation: {
+            reason: string;
+            /**
+             * @description Give up the previous key because nobody holds it. What only it could decrypt is lost, and audit logs continue in a new segment.
+             * @default false
+             */
+            abandon?: boolean;
+        };
+        /**
+         * @description `current` when the application runs the newest version, `released` when a release with it waits to be deployed, `outdated` when neither is so, and `pinned` when its configuration names an older version.
+         * @enum {string}
+         */
+        SecretUsageState: "current" | "released" | "outdated" | "pinned";
+        SecretUsage: {
+            /** Format: uuid */
+            applicationId: string;
+            /** Format: uuid */
+            environmentId: string;
+            /**
+             * Format: uuid
+             * @description The release that runs now, or the newest one if none does.
+             */
+            releaseId: string;
+            /** @description The oldest version that release uses. */
+            version: number;
+            state: components["schemas"]["SecretUsageState"];
+            deployed: boolean;
+            /**
+             * Format: uuid
+             * @description The release that has the newest version.
+             */
+            pendingReleaseId?: string;
+        };
+        SecretUsagePage: {
+            items: components["schemas"]["SecretUsage"][];
+            nextCursor?: string;
+        };
+        SecretRelease: {
+            /** Format: uuid */
+            applicationId: string;
+            /** Format: uuid */
+            environmentId: string;
+            release?: components["schemas"]["Release"];
+            /** @description Why no release was created. */
+            code?: string;
+            message?: string;
+        };
+        SecretReleasePage: {
+            items: components["schemas"]["SecretRelease"][];
+            nextCursor?: string;
+        };
         AuditRetention: {
             /** @description Absent when every record is kept. */
             days?: number;
@@ -3313,6 +4820,8 @@ export interface components {
              * @description The 32-byte key encoded as base64.
              */
             publicKey: string;
+            /** @description Signed statements that link the key to earlier and later ones. A copy of any one of them verifies the others. */
+            statements?: components["schemas"]["AuditCheckpoint"][];
         };
         AuditHealth: {
             healthy: boolean;
@@ -3338,6 +4847,11 @@ export interface components {
              * @description Problems this server process found since it started.
              */
             verificationFailures: number;
+            /**
+             * Format: int64
+             * @description Destinations that did not accept the latest delivery.
+             */
+            failingDestinations: number;
         };
         Event: {
             id: string;
@@ -3383,6 +4897,9 @@ export interface components {
         DeploymentPath: string;
         PolicyPath: string;
         ProposalPath: string;
+        AssetPath: string;
+        UploadPath: string;
+        DestinationId: string;
         SecretId: string;
         ReleaseId: string;
         Limit: number;
@@ -3511,6 +5028,16 @@ export interface operations {
                     "application/json": components["schemas"]["Session"];
                 };
             };
+            /** @description The password is correct and the account also needs a second factor */
+            202: {
+                headers: {
+                    "Set-Cookie"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignInChallenge"];
+                };
+            };
             default: components["responses"]["Error"];
         };
     };
@@ -3523,7 +5050,157 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
+            /** @description Signed out here but not at the provider */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionEnded"];
+                };
+            };
             /** @description Signed out */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getSignInChallenge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Challenge */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignInChallenge"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    answerSignInChallenge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SignInAnswer"];
+            };
+        };
+        responses: {
+            /** @description Signed in */
+            201: {
+                headers: {
+                    "Set-Cookie"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Session"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getSignInMethods: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Methods */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignInMethods"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    startProviderSignIn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProviderSignIn"];
+            };
+        };
+        responses: {
+            /** @description Address to open */
+            201: {
+                headers: {
+                    "Set-Cookie"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProviderRedirect"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    finishProviderSignIn: {
+        parameters: {
+            query?: {
+                state?: string;
+                code?: string;
+                iss?: string;
+                error?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Redirect to the dashboard */
+            303: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    completeAccountReset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccountRecovery"];
+            };
+        };
+        responses: {
+            /** @description Password set */
             204: {
                 headers: {
                     [name: string]: unknown;
@@ -3573,6 +5250,316 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getAccountSecurity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sign-in methods and second factors */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountSecurity"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    createSecondFactor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SecondFactorCreate"];
+            };
+        };
+        responses: {
+            /** @description What the app or browser needs */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecondFactorSetup"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    confirmSecondFactor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                factorId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SecondFactorConfirm"];
+            };
+        };
+        responses: {
+            /** @description Second factor added */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecoveryCodes"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    deleteSecondFactor: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                factorId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    replaceRecoveryCodes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description New codes */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecoveryCodes"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    linkIdentity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProviderSignIn"];
+            };
+        };
+        responses: {
+            /** @description Address to open */
+            201: {
+                headers: {
+                    "Set-Cookie"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProviderRedirect"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    unlinkIdentity: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                identityId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listUsers: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Return only the account with this address. */
+                email?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Users */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserPage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    createAccountReset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                userId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AccountResetCreate"];
+            };
+        };
+        responses: {
+            /** @description Reset code */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AccountReset"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listIdentityProviders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Providers */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IdentityProviderList"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    createIdentityProvider: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IdentityProviderCreate"];
+            };
+        };
+        responses: {
+            /** @description Provider */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IdentityProvider"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    deleteIdentityProvider: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                providerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    updateIdentityProvider: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                providerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IdentityProviderUpdate"];
+            };
+        };
+        responses: {
+            /** @description Provider */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IdentityProvider"];
+                };
             };
             default: components["responses"]["Error"];
         };
@@ -3823,6 +5810,182 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description Grant removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listRoles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Roles */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleList"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    createRole: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoleCreate"];
+            };
+        };
+        responses: {
+            /** @description Role */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleDefinition"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    deleteRole: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                roleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Role deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    updateRole: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                roleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoleUpdate"];
+            };
+        };
+        responses: {
+            /** @description Role */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoleDefinition"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listGroupMappings: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Group mappings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupMappingPage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    createGroupMapping: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GroupMappingCreate"];
+            };
+        };
+        responses: {
+            /** @description Group mapping */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupMapping"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    deleteGroupMapping: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                mappingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Group mapping deleted */
             204: {
                 headers: {
                     [name: string]: unknown;
@@ -4612,6 +6775,367 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    listAssets: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                scopeId?: components["parameters"]["ScopeFilter"];
+                /** @description Include archived assets. */
+                archived?: boolean;
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Assets */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetPage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getAsset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                assetId: components["parameters"]["AssetPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Asset */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Asset"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    archiveAsset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                assetId: components["parameters"]["AssetPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Archived */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listAssetVersions: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                assetId: components["parameters"]["AssetPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Versions */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetVersionPage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    readAsset: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                assetId: components["parameters"]["AssetPath"];
+                version: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["Content"];
+            /** @description Storage address */
+            307: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listUploads: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Uploads */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadPage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    createUpload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UploadCreate"];
+            };
+        };
+        responses: {
+            /** @description Upload */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Upload"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getUpload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                uploadId: components["parameters"]["UploadPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Upload */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Upload"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    cancelUpload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                uploadId: components["parameters"]["UploadPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Abandoned */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    writeUpload: {
+        parameters: {
+            query: {
+                offset: number;
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                uploadId: components["parameters"]["UploadPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/octet-stream": string;
+            };
+        };
+        responses: {
+            /** @description Upload */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Upload"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    completeUpload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                uploadId: components["parameters"]["UploadPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Version */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssetVersion"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getContentRetention: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Retention */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContentRetention"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    setContentRetention: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContentRetention"];
+            };
+        };
+        responses: {
+            /** @description Retention */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContentRetention"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    previewContentRetention: {
+        parameters: {
+            query: {
+                releaseCount?: number;
+                releaseDays?: number;
+                revisionCount?: number;
+                revisionDays?: number;
+                graceDays: number;
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Preview */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RetentionPreview"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
     listSecrets: {
         parameters: {
             query?: {
@@ -4686,6 +7210,61 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Secret"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listSecretUsage: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                secretId: components["parameters"]["SecretId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Usage */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecretUsagePage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    releaseSecret: {
+        parameters: {
+            query?: {
+                /** @description The `nextCursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                secretId: components["parameters"]["SecretId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Releases */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SecretReleasePage"];
                 };
             };
             default: components["responses"]["Error"];
@@ -6202,6 +8781,343 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AuditRetention"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    restartAudits: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AuditRestart"];
+            };
+        };
+        responses: {
+            /** @description Restarted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listDestinations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Destinations */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DestinationList"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    createDestination: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DestinationCreate"];
+            };
+        };
+        responses: {
+            /** @description Destination */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Destination"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getDestination: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                destinationId: components["parameters"]["DestinationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Destination */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Destination"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    deleteDestination: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                destinationId: components["parameters"]["DestinationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    updateDestination: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                destinationId: components["parameters"]["DestinationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DestinationUpdate"];
+            };
+        };
+        responses: {
+            /** @description Destination */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Destination"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    restartInstallationAudits: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AuditRestart"];
+            };
+        };
+        responses: {
+            /** @description Restarted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listInstallationDestinations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Destinations */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DestinationList"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    createInstallationDestination: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DestinationCreate"];
+            };
+        };
+        responses: {
+            /** @description Destination */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Destination"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getInstallationDestination: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                destinationId: components["parameters"]["DestinationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Destination */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Destination"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    deleteInstallationDestination: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                destinationId: components["parameters"]["DestinationId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    updateInstallationDestination: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                destinationId: components["parameters"]["DestinationId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DestinationUpdate"];
+            };
+        };
+        responses: {
+            /** @description Destination */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Destination"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listMasterKeys: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Master keys */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MasterKeyList"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    activateMasterKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                keyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MasterKeyActivation"];
+            };
+        };
+        responses: {
+            /** @description Master keys */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MasterKeyList"];
                 };
             };
             default: components["responses"]["Error"];

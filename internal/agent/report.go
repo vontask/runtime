@@ -63,7 +63,20 @@ func (agent *Agent) publish(ctx context.Context) error {
 		return err
 	}
 
-	return agent.client.Report(ctx, report)
+	verdict, err := agent.client.Report(ctx, report)
+
+	for _, fence := range verdict.Fenced {
+		if !identifier.MatchString(fence.InstanceID) {
+			continue
+		}
+
+		item := agent.obtain(fence.InstanceID)
+
+		// Maintenance acts on it, because stopping an application can take longer than a report may.
+		item.update(func() { item.fence = max(item.fence, fence.Placement) })
+	}
+
+	return err
 }
 
 // compile lists every known instance. One whose provider did not answer keeps its last observation, and the provider is
@@ -91,6 +104,10 @@ func (agent *Agent) compile(ctx context.Context) protocol.Report {
 			described.Message = "The provider did not answer."
 		}
 
+		if limited, exists := provider.(confined); exists && err == nil {
+			described.Limit = agent.measure(ctx, limited)
+		}
+
 		detected.MemoryBytes = max(detected.MemoryBytes, resources.MemoryBytes)
 		detected.CPUMillis = max(detected.CPUMillis, resources.CPUMillis)
 
@@ -116,6 +133,23 @@ func (agent *Agent) compile(ctx context.Context) protocol.Report {
 	report.Capacity = detected
 
 	return report
+}
+
+// measure returns nil when the limit is not known, which leaves placement to the refusal during preparation.
+func (agent *Agent) measure(ctx context.Context, provider confined) *int {
+	scope, cancel := context.WithTimeout(ctx, observing)
+
+	defer cancel()
+
+	limit, err := provider.Limit(scope, agent.id)
+
+	if err != nil {
+		agent.logger.Warn("Counting free address ranges failed.", "error", err)
+
+		return nil
+	}
+
+	return &limit
 }
 
 // observe refreshes every instance that belongs to provider. It changes nothing when the provider's answer is
@@ -166,7 +200,8 @@ func (agent *Agent) observe(ctx context.Context, provider Provider) (release.Res
 	}
 
 	for id, observation := range found {
-		if !identifier.MatchString(id) {
+		// Another agent on the same engine reports its own instances. Reporting them here would get them fenced.
+		if !identifier.MatchString(id) || (observation.Owner != "" && observation.Owner != agent.id) {
 			continue
 		}
 
@@ -184,8 +219,10 @@ func (agent *Agent) observe(ctx context.Context, provider Provider) (release.Res
 	return resources, nil
 }
 
-// maintain retries recovery, re-checks readiness of restarted applications, and looks for drift.
+// maintain retries recovery, re-checks readiness of restarted applications, looks for drift, and erases expired data.
 func (agent *Agent) maintain(ctx context.Context) {
+	next := agent.clock.Elapsed()
+
 	for {
 		for _, item := range agent.snapshot() {
 			if ctx.Err() != nil {
@@ -199,6 +236,12 @@ func (agent *Agent) maintain(ctx context.Context) {
 			}
 		}
 
+		if agent.clock.Elapsed() >= next {
+			agent.sweep(ctx)
+
+			next = agent.clock.Elapsed() + sweeping
+		}
+
 		if !pause(ctx, agent.clock, protocol.ReportInterval) {
 			return
 		}
@@ -207,6 +250,12 @@ func (agent *Agent) maintain(ctx context.Context) {
 
 // inspect requires the caller to hold busy.
 func (agent *Agent) inspect(ctx context.Context, item *instance) {
+	if err := agent.evict(ctx, item); err != nil {
+		agent.logger.Error("Stopping a fenced instance failed and will be retried.", "instance", item.id, "error", err)
+
+		return
+	}
+
 	// A container without local files belongs to lost state. Only a deployment can say what it should contain.
 	if _, err := os.Stat(item.directory); err != nil {
 		return

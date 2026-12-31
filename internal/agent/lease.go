@@ -130,7 +130,7 @@ func (hold *lease) guard(ctx context.Context) {
 func (agent *Agent) renew(ctx context.Context, operation protocol.Operation, hold *lease, journey *recorder) {
 	for !hold.expired() {
 		events := journey.pending()
-		renewal := protocol.Renewal{Attempt: operation.Attempt, Events: events}
+		renewal := protocol.Renewal{Attempt: operation.Attempt, Placement: operation.Placement, Events: events}
 		sent := mark(agent.clock)
 		directive, err := agent.client.Renew(ctx, operation.ID, renewal)
 

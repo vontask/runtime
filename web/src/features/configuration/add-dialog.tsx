@@ -5,7 +5,7 @@ import {Dialog, Form} from "@/ui/dialog";
 import {Field, Input} from "@/ui/field";
 
 interface DialogProps {
-    readonly kind: "file" | "variable";
+    readonly kind: "file" | "asset" | "variable";
     readonly subject: string;
     readonly onAdd: (key: string) => void;
     readonly onClose: () => void;
@@ -33,7 +33,7 @@ export function checkPath(path: string): string | undefined {
 
 export function AddDialog({kind, subject, onAdd, onClose}: DialogProps): ReactElement {
     const [path, setPathText] = useState("");
-    const file: boolean = kind === "file";
+    const file: boolean = kind !== "variable";
     const invalid: string | undefined = file ? checkPath(path) : undefined;
 
     const mistake: string | undefined = !file && !VARIABLE.test(path)
@@ -43,7 +43,7 @@ export function AddDialog({kind, subject, onAdd, onClose}: DialogProps): ReactEl
     return (
         <Dialog
             open
-            title={file ? "Add file" : "Add variable"}
+            title={`Add ${kind}`}
             summary={`Set on ${subject}. Nothing changes until you publish.`}
             onClose={onClose}
         >
@@ -52,7 +52,7 @@ export function AddDialog({kind, subject, onAdd, onClose}: DialogProps): ReactEl
                 busy={false}
                 blocked={path === "" || mistake !== undefined}
                 error={null}
-                onSubmit={() => onAdd(`${kind}:${path}`)}
+                onSubmit={() => onAdd(`${file ? "file" : "variable"}:${path}`)}
                 onCancel={onClose}
             >
                 <Field

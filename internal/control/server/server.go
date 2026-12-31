@@ -14,9 +14,12 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/vontask/runtime/internal/asset"
+	"github.com/vontask/runtime/internal/control/assets"
 	"github.com/vontask/runtime/internal/control/audit"
 	"github.com/vontask/runtime/internal/control/configuration"
 	"github.com/vontask/runtime/internal/control/database"
+	"github.com/vontask/runtime/internal/control/delivery"
 	"github.com/vontask/runtime/internal/control/events"
 	"github.com/vontask/runtime/internal/control/fault"
 	"github.com/vontask/runtime/internal/control/fleet"
@@ -24,6 +27,7 @@ import (
 	"github.com/vontask/runtime/internal/control/httpapi"
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
 	"github.com/vontask/runtime/internal/control/identity"
+	"github.com/vontask/runtime/internal/control/keyring"
 	"github.com/vontask/runtime/internal/control/membership"
 	"github.com/vontask/runtime/internal/control/releases"
 	"github.com/vontask/runtime/internal/control/secrets"
@@ -63,7 +67,23 @@ func New(
 	closing := make(chan struct{})
 	hub := events.NewHub(pool)
 	journal := audit.NewJournal(pool, logger)
-	identities := identity.NewHandler(pool, settings.Origin, settings.Setup)
+
+	ring, err := keyring.New(pool, settings.Masters, logger)
+
+	if err != nil {
+		return nil, err
+	}
+
+	vault := secrets.NewVault(ring)
+
+	identities, err := identity.NewHandler(pool, identity.Options{
+		Origin: settings.Origin, Setup: settings.Setup, Vault: vault, Roots: settings.Roots,
+		Synchronise: membership.Synchronise,
+	})
+
+	if err != nil {
+		return nil, err
+	}
 
 	verify := func(r *http.Request) error {
 		_, err := identities.Authenticate(r)
@@ -71,22 +91,33 @@ func New(
 		return err
 	}
 
-	master, err := secrets.NewLocal(settings.Master)
+	sealer := audit.NewSealer(pool, ring, logger)
 
-	if err != nil {
-		return nil, err
-	}
+	pump := delivery.NewPump(
+		pool, vault, delivery.Options{Networks: settings.Networks, Stream: settings.Stream, Roots: settings.Roots}, logger,
+	)
 
-	vault := secrets.NewVault(master)
-
-	sealer, err := audit.NewSealer(pool, settings.Master, logger)
-
-	if err != nil {
-		return nil, err
-	}
+	ring.Adopt(
+		secrets.RecordRetirement,
+		vault.Holding(pool, secrets.Versions, logger),
+		vault.Holding(pool, delivery.Credentials, logger),
+		vault.Holding(pool, identity.ClientSecrets, logger),
+		vault.Holding(pool, identity.AuthenticatorKeys, logger),
+		sealer.Holding(),
+	)
+	sealer.Protect(delivery.Guard)
 
 	gate := governance.Gate{}
 	records := audit.NewHandler(pool, sealer, journal, gate)
+	destinations := delivery.NewHandler(pool, vault, gate, settings.Networks)
+
+	store, err := openStore(settings.Assets)
+
+	if err != nil {
+		return nil, err
+	}
+
+	content := assets.NewHandler(pool, store, settings.Assets.Limit, gate, logger)
 
 	agents := fleet.NewHandler(pool, fleet.Options{
 		Loader: func(
@@ -100,6 +131,7 @@ func New(
 			return stored.Manifest, stored.Digest, err
 		},
 		Reader:  configuration.ReadBlob,
+		Assets:  content,
 		Vault:   vault,
 		Refuse:  journal.Refuse,
 		Closing: closing,
@@ -117,15 +149,18 @@ func New(
 		auditHandler:      records,
 		eventsHandler:     events.NewHandler(pool, hub, closing, verify),
 		configHandler:     drafts,
-		secretsHandler:    secrets.NewHandler(pool, vault),
+		secretsHandler:    secrets.NewHandler(pool, vault, ring),
 		releasesHandler:   releases.NewHandler(pool),
 		fleetHandler:      agents,
 		governanceHandler: governance.NewHandler(pool, governance.Options{
 			Drafts: drafts, Rollouts: agents, Members: members, Scopes: scopes, Records: records,
+			Destinations: destinations, Content: content,
 		}),
+		deliveryHandler: destinations,
+		assetsHandler:   content,
 	}
 
-	rules, err := newContract(ctx, identities, journal)
+	rules, err := newContract(ctx, pool, identities, journal)
 
 	if err != nil {
 		return nil, err
@@ -163,17 +198,36 @@ func New(
 	prune := func(ctx context.Context) {
 		repeat(ctx, pruneInterval, func() {
 			if err := identity.Prune(ctx, pool); err != nil && ctx.Err() == nil {
-				logger.WarnContext(ctx, "Expired sessions could not be pruned.", "error", err)
+				logger.WarnContext(ctx, "Expired sign-in records could not be pruned.", "error", err)
 			}
 		})
 	}
 
 	return &Server{
-		handler: observe(logger, router),
+		handler: locate(settings.Proxies, observe(logger, router)),
 		logger:  logger,
-		loops:   []func(context.Context){hub.Run, journal.Run, sealer.Run, agents.RunLoops, prune},
+		loops:   []func(context.Context){hub.Run, journal.Run, ring.Run, sealer.Run, pump.Run, agents.RunLoops, content.Run, prune},
 		closing: closing,
 	}, nil
+}
+
+// openStore returns nil when the installation has no asset storage.
+func openStore(configured settings.Assets) (asset.Store, error) {
+	if configured.Remote != nil {
+		return asset.NewRemote(*configured.Remote), nil
+	}
+
+	if configured.Directory == "" {
+		return nil, nil
+	}
+
+	store, err := asset.NewLocal(configured.Directory)
+
+	if err != nil {
+		return nil, fmt.Errorf("open asset directory: %w", err)
+	}
+
+	return store, nil
 }
 
 // Handler returns the complete HTTP surface for tests that supply their own listener.

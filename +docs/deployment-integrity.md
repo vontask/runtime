@@ -10,6 +10,7 @@ interruption at any point leaves either the previous release or a promotion that
 - [Promotion](#promotion) - **Mandatory:** The journalled order of live changes.
 - [Ownership](#ownership) - **Mandatory:** Which files Runtime may replace or delete.
 - [Recovery and rollback](#recovery-and-rollback) - **Mandatory:** What happens after a crash or a failed start.
+- [Retention](#retention) - **Mandatory:** When removed instances and old rendered files are erased.
 - [Filesystem guarantees](#filesystem-guarantees) - **Reference:** What atomicity is and is not provided.
 
 ## Instance layout
@@ -20,20 +21,22 @@ interruption at any point leaves either the previous release or a promotion that
 ```
 
 `state` sits beside `files` so an application cannot alter the evidence used to recover it. Both share one filesystem
-because renames between them must be atomic. Files containing substituted secrets are readable only by the agent and
-the application's user.
+because renames between them must be atomic. The data directory admits only the agent's account, so nobody else on the
+machine can reach files containing substituted secrets. Inside the container every user can read and change `files`.
 
 ## Preparation
 
 1. Download each referenced object to a temporary file, verify its SHA-256 digest and size, and rename it into the
-   cache.
+   cache. An interrupted asset is resumed instead, as `asset-storage.md` describes. If the release would not fit on the
+   disk, nothing is downloaded.
 2. Write the complete tree into a new staging directory and substitute variables.
 3. Record the digest, size, and mode of every rendered file in a tree manifest.
 4. Flush the tree to disk and write a `READY` marker containing the manifest digest.
 
 A tree without a valid `READY` marker is never promoted and is deleted on recovery. A tree is reused only when its
-release, variable inputs, and renderer version match and all of its files still match the manifest. Timestamps are never
-evidence that a file is unchanged.
+release, variable inputs, host ports, and renderer version match and all of its files still match the manifest. Of the
+values the agent supplies, only those the content refers to count. Timestamps are never evidence that a file is
+unchanged.
 
 ## Promotion
 
@@ -65,11 +68,34 @@ On start, before claiming work, the agent looks for a journal. If the incoming t
 runs again. Otherwise the outgoing tree is promoted back. If neither verifies, the instance is reported as `damaged` and
 is not started.
 
+Before stopping an application the agent records which tree it is about to promote. If it is interrupted between the
+stop and the journal, it promotes that tree on start instead of briefly starting the old release. The operation was
+authorised when it began. If the tree can no longer be promoted, the previous release starts.
+
 A release becomes last known good after its instance passes readiness. If a deployment fails to start or become ready,
 the agent promotes the last known good tree, starts it, and reports the operation as failed with the rollback result.
 A first deployment has nothing to roll back to, so its instance is left stopped.
 
-The active, previous, and last known good trees are always kept. Older trees are pruned by count.
+Pruning by count keeps the active, previous, and last known good trees.
+
+## Retention
+
+Both periods are agent settings, and either may be `never`.
+
+| What | Default | Counted from |
+| --- | --- | --- |
+| Files of a removed instance | 30 days | Its removal |
+| Release trees, and backups of rendered files, that no rollback needs | 7 days | Their creation |
+
+The second period limits how long a replaced secret stays on the machine. The trees of the active and the last known
+good release are always kept, and so are files an unconfirmed release took over. Nothing is erased while a promotion is
+unfinished.
+
+The agent looks for expired data at start and every hour, by its own clock and without the control plane. It journals
+each erasure before it begins and its outcome afterwards as `instance.erased` or `release.erased`, and repeats one that
+failed or was interrupted. While an instance with the same ID exists on the machine, its earlier files are kept
+regardless of age. Erasure deletes a symbolic link and never what it points to, and ignores anything in the retention
+directory that the agent did not put there. Damaged records that were set aside are kept.
 
 ## Filesystem guarantees
 

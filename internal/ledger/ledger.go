@@ -29,6 +29,9 @@ const (
 	CodeSignature = "signature_invalid"
 	CodeDiverged  = "checkpoint_mismatch"
 	CodeKey       = "key_mismatch"
+	CodeEvidence  = "damage_changed"
+	CodeRestored  = "database_restored"
+	CodeAbandoned = "key_abandoned"
 	CodeFile      = "file_altered"
 	CodePartial   = "file_incomplete"
 )
@@ -68,9 +71,9 @@ func (hash *Hash) UnmarshalText(text []byte) error {
 
 // Link is a position in a chain. The zero value precedes the first record.
 type Link struct {
-	Sequence int64
+	Sequence int64 `json:"sequence"`
 
-	Hash Hash
+	Hash Hash `json:"hash"`
 }
 
 // Extend returns the link after this one.

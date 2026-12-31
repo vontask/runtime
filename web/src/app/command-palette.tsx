@@ -3,6 +3,7 @@ import {Command} from "cmdk";
 import {Dialog as Primitive} from "radix-ui";
 import type {ReactElement, ReactNode} from "react";
 
+import {useReturnFocus} from "@/ui/dialog";
 import {Icon, type IconName} from "@/ui/icon";
 
 import {AREAS} from "./areas";
@@ -40,12 +41,15 @@ const GROUP = "[&_[cmdk-group-heading]]:px-2.5 [&_[cmdk-group-heading]]:pt-2.5 [
     + "[&_[cmdk-group-heading]]:text-note [&_[cmdk-group-heading]]:text-ink-mute";
 
 export function CommandPalette({open, onChange}: PaletteProps): ReactElement {
+    const returnFocus = useReturnFocus(open);
+
     return (
         <Primitive.Root open={open} onOpenChange={onChange}>
             <Primitive.Portal>
                 <Primitive.Overlay className="fixed inset-0 z-40 bg-veil" />
                 <Primitive.Content
                     aria-describedby={undefined}
+                    onCloseAutoFocus={returnFocus}
                     className="fixed inset-x-2 top-2 z-50 overflow-hidden rounded-md bg-raised shadow-float data-[state=open]:animate-rise sm:inset-x-auto sm:top-[14dvh] sm:left-1/2 sm:w-[min(38rem,94vw)] sm:-translate-x-1/2"
                 >
                     <Primitive.Title className="sr-only">Search</Primitive.Title>

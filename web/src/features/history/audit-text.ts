@@ -13,21 +13,30 @@ const RESOURCES: Readonly<Record<string, string>> = {
     enrolment: "enrolment token",
     token: "API token",
     grant: "grant",
+    destination: "audit destination",
+    master_key: "master key",
 };
 
 /** Actions whose own words would mislead a reader. */
 const PHRASES: Readonly<Record<string, string>> = {
     "session.created": "Signed in",
     "session.deleted": "Signed out",
+    "account.reset_issued": "Issued a reset code for an account",
+    "account.recovered": "Reset an account",
+    "second_factor.prepared": "Started adding a second factor",
     "release.rolled_back": "Rolled back to release",
     "instance.commanded": "Sent instance command",
     "governance.overridden": "Overrode approval requirements",
     "deployment.held": "Held deployment for approval",
     "retention.updated": "Changed how long audit records are kept",
+    "content_retention.updated": "Changed which releases and revisions keep their assets",
     "audit.exported": "Exported audit records",
     "audit.pruned": "Removed old audit records",
     "audit.record_missing": "Found audit records missing",
     "audit.verification_failed": "Found the audit log altered",
+    "audit.restarted": "Continued a broken audit log",
+    "destination.failed": "Could not deliver audit records",
+    "destination.recovered": "Delivered audit records again",
 };
 
 const NAMING_KEYS: readonly string[] = ["name", "title", "path", "role", "message"];

@@ -99,9 +99,9 @@ func (handler *Handler) createDeployment(
 	key *string,
 ) (uuid.UUID, uuid.UUID, error) {
 	const find = `
-		SELECT r.application_id, r.environment_id, r.digest, t.id FROM releases r
+		SELECT r.application_id, r.environment_id, r.digest, t.id, r.expired_at IS NOT NULL FROM releases r
 		LEFT JOIN targets t ON t.application_id = r.application_id AND t.environment_id = r.environment_id
-		WHERE r.workspace_id = $1 AND r.id = $2`
+		WHERE r.workspace_id = $1 AND r.id = $2 FOR SHARE OF r`
 
 	const insert = `
 		INSERT INTO deployments (id, workspace_id, application_id, environment_id, release_id, settings, state,
@@ -111,8 +111,10 @@ func (handler *Handler) createDeployment(
 	var application, environment uuid.UUID
 	var digest string
 	var target *uuid.UUID
+	var expired bool
 
-	err := tx.QueryRow(ctx, find, workspace, release).Scan(&application, &environment, &digest, &target)
+	// The lock keeps retention from expiring a release that this transaction is about to need.
+	err := tx.QueryRow(ctx, find, workspace, release).Scan(&application, &environment, &digest, &target, &expired)
 
 	if errors.Is(err, pgx.ErrNoRows) {
 		return uuid.Nil, uuid.Nil, fault.Missing("release")
@@ -146,6 +148,12 @@ func (handler *Handler) createDeployment(
 
 	if err != nil || !created {
 		return id, uuid.Nil, err
+	}
+
+	if expired {
+		return uuid.Nil, uuid.Nil, fault.Conflict(
+			"release_expired", "Retention no longer keeps this release's assets. Create a new release instead.",
+		)
 	}
 
 	if target == nil {

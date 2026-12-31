@@ -182,7 +182,7 @@ func TestExportsAreSavedWholeOrNotAtAll(test *testing.T) {
 }
 
 func TestVerificationReportsTheProblem(test *testing.T) {
-	answer := map[string]any{"valid": true, "checked": 3, "pending": 0}
+	answer := map[string]any{"valid": true, "intact": true, "unproven": 0, "checked": 3, "pending": 0}
 
 	stub := newFake(test, func(call) reply { return reply{body: answer} })
 	run := stub.session(test)
@@ -202,7 +202,7 @@ func TestVerificationReportsTheProblem(test *testing.T) {
 	}
 
 	answer = map[string]any{
-		"valid": false, "checked": 1, "pending": 0,
+		"valid": false, "intact": false, "unproven": 0, "checked": 1, "pending": 0,
 		"problem": map[string]any{"code": "record_missing", "sequence": 2, "message": "A sealed record was deleted."},
 	}
 
@@ -215,13 +215,89 @@ func TestVerificationReportsTheProblem(test *testing.T) {
 	}
 }
 
+// A restarted log verifies, but nobody should read that as an unbroken one.
+func TestAcceptedBreaksStayVisible(test *testing.T) {
+	stub := newFake(test, func(call) reply {
+		return reply{body: map[string]any{
+			"valid": true, "intact": false, "unproven": 2, "checked": 3, "pending": 0,
+			"breaks": []any{map[string]any{
+				"segment": 2, "cause": "review", "code": "record_altered", "sequence": 9, "actor": "Ada",
+				"reason": "Disk failure", "at": "2026-12-31T00:00:00Z", "strays": 0,
+			}},
+		}}
+	})
+
+	result := stub.session(test).exec("audit", "verify")
+
+	for _, text := range []string{"record_altered", "sequence 9", "Ada", "Disk failure"} {
+		if !strings.Contains(result.errors, text) {
+			test.Errorf("%q is missing: %s", text, result.errors)
+		}
+	}
+
+	if result.code != 0 || !strings.Contains(result.output, "INTACT") {
+		test.Errorf("exited %d: %s", result.code, result.output)
+	}
+}
+
+func TestDestinationCredentialsStayHidden(test *testing.T) {
+	stub := newFake(test, func(call) reply {
+		return reply{status: http.StatusConflict, body: map[string]any{
+			"error": map[string]any{"code": "refused", "message": "It was canary-credential.", "requestId": "r"},
+		}}
+	})
+
+	run := stub.session(test)
+
+	run.input = "canary-credential\n"
+
+	result := run.exec("audit", "destination", "create", "siem", "--url", "https://a.example/", "--credential-file", "-", "-v")
+
+	if calls := stub.recorded(); len(calls) != 1 || !strings.Contains(calls[0].body, `"credential":"canary-credential"`) {
+		test.Fatalf("got %+v", calls)
+	}
+
+	if result.code == 0 || strings.Contains(result.errors+result.output, "canary-credential") {
+		test.Errorf("exited %d: %s%s", result.code, result.output, result.errors)
+	}
+}
+
+func TestSecretReleaseReportsWhatIsLeft(test *testing.T) {
+	type object = map[string]any
+
+	document, _ := contract()
+	full := object{
+		"applicationId": firstID, "environmentId": firstID, "release": sample(document.Components.Schemas["Release"]),
+	}
+	pinned := object{"applicationId": otherID, "environmentId": firstID, "code": "version_pinned", "message": "Pinned."}
+
+	stub := newFake(test, func(received call) reply {
+		if received.method == http.MethodGet {
+			return automatic(received)
+		}
+
+		if strings.Contains(received.query, "cursor=next") {
+			return reply{body: object{"items": []any{pinned}}}
+		}
+
+		return reply{body: object{"items": []any{full}, "nextCursor": "next"}}
+	})
+
+	result := stub.session(test).exec("secret", "release", firstID)
+
+	if result.code != 7 || !strings.Contains(result.output, "version_pinned") ||
+		!strings.Contains(result.errors, "1 applications") {
+		test.Errorf("exited %d: %s%s", result.code, result.output, result.errors)
+	}
+}
+
 func TestAuditHealthSetsTheExitCode(test *testing.T) {
 	healthy := true
 
 	stub := newFake(test, func(call) reply {
 		return reply{status: http.StatusOK, body: map[string]any{
 			"healthy": healthy, "pendingRecords": 0, "sealingLagSeconds": 0, "brokenChains": 0,
-			"verificationFailures": 0, "lostRefusals": 0,
+			"verificationFailures": 0, "lostRefusals": 0, "failingDestinations": 0,
 		}}
 	})
 
@@ -247,6 +323,10 @@ func TestAuditFlagsAreChecked(test *testing.T) {
 		{"audit", "list", "--from", "yesterday"},
 		{"audit", "export", "--principal", "ada"},
 		{"audit", "retention", "set", "long"},
+		{"audit", "restart", "--reason", "Disk"},
+		{"audit", "destination", "create", "siem"},
+		{"audit", "destination", "update", firstID},
+		{"master-key", "activate", "abcdef"},
 	} {
 		if result := run.exec(arguments...); result.code != 2 {
 			test.Errorf("%v exited %d: %s", arguments, result.code, result.errors)

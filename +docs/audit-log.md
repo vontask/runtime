@@ -9,13 +9,15 @@ whether or not a workspace has policies, and no setting disables it.
 - [Attribution](#attribution) - **Mandatory:** Actor kinds and changes with no known author.
 - [Reliability](#reliability) - **Mandatory:** What happens when a record cannot be written.
 - [Integrity](#integrity) - **Mandatory:** Append-only storage, sealing, signatures, detected attacks, and health.
+- [Breaks and segments](#breaks-and-segments) - **Mandatory:** How a damaged or restored log continues, and what stays visible.
 - [Retention and access](#retention-and-access) - **Mandatory:** Pruning, readers, and what an export proves.
+- [Delivery](#delivery) - **Mandatory:** Sending records to other systems, their identity, and endpoint restrictions.
 
 ## Coverage
 
-Authentication, permission, configuration, secret, policy, proposal, deployment, provisioning, reconciliation,
-operation, agent, and audit-setting changes are recorded with an outcome of `succeeded`, `failed`, or `denied`. Reading
-a secret value or exporting the audit log is also recorded. Ordinary reads are not.
+Authentication, permission, configuration, asset, retention, secret, policy, proposal, deployment, provisioning,
+reconciliation, operation, agent, and audit-setting changes are recorded with an outcome of `succeeded`, `failed`, or
+`denied`. Reading a secret value or exporting the audit log is also recorded. Ordinary reads are not.
 
 A record contains the time, actor, action, resource, scope, environment, outcome and code, request correlation ID,
 relevant revision, release, or operation, and the policy versions that decided it. It names secrets and versions, never
@@ -33,9 +35,11 @@ values. Error text from applications and providers is not copied into a record b
 | `unknown` | A change found outside Runtime, or a caller who proved no identity |
 
 A rejected sign-in or credential has an `unknown` actor and the caller's network address, because the claimed identity
-was not proven. A live edit found by an agent is recorded with an `unknown` actor and the agent as its reporter. Runtime
-never guesses an author from file ownership, timing, or whoever last signed in. Names are copied when the record is
-written so later renames do not rewrite history.
+was not proven. A token used from outside its networks is named, because it did prove itself, and the refusal is in its
+workspace's log. Access given or taken by a provider's groups is recorded as `system` with the mapping. A live edit
+found by an agent is recorded with an `unknown` actor and the agent as its reporter. Runtime never guesses an author
+from file ownership, timing, or whoever last signed in. Names are copied when the record is written so later renames do
+not rewrite history.
 
 ## Reliability
 
@@ -76,15 +80,16 @@ including the transaction and the scope lineage.
 
 The signing key is Ed25519 and is derived from the installation's master key with HKDF-SHA256, so the database never
 holds it. The key ID is the first 8 bytes of the public key's SHA-256 in hexadecimal. `GET /audit/key` returns the
-public key.
+public key and the statements that link it to earlier and later ones. `key-rotation.md` defines a change of key.
 
 A checkpoint signs these values, joined by line feeds: `vontask-runtime:audit:1`, purpose, key ID, chain, sequence,
-hash, and time. The purpose is `head`, `prune`, `retention`, or `export`, so one statement can never pass for another.
+hash, and time. The purpose is `head`, `prune`, `retention`, `export`, `restart`, `endorse`, or `succeed`, so one
+statement can never pass for another. The last two hold another public key instead of a hash.
 The sealer signs the newest link after every batch and keeps a checkpoint after 1,000 records or five minutes.
 
-Before it extends or prunes a chain, the sealer checks that this installation signed the newest link. It never vouches
-for a chain it does not recognise. That chain stays unsealed and unhealthy until its original state is restored.
-Runtime has no command that restarts a broken chain, and replacing the master key has the same effect.
+Before it extends, prunes, or signs a chain again, the sealer checks that this installation signed the newest link and
+that nothing it remembers is missing. It never vouches for a chain it does not recognise. That chain stays unsealed and
+unhealthy until its original state is restored or somebody restarts it.
 
 ### Verification
 
@@ -106,35 +111,75 @@ Someone who controls the database but not the master key:
 | Delete a queue entry, but not its record | Yes, as an unsealed record |
 | Delete both before sealing, or edit a record before sealing | **No** |
 | Insert an invented record through the normal path | **No**, the sealer cannot tell it from a real one |
-| Roll the whole chain back to an earlier signed state, or erase it | Only by a server that has sealed or verified the later state since it started, or with an exported checkpoint |
+| Roll the whole chain back to an earlier signed state, or erase it | By a server that has sealed or verified the later state since it started, or with an exported checkpoint. Once a server finds it, every other one does too |
+| Change what an accepted break left behind, or the account of that break | Yes |
 
 Someone who holds both the database and the master key can rebuild everything, and only copies outside Runtime reveal
 it. Organisations that must defend against their own Runtime administrators need checkpoints and exports in storage
 those administrators do not control.
 
-A server remembers the highest sequence it has seen. Restart every server after restoring a database backup, or they
-report the restored chains as cut short.
-
 ### Health
 
 `GET /healthz/audit` returns 204, or 503 when auditing needs attention, and gives no reason because it needs no
-credential. It fails when a record has waited 60 seconds to be sealed, a chain is broken, or the answering process
-lost a refusal within the last hour. `GET /audit/health` gives installation administrators the numbers: waiting
-records, sealing lag, broken chains, failed checks, and lost refusals. The last two count since the process started.
-Readiness does not depend on them, because stopping every server would not repair the log.
+credential. It fails when a record has waited 60 seconds to be sealed, a chain is broken, an installation-wide
+destination does not accept records, or the answering process lost a refusal within the last hour. `GET /audit/health`
+gives installation administrators the numbers: waiting records, sealing lag, broken chains, failing destinations, failed
+checks, and lost refusals. The last two count since the process started. Readiness does not depend on them, because
+stopping every server would not repair the log.
+
+## Breaks and segments
+
+A chain that cannot be continued goes on in a new segment. Nothing stored is changed or removed. Runtime signs an
+account that says, for every closed segment, how far it is proven, and holds a digest of the rows after that point. The
+new segment starts from the hash of that account, so no later record verifies without it, and a later change to an
+accepted range is found.
+
+A verification of such a log can be `valid`, but never `intact`. It lists each segment and break with the cause, code,
+place, reason, and who accepted it. A complete export carries the same account and marks records without proof as
+`unproven`. A sequence below the start of the new segment is never used again, so a lost record cannot share its number
+with a new one. Each segment starts after a multiple of 1,000,000,000.
+
+| Cause | When |
+| --- | --- |
+| `review` | Somebody accepted the damage that a verification found |
+| `restore` | The database was restored, moved, or recovered to an earlier time |
+| `key` | A lost master key was abandoned |
+
+### Restarting after review
+
+A restart requires `policy.manage` for the whole workspace and a reason, and an administration policy can require its
+approval. For the installation's log it requires an installation administrator. The request names the code and sequence
+of the problem that was reviewed. Runtime verifies the log again and refuses with `audit_break_changed` if it finds
+another problem, so nobody accepts damage they have not seen. Records that no seal protected are sealed in the new
+segment and counted as strays.
+
+Before restarting, export the log and compare it with a backup. The accepted range can never be proven afterwards.
+
+### Database restores
+
+Runtime identifies the database by its cluster, timeline, and object IDs. When a chain was last sealed under another
+identity, records may have been lost, so the sealer starts a new segment by itself and records `audit.restarted`. It
+skips this only when the running process sealed the same newest record, as after a failover that lost nothing. A chain
+that is also damaged waits for a review.
+
+A restore that keeps the identity, such as a snapshot of the data directory, is found by any server that ran before and
+after it. That server stores the last link it sealed, and then every server refuses to continue the chain until it is
+restarted under review. **Runtime cannot find such a restore when every server was restarted too.** Only a checkpoint or
+record kept elsewhere shows it.
 
 ## Retention and access
 
 Each workspace and the installation have a retention limit in days. The default keeps everything, and the minimum is
 30 days. Pruning removes only the oldest sealed records, stops at the first one that is young enough, and leaves a
 signed checkpoint from which the rest still verifies. It verifies the records first, so it never removes evidence of
-tampering. Changing the limit, pruning, and exporting are recorded.
+tampering. It also stops before records that a break left unproven, and before records that an enabled destination has
+not accepted. Changing the limit, pruning, and exporting are recorded.
 
 | Operation | Permission |
 | --- | --- |
 | List or export workspace records | `audit.read` on any scope. Only records within the grant are returned. |
 | Verify, or read the checkpoint or retention limit | `audit.read` for the whole workspace, because they cover every record |
-| Change a workspace's retention limit | `policy.manage` for the whole workspace, and approval where an administration policy asks for it |
+| Change a workspace's retention limit, restart its log, or manage its destinations | `policy.manage` for the whole workspace, and approval where an administration policy asks for it |
 | Any of these for the installation, and audit health | Installation administrator |
 
 The `auditor` role grants `audit.read` without any permission to change resources. Administering the installation gives
@@ -157,5 +202,47 @@ The header states what the file proves:
 A file without a trailer was cut short. The command-line client verifies a file with only the public key. Obtain that
 key separately from the file, since whoever replaces both can make any file verify.
 
-Automatic delivery to external systems is planned. It will be at least once, and each record's ID lets the receiver
-discard duplicates.
+## Delivery
+
+Runtime can send sealed records to HTTPS endpoints and to one operator stream, which is a file or standard output. A
+workspace's endpoint receives that workspace's log, and an installation endpoint receives the installation's log. The
+stream receives every log.
+
+A batch is newline-delimited JSON of up to 500 records or about 1 MiB. Each line has a `type`, `chain`, and `sequence`:
+
+| Type | Meaning |
+| --- | --- |
+| `record` | The sealed record and its hash |
+| `missing` | A sealed record that was deleted from the database |
+| `break` | A new segment starts here, with the reason |
+| `pruned` | Records up to here were removed before this destination received them |
+
+**`chain` and `sequence` identify a line.** Delivery is at least once and in order. The position moves only after the
+receiver accepted the batch, so a crash repeats it and the receiver must discard what it has. One server at a time
+delivers to a destination under a lease.
+
+A failure delays delivery and never blocks the actions that write records. Runtime retries after up to five minutes for
+as long as the destination exists. The state, the code of the latest failure, and the number of waiting records are
+visible through the API. The third failure in a row is recorded as `destination.failed`, and the next success as
+`destination.recovered`.
+
+Undelivered records are not pruned while the destination is enabled. The stream counts until no server has written it
+for a day. Disabling or deleting a destination gives up that protection.
+
+### Endpoints
+
+- An endpoint accepts a batch with a 2xx status. Redirects are not followed, and no proxy is used.
+- The address must be HTTPS, without a user, query, or fragment. Runtime connects only to public addresses and checks
+  the address it dials after resolving the name. An operator can allow private networks with
+  `RUNTIME_DELIVERY_NETWORKS`, a comma-separated list of CIDR ranges.
+- The credential is sent as a bearer token, encrypted under the master key, and never returned. Audit records name only
+  the host of an endpoint, because some receivers put a token in the path.
+- Text from the receiver is never stored or logged.
+- An administration policy governs whether a destination is enabled, and its deletion. Create it disabled, then propose
+  to enable it.
+
+### Operator stream
+
+`RUNTIME_AUDIT_STREAM` is a file path or `stdout`. The file is opened for each batch, so a log shipper can rotate it.
+With several servers, each batch goes to the server that delivers it, so collect the stream from all of them. A crash
+can leave one incomplete line, which the next write ends before it repeats the batch.

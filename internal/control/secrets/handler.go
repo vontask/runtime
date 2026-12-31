@@ -19,6 +19,7 @@ import (
 	"github.com/vontask/runtime/internal/control/fault"
 	"github.com/vontask/runtime/internal/control/httpapi"
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
+	"github.com/vontask/runtime/internal/control/keyring"
 	"github.com/vontask/runtime/internal/release"
 )
 
@@ -29,10 +30,12 @@ type Handler struct {
 	pool *pgxpool.Pool
 
 	vault *Vault
+
+	ring *keyring.Ring
 }
 
-func NewHandler(pool *pgxpool.Pool, vault *Vault) *Handler {
-	return &Handler{pool: pool, vault: vault}
+func NewHandler(pool *pgxpool.Pool, vault *Vault, ring *keyring.Ring) *Handler {
+	return &Handler{pool: pool, vault: vault, ring: ring}
 }
 
 func (handler *Handler) ListSecrets(
@@ -177,7 +180,7 @@ func (handler *Handler) addSecret(
 		return generated.Secret{}, fmt.Errorf("create secret: %w", err)
 	}
 
-	if err := handler.vault.store(ctx, tx, identity{workspace, id, 1}, body.Value); err != nil {
+	if err := handler.vault.store(ctx, tx, identity{workspace: workspace, secret: id, version: 1}, body.Value); err != nil {
 		return generated.Secret{}, err
 	}
 
@@ -321,7 +324,7 @@ func (handler *Handler) addVersion(
 		return generated.Version{}, fmt.Errorf("advance secret version: %w", err)
 	}
 
-	if err := handler.vault.store(ctx, tx, identity{workspace, id, number}, value); err != nil {
+	if err := handler.vault.store(ctx, tx, identity{workspace: workspace, secret: id, version: number}, value); err != nil {
 		return generated.Version{}, err
 	}
 

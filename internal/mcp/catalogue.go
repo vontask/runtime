@@ -14,7 +14,7 @@ import (
 var (
 	findable = []string{
 		"workspace", "scope", "application", "environment", "instance", "agent", "secret", "draft", "revision",
-		"release", "deployment", "operation", "proposal",
+		"release", "deployment", "operation", "proposal", "asset",
 	}
 	inspectable = []string{
 		"workspace", "scope", "application", "instance", "agent", "draft", "revision", "release", "deployment",
@@ -136,6 +136,8 @@ func (link *bridge) source(ctx context.Context, input findInput) (pager, func(ma
 			})
 		case "agent":
 			return api.ListAgents(ctx, space, &client.ListAgentsParams{Limit: limit, Cursor: cursor})
+		case "asset":
+			return api.ListAssets(ctx, space, &client.ListAssetsParams{Limit: limit, Cursor: cursor})
 		case "secret":
 			return api.ListSecrets(ctx, space, &client.ListSecretsParams{Limit: limit, Cursor: cursor})
 		case "draft":

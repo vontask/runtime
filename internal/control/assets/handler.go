@@ -1,0 +1,542 @@
+// Package assets manages named, versioned files whose bytes are kept in asset storage instead of the database.
+package assets
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"log/slog"
+	"net/http"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/vontask/runtime/internal/asset"
+	"github.com/vontask/runtime/internal/control/access"
+	"github.com/vontask/runtime/internal/control/audit"
+	"github.com/vontask/runtime/internal/control/configuration"
+	"github.com/vontask/runtime/internal/control/database"
+	"github.com/vontask/runtime/internal/control/fault"
+	"github.com/vontask/runtime/internal/control/httpapi"
+	"github.com/vontask/runtime/internal/control/httpapi/generated"
+)
+
+const (
+	assetColumns = `a.id, a.scope_id, a.name, a.created_at, a.updated_at, a.archived_at, ` + versionColumns
+
+	versionColumns = `v.asset_id, v.version, v.digest, v.size, v.label, v.object_id IS NOT NULL, v.author_kind,
+		v.author_id, v.author_name, v.created_at`
+
+	// stallLimit ends a download whose receiver stopped reading.
+	stallLimit = time.Minute
+
+	chunkSize = 1 << 20
+)
+
+// Handler serves assets, uploads, and the retention rule, and deletes what nothing reaches any more.
+type Handler struct {
+	pool *pgxpool.Pool
+
+	// store is nil when the installation has no asset storage.
+	store asset.Store
+
+	limit int64
+
+	gate access.Gate
+
+	logger *slog.Logger
+
+	slots chan struct{}
+}
+
+// NewHandler accepts a nil store, which refuses uploads and downloads. Limit bounds one asset in bytes.
+func NewHandler(
+	pool *pgxpool.Pool,
+	store asset.Store,
+	limit int64,
+	gate access.Gate,
+	logger *slog.Logger,
+) *Handler {
+	return &Handler{
+		pool: pool, store: store, limit: limit, gate: gate, logger: logger, slots: make(chan struct{}, slotCount),
+	}
+}
+
+func (handler *Handler) ListAssets(
+	w http.ResponseWriter,
+	r *http.Request,
+	workspace generated.WorkspaceID,
+	params generated.ListAssetsParams,
+) {
+	statement := `
+		SELECT ` + assetColumns + ` FROM assets a ` + joinReadable(5) + `
+		WHERE a.workspace_id = $1 AND ($2::uuid IS NULL OR a.id < $2) AND ($3::uuid IS NULL OR a.scope_id = $3)
+			AND ($4 OR a.archived_at IS NULL)
+		ORDER BY a.id DESC LIMIT $7`
+
+	ctx := r.Context()
+
+	if err := access.Anywhere(ctx, handler.pool, workspace, access.ConfigRead); err != nil {
+		httpapi.Fail(w, r, err)
+
+		return
+	}
+
+	before, err := httpapi.Position[uuid.UUID](params.Cursor)
+
+	if err != nil {
+		httpapi.Fail(w, r, err)
+
+		return
+	}
+
+	limit := httpapi.Limit(params.Limit)
+	archived := params.Archived != nil && *params.Archived
+	subject := access.Current(ctx).ID
+	roles := access.Roles(access.ConfigRead)
+
+	found, err := collect(
+		ctx, handler.pool, scanAsset, statement, workspace, before, params.ScopeID, archived, subject, roles, limit+1,
+	)
+
+	if err != nil {
+		httpapi.Fail(w, r, err)
+
+		return
+	}
+
+	items, next, err := httpapi.Paginate(found, limit, func(item generated.Asset) uuid.UUID {
+		return item.ID
+	})
+
+	if err != nil {
+		httpapi.Fail(w, r, err)
+
+		return
+	}
+
+	httpapi.Respond(w, r, http.StatusOK, generated.AssetPage{Items: items, NextCursor: next})
+}
+
+func (handler *Handler) GetAsset(
+	w http.ResponseWriter,
+	r *http.Request,
+	workspace generated.WorkspaceID,
+	id generated.AssetPath,
+) {
+	statement := `
+		SELECT ` + assetColumns + ` FROM assets a ` + joinReadable(3) + `
+		WHERE a.workspace_id = $1 AND a.id = $2`
+
+	ctx := r.Context()
+	subject := access.Current(ctx).ID
+	roles := access.Roles(access.ConfigRead)
+	found, err := collect(ctx, handler.pool, scanAsset, statement, workspace, id, subject, roles)
+
+	if err == nil && len(found) == 0 {
+		err = fault.Missing("asset")
+	}
+
+	if err != nil {
+		httpapi.Fail(w, r, err)
+
+		return
+	}
+
+	httpapi.Respond(w, r, http.StatusOK, found[0])
+}
+
+func (handler *Handler) ListAssetVersions(
+	w http.ResponseWriter,
+	r *http.Request,
+	workspace generated.WorkspaceID,
+	id generated.AssetPath,
+	params generated.ListAssetVersionsParams,
+) {
+	statement := `
+		SELECT ` + versionColumns + ` FROM assets a JOIN asset_versions v ON v.asset_id = a.id
+		WHERE a.workspace_id = $1 AND a.id = $2 AND ($3::int IS NULL OR v.version < $3)
+			AND ` + configuration.ReadableAsset(4) + `
+		ORDER BY v.version DESC LIMIT $6`
+
+	ctx := r.Context()
+	before, err := httpapi.Position[int](params.Cursor)
+
+	if err != nil {
+		httpapi.Fail(w, r, err)
+
+		return
+	}
+
+	limit := httpapi.Limit(params.Limit)
+	subject := access.Current(ctx).ID
+	roles := access.Roles(access.ConfigRead)
+	found, err := collect(ctx, handler.pool, scanVersion, statement, workspace, id, before, subject, roles, limit+1)
+
+	if err == nil && len(found) == 0 && before == nil {
+		err = fault.Missing("asset")
+	}
+
+	if err != nil {
+		httpapi.Fail(w, r, err)
+
+		return
+	}
+
+	items, next, err := httpapi.Paginate(found, limit, func(item generated.AssetVersion) int {
+		return item.Version
+	})
+
+	if err != nil {
+		httpapi.Fail(w, r, err)
+
+		return
+	}
+
+	httpapi.Respond(w, r, http.StatusOK, generated.AssetVersionPage{Items: items, NextCursor: next})
+}
+
+func (handler *Handler) ReadAsset(
+	w http.ResponseWriter,
+	r *http.Request,
+	workspace generated.WorkspaceID,
+	id generated.AssetPath,
+	version int,
+) {
+	statement := `
+		SELECT a.name, v.digest FROM assets a JOIN asset_versions v ON v.asset_id = a.id
+		WHERE a.workspace_id = $1 AND a.id = $2 AND v.version = $3 AND v.object_id IS NOT NULL
+			AND ` + configuration.ReadableAsset(4)
+
+	var name, digest string
+
+	ctx := r.Context()
+	subject := access.Current(ctx).ID
+	roles := access.Roles(access.ConfigRead)
+	err := handler.pool.QueryRow(ctx, statement, workspace, id, version, subject, roles).Scan(&name, &digest)
+
+	if errors.Is(err, pgx.ErrNoRows) {
+		err = fault.Missing("asset content")
+	}
+
+	if err != nil {
+		httpapi.Fail(w, r, err)
+
+		return
+	}
+
+	address, err := handler.Address(ctx, workspace, digest, name)
+
+	if err != nil {
+		httpapi.Fail(w, r, err)
+
+		return
+	}
+
+	header := w.Header()
+
+	header.Set("Cache-Control", "no-store")
+
+	if address != "" {
+		header.Set("Location", address)
+
+		w.WriteHeader(http.StatusTemporaryRedirect)
+
+		return
+	}
+
+	header.Set("Content-Disposition", asset.Disposition(name))
+
+	if err := handler.Deliver(w, r, workspace, digest); err != nil {
+		httpapi.Fail(w, r, err)
+	}
+}
+
+func (handler *Handler) ArchiveAsset(
+	w http.ResponseWriter,
+	r *http.Request,
+	workspace generated.WorkspaceID,
+	id generated.AssetPath,
+) {
+	ctx := r.Context()
+
+	err := database.Transact(ctx, handler.pool, func(tx pgx.Tx) error {
+		return archiveAsset(ctx, tx, workspace, id)
+	})
+
+	if err != nil {
+		httpapi.Fail(w, r, err)
+
+		return
+	}
+
+	httpapi.Respond(w, r, http.StatusNoContent, nil)
+}
+
+func archiveAsset(ctx context.Context, tx pgx.Tx, workspace uuid.UUID, id uuid.UUID) error {
+	statement := `
+		SELECT a.scope_id, a.name, a.archived_at IS NOT NULL FROM assets a ` + joinReadable(3) + `
+		WHERE a.workspace_id = $1 AND a.id = $2 FOR UPDATE OF a`
+
+	const archive = "UPDATE assets SET archived_at = now(), updated_at = now() WHERE id = $1"
+
+	var scope uuid.UUID
+	var name string
+	var archived bool
+
+	subject := access.Current(ctx).ID
+	roles := access.Roles(access.ConfigRead)
+	err := tx.QueryRow(ctx, statement, workspace, id, subject, roles).Scan(&scope, &name, &archived)
+
+	if errors.Is(err, pgx.ErrNoRows) {
+		return fault.Missing("asset")
+	}
+
+	if err != nil {
+		return fmt.Errorf("read asset: %w", err)
+	}
+
+	request := access.Request{Workspace: workspace, Permission: access.ConfigWrite, Scope: scope}
+
+	if err := access.Require(ctx, tx, request); err != nil {
+		return err
+	}
+
+	if archived {
+		return nil
+	}
+
+	if _, err := tx.Exec(ctx, archive, id); err != nil {
+		return fmt.Errorf("archive asset: %w", err)
+	}
+
+	return audit.Write(ctx, tx, audit.Record{
+		Workspace: workspace,
+		Action:    "asset.archived",
+		Kind:      "asset",
+		Resource:  id,
+		Scope:     scope,
+		Details:   map[string]any{"name": name},
+	})
+}
+
+// Address returns a short-lived storage address for content the caller may read, or an empty one when only Deliver can
+// send it. It authorises nothing.
+func (handler *Handler) Address(
+	ctx context.Context,
+	workspace uuid.UUID,
+	digest string,
+	name string,
+) (string, error) {
+	stored, err := handler.findObject(ctx, workspace, digest)
+
+	if err != nil {
+		return "", err
+	}
+
+	address, err := handler.store.Locate(ctx, stored.key(), name)
+
+	if err != nil {
+		return "", unavailable(err)
+	}
+
+	return address, nil
+}
+
+// Deliver sends content the caller may read, from the offset of an optional Range header. It authorises nothing.
+func (handler *Handler) Deliver(w http.ResponseWriter, r *http.Request, workspace uuid.UUID, digest string) error {
+	ctx := r.Context()
+	stored, err := handler.findObject(ctx, workspace, digest)
+
+	if err != nil {
+		return err
+	}
+
+	offset := parseRange(r.Header.Get("Range"), stored.size)
+	body, err := handler.store.Open(ctx, stored.key(), offset)
+
+	if err != nil {
+		return unavailable(err)
+	}
+
+	defer body.Close()
+
+	status := http.StatusOK
+	header := w.Header()
+
+	header.Set("Content-Type", "application/octet-stream")
+	header.Set("Content-Length", strconv.FormatInt(stored.size-offset, 10))
+	header.Set("Accept-Ranges", "bytes")
+	header.Set("ETag", strconv.Quote(digest))
+
+	if offset > 0 {
+		status = http.StatusPartialContent
+
+		header.Set("Content-Range", fmt.Sprintf("bytes %d-%d/%d", offset, stored.size-1, stored.size))
+	}
+
+	w.WriteHeader(status)
+
+	control := http.NewResponseController(w)
+	buffer := make([]byte, chunkSize)
+
+	for {
+		count, err := body.Read(buffer)
+
+		if count > 0 {
+			// The server's own deadline suits small responses, and a fixed one cannot suit every size.
+			_ = control.SetWriteDeadline(time.Now().Add(stallLimit))
+
+			// The receiver has gone if this fails, and the status is already sent.
+			if _, failure := w.Write(buffer[:count]); failure != nil {
+				return nil
+			}
+		}
+
+		if errors.Is(err, io.EOF) {
+			return nil
+		}
+
+		if err != nil {
+			handler.logger.WarnContext(ctx, "Reading an asset failed part of the way.", "error", err)
+
+			// Ending the connection is the only way left to say that the response is incomplete.
+			panic(http.ErrAbortHandler)
+		}
+	}
+}
+
+// parseRange supports the only form a resumed download needs. Anything else starts from the beginning, as RFC 9110
+// allows.
+func parseRange(header string, size int64) int64 {
+	after, found := strings.CutPrefix(header, "bytes=")
+	start, open := strings.CutSuffix(after, "-")
+
+	if !found || !open {
+		return 0
+	}
+
+	offset, err := strconv.ParseInt(start, 10, 64)
+
+	if err != nil || offset < 0 || offset >= size {
+		return 0
+	}
+
+	return offset
+}
+
+// object is stored content. Its key ends with its ID, so new content never reuses the key of deleted content.
+type object struct {
+	id uuid.UUID
+
+	workspace uuid.UUID
+
+	digest string
+
+	size int64
+}
+
+func (object object) key() string {
+	return strings.Join([]string{object.workspace.String(), object.digest[:2], object.digest, object.id.String()}, "/")
+}
+
+func (handler *Handler) findObject(ctx context.Context, workspace uuid.UUID, digest string) (object, error) {
+	const statement = `
+		SELECT id, size FROM asset_objects WHERE workspace_id = $1 AND digest = $2 AND discarded_at IS NULL`
+
+	if err := handler.requireStore(); err != nil {
+		return object{}, err
+	}
+
+	found := object{workspace: workspace, digest: digest}
+	err := handler.pool.QueryRow(ctx, statement, workspace, digest).Scan(&found.id, &found.size)
+
+	if errors.Is(err, pgx.ErrNoRows) {
+		return object{}, fault.Missing("asset content")
+	}
+
+	if err != nil {
+		return object{}, fmt.Errorf("read asset object: %w", err)
+	}
+
+	return found, nil
+}
+
+func (handler *Handler) requireStore() error {
+	if handler.store != nil {
+		return nil
+	}
+
+	return fault.New(
+		http.StatusServiceUnavailable, "asset_storage_missing", "This installation has no asset storage configured.",
+	)
+}
+
+func unavailable(err error) error {
+	return fault.Unavailable(
+		"asset_storage_unavailable", "Asset storage could not complete the request. Try again.", err,
+	)
+}
+
+// joinReadable adds the newest version, v, that the caller may read, and drops an asset, a, without one.
+func joinReadable(first int) string {
+	return `JOIN LATERAL (
+			SELECT * FROM asset_versions v
+			WHERE v.asset_id = a.id AND ` + configuration.ReadableAsset(first) + `
+			ORDER BY v.version DESC LIMIT 1
+		) v ON true`
+}
+
+func collect[Item any](
+	ctx context.Context,
+	source database.Source,
+	scan pgx.RowToFunc[Item],
+	statement string,
+	arguments ...any,
+) ([]Item, error) {
+	rows, err := source.Query(ctx, statement, arguments...)
+
+	if err != nil {
+		return nil, fmt.Errorf("query assets: %w", err)
+	}
+
+	items, err := pgx.CollectRows(rows, scan)
+
+	if err != nil {
+		return nil, fmt.Errorf("query assets: %w", err)
+	}
+
+	return items, nil
+}
+
+func versionFields(found *generated.AssetVersion) []any {
+	return []any{
+		&found.AssetID, &found.Version, &found.Digest, &found.Size, &found.Label, &found.Available, &found.Author.Kind,
+		&found.Author.ID, &found.Author.Name, &found.CreatedAt,
+	}
+}
+
+func scanVersion(row pgx.CollectableRow) (generated.AssetVersion, error) {
+	var found generated.AssetVersion
+
+	err := row.Scan(versionFields(&found)...)
+
+	return found, err
+}
+
+func scanAsset(row pgx.CollectableRow) (generated.Asset, error) {
+	var found generated.Asset
+
+	fields := []any{
+		&found.ID, &found.ScopeID, &found.Name, &found.CreatedAt, &found.UpdatedAt, &found.ArchivedAt,
+	}
+
+	err := row.Scan(append(fields, versionFields(&found.Latest)...)...)
+
+	return found, err
+}

@@ -171,6 +171,12 @@ func (handler *Handler) PutChange(
 				return record{}, err
 			}
 
+			change, err = pinAsset(ctx, tx, workspace, change)
+
+			if err != nil {
+				return record{}, err
+			}
+
 			if change.digest != nil {
 				if _, err := StoreBlob(ctx, tx, workspace, content); err != nil {
 					return record{}, err
@@ -255,6 +261,10 @@ func parseChange(body generated.ChangePut) (record, []byte, error) {
 		change.workload = *body.Workload
 
 		return change, nil, checkWorkload(change.workload)
+	case generated.EntryKindAsset:
+		change.asset.id = &body.Asset.ID
+		change.asset.version = body.Asset.Version
+		change.executable = body.Asset.Executable != nil && *body.Asset.Executable
 	}
 
 	return change, nil, nil
@@ -296,6 +306,7 @@ func checkPayload(body generated.ChangePut, deleted bool) error {
 		{generated.EntryKindPatch, body.Patch != nil},
 		{generated.EntryKindVariable, body.Variable != nil},
 		{generated.EntryKindWorkload, body.Workload != nil},
+		{generated.EntryKindAsset, body.Asset != nil},
 	} {
 		wanted := property.kind == body.Kind && !deleted
 
@@ -432,6 +443,10 @@ func admitChange(ctx context.Context, tx pgx.Tx, workspace uuid.UUID, change rec
 		return err
 	}
 
+	if err := protectMandatory(ctx, tx, workspace, change); err != nil {
+		return err
+	}
+
 	var holds bool
 
 	if change.deleted {
@@ -545,14 +560,14 @@ func saveChange(
 	const statement = `
 		INSERT INTO draft_changes AS c (id, workspace_id, draft_id, scope_id, environment_id, kind, path, deleted,
 			mandatory, include, exclude, digest, executable, template, patch, literal, secret_id, secret_version,
-			workload)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)
+			workload, asset_id, asset_version)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)
 		ON CONFLICT (draft_id, scope_id, environment_id, family, path) DO UPDATE SET kind = excluded.kind,
 			deleted = excluded.deleted, mandatory = excluded.mandatory, include = excluded.include,
 			exclude = excluded.exclude, digest = excluded.digest, executable = excluded.executable,
 			template = excluded.template, patch = excluded.patch, literal = excluded.literal,
 			secret_id = excluded.secret_id, secret_version = excluded.secret_version, workload = excluded.workload,
-			updated_at = now()
+			asset_id = excluded.asset_id, asset_version = excluded.asset_version, updated_at = now()
 		RETURNING id`
 
 	id, err := uuid.NewV7()
@@ -583,6 +598,8 @@ func saveChange(
 		change.secret,
 		change.version,
 		change.workload,
+		change.asset.id,
+		change.asset.version,
 	)
 
 	if err := row.Scan(&id); err != nil {

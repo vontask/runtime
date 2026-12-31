@@ -8,7 +8,7 @@ import (
 )
 
 // Version changes when an older agent or server could misinterpret a message.
-const Version = 1
+const Version = 2
 
 const (
 	// LeaseDuration is how long an attempt remains valid without renewal.
@@ -109,12 +109,17 @@ type Enrolment struct {
 	Platform string `json:"platform"`
 
 	Labels map[string]string `json:"labels"`
+
+	// Credential is the hexadecimal SHA-256 digest of the credential the agent created for itself. A repeated request
+	// with the same token and digest returns the same agent, and no other request can use the token again.
+	Credential string `json:"credential"`
 }
 
 type Identity struct {
 	AgentID string `json:"agentId"`
 
-	Credential string `json:"credential"`
+	// Name is what the control plane calls the agent, which may differ from the name it asked for.
+	Name string `json:"name"`
 }
 
 // Report replaces everything the control plane knows about an agent's observed state.
@@ -144,10 +149,16 @@ type Provider struct {
 	Message string `json:"message,omitempty"`
 
 	Capabilities []Capability `json:"capabilities"`
+
+	// Limit is the most instances the provider could hold, including those it has. It is nil when nothing limits them.
+	Limit *int `json:"limit,omitempty"`
 }
 
 type Instance struct {
 	ID string `json:"id"`
+
+	// Placement is the generation the agent holds, or zero when its record was lost.
+	Placement int64 `json:"placement,omitempty"`
 
 	State State `json:"state"`
 
@@ -165,6 +176,19 @@ type Instance struct {
 
 	// Drifted lists managed paths whose live content no longer matches the promoted release.
 	Drifted []string `json:"drifted,omitempty"`
+}
+
+// Verdict answers a report.
+type Verdict struct {
+	// Fenced lists reported instances that the agent no longer holds.
+	Fenced []Fence `json:"fenced,omitempty"`
+}
+
+// Fence tells an agent to stop an instance and leave it alone until an operation carries at least this placement.
+type Fence struct {
+	InstanceID string `json:"instanceId"`
+
+	Placement int64 `json:"placement"`
 }
 
 type Claim struct {
@@ -186,8 +210,14 @@ type Operation struct {
 
 	InstanceID string `json:"instanceId"`
 
+	// Placement is the generation of the instance's assignment to this agent. An agent refuses one older than it knows.
+	Placement int64 `json:"placement"`
+
 	// Name is a readable label for provider objects. It is not an identity.
 	Name string `json:"name"`
+
+	// Ordinal numbers the instance within its application and environment, from zero.
+	Ordinal int `json:"ordinal"`
 
 	Provider string `json:"provider"`
 
@@ -211,6 +241,8 @@ type Release struct {
 type Renewal struct {
 	Attempt int `json:"attempt"`
 
+	Placement int64 `json:"placement"`
+
 	Events []Event `json:"events,omitempty"`
 }
 
@@ -231,6 +263,8 @@ type Event struct {
 
 type Result struct {
 	Attempt int `json:"attempt"`
+
+	Placement int64 `json:"placement"`
 
 	Status Status `json:"status"`
 

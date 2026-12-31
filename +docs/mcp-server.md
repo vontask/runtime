@@ -30,7 +30,7 @@ its own.
 
 | Tool | Changes | Purpose |
 | --- | --- | --- |
-| `find` | No | List workspaces, scopes, applications, environments, instances, agents, secret names, drafts, revisions, releases, deployments, operations, and proposals |
+| `find` | No | List workspaces, scopes, applications, environments, instances, agents, secret names, drafts, revisions, releases, deployments, operations, proposals, and assets |
 | `inspect` | No | One resource, with an application's targets, a draft's changes, or what a waiting deployment needs |
 | `read_configuration` | No | Effective files, variables, and workload with their origins, or one file's content |
 | `preview_draft` | No | Changes, affected applications, violations, conflicts, readiness, and one application's diff |
@@ -39,7 +39,7 @@ its own.
 | `follow` | No | Wait for a deployment or operation, with progress |
 | `search_audit`, `verify_audit` | No | Workspace audit history and its integrity |
 | `create_draft` | Adds | Start a draft |
-| `edit_draft` | Destructive | Set, delete, or remove a change, or discard the draft |
+| `edit_draft` | Destructive | Set, delete, or remove a change, including a reference to an uploaded asset, or discard the draft |
 | `publish_draft` | Destructive | Publish a draft, where no policy requires a proposal |
 | `submit_proposal` | Adds | Submit a draft for review |
 | `decide` | Destructive | Approve, reject, or comment on a proposal, or approve or reject a waiting deployment |
@@ -50,9 +50,9 @@ its own.
 Each tool declares input and output schemas and read-only and destructive annotations. Annotations are hints for the
 client. The server's permission checks are the control.
 
-Not offered: revealing or writing secret values, tokens, members, grants, policy edits, administrative proposals,
-cancelling proposals, emergency overrides, agent management, and installation-wide audit history. Use the command line
-or dashboard for those.
+Not offered: revealing or writing secret values, uploading or downloading assets, tokens, members, grants, policy edits, administrative proposals,
+cancelling proposals, emergency overrides, agent management, audit restarts and destinations, master keys, and
+installation-wide audit history. Use the command line for those, or the dashboard where it has them.
 
 ## Results and errors
 

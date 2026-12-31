@@ -21,10 +21,11 @@ import (
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
 	"github.com/vontask/runtime/internal/control/idempotency"
 	"github.com/vontask/runtime/internal/release"
+	"github.com/vontask/runtime/internal/resolve"
 )
 
 const releaseColumns = `r.id, r.application_id, r.environment_id, r.revision, r.digest, r.file_count, r.author_kind,
-	r.author_id, r.author_name, r.created_at`
+	r.author_id, r.author_name, r.created_at, r.expired_at`
 
 // Handler serves releases and creates them from published revisions.
 type Handler struct {
@@ -269,16 +270,22 @@ func storeRelease(
 		return fmt.Errorf("create release: %w", err)
 	}
 
-	paths := make([]string, len(manifest.Files))
-	digests := make([]string, len(manifest.Files))
+	paths := make([]string, 0, len(manifest.Files))
+	digests := make([]string, 0, len(manifest.Files))
 
-	for index, file := range manifest.Files {
-		paths[index] = file.Path
-		digests[index] = file.Digest
+	for _, file := range manifest.Files {
+		if !file.Asset {
+			paths = append(paths, file.Path)
+			digests = append(digests, file.Digest)
+		}
 	}
 
 	if _, err := tx.Exec(ctx, insertFiles, workspace, id, paths, digests); err != nil {
 		return fmt.Errorf("record release files: %w", err)
+	}
+
+	if err := storeAssets(ctx, tx, workspace, id, resolved.Result.Assets); err != nil {
+		return err
 	}
 
 	var names, secrets []string
@@ -294,6 +301,51 @@ func storeRelease(
 
 	if _, err := tx.Exec(ctx, insertSecrets, workspace, id, names, secrets, versions); err != nil {
 		return fmt.Errorf("record release secrets: %w", err)
+	}
+
+	return nil
+}
+
+// storeAssets records which asset versions the release needs, which is what keeps their content.
+func storeAssets(
+	ctx context.Context,
+	tx pgx.Tx,
+	workspace uuid.UUID,
+	id uuid.UUID,
+	used map[string]resolve.Asset,
+) error {
+	const insert = `
+		INSERT INTO release_assets (workspace_id, release_id, path, asset_id, version, digest)
+		SELECT $1, $2, file.path, file.asset, file.version, file.digest
+		FROM unnest($3::text[], $4::uuid[], $5::int[], $6::text[]) AS file (path, asset, version, digest)`
+
+	if len(used) == 0 {
+		return nil
+	}
+
+	var assets []uuid.UUID
+	var paths, digests []string
+	var versions []int
+
+	for path, asset := range used {
+		parsed, err := uuid.Parse(asset.ID)
+
+		if err != nil {
+			return fmt.Errorf("read asset ID: %w", err)
+		}
+
+		assets = append(assets, parsed)
+		paths = append(paths, path)
+		digests = append(digests, asset.Digest)
+		versions = append(versions, asset.Version)
+	}
+
+	if err := configuration.HoldAssets(ctx, tx, assets, versions); err != nil {
+		return err
+	}
+
+	if _, err := tx.Exec(ctx, insert, workspace, id, paths, assets, versions, digests); err != nil {
+		return fmt.Errorf("record release assets: %w", err)
 	}
 
 	return nil
@@ -377,7 +429,9 @@ func (handler *Handler) ReadRelease(
 	params generated.ReadReleaseParams,
 ) {
 	const statement = `
-		SELECT digest FROM release_files WHERE workspace_id = $1 AND release_id = $2 AND path = $3`
+		SELECT digest, false FROM release_files WHERE workspace_id = $1 AND release_id = $2 AND path = $3
+		UNION ALL
+		SELECT digest, true FROM release_assets WHERE workspace_id = $1 AND release_id = $2 AND path = $3`
 
 	ctx := r.Context()
 
@@ -395,8 +449,9 @@ func (handler *Handler) ReadRelease(
 	}
 
 	var digest string
+	var stored bool
 
-	err := handler.pool.QueryRow(ctx, statement, workspace, id, params.Path).Scan(&digest)
+	err := handler.pool.QueryRow(ctx, statement, workspace, id, params.Path).Scan(&digest, &stored)
 
 	if errors.Is(err, pgx.ErrNoRows) {
 		httpapi.Fail(w, r, fault.Missing("file"))
@@ -406,6 +461,12 @@ func (handler *Handler) ReadRelease(
 
 	if err != nil {
 		httpapi.Fail(w, r, fmt.Errorf("read release file: %w", err))
+
+		return
+	}
+
+	if stored {
+		httpapi.Fail(w, r, configuration.StoredElsewhere())
 
 		return
 	}
@@ -492,6 +553,7 @@ func scanRelease(row pgx.CollectableRow) (generated.Release, error) {
 		&found.Author.ID,
 		&found.Author.Name,
 		&found.CreatedAt,
+		&found.ExpiredAt,
 	)
 
 	return found, err

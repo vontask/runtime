@@ -31,6 +31,8 @@ const (
 	KindVariable Kind = "variable"
 
 	KindWorkload Kind = "workload"
+
+	KindAsset Kind = "asset"
 )
 
 // WorkloadPath is the only path a workload entry may use.
@@ -57,6 +59,8 @@ const (
 	CodeReserved = "variable_reserved"
 
 	CodeWorkload = "invalid_workload"
+
+	CodeAsset = "patch_on_asset"
 )
 
 // Input describes one target. Resolution does not modify it.
@@ -107,12 +111,26 @@ type Entry struct {
 
 	Secret *release.Secret
 
+	// Asset supplies a file from asset storage.
+	Asset *Asset
+
 	// Include and Exclude hold scope IDs. Each ID covers its subtree, and only one of the lists may be used.
 	Include []string
 
 	Exclude []string
 
 	Mandatory bool
+}
+
+// Asset is one exact version of a stored asset. Its bytes are never needed to resolve a configuration.
+type Asset struct {
+	ID string
+
+	Version int
+
+	Digest string
+
+	Size int64
 }
 
 // Origin identifies an entry that contributed to a result.
@@ -137,8 +155,11 @@ type Origin struct {
 type Result struct {
 	Manifest release.Manifest
 
-	// Content maps each manifest file's digest to its bytes, including files produced by patches.
+	// Content maps each manifest file's digest to its bytes, including files produced by patches. It leaves out assets.
 	Content map[string][]byte
+
+	// Assets maps the path of each file that is an asset to its version.
+	Assets map[string]Asset
 
 	// Files maps each path to its contributing entries in order. The first supplied the base content.
 	Files map[string][]Origin
@@ -178,6 +199,9 @@ type Violation struct {
 // file is the state of one path while layers apply.
 type file struct {
 	content []byte
+
+	// asset replaces content when it is set.
+	asset *Asset
 
 	executable bool
 
@@ -340,7 +364,7 @@ func (resolver *resolver) selects(entry Entry) bool {
 	return !slices.ContainsFunc(entry.Exclude, covers)
 }
 
-// deriveEntryKey gives files, patches, and exclusions one key, because only one of them may claim a path in a layer.
+// deriveEntryKey gives files, assets, patches, and exclusions one key, because only one of them may claim a path in a layer.
 func deriveEntryKey(entry Entry) string {
 	switch entry.Kind {
 	case KindVariable, KindWorkload:
@@ -358,7 +382,7 @@ func foldPathCase(path string) string {
 // checkEntryShape returns an empty code for a valid entry.
 func checkEntryShape(entry Entry) (string, string) {
 	switch entry.Kind {
-	case KindFile, KindPatch, KindExclusion:
+	case KindFile, KindPatch, KindExclusion, KindAsset:
 		if release.CheckPath(entry.Path) != nil {
 			return CodePath, "The path cannot be written safely on every supported system."
 		}
@@ -370,6 +394,10 @@ func checkEntryShape(entry Entry) (string, string) {
 		}
 	default:
 		return CodeEntry, "The entry has an unknown kind."
+	}
+
+	if entry.Kind == KindAsset && (entry.Asset == nil || entry.Asset.Version < 1 || entry.Asset.Digest == "") {
+		return CodeEntry, "An asset reference needs an exact version."
 	}
 
 	if entry.Digest != "" && entry.Digest != release.HashContent(entry.Content) {
@@ -415,6 +443,8 @@ func (resolver *resolver) place(entry Entry, origin Origin) (string, string) {
 			template:   entry.Template,
 			origins:    []Origin{origin},
 		}
+	case KindAsset:
+		resolver.files[entry.Path] = &file{asset: entry.Asset, executable: entry.Executable, origins: []Origin{origin}}
 	case KindExclusion:
 		delete(resolver.files, entry.Path)
 	case KindPatch:
@@ -444,6 +474,12 @@ func (resolver *resolver) modify(entry Entry, origin Origin) (string, string) {
 
 	if target.failed {
 		return "", ""
+	}
+
+	if target.asset != nil {
+		target.failed = true
+
+		return CodeAsset, "The inherited file is an asset, which cannot be patched."
 	}
 
 	content, err := applyEntryPatch(entry, target.content)
@@ -508,6 +544,7 @@ func (resolver *resolver) finish() Result {
 			Workload: resolver.validate(),
 		},
 		Content:   make(map[string][]byte, len(paths)),
+		Assets:    map[string]Asset{},
 		Files:     make(map[string][]Origin, len(paths)),
 		Variables: resolver.variables,
 		Workload:  resolver.origins,
@@ -517,6 +554,19 @@ func (resolver *resolver) finish() Result {
 
 	for _, path := range paths {
 		file := resolver.files[path]
+
+		if asset := file.asset; asset != nil {
+			result.Assets[path] = *asset
+			result.Files[path] = file.origins
+			result.Manifest.Format = release.FormatAssets
+
+			result.Manifest.Files = append(result.Manifest.Files, release.File{
+				Path: path, Digest: asset.Digest, Size: asset.Size, Executable: file.executable, Asset: true,
+			})
+
+			continue
+		}
+
 		digest := release.HashContent(file.content)
 
 		result.Content[digest] = file.content
@@ -535,7 +585,8 @@ func (resolver *resolver) finish() Result {
 		}
 	}
 
-	result.Manifest.Variables = resolver.bind(collectReferencePaths(templates, result.Manifest.Workload.Environment))
+	references := collectReferencePaths(templates, result.Manifest.Workload.Environment)
+	result.Manifest.Variables = resolver.bind(references, result.Manifest.Workload.Ports)
 
 	return result
 }
@@ -621,7 +672,7 @@ func (resolver *resolver) validate() release.Workload {
 
 // bind returns the referenced variables in name order and reports references that nothing defines. The agent supplies
 // reserved names, so the manifest omits them.
-func (resolver *resolver) bind(references map[string][]string) []release.Variable {
+func (resolver *resolver) bind(references map[string][]string, ports []release.Port) []release.Variable {
 	defined := make(map[string]bool, len(resolver.variables))
 	variables := []release.Variable{}
 
@@ -629,11 +680,19 @@ func (resolver *resolver) bind(references map[string][]string) []release.Variabl
 		defined[name] = true
 	}
 
+	for _, port := range ports {
+		defined[PortPrefix+port.Name] = true
+	}
+
 	for _, missing := range selectUndefinedNames(references, defined) {
 		message := "No entry defines this variable."
 
 		if strings.HasPrefix(missing.Name, Prefix) {
 			message = "Runtime supplies no variable with this reserved name."
+		}
+
+		if strings.HasPrefix(missing.Name, PortPrefix) {
+			message = "The workload declares no port with this name."
 		}
 
 		resolver.report(Violation{Code: CodeUndefined, Path: missing.Name, Paths: missing.Paths, Message: message})

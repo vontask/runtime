@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -24,7 +25,7 @@ import (
 func (machine *machine) renew(t *testing.T, operation string, attempt int) (int, []byte) {
 	t.Helper()
 	path := protocol.PathOperations + "/" + operation + "/renewals"
-	return machine.send(t, http.MethodPost, path, protocol.Renewal{Attempt: attempt})
+	return machine.send(t, http.MethodPost, path, protocol.Renewal{Attempt: attempt, Placement: 1})
 }
 
 func TestReissuedOperationKeepsItsBinding(t *testing.T) { // RC-GOV-16
@@ -180,7 +181,7 @@ func TestSecretsReachOnlyTheCurrentAttempt(t *testing.T) { // RC-GOV-16
 					end(t, world, agent)
 				}
 			})
-			header := http.Header{"Authorization": {"Bearer " + agent.credential}, protocol.HeaderVersion: {"1"}}
+			header := http.Header{"Authorization": {"Bearer " + agent.credential}, protocol.HeaderVersion: {strconv.Itoa(protocol.Version)}}
 			status, content := transmit(t, http.MethodPost, address+protocol.PathClaims, protocol.Claim{}, header)
 			if name == "revoked" && (status == 200 || strings.Contains(string(content), secretValue)) {
 				t.Fatalf("a revoked agent received work: %d", status)

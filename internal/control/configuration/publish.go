@@ -185,6 +185,10 @@ func admitDraft(
 		return err
 	}
 
+	if err := requireEnforcement(ctx, source, workspace, draft.ID); err != nil {
+		return err
+	}
+
 	if draft.State == generated.Published {
 		return nil
 	}
@@ -223,6 +227,10 @@ func admitDraft(
 
 	if archived {
 		return fault.Conflict("environment_archived", "This draft changes an archived environment.")
+	}
+
+	if err := checkAssets(ctx, source, workspace, changes); err != nil {
+		return err
 	}
 
 	return checkSecrets(ctx, source, workspace, changes)
@@ -387,11 +395,13 @@ func writeRevision(
 	// A deletion keeps the selectors it ends, so it stays invisible to applications the entry never applied to.
 	const store = `
 		INSERT INTO entry_versions (workspace_id, entry_id, revision, kind, deleted, mandatory, include, exclude,
-			digest, executable, template, patch, literal, secret_id, secret_version, workload)
+			digest, executable, template, patch, literal, secret_id, secret_version, workload,
+			asset_id, asset_version)
 		SELECT c.workspace_id, e.id, $2, c.kind, c.deleted, c.mandatory,
 			CASE WHEN c.deleted THEN coalesce(ended.include, '{}') ELSE c.include END,
 			CASE WHEN c.deleted THEN coalesce(ended.exclude, '{}') ELSE c.exclude END,
-			c.digest, c.executable, c.template, c.patch, c.literal, c.secret_id, c.secret_version, c.workload
+			c.digest, c.executable, c.template, c.patch, c.literal, c.secret_id, c.secret_version, c.workload,
+			c.asset_id, c.asset_version
 		FROM draft_changes c
 		JOIN entries e ON e.scope_id = c.scope_id AND e.environment_id IS NOT DISTINCT FROM c.environment_id
 			AND e.family = c.family AND e.path = c.path
@@ -542,6 +552,8 @@ func samePayload(published record, change record) bool {
 		equalOptional(published.literal, change.literal) &&
 		equalOptional(published.secret, change.secret) &&
 		equalOptional(published.version, change.version) &&
+		equalOptional(published.asset.id, change.asset.id) &&
+		equalOptional(published.asset.version, change.asset.version) &&
 		bytes.Equal(published.patch, change.patch) &&
 		bytes.Equal(published.workload, change.workload)
 }

@@ -480,6 +480,7 @@ func (cli *console) capacity() *cobra.Command {
 				rows = append(rows, []string{
 					item.Name, fmt.Sprint(item.Fresh), fmt.Sprint(item.Cordoned),
 					optional(item.Available.MemoryBytes), optional(item.Available.CPUMillis),
+					optional(item.FreeInstances),
 				})
 			}
 
@@ -487,7 +488,7 @@ func (cli *console) capacity() *cobra.Command {
 				return nil
 			}
 
-			titles := []string{"AGENT", "FRESH", "CORDONED", "FREE BYTES", "FREE MILLICPUS"}
+			titles := []string{"AGENT", "FRESH", "CORDONED", "FREE BYTES", "FREE MILLICPUS", "FREE INSTANCES"}
 
 			if err := cli.table(cli.streams.Output, titles, rows); err != nil {
 				return err

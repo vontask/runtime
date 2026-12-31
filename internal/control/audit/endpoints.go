@@ -3,9 +3,14 @@ package audit
 import (
 	"net/http"
 
+	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
+
 	"github.com/vontask/runtime/internal/control/access"
+	"github.com/vontask/runtime/internal/control/database"
 	"github.com/vontask/runtime/internal/control/httpapi"
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
+	"github.com/vontask/runtime/internal/control/keyring"
 	"github.com/vontask/runtime/internal/ledger"
 )
 
@@ -181,12 +186,69 @@ func (handler *Handler) SetInstallationRetention(w http.ResponseWriter, r *http.
 	handler.replace(w, r, installation)
 }
 
-func (handler *Handler) GetAuditKey(w http.ResponseWriter, r *http.Request) {
-	key := handler.sealer.Key()
+func (handler *Handler) RestartAudits(w http.ResponseWriter, r *http.Request, workspace generated.WorkspaceID) {
+	handler.restart(w, r, workspace)
+}
 
-	httpapi.Respond(w, r, http.StatusOK, generated.AuditKey{
-		KeyID: key.ID, Algorithm: ledger.Algorithm, PublicKey: key.Bytes(),
+func (handler *Handler) RestartInstallationAudits(w http.ResponseWriter, r *http.Request) {
+	handler.restart(w, r, installation)
+}
+
+func (handler *Handler) restart(w http.ResponseWriter, r *http.Request, chain uuid.UUID) {
+	ctx := r.Context()
+
+	var body generated.AuditRestart
+
+	if err := httpapi.Decode(r, &body); err != nil {
+		httpapi.Fail(w, r, err)
+
+		return
+	}
+
+	err := database.Transact(ctx, handler.pool, func(tx pgx.Tx) error {
+		return handler.RestartChain(ctx, tx, chain, body)
 	})
+
+	if err != nil {
+		httpapi.Fail(w, r, err)
+
+		return
+	}
+
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (handler *Handler) GetAuditKey(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	key, err := handler.sealer.ring.Active(ctx, handler.pool)
+
+	if err != nil {
+		httpapi.Fail(w, r, err)
+
+		return
+	}
+
+	statements, err := keyring.ReadStatements(ctx, handler.pool)
+
+	if err != nil {
+		httpapi.Fail(w, r, err)
+
+		return
+	}
+
+	answer := generated.AuditKey{KeyID: key.ID, Algorithm: ledger.Algorithm, PublicKey: key.Bytes()}
+
+	if len(statements) > 0 {
+		signed := make([]generated.AuditCheckpoint, len(statements))
+
+		for index := range statements {
+			signed[index] = *convert(&statements[index])
+		}
+
+		answer.Statements = &signed
+	}
+
+	httpapi.Respond(w, r, http.StatusOK, answer)
 }
 
 func (handler *Handler) GetAuditHealth(w http.ResponseWriter, r *http.Request) {

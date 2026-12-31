@@ -13,7 +13,7 @@ by hand. Item IDs refer to [Regression Catalogue](regression-catalogue.md).
 - [Environments](#environments) - **Mandatory:** Variants become environment entries without rewriting general entries.
 - [Variables And Secrets](#variables-and-secrets) - **Mandatory:** Classification, template flags, and instance values
   need decisions.
-- [Assets](#assets) - **Mandatory:** DVC pointers need verified content and a destination the model defines.
+- [Assets](#assets) - **Mandatory:** DVC pointers need verified content before an entry refers to it.
 - [Synchronisation And Discovery](#synchronisation-and-discovery) - **Mandatory:** `.runhot` and discovery policy have
   no configuration equivalent.
 - [Manual Decisions](#manual-decisions) - **Mandatory:** Data an importer must report instead of guessing.
@@ -33,7 +33,7 @@ by hand. Item IDs refer to [Regression Catalogue](regression-catalogue.md).
 | `.runvars.yml` | Literal variables | Direct after type checks |
 | `.runvars.secret.yml` | Secrets and secret references | Needs classification |
 | `env(NAME)` | None for instance-specific values | Manual |
-| DVC pointer | Asset content referenced by a release | Not defined by the model |
+| DVC pointer | Asset version and an `asset` entry at its path | Digest and size match the pointer |
 | `.runhot`, synchronisation mode | Loop policy and target settings | Not defined by the model |
 | `.rundiscover` and the discovery feed | None | Recreated, not imported |
 | Start scripts, memory sizing, panel settings | Workload definition and target | Manual |
@@ -138,12 +138,11 @@ A DVC pointer records an MD5 digest, a size, and a path relative to itself. The 
 For each pointer at the pinned commit, fetch the object, verify it against the pointer, hash it again, and store it
 under the new digest. A missing object is a blocking report, never an empty or skipped file.
 
-Configuration entries are limited to 1 MiB and larger content belongs in asset storage, but the model defines no entry
-that places an asset at a path. That contract must exist before any server with managed binaries or worlds can
-migrate. It must cover environment variants, selection, and inheritance in the same way as files.
+Upload the object as an asset at the scope that holds the pointer, and add an `asset` entry at the pointer's destination.
+Environment variants, selection, and inheritance work as they do for files.
 
-A directory pointer tracks many files as one object. Expand it into members, or define a tree asset, and keep the
-rule that a member missing live is not a deletion (RC-AST-12). World directories and databases are application data
+A directory pointer tracks many files as one object. Expand it into one asset for each member, and keep the rule that a
+member missing live is not a deletion (RC-AST-12). World directories and databases are application data
 unless an owner states that they are released content. Runtime must not take ownership of them by import.
 
 ## Synchronisation And Discovery

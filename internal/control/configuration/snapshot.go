@@ -28,7 +28,7 @@ type layerKey struct {
 	environment uuid.UUID
 }
 
-// slotKey is what a draft's change conflicts on. Files, patches, and exclusions share a family.
+// slotKey is what a draft's change conflicts on. Files, assets, patches, and exclusions share a family.
 type slotKey struct {
 	layer layerKey
 
@@ -492,6 +492,12 @@ func (record record) resolverEntry(content map[string][]byte) resolve.Entry {
 		entry.Content = record.workload
 	case generated.EntryKindVariable:
 		entry.Secret = record.exactSecret()
+	case generated.EntryKindAsset:
+		asset := record.asset
+
+		entry.Asset = &resolve.Asset{
+			ID: asset.id.String(), Version: *asset.version, Digest: *asset.digest, Size: *asset.size,
+		}
 	}
 
 	return entry

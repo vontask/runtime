@@ -211,6 +211,10 @@ func (handler *Handler) verify(
 
 	content, err := json.Marshal(generated.AuditVerification{
 		Valid:      result.Problem == nil,
+		Intact:     result.Problem == nil && len(result.Breaks) == 0,
+		Unproven:   result.Unproven,
+		Segments:   outlineSegments(result.Segments),
+		Breaks:     outlineBreaks(result.Breaks),
 		Checked:    result.Checked,
 		Pending:    result.Pending,
 		Problem:    present(result.Problem),
@@ -279,7 +283,7 @@ func (handler *Handler) retention(w http.ResponseWriter, r *http.Request, chain 
 		return
 	}
 
-	setting, err := readRetention(ctx, handler.pool, chain)
+	setting, err := handler.readRetention(ctx, handler.pool, chain)
 
 	if err != nil {
 		httpapi.Fail(w, r, err)
@@ -307,7 +311,7 @@ func (handler *Handler) replace(w http.ResponseWriter, r *http.Request, chain uu
 			return err
 		}
 
-		setting, err = readRetention(ctx, tx, chain)
+		setting, err = handler.readRetention(ctx, tx, chain)
 
 		return err
 	})
@@ -342,7 +346,7 @@ func (handler *Handler) ChangeRetention(ctx context.Context, tx pgx.Tx, chain uu
 	})
 }
 
-func readRetention(
+func (handler *Handler) readRetention(
 	ctx context.Context,
 	source database.Source,
 	chain uuid.UUID,
@@ -355,7 +359,8 @@ func readRetention(
 		return setting, err
 	}
 
-	anchor, err := readAnchor(ctx, source, chain)
+	// Any copy of the anchor states the same place, so this read needs no key.
+	anchor, err := readAnchor(ctx, source, chain, nil)
 
 	if err != nil {
 		return setting, err
@@ -397,6 +402,55 @@ func present(problem *ledger.Problem) *generated.AuditProblem {
 	}
 
 	return &generated.AuditProblem{Code: problem.Code, Sequence: problem.Sequence, Message: problem.Message}
+}
+
+func outlineSegments(segments []ledger.Segment) *[]generated.AuditSegment {
+	if len(segments) == 0 {
+		return nil
+	}
+
+	outlines := make([]generated.AuditSegment, 0, len(segments))
+
+	for _, segment := range segments {
+		outlines = append(outlines, generated.AuditSegment{
+			Number:          segment.Number,
+			After:           segment.Start.Sequence,
+			ProvenThrough:   segment.Proven.Sequence,
+			End:             segment.End,
+			UnprovenRecords: segment.Unproven.Records,
+		})
+	}
+
+	return &outlines
+}
+
+func outlineBreaks(breaks []ledger.Break) *[]generated.AuditBreak {
+	if len(breaks) == 0 {
+		return nil
+	}
+
+	outlines := make([]generated.AuditBreak, 0, len(breaks))
+
+	for _, broken := range breaks {
+		outline := generated.AuditBreak{
+			Segment:  broken.Segment,
+			Cause:    broken.Cause,
+			Code:     broken.Code,
+			Sequence: broken.Sequence,
+			Reason:   optional(broken.Reason),
+			Actor:    broken.Actor.Name,
+			At:       broken.At,
+			Strays:   broken.Strays,
+		}
+
+		if broken.Known != nil {
+			outline.LostThrough = &broken.Known.Sequence
+		}
+
+		outlines = append(outlines, outline)
+	}
+
+	return &outlines
 }
 
 // deliver sends part of a long response and gives a slow client a limited time to take it.

@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -29,14 +30,35 @@ type settlement struct {
 
 	Name string `json:"name"`
 
+	// Placement is the newest generation of the assignment that this agent has accepted.
+	Placement int64 `json:"placement,omitempty"`
+
+	// Fenced is a newer generation that this agent was not given. Until an operation carries at least that one, the
+	// instance may neither run nor change here.
+	Fenced int64 `json:"fenced,omitempty"`
+
+	// Ports holds the host port allocated for each named port, including those of earlier releases.
+	Ports map[string]int `json:"ports,omitempty"`
+
 	// Interrupted is true from the moment an operation may stop the application until it ends.
 	Interrupted bool `json:"interrupted,omitempty"`
 
 	// Running is whether the application should be running, which decides what a restarted machine starts again.
 	Running bool `json:"running,omitempty"`
 
+	// Incoming is the release an operation is replacing the active one with, recorded before the application stops.
+	Incoming deploy.Pointer `json:"incoming,omitzero"`
+
 	// Condemned is the tree of a release that failed and has yet to be rolled back.
 	Condemned string `json:"condemned,omitempty"`
+}
+
+func (settled settlement) conclude() settlement {
+	settled.Interrupted = false
+	settled.Incoming = deploy.Pointer{}
+	settled.Condemned = ""
+
+	return settled
 }
 
 type instance struct {
@@ -46,12 +68,16 @@ type instance struct {
 	// busy is held by whichever operation or maintenance task owns the directory and the provider object.
 	busy chan struct{}
 
+	// vacant marks a placeholder that only excludes operations. It is never reported.
+	vacant bool
+
 	// trip runs before the record is written.
 	trip func(step string) error
 
 	// mutex guards the fields below, which reports read while the instance is busy.
 	mutex     sync.Mutex
 	settled   settlement
+	lost      bool
 	recovered bool
 	starting  bool
 	damage    string
@@ -64,6 +90,9 @@ type instance struct {
 	audited  time.Duration
 	retry    time.Duration
 	failures int
+
+	// fence is a newer placement that the control plane reported and that is not yet in the settlement.
+	fence int64
 }
 
 func (item *instance) acquire(ctx context.Context) error {
@@ -152,6 +181,7 @@ func (item *instance) describe() protocol.Instance {
 	observed := item.observed
 	described := protocol.Instance{
 		ID:        item.id,
+		Placement: item.settled.Placement,
 		State:     observed.State,
 		Ready:     observed.running() && observed.Process == item.ready,
 		ReleaseID: item.release,
@@ -167,6 +197,10 @@ func (item *instance) describe() protocol.Instance {
 
 	if item.starting && observed.running() {
 		described.State = protocol.StateStarting
+	}
+
+	if item.settled.Fenced > 0 {
+		described.Message = "The instance was placed again without this agent."
 	}
 
 	if item.damage != "" {
@@ -186,15 +220,40 @@ func (agent *Agent) obtain(id string) *instance {
 	item, exists := agent.instances[id]
 
 	if !exists {
-		item = &instance{
-			id:        id,
-			directory: filepath.Join(agent.settings.Directory, "instances", id),
-			busy:      make(chan struct{}, 1),
-			trip:      agent.trip,
-		}
-
-		agent.instances[id] = item
+		item = agent.create(id)
 	}
+
+	return item
+}
+
+// create requires the caller to hold mutex.
+func (agent *Agent) create(id string) *instance {
+	item := &instance{
+		id:        id,
+		directory: filepath.Join(agent.settings.Directory, "instances", id),
+		busy:      make(chan struct{}, 1),
+		trip:      agent.trip,
+	}
+
+	agent.instances[id] = item
+
+	return item
+}
+
+// reserve keeps operations away from an instance that this agent has no record of. It returns nil when there is one.
+// The caller must forget and free the result.
+func (agent *Agent) reserve(id string) *instance {
+	agent.mutex.Lock()
+
+	defer agent.mutex.Unlock()
+
+	if _, exists := agent.instances[id]; exists {
+		return nil
+	}
+
+	item := agent.create(id)
+	item.vacant = true
+	item.busy <- struct{}{}
 
 	return item
 }
@@ -225,7 +284,9 @@ func (agent *Agent) snapshot() []*instance {
 	items := make([]*instance, 0, len(agent.instances))
 
 	for _, item := range agent.instances {
-		items = append(items, item)
+		if !item.vacant {
+			items = append(items, item)
+		}
 	}
 
 	slices.SortFunc(items, func(first, second *instance) int {
@@ -277,12 +338,18 @@ func (agent *Agent) discover(ctx context.Context) error {
 		var settled settlement
 
 		item := agent.obtain(entry.Name())
+		err := readRecord(filepath.Join(item.directory, "instance.json"), &settled)
 
-		if err := readRecord(filepath.Join(item.directory, "instance.json"), &settled); err != nil {
+		if err != nil {
 			agent.logger.Error("Reading an instance record failed.", "instance", item.id, "error", err)
 		}
 
-		item.update(func() { item.settled = settled })
+		item.update(func() {
+			item.settled = settled
+			item.lost = err != nil && !errors.Is(err, fs.ErrNotExist)
+		})
+
+		agent.ports.restore(item.id, settled.Ports)
 
 		if err := agent.recover(ctx, item); err != nil {
 			agent.logger.Error("Recovering an instance failed and will be retried.", "instance", item.id, "error", err)
@@ -304,8 +371,145 @@ func (agent *Agent) recover(ctx context.Context, item *instance) error {
 	return agent.repair(ctx, item)
 }
 
+// evict stops an instance that was placed again without this agent. The record comes first, so a restart cannot start
+// the application in between. The caller must hold busy.
+func (agent *Agent) evict(ctx context.Context, item *instance) error {
+	item.mutex.Lock()
+
+	settled := item.settled
+	fence := item.fence
+
+	item.mutex.Unlock()
+
+	if fence <= max(settled.Placement, settled.Fenced) {
+		return nil
+	}
+
+	settled = settled.conclude()
+	settled.Fenced = fence
+	settled.Running = false
+
+	if err := item.persist(settled); err != nil {
+		return err
+	}
+
+	provider := agent.providers[settled.Provider]
+	record := protocol.Record{Action: protocol.ActionFence, InstanceID: item.id}
+
+	err := agent.witness(record, codeProvider, func() error {
+		if provider == nil || !hasCapability(provider, protocol.CapabilityLifecycle) {
+			return nil
+		}
+
+		return provider.Stop(ctx, item.id)
+	})
+
+	// Recovery stops the application again until that succeeds.
+	item.update(func() { item.recovered = err == nil })
+
+	notify(agent.changed)
+
+	return err
+}
+
+// rebuild replaces a damaged instance record with what the providers show. The caller must hold busy.
+func (agent *Agent) rebuild(ctx context.Context, item *instance) error {
+	item.mutex.Lock()
+
+	lost := item.lost
+
+	item.mutex.Unlock()
+
+	if !lost {
+		return nil
+	}
+
+	var settled settlement
+
+	location := filepath.Join(item.directory, "instance.json")
+	err := readRecord(location, &settled)
+
+	if err != nil && !errors.Is(err, errCorrupt) {
+		return fmt.Errorf("read instance record: %w", err)
+	}
+
+	if err == nil {
+		item.update(func() {
+			item.settled = settled
+			item.lost = false
+		})
+
+		return nil
+	}
+
+	placement := agent.ledger.placement(item.id)
+	settled = settlement{Placement: placement}
+
+	for name, provider := range agent.providers {
+		if !hasCapability(provider, protocol.CapabilityLifecycle) {
+			continue
+		}
+
+		observation, err := provider.Observe(ctx, item.id)
+
+		if err != nil {
+			return err
+		}
+
+		// An application that is not running may have been stopped on purpose, so only a new operation starts it.
+		if observation.Exists {
+			settled = settlement{Provider: name, Placement: placement, Running: observation.running()}
+			settled.Ports = make(map[string]int)
+
+			for _, port := range observation.Ports {
+				if port.Host >= agent.settings.Ports.First && port.Host <= agent.settings.Ports.Last {
+					settled.Ports[port.Name] = port.Host
+				}
+			}
+		}
+	}
+
+	if err := quarantine(location, location); err != nil {
+		return err
+	}
+
+	agent.note(protocol.Record{
+		Action: protocol.ActionRebuild, Phase: protocol.PhaseObserved, InstanceID: item.id,
+	}, essential)
+
+	if err := item.persist(settled); err != nil {
+		return err
+	}
+
+	item.update(func() { item.lost = false })
+
+	agent.ports.restore(item.id, settled.Ports)
+
+	return nil
+}
+
 // repair requires the caller to hold busy.
 func (agent *Agent) repair(ctx context.Context, item *instance) error {
+	if err := agent.rebuild(ctx, item); err != nil {
+		return err
+	}
+
+	settled := item.settlement()
+	provider := agent.providers[settled.Provider]
+	controlled := provider != nil && hasCapability(provider, protocol.CapabilityLifecycle)
+
+	if settled.Fenced > 0 {
+		if controlled {
+			if err := provider.Stop(ctx, item.id); err != nil {
+				return err
+			}
+		}
+
+		item.update(func() { item.recovered = true })
+
+		return nil
+	}
+
 	engine, err := agent.open(item)
 
 	if err != nil {
@@ -314,9 +518,6 @@ func (agent *Agent) repair(ctx context.Context, item *instance) error {
 
 	defer engine.Close()
 
-	settled := item.settlement()
-	provider := agent.providers[settled.Provider]
-	controlled := provider != nil && hasCapability(provider, protocol.CapabilityLifecycle)
 	pending, err := engine.Pending()
 
 	if err != nil {
@@ -367,6 +568,12 @@ func (agent *Agent) repair(ctx context.Context, item *instance) error {
 		return err
 	}
 
+	if controlled && settled.Interrupted && settled.Running && settled.Condemned == "" {
+		if err := agent.advance(ctx, item, engine, provider); err != nil {
+			return err
+		}
+	}
+
 	if controlled && settled.Condemned != "" {
 		settled, err = agent.retreat(ctx, item, engine, provider)
 
@@ -400,10 +607,7 @@ func (agent *Agent) repair(ctx context.Context, item *instance) error {
 	}
 
 	if settled.Interrupted {
-		settled.Interrupted = false
-		settled.Condemned = ""
-
-		if err := item.persist(settled); err != nil {
+		if err := item.persist(settled.conclude()); err != nil {
 			return err
 		}
 	}
@@ -412,6 +616,52 @@ func (agent *Agent) repair(ctx context.Context, item *instance) error {
 		item.recovered = true
 		item.damage = ""
 	})
+
+	return nil
+}
+
+// advance promotes the release that an interrupted operation had already stopped the application for. The operation was
+// authorised when it began, and starting the old release first would only add another interruption.
+func (agent *Agent) advance(ctx context.Context, item *instance, engine *deploy.Engine, provider Provider) error {
+	incoming := item.settlement().Incoming
+	state, err := engine.State()
+
+	if err != nil || incoming.Tree == "" || state.Active == incoming {
+		return err
+	}
+
+	observation, err := provider.Observe(ctx, item.id)
+
+	// An application that never stopped keeps running until the next attempt.
+	if err != nil || observation.running() {
+		return err
+	}
+
+	// The engine may still be restarting a crashed one.
+	if err := provider.Stop(ctx, item.id); err != nil {
+		return err
+	}
+
+	record := protocol.Record{Action: protocol.ActionPromote, InstanceID: item.id, ReleaseID: incoming.Release}
+
+	err = agent.witness(record, codePromote, func() error {
+		_, err := engine.Promote(deploy.Tree{ID: incoming.Tree}, incoming.Release)
+
+		return err
+	})
+
+	if err == nil {
+		return agent.refresh(item, engine)
+	}
+
+	pending, failure := engine.Pending()
+
+	if failure != nil || pending {
+		return errors.Join(err, failure)
+	}
+
+	agent.logger.Warn("An interrupted promotion was given up. The previous release stays active.",
+		"instance", item.id, "error", err)
 
 	return nil
 }
@@ -501,6 +751,7 @@ func (agent *Agent) specify(item *instance, engine *deploy.Engine) (Spec, error)
 
 	return Spec{
 		Instance:  item.id,
+		Owner:     agent.id,
 		Name:      item.settlement().Name,
 		Directory: liveDirectory(item),
 		Workload:  workload,
@@ -545,8 +796,8 @@ func (agent *Agent) drift(item *instance, release string, paths []string) {
 	}
 }
 
-// retire moves an instance's files out of the way after erasing every file that may hold a secret. Nothing in this
-// package deletes the rest.
+// retire moves an instance's files out of the way after erasing every file that may hold a secret. The rest is kept
+// until its retention ends.
 func (agent *Agent) retire(item *instance, name string) error {
 	if _, err := os.Stat(item.directory); err == nil {
 		if err := agent.purge(item); err != nil {
@@ -562,6 +813,7 @@ func (agent *Agent) retire(item *instance, name string) error {
 		return fmt.Errorf("retain instance files: %w", err)
 	}
 
+	agent.ports.release(item.id)
 	agent.forget(item)
 
 	return nil
@@ -578,6 +830,25 @@ func (agent *Agent) purge(item *instance) error {
 	defer engine.Close()
 
 	return engine.Purge()
+}
+
+// retired lists the retention directories of one instance.
+func (agent *Agent) retired(id string) ([]string, error) {
+	entries, err := os.ReadDir(agent.retention(""))
+
+	if err != nil {
+		return nil, err
+	}
+
+	var names []string
+
+	for _, entry := range entries {
+		if _, owner, found := strings.Cut(entry.Name(), "-"); found && owner == id {
+			names = append(names, entry.Name())
+		}
+	}
+
+	return names, nil
 }
 
 func (agent *Agent) retention(name string) string {

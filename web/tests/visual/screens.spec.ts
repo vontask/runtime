@@ -102,6 +102,39 @@ const SCREENS: readonly Screen[] = [
             await expect(page.getByRole("alert")).toBeVisible();
         },
     },
+    {
+        name: "sign-in-second-factor",
+        path: "/sign-in",
+        overrides: {"POST sessions": new Status(202, data.challenge)},
+        act: async page => {
+            await page.getByLabel("Email address").fill("mira@tidewater.example");
+            await page.getByLabel("Password").fill("correct horse battery");
+            await page.getByRole("button", {name: "Sign in"}).click();
+            await page.getByRole("button", {name: "Use an authenticator app"}).click();
+            await expect(page.getByLabel("Code from your authenticator app")).toBeFocused();
+        },
+    },
+    {
+        name: "sign-in-returning",
+        path: "/sign-in?next=/tidewater/agents",
+        overrides: {
+            me: refuse(401, "unauthenticated", "Sign in first."),
+            "POST sign-ins": new Status(201, {url: "/sign-in"}),
+            "GET sessions/challenge": data.challenge,
+        },
+        act: async page => {
+            await page.getByRole("button", {name: "Continue with Tidewater Directory"}).click();
+            await expect(page.getByRole("heading", {name: "Confirm it is you"})).toBeVisible();
+        },
+    },
+    {name: "sign-in-provider-failed", path: "/sign-in?error=account_link_required"},
+    {name: "reset", path: "/-/reset"},
+    {name: "account-outside", path: "/-/account"},
+    {
+        name: "account-stale",
+        path: "/-/account?error=identity_linked",
+        overrides: {"me/security": {...data.security, fresh: false}},
+    },
     {name: "welcome", path: "/", overrides: {me: {...principal(), workspaces: []}}},
     {name: "overview", path: base},
     {name: "overview-production", path: `${base}?env=production`},
@@ -172,6 +205,53 @@ const SCREENS: readonly Screen[] = [
             await expect(page.getByRole("dialog").getByText("v3")).toBeVisible();
         },
     },
+    {name: "assets", path: `${base}/assets`},
+    {name: "assets-empty", path: `${base}/assets`, overrides: {assets: EMPTY}},
+    {
+        name: "asset",
+        path: `${base}/assets`,
+        act: async page => {
+            await page.getByRole("button", {name: "claims.jar"}).click();
+            await expect(page.getByRole("dialog").getByText("v3")).toBeVisible();
+        },
+    },
+    {
+        name: "asset-upload",
+        path: `${base}/assets`,
+        overrides: {
+            "POST uploads": refuse(409, "asset_storage_missing", "This installation has no asset storage."),
+        },
+        act: async page => {
+            await page.getByRole("button", {name: "Upload asset"}).click();
+
+            await page.getByLabel("File").setInputFiles({
+                name: "Shop plugin.jar",
+                mimeType: "application/java-archive",
+                buffer: Buffer.alloc(9_000_000, 1),
+            });
+
+            await expect(page.getByLabel("Name")).toHaveValue("Shop-plugin.jar");
+            await page.getByRole("button", {name: "Upload", exact: true}).click();
+            await expect(page.getByRole("alert")).toContainText("no asset storage");
+        },
+    },
+    {
+        name: "configuration-asset",
+        path: `${base}/scopes/${north}/configuration?env=production&item=file:plugins/claims.jar`,
+        act: page => expect(page.getByText(/version 2/)).toBeVisible(),
+    },
+    {
+        name: "edit-asset",
+        path: `${base}/scopes/${north}/configuration?env=production`,
+        act: async page => {
+            await page.getByRole("button", {name: "Add", exact: true}).click();
+            await page.getByRole("menuitem", {name: "Asset"}).click();
+            await page.getByRole("textbox", {name: "Path"}).fill("plugins/shop.jar");
+            await page.getByRole("button", {name: "Continue"}).click();
+            await page.getByLabel("Asset", {exact: true}).selectOption({index: 1});
+            await expect(page.getByLabel("Version")).toHaveValue("3");
+        },
+    },
     {name: "activity", path: `${base}/activity`},
     {
         name: "activity-forbidden",
@@ -183,6 +263,53 @@ const SCREENS: readonly Screen[] = [
     {name: "tokens", path: `${base}/settings/tokens`},
     {name: "workspace", path: `${base}/settings/workspace`},
     {name: "account", path: `${base}/settings/account`},
+    {
+        name: "account-add-app",
+        path: `${base}/settings/account`,
+        overrides: {
+            "POST me/second-factors": new Status(201, {
+                id: uuid("next"),
+                secret: "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP",
+                uri: "otpauth://totp/Runtime:mira@tidewater.example?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP&issuer=Runtime",
+            }),
+        },
+        act: async page => {
+            await page.getByRole("button", {name: "Add authenticator app"}).click();
+            await page.getByRole("button", {name: "Continue"}).click();
+            await expect(page.getByRole("img", {name: /QR code/})).toBeVisible();
+        },
+    },
+    {
+        name: "account-new-codes",
+        path: `${base}/settings/account`,
+        overrides: {
+            "POST me/recovery-codes": {
+                codes: Array.from({length: 10}, (_, index) => `ab${index}d-efgh-jkmn-pqrs`),
+            },
+        },
+        act: async page => {
+            await page.getByRole("button", {name: "Replace recovery codes"}).click();
+            await page.getByRole("button", {name: "Replace codes"}).click();
+            await expect(page.getByRole("button", {name: "I saved them"})).toBeVisible();
+        },
+    },
+    {name: "roles", path: `${base}/settings/roles`},
+    {
+        name: "role-edit",
+        path: `${base}/settings/roles`,
+        act: async page => {
+            await page.getByRole("button", {name: "Edit Release manager"}).click();
+            await expect(page.getByLabel("Deploy and roll back")).toBeChecked();
+        },
+    },
+    {
+        name: "token-new",
+        path: `${base}/settings/tokens`,
+        act: async page => {
+            await page.getByRole("button", {name: "New token"}).click();
+            await expect(page.getByLabel("Allowed addresses (optional)")).toBeVisible();
+        },
+    },
     {
         name: "edit-patch",
         path: `${base}/scopes/${north}/configuration?env=production&item=file:config/server.yaml`,
@@ -405,6 +532,27 @@ const SCREENS: readonly Screen[] = [
             await expect(page.getByRole("dialog", {name: "This needs approval"})).toBeVisible();
         },
     },
+    {name: "settings-retention", path: `${base}/settings/retention`},
+    {
+        name: "content-retention",
+        path: `${base}/settings/retention`,
+        act: async page => {
+            await page.getByRole("button", {name: "Change asset retention"}).click();
+            await page.getByLabel("Newest revisions to keep").fill("20");
+            await expect(page.getByText("5 asset versions would lose their content")).toBeVisible();
+        },
+    },
+    {
+        name: "content-retention-refused",
+        path: `${base}/settings/retention`,
+        overrides: {...GOVERNED, "PUT retention": NEEDS_APPROVAL},
+        act: async page => {
+            await page.getByRole("button", {name: "Change asset retention"}).click();
+            await page.getByLabel("Days to keep an unused asset").fill("3");
+            await page.getByRole("dialog").getByRole("button", {name: "Change asset retention"}).click();
+            await expect(page.getByRole("dialog", {name: "This needs approval"})).toBeVisible();
+        },
+    },
     {
         name: "activity-filters",
         path: `${base}/activity`,
@@ -479,6 +627,27 @@ const SCREENS: readonly Screen[] = [
     },
 ];
 
+async function open(page: Page, screen: Screen, size: keyof typeof SIZES): Promise<void> {
+    await serve(page, screen.overrides);
+
+    if (screen.working === true) {
+        await page.addInitScript(
+            ([key, value]) => localStorage.setItem(key, value),
+            [`runtime.draft.${uuid("workspace")}`, uuid("draft")] as const,
+        );
+    }
+
+    await page.goto(screen.path);
+
+    await expect(page.getByRole("heading", {level: 1}).or(page.getByRole("alert"))
+        .or(page.getByText("You have no access")).first()).toBeVisible();
+
+    await expect(page.locator("[role=status][aria-label]")).toHaveCount(0);
+    await screen.act?.(page, size);
+    await page.evaluate(() => document.fonts.ready);
+    await page.waitForTimeout(350);
+}
+
 for (const [size, viewport] of Object.entries(SIZES) as [keyof typeof SIZES, typeof SIZES.desktop][]) {
     for (const theme of ["light", "dark"] as const) {
         test.describe(`${size} ${theme}`, () => {
@@ -490,24 +659,7 @@ for (const [size, viewport] of Object.entries(SIZES) as [keyof typeof SIZES, typ
 
                     page.on("pageerror", error => problems.push(error.message));
 
-                    await serve(page, screen.overrides);
-
-                    if (screen.working === true) {
-                        await page.addInitScript(
-                            ([key, value]) => localStorage.setItem(key, value),
-                            [`runtime.draft.${uuid("workspace")}`, uuid("draft")] as const,
-                        );
-                    }
-
-                    await page.goto(screen.path);
-
-                    await expect(page.getByRole("heading", {level: 1}).or(page.getByRole("alert"))
-                        .or(page.getByText("You have no access")).first()).toBeVisible();
-
-                    await expect(page.locator("[role=status][aria-label]")).toHaveCount(0);
-                    await screen.act?.(page, size);
-                    await page.evaluate(() => document.fonts.ready);
-                    await page.waitForTimeout(350);
+                    await open(page, screen, size);
 
                     await page.screenshot({path: `${OUTPUT}/${size}-${theme}/${screen.name}.png`});
 
@@ -531,3 +683,24 @@ for (const [size, viewport] of Object.entries(SIZES) as [keyof typeof SIZES, typ
         });
     }
 }
+
+// A window of 320 by 256 pixels is what 400% zoom leaves of 1280 by 1024.
+test.describe("reflow at 400% zoom", () => {
+    test.use({viewport: {width: 320, height: 256}});
+
+    for (const screen of SCREENS) {
+        test(screen.name, async ({page}) => {
+            await open(page, screen, "phone");
+
+            const overflow = await page.evaluate(() =>
+                document.documentElement.scrollWidth - document.documentElement.clientWidth);
+
+            const reading = await page.evaluate(() => document.querySelector("main")?.clientHeight);
+
+            expect(overflow, "horizontal overflow").toBeLessThanOrEqual(0);
+
+            // Pages outside the shell have no `main` element of their own to squeeze.
+            expect(reading ?? 256, "height left for the page").toBeGreaterThanOrEqual(96);
+        });
+    }
+});

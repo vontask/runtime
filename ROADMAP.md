@@ -71,11 +71,12 @@ tasks, and CI runs every suite on `main`.
 - [x] Roles granted at any scope, optionally limited to an environment
 - [x] Impact-based authorisation for shared configuration
 - [x] Workspace isolation enforced by queries and by database constraints
-- [ ] Custom roles and separate control of mandatory configuration
-- [ ] Single sign-on through OpenID Connect
-- [ ] Second factor for password accounts, and recovery of a lost password or factor
-- [ ] API tokens limited to chosen network addresses
-- [ ] Rate limits for authentication and expensive requests. **Partial:** sign-in only
+- [x] Custom roles and separate control of mandatory configuration
+- [x] Single sign-on through OpenID Connect
+- [x] Second factor for password accounts, and recovery of a lost password or factor
+- [x] API tokens limited to chosen network addresses
+- [x] Rate limits for authentication and expensive requests
+- [ ] Dashboard screens for identity providers, account resets, and group mappings. The API and CLI cover them
 
 **Complete when** tests exercise every public endpoint as another workspace's member, an out-of-scope member, and a
 revoked principal, and none of them can read or change protected data.
@@ -101,7 +102,9 @@ history or changing permissions unexpectedly.
 - [x] Selectors, exclusions, and mandatory entries
 - [x] Impact preview of every affected application before publication
 - [x] Reproducible releases with a content digest
-- [ ] Retention that preserves everything a release or rollback can reach
+- [x] Retention that preserves everything a release or rollback can reach
+- [ ] Collection of ordinary file content that no kept release or revision reaches, which needs history that can outlive
+  its content
 - [ ] Optional Git integration that cannot bypass validation, permissions, or revisions
 
 **Complete when** any past release can be rebuilt to the same digest and concurrent publishers never lose a change.
@@ -114,8 +117,8 @@ history or changing permissions unexpectedly.
 - [x] Three-way reconciliation with explicit conflicts
 - [x] Layered variables with explicit template files
 - [x] Encrypted secrets with immutable versions and audited reveal
-- [ ] Secret rotation that identifies affected applications and creates their releases
-- [ ] Master key rotation without downtime
+- [x] Secret rotation that identifies affected applications and creates their releases
+- [x] Master key rotation without downtime
 - [ ] External secret stores
 
 **Complete when** property and fuzz tests hold for every format, and a scan of logs, errors, events, audit records, and
@@ -132,14 +135,15 @@ API responses from the full test suite finds no secret values.
 - [x] Disconnected agents, stale state, and protocol mismatch reported distinctly
 - [x] Operations authorised for one agent, instance, attempt, and release digest, with replay refused
 - [x] Reissued operations proven free of duplicate destructive effects
-- [ ] Retired instance data and rendered secrets erased on a defined schedule. **Partial:** removal erases rendered
-  secrets, but retained data has no schedule
-- [ ] Recovery from a damaged operation record without an administrator editing the machine
-- [ ] Promotion interrupted after the stop resumes without briefly restarting the old release
-- [ ] Lost evidence counted once when the agent restarts before acknowledgement
-- [ ] Filesystem permissions, container identities, and isolation between instances on one machine
-- [ ] Enrolment that can be repeated safely after a lost response
-- [ ] Agent credentials protected with each platform's own facilities
+- [x] Retired instance data and rendered secrets erased on a defined schedule
+- [x] Recovery from a damaged operation record without an administrator editing the machine
+- [x] Promotion interrupted after the stop resumes without briefly restarting the old release
+- [x] Lost evidence counted once when the agent restarts before acknowledgement
+- [x] Placement generations that stop an earlier agent from running or writing an instance
+- [x] Per-instance values and allocated ports resolved on the agent, outside the release digest
+- [x] Filesystem permissions, container identities, and isolation between instances on one machine
+- [x] Enrolment that can be repeated safely after a lost response
+- [x] Agent credentials protected with each platform's own facilities
 - [ ] Signed agent updates with an independent recovery path
 
 **Complete when** injected failures at every promotion step and control-plane, agent, and network interruptions during
@@ -147,18 +151,16 @@ each operation end in a complete release with unmanaged files unchanged.
 
 ## 7. Dashboard, CLI, and MCP
 
-- [ ] Product design system and application shell for the full information architecture. **Implemented:** not yet
-  verified against the real server
-- [ ] Application, environment, instance, and agent management. **Implemented:** setting a target, stopping and starting
-  an instance, and revoking an agent are not yet verified against the real server
-- [ ] Configuration workspace with origin, overrides, drafts, impact, and history. **Implemented:** origin and overrides
-  are not yet verified against the real server
+- [x] Product design system and application shell for the full information architecture
+- [x] Application, environment, instance, and agent management
+- [x] Configuration workspace with origin, overrides, drafts, impact, and history
 - [x] Deployment and operation progress with live updates
 - [x] Members, grants, tokens, and audit activity
 - [x] CLI with structured output, stable exit codes, and non-interactive authentication
 - [x] CLI parity with every public API operation
 - [x] MCP server using the caller's own Runtime permissions
-- [ ] Accessibility audit against WCAG 2.2 AA
+- [ ] Accessibility audit against WCAG 2.2 AA. **Partial:** automated and keyboard checks pass, but no screen reader
+  has been run
 
 **Complete when** an operator can perform every implemented workflow in the dashboard and an automation can perform it
 with the CLI, without either using an undocumented endpoint.
@@ -170,13 +172,14 @@ with the CLI, without either using an undocumented endpoint.
 - [x] Hash-chained audit sealing, signed checkpoints, and verification
 - [x] Filtered audit history, export, and an auditor role
 - [x] Configurable audit retention with a verifiable remainder
-- [ ] A broken audit chain restarted under review, with the break kept visible
-- [ ] Audit sealing that continues after a database restore or master key change
+- [x] A broken audit chain restarted under review, with the break kept visible
+- [x] Audit sealing that continues after a database restore or master key change
 - [x] Durable agent evidence journal with deduplication, gap detection, and bounded exhaustion
 - [ ] Signed policy bundles retained by agents, with freshness limits
 - [ ] Expired leases and withdrawn approvals prevent new work after a disconnection
 - [ ] Optional escalation, quarantine, or shutdown after prolonged noncompliance
-- [ ] Delivery to external logging, SIEM, and independently controlled storage
+- [x] Audit delivery to HTTPS endpoints, and to a file or standard output for log collectors
+- [ ] Audit delivery to object storage and in SIEM-specific formats
 - [x] Inherited, versioned policies with mandatory floors
 - [x] Change proposals with diffs, impact, reasons, and ticket references
 - [x] Reviewer requirements, separation of duties, and automatic approval invalidation
@@ -195,12 +198,12 @@ needs no additional steps.
 
 ## 9. Asset management
 
-- [ ] Content-addressed assets on the local filesystem
-- [ ] S3-compatible storage with direct, scoped agent transfers
-- [ ] Resumable uploads and cleanup of incomplete ones
-- [ ] Versioned asset references in releases
-- [ ] Integrity verification and bounded agent caches
-- [ ] Reachability-based garbage collection with a grace period
+- [x] Content-addressed assets on the local filesystem
+- [x] S3-compatible storage with direct, scoped agent transfers
+- [x] Resumable uploads and cleanup of incomplete ones
+- [x] Versioned asset references in releases
+- [x] Integrity verification and bounded agent caches
+- [x] Reachability-based garbage collection with a grace period
 
 **Complete when** a multi-gigabyte release deploys without passing through the control plane, and collection under
 concurrent publication never removes a reachable object.
@@ -422,7 +425,6 @@ machine failure without the panel, and no capability in the matrix is unresolved
 ## Next workstreams
 
 1. Finish milestones 1 to 8 for the Docker and file providers, starting with agent recovery and isolation.
-2. Asset management on local and S3-compatible storage.
-3. The Pterodactyl provider and a shared provider contract suite.
-4. Lifecycle hooks and rolling restarts.
-5. Signed policy bundles and drift observation, in preparation for Loop.
+2. The Pterodactyl provider and a shared provider contract suite.
+3. Lifecycle hooks and rolling restarts.
+4. Signed policy bundles and drift observation, in preparation for Loop.

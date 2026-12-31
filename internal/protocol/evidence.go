@@ -34,6 +34,18 @@ const (
 
 	ActionRegained = "contact.regained"
 
+	// ActionFence stops an instance that was placed again without this agent.
+	ActionFence = "instance.fenced"
+
+	// ActionErase deletes the retained files of a removed instance.
+	ActionErase = "instance.erased"
+
+	// ActionExpire deletes rendered content that no longer belongs to an active release.
+	ActionExpire = "release.erased"
+
+	// ActionRebuild reports a damaged local record that was set aside and replaced from observed state.
+	ActionRebuild = "record.rebuilt"
+
 	// ActionPressure reports a journal that is three quarters full.
 	ActionPressure = "journal.pressure"
 

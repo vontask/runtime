@@ -23,6 +23,7 @@ type Cache struct {
 	directory string
 	limit     int64
 	fetch     Fetch
+	retrieve  Retrieve
 
 	// mutex guards every field below, including the usage counts in each record.
 	mutex   sync.Mutex
@@ -58,8 +59,8 @@ func (object *Object) Close() error {
 	return nil
 }
 
-// NewCache indexes the objects already in directory and removes partial downloads. The cache evicts the least recently
-// used objects once their total size exceeds limit.
+// NewCache indexes the objects already in directory and removes what it cannot resume. The cache evicts the least
+// recently used objects once their total size exceeds limit.
 func NewCache(directory string, limit int64, fetch Fetch) (*Cache, error) {
 	if err := os.MkdirAll(directory, 0o700); err != nil {
 		return nil, fmt.Errorf("create object cache: %w", err)
@@ -75,6 +76,10 @@ func NewCache(directory string, limit int64, fetch Fetch) (*Cache, error) {
 	infos := make([]os.FileInfo, 0, len(entries))
 
 	for _, entry := range entries {
+		if _, partial := parsePartial(entry.Name()); partial {
+			continue
+		}
+
 		if !validDigest(entry.Name()) {
 			_ = os.RemoveAll(filepath.Join(directory, entry.Name()))
 
@@ -101,12 +106,20 @@ func NewCache(directory string, limit int64, fetch Fetch) (*Cache, error) {
 	}
 
 	cache.evict()
+	cache.prune()
 
 	return cache, nil
 }
 
 // Open returns the object, downloading it first when necessary. Concurrent callers for one digest share a download.
 func (cache *Cache) Open(ctx context.Context, digest string, size int64) (*Object, error) {
+	return cache.open(ctx, digest, size, cache.download)
+}
+
+// supply stores verified content under its digest.
+type supply func(ctx context.Context, digest string, size int64) error
+
+func (cache *Cache) open(ctx context.Context, digest string, size int64, obtain supply) (*Object, error) {
 	if !validDigest(digest) || size < 0 {
 		return nil, fmt.Errorf("%w: invalid object reference %q", ErrInvalid, digest)
 	}
@@ -115,7 +128,7 @@ func (cache *Cache) Open(ctx context.Context, digest string, size int64) (*Objec
 		current, exists := cache.claim(digest)
 
 		if !exists {
-			cache.load(ctx, digest, size, current)
+			cache.load(ctx, digest, size, current, obtain)
 		}
 
 		select {
@@ -262,8 +275,10 @@ func (cache *Cache) evict() {
 	}
 }
 
-func (cache *Cache) load(ctx context.Context, digest string, size int64, current *record) {
-	err := cache.download(ctx, digest, size)
+func (cache *Cache) load(ctx context.Context, digest string, size int64, current *record, obtain supply) {
+	cache.reserve(size)
+
+	err := obtain(ctx, digest, size)
 
 	cache.mutex.Lock()
 
@@ -271,14 +286,25 @@ func (cache *Cache) load(ctx context.Context, digest string, size int64, current
 
 	if err != nil {
 		current.err = err
+		cache.total -= size
 
 		delete(cache.records, digest)
 	} else {
 		current.size = size
-		cache.total += size
 	}
 
 	close(current.ready)
+}
+
+// reserve makes room before the bytes arrive, so that a large download does not first exceed the limit.
+func (cache *Cache) reserve(size int64) {
+	cache.mutex.Lock()
+
+	defer cache.mutex.Unlock()
+
+	cache.total += size
+
+	cache.evict()
 }
 
 func (cache *Cache) download(ctx context.Context, digest string, size int64) error {

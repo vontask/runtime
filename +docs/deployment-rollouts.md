@@ -20,16 +20,17 @@ missed notification only adds delay.
 
 An instance goes to an agent that reports, is not cordoned, has every label the target asks for, and has an available
 provider with the capabilities the release needs. The agent must also have enough unreserved memory, CPU, and host
-ports. Among those, the agent with the fewest instances of the target wins, then the one with the fewest instances
-overall.
+ports, and its provider must have room for another instance. Among those, the agent with the fewest instances of the
+target wins, then the one with the fewest instances overall.
 
 Reservations are made under one lock for each workspace, so concurrent placement cannot promise the same capacity twice.
 During an update an instance reserves the larger of its old and new needs until the agent confirms the release. A
 provider without `lifecycle` reserves nothing, because it runs no process.
 
-An instance that fits nowhere stays `pending`, and capacity reports a reason for each agent. An instance never moves to
-another agent. Changed labels therefore affect only later placements, and the provider cannot change while instances
-exist.
+An instance that fits nowhere stays `pending`, and capacity reports a reason for each agent. Placing an instance raises
+its placement generation, which fences every earlier assignment as `agent-protocol.md` describes. The reconciler places
+only instances without an agent and never moves one by itself. Changed labels therefore affect only later placements, and
+the provider cannot change while instances exist.
 
 ## Scaling
 
@@ -129,7 +130,8 @@ transaction that takes them in another order can deadlock.
 A server reissues an expired lease only after it has reached the database for one full lease duration without a failure.
 Each server waits for itself. One that has been ready for that long is one that agents could have renewed with.
 
-An operation is issued only when its instance has no earlier unfinished one. A reissued operation keeps its identity,
-instance, and release, and has a higher attempt. The attempt is checked again after secrets are read, so they reach only
+An operation is issued only when its instance has no earlier unfinished one, and only under the placement generation it
+was created with. One whose instance has been placed again ends with `placement_superseded`. A reissued operation keeps
+its identity, instance, and release, and has a higher attempt. The attempt is checked again after secrets are read, so they reach only
 the attempt that holds the lease. Blob requests carry no attempt, and are allowed for releases the agent's own instances
 and open operations need.

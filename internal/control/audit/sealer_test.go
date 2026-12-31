@@ -234,7 +234,7 @@ func TestRebuiltChainsAreRefused(t *testing.T) {
 
 	f.tamper(
 		"UPDATE audits SET details = '{}' WHERE id = "+third,
-		"DELETE FROM audit_seals", "DELETE FROM audit_checkpoints", "DELETE FROM audit_chains",
+		"DELETE FROM audit_seals", "DELETE FROM audit_checkpoints", "DELETE FROM audit_chains", "DELETE FROM master_keys",
 		"INSERT INTO audit_queue (chain, transaction, audit_id) SELECT workspace_id, transaction, id FROM audits",
 	)
 
@@ -248,18 +248,21 @@ func TestRebuiltChainsAreRefused(t *testing.T) {
 		t.Fatalf("the forged chain is not consistent: %+v, %v", result.Problem, err)
 	}
 
-	for _, relabel := range []bool{false, true} {
-		if relabel {
-			key := f.sealer.Key().ID
+	f.sealer = f.server(1)
 
-			f.tamper("UPDATE audit_chains SET key_id = '"+key+"'", "UPDATE audit_checkpoints SET key_id = '"+key+"'")
-		}
+	if _, err := f.sealer.Verify(t.Context(), f.workspace, nil, nil); failed(err) != "master_key_unavailable" {
+		t.Errorf("a chain under a foreign key gave %v", err)
+	}
 
-		f.sealer = f.server(1)
+	key := f.public(1).ID
 
-		if problem := f.verify(f.workspace, nil).Problem; problem == nil || problem.Code != ledger.CodeSignature {
-			t.Errorf("relabelled %v: got %+v", relabel, problem)
-		}
+	f.tamper(
+		"UPDATE audit_chains SET key_id = '"+key+"'", "UPDATE audit_checkpoints SET key_id = '"+key+"'",
+		"UPDATE master_keys SET id = '"+key+"'",
+	)
+
+	if problem := f.verify(f.workspace, nil).Problem; problem == nil || problem.Code != ledger.CodeSignature {
+		t.Errorf("the relabelled chain gave %+v", problem)
 	}
 
 	// The sealer must not vouch for the forged chain by extending it.
@@ -294,9 +297,17 @@ func TestRollbackNeedsAnExternalCheckpoint(t *testing.T) {
 	)
 	f.broken(ledger.CodeTruncated, 3)
 
+	// The server that noticed the loss left a note for the others.
 	f.sealer = f.server(1)
 
-	f.tamper("DELETE FROM audits WHERE action = 'audit.verification_failed'", "DELETE FROM audit_queue")
+	f.broken(ledger.CodeTruncated, 3)
+
+	f.sealer = f.server(1)
+
+	f.tamper(
+		"DELETE FROM audits WHERE action = 'audit.verification_failed'", "DELETE FROM audit_queue",
+		"DELETE FROM audit_chains", "INSERT INTO audit_chains SELECT * FROM old_chains",
+	)
 	f.valid(f.workspace, 3)
 
 	problem := f.verify(f.workspace, &kept).Problem

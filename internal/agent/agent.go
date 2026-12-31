@@ -4,6 +4,7 @@ package agent
 import (
 	"cmp"
 	"context"
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"io"
@@ -64,6 +65,19 @@ type Settings struct {
 	// Grace is how long shutdown waits for an operation that has begun changing an instance.
 	Grace time.Duration
 
+	// Retention is how long the files of a removed instance are kept. A negative value keeps them forever.
+	Retention time.Duration
+
+	// Exposure is how long rendered files of superseded releases are kept, counted from when they were rendered. A
+	// negative value leaves them to the count limits.
+	Exposure time.Duration
+
+	// Ports limits the host ports given to workload ports that name none.
+	Ports Range
+
+	// Location is the address where other machines reach this one. The agent detects it when it is empty.
+	Location string
+
 	Providers []Provider
 
 	Substitute deploy.Substitute
@@ -81,6 +95,7 @@ type Settings struct {
 // Agent owns one data directory. Create it with New and call Run once.
 type Agent struct {
 	id        string
+	name      string
 	settings  Settings
 	client    *Client
 	clock     Clock
@@ -92,6 +107,7 @@ type Agent struct {
 	objects   *deploy.Cache
 	journal   *Journal
 	barrier   *barrier
+	ports     *registry
 
 	// testifying allows one evidence request at a time.
 	testifying sync.Mutex
@@ -125,6 +141,14 @@ func New(settings Settings) (*Agent, error) {
 	settings.Cache = cmp.Or(settings.Cache, 4<<30)
 	settings.Evidence = cmp.Or(settings.Evidence, 16<<20)
 	settings.Grace = cmp.Or(settings.Grace, time.Minute)
+	settings.Retention = cmp.Or(settings.Retention, 30*24*time.Hour)
+	settings.Exposure = cmp.Or(settings.Exposure, 7*24*time.Hour)
+
+	settings.Ports = cmp.Or(settings.Ports, Range{First: 20000, Last: 29999})
+
+	if err := settings.Ports.check(); err != nil {
+		return nil, err
+	}
 
 	if settings.Clock == nil {
 		settings.Clock = realtime{origin: time.Now()}
@@ -149,6 +173,7 @@ func New(settings Settings) (*Agent, error) {
 		outbox:    &Outbox{directory: filepath.Join(directory, "outbox")},
 		sequence:  &Sequence{path: filepath.Join(directory, "sequence.json")},
 		barrier:   newBarrier(),
+		ports:     &registry{limits: settings.Ports, taken: occupied, held: make(map[string]map[string]int)},
 		severed:   make(chan struct{}, 1),
 		changed:   make(chan struct{}, 1),
 		finished:  make(chan struct{}, 1),
@@ -181,6 +206,11 @@ func (agent *Agent) Run(ctx context.Context) error {
 		}
 	}
 
+	// Everything below holds secrets or the agent's credential, including files that an earlier version left open.
+	if err := protect(agent.settings.Directory); err != nil {
+		return fmt.Errorf("protect data directory: %w", err)
+	}
+
 	lock, err := lockFile(filepath.Join(agent.settings.Directory, "agent.lock"))
 
 	if err != nil {
@@ -197,6 +227,8 @@ func (agent *Agent) Run(ctx context.Context) error {
 		return err
 	}
 
+	agent.objects.Extend(agent.retrieve)
+
 	agent.ledger, err = openLedger(filepath.Join(agent.settings.Directory, "ledger"), agent.trip)
 
 	if err != nil {
@@ -206,6 +238,19 @@ func (agent *Agent) Run(ctx context.Context) error {
 	agent.record()
 
 	defer agent.journal.Close()
+
+	for _, instance := range agent.ledger.broken() {
+		if err := agent.mend(instance); err != nil {
+			agent.logger.Error("Replacing a damaged record failed.", "instance", instance, "error", err)
+		}
+	}
+
+	var stored credentials
+
+	// Whatever recovery creates must carry the agent's ID. Enrolment reports a record that cannot be read.
+	if err := readRecord(filepath.Join(agent.settings.Directory, "identity.json"), &stored); err == nil {
+		agent.id = stored.Identity.AgentID
+	}
 
 	// Local recovery needs nothing from the control plane, so it also happens when enrolment is not possible yet.
 	if err := agent.discover(ctx); err != nil {
@@ -288,6 +333,21 @@ func (agent *Agent) record() {
 	agent.journal = journal
 }
 
+func (agent *Agent) mend(instance string) error {
+	return agent.ledger.mend(instance, func() {
+		agent.logger.Error("A damaged operation record was set aside and replaced.", "instance", instance)
+
+		record := protocol.Record{Action: protocol.ActionRebuild, Phase: protocol.PhaseObserved}
+
+		// Any file name can appear in the ledger directory, but only an identifier belongs in evidence.
+		if identifier.MatchString(instance) {
+			record.InstanceID = instance
+		}
+
+		agent.note(record, essential)
+	})
+}
+
 func (agent *Agent) enrol(ctx context.Context) error {
 	path := filepath.Join(agent.settings.Directory, "identity.json")
 
@@ -295,31 +355,45 @@ func (agent *Agent) enrol(ctx context.Context) error {
 
 	err := readRecord(path, &stored)
 
-	if err == nil {
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("read identity: %w", err)
+	}
+
+	if stored.Identity.AgentID != "" {
 		if stored.Address != agent.client.address {
 			return fmt.Errorf("this data directory is enrolled with %s, not %s", stored.Address, agent.client.address)
 		}
 
-		agent.client.credential = stored.Identity.Credential
-		agent.id = stored.Identity.AgentID
+		agent.adopt(stored)
 
 		return nil
-	}
-
-	if !errors.Is(err, fs.ErrNotExist) {
-		return fmt.Errorf("read identity: %w", err)
 	}
 
 	if agent.settings.Token == "" {
 		return errors.New("an enrolment token is required because this agent has not enrolled")
 	}
 
+	token := release.HashContent([]byte(agent.settings.Token))
+
+	if stored.Address != agent.client.address || stored.Token != token {
+		// The prefix lets secret scanners recognise the value.
+		stored = credentials{
+			Address: agent.client.address, Token: token, Credential: "vta_" + rand.Text() + rand.Text(),
+		}
+
+		// The credential must outlive the request, or a lost response would spend the token for nothing.
+		if err := writeRecord(path, stored); err != nil {
+			return fmt.Errorf("store credential: %w", err)
+		}
+	}
+
 	enrolment := protocol.Enrolment{
-		Token:    agent.settings.Token,
-		Name:     agent.settings.Name,
-		Build:    agent.settings.Build,
-		Platform: platform(),
-		Labels:   agent.settings.Labels,
+		Token:      agent.settings.Token,
+		Name:       agent.settings.Name,
+		Build:      agent.settings.Build,
+		Platform:   platform(),
+		Labels:     agent.settings.Labels,
+		Credential: release.HashContent([]byte(stored.Credential)),
 	}
 
 	delay := newBackoff()
@@ -328,13 +402,13 @@ func (agent *Agent) enrol(ctx context.Context) error {
 		identity, err := agent.client.Enrol(ctx, enrolment)
 
 		if err == nil {
-			stored = credentials{Address: agent.client.address, Identity: identity}
+			stored.Identity = identity
 
 			if err := writeRecord(path, stored); err != nil {
 				return fmt.Errorf("store identity: %w", err)
 			}
 
-			agent.id = identity.AgentID
+			agent.adopt(stored)
 
 			agent.logger.Info("Enrolled.", "agent", identity.AgentID)
 
@@ -354,6 +428,12 @@ func (agent *Agent) enrol(ctx context.Context) error {
 			return ctx.Err()
 		}
 	}
+}
+
+func (agent *Agent) adopt(stored credentials) {
+	agent.client.credential = stored.Credential
+	agent.id = stored.Identity.AgentID
+	agent.name = stored.Identity.Name
 }
 
 // claim takes a slot before asking for work, so the agent never holds an operation it cannot start.

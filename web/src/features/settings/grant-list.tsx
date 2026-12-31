@@ -8,7 +8,7 @@ import {describePath} from "@/features/scopes/place-field";
 import {Button} from "@/ui/button";
 import {useToast} from "@/ui/toast";
 
-import {ROLES} from "./roles";
+import {labelRole} from "./roles";
 
 export function GrantList({grants}: {readonly grants: readonly Schema<"Grant">[]}): ReactElement {
     const {id, name, findScope, findEnvironment, can} = useWorkspace();
@@ -34,9 +34,9 @@ export function GrantList({grants}: {readonly grants: readonly Schema<"Grant">[]
     return (
         <>
             <ul className="grid gap-1">
-                {grants.map(({id: grantId, role, scopeId, environmentId}) => {
+                {grants.map(({id: grantId, role, roleName, mappingId, scopeId, environmentId}) => {
                     const node = findScope(scopeId);
-                    const {label} = ROLES[role];
+                    const label: string = labelRole(role, roleName);
 
                     return (
                         <li key={grantId} className="flex min-h-7 flex-wrap items-center gap-x-2">
@@ -47,8 +47,9 @@ export function GrantList({grants}: {readonly grants: readonly Schema<"Grant">[]
                                     : `on ${describePath(node, name).replace(/^All/, "all")}`}
                                 {environmentId !== undefined
                                     && `, ${findEnvironment(environmentId)?.name ?? "one environment"} only`}
+                                {mappingId !== undefined && ", from an identity provider's group"}
                             </span>
-                            {can("access.manage", {scopeId, environmentId}) && (
+                            {mappingId === undefined && can("access.manage", {scopeId, environmentId}) && (
                                 <Button
                                     small
                                     tone="quiet"

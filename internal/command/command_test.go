@@ -23,8 +23,20 @@ func TestEveryOperationMatchesContract(test *testing.T) {
 		{"workspace", "update", "--name", "Studio"},
 		{"member", "list"}, {"member", "add", "ada@example.com"}, {"member", "remove", id},
 		{"grant", "list", "--scope", id}, {"grant", "create", "--role", "viewer", "--scope", id, "--member", id},
-		{"grant", "delete", id},
-		{"token", "list"}, {"token", "create", "ci", "--expires-in", "1h"}, {"token", "revoke", id},
+		{"grant", "create", "--role", id, "--scope", id, "--api-token", id}, {"grant", "delete", id},
+		{"role", "list"}, {"role", "create", "deployer", "--permission", "config.read,deployment.create"},
+		{"role", "update", id, "--version", "1", "--permission", "config.read"}, {"role", "delete", id},
+		{"group-mapping", "list"}, {"group-mapping", "delete", id},
+		{"group-mapping", "create", "--provider", id, "--group", "staff", "--role", "viewer", "--scope", id, "--env", id},
+		{"identity-provider", "list"}, {"identity-provider", "delete", id},
+		{"identity-provider", "create", "Directory", "--issuer", "https://id.example.com", "--client-id", "runtime",
+			"--client-secret-file", "-", "--scope", "groups", "--groups-claim", "groups", "--provision"},
+		{"identity-provider", "update", id, "--enabled=false"},
+		{"user", "list", "--email", "ada@example.com"}, {"user", "reset", id, "--clear-second-factors"},
+		{"account", "security"}, {"account", "remove-factor", id}, {"account", "unlink", id},
+		{"account", "recovery-codes"},
+		{"token", "list"}, {"token", "create", "ci", "--expires-in", "1h", "--network", "192.0.2.0/24"},
+		{"token", "revoke", id},
 		{"environment", "list", "--archived"}, {"environment", "create", "preview"},
 		{"environment", "update", id, "--archive"},
 		{"scope", "list", "--tree"}, {"scope", "get", id}, {"scope", "create", "sample/lobby", "--kind", "group"},
@@ -83,6 +95,17 @@ func TestEveryOperationMatchesContract(test *testing.T) {
 		{"deployment", "approval", id}, {"deployment", "approve", id, "--content", "a", "--impact", "b"},
 		{"deployment", "reject", id, "-m", "No"}, {"deployment", "start", id},
 		{"deployment", "override", id, "--reason", "Outage", "--requirement", id + "@1"},
+		{"audit", "restart", "--reason", "Disk", "--code", "record_altered", "--sequence", "3"},
+		{"audit", "restart", "--reason", "Disk", "--code", "record_altered", "--sequence", "3", "--installation"},
+		{"audit", "destination", "list"}, {"audit", "destination", "list", "--installation"},
+		{"audit", "destination", "get", id}, {"audit", "destination", "get", id, "--installation"},
+		{"audit", "destination", "create", "siem", "--url", "https://logs.example.com/", "--credential-file", "-"},
+		{"audit", "destination", "create", "siem", "--url", "https://logs.example.com/", "--installation", "--disabled"},
+		{"audit", "destination", "update", id, "--enabled=false"},
+		{"audit", "destination", "update", id, "--no-credential", "--installation"},
+		{"audit", "destination", "delete", id}, {"audit", "destination", "delete", id, "--installation"},
+		{"master-key", "list"}, {"master-key", "activate", "abcdef", "--reason", "Yearly", "--abandon"},
+		{"secret", "usage", id},
 		{"audit", "retention", "set", "90"}, {"audit", "retention", "set", "forever", "--installation"},
 	}
 
@@ -395,6 +418,79 @@ func TestSessionLoginAndLogout(test *testing.T) {
 
 	if last.header.Get("Cookie") != "runtime_session=cookie-value" || last.header.Get("Origin") != stub.server.URL {
 		test.Errorf("session request headers: %v", last.header)
+	}
+}
+
+func TestLoginAnswersTheSecondFactor(test *testing.T) {
+	stub := newFake(test, func(received call) reply {
+		switch received.method + strings.TrimPrefix(received.path, "/api/v1") {
+		case "POST/sessions":
+			return reply{
+				status: 202,
+				body: map[string]any{
+					"methods": []string{"totp"}, "recoveryCodes": true, "expiresAt": "2026-12-31T00:00:00Z",
+				},
+				headers: map[string]string{"Set-Cookie": "runtime_challenge=challenge-value; Path=/; HttpOnly"},
+			}
+		case "POST/sessions/challenge":
+			answer := automatic(received)
+			answer.headers = map[string]string{"Set-Cookie": "runtime_session=cookie-value; Path=/; HttpOnly"}
+
+			return answer
+		default:
+			return automatic(received)
+		}
+	})
+
+	for code, field := range map[string]string{"123456": "code", "abcd-efgh-ijkl": "recoveryCode"} {
+		run := stub.session(test)
+
+		delete(run.environment, "RUNTIME_TOKEN")
+
+		run.input = "correct horse battery\n" + code + "\n"
+		result := run.exec("login", "--email", "ada@example.com")
+
+		if result.code != 0 || strings.Contains(result.output+result.errors, "-value") ||
+			strings.Contains(result.output+result.errors, code) {
+			test.Fatalf("login: %d %s", result.code, result.errors)
+		}
+
+		answered := stub.recorded()[len(stub.recorded())-1]
+
+		if answered.header.Get("Cookie") != "runtime_challenge=challenge-value" ||
+			!strings.Contains(answered.body, `"`+field+`":"`+code+`"`) {
+			test.Errorf("the challenge was answered with %v %s", answered.header, answered.body)
+		}
+
+		if result := run.exec("me"); result.code != 0 {
+			test.Errorf("the session was not kept: %s", result.errors)
+		}
+	}
+}
+
+func TestAccountSecretsAreRead(test *testing.T) {
+	stub := newFake(test, automatic)
+	run := stub.session(test)
+
+	run.input = "reset-code-value\nnew horse battery\n"
+
+	if result := run.exec("account", "recover"); result.code != 0 || strings.Contains(result.errors, "battery") {
+		test.Fatalf("recover: %d %s", result.code, result.errors)
+	}
+
+	run.input = "123456\n"
+
+	if result := run.exec("account", "add-authenticator", "phone"); result.code != 0 {
+		test.Fatalf("add-authenticator: %d %s", result.code, result.errors)
+	}
+
+	for _, arguments := range [][]string{
+		{"role", "create", "deployer"}, {"role", "update", firstID, "--name", "a"}, {"group-mapping", "create"},
+		{"identity-provider", "create", "Directory"},
+	} {
+		if result := run.exec(arguments...); result.code != 2 {
+			test.Errorf("%v exited %d", arguments, result.code)
+		}
 	}
 }
 

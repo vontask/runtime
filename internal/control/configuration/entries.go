@@ -161,6 +161,12 @@ func (handler *Handler) ReadEntry(
 }
 
 func (handler *Handler) sendRecord(w http.ResponseWriter, r *http.Request, workspace uuid.UUID, found record) {
+	if found.asset.id != nil {
+		httpapi.Fail(w, r, StoredElsewhere())
+
+		return
+	}
+
 	if found.digest == nil {
 		httpapi.Fail(w, r, fault.Missing("file"))
 

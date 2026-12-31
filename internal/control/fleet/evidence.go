@@ -430,7 +430,8 @@ func knownAction(action string) bool {
 	return slices.Contains([]string{
 		protocol.ActionPromote, protocol.ActionRollback, protocol.ActionRecover, protocol.ActionResume,
 		protocol.ActionDrift, protocol.ActionLost, protocol.ActionRegained, protocol.ActionPressure,
-		protocol.ActionAltered,
+		protocol.ActionAltered, protocol.ActionFence, protocol.ActionErase, protocol.ActionExpire,
+		protocol.ActionRebuild,
 	}, action)
 }
 

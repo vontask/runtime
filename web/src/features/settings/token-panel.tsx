@@ -8,7 +8,7 @@ import {useWorkspace} from "@/app/workspace";
 import {Button} from "@/ui/button";
 import {Snippet} from "@/ui/copy";
 import {Dialog, Form} from "@/ui/dialog";
-import {Field, Input, Select} from "@/ui/field";
+import {Field, Input, Select, Textarea} from "@/ui/field";
 import {Moment} from "@/ui/moment";
 import {Empty, Failure, Pending} from "@/ui/notice";
 import {Section} from "@/ui/page";
@@ -68,6 +68,13 @@ export function TokenPanel(): ReactElement {
                                         {token.expiresAt !== undefined
                                             && <>, expires <Moment at={token.expiresAt} /></>}
                                     </p>
+                                    {token.networks !== undefined && (
+                                        <p className="text-note break-words text-ink-mute">
+                                            Only from
+                                            {" "}
+                                            <span className="font-mono">{token.networks.join(", ")}</span>
+                                        </p>
+                                    )}
                                 </div>
                                 {grants.data === undefined
                                     ? <span />
@@ -121,7 +128,10 @@ function CreateDialog({onClose, onGrant}: CreateProps): ReactElement {
     const {id, holds} = useWorkspace();
     const [name, setTokenName] = useState("");
     const [days, setLifetimeDays] = useState(90);
+    const [addresses, setAllowedAddresses] = useState("");
     const client = useQueryClient();
+
+    const networks: string[] = addresses.split(/[\s,]+/).filter(address => address !== "");
 
     const mutation = useMutation({
         mutationFn: () => unwrap(api.POST("/workspaces/{workspaceId}/tokens", {
@@ -129,6 +139,7 @@ function CreateDialog({onClose, onGrant}: CreateProps): ReactElement {
             body: {
                 name: name.trim(),
                 ...(days === 0 ? {} : {expiresAt: new Date(Date.now() + days * DAY).toISOString()}),
+                ...(networks.length === 0 ? {} : {networks}),
             },
         })),
         gcTime: 0,
@@ -182,6 +193,20 @@ function CreateDialog({onClose, onGrant}: CreateProps): ReactElement {
                         <Select {...links} value={days} onChange={event => setLifetimeDays(Number(event.target.value))}>
                             {LIFETIMES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                         </Select>
+                    )}
+                </Field>
+                <Field
+                    label="Allowed addresses (optional)"
+                    hint="One on each line, such as 203.0.113.7 or 10.0.0.0/8. Empty allows every address."
+                >
+                    {links => (
+                        <Textarea
+                            {...links}
+                            code
+                            rows={3}
+                            value={addresses}
+                            onChange={event => setAllowedAddresses(event.target.value)}
+                        />
                     )}
                 </Field>
             </Form>

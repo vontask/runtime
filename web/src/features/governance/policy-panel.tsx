@@ -26,8 +26,7 @@ export function PolicyPanel(): ReactElement {
             {data === undefined && error === null && <Pending rows={3} />}
             {data?.length === 0 && (
                 <Empty title="Nothing needs approval" action={create}>
-                    Anyone with permission publishes and deploys directly, and the activity log records it. That stays
-                    so until somebody adds a policy.
+                    Anyone with permission publishes and deploys directly, and the activity log records it.
                 </Empty>
             )}
             {data !== undefined && data.length > 0 && (

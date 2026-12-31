@@ -9,6 +9,8 @@ import (
 	"fmt"
 	"hash"
 	"io"
+	"math"
+	"slices"
 	"strconv"
 	"time"
 )
@@ -20,6 +22,9 @@ const (
 
 	noticeComplete = "This file proves that no record from its first to its last sequence is missing or altered."
 
+	noticeBroken = "This audit log was broken and restarted. The history in the header says what is no longer proven. " +
+		"This file proves that nothing else from its first to its last sequence is missing or altered."
+
 	noticeFiltered = "This file holds selected records. It proves that Runtime exported it and that it has not " +
 		"changed since. It does not prove that nothing was left out."
 )
@@ -28,6 +33,7 @@ const (
 	typeHeader     = "header"
 	typePruned     = "pruned"
 	typeRecord     = "record"
+	typeUnproven   = "unproven"
 	typeCheckpoint = "checkpoint"
 	typeTrailer    = "trailer"
 )
@@ -62,6 +68,12 @@ type Header struct {
 	Previous *Hash `json:"previousHash,omitempty"`
 
 	KeyID string `json:"keyId"`
+
+	// Keys links the signing key to earlier and later ones, so a key recorded before a change still verifies the file.
+	Keys []Checkpoint `json:"keys,omitempty"`
+
+	// History accounts for breaks in the chain. A filtered file has it only when its caller could read the whole chain.
+	History *Account `json:"history,omitempty"`
 }
 
 type line struct {
@@ -103,7 +115,10 @@ func NewWriter(output io.Writer, signer *Signer, header Header, pruned *Checkpoi
 	header.KeyID = signer.key.ID
 	header.Notice = noticeFiltered
 
-	if header.Complete {
+	switch {
+	case header.Complete && header.History != nil:
+		header.Notice = noticeBroken
+	case header.Complete:
 		header.Notice = noticeComplete
 	}
 
@@ -122,8 +137,21 @@ func NewWriter(output io.Writer, signer *Signer, header Header, pruned *Checkpoi
 
 // Append writes one encoded record. The hash is left out of a filtered file, where nothing could check it.
 func (writer *Writer) Append(stored Link, record []byte) error {
+	return writer.add(typeRecord, stored, record)
+}
+
+// Doubt writes a row that the chain's history lists as unproven. A nil record is one that was missing.
+func (writer *Writer) Doubt(stored Link, record []byte) error {
+	if record == nil {
+		record = []byte("null")
+	}
+
+	return writer.add(typeUnproven, stored, record)
+}
+
+func (writer *Writer) add(kind string, stored Link, record []byte) error {
 	// The encoder of the standard library would escape characters inside the record and so change what was hashed.
-	content := append([]byte(nil), `{"type":"record","sequence":`...)
+	content := []byte(`{"type":"` + kind + `","sequence":`)
 
 	content = strconv.AppendInt(content, stored.Sequence, 10)
 
@@ -189,6 +217,16 @@ type Report struct {
 
 	Records int64 `json:"records"`
 
+	// Intact means that the file is valid and that no break in the chain is known. A filtered file never proves it.
+	Intact bool `json:"intact"`
+
+	// Unproven counts the records in the file that a break left without proof.
+	Unproven int64 `json:"unproven"`
+
+	Segments []Segment `json:"segments,omitempty"`
+
+	Breaks []Break `json:"breaks,omitempty"`
+
 	After int64 `json:"after"`
 
 	Through int64 `json:"through"`
@@ -222,7 +260,7 @@ func Verify(input io.Reader, key Key, known *Checkpoint) (Report, error) {
 	}
 
 	check := &inspection{
-		key:    key,
+		keys:   Keys{key}.Extend(header.Keys, PurposeSucceed).Extend(header.Keys, PurposeEndorse),
 		known:  known,
 		digest: sha256.New(),
 		report: Report{
@@ -258,12 +296,23 @@ func Verify(input io.Reader, key Key, known *Checkpoint) (Report, error) {
 
 	check.report.Problem = problem
 	check.report.Valid = problem == nil
+	check.report.Intact = problem == nil && header.Complete && len(check.history.Breaks) == 0
 
 	return check.report, nil
 }
 
 type inspection struct {
-	key Key
+	keys Keys
+
+	history History
+
+	// origin is where the newest segment starts.
+	origin Link
+
+	// segment is the index of the one being read.
+	segment int
+
+	evidence Evidence
 
 	known *Checkpoint
 
@@ -279,11 +328,29 @@ type inspection struct {
 }
 
 func (check *inspection) open(header Header) *Problem {
-	if header.KeyID != check.key.ID {
+	signed := slices.ContainsFunc(check.keys, func(key Key) bool {
+		return key.ID == header.KeyID
+	})
+
+	if !signed {
 		return &Problem{Code: CodeKey, Message: "The file was signed with a different key than the one you supplied."}
 	}
 
 	check.link.Sequence = header.After
+
+	if header.History != nil {
+		history, problem := header.History.Read(check.keys, header.Chain)
+
+		if problem != nil {
+			return problem
+		}
+
+		check.history = history
+		check.origin = header.History.Statement.Link()
+		check.segment = history.Find(header.After)
+		check.report.Segments = history.Segments
+		check.report.Breaks = history.Breaks
+	}
 
 	if !header.Complete {
 		return nil
@@ -314,7 +381,7 @@ func (check *inspection) read(content []byte) *Problem {
 	check.digest.Write(content)
 
 	switch item.Type {
-	case typeRecord:
+	case typeRecord, typeUnproven:
 		return check.follow(item)
 	case typePruned, typeCheckpoint:
 	default:
@@ -327,7 +394,13 @@ func (check *inspection) read(content []byte) *Problem {
 		purpose = PurposePrune
 	}
 
-	if item.Checkpoint == nil || !check.key.Accepts(*item.Checkpoint, purpose, check.report.Chain) {
+	if item.Type == typeCheckpoint {
+		if problem := check.advance(math.MaxInt64); problem != nil {
+			return problem
+		}
+	}
+
+	if item.Checkpoint == nil || !check.keys.Accepts(*item.Checkpoint, purpose, check.report.Chain) {
 		return &Problem{Code: CodeSignature, Sequence: last, Message: "A checkpoint has no valid signature."}
 	}
 
@@ -347,6 +420,10 @@ func (check *inspection) read(content []byte) *Problem {
 func (check *inspection) follow(item line) *Problem {
 	check.report.Records++
 
+	if item.Type == typeUnproven {
+		check.report.Unproven++
+	}
+
 	if !check.report.Complete {
 		if item.Sequence <= check.link.Sequence {
 			return check.altered(item.Sequence, "The records are out of order.")
@@ -361,7 +438,28 @@ func (check *inspection) follow(item line) *Problem {
 		return check.altered(item.Sequence, "The record has no hash.")
 	}
 
-	next, problem := check.link.Follow(Link{Sequence: item.Sequence, Hash: *item.Hash}, item.Record)
+	if problem := check.advance(item.Sequence); problem != nil {
+		return problem
+	}
+
+	stored := Link{Sequence: item.Sequence, Hash: *item.Hash}
+
+	if item.Type == typeUnproven {
+		if check.segment == len(check.history.Segments) || item.Sequence <= check.link.Sequence {
+			return check.altered(item.Sequence, "The history does not list this record as unproven.")
+		}
+
+		// The digest covers the order, and advance compares it at the end of the segment.
+		check.evidence = check.evidence.Add(stored, item.Record)
+
+		return nil
+	}
+
+	if check.evidence.Records > 0 {
+		return check.altered(item.Sequence, "The records are out of order.")
+	}
+
+	next, problem := check.link.Follow(stored, item.Record)
 
 	if problem != nil {
 		return problem
@@ -370,6 +468,47 @@ func (check *inspection) follow(item line) *Problem {
 	check.link = next
 
 	return check.compare()
+}
+
+// advance leaves every closed segment that ends before the sequence and checks it against the history.
+func (check *inspection) advance(sequence int64) *Problem {
+	for check.segment < len(check.history.Segments) {
+		segment := check.history.Segments[check.segment]
+
+		if sequence <= segment.End {
+			return nil
+		}
+
+		if check.link != segment.Proven {
+			return &Problem{
+				Code: CodeDiverged, Sequence: check.link.Sequence,
+				Message: "The records do not reach what the history says is proven.",
+			}
+		}
+
+		if check.evidence != segment.Unproven {
+			return &Problem{
+				Code: CodeEvidence, Sequence: check.link.Sequence,
+				Message: "The unproven records are not the ones that the history describes.",
+			}
+		}
+
+		if check.known != nil && check.known.Sequence > segment.Proven.Sequence && check.known.Sequence <= segment.End {
+			return &Problem{
+				Code: CodeDiverged, Sequence: check.known.Sequence, Message: "A break lost or damaged your checkpoint.",
+			}
+		}
+
+		check.segment++
+		check.link = check.history.Start(check.segment, check.origin)
+		check.evidence = Evidence{}
+
+		if problem := check.compare(); problem != nil {
+			return problem
+		}
+	}
+
+	return nil
 }
 
 func (check *inspection) compare() *Problem {
@@ -391,7 +530,7 @@ func (check *inspection) compare() *Problem {
 func (check *inspection) finish(trailer *Checkpoint) *Problem {
 	last := check.link.Sequence
 
-	if trailer == nil || !check.key.Accepts(*trailer, PurposeExport, check.report.Chain) {
+	if trailer == nil || !check.keys.Accepts(*trailer, PurposeExport, check.report.Chain) {
 		return &Problem{Code: CodeSignature, Sequence: last, Message: "The trailer has no valid signature."}
 	}
 

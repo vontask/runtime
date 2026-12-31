@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"slices"
 	"strings"
 	"time"
 
@@ -195,20 +196,21 @@ type seal struct {
 	entry entry
 }
 
-// readSeals returns up to a number of links after a sequence, in order.
+// readSeals returns up to a number of links after one sequence and up to another, in order.
 func readSeals(
 	ctx context.Context,
 	source database.Source,
 	chain uuid.UUID,
 	after int64,
+	through int64,
 	limit int,
 ) ([]seal, error) {
 	const statement = `
 		SELECT s.sequence, s.hash, ` + sealedColumns + `
 		FROM audit_seals s LEFT JOIN audits a ON a.id = s.audit_id
-		WHERE s.chain = $1 AND s.sequence > $2 ORDER BY s.sequence LIMIT $3`
+		WHERE s.chain = $1 AND s.sequence > $2 AND s.sequence <= $3 ORDER BY s.sequence LIMIT $4`
 
-	rows, err := source.Query(ctx, statement, chain, after, limit)
+	rows, err := source.Query(ctx, statement, chain, after, through, limit)
 
 	if err != nil {
 		return nil, fmt.Errorf("read audit seals: %w", err)
@@ -232,6 +234,15 @@ func scanSeal(row pgx.CollectableRow) (seal, error) {
 	copy(stored.link.Hash[:], hash)
 
 	return stored, err
+}
+
+// content returns the encoded record, or nil when it is missing.
+func (seal seal) content() ([]byte, error) {
+	if seal.entry.id == nil {
+		return nil, nil
+	}
+
+	return seal.entry.encode()
 }
 
 // followSeal checks that a stored seal continues the chain.
@@ -258,18 +269,31 @@ type state struct {
 	head ledger.Checkpoint
 
 	retention *ledger.Checkpoint
+
+	// incarnation identifies the database that last sealed the chain. It is empty before the first seal.
+	incarnation string
+
+	// witness is a link that a server remembers sealing and that is missing now.
+	witness ledger.Link
+
+	// fault is the problem that the latest verification found.
+	fault *ledger.Problem
 }
 
 // readState returns false when the chain has no row, or when another transaction holds it and the lock clause skips it.
 func readState(ctx context.Context, source database.Source, chain uuid.UUID, lock string) (state, bool, error) {
 	const statement = `
 		SELECT sequence, hash, signed_at, coalesce(key_id, ''), signature, retention_days, retention_at,
-			coalesce(retention_key, ''), retention_signature
+			coalesce(retention_key, ''), retention_signature, coalesce(incarnation, ''),
+			coalesce(witness_sequence, 0), witness_hash, fault, coalesce(fault_sequence, 0)
 		FROM audit_chains WHERE id = $1`
 
-	var hash []byte
+	var current state
+	var hash, lost []byte
 	var signed, changed *time.Time
 	var days *int64
+	var code *string
+	var place int64
 
 	head := ledger.Checkpoint{Purpose: ledger.PurposeHead, Chain: title(chain)}
 	retention := ledger.Checkpoint{Purpose: ledger.PurposeRetention, Chain: title(chain)}
@@ -284,6 +308,11 @@ func readState(ctx context.Context, source database.Source, chain uuid.UUID, loc
 		&changed,
 		&retention.KeyID,
 		&retention.Signature,
+		&current.incarnation,
+		&current.witness.Sequence,
+		&lost,
+		&code,
+		&place,
 	)
 
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -295,19 +324,27 @@ func readState(ctx context.Context, source database.Source, chain uuid.UUID, loc
 	}
 
 	copy(head.Hash[:], hash)
+	copy(current.witness.Hash[:], lost)
 
 	if signed != nil {
 		head.At = signed.UTC()
 	}
 
+	if code != nil {
+		current.fault = &ledger.Problem{Code: *code, Sequence: place}
+	}
+
+	current.head = head
+
 	if days == nil || changed == nil {
-		return state{head: head}, true, nil
+		return current, true, nil
 	}
 
 	retention.Sequence = *days
 	retention.At = changed.UTC()
+	current.retention = &retention
 
-	return state{head: head, retention: &retention}, true, nil
+	return current, true, nil
 }
 
 // readCheckpoints returns the checkpoints of one purpose between two sequences, in order. It includes the second.
@@ -321,7 +358,7 @@ func readCheckpoints(
 ) ([]ledger.Checkpoint, error) {
 	const statement = `
 		SELECT sequence, hash, at, key_id, signature FROM audit_checkpoints
-		WHERE chain = $1 AND purpose = $2 AND sequence > $3 AND sequence <= $4 ORDER BY sequence`
+		WHERE chain = $1 AND purpose = $2 AND sequence > $3 AND sequence <= $4 ORDER BY sequence, at`
 
 	rows, err := source.Query(ctx, statement, chain, purpose, after, through)
 
@@ -350,15 +387,29 @@ func readCheckpoints(
 	return checkpoints, nil
 }
 
-// readAnchor returns the checkpoint left by the latest pruning, or an empty one that precedes the first record.
-func readAnchor(ctx context.Context, source database.Source, chain uuid.UUID) (ledger.Checkpoint, error) {
+// readAnchor returns the checkpoint left by the latest pruning, or an empty one that precedes the first record. After a
+// change of key the same pruning is signed again, and the newest signature that a key accepts counts.
+func readAnchor(
+	ctx context.Context,
+	source database.Source,
+	chain uuid.UUID,
+	keys ledger.Keys,
+) (ledger.Checkpoint, error) {
 	anchors, err := readCheckpoints(ctx, source, chain, ledger.PurposePrune, 0, math.MaxInt64)
 
 	if err != nil || len(anchors) == 0 {
 		return ledger.Checkpoint{}, err
 	}
 
-	return anchors[len(anchors)-1], nil
+	last := anchors[len(anchors)-1]
+
+	for _, anchor := range slices.Backward(anchors) {
+		if anchor.Sequence == last.Sequence && keys.Accepts(anchor, ledger.PurposePrune, title(chain)) {
+			return anchor, nil
+		}
+	}
+
+	return last, nil
 }
 
 func storeCheckpoint(ctx context.Context, tx pgx.Tx, chain uuid.UUID, checkpoint ledger.Checkpoint) error {

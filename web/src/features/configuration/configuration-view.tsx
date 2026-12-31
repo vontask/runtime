@@ -17,16 +17,22 @@ import {Strata} from "@/ui/strata";
 import {AddDialog} from "./add-dialog";
 import {ItemPane} from "./item-pane";
 import {buildItems, type Item} from "./items";
-import {drawStrata, listLayers, mergeHeld, type ItemKind, type Layer} from "./layers";
+import {drawStrata, listLayers, mergeHeld, type EntryKind, type ItemKind, type Layer} from "./layers";
 
 interface RowProps {
     readonly item: Item;
     readonly layers: readonly Layer[];
     readonly selected: boolean;
+    /** The reader has just come back from this item, so it takes focus. */
+    readonly returned: boolean;
     readonly onSelect: () => void;
 }
 
-function ItemRow({item, layers, selected, onSelect}: RowProps): ReactElement {
+function focusRow(row: HTMLButtonElement | null): void {
+    row?.focus();
+}
+
+function ItemRow({item, layers, selected, returned, onSelect}: RowProps): ReactElement {
     const {name: root} = useWorkspace();
     const {kind, path, provenance, held} = item;
     const drafted: boolean = held.some(entry => entry.change !== undefined);
@@ -35,6 +41,7 @@ function ItemRow({item, layers, selected, onSelect}: RowProps): ReactElement {
 
     return (
         <button
+            ref={returned ? focusRow : undefined}
             type="button"
             aria-current={selected ? "true" : undefined}
             onClick={onSelect}
@@ -61,10 +68,11 @@ interface GroupProps {
     readonly items: readonly Item[];
     readonly layers: readonly Layer[];
     readonly selected: string | undefined;
+    readonly returned: string | undefined;
     readonly onSelect: (key: string) => void;
 }
 
-function ItemGroup({title, items, layers, selected, onSelect}: GroupProps): ReactElement | null {
+function ItemGroup({title, items, layers, selected, returned, onSelect}: GroupProps): ReactElement | null {
     if (items.length === 0) {
         return null;
     }
@@ -80,6 +88,7 @@ function ItemGroup({title, items, layers, selected, onSelect}: GroupProps): Reac
                     item={item}
                     layers={layers}
                     selected={item.key === selected}
+                    returned={item.key === returned}
                     onSelect={() => onSelect(item.key)}
                 />
             ))}
@@ -93,6 +102,11 @@ function parseKey(key: string | undefined): {readonly kind: ItemKind; readonly p
     return kind === undefined || path === undefined ? undefined : {kind: kind as ItemKind, path};
 }
 
+interface Fresh {
+    readonly key: string;
+    readonly kind: EntryKind;
+}
+
 export function ConfigurationView({node}: {readonly node: ScopeNode}): ReactElement {
     const {id, environments, environment, can, name: root} = useWorkspace();
     const {scope} = node;
@@ -100,9 +114,10 @@ export function ConfigurationView({node}: {readonly node: ScopeNode}): ReactElem
     const selectEnvironment = useEnvironment();
     const navigate = useNavigate();
     const selected: string | undefined = useSearch({strict: false, select: search => search.item});
-    const [adding, setAddKind] = useState<"file" | "variable">();
+    const [adding, setAddKind] = useState<"file" | "asset" | "variable">();
     const [filter, setFilterText] = useState("");
-    const [fresh, setFreshKey] = useState<string>();
+    const [fresh, setFreshItem] = useState<Fresh>();
+    const [left, setLeftKey] = useState<string>();
     const resolvable: boolean = scope.kind === "application" && environment !== undefined;
     const drafted: boolean = draft !== undefined && changes.length > 0;
     const entries = useQuery(entriesQuery(id, scope.id));
@@ -208,6 +223,7 @@ export function ConfigurationView({node}: {readonly node: ScopeNode}): ReactElem
                         {editable && (
                             <Menu trigger={<Button icon="add">Add</Button>}>
                                 <MenuItem icon="file" onSelect={() => setAddKind("file")}>File</MenuItem>
+                                <MenuItem icon="asset" onSelect={() => setAddKind("asset")}>Asset</MenuItem>
                                 <MenuItem icon="variable" onSelect={() => setAddKind("variable")}>Variable</MenuItem>
                                 <MenuItem icon="workload" onSelect={() => select("workload:workload")}>
                                     How it runs
@@ -226,7 +242,12 @@ export function ConfigurationView({node}: {readonly node: ScopeNode}): ReactElem
                             items={shown.filter(item => item.kind === kind)}
                             layers={layers}
                             selected={selected}
-                            onSelect={select}
+                            returned={current === undefined ? left : undefined}
+                            onSelect={key => {
+                                setLeftKey(undefined);
+
+                                select(key);
+                            }}
                         />
                     ))}
                     {items.length === 0 && (
@@ -252,8 +273,12 @@ export function ConfigurationView({node}: {readonly node: ScopeNode}): ReactElem
                                 item={current}
                                 layers={layers}
                                 effective={resolvable ? effective.data : undefined}
-                                fresh={fresh === current.key}
-                                onClose={() => select(undefined)}
+                                fresh={fresh?.key === current.key ? fresh.kind : undefined}
+                                onClose={() => {
+                                    setLeftKey(selected);
+
+                                    select(undefined);
+                                }}
                             />
                         )}
                 </div>
@@ -264,7 +289,7 @@ export function ConfigurationView({node}: {readonly node: ScopeNode}): ReactElem
                     subject={subject}
                     onAdd={key => {
                         setAddKind(undefined);
-                        setFreshKey(key);
+                        setFreshItem({key, kind: adding});
 
                         select(key);
                     }}
