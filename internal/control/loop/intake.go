@@ -27,6 +27,7 @@ import (
 	"github.com/vontask/runtime/internal/protocol"
 	"github.com/vontask/runtime/internal/release"
 	"github.com/vontask/runtime/internal/resolve"
+	"github.com/vontask/runtime/internal/sensitive"
 )
 
 // Limits of one request. An agent with more to report sends another one.
@@ -137,6 +138,9 @@ type report struct {
 	// secrets holds the secret values of the release, to refuse content that contains one.
 	secrets []string
 
+	// detector recognises credentials that nobody marked as secret.
+	detector *sensitive.Detector
+
 	now time.Time
 }
 
@@ -228,7 +232,19 @@ func (handler *Handler) prepareReport(ctx context.Context, tx pgx.Tx, report *re
 		return len(found.Content) > 0 || len(found.Patch) > 0
 	})
 
-	if !carries || handler.vault == nil {
+	if !carries {
+		return true, nil
+	}
+
+	detections, err := governance.ResolveDetection(ctx, tx, report.target.workspace, []governance.LoopPlace{place})
+
+	if err != nil {
+		return false, err
+	}
+
+	report.detector = sensitive.NewDetector(detections[place].Rules)
+
+	if handler.vault == nil {
 		return true, nil
 	}
 
@@ -341,6 +357,12 @@ func (handler *Handler) storeChange(
 ) (bool, error) {
 	row := describeChange(report, file, found)
 
+	if err := handler.screenChange(ctx, tx, report, file, &row); err != nil {
+		return false, err
+	}
+
+	row.Payload = row.identify()
+
 	statement := selectChanges(true) + " WHERE c.instance_id = $1 AND c.path = $2 AND c.current"
 	existing, err := readChanges(ctx, tx, statement, report.instance, found.Path)
 
@@ -379,7 +401,7 @@ func (handler *Handler) storeChange(
 			replaced.proposal = nil
 		}
 
-		if _, err := moveChange(access.Attach(ctx, principal), tx, former, replaced); err != nil {
+		if err := handler.moveAll(access.Attach(ctx, principal), tx, []move{{former, replaced}}); err != nil {
 			return false, err
 		}
 
@@ -503,22 +525,30 @@ func describeChange(report report, file release.File, found protocol.Change) cha
 	}
 
 	if reason != "" {
-		row.Form = generated.LoopFormWithheld
-		row.Patch = nil
-		row.Content = nil
-		row.Withheld = []protocol.Withholding{{Reason: reason}}
-	}
-
-	row.Payload = release.HashContent(slices.Concat(
-		[]byte(string(row.Form)+"\n"), row.Patch, row.Content, fmt.Appendf(nil, "\n%t", row.Executable),
-	))
-
-	// Content that is not here is known by its digest alone.
-	if row.Form == generated.LoopFormWithheld || row.Form == generated.LoopFormAsset {
-		row.Payload = row.Digest
+		row.withhold(reason)
 	}
 
 	return row
+}
+
+// withhold drops everything that the agent sent about the content but its digest.
+func (change *change) withhold(reason string) {
+	change.Form = generated.LoopFormWithheld
+	change.Patch = nil
+	change.Content = nil
+	change.Withheld = []protocol.Withholding{{Reason: reason}}
+}
+
+// identify returns what changes with the same effect have in common. Content that is not here is known by its digest
+// alone.
+func (change *change) identify() string {
+	if change.Form == generated.LoopFormWithheld || change.Form == generated.LoopFormAsset {
+		return change.Digest
+	}
+
+	return release.HashContent(slices.Concat(
+		[]byte(string(change.Form)+"\n"), change.Patch, change.Content, fmt.Appendf(nil, "\n%t", change.Executable),
+	))
 }
 
 // validFinding accepts only what a description may contain, so that a value never arrives in place of one.
@@ -743,18 +773,18 @@ func (handler *Handler) repeatChange(ctx context.Context, tx pgx.Tx, former chan
 
 	switch {
 	case restored && (deref(former.Ruling) == restore || (former.open() && !rule.eligible())):
-		_, err = moveChange(ctx, tx, former, verdict{state: generated.LoopRestored})
+		err = handler.moveAll(ctx, tx, []move{{former, verdict{state: generated.LoopRestored}}})
 	case former.State == generated.LoopRestored && !restored:
 		// Restoring did not last, or the file was changed to the same content again.
 		state, reason := initialState(row, rule)
 
-		_, err = moveChange(ctx, tx, former, verdict{state: state, reason: deref(reason)})
+		err = handler.moveAll(ctx, tx, []move{{former, verdict{state: state, reason: deref(reason)}}})
 		relevant = true
 	case former.State == generated.LoopPublished && former.Release != row.Release:
 		// A later release does not hold what was published, or not in this file.
 		state, reason := initialState(row, rule)
 
-		_, err = moveChange(ctx, tx, former, verdict{state: state, reason: deref(reason)})
+		err = handler.moveAll(ctx, tx, []move{{former, verdict{state: state, reason: deref(reason)}}})
 		relevant = true
 	}
 
@@ -787,7 +817,7 @@ func (handler *Handler) settlePath(ctx context.Context, tx pgx.Tx, report report
 		settled = verdict{state: generated.LoopSuperseded, reason: "settled", draft: former.Draft, closed: true}
 	}
 
-	_, err = moveChange(access.Attach(ctx, principal), tx, former, settled)
+	err = handler.moveAll(access.Attach(ctx, principal), tx, []move{{former, settled}})
 
 	return former.open(), err
 }

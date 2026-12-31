@@ -16,7 +16,7 @@ import {useToast} from "@/ui/toast";
 import {useDirectory} from "./directory";
 import {PolicyDialog} from "./policy-dialog";
 import {PolicyPlace} from "./policy-place";
-import {describeSettings, KIND_ORDER, POLICY_KINDS, type PersonNames} from "./policy-text";
+import {APPROVAL_KINDS, describeSettings, KIND_ORDER, POLICY_KINDS, type PersonNames} from "./policy-text";
 import {needsApproval, ProposeDialog} from "./propose-dialog";
 
 type Policy = Schema<"Policy">;
@@ -83,7 +83,7 @@ export function PolicyTable({policies}: {readonly policies: readonly Policy[]}):
                                         />
                                     )}
                                 >
-                                    {manageable && kind !== "loop" && (
+                                    {manageable && APPROVAL_KINDS.includes(kind) && (
                                         <Item onSelect={() => setDialogIntent({kind: "edit", policy})}>Edit</Item>
                                     )}
                                     <Item onSelect={() => setDialogIntent({kind: "history", policy})}>
@@ -208,8 +208,11 @@ function RemovalDialog({policy, onClose}: DialogProps): ReactElement {
             >
                 <p>
                     {policy.kind === "loop"
-                        ? "The next policy above takes over here. Without one, Loop does not watch these files."
-                        : "The next policy above takes over here. Without one, nothing needs approval. Whatever waits "
+                        && "The next policy above takes over here. Without one, Loop does not watch these files."}
+                    {policy.kind === "detection"
+                        && "Its rules stop counting here. Built-in detection and other policies still apply."}
+                    {APPROVAL_KINDS.includes(policy.kind)
+                        && "The next policy above takes over here. Without one, nothing needs approval. Whatever waits "
                             + "because of this policy no longer has to meet it."}
                 </p>
             </Form>

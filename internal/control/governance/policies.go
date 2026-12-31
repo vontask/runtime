@@ -20,8 +20,8 @@ import (
 
 const describePolicy = `
 	SELECT p.id, p.kind, p.scope_id, p.environment_id, p.instance_id, nullif(p.path, ''), p.version, v.mandatory,
-		v.approvals, v.reviewers, v.separate_authors, v.separate_publisher, v.loop, v.author_kind, v.author_id,
-		v.author_name, p.created_at, v.created_at
+		v.approvals, v.reviewers, v.separate_authors, v.separate_publisher, v.loop, v.detection, v.author_kind,
+		v.author_id, v.author_name, p.created_at, v.created_at
 	FROM policies p JOIN policy_versions v ON v.policy_id = p.id AND v.version = p.version
 	WHERE p.workspace_id = $1 AND p.deleted_at IS NULL`
 
@@ -115,8 +115,8 @@ func (handler *Handler) ListPolicyVersions(
 	const find = "SELECT scope_id, environment_id FROM policies WHERE workspace_id = $1 AND id = $2"
 
 	const list = `
-		SELECT version, mandatory, approvals, reviewers, separate_authors, separate_publisher, loop, deleted,
-			author_kind, author_id, author_name, created_at
+		SELECT version, mandatory, approvals, reviewers, separate_authors, separate_publisher, loop, detection,
+			deleted, author_kind, author_id, author_name, created_at
 		FROM policy_versions WHERE policy_id = $1 AND ($2::integer IS NULL OR version < $2)
 		ORDER BY version DESC LIMIT $3`
 
@@ -256,6 +256,10 @@ func (handler *Handler) GetEffectivePolicy(
 			effective.Loop = &rule.Settings
 			effective.Loop.Discovery = describeDiscovery(combined.Discovery)
 		}
+	}
+
+	if params.Kind == generated.PolicyDetection {
+		effective.Detection = combineDetection(book.coverPlace(params.Kind, asked.scope, asked.environment, nil))
 	}
 
 	httpapi.Respond(w, r, http.StatusOK, effective)
@@ -413,6 +417,10 @@ func (handler *Handler) addPolicy(
 		return generated.Policy{}, err
 	}
 
+	if err := admitDetection(ctx, tx, workspace, created); err != nil {
+		return generated.Policy{}, err
+	}
+
 	if err := admitLoop(ctx, tx, workspace, created, nil); err != nil {
 		return generated.Policy{}, err
 	}
@@ -479,6 +487,10 @@ func (handler *Handler) changePolicy(
 		return generated.Policy{}, err
 	}
 
+	if err := admitDetection(ctx, tx, workspace, changed); err != nil {
+		return generated.Policy{}, err
+	}
+
 	if err := admitLoop(ctx, tx, workspace, changed, before.Loop); err != nil {
 		return generated.Policy{}, err
 	}
@@ -537,8 +549,8 @@ func finishPolicy(
 ) (generated.Policy, error) {
 	const insert = `
 		INSERT INTO policy_versions (policy_id, version, mandatory, approvals, reviewers, separate_authors,
-			separate_publisher, loop, deleted, author_kind, author_id, author_name)
-		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`
+			separate_publisher, loop, detection, deleted, author_kind, author_id, author_name)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`
 
 	const advance = "UPDATE policies SET version = $2, deleted_at = CASE WHEN $3 THEN now() END WHERE id = $1"
 
@@ -546,7 +558,8 @@ func finishPolicy(
 
 	_, err := tx.Exec(
 		ctx, insert, stored.id, stored.version, settings.Mandatory, settings.Approvals, settings.Reviewers,
-		settings.Authors, settings.Publisher, settings.Loop, deleted, author.Kind, author.Identifier(), author.Name,
+		settings.Authors, settings.Publisher, settings.Loop, settings.Detection, deleted, author.Kind,
+		author.Identifier(), author.Name,
 	)
 
 	if err != nil {
@@ -625,13 +638,34 @@ func checkSettings(
 
 	named := body.Reviewers != nil && len(*body.Reviewers) > 0
 
-	if kind == generated.PolicyLoop {
+	if kind == generated.PolicyLoop || kind == generated.PolicyDetection {
 		if body.Approvals > 0 || body.SeparateAuthors || body.SeparatePublisher || named {
 			return settings{}, fault.Invalid(
-				"A loop policy asks for no approvals. A publication policy decides what Loop may publish without one.",
+				"This kind of policy asks for no approvals. A publication policy decides what needs them.",
 			)
 		}
+	}
 
+	if kind != generated.PolicyLoop && body.Loop != nil {
+		return settings{}, fault.Invalid("Only a loop policy can have settings in loop.")
+	}
+
+	if kind != generated.PolicyDetection && body.Detection != nil {
+		return settings{}, fault.Invalid("Only a detection policy can have settings in detection.")
+	}
+
+	if kind == generated.PolicyDetection {
+		if body.Detection == nil {
+			return settings{}, fault.Invalid("A detection policy needs its settings in detection.")
+		}
+
+		completed, err := completeDetection(*body.Detection)
+		checked.Detection = &completed
+
+		return checked, err
+	}
+
+	if kind == generated.PolicyLoop {
 		if body.Loop == nil {
 			return settings{}, fault.Invalid("A loop policy needs its settings in loop.")
 		}
@@ -640,10 +674,6 @@ func checkSettings(
 		checked.Loop = &completed
 
 		return checked, err
-	}
-
-	if body.Loop != nil {
-		return settings{}, fault.Invalid("Only a loop policy can have settings in loop.")
 	}
 
 	if !named {
@@ -696,6 +726,10 @@ func checkFloors(ctx context.Context, tx pgx.Tx, workspace uuid.UUID, changed po
 
 	if changed.kind == generated.PolicyLoop {
 		return checkFixed(floors, *changed.settings.Loop)
+	}
+
+	if changed.kind == generated.PolicyDetection {
+		return checkIntake(floors, *changed.settings.Detection)
 	}
 
 	for _, floor := range floors {
@@ -780,6 +814,7 @@ func scanPolicy(row pgx.CollectableRow) (generated.Policy, error) {
 		&settings.SeparateAuthors,
 		&settings.SeparatePublisher,
 		&settings.Loop,
+		&settings.Detection,
 		&author.Kind,
 		&author.ID,
 		&author.Name,
@@ -808,6 +843,7 @@ func scanVersion(row pgx.CollectableRow) (generated.PolicyVersion, error) {
 		&settings.SeparateAuthors,
 		&settings.SeparatePublisher,
 		&settings.Loop,
+		&settings.Detection,
 		&found.Deleted,
 		&author.Kind,
 		&author.ID,
@@ -837,6 +873,7 @@ func restorePolicy(found generated.Policy) policy {
 			Authors:   found.Settings.SeparateAuthors,
 			Publisher: found.Settings.SeparatePublisher,
 			Loop:      found.Settings.Loop,
+			Detection: found.Settings.Detection,
 		},
 	}
 

@@ -128,7 +128,8 @@ history or changing permissions unexpectedly.
 - [x] Encrypted secrets with immutable versions and audited reveal
 - [x] Secret rotation that identifies affected applications and creates their releases
 - [x] Master key rotation without downtime
-- [ ] Shared detection of credentials, with inherited rules, mappings, and exceptions
+- [ ] **Partial:** Shared detection of credentials, with inherited rules, mappings, and exceptions. The inherited rules
+  can be managed through the API and CLI, but the shared detector does not exist yet
 - [ ] Credentials caught in files, patches, variables, imports, and uploads before they are stored
 - [ ] Conversion of variables into secrets and back, one at a time and in bulk
 - [ ] External secret stores
@@ -187,7 +188,8 @@ with the CLI, without either using an undocumented endpoint.
 - [x] A broken audit chain restarted under review, with the break kept visible
 - [x] Audit sealing that continues after a database restore or master key change
 - [x] Durable agent evidence journal with deduplication, gap detection, and bounded exhaustion
-- [ ] Signed policy bundles retained by agents, with freshness limits
+- [ ] **Partial:** Signed policy bundles retained by agents, with freshness limits. The server builds, renews, signs,
+  and serves them. Agents do not read them yet
 - [ ] Expired leases and withdrawn approvals prevent new work after a disconnection
 - [ ] Optional escalation, quarantine, or shutdown after prolonged noncompliance
 - [x] Audit delivery to HTTPS endpoints, and to a file or standard output for log collectors
@@ -279,7 +281,7 @@ placed using only public interfaces.
   create or edit them, and nothing acts on them yet
 - [ ] **Partial:** Baselines and change detection on the agent. The deployment engine finds changed files, compares them
   with their baseline, and restores them with a backup. The agent does not call it yet
-- [ ] Inbound application of published configuration without a restart
+- [x] Inbound application of published configuration without a restart
 - [ ] Live edits returned as scoped patches with provenance
 - [ ] **Partial:** Protected substitutions restored before publication. References are restored from recorded positions,
   and secrets are withheld. Nothing is sent or published yet

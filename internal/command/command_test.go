@@ -643,7 +643,7 @@ func TestBatchReportsEachInstance(test *testing.T) {
 func deployment(state string) map[string]any {
 	return map[string]any{
 		"id": firstID, "applicationId": firstID, "environmentId": firstID, "releaseId": otherID, "state": state,
-		"kind": "release", "failureThreshold": 1, "automaticRollback": false, "cancelling": false, "createdAt": "2026-12-31T00:00:00Z",
+		"kind": "release", "failureThreshold": 1, "automaticRollback": false, "live": false, "cancelling": false, "createdAt": "2026-12-31T00:00:00Z",
 		"author":   map[string]any{"kind": "user", "name": "Ada"},
 		"progress": map[string]any{"total": 2, "succeeded": 1, "failed": 0},
 	}

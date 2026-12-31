@@ -65,7 +65,7 @@ A rule has a file pattern, a key (`*` for one level and `**` for any number), a 
 | `secret` | Always a credential, with an optional variable name to use for it |
 | `ordinary` | Never a credential. This corrects a false positive |
 
-A mandatory `secret` rule cannot be undone beneath it. An `ordinary` rule makes protected content readable for everyone
+A mandatory `secret` rule cannot be undone beneath it, because these rules come after all others. An `ordinary` rule makes protected content readable for everyone
 who reads configuration. Creating one therefore needs `secret.reveal` at its place as well as `policy.manage`. It
 overrides a `certain` finding only if neither its pattern nor its key contains a wildcard. The dashboard offers it on
 the finding itself, and never shows the value to somebody without `secret.reveal`.

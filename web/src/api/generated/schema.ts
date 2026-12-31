@@ -6320,6 +6320,33 @@ export interface components {
             /** Format: uuid */
             activeReleaseId?: string;
             status: components["schemas"]["TargetStatus"];
+            live?: components["schemas"]["LiveApplication"];
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        /**
+         * @description `current` runs the newest revision. `applying` has an unfinished deployment. `waiting` goes on by itself once the reason has passed. `paused` leaves a newer decision about the target alone until the next revision. `blocked` needs somebody to act.
+         * @enum {string}
+         */
+        LiveApplicationState: "current" | "applying" | "waiting" | "paused" | "blocked";
+        /** @description How published configuration reaches a target whose Loop policy sets `apply` to `live`. Absent everywhere else. */
+        LiveApplication: {
+            state: components["schemas"]["LiveApplicationState"];
+            /**
+             * Format: int64
+             * @description The newest revision that was compared with the active release.
+             */
+            revision: number;
+            /**
+             * @description Why the revision is not in place. `restart_required` means that more than files changed, so only an ordinary deployment applies it.
+             * @example restart_required
+             */
+            code?: string;
+            message?: string;
+            /** @description The file that the reason is about. */
+            path?: string;
+            /** Format: uuid */
+            deploymentId?: string;
             /** Format: date-time */
             updatedAt: string;
         };
@@ -6385,6 +6412,8 @@ export interface components {
              * @description The failed deployment that this one undoes.
              */
             rollbackOf?: string;
+            /** @description Whether the files are replaced while the application keeps running. */
+            live: boolean;
             progress: components["schemas"]["DeploymentProgress"];
             /** @description Progress on each instance. Present only when reading one deployment. */
             steps?: components["schemas"]["DeploymentStep"][];
@@ -6416,11 +6445,11 @@ export interface components {
             releaseId: string;
         };
         /**
-         * @description `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, scope moves, and audit settings. `loop` decides how live changes to managed files are handled.
+         * @description `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, scope moves, and audit settings. `loop` decides how live changes to managed files are handled. `detection` adds to the built-in recognition of credentials.
          * @enum {string}
          */
-        PolicyKind: "publication" | "deployment" | "administration" | "loop";
-        /** @description A `loop` policy needs `loop`, asks for no approvals, and has no reviewers or separation of duties. Every other kind leaves `loop` out. */
+        PolicyKind: "publication" | "deployment" | "administration" | "loop" | "detection";
+        /** @description A `loop` policy needs `loop` and a `detection` policy needs `detection`. Neither asks for approvals or has reviewers or separation of duties. Every other kind leaves both out. */
         PolicySettings: {
             /** @description Keep these requirements for every more specific place as well. */
             mandatory: boolean;
@@ -6433,6 +6462,32 @@ export interface components {
             /** @description Stop anyone who approved the change from carrying it out. */
             separatePublisher: boolean;
             loop?: components["schemas"]["LoopSettings"];
+            detection?: components["schemas"]["DetectionSettings"];
+        };
+        /** @description Rules about what is a credential. Those of all policies that apply to a place add up, from the workspace down, and the last one that matches decides. `secret` rules of a mandatory policy come after all others. */
+        DetectionSettings: {
+            rules?: components["schemas"]["DetectionRule"][];
+            intake?: components["schemas"]["DetectionIntake"];
+        };
+        /**
+         * @description `protect` refuses content with a credential until somebody decides about it. `warn` only lists what was found. The most specific policy that sets it decides, `protect` of a mandatory one cannot be weakened, and the default is `protect`.
+         * @enum {string}
+         */
+        DetectionIntake: "protect" | "warn";
+        /**
+         * @description `secret` always is a credential. `ordinary` never is one, and needs `secret.reveal` as well as `policy.manage`.
+         * @enum {string}
+         */
+        DetectionTreatment: "secret" | "ordinary";
+        DetectionRule: {
+            /** @description The files it applies to. `*` matches within one segment and `**` matches any number of segments. */
+            pattern: string;
+            /** @description The fields from the root of the document. `*` matches one field and `**` any number of them. Omit it for the whole file. */
+            key?: string[];
+            treatment: components["schemas"]["DetectionTreatment"];
+            /** @description The variable that a `secret` rule uses for the value. */
+            variable?: string;
+            reason: string;
         };
         /**
          * @description What happens to the record of a live change. `direct` publishes it, unless a publication policy asks for approval. `proposal` always opens a proposal. `observe` records it. `authoritative` records it and restores the published content. `disabled` detects nothing.
@@ -6477,6 +6532,11 @@ export interface components {
             action: components["schemas"]["LoopResponse"];
         };
         /**
+         * @description `protect` withholds credentials. `adopt` turns them into secrets without a person. It needs `secret.write` as well as `policy.manage`, and a policy limited to an environment or an instance.
+         * @enum {string}
+         */
+        LoopCredentials: "protect" | "adopt";
+        /**
          * @description `patch` records the changed keys in formats with semantic patches. `file` replaces whole files in every format.
          * @enum {string}
          */
@@ -6514,6 +6574,7 @@ export interface components {
             noncompliance?: components["schemas"]["LoopNoncompliance"];
             discovery?: components["schemas"]["LoopDiscovery"];
             representation?: components["schemas"]["LoopRepresentation"];
+            credentials?: components["schemas"]["LoopCredentials"];
             /** @description Upload changed binaries of managed assets and treat them like other changes. */
             assets?: boolean;
         };
@@ -6577,19 +6638,20 @@ export interface components {
             nextCursor?: string;
         };
         /**
-         * @description A `most_specific` or `mandatory` policy applies. A `replaced` one gives way to a more specific policy.
+         * @description A `most_specific` or `mandatory` policy applies. A `replaced` one gives way to a more specific policy, although discovery rules of a `loop` policy still count. An `added` one contributes its `detection` rules.
          * @enum {string}
          */
-        PolicyReason: "most_specific" | "mandatory" | "replaced";
+        PolicyReason: "most_specific" | "mandatory" | "replaced" | "added";
         PolicySource: {
             policy: components["schemas"]["Policy"];
             applies: boolean;
             reason: components["schemas"]["PolicyReason"];
         };
-        /** @description Every policy that applies must be met. No approval is needed when none applies. For the kind `loop`, the most specific policy decides, with the settings that a mandatory one fixes already in place in `loop`. It is absent when no loop policy covers the place. Without an environment, it leaves out what only one environment has. */
+        /** @description Every policy that applies must be met. No approval is needed when none applies. For the kind `loop`, the most specific policy decides, with the settings that a mandatory one fixes already in place in `loop`. It is absent when no loop policy covers the place. For the kind `detection`, `detection` holds the rules of all policies in order. Without an environment, both leave out what only one environment has. */
         EffectivePolicy: {
             sources: components["schemas"]["PolicySource"][];
             loop?: components["schemas"]["LoopSettings"];
+            detection?: components["schemas"]["DetectionSettings"];
         };
         /** @description What one policy version asks of this change when the caller carries it out. */
         Requirement: {

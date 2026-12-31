@@ -2,6 +2,7 @@ package loop_test
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -500,4 +501,46 @@ func refuse(t *testing.T, caller *person, code, method, path string, body any) {
 
 func replace(content string, pairs ...string) string {
 	return strings.NewReplacer(pairs...).Replace(content)
+}
+
+// manage publishes a binary at a path. The first one becomes part of the release that instances run.
+func (f *fixture) manage(t *testing.T, path, content string) {
+	t.Helper()
+
+	sum := sha256.Sum256([]byte(content))
+	upload := expect[generated.Upload](t, f.root, 201, post, f.prefix+"/uploads", object{
+		"scopeId": f.app, "name": "tool.jar", "digest": hex.EncodeToString(sum[:]), "size": len(content),
+	})
+	address := f.prefix + "/uploads/" + upload.ID.String()
+	request, err := http.NewRequestWithContext(
+		t.Context(), put, f.control.URL+"/api/v1"+address+"/content?offset=0", strings.NewReader(content),
+	)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	f.root.Authorise(request)
+	request.Header.Set("Content-Type", "application/octet-stream")
+
+	response, err := http.DefaultClient.Do(request)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_ = response.Body.Close()
+
+	stored := expect[generated.AssetVersion](t, f.root, 201, post, address+"/complete", nil)
+	first := f.files(t)[path] == "" && query[int](t, f, "SELECT count(*) FROM asset_versions") == 1
+
+	f.publish(t, f.root, object{
+		"scopeId": f.app, "kind": "asset", "path": path,
+		"asset": object{"id": stored.AssetID, "version": stored.Version},
+	})
+
+	if first {
+		f.release = expect[generated.Release](t, f.root, 201, post, f.prefix+"/releases",
+			object{"applicationId": f.app, "environmentId": f.preview}).ID
+	}
 }

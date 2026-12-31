@@ -309,3 +309,36 @@ func TestDecisionsBecomeRulings(t *testing.T) {
 		t.Errorf("restored change %+v", found)
 	}
 }
+
+// An agent that recognises fewer credentials than the control plane must not bring one into its storage.
+func TestUnrecognisedCredentialsAreNotStored(t *testing.T) {
+	f := newFixture(t)
+
+	const password, token = "hunter2-Tr0ub4dor", "ghp_0123456789abcdefghijABCDEFGHIJ012345"
+
+	f.policy(t, generated.LoopDirect)
+
+	structured := f.edit(t, 0, "config.yml", strings.Replace(inherited, "port: 1\n", "port: 7\nadminPassword: "+password+"\n", 1))
+	ordinary := f.edit(t, 0, "notes.txt", "one\ntwo\nthree\nfour\nfive\ntoken="+token+"\n")
+
+	for _, value := range []string{password, token} {
+		statement := `SELECT count(*) FROM loop_changes c WHERE position($1 IN c.patch::text) > 0
+			OR position($1::bytea IN c.content) > 0 OR position($1 IN c::text) > 0`
+
+		if query[int](t, f, strings.Replace(statement, "$1::bytea", "convert_to($1, 'UTF8')", 1), value) != 0 {
+			t.Error("a credential is stored")
+		}
+	}
+
+	if structured.Findings == nil || len(*structured.Findings) != 1 || ordinary.Findings == nil || len(*ordinary.Findings) != 1 {
+		t.Fatalf("findings %+v and %+v", structured.Findings, ordinary.Findings)
+	}
+
+	f.pass(t)
+	f.reach(t, ordinary.ID, generated.LoopHeld, "credential")
+	f.reach(t, structured.ID, generated.LoopHeld, "credential")
+
+	if content := f.build(t)["config.yml"]; !strings.Contains(content, "port: 7") || strings.Contains(content, "adminPassword") {
+		t.Errorf("the rest of the file did not continue: %s", content)
+	}
+}

@@ -50,6 +50,7 @@ The agent creates its own credential, stores it, and only then sends its SHA-256
 never sees the credential during enrolment. A token enrols one agent. The same token with the same digest returns the
 same identity again, even after the token has expired, so a lost response costs nothing. The same token with any other
 digest is refused, which makes a stolen token useless once it has been spent. Revoking the agent ends repetition too.
+The answer also holds the public key that signs policy bundles, which the agent pins.
 
 The credential is stored in the agent's data directory. On Linux only the agent's account can open that directory. On
 Windows an access list that inherits nothing admits the agent's account, the system, and administrators. The agent
@@ -84,7 +85,8 @@ Every open operation of the instance ends first.
 ## Operations
 
 - `deploy` ensures the instance exists with the release's workload definition, promotes the release, starts it if it
-  should be running, and waits for readiness.
+  should be running, and waits for readiness. With `live` it keeps the running application and changes only its files, or
+  fails with `restart_required`. `deployment-rollouts.md` defines when.
 - `start`, `stop`, and `restart` change only the process. `start` also returns traffic to a running application that a
   failed hook left without it.
 - `remove` deletes the provider's instance and moves its files to a dated retention directory. Before the move it erases
@@ -154,7 +156,15 @@ never evidence of removal. Reports carry an increasing sequence, and an older se
 own receive time for freshness, so agent clock errors cannot make stale state look current.
 
 Besides those of its providers, a report names the `capabilities` of the agent itself, such as `transfers`. The server
-gives an agent only work that it has said it can do, so an older agent keeps working without them.
+gives an agent only work that it has said it can do, so an older agent keeps working without them. An agent without
+`live` would ignore that field of an operation and restart the application, so it never receives such an operation for
+an instance that has a release. A deployment that meets one, for instance after an agent was downgraded, waits until the
+agent is updated or somebody cancels the deployment.
+
+The answer to a report names the version of the agent's policy bundle in `policy`. The same version confirms the bundle
+that the agent holds, and a higher one asks it to read `GET /agent/v1/policies`. Zero means that the agent has no bundle
+or that the server could not tell. It confirms nothing and discards nothing. `disconnected-operation.md` defines the
+bundle.
 
 A report also carries the latest measurement of the machine and of each instance, with its age instead of its time for
 the same reason. A provider that can measure its instances implements `Metered`. Anything it cannot measure is left out,

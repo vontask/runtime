@@ -70,6 +70,12 @@ var gauges = []counted{
 			WHERE state IN ('awaiting_approval', 'pending', 'running') GROUP BY 1`,
 	},
 	{
+		name: "runtime_live_targets",
+		help: "Targets to which published configuration is applied by itself, by state.", label: "state",
+		values: []string{"current", "applying", "waiting", "paused", "blocked"},
+		query:  "SELECT state, count(*) FROM live_applications GROUP BY 1",
+	},
+	{
 		name: "runtime_webhooks", help: "Webhooks by state.", label: "state",
 		values: []string{"enabled", "failing", "disabled", "suspended"},
 		query: `SELECT CASE WHEN suspended_at IS NOT NULL THEN 'suspended' WHEN NOT enabled THEN 'disabled'

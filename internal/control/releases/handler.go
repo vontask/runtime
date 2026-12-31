@@ -193,6 +193,38 @@ func createRelease(
 		return generated.Release{}, err
 	}
 
+	return recordRelease(ctx, tx, workspace, id, body, resolved)
+}
+
+// Store creates a release from a resolved revision for a caller inside Runtime, who decides whether it may exist. The
+// current principal becomes its author.
+func Store(
+	ctx context.Context,
+	tx pgx.Tx,
+	workspace uuid.UUID,
+	application uuid.UUID,
+	environment uuid.UUID,
+	resolved configuration.Resolution,
+) (generated.Release, error) {
+	id, err := uuid.NewV7()
+
+	if err != nil {
+		return generated.Release{}, fmt.Errorf("create release ID: %w", err)
+	}
+
+	body := generated.ReleaseCreate{ApplicationID: application, EnvironmentID: environment}
+
+	return recordRelease(ctx, tx, workspace, id, body, resolved)
+}
+
+func recordRelease(
+	ctx context.Context,
+	tx pgx.Tx,
+	workspace uuid.UUID,
+	id uuid.UUID,
+	body generated.ReleaseCreate,
+	resolved configuration.Resolution,
+) (generated.Release, error) {
 	if err := storeRelease(ctx, tx, workspace, id, body, resolved); err != nil {
 		return generated.Release{}, err
 	}

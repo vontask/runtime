@@ -27,6 +27,17 @@ const (
 		NOT EXISTS (SELECT 1 FROM operations earlier
 			WHERE earlier.instance_id = o.instance_id AND (earlier.state = 'leased'
 				OR (earlier.state = 'queued' AND (earlier.created_at, earlier.id) < (o.created_at, o.id))))`
+
+	// liveOperation holds when operation o belongs to a live deployment.
+	liveOperation = `
+		(o.kind = 'deploy' AND EXISTS (SELECT 1 FROM deployments d WHERE d.id = o.deployment_id AND d.live))`
+
+	// sustainable holds unless operation o has to keep an application running and agent a would restart it. An
+	// instance without a release has nothing running.
+	sustainable = `
+		('live' = ANY (a.capabilities) OR NOT ` + liveOperation + `
+			OR NOT EXISTS (SELECT 1 FROM instance_observations seen
+				WHERE seen.instance_id = o.instance_id AND seen.agent_id = o.agent_id AND seen.release_id IS NOT NULL))`
 )
 
 // opening is an operation an agent may be able to claim.
@@ -49,7 +60,7 @@ func (handler *Handler) claimOperation(ctx context.Context, caller agentIdentity
 		JOIN targets t ON t.application_id = i.application_id AND t.environment_id = i.environment_id
 		WHERE o.agent_id = $1 AND o.state = 'queued' AND a.revoked_at IS NULL AND o.id <> ALL ($2)
 			AND i.agent_id = o.agent_id AND i.placement = o.placement
-			AND ` + firstInLine + `
+			AND ` + firstInLine + ` AND ` + sustainable + `
 		ORDER BY o.created_at, o.id LIMIT 1`
 
 	scan := func(row pgx.CollectableRow) (found opening, err error) {
@@ -100,6 +111,7 @@ func (handler *Handler) takeOpening(ctx context.Context, caller agentIdentity, f
 		SELECT o.id FROM operations o JOIN agents a ON a.id = o.agent_id
 		JOIN instances i ON i.id = o.instance_id AND i.agent_id = o.agent_id AND i.placement = o.placement
 		WHERE o.id = $1 AND o.state = 'queued' AND a.revoked_at IS NULL AND ` + firstInLine + `
+			AND ` + sustainable + `
 		FOR UPDATE OF o SKIP LOCKED`
 
 	const take = `
@@ -107,7 +119,7 @@ func (handler *Handler) takeOpening(ctx context.Context, caller agentIdentity, f
 			started_at = coalesce(o.started_at, $3)
 		FROM instances i WHERE o.id = $1 AND i.id = o.instance_id
 		RETURNING o.id::text, o.attempt, o.kind, i.id::text, o.placement, i.name, i.ordinal, i.provider, o.running,
-			o.release_id, o.release_digest, o.takeover`
+			o.release_id, o.release_digest, o.takeover, ` + liveOperation
 
 	const record = `
 		INSERT INTO operation_attempts (workspace_id, operation_id, attempt, agent_id, started_at)
@@ -156,6 +168,7 @@ func (handler *Handler) takeOpening(ctx context.Context, caller agentIdentity, f
 			&taken.release,
 			&taken.digest,
 			&message.Takeover,
+			&message.Live,
 		)
 
 		if err != nil {
