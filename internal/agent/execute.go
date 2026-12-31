@@ -137,6 +137,11 @@ func judge(err error, code string) (protocol.Status, string) {
 }
 
 func fail(code string, err error) error {
+	// The user is negative on Windows, where the owner of a file does not depend on the container.
+	if os.Geteuid() > 0 && errors.Is(err, fs.ErrPermission) {
+		err = fmt.Errorf("%w (the agent does not run as root, so it cannot change every file that a container creates)", err)
+	}
+
 	return &trouble{code: code, err: err}
 }
 

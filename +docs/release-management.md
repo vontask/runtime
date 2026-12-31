@@ -49,5 +49,8 @@ number. Never move or reuse a tag: images and attestations may already identify 
   `RUNTIME_TRUSTED_PROXIES` to the address the proxy connects from. `account-access.md` explains what fails without it.
 
 The agent controls the host's container engine through its socket, which is equivalent to root access on that machine.
+On Linux it also has to run as root, as `deploy/compose.yaml` arranges, because containers create files as users of
+their own and nobody else can replace or delete them. An agent without root still starts, but it warns, and operations
+that meet such a file fail. The image's default user suits an agent that only serves a panel through its API.
 Its data directory has the same path inside and outside the container, because the engine resolves application mounts
 on the host.

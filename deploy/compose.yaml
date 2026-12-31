@@ -47,16 +47,15 @@ services:
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
 
-  # Before the first start: create the data directory owned by 65532, and set DOCKER_GID to the group of
-  # /var/run/docker.sock. The enrolment token is needed only until the agent has enrolled.
+  # The enrolment token is needed only until the agent has enrolled. Containers create files as users of their own, so
+  # the agent runs as root to manage them. The Docker socket already gives it the same power over the machine.
   agent:
     image: ghcr.io/vontask/runtime-agent:${RUNTIME_VERSION}
     profiles: [agent]
     restart: unless-stopped
     # Readiness checks reach application ports on the host's loopback address.
     network_mode: host
-    group_add:
-      - "${DOCKER_GID:-999}"
+    user: "0:0"
     environment:
       RUNTIME_SERVER_URL: ${RUNTIME_SERVER_URL:-http://127.0.0.1:8080}
       RUNTIME_ENROLMENT_TOKEN: ${RUNTIME_ENROLMENT_TOKEN:-}
@@ -66,6 +65,7 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock
       - /var/lib/vontask-agent:/var/lib/vontask-agent
     cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER]
     security_opt: ["no-new-privileges:true"]
 
 secrets:

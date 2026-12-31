@@ -103,6 +103,10 @@ func run(arguments []string) error {
 
 		defer func() { _ = release() }()
 
+		if name == "docker" && runtime.GOOS == "linux" && os.Geteuid() != 0 {
+			logger.Warn("The agent does not run as root, so it cannot change or delete every file that containers create.")
+		}
+
 		settings.Providers = append(settings.Providers, provider)
 	}
 

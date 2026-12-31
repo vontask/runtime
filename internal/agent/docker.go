@@ -615,9 +615,11 @@ func describeContainer(item container.InspectResponse) Observation {
 	return observation
 }
 
+// containerName ends with the random part of the instance's ID. The part before it is a time, which instances created in
+// the same minute share.
 func containerName(spec Spec) string {
 	name := strings.Trim(unsafeName.ReplaceAllString(spec.Name, "-"), "-.")
-	suffix := spec.Instance[:min(len(spec.Instance), 8)]
+	suffix := spec.Instance[max(len(spec.Instance)-8, 0):]
 
 	if name == "" {
 		return "runtime-" + suffix

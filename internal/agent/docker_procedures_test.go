@@ -88,7 +88,8 @@ func TestDockerInstallsAsAWhole(t *testing.T) {
 		// Its programs cannot read the links that a container leaves in a shared directory.
 		link = "true"
 	}
-	slow := `ls -A; echo begun; cat /sys/fs/cgroup/memory.max /sys/fs/cgroup/pids.max >limits; mkdir -p plugins/empty; ` +
+	// The agent under test may not be root, and then could not delete a folder of the container's root.
+	slow := `umask 0; ls -A; echo begun; cat /sys/fs/cgroup/memory.max /sys/fs/cgroup/pids.max >limits; mkdir -p plugins/empty; ` +
 		`printf whole >server.jar; ` + link + `; sleep 3; echo ended`
 	source := s.operating("r2", application, install(slow))
 	s.send("o2", 1, source)

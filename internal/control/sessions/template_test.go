@@ -16,7 +16,8 @@ import (
 
 // substitute runs the unchanged script or command that follows it with small programs in place of the real ones.
 func substitute(programs map[string]string) []string {
-	script := "mkdir -p /tmp/programs\n"
+	// The agent under test may not be root, and then could not delete the folders of the container's root.
+	script := "umask 0\nmkdir -p /tmp/programs\n"
 	for name, body := range programs {
 		script += fmt.Sprintf("cat > /tmp/programs/%s <<'PROGRAM'\n#!/bin/sh\n%s\nPROGRAM\nchmod +x /tmp/programs/%s\n", name, body, name)
 	}

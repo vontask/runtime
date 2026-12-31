@@ -144,3 +144,11 @@ func TestDockerIsolatesInstances(t *testing.T) {
 		t.Errorf("networks = %v, %v", networks, err)
 	}
 }
+
+func TestContainersOfTheSameMinuteHaveTheirOwnNames(t *testing.T) {
+	first := containerName(Spec{Name: "lobby", Instance: "01a2cafe-8f3c-7d23-bea5-46463dbe2385"})
+	second := containerName(Spec{Name: "lobby", Instance: "01a2cafe-a50f-7688-90fe-4492e3d9551f"})
+	if first != "runtime-lobby-3dbe2385" || second != "runtime-lobby-e3d9551f" {
+		t.Fatalf("names = %q, %q", first, second)
+	}
+}
