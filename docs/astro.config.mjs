@@ -43,6 +43,7 @@ export default defineConfig({
                 MobileMenuFooter: "./src/components/MobileMenuFooter.astro",
                 Banner: "./src/components/Banner.astro",
                 PageTitle: "./src/components/PageTitle.astro",
+                Search: "./src/components/Search.astro",
             },
             plugins: [
                 starlightOpenAPI([

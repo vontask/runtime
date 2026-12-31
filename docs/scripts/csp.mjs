@@ -18,8 +18,8 @@ function htmlFiles(directory) {
     return files;
 }
 
-/** Writes dist/csp.json with the hash of every inline script in every built page. */
-export function writeCsp(distDirectory) {
+/** Returns the hash of every inline script in every built page. */
+export function collectScriptHashes(distDirectory) {
     const hashes = new Set();
     const pattern = /<script\b([^>]*)>([\s\S]*?)<\/script>/gi;
 
@@ -43,7 +43,12 @@ export function writeCsp(distDirectory) {
         }
     }
 
-    const scripts = [...hashes].sort();
+    return [...hashes].sort();
+}
+
+/** Writes dist/csp.json with the hash of every inline script in every built page. */
+export function writeCsp(distDirectory) {
+    const scripts = collectScriptHashes(distDirectory);
 
     writeFileSync(join(distDirectory, "csp.json"), `${JSON.stringify({ scripts }, null, 2)}\n`);
 
