@@ -268,6 +268,11 @@ keeps that lesson, publishes the latest content less often, and suggests which k
 win. Runtime has several instances and reviewers for one source, so the losing side would often be another person's
 reviewed change.
 
+**Loop amends patches and never forks a file.** The reference implementation splits a shared file into complete `.dev` and
+`.prod` copies when environments differ, after which shared changes no longer reach either. Loop records the changed keys
+as operations in the ordinary patch of the edited place. It removes an operation when a live edit restores the inherited
+value, but only for keys that the edit touched, since an unrelated repeated value may be deliberate.
+
 **Loop adopts new files only in a named environment or instance.** Adoption is convenient where people work on the machine
 and dangerous elsewhere, and a workspace-wide rule would not show the difference.
 

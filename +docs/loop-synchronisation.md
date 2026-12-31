@@ -15,6 +15,7 @@ drafts, proposals, revisions, and deployments. Loop has no configuration store o
 - [States of a change](#states-of-a-change) - **Mandatory:** The decisions that people can observe.
 - [Turning a change into configuration](#turning-a-change-into-configuration) - **Mandatory:** Destination, scope, and
   three-way comparison.
+- [Amending patches](#amending-patches) - **Mandatory:** Keeping inheritance intact, and removing overrides that are no longer needed.
 - [Several instances](#several-instances) - **Mandatory:** Agreement, divergence, and publishers.
 - [Safeguards](#safeguards) - **Mandatory:** Churn, oscillation, and large losses.
 - [Binaries](#binaries) - **Mandatory:** Uploads before references, and changes that need a restart.
@@ -60,6 +61,7 @@ freshness limit or a weaker action for noncompliance. Weakening a mandatory poli
 | `loss` | How many managed files, and which share of them, must disappear to suspend publication. Both must be reached | 5 and 50 % |
 | `freshnessHours` | How long an agent may use the policy without confirmation | 24 |
 | `noncompliance` | What an agent does once it has lacked current policy or journal space for some minutes | `continue` |
+| `representation` | `patch`, or `file` to replace whole files even in formats with semantic patches | `patch` |
 | `assets` | Whether changed binaries of managed assets are uploaded and treated like other changes | Off |
 | `discovery` | Ordered rules that list, leave out, or adopt unmanaged files by pattern, and say whether text content is collected | Off |
 
@@ -152,8 +154,8 @@ the caller. Every decision takes a reason.
 ## Turning a change into configuration
 
 Loop writes at the application, never at a group or the workspace, because a live edit of an inherited file says nothing
-about other applications. At the destination, a change to a format with semantic patches becomes or extends a patch. Other
-text becomes a file. If the destination itself already owns the file, its content is updated instead.
+about other applications. In a format with semantic patches, a change amends the patch at the destination, as
+[amending patches](#amending-patches) defines. Other text becomes a file.
 
 The change is merged three ways, between the source of the release it was observed against, the current source, and the
 live content. Different keys combine. If both sides changed the same place, the change is a `conflict` and no side wins.
@@ -164,6 +166,47 @@ validation is `held` with the violations. Independent changes continue.
 
 The changes of one application and environment that have settled form one draft, authored by Loop with the people in the
 origins as further authors. The revision records the origin `loop`, the instances, the base release, and the paths.
+
+## Amending patches
+
+A live edit says something about the keys that changed and nothing about the rest of the file. Loop therefore stores only
+those keys, through the same patches, resolution, validation, and conflict rules as an edit by a person. It has no
+environment-specific files of its own, and it never stores a resolved file as an override in order to record an edit.
+
+For each key that changed since the release, Loop compares the wanted value with the value the file would have without the
+destination's own operation for that key:
+
+| Wanted value | Operation at the destination |
+| --- | --- |
+| Equal to the inherited value | None. An existing operation is removed, so the key inherits again |
+| Different, including an explicit null | `set` with that value |
+| Absent, while the inherited file has the key | `remove` |
+| Absent, and nothing is inherited | None. An existing operation is removed |
+
+An absent key and a null value are different throughout. An empty mapping or list is a value of its own.
+
+- **Unrelated operations stay exactly as they are.** This includes one that repeats the inherited value, because
+  somebody may have fixed it deliberately. Only an operation for a key that the live edit changed can be found
+  redundant.
+- **An operation on a parent key is not split.** If the destination sets a whole mapping, the changed key is updated
+  within that value. If the live edit replaces a mapping, operations beneath it are removed.
+- **Lists keep inheriting where they can.** An added value becomes `append`. A change to one item of a list whose items
+  have a unique `id`, `name`, or `key` becomes an operation with a `match` segment. Any other change replaces the list.
+  Each form is used only if applying it gives exactly the wanted document.
+- **The deciding layer is amended.** If the environment's patch of the same application already decides a key, that
+  operation is amended even when the destination is `application`, because a change beneath it would have no effect. If a
+  mandatory layer decides the key, the change is `held`.
+- **An empty patch is removed** from the draft's scope as an entry, so the file inherits completely again.
+- **A file entry at the destination** already replaces the inherited file on purpose. Its content is amended by the same
+  operations, keeping comments and order.
+
+Whole files are written in four cases only: the format has no semantic patches, the content is an asset, the destination
+already has a file entry, or `representation` is `file`. If a change in a supported format cannot be expressed as
+operations, for example because the file uses YAML anchors where the change is, it is `held` with `unsupported_document`.
+It never becomes a whole-file override silently.
+
+Published changes to other keys keep reaching the application, since the patch does not mention them. If the source and the
+live file changed different keys, both apply. The conflict names the exact keys when they did not.
 
 ## Several instances
 
