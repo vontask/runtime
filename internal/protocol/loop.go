@@ -296,7 +296,8 @@ type Diagnostic struct {
 type ChangeForm string
 
 const (
-	// FormPatch carries a semantic patch from the rendered file to the live one, without volatile keys.
+	// FormPatch carries a semantic patch from the rendered file to the live one, without volatile keys. It applies to
+	// the source, so the values it expects are those of the template, with their references.
 	FormPatch ChangeForm = "patch"
 
 	// FormContent carries the whole file with its references restored.
@@ -330,7 +331,8 @@ type Change struct {
 
 	Content []byte `json:"content,omitempty"`
 
-	// Template is true when the content holds references or escapes.
+	// Template is true when the patch or content belongs to a template. Its text is then escaped where it would
+	// otherwise be read as a reference.
 	Template bool `json:"template,omitempty"`
 
 	// Withheld lists what stayed on the machine. A patch may omit some keys while it carries others.
@@ -360,9 +362,11 @@ type Change struct {
 }
 
 type Withholding struct {
-	// Reason is secret_changed, secret_present, credential, binary, too_large, asset, or malformed.
+	// Reason is secret_changed, secret_present, credential, binary, too_large, asset, malformed, or unsupported_document.
+	// The last one means that the format has semantic patches but none can express the change.
 	Reason string `json:"reason"`
 
+	// Key names the fields from the document's root. An item of a list appears as the value that identifies it.
 	Key []string `json:"key,omitempty"`
 }
 

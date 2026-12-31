@@ -116,16 +116,32 @@ rendered file:
 - In a format with semantic patches, only changed keys are sent. An unchanged value that came from a substitution
   therefore never leaves the machine and keeps its reference in the source.
 - In any other text, the lines that did not change are taken from the template with their references. Only changed lines
-  are taken from the live file. Text in them that looks like a reference is escaped.
+  are taken from the live file. If a value spans several lines, they count as one.
+
+A patch applies to the template and not to the rendered file, so the values it expects are those of the template. Text
+in new values, keys, and lines that would be read as a reference is escaped before the change leaves the machine.
+Applying the result to the template and substituting the same values therefore gives the live content: equal by value
+for a patch, and byte for byte otherwise. A file that is not a template keeps such text as it is, because no patch turns
+a file into a template. Whoever stores the change must keep the template flag of the source.
+
+A change in a format with semantic patches is sent as a whole file only if `representation` is `file`. If no patch can
+express it otherwise, it is withheld as `unsupported_document`. Reasons are a YAML anchor or custom tag where the change
+is, a key that occurs twice, and a template that is valid only once its values are in place, such as JSON with an
+unquoted `${port}`. A live file that is not valid in its format is withheld as `malformed`.
 
 A changed key or line that held a secret substitution is withheld with `secret_changed`. Independently of the positions,
 the agent refuses to send any content that contains a secret value of the release, with `secret_present`, for example
-because the application copied it to another key. A value that [detection](sensitive-values.md) recognises is withheld
-with `credential`. Withheld changes are reported by path, key, and reason. They stay on the machine and never appear in
-a draft as they are. Where policy or a person allows it, credentials reach the vault on the separate path in
-`sensitive-values.md`, and the draft receives a reference.
+because the application copied it to another key. It searches the text, what the text means once its escapes are
+decoded, and every decoded key and value. Secrets of any length count, so a very short one withholds much that is
+harmless. If a secret has several lines, each line of at least eight characters counts by itself.
 
-Content that is not text, exceeds 256 KiB, or belongs to an asset is withheld as `binary`, `too_large`, or `asset`.
+A value that [detection](sensitive-values.md) recognises is withheld with `credential`. Withheld changes are reported by
+path, key, and reason. They stay on the machine and never appear in a draft as they are. Where policy or a person allows
+it, credentials reach the vault on the separate path in `sensitive-values.md`, and the draft receives a reference.
+
+Content that is not text, exceeds 256 KiB, or belongs to an asset is withheld as `binary`, `too_large`, or `asset`. A
+baseline or template above 1 MiB is `too_large` as well. A release that was prepared before positions were recorded has
+no usable source for its rendered files, so their changes stay on the machine until the next release.
 
 ## Observations
 

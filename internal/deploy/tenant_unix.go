@@ -7,6 +7,9 @@ import (
 	"syscall"
 )
 
+// unblocked keeps the opening of a pipe from waiting for its other end.
+const unblocked = syscall.O_NONBLOCK
+
 func readTenant(info fs.FileInfo) tenant {
 	status, able := info.Sys().(*syscall.Stat_t)
 

@@ -55,6 +55,8 @@ internal/ledger      audit chain, signatures, and export format, no I/O beyond s
 internal/asset       storage of large files on a filesystem or in S3-compatible storage
 internal/patch       semantic patches, no I/O
 internal/resolve     inheritance, provenance, and substitution, no I/O
+internal/capture     live changes in terms of their template, without secrets, no I/O
+internal/sensitive   recognition of credentials, and templates that hold references instead, no I/O
 internal/deploy      crash-safe release promotion on a filesystem
 internal/agent       agent process and its providers
   transfer           transfers on an agent, with their journal and the ends that each purpose supplies
@@ -66,8 +68,9 @@ internal/client      generated public API client
 web/                 dashboard
 ```
 
-`patch`, `resolve`, `release`, `protocol`, and `deploy` never import `control` or `agent`. `agent` never imports
-`control`. Loop and deployment share `resolve` and `release`, so they cannot disagree about effective configuration.
+`patch`, `resolve`, `release`, `protocol`, `capture`, and `deploy` never import `control` or `agent`. `agent` never
+imports `control`. Loop and deployment share `resolve` and `release`, so they cannot disagree about effective
+configuration.
 
 ## Operation coordination
 

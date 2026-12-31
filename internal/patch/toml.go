@@ -92,7 +92,7 @@ func (value *node) layout() *layout {
 }
 
 func (reader *tomlReader) fail(reason string) error {
-	return lineError(reader.source, reader.offset, reason)
+	return malformedError(reader.source, reader.offset, reason)
 }
 
 func (reader *tomlReader) peek() byte {
@@ -199,7 +199,7 @@ func (reader *tomlReader) verify(start int) error {
 
 	line += bytes.Count(reader.source[:start], []byte("\n"))
 
-	return &Error{Code: CodeDocument, Line: line, Reason: "the text is not valid TOML"}
+	return &Error{Code: CodeDocument, Line: line, Reason: "the text is not valid TOML", Malformed: true}
 }
 
 func (reader *tomlReader) header(start int) (*node, error) {
