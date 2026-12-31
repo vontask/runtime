@@ -185,6 +185,10 @@ between agents of the same workspace. The agent refuses loopback and link-local 
 
 ## Files of an instance
 
+Apply the same inherited path and release checks as live file sessions at admission and when rechecking authority.
+Check both ends of a copy and the whole selected subtree of an archive. A transfer ID or an open SFTP handle must
+never preserve access after revocation. Every agent opening a path must enforce the restrictions it receives.
+
 **Staging.** A file for an instance is received under a temporary name in the folder it is meant for, so that placing it
 is a rename on one filesystem. The agent journals the name before it creates the file. It keeps the file through a
 restart until the transfer ends, and hides it from listings. Free space is reserved for the whole file beforehand, with

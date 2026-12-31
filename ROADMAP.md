@@ -79,7 +79,7 @@ tasks, and CI runs every suite on `main`.
 - [x] Custom roles and separate control of mandatory configuration
 - [ ] **Partial:** Separate permissions for secret metadata, use, management, disclosure, and declassification.
   Conversion, intake exceptions, and detection rules still need to enforce declassification
-- [ ] Warnings on roles and grants that can let people run code with application credentials
+- [x] Warnings on roles and grants that can let people run code with application credentials
 - [x] Single sign-on through OpenID Connect
 - [x] Second factor for password accounts, and recovery of a lost password or factor
 - [x] API tokens limited to chosen network addresses
@@ -486,7 +486,7 @@ The API document and the ledger of audit actions are shared. The first workstrea
 - [x] Live console, commands, and searchable history with retention
 - [ ] **Partial:** Filtering of known values before console recording. Verify provider reconnections, rotation during
   deployment, and sustained output with many secrets
-- [ ] Protected previews and checks at the source of every inherited secret in rendered files
+- [x] Masked file previews and checks at the source of inherited secrets in observed and desired releases
 - [ ] Live and historical resource use for each instance
 - [x] File browsing and editing that shows which paths Runtime manages
 - [x] Uploads, downloads, compression, and extraction
@@ -495,7 +495,8 @@ The API document and the ledger of audit actions are shared. The first workstrea
   itself never depends on it
 - [ ] Personal SSH keys for file access
 - [ ] Fetching a remote file into an instance, with internal addresses refused
-- [ ] Inherited protected paths across listings, searches, downloads, links, moves, copies, archives, transfers, and SFTP
+- [x] Inherited protected paths across listings, downloads, links, moves, archives and instance file transfers
+- [ ] Connect search, copy, mode changes and SFTP to inherited path protection when those operations land
   - Connect `Tree.Copy` at both ends, `Tree.SetMode`, and `Tree.Search` before matching names or reading content
   - Apply the same session checks to SFTP `Filelist`, `Lstat`, `RealPath`, `Fileread`, `Filewrite`, `Filecmd`, and
     `PosixRename`. Keep `Readlink` refused and recheck open handles after policy changes
@@ -637,6 +638,7 @@ capabilities they describe, so this milestone advances with every other one.
 - [ ] Getting started: introduction, installation, first deployment, and coming from Pterodactyl or Pelican
 - [ ] Concepts: workspaces, groups, applications, instances, environments, inheritance, revisions, and releases
 - [ ] Configuration: files, patches, variables, secrets, assets, templates, resolution, and provenance
+- [ ] Explain protected paths, masked previews, role warnings and the limits of redaction in the public access guide
 - [ ] Deployment: releases, rollouts, readiness, hooks, rollback, recovery, and each provider
 - [ ] Applications: limits, networking, console, files, and native hosting
 - [ ] Loop: policies, ownership, conflicts, safeguards, discovery, and worked examples

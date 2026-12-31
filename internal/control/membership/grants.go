@@ -84,7 +84,7 @@ func readGrants(
 		SELECT g.id, g.role, g.role_id, c.name, g.mapping_id, g.scope_id, g.environment_id, g.created_at, g.included,
 			(SELECT count(*) FROM instance_access a WHERE a.grant_id = g.id AND a.state = 'approved'),
 			(SELECT count(*) FROM instance_access a WHERE a.grant_id = g.id AND a.state = 'waiting'),
-			g.subject_id, CASE WHEN g.user_id IS NULL THEN 'token' ELSE 'user' END, coalesce(u.name, t.name)
+			g.subject_id, CASE WHEN g.user_id IS NULL THEN 'token' ELSE 'user' END, coalesce(u.name, t.name), g.authority
 		FROM grants g
 		LEFT JOIN users u ON u.id = g.user_id
 		LEFT JOIN tokens t ON t.id = g.token_id
@@ -92,6 +92,8 @@ func readGrants(
 		WHERE ` + condition + ` ORDER BY g.id LIMIT ` + fmt.Sprint(limit)
 
 	return query(ctx, source, func(row pgx.CollectableRow) (grant generated.Grant, err error) {
+		var authority []string
+
 		err = row.Scan(
 			&grant.ID,
 			&grant.Role,
@@ -107,7 +109,10 @@ func readGrants(
 			&grant.Subject.ID,
 			&grant.Subject.Kind,
 			&grant.Subject.Name,
+			&authority,
 		)
+
+		grant.Warnings = warnings(access.Expand(authority))
 
 		return grant, err
 	}, statement, arguments...)
@@ -217,6 +222,7 @@ func (handler *Handler) AddGrant(
 		Role:          body.Role,
 		RoleID:        body.RoleID,
 		RoleName:      chosen.name,
+		Warnings:      warnings(chosen.permissions),
 		ScopeID:       body.ScopeID,
 		EnvironmentID: body.EnvironmentID,
 		Included:      included,

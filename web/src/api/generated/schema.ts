@@ -4764,6 +4764,7 @@ export interface components {
             password?: components["schemas"]["NewPassword"];
         };
         Grant: {
+            warnings?: components["schemas"]["AccessWarnings"];
             /** Format: uuid */
             id: string;
             subject: components["schemas"]["Subject"];
@@ -4830,7 +4831,12 @@ export interface components {
             applicationIds?: string[];
             instanceIds?: string[];
         };
+        AccessWarnings: {
+            permission: components["schemas"]["Permission"];
+            message: string;
+        }[];
         RoleDefinition: {
+            warnings?: components["schemas"]["AccessWarnings"];
             role: components["schemas"]["Role"];
             /**
              * Format: uuid
@@ -4845,6 +4851,7 @@ export interface components {
             updatedAt?: string;
         };
         RoleList: {
+            warnings?: components["schemas"]["AccessWarnings"];
             items: components["schemas"]["RoleDefinition"][];
         };
         RolePermissions: components["schemas"]["Permission"][];
@@ -6289,10 +6296,10 @@ export interface components {
             releaseId: string;
         };
         /**
-         * @description `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, scope moves, and audit settings. `loop` decides how live changes to managed files are handled.
+         * @description `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, scope moves, and audit settings. `loop` decides how live changes to managed files are handled. `protected` restricts a live file or directory and its descendants. Supply a literal relative path.
          * @enum {string}
          */
-        PolicyKind: "publication" | "deployment" | "administration" | "loop";
+        PolicyKind: "publication" | "deployment" | "administration" | "loop" | "protected";
         /** @description A `loop` policy needs `loop`, asks for no approvals, and has no reviewers or separation of duties. Every other kind leaves `loop` out. */
         PolicySettings: {
             /** @description Keep these requirements for every more specific place as well. */
@@ -6401,10 +6408,10 @@ export interface components {
             environmentId?: string;
             /**
              * Format: uuid
-             * @description Limits a loop policy to one instance of the application that `scopeId` names. The policy then covers the environment of the instance.
+             * @description Limits a loop or protected policy to one instance of the application that `scopeId` names. The policy then covers the environment of the instance.
              */
             instanceId?: string;
-            /** @description Limits a publication policy to matching file paths, variable names, or `workload`, and a loop policy to matching file paths. `*` matches within one segment and `**` matches any number of segments. */
+            /** @description Limits a publication policy to matching file paths, variable names, or `workload`, and a loop policy to matching file paths. `*` matches within one segment and `**` matches any number of segments. A protected policy requires a literal file or folder path and applies to the live directory and volumes. */
             path?: string;
             settings: components["schemas"]["PolicySettings"];
         };
@@ -6885,6 +6892,7 @@ export interface components {
         };
         /** @description A grant on one instance. */
         InstanceGrant: {
+            warnings?: components["schemas"]["AccessWarnings"];
             /** Format: uuid */
             id: string;
             instance: components["schemas"]["InstanceSummary"];
@@ -7606,6 +7614,8 @@ export interface components {
             drifted: boolean;
             /** @description Runtime wrote variables into the file, or into one inside the folder, so it may hold secrets. */
             rendered: boolean;
+            /** @description A masked preview in place of contents the caller cannot reveal. Never use it as an edit. */
+            preview?: string;
         };
         FileListing: {
             path: string;

@@ -9,7 +9,7 @@ import (
 	"github.com/vontask/runtime/internal/client"
 )
 
-const kindText = "publication, deployment, administration, or loop"
+const kindText = "publication, deployment, administration, loop, or protected"
 
 // reaction holds the flags that set how Loop handles live changes.
 type reaction struct {

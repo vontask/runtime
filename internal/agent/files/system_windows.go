@@ -10,6 +10,12 @@ import (
 
 const unblocked = 0
 
+func linked(file *os.File, _ fs.FileInfo) bool {
+	var info windows.ByHandleFileInformation
+
+	return windows.GetFileInformationByHandle(windows.Handle(file.Fd()), &info) != nil || info.NumberOfLinks != 1
+}
+
 func inherit(*os.Root, string, fs.FileInfo) error {
 	return nil
 }

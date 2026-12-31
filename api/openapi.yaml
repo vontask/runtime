@@ -4507,6 +4507,7 @@ components:
       type: object
       required: [id, subject, role, scopeId, included, approved, waiting, createdAt]
       properties:
+        warnings: {$ref: '#/components/schemas/AccessWarnings'}
         id: {type: string, format: uuid}
         subject: {$ref: '#/components/schemas/Subject'}
         role: {$ref: '#/components/schemas/Role'}
@@ -4568,10 +4569,19 @@ components:
       properties:
         applicationIds: {type: array, maxItems: 1000, uniqueItems: true, items: {type: string, format: uuid}}
         instanceIds: {type: array, maxItems: 5000, uniqueItems: true, items: {type: string, format: uuid}}
+    AccessWarnings:
+      type: array
+      items:
+        type: object
+        required: [permission, message]
+        properties:
+          permission: {$ref: '#/components/schemas/Permission'}
+          message: {type: string}
     RoleDefinition:
       type: object
       required: [role, name, permissions]
       properties:
+        warnings: {$ref: '#/components/schemas/AccessWarnings'}
         role: {$ref: '#/components/schemas/Role'}
         id: {type: string, format: uuid, description: Absent for a built-in role.}
         name: {type: string}
@@ -4583,6 +4593,7 @@ components:
       type: object
       required: [items]
       properties:
+        warnings: {$ref: '#/components/schemas/AccessWarnings'}
         items: {type: array, items: {$ref: '#/components/schemas/RoleDefinition'}}
     RolePermissions:
       type: array
@@ -5936,12 +5947,14 @@ components:
       description: >-
         `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers
         policies, grants, scope moves, and audit settings. `loop` decides how live changes to managed files are handled.
-      enum: [publication, deployment, administration, loop]
+        `protected` restricts a live file or directory and its descendants. Supply a literal relative path.
+      enum: [publication, deployment, administration, loop, protected]
       x-enum-varnames:
         - PolicyPublication
         - PolicyDeployment
         - PolicyAdministration
         - PolicyLoop
+        - PolicyProtected
     PolicySettings:
       type: object
       description: >-
@@ -6087,7 +6100,7 @@ components:
         kind: {$ref: '#/components/schemas/PolicyKind'}
         scopeId: {type: string, format: uuid}
         environmentId: {type: string, format: uuid, description: Omit to cover every environment.}
-        instanceId: {type: string, format: uuid, description: Limits a loop policy to one instance of the application that `scopeId` names. The policy then covers the environment of the instance.}
+        instanceId: {type: string, format: uuid, description: Limits a loop or protected policy to one instance of the application that `scopeId` names. The policy then covers the environment of the instance.}
         path:
           type: string
           minLength: 1
@@ -6095,6 +6108,7 @@ components:
           description: >-
             Limits a publication policy to matching file paths, variable names, or `workload`, and a loop policy to
             matching file paths. `*` matches within one segment and `**` matches any number of segments.
+            A protected policy requires a literal file or folder path and applies to the live directory and volumes.
         settings: {$ref: '#/components/schemas/PolicySettings'}
     PolicyUpdate:
       type: object
@@ -6643,6 +6657,7 @@ components:
         A grant on one instance.
       required: [id, subject, instance, role, createdAt]
       properties:
+        warnings: {$ref: '#/components/schemas/AccessWarnings'}
         id: {type: string, format: uuid}
         instance: {$ref: '#/components/schemas/InstanceSummary'}
         subject: {$ref: '#/components/schemas/Subject'}
@@ -7274,6 +7289,7 @@ components:
         managed: {type: boolean, description: 'The active release owns the file, or something inside the folder.'}
         drifted: {type: boolean, description: The content differed from the active release when it was last compared.}
         rendered: {type: boolean, description: 'Runtime wrote variables into the file, or into one inside the folder, so it may hold secrets.'}
+        preview: {type: string, description: 'A masked preview in place of contents the caller cannot reveal. Never use it as an edit.'}
     FileListing:
       type: object
       required: [path, entries, truncated]

@@ -31,12 +31,17 @@ export const POLICY_KINDS: Readonly<Record<Schema<"PolicyKind">, KindText>> = {
         detail: "a file changes on a running instance",
         carrier: "publish it",
     },
+    protected: {
+        label: "Protected path",
+        detail: "a live file or folder is accessed",
+        carrier: "access it",
+    },
 };
 
 /** The kinds that ask for approval. Loop policies decide how live changes are handled instead. */
 export const APPROVAL_KINDS: readonly Schema<"PolicyKind">[] = ["publication", "deployment", "administration"];
 
-export const KIND_ORDER: readonly Schema<"PolicyKind">[] = [...APPROVAL_KINDS, "loop"];
+export const KIND_ORDER: readonly Schema<"PolicyKind">[] = [...APPROVAL_KINDS, "loop", "protected"];
 
 export function countApprovals(quantity: number): string {
     if (quantity === 0) {
@@ -142,6 +147,10 @@ export function describeLoop(settings: Schema<"LoopSettings">): string {
 }
 
 export function describeSettings(settings: Settings, kind: Schema<"PolicyKind">, names: PersonNames): string {
+    if (kind === "protected") {
+        return "Requires permission to reveal secrets where this policy is held.";
+    }
+
     const {approvals, reviewers, loop} = settings;
 
     if (loop !== undefined) {

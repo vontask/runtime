@@ -16,6 +16,7 @@ import (
 	"github.com/vontask/runtime/internal/control/fault"
 	"github.com/vontask/runtime/internal/control/httpapi"
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
+	"github.com/vontask/runtime/internal/release"
 )
 
 const describePolicy = `
@@ -386,8 +387,8 @@ func (handler *Handler) addPolicy(
 	}
 
 	if created.instance != nil {
-		if created.kind != generated.PolicyLoop {
-			return generated.Policy{}, fault.Invalid("Only a loop policy can be limited to an instance.")
+		if created.kind != generated.PolicyLoop && created.kind != generated.PolicyProtected {
+			return generated.Policy{}, fault.Invalid("Only loop and protected policies can be limited to an instance.")
 		}
 
 		if !known {
@@ -395,7 +396,13 @@ func (handler *Handler) addPolicy(
 		}
 	}
 
-	if body.Path != nil {
+	if created.kind == generated.PolicyProtected {
+		if body.Path == nil || release.CheckPath(*body.Path) != nil {
+			return generated.Policy{}, fault.Invalid("A protected policy needs a literal relative file or folder path.")
+		}
+
+		created.path = *body.Path
+	} else if body.Path != nil {
 		created.path = *body.Path
 
 		if created.kind != generated.PolicyPublication && created.kind != generated.PolicyLoop {
@@ -513,6 +520,17 @@ func (handler *Handler) removePolicy(ctx context.Context, tx pgx.Tx, workspace u
 
 	removed := restorePolicy(found)
 
+	if removed.kind == generated.PolicyProtected {
+		err = access.Require(ctx, tx, access.Request{
+			Workspace: workspace, Scope: removed.scope, Environment: removed.environment,
+			Permission: access.SecretDeclassify,
+		})
+
+		if err != nil {
+			return err
+		}
+	}
+
 	err = handler.gate.AdmitChange(ctx, tx, removed.describeChange(workspace, "policy.delete", &removed.settings, nil))
 
 	if err != nil {
@@ -624,6 +642,16 @@ func checkSettings(
 	}
 
 	named := body.Reviewers != nil && len(*body.Reviewers) > 0
+
+	if kind == generated.PolicyProtected {
+		if body.Approvals != 0 || body.SeparateAuthors || body.SeparatePublisher || named || body.Loop != nil {
+			return settings{}, fault.Invalid("A protected path takes no approval or loop settings.")
+		}
+
+		checked.Mandatory = true
+
+		return checked, nil
+	}
 
 	if kind == generated.PolicyLoop {
 		if body.Approvals > 0 || body.SeparateAuthors || body.SeparatePublisher || named {

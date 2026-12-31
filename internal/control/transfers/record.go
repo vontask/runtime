@@ -87,6 +87,8 @@ type Details struct {
 
 	Reveal bool `json:"reveal,omitempty"`
 
+	Protected protocol.Protection `json:"protected,omitempty"`
+
 	Managed bool `json:"managed,omitempty"`
 
 	Replace bool `json:"replace,omitempty"`

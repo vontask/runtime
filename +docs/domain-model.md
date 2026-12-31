@@ -90,6 +90,11 @@ patch conflicts with a concurrent edit to the file.
 
 ## Permissions
 
+The server returns warnings with roles and grants for changing startup commands, publishing code, uploading programs
+and sending console commands. Show them when assigning access and when reviewing it. An instance grant carries only
+the warnings for permissions it conveys. A person who can run code as the application can read its credentials even
+without direct disclosure permission.
+
 A grant gives a user or token a role at a scope, optionally limited to one environment. It applies to that scope and
 everything beneath it. Grants only add. A grant at the root covers the workspace.
 

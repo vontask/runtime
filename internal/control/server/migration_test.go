@@ -197,6 +197,40 @@ func TestScopeMoveMigrationKeepsRevisions(t *testing.T) {
 	}
 }
 
+func TestSecretPermissionMigration(t *testing.T) {
+	control := controltest.Start(t)
+	root := control.Setup(t)
+	workspace, prefix := controltest.Tenant(t, root, "main")
+	move := openMigrations(t, control.Pool)
+
+	move(189, false)
+
+	member, id := addMember(t, control, root, prefix, "reader")
+	role := create[generated.RoleDefinition](t, root, prefix+"/roles", object{
+		"name": "Reader", "permissions": []string{"secret.read", "secret.reveal", "config.read", "policy.manage"},
+	})
+	award := grant(id, "user", "custom", workspace.RootScopeID, nil)
+
+	award["roleId"] = role.ID
+
+	create[generated.Grant](t, root, prefix+"/grants", award)
+	move(goose.MaxVersion, true)
+
+	permissions := read[generated.Principal](t, member, "/me").Workspaces[0].Grants[0].Permissions
+
+	if !slices.Contains(permissions, "secret.use") || slices.Contains(permissions, "secret.declassify") {
+		t.Fatal("the grant must retain reference access without gaining declassification")
+	}
+
+	policy := create[generated.Policy](t, root, prefix+"/policies", object{
+		"kind": "protected", "scopeId": workspace.RootScopeID, "path": "private",
+		"settings": object{"mandatory": true, "approvals": 0, "separateAuthors": false, "separatePublisher": false},
+	})
+
+	refuse(t, member, "forbidden", remove, prefix+"/policies/"+policy.ID.String(), nil)
+	succeed(t, root, 204, remove, prefix+"/policies/"+policy.ID.String(), nil)
+}
+
 // The older version knows no loop policies. Its other policies must survive with their history.
 func TestLoopPolicyMigrationMovesBothWays(t *testing.T) {
 	const before = 149

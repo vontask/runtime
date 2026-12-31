@@ -18,7 +18,7 @@ export const ROLES: Readonly<Record<Exclude<Role, "custom">, RoleText>> = {
     },
     admin: {
         label: "Administrator",
-        detail: "Also reveals secrets and manages access, policies, environments, agents, and scopes.",
+        detail: "Also reveals and declassifies secrets and manages access, policies, environments, agents, and scopes.",
     },
     auditor: {label: "Auditor", detail: "Reads configuration and the activity log, and changes nothing."},
 };

@@ -22,6 +22,10 @@ requests to the control plane, so managed machines need no inbound access. The w
 
 ## Requests
 
+Agents advertise `files.protected` when they enforce the denied path roots supplied with file sessions and transfers.
+The control plane refuses access through an older agent if the caller has any such restrictions. The agent must check
+every path it discovers locally, including archive members, even after the control plane has checked the request.
+
 | Request | Purpose |
 | --- | --- |
 | `POST /agent/v1/enrol` | Exchange a single-use token for an agent ID and register the agent's credential |

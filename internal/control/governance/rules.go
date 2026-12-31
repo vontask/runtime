@@ -241,7 +241,11 @@ func (book rulebook) rankPolicies(
 	var sources []source
 
 	for _, policy := range book.coverPlace(kind, scope, environment, instance) {
-		if !protocol.MatchPath(policy.path, name) {
+		if kind == generated.PolicyProtected {
+			if name != "" && !(protocol.Protection{policy.path}).Blocks(name, false) {
+				continue
+			}
+		} else if !protocol.MatchPath(policy.path, name) {
 			continue
 		}
 

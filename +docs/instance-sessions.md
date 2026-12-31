@@ -64,6 +64,15 @@ application may or may not have received the command, so nothing repeats it auto
 
 ## Files
 
+The server checks protected paths before dispatch. The agent uses `Tree.Check` on both ends of an operation and on
+archive entries. Recursive operations also check for protected descendants. Listings omit restricted names. When
+restrictions apply, the agent refuses content through multiply linked files because another name may be protected.
+Search, copy and SFTP must use the same checks before returning names or opening content.
+
+For a rendered file the listing supplies `[redacted]` as its preview when the caller lacks access. Reading the bytes
+requires `secret.reveal` on the application and at every secret origin in the observed and desired releases. A live
+edit can mix values from several sources, so this may hide a file even when it used only one of those secrets.
+
 A path is relative to the instance's live directory and uses forward slashes. The agent resolves it one component at a
 time from an open handle of that directory, and never follows a link. An application that replaces a folder with a link
 while a request is running therefore gains nothing. Links, pipes, sockets, and devices appear in listings, but cannot be

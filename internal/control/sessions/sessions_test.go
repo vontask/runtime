@@ -15,6 +15,7 @@ import (
 	"net/netip"
 	"net/url"
 	"os/exec"
+	"path"
 	"runtime"
 	"strconv"
 	"strings"
@@ -511,6 +512,76 @@ func TestConsoleAcrossServers(t *testing.T) {
 	}
 }
 
+func TestProtectedFilesAcrossServers(t *testing.T) {
+	e := build(t, advertise)
+
+	e.connected()
+
+	local := e.member("local", "admin")
+	files := e.instance + "/files"
+	policies := e.prefix + "/policies"
+	settings := object{"mandatory": true, "approvals": 0, "separateAuthors": false, "separatePublisher": false}
+
+	controltest.Expect[any](t, e.root, 201, post, policies, object{
+		"kind": "protected", "scopeId": e.space.RootScopeID, "path": "settings.txt", "settings": settings,
+	})
+
+	list := controltest.Expect[generated.FileListing](t, local, 200, get, files, nil)
+
+	for _, entry := range list.Entries {
+		if entry.Name == "settings.txt" {
+			t.Fatal("the listing disclosed a protected name")
+		}
+	}
+
+	controltest.Expect[any](t, e.root, 200, get, files+"/text?path=settings.txt", nil)
+
+	for _, path := range []string{"/text?path=settings.txt", "/content?path=settings.txt"} {
+		controltest.Refuse(t, local, "secret_protected", get, files+path, nil)
+	}
+
+	controltest.Refuse(t, local, "secret_protected", post, files+"/transfers", object{
+		"direction": "download", "path": "settings.txt",
+	})
+
+	controltest.Refuse(t, local, "secret_protected", post, files+"/compress", object{
+		"paths": []string{"settings.txt"}, "target": "export.zip",
+	})
+
+	controltest.Refuse(t, local, "secret_protected", post, files+"/move", object{
+		"path": "settings.txt", "target": "export.txt",
+	})
+
+	const planted = "inherited-credential-7254"
+
+	e.near.Seeds().Add(planted)
+	e.far.Seeds().Add(planted)
+
+	shared := controltest.Expect[generated.Secret](t, e.root, 201, post, e.prefix+"/secrets", object{
+		"scopeId": e.space.RootScopeID, "name": "shared", "value": planted,
+	})
+
+	e.publish("inherit", object{
+		"kind": "variable", "path": "password", "variable": object{"secret": object{"id": shared.ID}},
+	})
+
+	e.settle(e.deploy())
+	controltest.Refuse(t, local, "secret_protected", get, files+"/text?path=secret.txt", nil)
+
+	member := controltest.Expect[generated.Member](t, e.root, 201, post, e.prefix+"/members", object{
+		"email": "single@example.com", "name": "single", "password": controltest.Password,
+	})
+
+	controltest.Expect[any](t, e.root, 201, post, e.prefix+"/instance-grants", object{
+		"subjectKind": "user", "subjectId": member.UserID, "role": "admin", "instanceId": path.Base(e.instance),
+	})
+
+	single := e.far.Enter(t, "single@example.com")
+
+	controltest.Refuse(t, single, "secret_protected", get, files+"/content?path=secret.txt", nil)
+	controltest.Refuse(t, single, "not_found", get, e.prefix+"/secrets/"+shared.ID.String(), nil)
+}
+
 func TestFilesAcrossServers(t *testing.T) {
 	e := build(t, advertise)
 	e.connected()
@@ -522,6 +593,10 @@ func TestFilesAcrossServers(t *testing.T) {
 	for _, entry := range listing.Entries {
 		found[entry.Name] = entry
 	}
+	if preview := found["secret.txt"].Preview; preview == nil || *preview != "[redacted]" {
+		t.Fatal("expected a masked preview")
+	}
+
 	if !found["settings.txt"].Managed || found["settings.txt"].Rendered || !found["secret.txt"].Rendered {
 		t.Fatalf("listing: %+v", listing)
 	}
