@@ -65,6 +65,12 @@ func TestOperationsToolsReadAndRun(t *testing.T) {
 		t.Fatalf("backups: %v", backups)
 	}
 
+	bulk := admin.call("find", object{"kind": "bulkOperation"})["items"].([]any)
+
+	if len(bulk) != 0 {
+		t.Fatalf("bulk operations: %v", bulk)
+	}
+
 	admin.refuse("not_found", "manage_backup", object{
 		"action": "delete", "backup": "00000000-0000-4000-8000-000000000001",
 	})

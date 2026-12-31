@@ -15,11 +15,12 @@ var (
 	findable = []string{
 		"workspace", "scope", "application", "environment", "instance", "agent", "secret", "draft", "revision",
 		"release", "deployment", "operation", "proposal", "asset", "backup", "backupPolicy", "workflow",
-		"workflowRun", "datastore", "instanceMigration",
+		"workflowRun", "datastore", "instanceMigration", "bulkOperation",
 	}
 	inspectable = []string{
 		"workspace", "scope", "application", "instance", "agent", "draft", "revision", "release", "deployment",
 		"operation", "backup", "backupPolicy", "workflow", "workflowRun", "datastore", "instanceMigration",
+		"bulkOperation",
 	}
 )
 
@@ -47,7 +48,7 @@ func (link *bridge) catalogue() {
 	register(link, "find",
 		"List workspaces, scopes, applications, environments, instances, agents, secret names, drafts, revisions, "+
 			"releases, deployments, operations, proposals, backups, backup policies, workflows, workflow runs, "+
-			"datastores, or instance migrations. Results are paged.",
+			"datastores, instance migrations, or bulk operations. Results are paged.",
 		reads, choices[findInput](map[string][]string{"kind": findable}), bounded(link, link.find))
 
 	register(link, "inspect",
@@ -275,6 +276,8 @@ func (link *bridge) source(ctx context.Context, input findInput) (pager, func(ma
 			}
 
 			return api.ListInstanceMigrations(ctx, space, params)
+		case "bulkOperation":
+			return api.ListBulkOperations(ctx, space, &client.ListBulkOperationsParams{Limit: limit, Cursor: cursor})
 		default:
 			params := &client.ListProposalsParams{Limit: limit, Cursor: cursor}
 
@@ -382,6 +385,12 @@ func (link *bridge) inspect(ctx context.Context, input inspectInput) (report, er
 		}
 	case "instanceMigration":
 		result.Record, err = record(api.GetInstanceMigration(ctx, space, found))
+	case "bulkOperation":
+		result.Record, err = record(api.GetBulkOperation(ctx, space, found))
+
+		if err == nil {
+			result.Related, err = record(api.ListBulkResults(ctx, space, found, &client.ListBulkResultsParams{}))
+		}
 	default:
 		result.Record, err = record(api.GetDeployment(ctx, space, found))
 
