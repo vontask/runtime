@@ -271,7 +271,9 @@ placed using only public interfaces.
 
 - [ ] Direct, proposal, observe, authoritative, and disabled policies with separate drift actions
 - [ ] Baselines and change detection on the agent
-- [ ] Inbound application of published configuration without a restart
+- [ ] **Partial:** Inbound application of published configuration without a restart. Revisions are released and deployed
+  while the application keeps running, on the Docker provider and on panels. It has no effect until `loop` policies can
+  set `apply` to `live`
 - [ ] Live edits returned as scoped patches with provenance
 - [ ] Protected substitutions restored before publication
 - [ ] Ownership when several instances edit one resource

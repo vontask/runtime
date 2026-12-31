@@ -178,15 +178,16 @@ func New(
 
 			return stored.Manifest, stored.Digest, err
 		},
-		Reader:     configuration.ReadBlob,
-		Assets:     content,
-		Vault:      vault,
-		Registries: shelves,
-		Refuse:     journal.Refuse,
-		Closing:    closing,
-		Gate:       gate,
-		Sessions:   exchange,
-		Transfers:  carrier,
+		Reader:        configuration.ReadBlob,
+		Assets:        content,
+		Vault:         vault,
+		Registries:    shelves,
+		Refuse:        journal.Refuse,
+		Closing:       closing,
+		Gate:          gate,
+		Subscriptions: governance.Subscriptions{},
+		Sessions:      exchange,
+		Transfers:     carrier,
 	})
 
 	scopes := workspace.NewHandler(pool, gate)
@@ -284,7 +285,7 @@ func New(
 		registry: registry,
 		exchange: exchange,
 		loops: []func(context.Context){
-			hub.Run, journal.Run, ring.Run, sealer.Run, pump.Run, courier.Run, agents.RunLoops, content.Run, prune,
+			hub.Run, journal.Run, ring.Run, sealer.Run, pump.Run, courier.Run, agents.RunLoops, agents.RunLive, content.Run, prune,
 			exchange.Run, depot.Run, carrier.Run, intake.Run, batches.Run,
 		},
 		closing: closing,

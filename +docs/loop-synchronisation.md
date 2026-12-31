@@ -196,11 +196,56 @@ suspension gives `keep` for everything. A ruling never applies to content with a
 
 ## Applying published configuration
 
-With `apply` set to `live`, every revision that changes an application's managed files is released and deployed at once,
-whoever published it. The deployment passes the deployment gate. It replaces files while the application keeps running,
-so it is used only if the new release differs from the active one in nothing but files. Any other difference waits for an
-ordinary deployment and is reported as `restart_required`. An application that reads its files only on start needs a
-lifecycle hook to reload them.
+With `apply` set to `live`, every revision that changes an application's managed files is released and deployed within a
+few seconds, whoever published it. The deployment passes the deployment gate, so it waits for an approval where a policy
+requires one. It replaces files while the application keeps running and is therefore used only if the new release
+differs from the active one in nothing but files. An application that reads its files only on start has to be told to
+read them again, for which `deployment-rollouts.md` describes a hook.
+
+Runtime compares the active release with the newest revision when either of them changes, and looks again at targets
+that are waiting or blocked. Several revisions published in quick succession, or while a deployment is running, become
+one deployment of the newest. Turning `live` on also applies revisions that were published since the last deployment.
+
+The release and the deployment are created by the system under the name `Runtime Loop`, which holds no role. Its only
+authority is the policy, which is read again in the transaction that creates them. A deployment always covers all
+instances of an application in an environment, so a policy for a single instance cannot turn `live` on. When the policy
+no longer applies, or the environment is archived, a deployment that still waits for approval is cancelled.
+
+Every changed file must be covered by `live`. A file also counts as changed when a variable that its template uses has a
+new value, including a new version of a secret. A new secret version is picked up by the next revision and never causes
+a deployment by itself.
+
+The target shows the outcome in `live`:
+
+| State | Code | Meaning |
+| --- | --- | --- |
+| `current` | | The active release has everything that the newest revision contains |
+| `applying` | | A live deployment is in progress |
+| `waiting` | `release_missing` | The application has never been deployed here, which a person has to do once |
+| `waiting` | `deployment_running` | Another deployment has to finish first |
+| `waiting` | `approval_required` | The live deployment waits for approval |
+| `waiting` | `instance_unavailable` | An instance is not placed, not reachable, not ready, busy, or on another release |
+| `paused` | `deployment_succeeded`, `deployment_failed`, `deployment_cancelled` | A deployment that was requested when this configuration had already been published takes precedence |
+| `blocked` | `restart_required` | The revision changes the workload, a variable it uses, or a binary, which `path` then names, or the application defines an `upgrade` procedure |
+| `blocked` | `path_manual` | A changed file, named in `path`, is not covered by `live` |
+| `blocked` | `agent_unsupported` | An agent is too old and would restart the application |
+| `blocked` | `release_invalid` | The configuration does not resolve |
+| `blocked` | Code of the gate | A policy refuses the deployment |
+
+A blocked revision creates neither a release nor a deployment, not even for the files that could have been replaced,
+because a release is always applied whole. Entering this state is recorded in the audit log and announced as the event
+`target.live_blocked`.
+
+**Decisions of people come first.** Every deployment remembers the newest revision at the time it was requested. Live
+application leaves the target alone until a later revision changes what the application would receive. A rollback to an
+earlier release therefore stays in place, and a revision that failed, was cancelled, or was rejected is not tried again.
+A later revision that changes only other applications does not end the pause. To continue without a new revision, deploy
+the newest one.
+
+**Formatting is not preserved.** When a published live edit comes back to the instance it was made on, a file that is
+identical to the release byte for byte is not written, so its modification time stays the same. A file with the same
+meaning but another formatting is replaced once, after a backup. Ownership and baselines compare digests, and only the
+application's own parser could say whether two formattings mean the same to it.
 
 ## Discovery
 

@@ -75,14 +75,16 @@ to 2,000 bytes are kept, then only the end.
 
 ## Promotion
 
-The application is stopped first unless the workload declares that files may change while it runs. If the release has a
+The application is stopped first unless the workload declares that files may change while it runs, or the deployment is
+live as `deployment-rollouts.md` defines. Recovery and rollback of a live deployment do not stop it either. If the release has a
 `drain` hook, it runs before the stop, once staging has finished. The stop must also
 prevent the provider from restarting it before promotion ends. The `files` provider cannot stop anything, so choosing it
 accepts live promotion.
 
 1. Write the journal, naming the incoming and outgoing trees, and flush it.
 2. Delete files owned by the outgoing tree that the incoming tree does not contain, along with directories left empty.
-3. Copy each differing file to a temporary name in its destination directory, flush it, and rename it into place.
+3. Copy each differing file to a temporary name in its destination directory, flush it, and rename it into place. A file
+   that already has the right content is not written and keeps its modification time.
 4. Write `COMPLETE`, make the incoming tree active, and remove the journal.
 
 Every step can be repeated, so recovery reruns the whole sequence.

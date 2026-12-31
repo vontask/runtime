@@ -23,14 +23,30 @@ var releases = view[client.Release]{
 }
 
 var targets = view[client.Target]{
-	titles: []string{"APPLICATION ID", "ENVIRONMENT ID", "REPLICAS", "READY", "PENDING", "PROVIDER", "ACTIVE RELEASE"},
+	titles: []string{"APPLICATION ID", "ENVIRONMENT ID", "REPLICAS", "READY", "PENDING", "PROVIDER", "ACTIVE RELEASE", "LIVE"},
 	row: func(item client.Target) []string {
 		return []string{
 			item.ApplicationID.String(), item.EnvironmentID.String(), number(item.Replicas), number(item.Status.Ready),
 			number(item.Status.Pending), item.Provider, optional(item.ActiveReleaseID),
+			describeLive(item.Live),
 		}
 	},
 	name: func(item client.Target) string { return item.ID.String() },
+}
+
+// describeLive shows how published configuration reaches a target by itself, or nothing where it does not.
+func describeLive(live *client.LiveApplication) string {
+	if live == nil {
+		return ""
+	}
+
+	state := string(live.State)
+
+	if live.Code == nil {
+		return state
+	}
+
+	return state + " (" + *live.Code + ")"
 }
 
 var deployments = view[client.Deployment]{

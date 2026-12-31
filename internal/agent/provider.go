@@ -269,6 +269,21 @@ func quiesce(ctx context.Context, provider Provider, instance string) error {
 	return nil
 }
 
+// pacify does the same unless a live operation is under way and the application still runs.
+func pacify(ctx context.Context, provider Provider, instance string, live bool) error {
+	if !live {
+		return quiesce(ctx, provider, instance)
+	}
+
+	observation, err := provider.Observe(ctx, instance)
+
+	if err != nil || observation.running() {
+		return err
+	}
+
+	return quiesce(ctx, provider, instance)
+}
+
 // Files maintains files for an application that something else runs.
 type Files struct{}
 

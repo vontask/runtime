@@ -83,7 +83,8 @@ Every open operation of the instance ends first.
 ## Operations
 
 - `deploy` ensures the instance exists with the release's workload definition, promotes the release, starts it if it
-  should be running, and waits for readiness.
+  should be running, and waits for readiness. With `live` it keeps the running application and changes only its files, or
+  fails with `restart_required`. `deployment-rollouts.md` defines when.
 - `start`, `stop`, and `restart` change only the process. `start` also returns traffic to a running application that a
   failed hook left without it.
 - `remove` deletes the provider's instance and moves its files to a dated retention directory. Before the move it erases
@@ -153,7 +154,10 @@ never evidence of removal. Reports carry an increasing sequence, and an older se
 own receive time for freshness, so agent clock errors cannot make stale state look current.
 
 Besides those of its providers, a report names the `capabilities` of the agent itself, such as `transfers`. The server
-gives an agent only work that it has said it can do, so an older agent keeps working without them.
+gives an agent only work that it has said it can do, so an older agent keeps working without them. An agent without
+`live` would ignore that field of an operation and restart the application, so it never receives such an operation for
+an instance that has a release. A deployment that meets one, for instance after an agent was downgraded, waits until the
+agent is updated or somebody cancels the deployment.
 
 A report also carries the latest measurement of the machine and of each instance, with its age instead of its time for
 the same reason. A provider that can measure its instances implements `Metered`. Anything it cannot measure is left out,

@@ -6193,6 +6193,33 @@ export interface components {
             /** Format: uuid */
             activeReleaseId?: string;
             status: components["schemas"]["TargetStatus"];
+            live?: components["schemas"]["LiveApplication"];
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        /**
+         * @description `current` runs the newest revision. `applying` has an unfinished deployment. `waiting` goes on by itself once the reason has passed. `paused` leaves a newer decision about the target alone until the next revision. `blocked` needs somebody to act.
+         * @enum {string}
+         */
+        LiveApplicationState: "current" | "applying" | "waiting" | "paused" | "blocked";
+        /** @description How published configuration reaches a target whose Loop policy sets `apply` to `live`. Absent everywhere else. */
+        LiveApplication: {
+            state: components["schemas"]["LiveApplicationState"];
+            /**
+             * Format: int64
+             * @description The newest revision that was compared with the active release.
+             */
+            revision: number;
+            /**
+             * @description Why the revision is not in place. `restart_required` means that more than files changed, so only an ordinary deployment applies it.
+             * @example restart_required
+             */
+            code?: string;
+            message?: string;
+            /** @description The file that the reason is about. */
+            path?: string;
+            /** Format: uuid */
+            deploymentId?: string;
             /** Format: date-time */
             updatedAt: string;
         };
@@ -6258,6 +6285,8 @@ export interface components {
              * @description The failed deployment that this one undoes.
              */
             rollbackOf?: string;
+            /** @description Whether the files are replaced while the application keeps running. */
+            live: boolean;
             progress: components["schemas"]["DeploymentProgress"];
             /** @description Progress on each instance. Present only when reading one deployment. */
             steps?: components["schemas"]["DeploymentStep"][];
