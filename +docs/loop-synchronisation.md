@@ -58,7 +58,7 @@ freshness limit or a weaker action for noncompliance. Weakening a mandatory poli
 | `loss` | How many managed files, and which share of them, must disappear to suspend publication. Both must be reached | 5 and 50 % |
 | `freshnessHours` | How long an agent may use the policy without confirmation | 24 |
 | `noncompliance` | What an agent does once it has lacked current policy or journal space for some minutes | `continue` |
-| `discovery` | Patterns to search for unmanaged files, patterns to leave out, and whether text content is collected | Off |
+| `discovery` | Ordered rules that list or leave out unmanaged files by pattern, and say whether text content is collected | Off |
 
 A workspace without a `loop` policy keeps the behaviour it had: drift is listed on the instance and nothing else happens.
 The defaults above apply only to settings that an existing policy leaves out.
@@ -204,7 +204,13 @@ lifecycle hook to reload them.
 
 ## Discovery
 
-Discovery lists files in the live directory that no release owns. The agent searches the patterns of the policy when the
+Discovery lists files in the live directory that no release owns. Unlike the other settings, discovery rules add up: those
+of the workspace come first, then those of each group, the application, and the instance, and the last rule that matches
+a file decides it. A shared rule therefore covers a whole fleet, and one application can leave out its generated files
+without repeating the rest. A mandatory policy's exclusions cannot be undone. No rule can include Runtime's own files,
+databases, session data, or files that look like credentials for content collection.
+
+The agent searches the patterns of the policy when the
 policy or release changes, once a day, and on request. A search is bounded in files, folders, time, and bytes. A partial
 search is marked as such, and never removes files that an earlier one found.
 
@@ -213,5 +219,6 @@ the file looks like it holds credentials. Binary files, larger files, logs, data
 the reason for leaving their content out. Collected content is encrypted, needs `file.read` as well as `config.read`, and
 expires after seven days. The largest folders are listed for each instance, so that a pattern can be corrected.
 
-Importing files creates or extends an ordinary draft. Nothing is published by discovery. The agent takes ownership of the
+Importing files creates or extends an ordinary draft, at the application or at any group or workspace above it where the
+caller may write, for one environment or all. Nothing is published by discovery. The agent takes ownership of the
 file when the deployment writes it, and backs up the earlier content as for any unowned file.

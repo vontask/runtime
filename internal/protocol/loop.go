@@ -291,15 +291,22 @@ type AcceptedChange struct {
 
 // Discovery says where to look for files that no release owns.
 type Discovery struct {
-	Include []string `json:"include"`
-
-	Exclude []string `json:"exclude,omitempty"`
-
-	// Content asks for the text of eligible files as well.
-	Content bool `json:"content,omitempty"`
+	// Rules are ordered from the workspace to the instance. The last one that matches a path decides it, and a path
+	// without one is not listed.
+	Rules []DiscoveryRule `json:"rules"`
 
 	// Request changes when somebody asks for another search.
 	Request int64 `json:"request,omitempty"`
+}
+
+type DiscoveryRule struct {
+	Pattern string `json:"pattern"`
+
+	// Exclude leaves matching files out.
+	Exclude bool `json:"exclude,omitempty"`
+
+	// Content asks for the text of eligible files as well.
+	Content bool `json:"content,omitempty"`
 }
 
 // Inventory is the result of one search.
