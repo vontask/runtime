@@ -24,7 +24,7 @@ func TestArrivalReusesOnlyConfirmedObjects(t *testing.T) {
 	tx, err := f.control.Pool.Begin(t.Context())
 	check(t, err)
 
-	defer tx.Rollback(t.Context())
+	defer func() { _ = tx.Rollback(t.Context()) }()
 
 	if _, held, err := f.handler.ReuseArrival(t.Context(), tx, arrival, digest); err != nil || held {
 		t.Fatalf("held = %v, err = %v", held, err)
@@ -39,7 +39,7 @@ func TestArrivalReusesOnlyConfirmedObjects(t *testing.T) {
 	tx, err = f.control.Pool.Begin(t.Context())
 	check(t, err)
 
-	defer tx.Rollback(t.Context())
+	defer func() { _ = tx.Rollback(t.Context()) }()
 
 	reused := arrival
 	reused.Name = "copy.jar"
