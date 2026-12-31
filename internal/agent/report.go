@@ -97,7 +97,9 @@ func (agent *Agent) compile(ctx context.Context) protocol.Report {
 		Providers: []protocol.Provider{},
 		Instances: []protocol.Instance{},
 
-		Capabilities: []protocol.Capability{protocol.CapabilityTransfers, protocol.CapabilityLive},
+		Capabilities: []protocol.Capability{
+			protocol.CapabilityTransfers, protocol.CapabilityLive, protocol.CapabilityProtection,
+		},
 	}
 
 	var detected release.Resources

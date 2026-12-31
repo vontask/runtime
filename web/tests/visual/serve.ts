@@ -256,7 +256,13 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
     "group-mappings": () => page(data.mappings),
     grants: () => page(data.grants),
     tokens: () => page(data.tokens),
-    roles: () => page(data.roles),
+    roles: () => ({
+        items: data.roles,
+        warnings: [{
+            permission: "config.write",
+            message: "A change to startup commands can expose credentials when deployed.",
+        }],
+    }),
     proposals: (_, [, id, part]) => {
         if (part === "decisions") {
             return page(data.decisions);

@@ -1348,8 +1348,10 @@ const (
 	PermissionReleaseRead        Permission = "release.read"
 	PermissionScheduleManage     Permission = "schedule.manage"
 	PermissionScopeManage        Permission = "scope.manage"
+	PermissionSecretDeclassify   Permission = "secret.declassify"
 	PermissionSecretRead         Permission = "secret.read"
 	PermissionSecretReveal       Permission = "secret.reveal"
+	PermissionSecretUse          Permission = "secret.use"
 	PermissionSecretWrite        Permission = "secret.write"
 	PermissionTargetWrite        Permission = "target.write"
 	PermissionTokenManage        Permission = "token.manage"
@@ -1415,9 +1417,13 @@ func (e Permission) Valid() bool {
 		return true
 	case PermissionScopeManage:
 		return true
+	case PermissionSecretDeclassify:
+		return true
 	case PermissionSecretRead:
 		return true
 	case PermissionSecretReveal:
+		return true
+	case PermissionSecretUse:
 		return true
 	case PermissionSecretWrite:
 		return true
@@ -1438,6 +1444,7 @@ const (
 	PolicyDeployment     PolicyKind = "deployment"
 	PolicyDetection      PolicyKind = "detection"
 	PolicyLoop           PolicyKind = "loop"
+	PolicyProtected      PolicyKind = "protected"
 	PolicyPublication    PolicyKind = "publication"
 )
 
@@ -1451,6 +1458,8 @@ func (e PolicyKind) Valid() bool {
 	case PolicyDetection:
 		return true
 	case PolicyLoop:
+		return true
+	case PolicyProtected:
 		return true
 	case PolicyPublication:
 		return true
@@ -2076,6 +2085,12 @@ func (e WebhookState) Valid() bool {
 
 // AccessRequestState defines model for AccessRequestState.
 type AccessRequestState string
+
+// AccessWarnings defines model for AccessWarnings.
+type AccessWarnings = []struct {
+	Message    string     `json:"message"`
+	Permission Permission `json:"permission"`
+}
 
 // AccountRecovery defines model for AccountRecovery.
 type AccountRecovery struct {
@@ -3250,7 +3265,7 @@ type DetectionRule struct {
 	Pattern string `json:"pattern"`
 	Reason  string `json:"reason"`
 
-	// Treatment `secret` always is a credential. `ordinary` never is one, and needs `secret.reveal` as well as `policy.manage`.
+	// Treatment `secret` always is a credential. `ordinary` never is one, and needs `secret.declassify` as well as `policy.manage`.
 	Treatment DetectionTreatment `json:"treatment"`
 
 	// Variable The variable that a `secret` rule uses for the value.
@@ -3264,7 +3279,7 @@ type DetectionSettings struct {
 	Rules  *[]DetectionRule `json:"rules,omitempty"`
 }
 
-// DetectionTreatment `secret` always is a credential. `ordinary` never is one, and needs `secret.reveal` as well as `policy.manage`.
+// DetectionTreatment `secret` always is a credential. `ordinary` never is one, and needs `secret.declassify` as well as `policy.manage`.
 type DetectionTreatment string
 
 // Diff defines model for Diff.
@@ -3619,6 +3634,9 @@ type FileEntry struct {
 	ModifiedAt time.Time `json:"modifiedAt"`
 	Name       string    `json:"name"`
 
+	// Preview A masked preview in place of contents the caller cannot reveal. Never use it as an edit.
+	Preview *string `json:"preview,omitempty"`
+
 	// Rendered Runtime wrote variables into the file, or into one inside the folder, so it may hold secrets.
 	Rendered bool `json:"rendered"`
 
@@ -3763,7 +3781,8 @@ type Grant struct {
 	Subject  Subject            `json:"subject"`
 
 	// Waiting Included instances that wait for approval.
-	Waiting int `json:"waiting"`
+	Waiting  int             `json:"waiting"`
+	Warnings *AccessWarnings `json:"warnings,omitempty"`
 }
 
 // GrantCreate defines model for GrantCreate.
@@ -4314,8 +4333,9 @@ type InstanceGrant struct {
 	RoleID *openapi_types.UUID `json:"roleId,omitempty"`
 
 	// RoleName The name of a custom role.
-	RoleName *string `json:"roleName,omitempty"`
-	Subject  Subject `json:"subject"`
+	RoleName *string         `json:"roleName,omitempty"`
+	Subject  Subject         `json:"subject"`
+	Warnings *AccessWarnings `json:"warnings,omitempty"`
 }
 
 // InstanceGrantCreate defines model for InstanceGrantCreate.
@@ -4868,7 +4888,7 @@ type Policy struct {
 	ID            openapi_types.UUID  `json:"id"`
 	InstanceID    *openapi_types.UUID `json:"instanceId,omitempty"`
 
-	// Kind `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, scope moves, and audit settings. `loop` decides how live changes to managed files are handled. `detection` adds to the built-in recognition of credentials.
+	// Kind `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, scope moves, and audit settings. `loop` decides how live changes to managed files are handled. `detection` adds to the built-in recognition of credentials. `protected` restricts a live file or directory and its descendants. Supply a literal relative path.
 	Kind    PolicyKind         `json:"kind"`
 	Path    *string            `json:"path,omitempty"`
 	ScopeID openapi_types.UUID `json:"scopeId"`
@@ -4884,13 +4904,13 @@ type PolicyCreate struct {
 	// EnvironmentID Omit to cover every environment.
 	EnvironmentID *openapi_types.UUID `json:"environmentId,omitempty"`
 
-	// InstanceID Limits a loop policy to one instance of the application that `scopeId` names. The policy then covers the environment of the instance.
+	// InstanceID Limits a loop or protected policy to one instance of the application that `scopeId` names. The policy then covers the environment of the instance.
 	InstanceID *openapi_types.UUID `json:"instanceId,omitempty"`
 
-	// Kind `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, scope moves, and audit settings. `loop` decides how live changes to managed files are handled. `detection` adds to the built-in recognition of credentials.
+	// Kind `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, scope moves, and audit settings. `loop` decides how live changes to managed files are handled. `detection` adds to the built-in recognition of credentials. `protected` restricts a live file or directory and its descendants. Supply a literal relative path.
 	Kind PolicyKind `json:"kind"`
 
-	// Path Limits a publication policy to matching file paths, variable names, or `workload`, and a loop policy to matching file paths. `*` matches within one segment and `**` matches any number of segments.
+	// Path Limits a publication policy to matching file paths, variable names, or `workload`, and a loop policy to matching file paths. `*` matches within one segment and `**` matches any number of segments. A protected policy requires a literal file or folder path and applies to the live directory and volumes.
 	Path    *string            `json:"path,omitempty"`
 	ScopeID openapi_types.UUID `json:"scopeId"`
 
@@ -4898,7 +4918,7 @@ type PolicyCreate struct {
 	Settings PolicySettings `json:"settings"`
 }
 
-// PolicyKind `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, scope moves, and audit settings. `loop` decides how live changes to managed files are handled. `detection` adds to the built-in recognition of credentials.
+// PolicyKind `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, scope moves, and audit settings. `loop` decides how live changes to managed files are handled. `detection` adds to the built-in recognition of credentials. `protected` restricts a live file or directory and its descendants. Supply a literal relative path.
 type PolicyKind string
 
 // PolicyPage defines model for PolicyPage.
@@ -5264,7 +5284,7 @@ type Requirement struct {
 	Approvals     int                 `json:"approvals"`
 	EnvironmentID *openapi_types.UUID `json:"environmentId,omitempty"`
 
-	// Kind `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, scope moves, and audit settings. `loop` decides how live changes to managed files are handled. `detection` adds to the built-in recognition of credentials.
+	// Kind `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, scope moves, and audit settings. `loop` decides how live changes to managed files are handled. `detection` adds to the built-in recognition of credentials. `protected` restricts a live file or directory and its descendants. Supply a literal relative path.
 	Kind      PolicyKind `json:"kind"`
 	Mandatory bool       `json:"mandatory"`
 	Met       bool       `json:"met"`
@@ -5386,14 +5406,16 @@ type RoleDefinition struct {
 	Permissions []Permission        `json:"permissions"`
 
 	// Role Each role from `viewer` to `admin` includes the ones before it. `auditor` stands apart. It reads configuration and the audit log and changes nothing. `custom` stands for the workspace role that `roleId` names.
-	Role      Role       `json:"role"`
-	UpdatedAt *time.Time `json:"updatedAt,omitempty"`
-	Version   *int       `json:"version,omitempty"`
+	Role      Role            `json:"role"`
+	UpdatedAt *time.Time      `json:"updatedAt,omitempty"`
+	Version   *int            `json:"version,omitempty"`
+	Warnings  *AccessWarnings `json:"warnings,omitempty"`
 }
 
 // RoleList defines model for RoleList.
 type RoleList struct {
-	Items []RoleDefinition `json:"items"`
+	Items    []RoleDefinition `json:"items"`
+	Warnings *AccessWarnings  `json:"warnings,omitempty"`
 }
 
 // RolePermissions defines model for RolePermissions.

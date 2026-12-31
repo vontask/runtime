@@ -12,11 +12,11 @@ import (
 )
 
 var privileges = view[client.InstanceGrant]{
-	titles: []string{"ID", "SUBJECT", "KIND", "ROLE", "INSTANCE", "INSTANCE ID"},
+	titles: []string{"ID", "SUBJECT", "KIND", "ROLE", "INSTANCE", "INSTANCE ID", "WARNINGS"},
 	row: func(item client.InstanceGrant) []string {
 		return []string{
 			item.ID.String(), item.Subject.Name, string(item.Subject.Kind), titled(item.Role, item.RoleName),
-			item.Instance.Name, item.Instance.InstanceID.String(),
+			item.Instance.Name, item.Instance.InstanceID.String(), warnings(item.Warnings),
 		}
 	},
 	name: func(item client.InstanceGrant) string { return item.ID.String() },

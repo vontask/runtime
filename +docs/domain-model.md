@@ -90,15 +90,20 @@ patch conflicts with a concurrent edit to the file.
 
 ## Permissions
 
+The server returns warnings with roles and grants for changing startup commands, publishing code, uploading programs
+and sending console commands. Show them when assigning access and when reviewing it. An instance grant carries only
+the warnings for permissions it conveys. A person who can run code as the application can read its credentials even
+without direct disclosure permission.
+
 A grant gives a user or token a role at a scope, optionally limited to one environment. It applies to that scope and
 everything beneath it. Grants only add. A grant at the root covers the workspace.
 
 | Role | Adds |
 | --- | --- |
-| `viewer` | Read configuration, releases, instances, operations, and secret names |
+| `viewer` | Read configuration, releases, instances, operations, and secret names, and use secret references |
 | `developer` | Edit, enforce, and publish configuration, create releases, and review proposals |
 | `operator` | Deploy, scale, start, stop, restart, write secret values, and use consoles, files, backups, and schedules |
-| `admin` | Reveal secrets, read the audit log, and manage roles, grants, tokens, environments, agents, scopes, and policies |
+| `admin` | Reveal and declassify secrets, read the audit log, and manage workspace access, resources, and policies |
 
 Each role includes the ones above it. The separate `auditor` role reads configuration and the audit log and changes
 nothing. Permission names, rather than role names, are checked in code. `GET /workspaces/{workspaceId}/roles` lists
@@ -107,6 +112,17 @@ every role with its permissions.
 `instance-sessions.md` defines `console.read`, `console.write`, `file.read`, and `file.write`. `backup.read`,
 `backup.create`, `backup.restore`, `backup.delete`, and `schedule.manage` are reserved for the capabilities in
 `native-execution.md`. No endpoint checks those five. `file-transfers.md` lists the permission that each transfer needs.
+
+### Secret permissions
+
+At the scope and environment that hold a secret, `secret.read` lists its metadata and `secret.use` allows a reference
+by ID. A viewer also needs permission to edit or publish configuration to put a reference to use. Creating a secret
+needs `secret.write`. Adding a version or revealing one requires metadata access and, respectively, `secret.write`
+or `secret.reveal`. Only `secret.declassify` permits making protected content ordinary under
+[Sensitive Values](sensitive-values.md). None of these permissions applies through an instance grant.
+
+When upgrading, custom roles with `secret.read` receive `secret.use` to preserve their ability to reference secrets.
+No custom role automatically receives `secret.declassify`. Review these permissions separately when editing a role.
 
 ### Custom roles
 
@@ -173,7 +189,7 @@ People can always see their own access and its reasons, but only names of groups
   to read them anywhere in the workspace sees all of them. Events without a scope reach every member who holds a grant,
   and carry an ID without details.
 - An entry may reference only a secret held at its own scope or an ancestor. A secret limited to an environment needs an
-  entry limited to the same one. Whoever adds the reference and whoever publishes it need `secret.read` where the secret
+  entry limited to the same one. Whoever adds the reference and whoever publishes it need `secret.use` where the secret
   is held. Otherwise anyone who can edit one application could read another's secrets.
 - Moving a scope requires `scope.manage` at the scope, its current parent, and the new one, and `config.publish` at the
   scope for every environment. Previewing a move requires only `config.read` at the scope and the new parent.

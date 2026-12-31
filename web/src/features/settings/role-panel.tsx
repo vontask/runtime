@@ -62,7 +62,12 @@ export function RolePanel(): ReactElement {
                                             <p className="text-note break-words text-ink-mute">{role.description}</p>
                                         )}
                                     </div>
-                                    <p className="text-ink-soft">{role.permissions.map(labelPermission).join(", ")}</p>
+                                    <div>
+                                        <p className="text-ink-soft">{role.permissions.map(labelPermission).join(", ")}</p>
+                                        {role.warnings?.map(({permission, message}) => (
+                                            <p key={permission} className="text-note">{message}</p>
+                                        ))}
+                                    </div>
                                     {manageable && (
                                         <div className="flex items-start gap-1">
                                             <Button
@@ -88,13 +93,18 @@ export function RolePanel(): ReactElement {
             </Section>
             <Section title="Built-in roles">
                 <dl className="border-t border-edge">
-                    {Object.values(ROLES).map(({label, detail}) => (
+                    {Object.entries(ROLES).map(([key, {label, detail}]) => (
                         <div
                             key={label}
                             className="grid gap-x-8 gap-y-1 border-b border-rule py-3.5 lg:grid-cols-[16rem_minmax(0,1fr)]"
                         >
                             <dt className="font-semibold">{label}</dt>
-                            <dd className="text-ink-soft">{detail}</dd>
+                            <dd className="text-ink-soft">
+                                {detail}
+                                {data.items.find(item => item.role === key)?.warnings?.map(({permission, message}) => (
+                                    <p key={permission} className="text-note">{message}</p>
+                                ))}
+                            </dd>
                         </div>
                     ))}
                 </dl>

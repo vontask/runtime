@@ -63,7 +63,7 @@ func (choice *recognition) bind(cmd *cobra.Command) {
 	)
 	flags.Var(
 		ruleFlag{&choice.rules, client.TreatmentOrdinary}, "ordinary",
-		"never a credential, as path:key.field=reason, repeatable, needs secret.reveal",
+		"never a credential, as path:key.field=reason, repeatable, needs secret.declassify",
 	)
 }
 

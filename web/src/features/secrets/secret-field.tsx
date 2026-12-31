@@ -22,11 +22,12 @@ interface FieldProps {
 /** Offers the secrets that reach every place the variable does, which is the rule that the server applies. */
 export function SecretField(props: FieldProps): ReactElement {
     const {label, hint, node, environmentId, value, optional = false, onChange} = props;
-    const {id, holds, findScope} = useWorkspace();
+    const {id, holds, findScope, can} = useWorkspace();
     const secrets = useQuery({...secretsQuery(id), enabled: holds("secret.read")});
     const lineage: ReadonlySet<string> = new Set(traceLineage(node).map(({scope}) => scope.id));
 
     const usable: readonly Schema<"Secret">[] = (secrets.data ?? []).filter(secret => lineage.has(secret.scopeId)
+        && can("secret.use", secret)
         && (secret.environmentId === undefined || secret.environmentId === environmentId));
 
     const vacant: boolean = usable.length === 0 && !secrets.isLoading;

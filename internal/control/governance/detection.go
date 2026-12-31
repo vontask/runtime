@@ -236,7 +236,7 @@ func admitDetection(ctx context.Context, tx pgx.Tx, workspace uuid.UUID, changed
 
 	return access.Require(ctx, tx, access.Request{
 		Workspace:   workspace,
-		Permission:  access.SecretReveal,
+		Permission:  access.SecretDeclassify,
 		Scope:       changed.scope,
 		Environment: changed.environment,
 	})

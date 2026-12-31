@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"path"
+	"slices"
 	"strings"
 
 	"github.com/google/uuid"
@@ -14,6 +15,7 @@ import (
 	"github.com/vontask/runtime/internal/control/access"
 	"github.com/vontask/runtime/internal/control/database"
 	"github.com/vontask/runtime/internal/control/fault"
+	"github.com/vontask/runtime/internal/control/sessions"
 )
 
 const codeForbidden = "forbidden"
@@ -137,6 +139,18 @@ func (handler *Handler) authorise(ctx context.Context, source database.Source, t
 	for _, end := range []*End{&transfer.Source, &transfer.Target} {
 		if err := admit(ctx, source, transfer.Workspace, end); err != nil {
 			return err
+		}
+
+		if end.Permission == access.FileRead || end.Permission == access.FileWrite {
+			paths, reveal, err := sessions.FileAccess(ctx, source, transfer.Workspace, end.Instance)
+
+			if err != nil {
+				return err
+			}
+
+			if !slices.Equal(end.Details.Protected, paths) || (end.Details.Reveal && !reveal) {
+				return fault.Forbidden("File access changed. Begin a new transfer.")
+			}
 		}
 	}
 

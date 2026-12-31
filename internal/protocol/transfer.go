@@ -106,6 +106,8 @@ type TransferFile struct {
 	// Reveal allows a file that may hold a secret to be read, and Managed allows an owned file to be replaced.
 	Reveal bool `json:"reveal,omitempty"`
 
+	Protected Protection `json:"protected,omitempty"`
+
 	Managed bool `json:"managed,omitempty"`
 
 	Replace bool `json:"replace,omitempty"`

@@ -4499,6 +4499,8 @@ components:
         - operation.read
         - agent.read
         - secret.read
+        - secret.use
+        - secret.declassify
         - config.write
         - config.publish
         - release.create
@@ -4582,6 +4584,7 @@ components:
       type: object
       required: [id, subject, role, scopeId, included, approved, waiting, createdAt]
       properties:
+        warnings: {$ref: '#/components/schemas/AccessWarnings'}
         id: {type: string, format: uuid}
         subject: {$ref: '#/components/schemas/Subject'}
         role: {$ref: '#/components/schemas/Role'}
@@ -4643,11 +4646,21 @@ components:
       properties:
         applicationIds: {type: array, maxItems: 1000, uniqueItems: true, items: {type: string, format: uuid}}
         instanceIds: {type: array, maxItems: 5000, uniqueItems: true, items: {type: string, format: uuid}}
+    AccessWarnings:
+      x-bounded: Each permission at most once.
+      type: array
+      items:
+        type: object
+        required: [permission, message]
+        properties:
+          permission: {$ref: '#/components/schemas/Permission'}
+          message: {type: string}
     RoleDefinition:
       type: object
       x-bounded: Each permission at most once.
       required: [role, name, permissions]
       properties:
+        warnings: {$ref: '#/components/schemas/AccessWarnings'}
         role: {$ref: '#/components/schemas/Role'}
         id: {type: string, format: uuid, description: Absent for a built-in role.}
         name: {type: string}
@@ -4660,6 +4673,7 @@ components:
       x-bounded: At most 100 custom roles, beside the built-in ones.
       required: [items]
       properties:
+        warnings: {$ref: '#/components/schemas/AccessWarnings'}
         items: {type: array, items: {$ref: '#/components/schemas/RoleDefinition'}}
     RolePermissions:
       type: array
@@ -6061,14 +6075,16 @@ components:
       description: >-
         `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers
         policies, grants, scope moves, and audit settings. `loop` decides how live changes to managed files are handled.
-        `detection` adds to the built-in recognition of credentials.
-      enum: [publication, deployment, administration, loop, detection]
+        `detection` adds to the built-in recognition of credentials. `protected` restricts a live file or directory and
+        its descendants. Supply a literal relative path.
+      enum: [publication, deployment, administration, loop, detection, protected]
       x-enum-varnames:
         - PolicyPublication
         - PolicyDeployment
         - PolicyAdministration
         - PolicyLoop
         - PolicyDetection
+        - PolicyProtected
     PolicySettings:
       type: object
       description: >-
@@ -6104,7 +6120,7 @@ components:
       enum: [secret, ordinary]
       x-enum-varnames: [TreatmentSecret, TreatmentOrdinary]
       description: >-
-        `secret` always is a credential. `ordinary` never is one, and needs `secret.reveal` as well as `policy.manage`.
+        `secret` always is a credential. `ordinary` never is one, and needs `secret.declassify` as well as `policy.manage`.
     DetectionRule:
       type: object
       required: [pattern, treatment, reason]
@@ -6254,7 +6270,7 @@ components:
         kind: {$ref: '#/components/schemas/PolicyKind'}
         scopeId: {type: string, format: uuid}
         environmentId: {type: string, format: uuid, description: Omit to cover every environment.}
-        instanceId: {type: string, format: uuid, description: Limits a loop policy to one instance of the application that `scopeId` names. The policy then covers the environment of the instance.}
+        instanceId: {type: string, format: uuid, description: Limits a loop or protected policy to one instance of the application that `scopeId` names. The policy then covers the environment of the instance.}
         path:
           type: string
           minLength: 1
@@ -6262,6 +6278,7 @@ components:
           description: >-
             Limits a publication policy to matching file paths, variable names, or `workload`, and a loop policy to
             matching file paths. `*` matches within one segment and `**` matches any number of segments.
+            A protected policy requires a literal file or folder path and applies to the live directory and volumes.
         settings: {$ref: '#/components/schemas/PolicySettings'}
     PolicyUpdate:
       type: object
@@ -6823,6 +6840,7 @@ components:
         A grant on one instance.
       required: [id, subject, instance, role, createdAt]
       properties:
+        warnings: {$ref: '#/components/schemas/AccessWarnings'}
         id: {type: string, format: uuid}
         instance: {$ref: '#/components/schemas/InstanceSummary'}
         subject: {$ref: '#/components/schemas/Subject'}
@@ -7564,6 +7582,7 @@ components:
         managed: {type: boolean, description: 'The active release owns the file, or something inside the folder.'}
         drifted: {type: boolean, description: The content differed from the active release when it was last compared.}
         rendered: {type: boolean, description: 'Runtime wrote variables into the file, or into one inside the folder, so it may hold secrets.'}
+        preview: {type: string, description: 'A masked preview in place of contents the caller cannot reveal. Never use it as an edit.'}
     FileListing:
       type: object
       x-bounded: 'At most 5000 entries. The property `truncated` reports that more exist.'

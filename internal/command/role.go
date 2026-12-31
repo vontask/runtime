@@ -11,10 +11,27 @@ import (
 	"github.com/vontask/runtime/internal/client"
 )
 
+func warnings(found *client.AccessWarnings) string {
+	if found == nil {
+		return ""
+	}
+
+	messages := make([]string, 0, len(*found))
+
+	for _, warning := range *found {
+		messages = append(messages, warning.Message)
+	}
+
+	return strings.Join(messages, " ")
+}
+
 var roles = view[client.RoleDefinition]{
-	titles: []string{"NAME", "ID", "VERSION", "PERMISSIONS"},
+	titles: []string{"NAME", "ID", "VERSION", "PERMISSIONS", "WARNINGS"},
 	row: func(item client.RoleDefinition) []string {
-		return []string{item.Name, optional(item.ID), optional(item.Version), strings.Join(spell(item.Permissions), ", ")}
+		return []string{
+			item.Name, optional(item.ID), optional(item.Version), strings.Join(spell(item.Permissions), ", "),
+			warnings(item.Warnings),
+		}
 	},
 	name: func(item client.RoleDefinition) string { return item.Name },
 }

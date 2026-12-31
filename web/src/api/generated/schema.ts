@@ -4794,7 +4794,7 @@ export interface components {
          */
         Role: "viewer" | "developer" | "operator" | "admin" | "auditor" | "custom";
         /** @enum {string} */
-        Permission: "config.read" | "release.read" | "instance.read" | "operation.read" | "agent.read" | "secret.read" | "config.write" | "config.publish" | "release.create" | "deployment.create" | "target.write" | "instance.control" | "secret.write" | "secret.reveal" | "access.manage" | "token.manage" | "workspace.manage" | "environment.manage" | "agent.manage" | "scope.manage" | "audit.read" | "proposal.review" | "policy.manage" | "governance.override" | "config.enforce" | "console.read" | "console.write" | "file.read" | "file.write" | "backup.read" | "backup.create" | "backup.restore" | "schedule.manage" | "group.manage";
+        Permission: "config.read" | "release.read" | "instance.read" | "operation.read" | "agent.read" | "secret.read" | "secret.use" | "secret.declassify" | "config.write" | "config.publish" | "release.create" | "deployment.create" | "target.write" | "instance.control" | "secret.write" | "secret.reveal" | "access.manage" | "token.manage" | "workspace.manage" | "environment.manage" | "agent.manage" | "scope.manage" | "audit.read" | "proposal.review" | "policy.manage" | "governance.override" | "config.enforce" | "console.read" | "console.write" | "file.read" | "file.write" | "backup.read" | "backup.create" | "backup.restore" | "schedule.manage" | "group.manage";
         Workspace: {
             /** Format: uuid */
             id: string;
@@ -4840,6 +4840,7 @@ export interface components {
             password?: components["schemas"]["NewPassword"];
         };
         Grant: {
+            warnings?: components["schemas"]["AccessWarnings"];
             /** Format: uuid */
             id: string;
             subject: components["schemas"]["Subject"];
@@ -4906,7 +4907,12 @@ export interface components {
             applicationIds?: string[];
             instanceIds?: string[];
         };
+        AccessWarnings: {
+            permission: components["schemas"]["Permission"];
+            message: string;
+        }[];
         RoleDefinition: {
+            warnings?: components["schemas"]["AccessWarnings"];
             role: components["schemas"]["Role"];
             /**
              * Format: uuid
@@ -4921,6 +4927,7 @@ export interface components {
             updatedAt?: string;
         };
         RoleList: {
+            warnings?: components["schemas"]["AccessWarnings"];
             items: components["schemas"]["RoleDefinition"][];
         };
         RolePermissions: components["schemas"]["Permission"][];
@@ -6406,10 +6413,10 @@ export interface components {
             releaseId: string;
         };
         /**
-         * @description `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, scope moves, and audit settings. `loop` decides how live changes to managed files are handled. `detection` adds to the built-in recognition of credentials.
+         * @description `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, scope moves, and audit settings. `loop` decides how live changes to managed files are handled. `detection` adds to the built-in recognition of credentials. `protected` restricts a live file or directory and its descendants. Supply a literal relative path.
          * @enum {string}
          */
-        PolicyKind: "publication" | "deployment" | "administration" | "loop" | "detection";
+        PolicyKind: "publication" | "deployment" | "administration" | "loop" | "detection" | "protected";
         /** @description A `loop` policy needs `loop` and a `detection` policy needs `detection`. Neither asks for approvals or has reviewers or separation of duties. Every other kind leaves both out. */
         PolicySettings: {
             /** @description Keep these requirements for every more specific place as well. */
@@ -6436,7 +6443,7 @@ export interface components {
          */
         DetectionIntake: "protect" | "warn";
         /**
-         * @description `secret` always is a credential. `ordinary` never is one, and needs `secret.reveal` as well as `policy.manage`.
+         * @description `secret` always is a credential. `ordinary` never is one, and needs `secret.declassify` as well as `policy.manage`.
          * @enum {string}
          */
         DetectionTreatment: "secret" | "ordinary";
@@ -6550,10 +6557,10 @@ export interface components {
             environmentId?: string;
             /**
              * Format: uuid
-             * @description Limits a loop policy to one instance of the application that `scopeId` names. The policy then covers the environment of the instance.
+             * @description Limits a loop or protected policy to one instance of the application that `scopeId` names. The policy then covers the environment of the instance.
              */
             instanceId?: string;
-            /** @description Limits a publication policy to matching file paths, variable names, or `workload`, and a loop policy to matching file paths. `*` matches within one segment and `**` matches any number of segments. */
+            /** @description Limits a publication policy to matching file paths, variable names, or `workload`, and a loop policy to matching file paths. `*` matches within one segment and `**` matches any number of segments. A protected policy requires a literal file or folder path and applies to the live directory and volumes. */
             path?: string;
             settings: components["schemas"]["PolicySettings"];
         };
@@ -7035,6 +7042,7 @@ export interface components {
         };
         /** @description A grant on one instance. */
         InstanceGrant: {
+            warnings?: components["schemas"]["AccessWarnings"];
             /** Format: uuid */
             id: string;
             instance: components["schemas"]["InstanceSummary"];
@@ -7865,6 +7873,8 @@ export interface components {
             drifted: boolean;
             /** @description Runtime wrote variables into the file, or into one inside the folder, so it may hold secrets. */
             rendered: boolean;
+            /** @description A masked preview in place of contents the caller cannot reveal. Never use it as an edit. */
+            preview?: string;
         };
         FileListing: {
             path: string;
