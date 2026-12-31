@@ -125,6 +125,7 @@ describe("administrative changes", () => {
         nameScope: () => undefined,
         nameContainer: () => undefined,
         nameSubject: () => undefined,
+        findUsed: () => undefined,
         findPolicy: () => undefined,
         findGrant: () => undefined,
         findRole: () => undefined,
@@ -157,6 +158,27 @@ describe("administrative changes", () => {
 
         expect(readDemand({action: "policy.delete", resourceId: "p1"}, hidden))
             .toEqual({permission: "policy.manage", place: undefined});
+    });
+
+    it("name an archived scope by its path, and ask for access at what is still in use", () => {
+        const known: Directory = {...hidden, nameScope: () => "games/arena", findUsed: () => "games"};
+
+        expect(describeChange({action: "scope.archive", resourceId: "arena"}, hidden))
+            .toBe("Archive a scope you cannot see");
+
+        expect(describeChange({action: "scope.restore", resourceId: "arena"}, known)).toBe("Restore games/arena");
+
+        expect(describeChange({action: "scope.delete", resourceId: "arena", confirmation: "games/arena"}, hidden))
+            .toBe("Delete games/arena for good");
+
+        expect(readDemand({action: "scope.archive", resourceId: "arena"}, known))
+            .toEqual({permission: "scope.manage", place: {scopeId: "arena"}});
+
+        expect(readDemand({action: "scope.delete", resourceId: "arena"}, known))
+            .toEqual({permission: "scope.manage", place: {scopeId: "games"}});
+
+        expect(readDemand({action: "scope.restore", resourceId: "arena"}, hidden))
+            .toEqual({permission: "scope.manage", place: undefined});
     });
 
     it("name what a group and a grant do with included instances", () => {

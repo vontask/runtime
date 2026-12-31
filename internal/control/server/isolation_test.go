@@ -213,6 +213,10 @@ func (estate *estate) populate(t *testing.T, environment uuid.UUID) {
 		"scopeId": estate.near, "kind": "file", "path": "stolen.txt", "file": object{"text": "stolen"},
 	}}
 
+	estate.bodies["revertRevision"] = []any{
+		object{"mode": "undo"}, object{"mode": "restore"}, object{"mode": "restore", "scopeId": estate.near},
+	}
+
 	secret := create[generated.Secret](t, root, prefix+"/secrets", object{
 		"scopeId": estate.near, "name": "hidden-secret", "value": "hidden-secret-value",
 	})
@@ -379,6 +383,9 @@ func (estate *estate) propose() {
 		{"action": "grant.delete", "resourceId": estate.values["grantId"]},
 		{"action": "member.delete", "resourceId": estate.values["userId"]},
 		{"action": "scope.move", "resourceId": estate.near, "parentId": estate.workspace.RootScopeID},
+		{"action": "scope.archive", "resourceId": estate.near, "archival": object{"retireInstances": true}},
+		{"action": "scope.restore", "resourceId": estate.near, "restoration": object{}},
+		{"action": "scope.delete", "resourceId": estate.near, "confirmation": "hidden-group/hidden-app"},
 		{"action": "retention.update", "retention": object{"days": 30}},
 		{"action": "content_retention.update", "contentRetention": object{"graceDays": 3}},
 		{"action": "destination.update", "resourceId": estate.values["destinationId"], "enabled": false},

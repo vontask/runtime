@@ -8,13 +8,14 @@ import {PlaceDialog} from "@/features/groups/place-dialog";
 import {RuleDialog} from "@/features/groups/rule-dialog";
 import {Item} from "@/ui/menu";
 
+import {ArchiveDialog} from "./archive-dialogs";
 import {ScopeDialog, type ScopeIntent} from "./scope-dialog";
 
 /** Something that somebody has started doing with a scope, which a dialog then completes. */
 export type ScopeAction =
     | ScopeIntent
     | {readonly kind: "include" | "home"; readonly node: ScopeNode; readonly target?: string}
-    | {readonly kind: "rule"; readonly node: ScopeNode}
+    | {readonly kind: "rule" | "archive"; readonly node: ScopeNode}
     /** Something was dropped on a group, which can mean two things. */
     | {readonly kind: "drop"; readonly node: ScopeNode; readonly target: ScopeNode}
     | {readonly kind: "exclude"; readonly node: ScopeNode; readonly member: IncludedMember};
@@ -54,6 +55,7 @@ export function ScopeItems({node, holder, onIntend}: ItemsProps): ReactElement {
     const {can, holds} = useWorkspace();
     const {id, kind, name} = node.scope;
     const manageable: boolean = can("scope.manage", {scopeId: id});
+    const vacant: boolean = kind === "group" && node.children.length === 0;
 
     return (
         <>
@@ -97,6 +99,9 @@ export function ScopeItems({node, holder, onIntend}: ItemsProps): ReactElement {
                     Remove from {holder.scope.name}
                 </Item>
             )}
+            {kind !== "root" && (manageable || (vacant && can("group.manage", {scopeId: id}))) && (
+                <Item danger onSelect={() => onIntend({kind: "archive", node})}>Archive</Item>
+            )}
         </>
     );
 }
@@ -122,6 +127,8 @@ export function ScopeDialogs({action, onIntend, onClose}: DialogsProps): ReactEl
             return <HomeDialog node={node} initial={action.target} onClose={onClose} />;
         case "rule":
             return <RuleDialog node={node} onClose={onClose} />;
+        case "archive":
+            return <ArchiveDialog scope={node.scope} onClose={onClose} />;
         case "exclude":
             return <ExcludeDialog group={node} member={action.member} onClose={onClose} />;
         case "drop": {

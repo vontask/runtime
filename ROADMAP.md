@@ -99,7 +99,7 @@ revoked principal, and none of them can read or change protected data.
 - [x] Hierarchical groups and applications that can be renamed and moved safely
 - [x] Targets holding replicas, provider, placement, and active release
 - [x] Instances with separate desired and observed state
-- [ ] Archival and deletion with retained history
+- [x] Archival, restoration, and deletion of applications and groups, with retained history
 - [ ] Configurable promotion paths between environments, including branches
 
 **Complete when** a workspace with hundreds of applications can be created, reorganised, and operated without losing
@@ -109,7 +109,7 @@ history or changing permissions unexpectedly.
 
 - [x] Drafts with atomic publication and entry-level conflict detection
 - [x] Immutable revisions with history and diffs
-- [ ] Revert to an earlier revision as a new revision
+- [x] Revert to an earlier revision, or undo one, as a new revision
 - [x] Layered resolution across scopes and environments with recorded provenance
 - [x] Selectors, exclusions, and mandatory entries
 - [x] Impact preview of every affected application before publication

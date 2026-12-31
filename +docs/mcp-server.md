@@ -41,6 +41,7 @@ its own.
 | `list_files`, `read_file` | No | A folder, or a text file, in an instance's live directory |
 | `search_audit`, `verify_audit` | No | Workspace audit history and its integrity |
 | `create_draft` | Adds | Start a draft |
+| `revert_revision` | Adds | Start a draft that returns to a revision or undoes one, with what was left out |
 | `edit_draft` | Destructive | Set, delete, or remove a change, including a reference to an uploaded asset, or discard the draft |
 | `publish_draft` | Destructive | Publish a draft, where no policy requires a proposal |
 | `submit_proposal` | Adds | Submit a draft for review |

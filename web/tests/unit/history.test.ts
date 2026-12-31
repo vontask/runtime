@@ -1,6 +1,7 @@
 import {describe, expect, it, vi} from "vitest";
 
-import {api} from "@/api/client";
+import {api, ApiError} from "@/api/client";
+import {readOmission} from "@/features/drafts/revert-dialog";
 import {describeOutcome, type AuditRecord} from "@/features/history/audit-text";
 import {countCriteria, createFilter, NO_CRITERIA} from "@/features/history/criteria";
 import {fetchExport, inspectExport} from "@/features/history/export";
@@ -37,6 +38,15 @@ describe("inspectExport", () => {
             expect(() => inspectExport(text, text)).toThrow("cut short");
         }
     });
+});
+
+it("reads what a refused revert left out", () => {
+    const skipped = [{path: "a.txt", code: "changed_since"}];
+
+    expect(readOmission(new ApiError("nothing_to_revert", "Nothing", 422, {skipped, incomplete: true})))
+        .toEqual({skipped, incomplete: true});
+
+    expect(readOmission(new ApiError("forbidden", "No", 403))).toBeUndefined();
 });
 
 it("explains a transfer that broke off instead of saving what arrived", async () => {

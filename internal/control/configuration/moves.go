@@ -271,8 +271,8 @@ func (tree hierarchy) relocateScope(moved uuid.UUID, parent uuid.UUID) hierarchy
 	return relocated
 }
 
-// movedTargets lists what the move of a scope affects. A scope without applications becomes a partial target, as it
-// does for a draft.
+// movedTargets lists what the move or restoration of a scope affects. A scope without applications becomes a partial
+// target, as it does for a draft.
 func (tree hierarchy) movedTargets(moved uuid.UUID, environments []uuid.UUID) []target {
 	occupied := tree.listOccupied()
 	selected := map[target]bool{}
@@ -284,7 +284,7 @@ func (tree hierarchy) movedTargets(moved uuid.UUID, environments []uuid.UUID) []
 	for id, item := range tree {
 		application := item.kind == generated.ScopeKindApplication
 
-		if !slices.Contains(item.lineage, moved) || !application && occupied[id] {
+		if item.archive != uuid.Nil || !slices.Contains(item.lineage, moved) || !application && occupied[id] {
 			continue
 		}
 
@@ -318,6 +318,7 @@ func digestVerdicts(targets []target, digests []string) (string, error) {
 
 // findStranded lists entries that move away from the scope that holds the secret or template they use. A publication
 // refuses such an entry, although it would still resolve. Archived environments count, because they can be restored.
+// Archived scopes do not, because restoring one checks this again.
 func (snapshot *snapshot) findStranded(
 	ctx context.Context,
 	source database.Source,
@@ -335,14 +336,7 @@ func (snapshot *snapshot) findStranded(
 			AND (n.id IS NOT NULL OR t.id IS NOT NULL)
 		ORDER BY e.path, e.id`
 
-	moved := []uuid.UUID{}
-
-	for id, item := range snapshot.former {
-		if slices.Contains(item.lineage, relocation.Scope) {
-			moved = append(moved, id)
-		}
-	}
-
+	moved := snapshot.former.activeBeneath(relocation.Scope)
 	kept := snapshot.tree[relocation.Scope].lineage
 
 	abandoned := slices.DeleteFunc(
@@ -352,7 +346,18 @@ func (snapshot *snapshot) findStranded(
 		},
 	)
 
-	rows, err := source.Query(ctx, statement, relocation.Workspace, moved, abandoned)
+	return listStranded(ctx, source, statement, relocation.Workspace, moved, abandoned)
+}
+
+// listStranded describes the path, environment, and application of each entry that a statement finds, and whether it
+// uses a secret instead of a template.
+func listStranded(
+	ctx context.Context,
+	source database.Source,
+	statement string,
+	arguments ...any,
+) ([]generated.Violation, error) {
+	rows, err := source.Query(ctx, statement, arguments...)
 
 	if err != nil {
 		return nil, fmt.Errorf("read stranded entries: %w", err)
@@ -367,11 +372,11 @@ func (snapshot *snapshot) findStranded(
 
 		found.Path = &path
 		found.Code = "template_unavailable"
-		found.Message = "The workload uses a template of a scope that would no longer contain it."
+		found.Message = "The workload uses a template of a scope that would not contain it."
 
 		if sealed {
 			found.Code = "secret_unavailable"
-			found.Message = "The variable uses a secret of a scope that would no longer contain it."
+			found.Message = "The variable uses a secret of a scope that would not contain it."
 		}
 
 		return found, err

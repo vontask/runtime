@@ -558,18 +558,6 @@ func TestGroupsExplainEveryWay(t *testing.T) {
 	}
 
 	refuse(t, viewer, "not_found", get, yard.path(outer)+"/instances/"+far[0].String(), nil)
-
-	refusal := refuse(t, yard.root, "group_in_use", remove, yard.path(rule), nil)
-
-	if groups, _ := (*refusal.Details)["groups"].([]any); len(groups) != 2 {
-		t.Errorf("the refusal names %+v", refusal.Details)
-	}
-
-	// The grant still names the outer group.
-	refuse(t, yard.root, "group_in_use", remove, yard.path(outer), nil)
-	succeed(t, yard.root, 204, remove, yard.path(yard.group("Unused", object{"includeInstanceIds": far})), nil)
-	refuse(t, yard.root, "root_scope", remove, yard.path(yard.space.RootScopeID), nil)
-	refuse(t, yard.root, "group_required", remove, yard.path(yard.near), nil)
 }
 
 func TestGroupListsWhatLivesThereAndWhatIsIncluded(t *testing.T) {

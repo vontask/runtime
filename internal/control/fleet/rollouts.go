@@ -268,7 +268,8 @@ func (pass *pass) finish(ctx context.Context) error {
 		}
 	case counts["failed"] > 0:
 		state = "failed"
-	case counts["cancelled"] > 0:
+	// Without steps, every instance was removed before the cancelled rollout reached any.
+	case counts["cancelled"] > 0 || (pass.rollout.cancelling && len(counts) == 0):
 		state = "cancelled"
 		message = "The deployment was cancelled before it reached every instance."
 	}

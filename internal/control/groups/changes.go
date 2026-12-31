@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"net/http"
-	"slices"
 
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
@@ -149,9 +148,13 @@ func governGroup(ctx context.Context, tx pgx.Tx, workspace uuid.UUID, id uuid.UU
 		return viewer, requireGroup(scope)
 	}
 
-	return viewer, access.Require(ctx, tx, access.Request{
-		Workspace: workspace, Permission: access.GroupManage, Scope: id,
-	})
+	err = access.Require(ctx, tx, access.Request{Workspace: workspace, Permission: access.GroupManage, Scope: id})
+
+	if err != nil {
+		return viewer, err
+	}
+
+	return viewer, access.RefuseArchived(ctx, tx, workspace, id)
 }
 
 // raiseVersion fails unless the caller has seen the latest version of the contents.
@@ -394,7 +397,8 @@ func includeScopes(
 	wanted []generated.ScopeInclusion,
 	graph graph,
 ) (graph, error) {
-	const read = "SELECT kind, $2 = ANY (lineage) FROM scopes WHERE workspace_id = $1 AND id = $3"
+	const read = `
+		SELECT kind, $2 = ANY (lineage), archived_at IS NOT NULL FROM scopes WHERE workspace_id = $1 AND id = $3`
 
 	const store = `
 		INSERT INTO scope_inclusions (workspace_id, group_id, member_id, environments) VALUES ($1, $2, $3, $4)
@@ -433,10 +437,14 @@ func includeScopes(
 
 	for _, member := range members {
 		var kind generated.ScopeKind
-		var resident bool
+		var resident, archived bool
 
-		if err := tx.QueryRow(ctx, read, workspace, id, member.Member).Scan(&kind, &resident); err != nil {
+		if err := tx.QueryRow(ctx, read, workspace, id, member.Member).Scan(&kind, &resident, &archived); err != nil {
 			return graph, fmt.Errorf("read included scope: %w", err)
+		}
+
+		if archived {
+			return graph, access.RefuseScope("An archived application or group cannot be included. Restore it first.")
 		}
 
 		if resident && member.Member != id {
@@ -497,183 +505,4 @@ func describeUpdate(body generated.GroupUpdate) map[string]any {
 	}
 
 	return details
-}
-
-func (handler *Handler) DeleteScope(
-	w http.ResponseWriter,
-	r *http.Request,
-	workspace generated.WorkspaceID,
-	id generated.ScopeID,
-) {
-	ctx := r.Context()
-
-	err := database.Transact(ctx, handler.pool, func(tx pgx.Tx) error {
-		return deleteGroup(ctx, tx, workspace, id)
-	})
-
-	if err != nil {
-		httpapi.Fail(w, r, err)
-
-		return
-	}
-
-	httpapi.Respond(w, r, http.StatusNoContent, nil)
-}
-
-func deleteGroup(ctx context.Context, tx pgx.Tx, workspace uuid.UUID, id uuid.UUID) error {
-	const read = "SELECT parent_id FROM scopes WHERE id = $1"
-
-	if err := access.LockGroups(ctx, tx, workspace); err != nil {
-		return err
-	}
-
-	viewer, err := identifyViewer(ctx, tx, workspace)
-
-	if err != nil {
-		return err
-	}
-
-	scope, err := findScope(ctx, tx, workspace, viewer, id)
-
-	if err != nil {
-		return err
-	}
-
-	switch scope.Kind {
-	case generated.ScopeKindRoot:
-		return fault.Conflict("root_scope", "The root scope cannot be deleted.")
-	case generated.ScopeKindApplication:
-		return fault.Unprocessable("group_required", "Only a group can be deleted.")
-	}
-
-	var home uuid.UUID
-
-	if err := tx.QueryRow(ctx, read, id).Scan(&home); err != nil {
-		return fmt.Errorf("read home of group: %w", err)
-	}
-
-	for _, place := range []uuid.UUID{id, home} {
-		request := access.Request{Workspace: workspace, Scope: place}
-
-		if err := access.RequireEither(ctx, tx, request, access.GroupManage, access.ScopeManage); err != nil {
-			return err
-		}
-	}
-
-	if err := checkUses(ctx, tx, workspace, viewer, id); err != nil {
-		return err
-	}
-
-	// Everybody who can read them can read those of the group that it lived in.
-	if _, err := tx.Exec(ctx, "UPDATE events SET scope_id = $2 WHERE scope_id = $1", id, home); err != nil {
-		return fmt.Errorf("keep events of group: %w", err)
-	}
-
-	_, err = tx.Exec(ctx, "DELETE FROM scopes WHERE id = $1", id)
-
-	if database.Constraint(err) != "" {
-		return fault.Conflict(
-			"group_in_use", "Configuration, policies, or history belong to this group, so it cannot be deleted.",
-		)
-	}
-
-	if err != nil {
-		return fmt.Errorf("delete group: %w", err)
-	}
-
-	// What only this group brought to the groups above it has left them.
-	if err := access.SettleGroups(ctx, tx, workspace, home); err != nil {
-		return err
-	}
-
-	return audit.Write(ctx, tx, audit.Record{
-		Workspace: workspace,
-		Action:    "scope.deleted",
-		Kind:      "scope",
-		Resource:  id,
-		Scope:     home,
-		Details:   map[string]any{"path": scope.Path, "name": scope.Name},
-	})
-}
-
-// grantUse is a grant that keeps a group from being deleted, as an error lists it.
-type grantUse struct {
-	ID uuid.UUID `json:"id"`
-
-	SubjectID uuid.UUID `json:"subjectId"`
-
-	SubjectName string `json:"subjectName"`
-}
-
-// checkUses refuses to delete a group that something depends on, and names what the viewer can see of it.
-func checkUses(ctx context.Context, tx pgx.Tx, workspace uuid.UUID, viewer viewer, id uuid.UUID) error {
-	residents := "SELECT " + referenceColumns + ` FROM scopes s
-		WHERE s.workspace_id = $1 AND s.parent_id = $4 AND $3::text[] IS NOT NULL AND ` + nameable + " ORDER BY s.name, s.id"
-
-	groups := "SELECT " + referenceColumns + ` FROM scope_inclusions n JOIN scopes s ON s.id = n.group_id
-		WHERE s.workspace_id = $1 AND n.member_id = $4 AND $3::text[] IS NOT NULL AND ` + nameable + " ORDER BY s.name, s.id"
-
-	const grants = `
-		SELECT g.id, g.subject_id, coalesce(u.name, t.name) FROM grants g
-		LEFT JOIN users u ON u.id = g.user_id LEFT JOIN tokens t ON t.id = g.token_id
-		WHERE g.scope_id = $1 AND t.revoked_at IS NULL ORDER BY g.id`
-
-	const count = `
-		SELECT (SELECT count(*) FROM scopes WHERE parent_id = $1)
-			+ (SELECT count(*) FROM scope_inclusions WHERE member_id = $1)
-			+ (SELECT count(*) FROM grants g LEFT JOIN tokens t ON t.id = g.token_id
-				WHERE g.scope_id = $1 AND t.revoked_at IS NULL)
-			+ (SELECT count(*) FROM group_mappings WHERE scope_id = $1)`
-
-	// A revoked token keeps its grants, which have no effect.
-	const forget = `
-		DELETE FROM grants g USING tokens t WHERE g.scope_id = $1 AND t.id = g.token_id AND t.revoked_at IS NOT NULL`
-
-	var total int
-
-	if err := tx.QueryRow(ctx, count, id).Scan(&total); err != nil {
-		return fmt.Errorf("count uses of group: %w", err)
-	}
-
-	if total == 0 {
-		if _, err := tx.Exec(ctx, forget, id); err != nil {
-			return fmt.Errorf("remove grants without effect: %w", err)
-		}
-
-		return nil
-	}
-
-	living, err := collectRows(ctx, tx, scanReference, residents, viewer.arguments(workspace, id)...)
-
-	if err != nil {
-		return err
-	}
-
-	including, err := collectRows(ctx, tx, scanReference, groups, viewer.arguments(workspace, id)...)
-
-	if err != nil {
-		return err
-	}
-
-	held, err := access.Held(ctx, tx, access.Request{Workspace: workspace, Scope: id})
-
-	if err != nil {
-		return err
-	}
-
-	given := []grantUse{}
-
-	if slices.Contains(held, access.AccessManage) {
-		given, err = collectRows(ctx, tx, pgx.RowToStructByPos[grantUse], grants, id)
-
-		if err != nil {
-			return err
-		}
-	}
-
-	return fault.Conflict(
-		"group_in_use", "Empty the group, and remove it from other groups and the grants on it, first.",
-	).Detailed(map[string]any{
-		"members": living, "groups": including, "grants": given, "others": total - len(living) - len(including) - len(given),
-	})
 }

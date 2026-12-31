@@ -1513,7 +1513,10 @@ const (
 	ActionPolicyUpdate          ProposalAction = "policy.update"
 	ActionRetentionUpdate       ProposalAction = "retention.update"
 	ActionRoleUpdate            ProposalAction = "role.update"
+	ActionScopeArchive          ProposalAction = "scope.archive"
+	ActionScopeDelete           ProposalAction = "scope.delete"
 	ActionScopeMove             ProposalAction = "scope.move"
+	ActionScopeRestore          ProposalAction = "scope.restore"
 	ActionWebhookDelete         ProposalAction = "webhook.delete"
 	ActionWebhookUpdate         ProposalAction = "webhook.update"
 )
@@ -1559,7 +1562,13 @@ func (e ProposalAction) Valid() bool {
 		return true
 	case ActionRoleUpdate:
 		return true
+	case ActionScopeArchive:
+		return true
+	case ActionScopeDelete:
+		return true
 	case ActionScopeMove:
+		return true
+	case ActionScopeRestore:
 		return true
 	case ActionWebhookDelete:
 		return true
@@ -1630,6 +1639,24 @@ func (e ReadinessKind) Valid() bool {
 	case ReadinessKindRunning:
 		return true
 	case ReadinessKindTCP:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RevertMode.
+const (
+	RevertModeRestore RevertMode = "restore"
+	RevertModeUndo    RevertMode = "undo"
+)
+
+// Valid indicates whether the value is a known member of the RevertMode enum.
+func (e RevertMode) Valid() bool {
+	switch e {
+	case RevertModeRestore:
+		return true
+	case RevertModeUndo:
 		return true
 	default:
 		return false
@@ -4891,7 +4918,7 @@ type Policy struct {
 	ID            openapi_types.UUID  `json:"id"`
 	InstanceID    *openapi_types.UUID `json:"instanceId,omitempty"`
 
-	// Kind `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, scope moves, and audit settings. `loop` decides how live changes to managed files are handled. `detection` adds to the built-in recognition of credentials. `protected` restricts a live file or directory and its descendants. Supply a literal relative path.
+	// Kind `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, audit settings, and moving, archiving, restoring, or deleting a scope. `loop` decides how live changes to managed files are handled. `detection` adds to the built-in recognition of credentials. `protected` restricts a live file or directory and its descendants. Supply a literal relative path.
 	Kind    PolicyKind         `json:"kind"`
 	Path    *string            `json:"path,omitempty"`
 	ScopeID openapi_types.UUID `json:"scopeId"`
@@ -4910,7 +4937,7 @@ type PolicyCreate struct {
 	// InstanceID Limits a loop or protected policy to one instance of the application that `scopeId` names. The policy then covers the environment of the instance.
 	InstanceID *openapi_types.UUID `json:"instanceId,omitempty"`
 
-	// Kind `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, scope moves, and audit settings. `loop` decides how live changes to managed files are handled. `detection` adds to the built-in recognition of credentials. `protected` restricts a live file or directory and its descendants. Supply a literal relative path.
+	// Kind `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, audit settings, and moving, archiving, restoring, or deleting a scope. `loop` decides how live changes to managed files are handled. `detection` adds to the built-in recognition of credentials. `protected` restricts a live file or directory and its descendants. Supply a literal relative path.
 	Kind PolicyKind `json:"kind"`
 
 	// Path Limits a publication policy to matching file paths, variable names, or `workload`, and a loop policy to matching file paths. `*` matches within one segment and `**` matches any number of segments. A protected policy requires a literal file or folder path and applies to the live directory and volumes.
@@ -4921,7 +4948,7 @@ type PolicyCreate struct {
 	Settings PolicySettings `json:"settings"`
 }
 
-// PolicyKind `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, scope moves, and audit settings. `loop` decides how live changes to managed files are handled. `detection` adds to the built-in recognition of credentials. `protected` restricts a live file or directory and its descendants. Supply a literal relative path.
+// PolicyKind `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, audit settings, and moving, archiving, restoring, or deleting a scope. `loop` decides how live changes to managed files are handled. `detection` adds to the built-in recognition of credentials. `protected` restricts a live file or directory and its descendants. Supply a literal relative path.
 type PolicyKind string
 
 // PolicyPage defines model for PolicyPage.
@@ -5129,6 +5156,10 @@ type ProposalChange struct {
 
 	// Approval Takes either items or a filter.
 	Approval *InstanceAccessChoice `json:"approval,omitempty"`
+	Archival *ScopeArchival        `json:"archival,omitempty"`
+
+	// Confirmation The exact path of a scope to delete.
+	Confirmation *string `json:"confirmation,omitempty"`
 
 	// ContentRetention A release or revision is kept when either of its limits covers it. When both are absent, all are kept. Only releases that use assets expire. An expired release keeps its history but cannot be deployed.
 	ContentRetention *ContentRetention `json:"contentRetention,omitempty"`
@@ -5146,12 +5177,13 @@ type ProposalChange struct {
 	Policy   *PolicyCreate       `json:"policy,omitempty"`
 
 	// ResourceID The policy, grant, user, scope, audit destination, webhook, role, group mapping, group, or grant on an instance to change.
-	ResourceID *openapi_types.UUID `json:"resourceId,omitempty"`
-	Restart    *AuditRestart       `json:"restart,omitempty"`
-	Retention  *AuditRetentionPut  `json:"retention,omitempty"`
-	Role       *RoleUpdate         `json:"role,omitempty"`
-	Update     *PolicyUpdate       `json:"update,omitempty"`
-	Webhook    *WebhookUpdate      `json:"webhook,omitempty"`
+	ResourceID  *openapi_types.UUID `json:"resourceId,omitempty"`
+	Restart     *AuditRestart       `json:"restart,omitempty"`
+	Restoration *ScopeRestoration   `json:"restoration,omitempty"`
+	Retention   *AuditRetentionPut  `json:"retention,omitempty"`
+	Role        *RoleUpdate         `json:"role,omitempty"`
+	Update      *PolicyUpdate       `json:"update,omitempty"`
+	Webhook     *WebhookUpdate      `json:"webhook,omitempty"`
 }
 
 // ProposalCreate Takes either a draft or a change.
@@ -5287,7 +5319,7 @@ type Requirement struct {
 	Approvals     int                 `json:"approvals"`
 	EnvironmentID *openapi_types.UUID `json:"environmentId,omitempty"`
 
-	// Kind `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, scope moves, and audit settings. `loop` decides how live changes to managed files are handled. `detection` adds to the built-in recognition of credentials. `protected` restricts a live file or directory and its descendants. Supply a literal relative path.
+	// Kind `publication` covers configuration revisions, `deployment` covers rollouts, and `administration` covers policies, grants, audit settings, and moving, archiving, restoring, or deleting a scope. `loop` decides how live changes to managed files are handled. `detection` adds to the built-in recognition of credentials. `protected` restricts a live file or directory and its descendants. Supply a literal relative path.
 	Kind      PolicyKind `json:"kind"`
 	Mandatory bool       `json:"mandatory"`
 	Met       bool       `json:"met"`
@@ -5359,6 +5391,43 @@ type RetentionPreview struct {
 
 	// Versions Asset versions that nothing would reach any more.
 	Versions int `json:"versions"`
+}
+
+// RevertMode `restore` returns to the content at the revision. `undo` takes back what this one revision wrote, and leaves out entries that were changed again since.
+type RevertMode string
+
+// RevertRequest defines model for RevertRequest.
+type RevertRequest struct {
+	// EnvironmentID Only entries limited to this environment.
+	EnvironmentID *openapi_types.UUID `json:"environmentId,omitempty"`
+
+	// Mode `restore` returns to the content at the revision. `undo` takes back what this one revision wrote, and leaves out entries that were changed again since.
+	Mode RevertMode `json:"mode"`
+
+	// ScopeID Only entries held at this scope or beneath it.
+	ScopeID *openapi_types.UUID `json:"scopeId,omitempty"`
+	Title   *string             `json:"title,omitempty"`
+}
+
+// RevertResult defines model for RevertResult.
+type RevertResult struct {
+	Draft Draft `json:"draft"`
+
+	// Incomplete Whether entries that the caller cannot read were left out as well.
+	Incomplete bool         `json:"incomplete"`
+	Skipped    []RevertSkip `json:"skipped"`
+}
+
+// RevertSkip defines model for RevertSkip.
+type RevertSkip struct {
+	// Code Example: changed_since
+	Code          string              `json:"code"`
+	EntryID       openapi_types.UUID  `json:"entryId"`
+	EnvironmentID *openapi_types.UUID `json:"environmentId,omitempty"`
+	Kind          EntryKind           `json:"kind"`
+	Message       string              `json:"message"`
+	Path          string              `json:"path"`
+	ScopeID       openapi_types.UUID  `json:"scopeId"`
 }
 
 // Revision defines model for Revision.
@@ -5443,7 +5512,14 @@ type Rollout struct {
 
 // Scope defines model for Scope.
 type Scope struct {
-	CreatedAt time.Time          `json:"createdAt"`
+	ArchivedAt *time.Time `json:"archivedAt,omitempty"`
+
+	// ArchivedWith The scope that was archived, which is this one or a group above it. Restoring that scope restores this one.
+	ArchivedWith *openapi_types.UUID `json:"archivedWith,omitempty"`
+	CreatedAt    time.Time           `json:"createdAt"`
+
+	// DeletedAt Only its history remains.
+	DeletedAt *time.Time         `json:"deletedAt,omitempty"`
 	ID        openapi_types.UUID `json:"id"`
 
 	// Includes Whether it includes members directly or has a rule. Listing its members shows them.
@@ -5457,6 +5533,27 @@ type Scope struct {
 	// Path Slugs from the root, such as `bukkit/practice/lobby`. Empty for the root.
 	Path string `json:"path"`
 	Slug string `json:"slug"`
+}
+
+// ScopeArchival defines model for ScopeArchival.
+type ScopeArchival struct {
+	// RetireInstances Scale every target beneath the scope to zero.
+	RetireInstances *bool `json:"retireInstances,omitempty"`
+}
+
+// ScopeArchive defines model for ScopeArchive.
+type ScopeArchive struct {
+	// Applications Applications that are covered, including the scope itself.
+	Applications int `json:"applications"`
+
+	// Groups Groups that are covered, including the scope itself.
+	Groups int `json:"groups"`
+
+	// Instances Instances that have not been removed.
+	Instances int `json:"instances"`
+
+	// Violations What stops the restoration. Empty for a scope that is not archived.
+	Violations []Violation `json:"violations"`
 }
 
 // ScopeCreate defines model for ScopeCreate.
@@ -5494,6 +5591,12 @@ type ScopeReference struct {
 	Kind ScopeKind          `json:"kind"`
 	Name string             `json:"name"`
 	Path string             `json:"path"`
+}
+
+// ScopeRestoration defines model for ScopeRestoration.
+type ScopeRestoration struct {
+	// AllowViolations Restore although the configuration cannot be resolved, for example to repair it.
+	AllowViolations *bool `json:"allowViolations,omitempty"`
 }
 
 // ScopeUpdate defines model for ScopeUpdate.
@@ -7424,6 +7527,18 @@ type ListScopesParams struct {
 
 	// Cursor The `nextCursor` of the previous page.
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+
+	// Archived Include archived scopes.
+	Archived *bool `form:"archived,omitempty" json:"archived,omitempty"`
+
+	// Deleted Include archived and deleted scopes. Several may have the same path.
+	Deleted *bool `form:"deleted,omitempty" json:"deleted,omitempty"`
+}
+
+// DeleteScopeParams defines parameters for DeleteScope.
+type DeleteScopeParams struct {
+	// Confirm The exact path of the scope, such as `bukkit/practice/lobby`.
+	Confirm string `form:"confirm" json:"confirm"`
 }
 
 // ListEntriesParams defines parameters for ListEntries.
@@ -7833,6 +7948,9 @@ type CreateReleaseJSONRequestBody = ReleaseCreate
 // SetContentRetentionJSONRequestBody defines body for SetContentRetention for application/json ContentType.
 type SetContentRetentionJSONRequestBody = ContentRetention
 
+// RevertRevisionJSONRequestBody defines body for RevertRevision for application/json ContentType.
+type RevertRevisionJSONRequestBody = RevertRequest
+
 // CreateRoleJSONRequestBody defines body for CreateRole for application/json ContentType.
 type CreateRoleJSONRequestBody = RoleCreate
 
@@ -7845,11 +7963,17 @@ type CreateScopeJSONRequestBody = ScopeCreate
 // UpdateScopeJSONRequestBody defines body for UpdateScope for application/json ContentType.
 type UpdateScopeJSONRequestBody = ScopeUpdate
 
+// ArchiveScopeJSONRequestBody defines body for ArchiveScope for application/json ContentType.
+type ArchiveScopeJSONRequestBody = ScopeArchival
+
 // UpdateGroupContentsJSONRequestBody defines body for UpdateGroupContents for application/json ContentType.
 type UpdateGroupContentsJSONRequestBody = GroupUpdate
 
 // PreviewGroupContentsJSONRequestBody defines body for PreviewGroupContents for application/json ContentType.
 type PreviewGroupContentsJSONRequestBody = GroupUpdate
+
+// RestoreScopeJSONRequestBody defines body for RestoreScope for application/json ContentType.
+type RestoreScopeJSONRequestBody = ScopeRestoration
 
 // CreateSecretJSONRequestBody defines body for CreateSecret for application/json ContentType.
 type CreateSecretJSONRequestBody = SecretCreate
@@ -9926,6 +10050,24 @@ type ClientInterface interface {
 	// Corresponds with GET /workspaces/{workspaceId}/revisions/{number}/entries (the `InspectRevision` operationId).
 	InspectRevision(ctx context.Context, workspaceID WorkspaceID, number int64, params *InspectRevisionParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// RevertRevisionWithBody Start a draft that returns to an earlier revision, or undoes one.
+	//
+	// Publishes nothing. The draft belongs to the caller and is previewed, proposed, and published like any other. It holds only entries that the caller can read and write. `skipped` lists the others that the caller can read, and `incomplete` tells whether there are some that they cannot. Homes are never restored. Fails with `nothing_to_revert` when no change remains, with the skipped entries in the details, and with `revision_moved` when the revision to undo moved a scope.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/revisions/{number}/revert (the `RevertRevision` operationId).
+	RevertRevisionWithBody(ctx context.Context, workspaceID WorkspaceID, number int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RevertRevision Start a draft that returns to an earlier revision, or undoes one.
+	//
+	// Publishes nothing. The draft belongs to the caller and is previewed, proposed, and published like any other. It holds only entries that the caller can read and write. `skipped` lists the others that the caller can read, and `incomplete` tells whether there are some that they cannot. Homes are never restored. Fails with `nothing_to_revert` when no change remains, with the skipped entries in the details, and with `revision_moved` when the revision to undo moved a scope.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/revisions/{number}/revert (the `RevertRevision` operationId).
+	RevertRevision(ctx context.Context, workspaceID WorkspaceID, number int64, body RevertRevisionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListRoles List built-in and custom roles.
 	//
 	// Corresponds with GET /workspaces/{workspaceId}/roles (the `ListRoles` operationId).
@@ -9976,7 +10118,7 @@ type ClientInterface interface {
 
 	// ListScopes List the scope tree.
 	//
-	// Returns scopes covered by the caller's grants and the ancestors needed to place them. A parent always precedes its children, including across pages.
+	// Returns scopes covered by the caller's grants and the ancestors needed to place them. A parent always precedes its children, including across pages. Archived and deleted scopes are left out unless they are asked for.
 	//
 	// Corresponds with GET /workspaces/{workspaceId}/scopes (the `ListScopes` operationId).
 	ListScopes(ctx context.Context, workspaceID WorkspaceID, params *ListScopesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -9999,12 +10141,12 @@ type ClientInterface interface {
 	// Corresponds with POST /workspaces/{workspaceId}/scopes (the `CreateScope` operationId).
 	CreateScope(ctx context.Context, workspaceID WorkspaceID, body CreateScopeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// DeleteScope Delete a group that nothing uses.
+	// DeleteScope Delete an archived application or group, and keep its history.
 	//
-	// Needs `group.manage` or `scope.manage` at the group and its home. Fails with `group_in_use` while something has its home in the group, another group or a grant uses it, or configuration, policies, or history belong to it. The details list the uses that the caller can see and count the others. Included members are unaffected.
+	// Needs `scope.manage` at the scope and its home. For a group in which nothing lives, `group.manage` at both is enough. Everything beneath the scope is deleted with it, and nothing can be restored afterwards. Its name, path, revisions, releases, and audit records stay readable, and its slug becomes free. Grants, policies, and inclusions that name it end. Fails with `scope_active` unless it is archived, with `confirmation_mismatch` unless `confirm` is its exact path, and with `scope_in_use` while an instance has not been removed yet.
 	//
 	// Corresponds with DELETE /workspaces/{workspaceId}/scopes/{scopeId} (the `DeleteScope` operationId).
-	DeleteScope(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, reqEditors ...RequestEditorFn) (*http.Response, error)
+	DeleteScope(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, params *DeleteScopeParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetScope Read a scope.
 	//
@@ -10028,6 +10170,31 @@ type ClientInterface interface {
 	//
 	// Corresponds with PATCH /workspaces/{workspaceId}/scopes/{scopeId} (the `UpdateScope` operationId).
 	UpdateScope(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, body UpdateScopeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetScopeArchive Read what archiving a scope would cover, or what stops its restoration.
+	//
+	// Needs `config.read` at the scope for every environment. For a scope that is in use it counts what archiving it would cover. For an archived one it counts what restoring it would bring back, and lists the violations that its configuration would have in the present tree.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/scopes/{scopeId}/archive (the `GetScopeArchive` operationId).
+	GetScopeArchive(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ArchiveScopeWithBody Archive an application or group, with everything beneath it.
+	//
+	// Needs `scope.manage` at the scope. For a group in which nothing lives, `group.manage` is enough. An archived scope leaves ordinary lists, cannot be changed, deployed, or scaled, and blocks no publication. Its history, settings, and slug are kept. Unfinished deployments are cancelled. Fails with `scope_in_use` while a target beneath it wants instances or one still exists, unless `retireInstances` is set, which also needs `target.write` there. Their data is retained like that of every removed instance.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/scopes/{scopeId}/archive (the `ArchiveScope` operationId).
+	ArchiveScopeWithBody(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ArchiveScope Archive an application or group, with everything beneath it.
+	//
+	// Needs `scope.manage` at the scope. For a group in which nothing lives, `group.manage` is enough. An archived scope leaves ordinary lists, cannot be changed, deployed, or scaled, and blocks no publication. Its history, settings, and slug are kept. Unfinished deployments are cancelled. Fails with `scope_in_use` while a target beneath it wants instances or one still exists, unless `retireInstances` is set, which also needs `target.write` there. Their data is retained like that of every removed instance.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/scopes/{scopeId}/archive (the `ArchiveScope` operationId).
+	ArchiveScope(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, body ArchiveScopeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetGroupContents Read what a group contains, as counts, and its rule.
 	//
@@ -10113,6 +10280,24 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /workspaces/{workspaceId}/scopes/{scopeId}/move/preview (the `PreviewMove` operationId).
 	PreviewMove(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, params *PreviewMoveParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RestoreScopeWithBody Restore an archived application or group.
+	//
+	// Needs the permissions that archiving needs. Restores everything that was archived with the scope, and publishes no revision. The configuration is resolved in the present tree first, and a violation refuses the restoration unless `allowViolations` is set. Targets stay at the replicas they were archived with, so nothing starts. Fails with `home_archived` when the scope was archived with the group that it lives in, or that group is archived.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/scopes/{scopeId}/restore (the `RestoreScope` operationId).
+	RestoreScopeWithBody(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RestoreScope Restore an archived application or group.
+	//
+	// Needs the permissions that archiving needs. Restores everything that was archived with the scope, and publishes no revision. The configuration is resolved in the present tree first, and a violation refuses the restoration unless `allowViolations` is set. Targets stay at the replicas they were archived with, so nothing starts. Fails with `home_archived` when the scope was archived with the group that it lives in, or that group is archived.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/scopes/{scopeId}/restore (the `RestoreScope` operationId).
+	RestoreScope(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, body RestoreScopeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListSecrets List secret names.
 	//
@@ -15180,6 +15365,44 @@ func (c *Client) InspectRevision(ctx context.Context, workspaceID WorkspaceID, n
 	return c.Client.Do(req)
 }
 
+// RevertRevisionWithBody Start a draft that returns to an earlier revision, or undoes one.
+//
+// Publishes nothing. The draft belongs to the caller and is previewed, proposed, and published like any other. It holds only entries that the caller can read and write. `skipped` lists the others that the caller can read, and `incomplete` tells whether there are some that they cannot. Homes are never restored. Fails with `nothing_to_revert` when no change remains, with the skipped entries in the details, and with `revision_moved` when the revision to undo moved a scope.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/revisions/{number}/revert (the `RevertRevision` operationId).
+func (c *Client) RevertRevisionWithBody(ctx context.Context, workspaceID WorkspaceID, number int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRevertRevisionRequestWithBody(c.Server, workspaceID, number, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RevertRevision Start a draft that returns to an earlier revision, or undoes one.
+//
+// Publishes nothing. The draft belongs to the caller and is previewed, proposed, and published like any other. It holds only entries that the caller can read and write. `skipped` lists the others that the caller can read, and `incomplete` tells whether there are some that they cannot. Homes are never restored. Fails with `nothing_to_revert` when no change remains, with the skipped entries in the details, and with `revision_moved` when the revision to undo moved a scope.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/revisions/{number}/revert (the `RevertRevision` operationId).
+func (c *Client) RevertRevision(ctx context.Context, workspaceID WorkspaceID, number int64, body RevertRevisionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRevertRevisionRequest(c.Server, workspaceID, number, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ListRoles List built-in and custom roles.
 //
 // Corresponds with GET /workspaces/{workspaceId}/roles (the `ListRoles` operationId).
@@ -15290,7 +15513,7 @@ func (c *Client) UpdateRole(ctx context.Context, workspaceID WorkspaceID, roleID
 
 // ListScopes List the scope tree.
 //
-// Returns scopes covered by the caller's grants and the ancestors needed to place them. A parent always precedes its children, including across pages.
+// Returns scopes covered by the caller's grants and the ancestors needed to place them. A parent always precedes its children, including across pages. Archived and deleted scopes are left out unless they are asked for.
 //
 // Corresponds with GET /workspaces/{workspaceId}/scopes (the `ListScopes` operationId).
 func (c *Client) ListScopes(ctx context.Context, workspaceID WorkspaceID, params *ListScopesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -15343,13 +15566,13 @@ func (c *Client) CreateScope(ctx context.Context, workspaceID WorkspaceID, body 
 	return c.Client.Do(req)
 }
 
-// DeleteScope Delete a group that nothing uses.
+// DeleteScope Delete an archived application or group, and keep its history.
 //
-// Needs `group.manage` or `scope.manage` at the group and its home. Fails with `group_in_use` while something has its home in the group, another group or a grant uses it, or configuration, policies, or history belong to it. The details list the uses that the caller can see and count the others. Included members are unaffected.
+// Needs `scope.manage` at the scope and its home. For a group in which nothing lives, `group.manage` at both is enough. Everything beneath the scope is deleted with it, and nothing can be restored afterwards. Its name, path, revisions, releases, and audit records stay readable, and its slug becomes free. Grants, policies, and inclusions that name it end. Fails with `scope_active` unless it is archived, with `confirmation_mismatch` unless `confirm` is its exact path, and with `scope_in_use` while an instance has not been removed yet.
 //
 // Corresponds with DELETE /workspaces/{workspaceId}/scopes/{scopeId} (the `DeleteScope` operationId).
-func (c *Client) DeleteScope(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewDeleteScopeRequest(c.Server, workspaceID, scopeID)
+func (c *Client) DeleteScope(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, params *DeleteScopeParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteScopeRequest(c.Server, workspaceID, scopeID, params)
 	if err != nil {
 		return nil, err
 	}
@@ -15403,6 +15626,61 @@ func (c *Client) UpdateScopeWithBody(ctx context.Context, workspaceID WorkspaceI
 // Corresponds with PATCH /workspaces/{workspaceId}/scopes/{scopeId} (the `UpdateScope` operationId).
 func (c *Client) UpdateScope(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, body UpdateScopeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewUpdateScopeRequest(c.Server, workspaceID, scopeID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetScopeArchive Read what archiving a scope would cover, or what stops its restoration.
+//
+// Needs `config.read` at the scope for every environment. For a scope that is in use it counts what archiving it would cover. For an archived one it counts what restoring it would bring back, and lists the violations that its configuration would have in the present tree.
+//
+// Corresponds with GET /workspaces/{workspaceId}/scopes/{scopeId}/archive (the `GetScopeArchive` operationId).
+func (c *Client) GetScopeArchive(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetScopeArchiveRequest(c.Server, workspaceID, scopeID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ArchiveScopeWithBody Archive an application or group, with everything beneath it.
+//
+// Needs `scope.manage` at the scope. For a group in which nothing lives, `group.manage` is enough. An archived scope leaves ordinary lists, cannot be changed, deployed, or scaled, and blocks no publication. Its history, settings, and slug are kept. Unfinished deployments are cancelled. Fails with `scope_in_use` while a target beneath it wants instances or one still exists, unless `retireInstances` is set, which also needs `target.write` there. Their data is retained like that of every removed instance.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/scopes/{scopeId}/archive (the `ArchiveScope` operationId).
+func (c *Client) ArchiveScopeWithBody(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewArchiveScopeRequestWithBody(c.Server, workspaceID, scopeID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ArchiveScope Archive an application or group, with everything beneath it.
+//
+// Needs `scope.manage` at the scope. For a group in which nothing lives, `group.manage` is enough. An archived scope leaves ordinary lists, cannot be changed, deployed, or scaled, and blocks no publication. Its history, settings, and slug are kept. Unfinished deployments are cancelled. Fails with `scope_in_use` while a target beneath it wants instances or one still exists, unless `retireInstances` is set, which also needs `target.write` there. Their data is retained like that of every removed instance.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/scopes/{scopeId}/archive (the `ArchiveScope` operationId).
+func (c *Client) ArchiveScope(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, body ArchiveScopeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewArchiveScopeRequest(c.Server, workspaceID, scopeID, body)
 	if err != nil {
 		return nil, err
 	}
@@ -15618,6 +15896,44 @@ func (c *Client) DiffMove(ctx context.Context, workspaceID WorkspaceID, scopeID 
 // Corresponds with GET /workspaces/{workspaceId}/scopes/{scopeId}/move/preview (the `PreviewMove` operationId).
 func (c *Client) PreviewMove(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, params *PreviewMoveParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewPreviewMoveRequest(c.Server, workspaceID, scopeID, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RestoreScopeWithBody Restore an archived application or group.
+//
+// Needs the permissions that archiving needs. Restores everything that was archived with the scope, and publishes no revision. The configuration is resolved in the present tree first, and a violation refuses the restoration unless `allowViolations` is set. Targets stay at the replicas they were archived with, so nothing starts. Fails with `home_archived` when the scope was archived with the group that it lives in, or that group is archived.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/scopes/{scopeId}/restore (the `RestoreScope` operationId).
+func (c *Client) RestoreScopeWithBody(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRestoreScopeRequestWithBody(c.Server, workspaceID, scopeID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RestoreScope Restore an archived application or group.
+//
+// Needs the permissions that archiving needs. Restores everything that was archived with the scope, and publishes no revision. The configuration is resolved in the present tree first, and a violation refuses the restoration unless `allowViolations` is set. Targets stay at the replicas they were archived with, so nothing starts. Fails with `home_archived` when the scope was archived with the group that it lives in, or that group is archived.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/scopes/{scopeId}/restore (the `RestoreScope` operationId).
+func (c *Client) RestoreScope(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, body RestoreScopeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRestoreScopeRequest(c.Server, workspaceID, scopeID, body)
 	if err != nil {
 		return nil, err
 	}
@@ -28187,6 +28503,60 @@ func NewInspectRevisionRequest(server string, workspaceID WorkspaceID, number in
 	return req, nil
 }
 
+// NewRevertRevisionRequest calls the generic RevertRevision builder with application/json body
+func NewRevertRevisionRequest(server string, workspaceID WorkspaceID, number int64, body RevertRevisionJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewRevertRevisionRequestWithBody(server, workspaceID, number, "application/json", bodyReader)
+}
+
+// NewRevertRevisionRequestWithBody constructs an http.Request for the RevertRevision method, with any body, and a specified content type
+func NewRevertRevisionRequestWithBody(server string, workspaceID WorkspaceID, number int64, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "number", number, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: "int64"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/revisions/" + pathParam1 + "/revert"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewListRolesRequest constructs an http.Request for the ListRoles method
 func NewListRolesRequest(server string, workspaceID WorkspaceID) (*http.Request, error) {
 	var err error
@@ -28422,6 +28792,30 @@ func NewListScopesRequest(server string, workspaceID WorkspaceID, params *ListSc
 
 		}
 
+		if params.Archived != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "archived", *params.Archived, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Deleted != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "deleted", *params.Deleted, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
 		if encoded := queryValues.Encode(); encoded != "" {
 			rawQueryFragments = append(rawQueryFragments, encoded)
 		}
@@ -28484,7 +28878,7 @@ func NewCreateScopeRequestWithBody(server string, workspaceID WorkspaceID, conte
 }
 
 // NewDeleteScopeRequest constructs an http.Request for the DeleteScope method
-func NewDeleteScopeRequest(server string, workspaceID WorkspaceID, scopeID ScopeID) (*http.Request, error) {
+func NewDeleteScopeRequest(server string, workspaceID WorkspaceID, scopeID ScopeID, params *DeleteScopeParams) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -28514,6 +28908,29 @@ func NewDeleteScopeRequest(server string, workspaceID WorkspaceID, scopeID Scope
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "confirm", params.Confirm, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
 	}
 
 	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
@@ -28610,6 +29027,101 @@ func NewUpdateScopeRequestWithBody(server string, workspaceID WorkspaceID, scope
 	}
 
 	req, err := http.NewRequest(http.MethodPatch, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetScopeArchiveRequest constructs an http.Request for the GetScopeArchive method
+func NewGetScopeArchiveRequest(server string, workspaceID WorkspaceID, scopeID ScopeID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "scopeId", scopeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/scopes/" + pathParam1 + "/archive"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewArchiveScopeRequest calls the generic ArchiveScope builder with application/json body
+func NewArchiveScopeRequest(server string, workspaceID WorkspaceID, scopeID ScopeID, body ArchiveScopeJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewArchiveScopeRequestWithBody(server, workspaceID, scopeID, "application/json", bodyReader)
+}
+
+// NewArchiveScopeRequestWithBody constructs an http.Request for the ArchiveScope method, with any body, and a specified content type
+func NewArchiveScopeRequestWithBody(server string, workspaceID WorkspaceID, scopeID ScopeID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "scopeId", scopeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/scopes/" + pathParam1 + "/archive"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
 	if err != nil {
 		return nil, err
 	}
@@ -29448,6 +29960,60 @@ func NewPreviewMoveRequest(server string, workspaceID WorkspaceID, scopeID Scope
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewRestoreScopeRequest calls the generic RestoreScope builder with application/json body
+func NewRestoreScopeRequest(server string, workspaceID WorkspaceID, scopeID ScopeID, body RestoreScopeJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewRestoreScopeRequestWithBody(server, workspaceID, scopeID, "application/json", bodyReader)
+}
+
+// NewRestoreScopeRequestWithBody constructs an http.Request for the RestoreScope method, with any body, and a specified content type
+func NewRestoreScopeRequestWithBody(server string, workspaceID WorkspaceID, scopeID ScopeID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "scopeId", scopeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/scopes/" + pathParam1 + "/restore"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -34369,6 +34935,24 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /workspaces/{workspaceId}/revisions/{number}/entries (the `InspectRevision` operationId).
 	InspectRevisionWithResponse(ctx context.Context, workspaceID WorkspaceID, number int64, params *InspectRevisionParams, reqEditors ...RequestEditorFn) (*InspectRevisionResponse, error)
 
+	// RevertRevisionWithBodyWithResponse Start a draft that returns to an earlier revision, or undoes one.
+	//
+	// Publishes nothing. The draft belongs to the caller and is previewed, proposed, and published like any other. It holds only entries that the caller can read and write. `skipped` lists the others that the caller can read, and `incomplete` tells whether there are some that they cannot. Homes are never restored. Fails with `nothing_to_revert` when no change remains, with the skipped entries in the details, and with `revision_moved` when the revision to undo moved a scope.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/revisions/{number}/revert (the `RevertRevision` operationId).
+	RevertRevisionWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, number int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RevertRevisionResponse, error)
+
+	// RevertRevisionWithResponse Start a draft that returns to an earlier revision, or undoes one.
+	//
+	// Publishes nothing. The draft belongs to the caller and is previewed, proposed, and published like any other. It holds only entries that the caller can read and write. `skipped` lists the others that the caller can read, and `incomplete` tells whether there are some that they cannot. Homes are never restored. Fails with `nothing_to_revert` when no change remains, with the skipped entries in the details, and with `revision_moved` when the revision to undo moved a scope.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/revisions/{number}/revert (the `RevertRevision` operationId).
+	RevertRevisionWithResponse(ctx context.Context, workspaceID WorkspaceID, number int64, body RevertRevisionJSONRequestBody, reqEditors ...RequestEditorFn) (*RevertRevisionResponse, error)
+
 	// ListRolesWithResponse List built-in and custom roles.
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -34423,7 +35007,7 @@ type ClientWithResponsesInterface interface {
 
 	// ListScopesWithResponse List the scope tree.
 	//
-	// Returns scopes covered by the caller's grants and the ancestors needed to place them. A parent always precedes its children, including across pages.
+	// Returns scopes covered by the caller's grants and the ancestors needed to place them. A parent always precedes its children, including across pages. Archived and deleted scopes are left out unless they are asked for.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -34448,14 +35032,14 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /workspaces/{workspaceId}/scopes (the `CreateScope` operationId).
 	CreateScopeWithResponse(ctx context.Context, workspaceID WorkspaceID, body CreateScopeJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateScopeResponse, error)
 
-	// DeleteScopeWithResponse Delete a group that nothing uses.
+	// DeleteScopeWithResponse Delete an archived application or group, and keep its history.
 	//
-	// Needs `group.manage` or `scope.manage` at the group and its home. Fails with `group_in_use` while something has its home in the group, another group or a grant uses it, or configuration, policies, or history belong to it. The details list the uses that the caller can see and count the others. Included members are unaffected.
+	// Needs `scope.manage` at the scope and its home. For a group in which nothing lives, `group.manage` at both is enough. Everything beneath the scope is deleted with it, and nothing can be restored afterwards. Its name, path, revisions, releases, and audit records stay readable, and its slug becomes free. Grants, policies, and inclusions that name it end. Fails with `scope_active` unless it is archived, with `confirmation_mismatch` unless `confirm` is its exact path, and with `scope_in_use` while an instance has not been removed yet.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with DELETE /workspaces/{workspaceId}/scopes/{scopeId} (the `DeleteScope` operationId).
-	DeleteScopeWithResponse(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, reqEditors ...RequestEditorFn) (*DeleteScopeResponse, error)
+	DeleteScopeWithResponse(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, params *DeleteScopeParams, reqEditors ...RequestEditorFn) (*DeleteScopeResponse, error)
 
 	// GetScopeWithResponse Read a scope.
 	//
@@ -34481,6 +35065,33 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with PATCH /workspaces/{workspaceId}/scopes/{scopeId} (the `UpdateScope` operationId).
 	UpdateScopeWithResponse(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, body UpdateScopeJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateScopeResponse, error)
+
+	// GetScopeArchiveWithResponse Read what archiving a scope would cover, or what stops its restoration.
+	//
+	// Needs `config.read` at the scope for every environment. For a scope that is in use it counts what archiving it would cover. For an archived one it counts what restoring it would bring back, and lists the violations that its configuration would have in the present tree.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/scopes/{scopeId}/archive (the `GetScopeArchive` operationId).
+	GetScopeArchiveWithResponse(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, reqEditors ...RequestEditorFn) (*GetScopeArchiveResponse, error)
+
+	// ArchiveScopeWithBodyWithResponse Archive an application or group, with everything beneath it.
+	//
+	// Needs `scope.manage` at the scope. For a group in which nothing lives, `group.manage` is enough. An archived scope leaves ordinary lists, cannot be changed, deployed, or scaled, and blocks no publication. Its history, settings, and slug are kept. Unfinished deployments are cancelled. Fails with `scope_in_use` while a target beneath it wants instances or one still exists, unless `retireInstances` is set, which also needs `target.write` there. Their data is retained like that of every removed instance.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/scopes/{scopeId}/archive (the `ArchiveScope` operationId).
+	ArchiveScopeWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ArchiveScopeResponse, error)
+
+	// ArchiveScopeWithResponse Archive an application or group, with everything beneath it.
+	//
+	// Needs `scope.manage` at the scope. For a group in which nothing lives, `group.manage` is enough. An archived scope leaves ordinary lists, cannot be changed, deployed, or scaled, and blocks no publication. Its history, settings, and slug are kept. Unfinished deployments are cancelled. Fails with `scope_in_use` while a target beneath it wants instances or one still exists, unless `retireInstances` is set, which also needs `target.write` there. Their data is retained like that of every removed instance.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/scopes/{scopeId}/archive (the `ArchiveScope` operationId).
+	ArchiveScopeWithResponse(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, body ArchiveScopeJSONRequestBody, reqEditors ...RequestEditorFn) (*ArchiveScopeResponse, error)
 
 	// GetGroupContentsWithResponse Read what a group contains, as counts, and its rule.
 	//
@@ -34584,6 +35195,24 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /workspaces/{workspaceId}/scopes/{scopeId}/move/preview (the `PreviewMove` operationId).
 	PreviewMoveWithResponse(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, params *PreviewMoveParams, reqEditors ...RequestEditorFn) (*PreviewMoveResponse, error)
+
+	// RestoreScopeWithBodyWithResponse Restore an archived application or group.
+	//
+	// Needs the permissions that archiving needs. Restores everything that was archived with the scope, and publishes no revision. The configuration is resolved in the present tree first, and a violation refuses the restoration unless `allowViolations` is set. Targets stay at the replicas they were archived with, so nothing starts. Fails with `home_archived` when the scope was archived with the group that it lives in, or that group is archived.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/scopes/{scopeId}/restore (the `RestoreScope` operationId).
+	RestoreScopeWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RestoreScopeResponse, error)
+
+	// RestoreScopeWithResponse Restore an archived application or group.
+	//
+	// Needs the permissions that archiving needs. Restores everything that was archived with the scope, and publishes no revision. The configuration is resolved in the present tree first, and a violation refuses the restoration unless `allowViolations` is set. Targets stay at the replicas they were archived with, so nothing starts. Fails with `home_archived` when the scope was archived with the group that it lives in, or that group is archived.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/scopes/{scopeId}/restore (the `RestoreScope` operationId).
+	RestoreScopeWithResponse(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, body RestoreScopeJSONRequestBody, reqEditors ...RequestEditorFn) (*RestoreScopeResponse, error)
 
 	// ListSecretsWithResponse List secret names.
 	//
@@ -44483,6 +45112,54 @@ func (r InspectRevisionResponse) ContentType() string {
 	return ""
 }
 
+type RevertRevisionResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *RevertResult
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r RevertRevisionResponse) GetJSON201() *RevertResult {
+	return r.JSON201
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r RevertRevisionResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r RevertRevisionResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RevertRevisionResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RevertRevisionResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RevertRevisionResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListRolesResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -44895,6 +45572,102 @@ func (r UpdateScopeResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r UpdateScopeResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetScopeArchiveResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ScopeArchive
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetScopeArchiveResponse) GetJSON200() *ScopeArchive {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetScopeArchiveResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetScopeArchiveResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetScopeArchiveResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetScopeArchiveResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetScopeArchiveResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ArchiveScopeResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Scope
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ArchiveScopeResponse) GetJSON200() *Scope {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ArchiveScopeResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ArchiveScopeResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ArchiveScopeResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ArchiveScopeResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ArchiveScopeResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -45423,6 +46196,54 @@ func (r PreviewMoveResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r PreviewMoveResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RestoreScopeResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Scope
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r RestoreScopeResponse) GetJSON200() *Scope {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r RestoreScopeResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r RestoreScopeResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RestoreScopeResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RestoreScopeResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RestoreScopeResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -51416,6 +52237,36 @@ func (c *ClientWithResponses) InspectRevisionWithResponse(ctx context.Context, w
 	return ParseInspectRevisionResponse(rsp)
 }
 
+// RevertRevisionWithBodyWithResponse Start a draft that returns to an earlier revision, or undoes one.
+//
+// Publishes nothing. The draft belongs to the caller and is previewed, proposed, and published like any other. It holds only entries that the caller can read and write. `skipped` lists the others that the caller can read, and `incomplete` tells whether there are some that they cannot. Homes are never restored. Fails with `nothing_to_revert` when no change remains, with the skipped entries in the details, and with `revision_moved` when the revision to undo moved a scope.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/revisions/{number}/revert (the `RevertRevision` operationId).
+func (c *ClientWithResponses) RevertRevisionWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, number int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RevertRevisionResponse, error) {
+	rsp, err := c.RevertRevisionWithBody(ctx, workspaceID, number, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRevertRevisionResponse(rsp)
+}
+
+// RevertRevisionWithResponse Start a draft that returns to an earlier revision, or undoes one.
+//
+// Publishes nothing. The draft belongs to the caller and is previewed, proposed, and published like any other. It holds only entries that the caller can read and write. `skipped` lists the others that the caller can read, and `incomplete` tells whether there are some that they cannot. Homes are never restored. Fails with `nothing_to_revert` when no change remains, with the skipped entries in the details, and with `revision_moved` when the revision to undo moved a scope.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/revisions/{number}/revert (the `RevertRevision` operationId).
+func (c *ClientWithResponses) RevertRevisionWithResponse(ctx context.Context, workspaceID WorkspaceID, number int64, body RevertRevisionJSONRequestBody, reqEditors ...RequestEditorFn) (*RevertRevisionResponse, error) {
+	rsp, err := c.RevertRevision(ctx, workspaceID, number, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRevertRevisionResponse(rsp)
+}
+
 // ListRolesWithResponse List built-in and custom roles.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -51506,7 +52357,7 @@ func (c *ClientWithResponses) UpdateRoleWithResponse(ctx context.Context, worksp
 
 // ListScopesWithResponse List the scope tree.
 //
-// Returns scopes covered by the caller's grants and the ancestors needed to place them. A parent always precedes its children, including across pages.
+// Returns scopes covered by the caller's grants and the ancestors needed to place them. A parent always precedes its children, including across pages. Archived and deleted scopes are left out unless they are asked for.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -51549,15 +52400,15 @@ func (c *ClientWithResponses) CreateScopeWithResponse(ctx context.Context, works
 	return ParseCreateScopeResponse(rsp)
 }
 
-// DeleteScopeWithResponse Delete a group that nothing uses.
+// DeleteScopeWithResponse Delete an archived application or group, and keep its history.
 //
-// Needs `group.manage` or `scope.manage` at the group and its home. Fails with `group_in_use` while something has its home in the group, another group or a grant uses it, or configuration, policies, or history belong to it. The details list the uses that the caller can see and count the others. Included members are unaffected.
+// Needs `scope.manage` at the scope and its home. For a group in which nothing lives, `group.manage` at both is enough. Everything beneath the scope is deleted with it, and nothing can be restored afterwards. Its name, path, revisions, releases, and audit records stay readable, and its slug becomes free. Grants, policies, and inclusions that name it end. Fails with `scope_active` unless it is archived, with `confirmation_mismatch` unless `confirm` is its exact path, and with `scope_in_use` while an instance has not been removed yet.
 //
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with DELETE /workspaces/{workspaceId}/scopes/{scopeId} (the `DeleteScope` operationId).
-func (c *ClientWithResponses) DeleteScopeWithResponse(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, reqEditors ...RequestEditorFn) (*DeleteScopeResponse, error) {
-	rsp, err := c.DeleteScope(ctx, workspaceID, scopeID, reqEditors...)
+func (c *ClientWithResponses) DeleteScopeWithResponse(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, params *DeleteScopeParams, reqEditors ...RequestEditorFn) (*DeleteScopeResponse, error) {
+	rsp, err := c.DeleteScope(ctx, workspaceID, scopeID, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -51605,6 +52456,51 @@ func (c *ClientWithResponses) UpdateScopeWithResponse(ctx context.Context, works
 		return nil, err
 	}
 	return ParseUpdateScopeResponse(rsp)
+}
+
+// GetScopeArchiveWithResponse Read what archiving a scope would cover, or what stops its restoration.
+//
+// Needs `config.read` at the scope for every environment. For a scope that is in use it counts what archiving it would cover. For an archived one it counts what restoring it would bring back, and lists the violations that its configuration would have in the present tree.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/scopes/{scopeId}/archive (the `GetScopeArchive` operationId).
+func (c *ClientWithResponses) GetScopeArchiveWithResponse(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, reqEditors ...RequestEditorFn) (*GetScopeArchiveResponse, error) {
+	rsp, err := c.GetScopeArchive(ctx, workspaceID, scopeID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetScopeArchiveResponse(rsp)
+}
+
+// ArchiveScopeWithBodyWithResponse Archive an application or group, with everything beneath it.
+//
+// Needs `scope.manage` at the scope. For a group in which nothing lives, `group.manage` is enough. An archived scope leaves ordinary lists, cannot be changed, deployed, or scaled, and blocks no publication. Its history, settings, and slug are kept. Unfinished deployments are cancelled. Fails with `scope_in_use` while a target beneath it wants instances or one still exists, unless `retireInstances` is set, which also needs `target.write` there. Their data is retained like that of every removed instance.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/scopes/{scopeId}/archive (the `ArchiveScope` operationId).
+func (c *ClientWithResponses) ArchiveScopeWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ArchiveScopeResponse, error) {
+	rsp, err := c.ArchiveScopeWithBody(ctx, workspaceID, scopeID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseArchiveScopeResponse(rsp)
+}
+
+// ArchiveScopeWithResponse Archive an application or group, with everything beneath it.
+//
+// Needs `scope.manage` at the scope. For a group in which nothing lives, `group.manage` is enough. An archived scope leaves ordinary lists, cannot be changed, deployed, or scaled, and blocks no publication. Its history, settings, and slug are kept. Unfinished deployments are cancelled. Fails with `scope_in_use` while a target beneath it wants instances or one still exists, unless `retireInstances` is set, which also needs `target.write` there. Their data is retained like that of every removed instance.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/scopes/{scopeId}/archive (the `ArchiveScope` operationId).
+func (c *ClientWithResponses) ArchiveScopeWithResponse(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, body ArchiveScopeJSONRequestBody, reqEditors ...RequestEditorFn) (*ArchiveScopeResponse, error) {
+	rsp, err := c.ArchiveScope(ctx, workspaceID, scopeID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseArchiveScopeResponse(rsp)
 }
 
 // GetGroupContentsWithResponse Read what a group contains, as counts, and its rule.
@@ -51786,6 +52682,36 @@ func (c *ClientWithResponses) PreviewMoveWithResponse(ctx context.Context, works
 		return nil, err
 	}
 	return ParsePreviewMoveResponse(rsp)
+}
+
+// RestoreScopeWithBodyWithResponse Restore an archived application or group.
+//
+// Needs the permissions that archiving needs. Restores everything that was archived with the scope, and publishes no revision. The configuration is resolved in the present tree first, and a violation refuses the restoration unless `allowViolations` is set. Targets stay at the replicas they were archived with, so nothing starts. Fails with `home_archived` when the scope was archived with the group that it lives in, or that group is archived.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/scopes/{scopeId}/restore (the `RestoreScope` operationId).
+func (c *ClientWithResponses) RestoreScopeWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RestoreScopeResponse, error) {
+	rsp, err := c.RestoreScopeWithBody(ctx, workspaceID, scopeID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRestoreScopeResponse(rsp)
+}
+
+// RestoreScopeWithResponse Restore an archived application or group.
+//
+// Needs the permissions that archiving needs. Restores everything that was archived with the scope, and publishes no revision. The configuration is resolved in the present tree first, and a violation refuses the restoration unless `allowViolations` is set. Targets stay at the replicas they were archived with, so nothing starts. Fails with `home_archived` when the scope was archived with the group that it lives in, or that group is archived.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/scopes/{scopeId}/restore (the `RestoreScope` operationId).
+func (c *ClientWithResponses) RestoreScopeWithResponse(ctx context.Context, workspaceID WorkspaceID, scopeID ScopeID, body RestoreScopeJSONRequestBody, reqEditors ...RequestEditorFn) (*RestoreScopeResponse, error) {
+	rsp, err := c.RestoreScope(ctx, workspaceID, scopeID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRestoreScopeResponse(rsp)
 }
 
 // ListSecretsWithResponse List secret names.
@@ -59204,6 +60130,39 @@ func ParseInspectRevisionResponse(rsp *http.Response) (*InspectRevisionResponse,
 	return response, nil
 }
 
+// ParseRevertRevisionResponse parses an HTTP response from a RevertRevisionWithResponse call
+func ParseRevertRevisionResponse(rsp *http.Response) (*RevertRevisionResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RevertRevisionResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest RevertResult
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseListRolesResponse parses an HTTP response from a ListRolesWithResponse call
 func ParseListRolesResponse(rsp *http.Response) (*ListRolesResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -59469,6 +60428,72 @@ func ParseUpdateScopeResponse(rsp *http.Response) (*UpdateScopeResponse, error) 
 	}
 
 	response := &UpdateScopeResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Scope
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetScopeArchiveResponse parses an HTTP response from a GetScopeArchiveWithResponse call
+func ParseGetScopeArchiveResponse(rsp *http.Response) (*GetScopeArchiveResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetScopeArchiveResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ScopeArchive
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseArchiveScopeResponse parses an HTTP response from a ArchiveScopeWithResponse call
+func ParseArchiveScopeResponse(rsp *http.Response) (*ArchiveScopeResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ArchiveScopeResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
 	}
@@ -59839,6 +60864,39 @@ func ParsePreviewMoveResponse(rsp *http.Response) (*PreviewMoveResponse, error) 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest Preview
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRestoreScopeResponse parses an HTTP response from a RestoreScopeWithResponse call
+func ParseRestoreScopeResponse(rsp *http.Response) (*RestoreScopeResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RestoreScopeResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Scope
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

@@ -221,6 +221,10 @@ func placeScope(
 		return scopeRecord{}, refuseRoot()
 	}
 
+	if current.ArchivedAt != nil {
+		return scopeRecord{}, access.RefuseScope("Restore this application or group before moving it.")
+	}
+
 	parentScope, err := readParent(ctx, tx, workspace, parent)
 
 	if err != nil {

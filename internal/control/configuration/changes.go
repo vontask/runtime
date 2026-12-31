@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 
 	"github.com/google/uuid"
@@ -524,9 +525,33 @@ func (record record) keyFamily() string {
 // environment, and that the caller may use it at its own scope. The application will receive the value, so inheriting
 // the scope is not enough: a developer of one application must not obtain a secret shared by others.
 func checkSecrets(ctx context.Context, source database.Source, workspace uuid.UUID, changes []record) error {
+	usable, err := usableSecrets(ctx, source, workspace, changes)
+
+	if err != nil {
+		return err
+	}
+
+	if slices.Contains(usable, false) {
+		return fault.Unprocessable(
+			"secret_unavailable",
+			"A referenced secret or version does not exist, belongs to another scope or environment, or is not "+
+				"available to you.",
+		)
+	}
+
+	return nil
+}
+
+// usableSecrets tells for each change whether it may keep its reference. One without a reference always may.
+func usableSecrets(
+	ctx context.Context,
+	source database.Source,
+	workspace uuid.UUID,
+	changes []record,
+) ([]bool, error) {
 	statement := `
-		SELECT count(*) FROM unnest($2::uuid[], $3::uuid[], $4::uuid[], $5::int[])
-			AS wanted (secret, scope, environment, version)
+		SELECT wanted.position FROM unnest($2::uuid[], $3::uuid[], $4::uuid[], $5::int[], $8::int[])
+			AS wanted (secret, scope, environment, version, position)
 		JOIN secrets n ON n.workspace_id = $1 AND n.id = wanted.secret
 		JOIN scopes s ON s.workspace_id = $1 AND s.id = wanted.scope
 		WHERE n.scope_id = ANY (s.lineage)
@@ -536,9 +561,14 @@ func checkSecrets(ctx context.Context, source database.Source, workspace uuid.UU
 
 	var secrets, scopes, environments []*uuid.UUID
 	var versions []*int
+	var positions []int
 
-	for _, change := range changes {
-		if change.secret == nil {
+	usable := make([]bool, len(changes))
+
+	for index, change := range changes {
+		usable[index] = change.secret == nil
+
+		if usable[index] {
 			continue
 		}
 
@@ -546,31 +576,42 @@ func checkSecrets(ctx context.Context, source database.Source, workspace uuid.UU
 		scopes = append(scopes, &change.scope)
 		environments = append(environments, change.environment)
 		versions = append(versions, change.version)
+		positions = append(positions, index)
 	}
 
 	if len(secrets) == 0 {
-		return nil
+		return usable, nil
 	}
-
-	var usable int
 
 	subject := access.Current(ctx).ID
 	roles := access.Roles(access.SecretUse)
-	row := source.QueryRow(ctx, statement, workspace, secrets, scopes, environments, versions, subject, roles)
 
-	if err := row.Scan(&usable); err != nil {
-		return fmt.Errorf("read referenced secrets: %w", err)
+	rows, err := source.Query(
+		ctx, statement, workspace, secrets, scopes, environments, versions, subject, roles, positions,
+	)
+
+	if err != nil {
+		return nil, fmt.Errorf("read referenced secrets: %w", err)
 	}
 
-	if usable != len(secrets) {
-		return fault.Unprocessable(
-			"secret_unavailable",
-			"A referenced secret or version does not exist, belongs to another scope or environment, or is not "+
-				"available to you.",
-		)
+	if err := markUsable(rows, usable); err != nil {
+		return nil, fmt.Errorf("read referenced secrets: %w", err)
 	}
 
-	return nil
+	return usable, nil
+}
+
+// markUsable sets the positions that the rows hold.
+func markUsable(rows pgx.Rows, usable []bool) error {
+	var position int
+
+	_, err := pgx.ForEachRow(rows, []any{&position}, func() error {
+		usable[position] = true
+
+		return nil
+	})
+
+	return err
 }
 
 func saveChange(
