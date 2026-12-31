@@ -101,6 +101,12 @@ type Mandate struct {
 	// Uploads lists the files that the server wants in asset storage.
 	Uploads []WantedFile `json:"uploads,omitempty"`
 
+	// Secrets lists the credentials that the server wants for its vault.
+	Secrets []WantedSecret `json:"secrets,omitempty"`
+
+	// Detection adds to the built-in recognition of credentials. The last rule that matches decides.
+	Detection []DetectionRule `json:"detection,omitempty"`
+
 	// Suspended stops every restoration.
 	Suspended bool `json:"suspended,omitempty"`
 
@@ -146,7 +152,45 @@ type LoopRule struct {
 	// Replace sends whole files even in formats with semantic patches.
 	Replace bool `json:"replace,omitempty"`
 
+	// Credentials allows the agent to answer requests for secrets in matching files.
+	Credentials bool `json:"credentials,omitempty"`
+
 	Volatile []Volatile `json:"volatile,omitempty"`
+}
+
+// DetectionRule says that a key does or does not hold a credential, whatever its name and value suggest.
+type DetectionRule struct {
+	Pattern string `json:"pattern"`
+
+	// Key is empty for a whole file. * matches one field and ** any number of them.
+	Key []string `json:"key,omitempty"`
+
+	// Ordinary is true for an exception. Otherwise the key always holds a credential.
+	Ordinary bool `json:"ordinary,omitempty"`
+
+	// Variable is the name to use for the value, if an administrator chose one.
+	Variable string `json:"variable,omitempty"`
+
+	Mandatory bool `json:"mandatory,omitempty"`
+}
+
+// Finding is a credential that was recognised. It never describes the value itself.
+type Finding struct {
+	// Kind is name, section, address, format, file, random, or rule: the strongest evidence.
+	Kind string `json:"kind"`
+
+	// Confidence is certain, likely, or possible.
+	Confidence string `json:"confidence"`
+
+	// Key is empty in text without structure, where Reference still identifies the place.
+	Key []string `json:"key,omitempty"`
+
+	// Reference is the variable that stands in the content in place of the value. It is empty when the value could not be
+	// separated from the text, so that the content is absent.
+	Reference string `json:"reference,omitempty"`
+
+	// Line helps a person to find the value on the machine.
+	Line int `json:"line,omitempty"`
 }
 
 // Volatile excludes one key from comparison in the files that match the pattern.
@@ -164,6 +208,30 @@ type WantedFile struct {
 	Digest string `json:"digest"`
 
 	Size int64 `json:"size"`
+}
+
+// WantedSecret asks for one recognised credential, and only while the file still has this digest.
+type WantedSecret struct {
+	// Request identifies the answer. The server accepts each one once.
+	Request string `json:"request"`
+
+	Path string `json:"path"`
+
+	Digest string `json:"digest"`
+
+	// Reference repeats the finding's. It is empty for the whole text of a dedicated file.
+	Reference string `json:"reference,omitempty"`
+}
+
+// SecretDelivery is the only message in which an agent sends a credential. Neither side logs it.
+type SecretDelivery struct {
+	InstanceID string `json:"instanceId"`
+
+	Placement int64 `json:"placement"`
+
+	Request string `json:"request"`
+
+	Value []byte `json:"value"`
 }
 
 // Ruling decides one exact content of one path. It prevails over the rule.
@@ -246,7 +314,7 @@ const (
 type Change struct {
 	Path string `json:"path"`
 
-	// Digest is the live content's, and empty for a missing file.
+	// Digest is the live content's, and empty for a missing file. The agent keys it when the file holds a finding.
 	Digest string `json:"digest,omitempty"`
 
 	// Baseline is the digest of what Runtime last wrote.
@@ -267,6 +335,9 @@ type Change struct {
 
 	// Withheld lists what stayed on the machine. A patch may omit some keys while it carries others.
 	Withheld []Withholding `json:"withheld,omitempty"`
+
+	// Findings lists the credentials whose places the patch or content fills with references.
+	Findings []Finding `json:"findings,omitempty"`
 
 	// First and Latest bound the changes since the path last agreed, which Count counts.
 	First time.Time `json:"first"`
@@ -289,7 +360,7 @@ type Change struct {
 }
 
 type Withholding struct {
-	// Reason is secret_changed, secret_present, binary, too_large, asset, or malformed.
+	// Reason is secret_changed, secret_present, credential, binary, too_large, asset, or malformed.
 	Reason string `json:"reason"`
 
 	Key []string `json:"key,omitempty"`
@@ -378,6 +449,8 @@ type Candidate struct {
 
 	// Withheld is why the content is absent although policy asks for it.
 	Withheld string `json:"withheld,omitempty"`
+
+	Findings []Finding `json:"findings,omitempty"`
 }
 
 type Folder struct {

@@ -72,7 +72,14 @@ func Migrate(ctx context.Context, pool *pgxpool.Pool) (failure error) {
 		failure = errors.Join(failure, connection.Close())
 	}()
 
-	provider, err := goose.NewProvider(goose.DialectPostgres, connection, files, goose.WithSessionLocker(locker))
+	// Branches number their migrations in separate ranges, so a database can already hold a later one than a merge adds.
+	provider, err := goose.NewProvider(
+		goose.DialectPostgres,
+		connection,
+		files,
+		goose.WithSessionLocker(locker),
+		goose.WithAllowOutofOrder(true),
+	)
 
 	if err != nil {
 		return fmt.Errorf("prepare migrations: %w", err)

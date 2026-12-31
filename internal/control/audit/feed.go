@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"math"
 	"slices"
 
 	"github.com/google/uuid"
@@ -51,6 +52,20 @@ func Feed(
 	limit int,
 	size int,
 ) (Batch, error) {
+	return FeedThrough(ctx, source, chain, after, math.MaxInt64, limit, size)
+}
+
+// FeedThrough is Feed bounded by the last sequence it may reach. Bounded by the end of an earlier batch, it returns that
+// batch again although more records were sealed meanwhile.
+func FeedThrough(
+	ctx context.Context,
+	source database.Source,
+	chain uuid.UUID,
+	after int64,
+	until int64,
+	limit int,
+	size int,
+) (Batch, error) {
 	const newest = `
 		SELECT coalesce((SELECT sequence FROM audit_chains WHERE id = $1), 0),
 			coalesce((SELECT max(sequence) FROM audit_checkpoints WHERE chain = $1 AND purpose = 'prune'), 0)`
@@ -62,6 +77,8 @@ func Feed(
 	if err := source.QueryRow(ctx, newest, chain).Scan(&head, &pruned); err != nil {
 		return batch, fmt.Errorf("read audit chain: %w", err)
 	}
+
+	head = min(head, until)
 
 	// A receiver that starts late gets everything that is still kept.
 	if after < pruned {

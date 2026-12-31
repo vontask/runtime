@@ -276,6 +276,17 @@ value, but only for keys that the edit touched, since an unrelated repeated valu
 **Loop adopts new files only in a named environment or instance.** Adoption is convenient where people work on the machine
 and dangerous elsewhere, and a workspace-wide rule would not show the difference.
 
+**Credentials are detected by one shared package, in favour of caution.** Loop, discovery, drafts, imports, and uploads
+would otherwise disagree about what is secret. A false positive costs a review and can be corrected by policy. A missed
+credential stays in an immutable revision.
+
+**Connection settings are configuration, and database files are state.** Discovery first left out everything around
+databases. That also excluded the settings that people most need to manage. The credential within them becomes a secret,
+and the rest is adopted like any other file.
+
+**Exposing a secret needs a confirmation that the server issued for that selection.** A flag in the request could become
+a habit or a default in a script. A token bound to the entries, secret versions, and caller cannot.
+
 ## Open questions
 
 - How an operator's declaration that a machine is lost is confirmed, and what happens if that machine returns.
