@@ -188,7 +188,8 @@ with the CLI, without either using an undocumented endpoint.
 - [ ] Expired leases and withdrawn approvals prevent new work after a disconnection
 - [ ] Optional escalation, quarantine, or shutdown after prolonged noncompliance
 - [x] Audit delivery to HTTPS endpoints, and to a file or standard output for log collectors
-- [ ] Audit delivery to object storage and in SIEM-specific formats
+- [x] Audit delivery to S3-compatible buckets, to Splunk HTTP Event Collectors, and as ECS documents. Verified against an
+      S3-compatible test server and a simulated collector, not against Amazon S3 or Splunk
 - [x] Inherited, versioned policies with mandatory floors
 - [x] Change proposals with diffs, impact, reasons, and ticket references
 - [x] Reviewer requirements, separation of duties, and automatic approval invalidation

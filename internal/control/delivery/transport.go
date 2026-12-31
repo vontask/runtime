@@ -40,6 +40,15 @@ const (
 	codeTLS         = "tls_failed"
 	codeUnreachable = "unreachable"
 	codeWrite       = "write_failed"
+
+	// codeUnacknowledged means that a collector answered without saying that it took the events.
+	codeUnacknowledged = "unacknowledged"
+
+	// codeConflict means that the bucket holds other content under the name of a batch.
+	codeConflict = "object_conflict"
+
+	// codeUnverified means that an object did not read back as it was written.
+	codeUnverified = "verify_failed"
 )
 
 var errAddress = errors.New("the address is not allowed")
@@ -154,6 +163,19 @@ type Failure struct {
 // Post sends the content with the headers and returns nil only when the endpoint accepted it. Nothing the endpoint
 // answers is read beyond its status.
 func Post(ctx context.Context, client *http.Client, address string, header http.Header, content []byte) *Failure {
+	return post(ctx, client, address, header, content, nil)
+}
+
+// post is Post, except that a check can require more of an accepting answer than its status. The check sees at most
+// answerLimit bytes, which are neither stored nor logged.
+func post(
+	ctx context.Context,
+	client *http.Client,
+	address string,
+	header http.Header,
+	content []byte,
+	acknowledged func(answer []byte) bool,
+) *Failure {
 	request, err := http.NewRequestWithContext(ctx, http.MethodPost, address, bytes.NewReader(content))
 
 	if err != nil {
@@ -169,12 +191,14 @@ func Post(ctx context.Context, client *http.Client, address string, header http.
 		return &Failure{Code: classify(err)}
 	}
 
-	_, _ = io.Copy(io.Discard, io.LimitReader(response.Body, answerLimit))
+	answer, _ := io.ReadAll(io.LimitReader(response.Body, answerLimit))
 	_ = response.Body.Close()
 
 	switch status := response.StatusCode; {
-	case status >= 200 && status < 300:
+	case status >= 200 && status < 300 && (acknowledged == nil || acknowledged(answer)):
 		return nil
+	case status >= 200 && status < 300:
+		return &Failure{Code: codeUnacknowledged, Status: status}
 	case status >= 300 && status < 400:
 		return &Failure{Code: codeRedirected, Status: status}
 	default:

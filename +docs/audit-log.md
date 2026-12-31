@@ -209,9 +209,9 @@ key separately from the file, since whoever replaces both can make any file veri
 
 ## Delivery
 
-Runtime can send sealed records to HTTPS endpoints and to one operator stream, which is a file or standard output. A
-workspace's endpoint receives that workspace's log, and an installation endpoint receives the installation's log. The
-stream receives every log. Webhooks are separate: they announce events, as `event-webhooks.md` defines, and carry no
+Runtime can send sealed records to HTTPS endpoints, to buckets in S3-compatible storage, and to one operator stream,
+which is a file or standard output. A workspace's destination receives that workspace's log, and an installation
+destination receives the installation's log. The stream receives every log. Webhooks are separate: they announce events, as `event-webhooks.md` defines, and carry no
 audit records.
 
 A batch is newline-delimited JSON of up to 500 records or about 1 MiB. Each line has a `type`, `chain`, and `sequence`:
@@ -235,13 +235,53 @@ visible through the API. The third failure in a row is recorded as `destination.
 Undelivered records are not pruned while the destination is enabled. The stream counts until no server has written it
 for a day. Disabling or deleting a destination gives up that protection.
 
-### Endpoints
+### Formats
+
+An HTTPS destination has one format, which cannot be changed later. `chain` and `sequence` remain available in every
+format.
+
+| Format | Request | `chain` and `sequence` |
+| --- | --- | --- |
+| `ndjson`, the default | The lines above as `application/x-ndjson`, with a bearer token | Members of each line |
+| `splunk_hec` | One event envelope for each line, for `/services/collector/event`, with `Authorization: Splunk` | Members of `event`, and indexed `fields` |
+| `ecs` | One Elastic Common Schema 9.6.0 document on each line, with a bearer token | `vontask.audit.chain` and `event.sequence` |
+
+- A Splunk destination needs a token. A batch counts only when the collector answers 2xx with status code 0; otherwise
+  delivery fails as `unacknowledged` or `rejected`. Envelopes carry the record's time, the source `vontask-runtime`, and
+  the source type `vontask:runtime:audit`. Indexer acknowledgement is not supported, so switch it off for the token.
+- An ECS document keeps the whole line in `event.original` and the record's hash in `event.hash`. The outcomes
+  `failed` and `denied` are both `failure`, and `vontask.audit.outcome` keeps the difference. Lines without a record
+  take the time of sending as `@timestamp`. It is meant for an HTTP input such as Logstash or Elastic Agent, not for
+  the Elasticsearch bulk API.
+
+### Buckets
+
+A bucket destination writes each batch as one gzip object of newline-delimited JSON, named
+`<prefix>/<chain>/<first>-<last>.ndjson.gz`, where `chain` is the workspace's ID, or the zero UUID for the
+installation, and the numbers are the range of sequences after the position, padded to 20 digits.
+
+- The end of a batch is stored before it is written, so a repeat after a lost response or a restart has the same name
+  and content, however many records were sealed meanwhile. Switching a destination off forgets it.
+- Runtime reads the name first. It writes only a free name, with `If-None-Match: *`, then reads the object back and
+  compares its unpacked content. Delivery fails as `object_conflict` when the name holds anything else, and as
+  `verify_failed` when the object does not read back. Runtime never replaces or deletes an object. Resolve a conflict by
+  examining the object; to continue elsewhere, add a destination with another prefix.
+- The key needs `s3:PutObject`, `s3:GetObject`, and `s3:ListBucket`, without which Amazon S3 does not say that a name is
+  free. The secret access key is the destination's credential. The access key and the secret can be replaced; the
+  address, bucket, and prefix cannot.
+- `lockDays` asks object lock to keep each object that long, in `governance` or `compliance` mode, and needs
+  `s3:PutObjectRetention` and a bucket with object lock switched on.
+- Storage that ignores `If-None-Match` is protected only by the read before the write. Use object lock or versioning
+  where other writers have access.
+
+### Endpoints and storage addresses
 
 - An endpoint accepts a batch with a 2xx status. Redirects are not followed, and no proxy is used.
 - The address must be HTTPS, without a user, query, or fragment. Runtime connects only to public addresses and checks
   the address it dials after resolving the name. An operator can allow private networks with
   `RUNTIME_DELIVERY_NETWORKS`, a comma-separated list of CIDR ranges.
-- The credential is sent as a bearer token, encrypted under the master key, and never returned. Audit records name only
+- The same rules apply to the address of a bucket's storage.
+- The credential is encrypted under the master key, renewed when the key changes, and never returned. Audit records name only
   the host of an endpoint, because some receivers put a token in the path.
 - Text from the receiver is never stored or logged.
 - An administration policy governs whether a destination is enabled, and its deletion. Create it disabled, then propose
