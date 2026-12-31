@@ -278,7 +278,9 @@ recorded as intentionally different, and simulated concurrent edits converge wit
 ## 14. Oceanias migration and dogfooding
 
 - [ ] Import of shared scopes, selectors, environment variants, and variables
-- [ ] Import of existing binary assets
+- [ ] Import of DVC pointers and their content from the repository and its storage, verified against the old digest and
+  stored under SHA-256
+- [ ] Assets in Cloudflare R2 and backups in Amazon S3, as separate storage profiles
 - [ ] Comparison of imported releases with the reference deployment
 - [ ] Incremental operation beside the reference implementation
 - [ ] Runtime deploys Vontask services and Oceanias Discord bots
@@ -329,7 +331,8 @@ history, and one workspace's load cannot stop another's operations.
 Runtime becomes able to replace Pterodactyl v2 and Pelican completely, for any kind of application and without a
 separate game server subsystem. [Native Execution](+docs/native-execution.md) holds the rules and the contracts that
 must change first. Work starts once the panel providers and lifecycle hooks are complete. The phases are ordered, except
-that the live console and file management are built alongside phase B. This milestone belongs to no release stage yet.
+that the live console, file management, and the core of large-file transfers are built alongside phase B. This milestone
+belongs to no release stage yet.
 
 ### Phase A: Comparative audit and contracts
 
@@ -371,7 +374,8 @@ Depends on phase A and milestones 5, 9, 10, and 11.
 - [ ] Dashboard screens for templates, Egg import, procedures, and taking over a volume
 - [ ] Files that Egg configuration changes in formats without semantic patches, and wildcards in the others
 - [ ] Placement constraints, affinity, and dynamic scaling
-- [ ] Instance cloning, and migration between machines with one writer at all times
+- [ ] Instance cloning, and migration between machines with one writer at all times, using the
+  [transfer core](#large-file-transfers)
 - [ ] Machine maintenance, draining, and evacuation
 
 **Complete when** templates for a Minecraft server, a Discord bot, a database, a website, and a background worker
@@ -381,15 +385,52 @@ machines under injected failures never runs twice or loses data.
 ### Phase C: Operational management
 
 Depends on phase B and milestones 7, 8, 12, and 13. The live console and file management need only the agent session
-channel and milestones 7 and 8.
+channel and milestones 7 and 8. The transfer core needs only milestones 6 and 9.
+
+#### Large-file transfers
+
+One subsystem moves every large file: assets, file manager transfers, backups, data of relocated instances, and data
+from a panel. It extends the asset transfers of milestone 9 and works over HTTPS with the agents' existing connections
+and credentials. No feature that uses it may need object storage, which only takes load off the control plane.
+
+**Transfer core.** Built before instances move between machines in phase B:
+
+- [ ] Throughput that round-trip time does not limit, with memory bounds, measured at realistic latencies
+- [ ] Transfers in verified parts that resume after a client, server, or agent restarts, with or without object storage
+- [ ] SHA-256 verification from end to end for every transfer, whatever its size and route
+- [ ] Bounded concurrency and backpressure, so that transfers do not delay deployments, consoles, or each other
+- [ ] Direct transfers between agents where one can reach the other, and a relay through the control plane otherwise.
+  No agent has to accept connections
+- [ ] Transfers of whole directory trees, and of only what changed since an earlier copy
+- [ ] One record for each transfer, with progress, cancellation, and recovery, the same in the API, CLI, and dashboard
+- [ ] Cleanup of abandoned transfers, unfinished multipart uploads, and temporary objects
+- [ ] Limits for transfers and archives set by the operator, instead of fixed ceilings
+
+**Storage profiles:**
+
+- [ ] Named storage profiles, on a local filesystem or any S3-compatible service, with their own endpoint, region,
+  bucket, prefix, addressing style, and credentials
+- [ ] Separate choices of profile for assets, temporary transfers, and backups. They may share one, and never have to
+- [ ] Credentials, permissions, retention, and cleanup kept apart for each purpose, even within a shared profile
+- [ ] Multipart transfers directly between agents or browsers and S3-compatible storage
+- [ ] Tests against at least two self-hosted S3-compatible services, with a documented list of compatibility limits
+- [ ] Tests against Cloudflare R2 and Amazon S3, in buckets of their own
+
+**Users of the subsystem:**
+
+- [ ] Assets moved onto the shared core, with local storage and agent caches verified across several machines
+- [ ] File manager uploads and downloads that resume, are always verified, and use object storage where it exists
+- [ ] Transfers of files between instances
+
+#### Console, files, and automation
 
 - [x] Live console, commands, and searchable history with retention
 - [ ] Live and historical resource use for each instance
 - [x] File browsing and editing that shows which paths Runtime manages
 - [x] Uploads, downloads, compression, and extraction
 - [ ] Copying files, changing their mode, and searching for them
-- [ ] Transfers of files between instances
-- [ ] SFTP or an equivalent, using Runtime identities and permissions
+- [ ] SFTP for conventional clients and scripts, with Runtime identities, instance permissions, and auditing. Runtime
+  itself never depends on it
 - [ ] Personal SSH keys for file access
 - [ ] Fetching a remote file into an instance, with internal addresses refused
 - [ ] Data paths a template or administrator protects from delegated users
@@ -397,9 +438,9 @@ channel and milestones 7 and 8.
 - [ ] Live file changes subject to Loop
 - [x] Console and file screens in the dashboard
 - [ ] Scheduled operations with time zones, missed-run rules, and recorded results
-- [ ] Backups with schedules, retention, verification, and restoration
+- [ ] Backups with schedules, retention, verification, and restoration, moved by the transfer subsystem
 - [ ] Backups protected from retention and removal
-- [ ] External backup storage
+- [ ] Backups in a storage profile of their own, on a local filesystem or in S3-compatible storage
 - [ ] Database provisioning through integrations, with credentials held as secrets
 - [ ] Settings for one instance, and delegated access to console, files, backups, or schedules alone
 - [ ] Quotas on what a delegated user can create
@@ -407,9 +448,9 @@ channel and milestones 7 and 8.
 - [ ] Every operation available through the dashboard, API, and CLI, and through MCP where it is suitable
 
 **Complete when** someone with delegated access can run an application day to day without a panel or machine login,
-tests
-prove that no console, file, or schedule route bypasses permissions, policies, or auditing, and a backup restored on
-another machine passes verification.
+tests prove that no console, file, transfer, or schedule route bypasses permissions, policies, or auditing, a
+multi-gigabyte transfer survives a restart of each participant, and a backup restored on another machine passes
+verification. All of this holds on several machines with local storage only.
 
 ### Phase D: Migration compatibility
 
@@ -419,8 +460,11 @@ Depends on phases B and C and on the Pterodactyl and Pelican providers in milest
   releases, history, and permissions, and moving its data with one writer at all times
 - [ ] Import of nodes, instances, templates, startup settings, limits, and port allocations
 - [ ] Import of variables and secrets without exposing their values
-- [ ] Transfer of files and volumes with integrity checks and a short final stop
-- [ ] Import of compatible backups, permissions, schedules, and databases
+- [ ] Transfer of files and volumes through the transfer subsystem, with integrity checks and a short final stop
+- [ ] Import of the panel's backups and their metadata, whether Wings stored them locally or in S3-compatible storage
+- [ ] Restoration of imported backups from the storage that already holds them, without copying them first
+- [ ] Imported backups never deleted by Runtime's retention unless somebody hands them over to it
+- [ ] Import of permissions, schedules, and databases
 - [ ] Dry run that lists differences and everything with no equivalent
 - [ ] Controlled cutover for one instance at a time, and a tested return to the panel
 
@@ -445,5 +489,6 @@ machine failure without the panel, and no capability in the matrix is unresolved
 
 1. Finish milestones 1 to 8 for the Docker and file providers, starting with agent recovery and isolation.
 2. Native execution (milestone 17, phase B), together with the live console and file management from phase C, which also
-   serve the existing Docker provider.
+   serve the existing Docker provider. The [transfer core](#large-file-transfers) comes before instances move between
+   machines.
 3. Signed policy bundles and drift observation, in preparation for Loop.
