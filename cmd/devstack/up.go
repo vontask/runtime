@@ -158,7 +158,13 @@ func up(ctx context.Context, root string) error {
 		return err
 	}
 
-	enrolment, err := bootstrap(ctx, account{setup: token, password: password})
+	_, err = os.Stat(filepath.Join(data, "agent", "identity.json"))
+
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return err
+	}
+
+	enrolment, err := bootstrap(ctx, account{setup: token, password: password}, err == nil)
 
 	if err != nil {
 		return fmt.Errorf("create the development workspace: %w", err)
@@ -180,6 +186,10 @@ func up(ctx context.Context, root string) error {
 
 	if err != nil {
 		return err
+	}
+
+	if err := await(ctx, dashboardURL, exited); err != nil {
+		return fmt.Errorf("wait for the dashboard: %w", err)
 	}
 
 	fmt.Printf("\nDevelopment only, reachable from this machine only:\n  %s\n  %s / %s\nCtrl+C stops everything.\n\n",

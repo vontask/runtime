@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -39,8 +40,8 @@ type page struct {
 }
 
 // bootstrap creates whatever the development installation lacks through the public API. It returns an enrolment
-// token, or an empty string when the local agent is already enrolled.
-func bootstrap(ctx context.Context, owner account) (string, error) {
+// token, or an empty string when the local agent already holds an identity that the server knows.
+func bootstrap(ctx context.Context, owner account, identified bool) (string, error) {
 	current := &session{client: http.Client{Timeout: 30 * time.Second}}
 
 	if err := current.authenticate(ctx, owner); err != nil {
@@ -69,8 +70,16 @@ func bootstrap(ctx context.Context, owner account) (string, error) {
 		return item.Name == agentName
 	})
 
-	if err != nil || enrolled {
+	if err != nil {
 		return "", err
+	}
+
+	if identified && !enrolled {
+		return "", errors.New("the database does not know the agent in .data/agent. Start again with the reset task")
+	}
+
+	if identified {
+		return "", nil
 	}
 
 	var created struct {

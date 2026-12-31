@@ -21,7 +21,9 @@ tasks:
   dev:
     desc: Run PostgreSQL, the server, the dashboard, and one local agent
     cmds:
-      - go run ./cmd/devstack up
+      # Not `go run`, which reports a failure after every Ctrl+C.
+      - go build -o .data/bin/devstack{{.EXE}} ./cmd/devstack
+      - .data/bin/devstack{{.EXE}} up
 
   build:
     desc: Build the dashboard and every binary into bin/
@@ -43,7 +45,7 @@ tasks:
       - go test -count=1 {{.CLI_ARGS | default "./..."}}
 
   test:e2e:
-    desc: Run end-to-end tests of the built system (needs Docker)
+    desc: Run end-to-end tests of the built system (needs Docker and Playwright's Chromium)
     cmds:
       - go test -count=1 -tags=e2e {{.CLI_ARGS | default "./test/e2e/..."}}
 

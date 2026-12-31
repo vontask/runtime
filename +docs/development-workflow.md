@@ -22,6 +22,12 @@ go run github.com/go-task/task/v3/cmd/task@v3.55.0 setup
 
 Then `task dev` starts everything.
 
+The end-to-end tests also need the browser that Playwright downloads:
+
+```sh
+pnpm -C web exec playwright install --only-shell chromium
+```
+
 ## Tasks
 
 | Task | Effect |
@@ -31,7 +37,7 @@ Then `task dev` starts everything.
 | `build` | Builds the dashboard and the three binaries into `bin/` |
 | `test` | Runs fast Go and dashboard tests without Docker |
 | `test:integration` | Runs all untagged Go tests, including those that need Docker |
-| `test:e2e` | Runs end-to-end tests |
+| `test:e2e` | Runs end-to-end tests, including the dashboard in a browser |
 | `test:all` | Runs every suite |
 | `test:coverage` | Writes `coverage/go.out` and prints a summary |
 | `lint` | Runs golangci-lint, ESLint, and the TypeScript compiler |
@@ -81,7 +87,10 @@ working meanwhile, use the container images.
 ## Test suites
 
 - A test that needs Docker or takes more than a few seconds skips itself under `testing.Short()`.
-- An end-to-end test carries the `e2e` build tag and lives under `test/e2e/`.
+- An end-to-end test carries the `e2e` build tag and lives under `test/e2e/`. It runs the built server, agent, and
+  client, and keeps its files under `.data/e2e/` while it runs.
+- `web/tests/visual/` shows the dashboard with fixtures. `web/tests/live/` drives it against the real server, so only
+  `test/e2e/` can start it. Its screenshots are written to `.data/screenshots/live/`.
 - A test creates its own containers, databases, ports, and directories, and removes them even when it fails. It never
   depends on a running development environment.
 
