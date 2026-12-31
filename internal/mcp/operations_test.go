@@ -71,8 +71,18 @@ func TestOperationsToolsReadAndRun(t *testing.T) {
 		t.Fatalf("bulk operations: %v", bulk)
 	}
 
+	preview := admin.call("preview_bulk", object{"scopeIds": []string{h.space.RootScopeID.String()}})
+
+	if field(preview, "record", "digest") == "" {
+		t.Fatalf("bulk preview: %v", preview)
+	}
+
 	admin.refuse("not_found", "manage_backup", object{
 		"action": "delete", "backup": "00000000-0000-4000-8000-000000000001",
 	})
 	admin.refuse("usage", "manage_backup", object{"action": "protect", "backup": workflow.ID.String()})
+	admin.refuse("not_found", "manage_bulk", object{
+		"action": "pause", "bulk": "00000000-0000-4000-8000-000000000001",
+	})
+	admin.refuse("usage", "manage_bulk", object{"action": "start"})
 }

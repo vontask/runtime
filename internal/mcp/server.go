@@ -82,6 +82,7 @@ func New(api *client.Client, options Options) *sdk.Server {
 	link.auditing()
 	link.sessions()
 	link.operations()
+	link.bulk()
 
 	return server
 }

@@ -34,6 +34,7 @@ its own.
 | `inspect` | No | One resource, with an application's targets, a draft's changes, a workflow's schedules, a datastore's outputs, a bulk operation's results, or what a waiting deployment needs |
 | `read_configuration` | No | Effective files, variables, and workload with their origins, or one file's content |
 | `preview_draft` | No | Changes, affected applications, violations, conflicts, readiness, and one application's diff |
+| `preview_bulk` | No | Resolve bulk operation targets and return the digest needed to start one |
 | `inspect_proposal` | No | A proposal, its digests and requirements, changes, and decisions |
 | `read_policies` | No | Policies, or those that apply at one place |
 | `follow` | No | Wait for a deployment, operation, backup, restore, or workflow run, with progress |
@@ -49,6 +50,7 @@ its own.
 | `deploy`, `rollback` | Destructive | Roll out a release, or return to an earlier one |
 | `control` | Destructive | Start or cancel a deployment, start, stop, or restart one or several instances, or restart an application within its limits |
 | `manage_backup` | Destructive | Create, restore, delete, protect or unprotect a backup, or accept a completed restore |
+| `manage_bulk` | Destructive | Start, pause, resume, cancel, or retry a bulk operation |
 | `manage_workflow` | Destructive | Start a workflow run, or cancel or retry a run |
 
 Each tool declares input and output schemas and read-only and destructive annotations. Annotations are hints for the
