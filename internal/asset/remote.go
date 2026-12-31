@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"mime"
+	"net/http"
 	"path"
 	"strconv"
 	"strings"
@@ -48,6 +49,9 @@ type Access struct {
 
 	// Path selects path-style addressing, which most self-hosted servers need.
 	Path bool
+
+	// Client sends every request to the store. Nil uses the default of the SDK.
+	Client *http.Client
 }
 
 // link holds the clients that belong to one secret.
@@ -94,6 +98,11 @@ func connect(access Access) *link {
 
 		if endpoint != "" {
 			options.BaseEndpoint = &endpoint
+		}
+
+		// A nil pointer in the interface would not count as absent.
+		if access.Client != nil {
+			options.HTTPClient = access.Client
 		}
 
 		return s3.New(options)

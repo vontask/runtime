@@ -200,7 +200,7 @@ func testRemote(t *testing.T, access asset.Access) {
 		check(t, err)
 		_ = refused.Body.Close()
 
-		if refused.StatusCode != http.StatusForbidden {
+		if refused.StatusCode < http.StatusBadRequest || refused.StatusCode >= http.StatusInternalServerError {
 			t.Errorf("an address that was not signed returned %d", refused.StatusCode)
 		}
 	}

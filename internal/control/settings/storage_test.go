@@ -71,6 +71,9 @@ func TestStorageFileMistakesAreReportedWithoutSecrets(t *testing.T) {
 				"      assets: {access_key_id: a, secret_key_file: hunter2}\n",
 			"secret_key_file for assets",
 		},
+		"the bucket in the endpoint": {
+			"profiles:\n  one: {kind: s3, bucket: files, endpoint: 'https://example.net/files/'}\n", "name of the bucket",
+		},
 		"credentials in the endpoint": {
 			"profiles:\n  one: {kind: s3, bucket: b, endpoint: 'https://user:hunter2@example.net'}\n", "endpoint must be",
 		},

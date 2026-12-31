@@ -253,14 +253,14 @@ above. The object is `confirmed` when it is published.
 **Straight to storage.** This is used for assets whose profile allows it, and for files on their way to an instance if
 the `transfers` purpose has such a profile.
 
-1. The client asks for the addresses of the next parts and names the digest of each. The server checks the permission,
-   records the digests, and signs one address for each part, valid for 15 minutes.
-2. `x-amz-checksum-sha256` is a signed header of that address. The store therefore refuses any content other than the
-   one declared. It is never moved into the query, where a store might ignore it.
+1. The client asks for the addresses of the next parts and names the MD5 digest of each. The server checks the
+   permission, records the digests, and signs one address for each part, valid for 15 minutes.
+2. `Content-MD5` is a signed header of that address. The store therefore refuses any content other than the one
+   declared. It is never moved into the query, where a store might ignore it.
 3. To complete, the server asks the store which parts it holds and compares their number, sizes, and digests or entity
    tags with its record. It finishes the object itself. The client reports nothing that the server relies on.
 
-The bucket must allow `PUT` from the origin of the dashboard with the header `x-amz-checksum-sha256`. The server does
+The bucket must allow `PUT` from the origin of the dashboard with the header `Content-MD5`. The server does
 not change the rules of a bucket. `runtime storage check` prints the rule that is needed. If the browser cannot reach
 the store, the client continues with the same upload through the server. Addresses, unlike the server's own endpoints,
 do not check who uses them, so they are never logged or shown.
@@ -407,14 +407,16 @@ separated from each other by the store itself need separate buckets there.
 ## Store compatibility
 
 A dash means that the source consulted does not say. The self-test decides in every case. The automatic tests run it
-against Versity Gateway 1.12.0 and Garage 2.6.0. Both pass every required test and refuse a part with a wrong digest.
+against Versity Gateway 1.12.0 and Garage 2.6.0, and it was run by hand against Cloudflare R2 on 31 December 2026. All
+three pass every required test and refuse a part with a wrong digest.
 
 | | Amazon S3 | Cloudflare R2 | Versity Gateway 1.12 | Garage 2.6 | SeaweedFS 4.60 |
 | --- | --- | --- | --- | --- | --- |
 | Parts of unequal size | Yes | No, except the last | - | - | - |
 | Most parts, and largest | 10,000 of 5 GiB | 10,000 of about 5 GiB | - | - | - |
 | Largest object | 48.8 TiB | About 5 TiB | - | - | - |
-| SHA-256 of a part checked | Yes | Listed as supported | Yes | Yes | Yes |
+| `Content-MD5` of a part checked | Yes | Yes | Yes | Yes | - |
+| SHA-256 of a part checked | Yes | No, answers `NotImplemented` | Yes | Yes | Yes |
 | SHA-256 of a whole multipart object | No | No | No | No | - |
 | Presigned requests | Up to 7 days | Up to 7 days | Yes | Yes | Yes |
 | CORS rules for a bucket | Yes | Yes | Yes | Yes | Yes |
@@ -428,6 +430,9 @@ These differences shape the contract:
 
 - None of the stores with an entry above offers a SHA-256 digest of a whole multipart object. What a store returns for
   one is a digest of the digests of its parts, and is never compared with the digest of a file.
+- Parts sent straight to a store are checked by `Content-MD5`, because R2 refuses the header for SHA-256. MD5 detects
+  damage but not forgery, so the server verifies the SHA-256 digest of the whole object before it can be published.
+- R2 lists an unfinished upload under another ID each time. All of them are valid, so uploads are found by their key.
 - R2 loses the earlier content of a part if replacing it fails. The server therefore signs no new address for a part
   that the store already holds.
 - A store can abort an old upload. When it reports one as unknown, the transfer begins again with a new one and sends

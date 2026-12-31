@@ -2,6 +2,7 @@ package assettest
 
 import (
 	"bytes"
+	"crypto/md5"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
@@ -217,8 +218,8 @@ func (fake *Fake) continueUpload(w http.ResponseWriter, r *http.Request, key str
 
 	switch r.Method {
 	case http.MethodPut:
-		sum := sha256.Sum256(content)
-		expected := r.Header.Get("X-Amz-Checksum-Sha256")
+		sum := md5.Sum(content)
+		expected := r.Header.Get("Content-Md5")
 
 		if !fake.Careless && expected != "" && expected != base64.StdEncoding.EncodeToString(sum[:]) {
 			refuse(w, http.StatusBadRequest, "BadDigest")

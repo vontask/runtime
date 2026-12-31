@@ -248,7 +248,7 @@ func (depot *Depot) present(check Check) generated.StorageCheck {
 	if check.Bucket {
 		item.CorsRule = &generated.StorageCorsRule{
 			AllowedOrigins: []string{depot.origin}, AllowedMethods: []string{http.MethodPut},
-			AllowedHeaders: []string{"x-amz-checksum-sha256"}, MaxAgeSeconds: ruleAge,
+			AllowedHeaders: []string{"content-md5"}, MaxAgeSeconds: ruleAge,
 		}
 	}
 

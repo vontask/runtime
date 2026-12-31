@@ -74,6 +74,10 @@ func loadAssets(lookup func(string) string) (Assets, []error) {
 		}
 	}
 
+	if namesBucket(remote.Endpoint, remote.Bucket) || namesBucket(remote.Public, remote.Bucket) {
+		problems = append(problems, fmt.Errorf("%sENDPOINT must not end with the name of the bucket", prefix))
+	}
+
 	if value := lookup(prefix + "PATH_STYLE"); value != "" {
 		path, err := strconv.ParseBool(value)
 
@@ -107,4 +111,11 @@ func isAddress(address string) bool {
 
 	return err == nil && (parsed.Scheme == "http" || parsed.Scheme == "https") && parsed.Host != "" &&
 		parsed.User == nil && parsed.RawQuery == ""
+}
+
+// namesBucket recognises an address copied from a console that shows it together with the bucket.
+func namesBucket(address string, bucket string) bool {
+	parsed, err := url.Parse(address)
+
+	return err == nil && bucket != "" && strings.HasSuffix(strings.TrimRight(parsed.Path, "/"), "/"+bucket)
 }

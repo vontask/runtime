@@ -113,9 +113,11 @@ working meanwhile, use the container images.
   below `.data/` for a few minutes.
 - Storage profiles are tested against Versity Gateway and [Garage](https://garagehq.deuxfleurs.fr/), two maintained and
   independent implementations. Both run in containers that a test creates and removes.
-- Tests against Cloudflare R2 and Amazon S3 run only when their credentials are given, and only in buckets that hold
-  nothing else. Each run writes below a prefix of its own and deletes it afterwards. An operator prepares the bucket's
-  CORS rule and a rule that aborts multipart uploads after a day, so no key needs permission to administer a bucket.
+- Tests against Cloudflare R2 and Amazon S3 run only when their credentials are given. Each run works below a new
+  prefix `runtime-tests/<ID>/`, where it also deletes everything afterwards, including unfinished uploads. A request for
+  anything else is refused before it is sent, and no test reads or changes a setting of the bucket. The bucket can
+  therefore hold other data. A run that is killed leaves its prefix behind, whose name the test prints. In a bucket with
+  versioning, deleted objects remain as earlier versions until a lifecycle rule removes them.
 
   | Service | For writing | For the read-only tests of imported backups |
   | --- | --- | --- |

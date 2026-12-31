@@ -3,13 +3,19 @@ package asset_test
 import (
 	"context"
 	"errors"
+	"fmt"
+	"net/http"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
 	"testing"
 
+	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/aws/aws-sdk-go-v2/credentials"
+	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/google/uuid"
 
 	"github.com/vontask/runtime/internal/asset"
@@ -263,28 +269,141 @@ func hosted(t *testing.T, service string) (asset.Access, asset.Access) {
 		access.Region = "us-east-1"
 	}
 
+	access.Client = &http.Client{Transport: fence{access}}
+
 	reader := access
 	reader.Identifier, reader.Secret = lookup("READ_ACCESS_KEY_ID"), lookup("READ_SECRET_ACCESS_KEY")
 
-	t.Cleanup(func() {
-		store := asset.NewRemote(access)
-		ctx := context.Background()
-		failure := store.Walk(ctx, "", func(keys []string) error {
-			for _, key := range keys {
-				if err := store.Discard(ctx, key); err != nil {
-					return err
-				}
-			}
+	t.Logf("everything is stored below %s", access.Prefix)
+	t.Cleanup(func() { sweep(t, access) })
+
+	return access, reader
+}
+
+// fence refuses every request that is not for an object below the prefix or a listing of it, because the bucket of a
+// hosted service can hold other data that its key could change.
+type fence struct {
+	access asset.Access
+}
+
+func (fence fence) RoundTrip(request *http.Request) (*http.Response, error) {
+	below := fence.access.Prefix + "/"
+	key := strings.TrimPrefix(request.URL.Path, "/")
+
+	if fence.access.Path {
+		key = strings.TrimPrefix(strings.TrimPrefix(key, fence.access.Bucket), "/")
+	}
+
+	object := strings.HasPrefix(key, below) && path.Clean(key) == key
+	listing := key == "" && request.Method == http.MethodGet && strings.HasPrefix(request.URL.Query().Get("prefix"), below)
+
+	if !object && !listing {
+		return nil, fmt.Errorf("the test sent %s outside %s", request.Method, below)
+	}
+
+	return http.DefaultTransport.RoundTrip(request)
+}
+
+// sweep removes everything below the prefix, including uploads that a failed test left unfinished, and proves it.
+func sweep(t *testing.T, access asset.Access) {
+	t.Helper()
+
+	ctx := context.Background()
+	store := asset.NewRemote(access)
+	client := s3.New(s3.Options{
+		Region: access.Region, UsePathStyle: access.Path, HTTPClient: access.Client,
+		Credentials: credentials.NewStaticCredentialsProvider(access.Identifier, access.Secret, ""),
+	}, func(options *s3.Options) {
+		if access.Endpoint != "" {
+			options.BaseEndpoint = &access.Endpoint
+		}
+	})
+
+	remaining := func() (keys []string, err error) {
+		err = store.Walk(ctx, "", func(found []string) error {
+			keys = append(keys, found...)
 
 			return nil
 		})
 
-		if failure != nil {
-			t.Errorf("clean the bucket: %v", failure)
+		if err != nil {
+			return nil, err
 		}
-	})
 
-	return access, reader
+		pages := s3.NewListMultipartUploadsPaginator(client, &s3.ListMultipartUploadsInput{
+			Bucket: &access.Bucket, Prefix: aws.String(access.Prefix + "/"),
+		})
+
+		for pages.HasMorePages() {
+			page, err := pages.NextPage(ctx)
+
+			if err != nil {
+				return nil, err
+			}
+
+			for _, upload := range page.Uploads {
+				keys = append(keys, strings.TrimPrefix(aws.ToString(upload.Key), access.Prefix+"/"))
+			}
+		}
+
+		return keys, nil
+	}
+
+	keys, err := remaining()
+
+	for _, key := range keys {
+		err = errors.Join(err, store.Discard(ctx, key))
+	}
+
+	if err == nil {
+		keys, err = remaining()
+	}
+
+	if err != nil || len(keys) > 0 {
+		t.Errorf("remove what is left below %s by hand: %v, %v", access.Prefix, keys, err)
+	}
+}
+
+// The hosted tests can use a bucket that holds other data, so nothing outside their prefix may change or be listed.
+func TestHostedStoresStayBelowTheirPrefix(t *testing.T) {
+	access := assettest.Start(t, "")
+	access.Prefix = "somebody-else"
+	other := asset.NewRemote(access)
+
+	check(t, other.Save(t.Context(), "file", []byte("content")))
+
+	unfinished, err := other.Begin(t.Context(), "unfinished")
+	check(t, err)
+
+	access.Prefix = "runtime-tests/one"
+	access.Client = &http.Client{Transport: fence{access}}
+
+	store := asset.NewRemote(access)
+
+	if report := store.Probe(t.Context(), "assets/checks/one"); !report.Passed() {
+		t.Errorf("the self-test needs more than its prefix:\n%s", describe(report))
+	}
+
+	testRemote(t, access)
+	check(t, store.Save(t.Context(), "left", []byte("content")))
+
+	_, err = store.Begin(t.Context(), "left-unfinished")
+	check(t, err)
+	sweep(t, access)
+
+	for _, key := range []string{"../../somebody-else/file", "../two/file"} {
+		if store.Save(t.Context(), key, []byte("changed")) == nil || store.Discard(t.Context(), key) == nil {
+			t.Errorf("%s was reached", key)
+		}
+	}
+
+	if content := read(t, other, "file", 0); string(content) != "content" {
+		t.Errorf("content = %q", content)
+	}
+
+	if _, err := other.Write(t.Context(), asset.Part{Key: "unfinished", Session: unfinished, Number: 1}, []byte("a")); err != nil {
+		t.Errorf("the other upload was aborted: %v", err)
+	}
 }
 
 func TestHostedStores(t *testing.T) {

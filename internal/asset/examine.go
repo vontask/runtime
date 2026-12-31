@@ -2,8 +2,9 @@ package asset
 
 import (
 	"bytes"
+	"cmp"
 	"context"
-	"crypto/sha256"
+	"crypto/md5"
 	"encoding/base64"
 	"errors"
 	"fmt"
@@ -264,8 +265,9 @@ func (trial *trial) findUpload(ctx context.Context, whole Whole) error {
 		return err
 	}
 
+	// Cloudflare R2 lists an upload under another ID each time, and accepts all of them.
 	for _, upload := range listed.Uploads {
-		if aws.ToString(upload.UploadId) == whole.Session {
+		if aws.ToString(upload.Key) == *trial.locate(whole.Key) {
 			return nil
 		}
 	}
@@ -308,22 +310,16 @@ func (trial *trial) refuse(ctx context.Context, key string) error {
 		return &lack{defect{code: code, message: message}}
 	}
 
-	started, err := trial.client.CreateMultipartUpload(ctx, &s3.CreateMultipartUploadInput{
-		Bucket: &trial.bucket, Key: trial.locate(key), ChecksumAlgorithm: types.ChecksumAlgorithmSha256,
-	})
-
-	if hasCode(err, "NotImplemented", "InvalidArgument", "InvalidRequest") {
-		return missing("digest_unsupported", "The store does not support SHA-256 digests of parts.")
-	}
+	session, err := trial.Begin(ctx, key)
 
 	if err != nil {
 		return err
 	}
 
 	content := generate(64)
-	sum := sha256.Sum256(content)
+	sum := md5.Sum(content)
 	digest := base64.StdEncoding.EncodeToString(sum[:])
-	part := Part{Key: key, Session: aws.ToString(started.UploadId), Number: 1}
+	part := Part{Key: key, Session: session, Number: 1}
 
 	status, _, err := trial.send(ctx, part, digest, generate(len(content)))
 
@@ -346,9 +342,9 @@ func (trial *trial) refuse(ctx context.Context, key string) error {
 	}
 
 	_, err = trial.client.CompleteMultipartUpload(ctx, &s3.CompleteMultipartUploadInput{
-		Bucket: &trial.bucket, Key: trial.locate(key), UploadId: started.UploadId,
+		Bucket: &trial.bucket, Key: trial.locate(key), UploadId: &session,
 		MultipartUpload: &types.CompletedMultipartUpload{Parts: []types.CompletedPart{
-			{ETag: &tag, PartNumber: aws.Int32(1), ChecksumSHA256: &digest},
+			{ETag: &tag, PartNumber: aws.Int32(1)},
 		}},
 	})
 
@@ -376,7 +372,8 @@ func (trial *trial) send(ctx context.Context, part Part, digest string, content 
 
 	request.Header = signed.SignedHeader.Clone()
 
-	response, err := http.DefaultClient.Do(request)
+	client := cmp.Or(trial.access.Client, http.DefaultClient)
+	response, err := client.Do(request)
 
 	if err != nil {
 		return 0, "", &defect{code: "unreachable", message: "The store cannot be reached or did not answer in time."}
@@ -389,8 +386,9 @@ func (trial *trial) send(ctx context.Context, part Part, digest string, content 
 	return response.StatusCode, response.Header.Get("ETag"), nil
 }
 
-// signPart returns an address that accepts only content with this digest. The digest stays a signed header, because a
-// store might ignore it in the query.
+// signPart returns an address that accepts only content with this MD5 digest. The digest stays a signed header, because
+// a store might ignore it in the query. MD5 is what every examined store checks, and Cloudflare R2 refuses the header for
+// SHA-256. It finds damage. Forgery is found by the server, which verifies the whole object before it is published.
 func signPart(
 	ctx context.Context,
 	signer *s3.PresignClient,
@@ -401,7 +399,7 @@ func signPart(
 ) (*v4.PresignedHTTPRequest, error) {
 	signed, err := signer.PresignUploadPart(ctx, &s3.UploadPartInput{
 		Bucket: &bucket, Key: &located, UploadId: &part.Session, PartNumber: aws.Int32(int32(part.Number)),
-		ChecksumSHA256: &digest,
+		ContentMD5: &digest,
 	}, s3.WithPresignExpires(addressLifetime), func(options *s3.PresignOptions) {
 		options.Presigner = v4.NewSigner(func(settings *v4.SignerOptions) {
 			settings.DisableHeaderHoisting = true

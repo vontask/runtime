@@ -262,6 +262,10 @@ func convertBucket(file profileFile) (Profile, []error) {
 		problems = append(problems, errors.New("public_endpoint must be an http or https address"))
 	}
 
+	if namesBucket(shared.Endpoint, shared.Bucket) || namesBucket(shared.Public, shared.Bucket) {
+		problems = append(problems, errors.New("an endpoint must not end with the name of the bucket"))
+	}
+
 	if len(file.Credentials) == 0 {
 		problems = append(problems, errors.New("credentials are required for at least one purpose"))
 	}
