@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -138,7 +139,7 @@ func TestReissuedOperationsContinueFromRecordedEffects(t *testing.T) {
 			kept, _ := filepath.Glob(filepath.Join(r.directory, "retired", "*", "files", "world.dat"))
 			_, err := os.Stat(filepath.Join(r.directory, "instances", "i1"))
 			if len(retired) != 1 || len(kept) != 1 || !os.IsNotExist(err) || count(r.engine.history(), "remove one") != 1 {
-				return fmt.Errorf("retired = %v, kept = %v, err = %v", retired, kept, err)
+				return fmt.Errorf("retired = %v, kept = %v, err = %w", retired, kept, err)
 			}
 
 			return nil
@@ -313,7 +314,7 @@ func TestLedgerIsBounded(t *testing.T) {
 		t.Fatalf("kept = %d, owners = %d", kept, len(records.owners))
 	}
 	for _, number := range []int{0, 9, 10, remembered + 9} {
-		if _, err := records.enter(protocol.Operation{ID: id(number), InstanceID: "i1", Kind: protocol.KindStop, Attempt: 1}); err != errRepeated {
+		if _, err := records.enter(protocol.Operation{ID: id(number), InstanceID: "i1", Kind: protocol.KindStop, Attempt: 1}); !errors.Is(err, errRepeated) {
 			t.Fatalf("operation %d: err = %v", number, err)
 		}
 	}
@@ -324,7 +325,7 @@ func TestLedgerIsBounded(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := records.enter(protocol.Operation{ID: id(99), InstanceID: "i1", Attempt: 1}); err != errLedger {
+	if _, err := records.enter(protocol.Operation{ID: id(99), InstanceID: "i1", Attempt: 1}); !errors.Is(err, errLedger) {
 		t.Fatalf("a damaged ledger was ignored: %v", err)
 	}
 	if _, err := records.enter(protocol.Operation{ID: id(98), InstanceID: "i2", Attempt: 1}); err != nil {

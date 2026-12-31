@@ -145,6 +145,8 @@ func (client *Client) Testify(ctx context.Context, batch protocol.Batch) (protoc
 // Download opens the content with the given digest. The caller verifies and closes it.
 func (client *Client) Download(ctx context.Context, digest string) (io.ReadCloser, error) {
 	scope, cancel := context.WithTimeout(ctx, transfer)
+
+	//nolint:bodyclose // The caller closes it through download.
 	response, err := client.send(scope, http.MethodGet, protocol.PathBlobs+"/"+url.PathEscape(digest), nil)
 
 	if err != nil {

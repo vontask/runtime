@@ -157,7 +157,7 @@ func validateDraft(ctx context.Context, tx pgx.Tx, request Request) (proposal, e
 	for _, change := range changes {
 		published, exists := validated.impact.snapshot.findPublished(change)
 
-		if change.deleted && exists || !change.deleted && !(exists && samePayload(published, change)) {
+		if (change.deleted && exists) || (!change.deleted && (!exists || !samePayload(published, change))) {
 			validated.effective = append(validated.effective, *change.change)
 		}
 	}

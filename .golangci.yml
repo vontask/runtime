@@ -1,4 +1,8 @@
 version: "2"
+issues:
+  # The defaults hide findings after the first few of a kind.
+  max-issues-per-linter: 0
+  max-same-issues: 0
 linters:
   default: standard
   enable:
@@ -10,6 +14,11 @@ linters:
     generated: strict
     presets:
       - std-error-handling
+    rules:
+      # Every response goes through receive, which closes it. The linter cannot follow that.
+      - path: internal[/\\]command[/\\]
+        linters:
+          - bodyclose
 formatters:
   enable:
     - gofmt

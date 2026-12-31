@@ -516,7 +516,7 @@ func (task *errand) deploy(engine *deploy.Engine) error {
 	// The same process may keep running only when neither its files nor its definition would change under it.
 	steadfast := before.running() && before.Digest == digest && (unchanged || workload.Live)
 
-	if task.controlled() && before.Exists && !(steadfast && task.operation.Running) {
+	if task.controlled() && before.Exists && (!steadfast || !task.operation.Running) {
 		task.journey.record("stop", "Stopping the application.")
 
 		if err := task.provider.Stop(task.hard, task.item.id); err != nil {

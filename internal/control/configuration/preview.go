@@ -338,7 +338,7 @@ func (snapshot *snapshot) affectedTargets(changes []record, environments []uuid.
 				continue
 			}
 
-			if !(change.selectsLineage(item.lineage) || exists && replaced.selectsLineage(item.lineage)) {
+			if !change.selectsLineage(item.lineage) && (!exists || !replaced.selectsLineage(item.lineage)) {
 				continue
 			}
 
