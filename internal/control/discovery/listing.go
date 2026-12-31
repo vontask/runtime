@@ -280,12 +280,14 @@ func (handler *Handler) reveal(
 		return body, file.refusal
 	}
 
-	body.Content, err = handler.open(ctx, file)
+	held, err := handler.open(ctx, file)
 
 	if err != nil {
 		return body, err
 	}
 
+	body.Content = held.Content
+	body.Findings = describeFindings(held.Findings)
 	body.Digest = *file.digest
 	body.ExpiresAt = *file.expires
 
@@ -296,14 +298,20 @@ func (handler *Handler) reveal(
 	})
 }
 
-func (handler *Handler) open(ctx context.Context, file *stored) (string, error) {
-	content, err := handler.vault.Unseal(ctx, Contents, file.spot.workspace, file.id, file.version, file.sealed)
+func (handler *Handler) open(ctx context.Context, file *stored) (collected, error) {
+	var held collected
+
+	text, err := handler.vault.Unseal(ctx, Contents, file.spot.workspace, file.id, file.version, file.sealed)
 
 	if err != nil {
-		return "", fmt.Errorf("open discovered content: %w", err)
+		return held, fmt.Errorf("open discovered content: %w", err)
 	}
 
-	return content, nil
+	if err := json.Unmarshal([]byte(text), &held); err != nil {
+		return held, fmt.Errorf("decode discovered content: %w", err)
+	}
+
+	return held, nil
 }
 
 // stored is a file as an action on it needs it.

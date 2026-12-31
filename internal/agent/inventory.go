@@ -19,6 +19,7 @@ import (
 	"github.com/vontask/runtime/internal/discovery"
 	"github.com/vontask/runtime/internal/protocol"
 	"github.com/vontask/runtime/internal/release"
+	"github.com/vontask/runtime/internal/sensitive"
 )
 
 const (
@@ -136,7 +137,7 @@ func (result *findings) visit(ctx context.Context, found files.Found) error {
 		verdict = scene.rules.Decide(found.Path + "/" + discovery.WorldFile)
 	}
 
-	if !verdict.Listed || (!found.World && scene.owned[fold(found.Path)]) || scene.betrays(found.Path) {
+	if !verdict.Listed || (!found.World && scene.owned[fold(found.Path)]) || scene.tells(found.Path) {
 		return nil
 	}
 
@@ -157,6 +158,10 @@ func (result *findings) visit(ctx context.Context, found files.Found) error {
 
 	cost := overhead + len(strconv.Quote(candidate.Path))
 	content := len(candidate.Content) * 4 / 3
+
+	for _, finding := range candidate.Findings {
+		cost += overhead + 2*len(finding.Reference) + 2*len(strings.Join(finding.Key, "\",\""))
+	}
 
 	if result.size+cost > heaviest {
 		return errLimited
@@ -181,8 +186,8 @@ func (result *findings) visit(ctx context.Context, found files.Found) error {
 	return nil
 }
 
-// betrays reports whether the path itself contains a secret value of the release.
-func (scene *scene) betrays(name string) bool {
+// tells reports whether a name itself contains a secret value of the release.
+func (scene *scene) tells(name string) bool {
 	return scene.telling.Replace(name) != name
 }
 
@@ -193,8 +198,16 @@ func (result *findings) examine(
 	verdict discovery.Verdict,
 	candidate *protocol.Candidate,
 ) error {
+	scene := result.scene
+
 	// These files change all the time, or their digest would confirm a guess of what they hold.
-	if reason := discovery.JudgeName(found.Path); reason != "" {
+	reason := discovery.JudgeName(found.Path)
+
+	if _, protected := scene.detector.Name(found.Path); protected && reason == "" {
+		reason = discovery.Credentials
+	}
+
+	if reason != "" {
 		candidate.Withheld = string(reason)
 
 		return nil
@@ -234,16 +247,21 @@ func (result *findings) examine(
 		return nil
 	}
 
-	reason := discovery.JudgeHead(head)
+	reason = discovery.JudgeHead(head)
 
 	if reason == "" {
 		reason = discovery.TooLarge
 	}
 
+	// The beginning says enough about most files. Without a digest, nothing about the credential can be guessed.
+	if reason == discovery.TooLarge && scene.protects(found.Path, head) {
+		reason = discovery.Credentials
+	}
+
 	candidate.Size = info.Size()
 	candidate.Withheld = string(reason)
 
-	if reason == discovery.Database || info.Size() > largest || result.read+info.Size() > reading {
+	if reason == discovery.Credentials || reason == discovery.Database || info.Size() > largest || result.read+info.Size() > reading {
 		return nil
 	}
 
@@ -269,37 +287,82 @@ func (result *findings) examine(
 	return nil
 }
 
-// settle decides about a file that was read completely.
+// settle decides about a file that was read completely. Only text without credentials leaves the machine.
 func (result *findings) settle(
 	content []byte,
 	info fs.FileInfo,
 	verdict discovery.Verdict,
 	candidate *protocol.Candidate,
 ) {
+	scene := result.scene
 	reason := discovery.Judge(candidate.Path, content)
+	report := sensitive.Report{}
 
-	// A file with a secret value of the release counts as credentials, whatever else it is.
-	if result.scene.masks.Replace(string(content)) != string(content) {
+	// A binary file can hold a key as well, although nothing in it can be masked.
+	if reason == "" || reason == discovery.Binary {
+		report = scene.detector.Inspect(candidate.Path, content)
+	}
+
+	masked, findings, separate := report.Mask(content)
+	betrayed := scene.betrays(string(content))
+
+	if len(findings) == 0 {
+		masked = content
+	}
+
+	switch {
+	case !separate:
 		reason = discovery.Credentials
+	case betrayed && (len(findings) == 0 || scene.exposes(masked, findings)):
+		// The value stands where detection expects none, so nobody can say what else belongs to it.
+		reason = discovery.Credentials
+		findings = nil
 	}
 
 	candidate.Size = int64(len(content))
 	candidate.Modified = info.ModTime().UTC()
 
-	// Without the secret values, nobody can tell whether the digest is that of one.
-	if reason != discovery.Credentials && !result.scene.concealed {
+	if len(findings) > 0 || reason == discovery.Credentials {
+		candidate.Digest = signContent(scene.secret, content)
+	} else if !scene.concealed {
+		// Without the secret values, nobody can tell whether the digest is that of one.
 		candidate.Digest = release.HashContent(content)
 	}
 
-	if reason == "" && (!verdict.Content || result.scene.concealed) {
+	if reason == "" && (!verdict.Content || scene.concealed) {
 		reason = discovery.Off
 	}
 
 	candidate.Withheld = string(reason)
 
 	if reason == "" {
-		candidate.Content = content
+		candidate.Content = masked
 	}
+
+	if !scene.concealed {
+		candidate.Findings = findings
+	}
+}
+
+// protects reports whether the whole lines at the beginning of a file hold a credential.
+func (scene *scene) protects(name string, head []byte) bool {
+	if end := bytes.LastIndexByte(head, '\n'); end >= 0 {
+		head = head[:end]
+	}
+
+	return scene.betrays(string(head)) || len(scene.detector.Inspect(name, head).Findings) > 0
+}
+
+// betrays reports whether the text contains a secret value of the release.
+func (scene *scene) betrays(text string) bool {
+	return scene.masks.Replace(text) != text
+}
+
+// exposes reports whether something about to be sent contains a secret value of the release.
+func (scene *scene) exposes(content []byte, findings []protocol.Finding) bool {
+	return scene.betrays(string(content)) || slices.ContainsFunc(findings, func(finding protocol.Finding) bool {
+		return scene.tells(strings.Join(finding.Key, "\n")) || scene.tells(finding.Reference)
+	})
 }
 
 // hash continues after the part that was already read. It returns nothing for a file that cannot be read to its end.

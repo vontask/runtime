@@ -56,9 +56,9 @@ type Destination struct {
 var nickname = regexp.MustCompile(`^[a-z0-9][a-z0-9_-]{0,62}$`)
 
 var (
-	// sensitive lists networks that lead to the machine itself or to a cloud's metadata. The standard library recognises
+	// reserved lists networks that lead to the machine itself or to a cloud's metadata. The standard library recognises
 	// loopback, link-local, multicast, and unspecified addresses.
-	sensitive = []netip.Prefix{
+	reserved = []netip.Prefix{
 		netip.MustParsePrefix("0.0.0.0/8"),
 		netip.MustParsePrefix("255.255.255.255/32"),
 		// Metadata services of AWS over IPv6, Alibaba Cloud, Oracle Cloud, and Azure.
@@ -214,7 +214,7 @@ func guarded(address netip.Addr) bool {
 		return guarded(netip.AddrFrom4([4]byte(bytes[2:6])))
 	}
 
-	return slices.ContainsFunc(sensitive, func(network netip.Prefix) bool { return network.Contains(address) })
+	return slices.ContainsFunc(reserved, func(network netip.Prefix) bool { return network.Contains(address) })
 }
 
 // own reports whether the address is one of this machine's, which reaches the same services as loopback. A list that

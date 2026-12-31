@@ -21,9 +21,14 @@ import (
 	"github.com/vontask/runtime/internal/discovery"
 	"github.com/vontask/runtime/internal/release"
 	"github.com/vontask/runtime/internal/resolve"
+	"github.com/vontask/runtime/internal/sensitive"
 )
 
-const defaultTitle = "Import discovered files"
+const (
+	defaultTitle = "Import discovered files"
+
+	codeDetected = "credentials_detected"
+)
 
 // slot is where an imported file belongs. The environment is zero for a file of every environment.
 type slot struct {
@@ -139,7 +144,7 @@ func (handler *Handler) Import(
 		return result, err
 	}
 
-	parcels, err := handler.sort(ctx, work, files, assets)
+	parcels, err := handler.sort(ctx, tx, work, files, assets)
 
 	if err != nil {
 		return result, err
@@ -193,6 +198,7 @@ func (work *intake) stock(
 // sort refuses the files that cannot be imported at all, and groups the others by where they belong.
 func (handler *Handler) sort(
 	ctx context.Context,
+	source database.Source,
 	work *intake,
 	files map[uuid.UUID]*stored,
 	assets map[string]configuration.AssetPin,
@@ -225,7 +231,7 @@ func (handler *Handler) sort(
 			continue
 		}
 
-		held, failure, err := handler.pack(ctx, file, assets)
+		held, failure, err := handler.pack(ctx, source, file, assets)
 
 		if err != nil {
 			return nil, err
@@ -233,6 +239,12 @@ func (handler *Handler) sort(
 
 		if failure != nil {
 			work.refuse(id, failure.Code, failure.Message)
+
+			if findings, ok := failure.Details["findings"].([]generated.SensitiveFinding); ok {
+				outcome := work.outcomes[id]
+				outcome.Findings = &findings
+				work.outcomes[id] = outcome
+			}
 
 			continue
 		}
@@ -289,6 +301,8 @@ func (file *stored) examine() *fault.Error {
 		return fault.Conflict("file_gone", "The file no longer exists on its instance.")
 	case file.bulky():
 		return nil
+	case file.withheld == discovery.Credentials:
+		return fault.Conflict(codeDetected, "The file holds credentials, so its content stayed on the machine.")
 	default:
 		return file.refusal
 	}
@@ -297,8 +311,10 @@ func (file *stored) examine() *fault.Error {
 // bulky reports whether only the kind or the size of the content kept it from being collected. The name is judged
 // again, so that nothing else reaches a draft because an agent called it binary.
 func (file *stored) bulky() bool {
+	_, protected := sensitive.NewDetector(nil).Name(file.path)
+
 	return (file.withheld == discovery.Binary || file.withheld == discovery.TooLarge) &&
-		discovery.JudgeName(file.path) == ""
+		discovery.JudgeName(file.path) == "" && !protected
 }
 
 // direct returns where the file belongs.
@@ -327,6 +343,7 @@ func (work *intake) direct(file *stored) (slot, *fault.Error) {
 // pack returns the content of one file, or why it cannot be imported.
 func (handler *Handler) pack(
 	ctx context.Context,
+	source database.Source,
 	file *stored,
 	assets map[string]configuration.AssetPin,
 ) (*parcel, *fault.Error, error) {
@@ -342,20 +359,39 @@ func (handler *Handler) pack(
 		), nil
 	}
 
-	content, err := handler.open(ctx, file)
+	held, err := handler.open(ctx, file)
 
 	if err != nil {
 		return nil, nil, err
 	}
 
+	// The credentials themselves are still on the machine, so the references would name variables that do not exist.
+	if len(held.Findings) > 0 {
+		return nil, fault.Conflict(
+			codeDetected, "The file holds credentials. They must become secrets before it can be imported.",
+		).Detailed(map[string]any{"findings": describeFindings(held.Findings)}), nil
+	}
+
 	// What was stored may date from an earlier version of these rules.
-	if discovery.Judge(file.path, []byte(content)) != "" {
+	if discovery.Judge(file.path, []byte(held.Content)) != "" {
 		return nil, fault.Conflict(
 			"content_withheld", "This file cannot be imported because of what it appears to hold.",
 		), nil
 	}
 
-	return &parcel{content: content}, nil, nil
+	detector, err := handler.detect(ctx, source, file.spot)
+
+	if err != nil {
+		return nil, nil, err
+	}
+
+	if len(detector.Inspect(file.path, []byte(held.Content)).Findings) > 0 {
+		return nil, fault.Conflict(
+			codeDetected, "The file holds credentials that were not recognised before. Search its instance again.",
+		), nil
+	}
+
+	return &parcel{content: held.Content}, nil, nil
 }
 
 func (parcel *parcel) agrees(other *parcel) bool {

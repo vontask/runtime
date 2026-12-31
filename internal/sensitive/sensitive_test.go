@@ -54,6 +54,11 @@ func inspect(t *testing.T, rules []protocol.DetectionRule, path string, content 
 		t.Errorf("the values do not give back the content: %v\n%s", err, restored)
 	}
 
+	// The control plane examines what it receives again, and must not find anything that the agent has replaced.
+	if again := NewDetector(nil).Inspect(path, masked); len(again.Findings) != 0 && rules == nil {
+		t.Errorf("the masked text still has %v:\n%s", describe(again), masked)
+	}
+
 	return report, string(masked)
 }
 

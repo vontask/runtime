@@ -117,8 +117,8 @@ type Settings struct {
 	// booted replaces the time when the machine started.
 	booted func() time.Time
 
-	// discovery replaces the rules of an instance's mandate.
-	discovery func(instance string) *protocol.Discovery
+	// mandate replaces the mandate of an instance.
+	mandate func(instance string) *protocol.Mandate
 }
 
 // Archive limits one archive.

@@ -17,6 +17,7 @@ import (
 	"github.com/vontask/runtime/internal/discovery"
 	"github.com/vontask/runtime/internal/protocol"
 	"github.com/vontask/runtime/internal/release"
+	"github.com/vontask/runtime/internal/sensitive"
 )
 
 const (
@@ -119,6 +120,11 @@ type scene struct {
 
 	rules discovery.Rules
 
+	detector *sensitive.Detector
+
+	// secret keys the digests of files that hold credentials.
+	secret []byte
+
 	request int64
 
 	key string
@@ -188,7 +194,7 @@ func (agent *Agent) unlearn(seekers map[string]*seeker) {
 func (agent *Agent) consider(ctx context.Context, item *instance, seekers map[string]*seeker) error {
 	mandate := agent.mandated(item.id)
 
-	if mandate == nil || len(mandate.Rules) == 0 {
+	if mandate == nil || mandate.Discovery == nil || len(mandate.Discovery.Rules) == 0 {
 		delete(seekers, item.id)
 
 		return nil
@@ -255,7 +261,7 @@ func (agent *Agent) memoir(instance string) string {
 }
 
 // scout reads what the search has to know. It returns nil for an instance that cannot be searched now.
-func (agent *Agent) scout(item *instance, mandate protocol.Discovery) (*scene, error) {
+func (agent *Agent) scout(item *instance, mandate protocol.Mandate) (*scene, error) {
 	if !item.attempt() {
 		return nil, nil
 	}
@@ -327,12 +333,22 @@ func (agent *Agent) scout(item *instance, mandate protocol.Discovery) (*scene, e
 	}
 
 	long := slices.DeleteFunc(slices.Clone(masks), func(mask string) bool { return len(mask) < distinct })
-	key, err := json.Marshal([]any{settled.Placement, state.Active.Release, mandate.Rules, mandate.Request})
+	secret, err := agent.secret()
+
+	if err != nil {
+		return nil, err
+	}
+
+	wanted := mandate.Discovery
+	key, err := json.Marshal([]any{
+		settled.Placement, state.Active.Release, wanted.Rules, wanted.Request, mandate.Detection,
+	})
 
 	return &scene{
 		item: item, placement: settled.Placement, release: state.Active.Release, location: location, owned: owned,
 		masks: redactor(masks), telling: redactor(long), concealed: masks == nil,
-		rules: discovery.ParseRules(mandate.Rules), request: mandate.Request, key: release.HashContent(key),
+		rules: discovery.ParseRules(wanted.Rules), detector: sensitive.NewDetector(mandate.Detection), secret: secret,
+		request: wanted.Request, key: release.HashContent(key),
 		engaged: engaged.start,
 	}, err
 }

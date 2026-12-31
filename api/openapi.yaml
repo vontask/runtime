@@ -4019,8 +4019,8 @@ paths:
       tags: [discovery]
       summary: Read the collected text of a discovered file.
       description: >-
-        Requires permission to read the instance's files and the target's configuration. Fails with
-        `content_unavailable` when nothing was collected or the content has expired. Every reading is recorded.
+        Requires permission to read the instance's files and the target's configuration. References stand in the text
+        for every credential that the agent recognised. Fails with `content_unavailable` when nothing was collected or the content has expired. Every reading is recorded.
       responses:
         '200': {description: Content, content: {application/json: {schema: {$ref: '#/components/schemas/DiscoveredContent'}}}}
         default: {$ref: '#/components/responses/Error'}
@@ -4075,8 +4075,9 @@ paths:
       description: >-
         Adds the files to an open draft of the caller, or to a new one, at their application or at a scope above it. Each
         file is decided on its own. Runtime imports the text it collected. A binary or large file becomes a reference to
-        an asset with the same digest. Until asset storage has one, its result is `needs_upload`. A file that looks
-        like credentials, a database, a log, or session data is never imported. When several of the files have the same
+        an asset with the same digest. Until asset storage has one, its result is `needs_upload`. A file with
+        credentials is refused with `credentials_detected`, and its result names the findings. The data files of a
+        database, logs, and session data are never imported. When several of the files have the same
         path in one destination, their content must agree, or all of them are refused with `content_differs`. When every
         file is refused, the request fails with `nothing_imported`, `details.items` holds the results, and no draft is
         created.
@@ -6880,7 +6881,11 @@ components:
         instanceName: {type: string}
         path: {type: string}
         size: {type: integer, format: int64}
-        digest: {type: string, description: 'The SHA-256 digest of the content. Absent for a file that looks like credentials or was too large to read.'}
+        digest:
+          type: string
+          description: >-
+            The SHA-256 digest of the content. It is absent for a file that consists of credentials or was too large to
+            read. For a file that holds some credentials it is keyed, so it identifies equal content on one machine only.
         modifiedAt: {type: string, format: date-time}
         firstAt: {type: string, format: date-time, description: When a search first found the file.}
         latestAt: {type: string, format: date-time, description: When a search last found the file.}
@@ -6902,11 +6907,26 @@ components:
         nextCursor: {type: string}
     DiscoveredContent:
       type: object
-      required: [content, digest, expiresAt]
+      required: [content, digest, expiresAt, findings]
       properties:
-        content: {type: string}
+        content:
+          type: string
+          description: >-
+            The text as it was found. With findings it is a template instead, in which `${name}` stands for each
+            credential, and other text of that form is escaped as `$${name}`.
         digest: {type: string}
         expiresAt: {type: string, format: date-time}
+        findings: {type: array, items: {$ref: '#/components/schemas/SensitiveFinding'}}
+    SensitiveFinding:
+      type: object
+      description: A credential that was recognised. It never contains or describes the value.
+      required: [kind, confidence]
+      properties:
+        kind: {type: string, description: The strongest evidence., enum: [name, section, address, format, file, random, rule]}
+        confidence: {type: string, enum: [certain, likely, possible]}
+        key: {type: array, items: {type: string}, description: The key in a structured file. Absent in other text.}
+        reference: {type: string, description: The variable that stands in the content in place of the value.}
+        line: {type: integer, description: The line of the value in the file on the machine.}
     DiscoveryFolder:
       type: object
       required: [path, files, bytes]
@@ -6990,6 +7010,10 @@ components:
         accepted: {type: boolean}
         code: {type: string, description: Why the file was refused.}
         message: {type: string}
+        findings:
+          type: array
+          description: The credentials that caused `credentials_detected`, if the content was collected.
+          items: {$ref: '#/components/schemas/SensitiveFinding'}
         otherApplications:
           type: integer
           description: >-

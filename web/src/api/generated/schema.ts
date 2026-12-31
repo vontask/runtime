@@ -4431,7 +4431,7 @@ export interface paths {
         };
         /**
          * Read the collected text of a discovered file.
-         * @description Requires permission to read the instance's files and the target's configuration. Fails with `content_unavailable` when nothing was collected or the content has expired. Every reading is recorded.
+         * @description Requires permission to read the instance's files and the target's configuration. References stand in the text for every credential that the agent recognised. Fails with `content_unavailable` when nothing was collected or the content has expired. Every reading is recorded.
          */
         get: operations["getDiscoveredContent"];
         put?: never;
@@ -4499,7 +4499,7 @@ export interface paths {
         put?: never;
         /**
          * Put discovered files into a draft.
-         * @description Adds the files to an open draft of the caller, or to a new one, at their application or at a scope above it. Each file is decided on its own. Runtime imports the text it collected. A binary or large file becomes a reference to an asset with the same digest. Until asset storage has one, its result is `needs_upload`. A file that looks like credentials, a database, a log, or session data is never imported. When several of the files have the same path in one destination, their content must agree, or all of them are refused with `content_differs`. When every file is refused, the request fails with `nothing_imported`, `details.items` holds the results, and no draft is created.
+         * @description Adds the files to an open draft of the caller, or to a new one, at their application or at a scope above it. Each file is decided on its own. Runtime imports the text it collected. A binary or large file becomes a reference to an asset with the same digest. Until asset storage has one, its result is `needs_upload`. A file with credentials is refused with `credentials_detected`, and its result names the findings. The data files of a database, logs, and session data are never imported. When several of the files have the same path in one destination, their content must agree, or all of them are refused with `content_differs`. When every file is refused, the request fails with `nothing_imported`, `details.items` holds the results, and no draft is created.
          */
         post: operations["importFiles"];
         delete?: never;
@@ -7185,7 +7185,7 @@ export interface components {
             path: string;
             /** Format: int64 */
             size: number;
-            /** @description The SHA-256 digest of the content. Absent for a file that looks like credentials or was too large to read. */
+            /** @description The SHA-256 digest of the content. It is absent for a file that consists of credentials or was too large to read. For a file that holds some credentials it is keyed, so it identifies equal content on one machine only. */
             digest?: string;
             /** Format: date-time */
             modifiedAt: string;
@@ -7221,10 +7221,28 @@ export interface components {
             nextCursor?: string;
         };
         DiscoveredContent: {
+            /** @description The text as it was found. With findings it is a template instead, in which `${name}` stands for each credential, and other text of that form is escaped as `$${name}`. */
             content: string;
             digest: string;
             /** Format: date-time */
             expiresAt: string;
+            findings: components["schemas"]["SensitiveFinding"][];
+        };
+        /** @description A credential that was recognised. It never contains or describes the value. */
+        SensitiveFinding: {
+            /**
+             * @description The strongest evidence.
+             * @enum {string}
+             */
+            kind: "name" | "section" | "address" | "format" | "file" | "random" | "rule";
+            /** @enum {string} */
+            confidence: "certain" | "likely" | "possible";
+            /** @description The key in a structured file. Absent in other text. */
+            key?: string[];
+            /** @description The variable that stands in the content in place of the value. */
+            reference?: string;
+            /** @description The line of the value in the file on the machine. */
+            line?: number;
         };
         DiscoveryFolder: {
             /** @description Empty for the live directory itself. */
@@ -7311,6 +7329,8 @@ export interface components {
             /** @description Why the file was refused. */
             code?: string;
             message?: string;
+            /** @description The credentials that caused `credentials_detected`, if the content was collected. */
+            findings?: components["schemas"]["SensitiveFinding"][];
             /** @description How many applications beneath the scope of an import would receive the file as well. Those that replace or exclude the path themselves are not counted. */
             otherApplications?: number;
         };

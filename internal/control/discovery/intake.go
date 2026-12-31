@@ -20,8 +20,11 @@ import (
 	"github.com/vontask/runtime/internal/control/fault"
 	"github.com/vontask/runtime/internal/control/secrets"
 	"github.com/vontask/runtime/internal/discovery"
+	"github.com/vontask/runtime/internal/patch"
 	"github.com/vontask/runtime/internal/protocol"
 	"github.com/vontask/runtime/internal/release"
+	"github.com/vontask/runtime/internal/resolve"
+	"github.com/vontask/runtime/internal/sensitive"
 )
 
 const (
@@ -32,6 +35,11 @@ const (
 	contentLimit = 8 << 20
 
 	folderLimit = 20
+
+	// findingLimit bounds the credentials in one file, and describedLimit the bytes that name one of them.
+	findingLimit = 10_000
+
+	describedLimit = 4 << 10
 
 	// retention is how long collected text is kept after a search last found it.
 	retention = 7 * 24 * time.Hour
@@ -61,12 +69,22 @@ type finding struct {
 
 	content []byte
 
+	// credentials are those that the content holds references for, which makes it a template.
+	credentials []protocol.Finding
+
 	version int
 
 	sealed secrets.Envelope
 
 	// keep is true when the stored content is still this file's.
 	keep bool
+}
+
+// collected is what the vault holds for a file. Findings name keys, so they are as confidential as the text.
+type collected struct {
+	Content string `json:"content"`
+
+	Findings []protocol.Finding `json:"findings,omitempty"`
 }
 
 // known is a file that an earlier search stored.
@@ -116,15 +134,21 @@ func (handler *Handler) Accept(
 		return fault.Missing("release")
 	}
 
-	findings, err := checkInventory(&inventory)
-
-	if err != nil {
-		return err
-	}
-
 	return database.Transact(ctx, handler.pool, func(tx pgx.Tx) error {
 		spot := place{workspace: workspace, instance: instance}
 		spot, err := locate(ctx, tx, spot, agent, inventory.Placement, source)
+
+		if err != nil {
+			return err
+		}
+
+		detector, err := handler.detect(ctx, tx, spot)
+
+		if err != nil {
+			return err
+		}
+
+		findings, err := checkInventory(detector, &inventory)
 
 		if err != nil {
 			return err
@@ -136,7 +160,7 @@ func (handler *Handler) Accept(
 
 // checkInventory refuses what no agent sends, and judges every file again, because the control plane decides what it
 // stores.
-func checkInventory(inventory *protocol.Inventory) ([]finding, error) {
+func checkInventory(detector *sensitive.Detector, inventory *protocol.Inventory) ([]finding, error) {
 	invalid := func(message string) error { return fault.Invalid("The inventory " + message + ".") }
 
 	switch {
@@ -168,7 +192,7 @@ func checkInventory(inventory *protocol.Inventory) ([]finding, error) {
 
 		seen[candidate.Path] = true
 
-		found, err := checkCandidate(candidate)
+		found, err := checkCandidate(detector, candidate)
 
 		if err != nil {
 			return nil, err
@@ -180,7 +204,8 @@ func checkInventory(inventory *protocol.Inventory) ([]finding, error) {
 	return findings, nil
 }
 
-func checkCandidate(candidate protocol.Candidate) (finding, error) {
+// checkCandidate withholds everything in which it finds a credential, because the agent should have replaced it.
+func checkCandidate(detector *sensitive.Detector, candidate protocol.Candidate) (finding, error) {
 	found := finding{path: candidate.Path, size: candidate.Size, modified: candidate.Modified}
 	reason := discovery.Reason(candidate.Withheld)
 
@@ -195,28 +220,79 @@ func checkCandidate(candidate protocol.Candidate) (finding, error) {
 
 	collected := reason == "" && candidate.Content != nil
 
-	if collected && release.HashContent(candidate.Content) != candidate.Digest {
+	// The digest of content with credentials is keyed, and nobody but the agent can calculate it.
+	if collected && (candidate.Digest == "" ||
+		len(candidate.Findings) == 0 && release.HashContent(candidate.Content) != candidate.Digest) {
 		return found, fault.Invalid("The inventory's content does not match its digest.")
+	}
+
+	if err := checkFindings(candidate); err != nil {
+		return found, err
 	}
 
 	if collected {
 		reason = discovery.Judge(candidate.Path, candidate.Content)
 		found.content = candidate.Content
-	} else if named := discovery.JudgeName(candidate.Path); named == discovery.Credentials && reason != discovery.World {
-		reason = named
+		found.credentials = candidate.Findings
+
+		if reason == "" && len(detector.Inspect(candidate.Path, candidate.Content).Findings) > 0 {
+			reason = discovery.Credentials
+			candidate.Digest = ""
+		}
+	} else if _, protected := detector.Name(candidate.Path); protected && reason != discovery.World {
+		reason = discovery.Credentials
 	}
 
 	if reason != "" {
 		found.withheld = pointer(string(reason))
 		found.content = nil
+		found.credentials = nil
 	}
 
-	// The digest of a short secret would let somebody confirm a guess.
+	// The digest of a short secret would let somebody confirm a guess, and this server cannot tell whether it is keyed.
 	if candidate.Digest != "" && reason != discovery.Credentials {
 		found.digest = &candidate.Digest
 	}
 
 	return found, nil
+}
+
+// checkFindings refuses findings that do not describe the content beside them.
+func checkFindings(candidate protocol.Candidate) error {
+	invalid := fault.Invalid("The inventory describes a credential incorrectly.")
+
+	if len(candidate.Findings) > findingLimit {
+		return invalid
+	}
+
+	referred := map[string]bool{}
+
+	if candidate.Content != nil && len(candidate.Findings) > 0 {
+		for _, reference := range resolve.Scan(candidate.Content) {
+			referred[reference.Name] = true
+		}
+	}
+
+	for _, found := range candidate.Findings {
+		size := len(found.Reference)
+
+		for _, key := range found.Key {
+			size += len(key)
+		}
+
+		known := slices.Contains(sensitive.Kinds(), found.Kind) &&
+			slices.Contains(sensitive.Confidences(), found.Confidence)
+
+		if !known || found.Line < 0 || size > describedLimit || len(found.Key) > patch.MaxDepth {
+			return invalid
+		}
+
+		if candidate.Content != nil && !referred[found.Reference] {
+			return invalid
+		}
+	}
+
+	return nil
 }
 
 // locate confirms that the agent holds the instance, and that the release belongs to it. The instance cannot be placed
@@ -505,7 +581,8 @@ func (handler *Handler) settle(
 	*held += size
 
 	// Empty content has an envelope as well, so the size alone does not tell whether there is one.
-	if earlier != nil && earlier.held >= 0 && equal(earlier.digest, found.digest) {
+	// The same digest can come with other references, because the rules may have changed.
+	if earlier != nil && earlier.held >= 0 && equal(earlier.digest, found.digest) && len(found.credentials) == 0 {
 		found.keep = true
 
 		return altered, nil
@@ -513,7 +590,13 @@ func (handler *Handler) settle(
 
 	found.version++
 
-	sealed, err := handler.vault.Seal(ctx, tx, Contents, spot.workspace, found.id, found.version, string(found.content))
+	text, err := json.Marshal(collected{Content: string(found.content), Findings: found.credentials})
+
+	if err != nil {
+		return false, fmt.Errorf("encode discovered content: %w", err)
+	}
+
+	sealed, err := handler.vault.Seal(ctx, tx, Contents, spot.workspace, found.id, found.version, string(text))
 
 	if err != nil {
 		return false, fmt.Errorf("seal discovered content: %w", err)
