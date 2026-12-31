@@ -401,7 +401,9 @@ and credentials. No feature that uses it may need object storage, which only tak
 
 **Transfer core.** Built before instances move between machines in phase B:
 
-- [ ] Throughput that round-trip time does not limit, with memory bounds, measured at realistic latencies
+- [x] Throughput that round-trip time does not limit, with memory bounds, measured at realistic latencies. **Measured:**
+  130 MB/s up and 146 MB/s down for 2.5 GiB through two servers at a simulated 50 ms, with 55 MiB more memory. Not yet
+  over a real long-distance network with packet loss
 - [ ] Transfers in verified parts that resume after a client, server, or agent restarts, with or without object storage
 - [ ] SHA-256 verification from end to end for every transfer, whatever its size and route
 - [ ] Bounded concurrency and backpressure, so that transfers do not delay deployments, consoles, or each other
@@ -425,7 +427,7 @@ and credentials. No feature that uses it may need object storage, which only tak
 - [ ] Drafts that can refer to an asset still being verified, and publication refused until the server has confirmed it
 - [x] Tests against at least two self-hosted S3-compatible services, with a documented list of compatibility limits
 - [x] Tests against Cloudflare R2 below a prefix of their own, also with a read-only key as imported backups use it
-- [ ] The same tests against Amazon S3
+- [x] The same tests against Amazon S3
 
 **Users of the subsystem:**
 
@@ -442,7 +444,7 @@ The API document and the ledger of audit actions are shared. The first workstrea
 | 2. Storage profiles, purposes, self-test, existing settings, and tests with Garage | `00140` | - | 1 |
 | 3. File manager: resumable uploads and downloads, copies between instances, CLI, and dashboard | `00142` | 1 | 4, 5 |
 | 4. Directory trees, moves between machines, and the data they leave behind | `00143` | 1 | 3, 5 |
-| 5. Direct uploads, their verification before publication, and storage as a route. Tests with R2 and Amazon S3 | `00144` | 1, 2 | 3, 4 |
+| 5. Direct uploads, their verification before publication, and storage as a route. | `00144` | 1, 2 | 3, 4 |
 | 6. Direct connections between agents | `00145` | 4 | 7, 8 |
 | 7. Backups, retention, and restoration, then import of panel backups | `00146` | 2, 4 | 6, 8 |
 | 8. DVC import | `00147` | 1, 2 | 6, 7 |

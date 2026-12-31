@@ -407,8 +407,9 @@ separated from each other by the store itself need separate buckets there.
 ## Store compatibility
 
 A dash means that the source consulted does not say. The self-test decides in every case. The automatic tests run it
-against Versity Gateway 1.12.0 and Garage 2.6.0, and it was run by hand against Cloudflare R2 on 31 December 2026. All
-three pass every required test and refuse a part with a wrong digest. R2 also passed with a read-only key.
+against Versity Gateway 1.12.0 and Garage 2.6.0, and it was run by hand against Cloudflare R2 and Amazon S3 on
+31 December 2026. All four pass every required test and refuse a part with a wrong digest. R2 and Amazon S3 also passed
+with a read-only key.
 
 | | Amazon S3 | Cloudflare R2 | Versity Gateway 1.12 | Garage 2.6 | SeaweedFS 4.60 |
 | --- | --- | --- | --- | --- | --- |
