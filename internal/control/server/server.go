@@ -41,6 +41,7 @@ import (
 	"github.com/vontask/runtime/internal/control/membership"
 	"github.com/vontask/runtime/internal/control/metrics"
 	"github.com/vontask/runtime/internal/control/panelimports"
+	"github.com/vontask/runtime/internal/control/protections"
 	"github.com/vontask/runtime/internal/control/quotas"
 	"github.com/vontask/runtime/internal/control/registries"
 	"github.com/vontask/runtime/internal/control/releases"
@@ -140,6 +141,7 @@ func New(
 	sealer.Protect(delivery.Guard)
 
 	gate := governance.Gate{}
+	protectedPaths := protections.NewHandler(pool, gate)
 	records := audit.NewHandler(pool, sealer, journal, gate)
 	destinations := delivery.NewHandler(pool, vault, gate, settings.Networks)
 	listeners := webhooks.NewHandler(pool, vault, gate, settings.Networks)
@@ -156,8 +158,8 @@ func New(
 	}
 
 	carrier := transfers.NewHandler(pool, transfers.Options{
-		Limits: settings.Transfers, Gate: gate, Archives: settings.Archives, Address: settings.Replica, Masters: settings.Masters, Roots: settings.Roots,
-		Closing: closing, Logger: logger,
+		Limits: settings.Transfers, Gate: gate, Rules: protectedPaths.Rules, Archives: settings.Archives,
+		Address: settings.Replica, Masters: settings.Masters, Roots: settings.Roots, Closing: closing, Logger: logger,
 	})
 
 	// Each domain gets only the shelf of its own purpose.
@@ -223,7 +225,7 @@ func New(
 
 	sessionHandler := sessions.NewHandler(pool, exchange, sessions.Options{
 		Gate: gate, Hub: hub, Verify: verify, Closing: closing, Logger: logger, Limit: settings.Transfers.Size,
-		Archives: settings.Archives,
+		Archives: settings.Archives, Rules: protectedPaths.Rules,
 	})
 	workflowHandler := workflows.NewHandler(pool, workflows.Options{
 		Actions: &workflowActions{fleet: agents, commands: sessionHandler, backups: archives, pool: pool},
@@ -258,6 +260,7 @@ func New(
 		governanceHandler: governance.NewHandler(pool, governance.Options{
 			Drafts: drafts, Rollouts: agents, Members: members, Scopes: scopes, Records: records,
 			Destinations: destinations, Webhooks: listeners, Content: content, Groups: collections,
+			Protections: protectedPaths,
 		}),
 		deliveryHandler:     destinations,
 		assetsHandler:       content,
@@ -273,7 +276,9 @@ func New(
 		bulkHandler:         batches,
 		workflowsHandler:    workflowHandler,
 		panelImportsHandler: panelImports,
-		quotasHandler:       quotas.NewHandler(pool)}
+		quotasHandler:       quotas.NewHandler(pool),
+		protectionsHandler:  protectedPaths,
+	}
 
 	rules, err := newContract(ctx, pool, identities, journal)
 

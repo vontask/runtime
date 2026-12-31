@@ -1602,6 +1602,22 @@ export function fileText(path: string, content = texts[path] ?? ""): Schema<"Fil
     return {path, content, digest: content.length.toString(16).padStart(64, "0"), entry: found ?? liveEntry(path)};
 }
 
+export const protectedPaths: Schema<"EffectiveProtectedPathPage"> = {
+    items: [
+        {
+            volume: "",
+            path: "secret/config.yml",
+            source: `template ${uuid("template/guarded")} version 2`,
+        },
+        {
+            volume: "worlds",
+            path: "level.dat",
+            source: `administrator rule ${uuid("rule/level")}`,
+            ruleId: uuid("rule/level"),
+        },
+    ],
+};
+
 export const fileChange: Schema<"FileChange"> = {
     sessionId: uuid("session/change"),
     changed: 1,

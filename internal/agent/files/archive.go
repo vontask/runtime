@@ -159,6 +159,14 @@ func (tree *Tree) Compress(ctx context.Context, names []string, target string, l
 		if err := checkOld(name); err != nil {
 			return nil, 0, err
 		}
+
+		if err := tree.blocked(name); err != nil {
+			return nil, 0, err
+		}
+
+		if err := tree.overlaps(name); err != nil {
+			return nil, 0, err
+		}
 	}
 
 	owned, err := tree.claims()
@@ -481,7 +489,15 @@ func (tree *Tree) Extract(ctx context.Context, name string, target string, limit
 		return nil, err
 	}
 
+	if err := tree.blocked(name); err != nil {
+		return nil, err
+	}
+
 	if target = path.Clean(target); target != "." {
+		if err := tree.blocked(target); err != nil {
+			return nil, err
+		}
+
 		if err := tree.Create(target); err != nil {
 			return nil, err
 		}
@@ -704,6 +720,10 @@ func (extraction *Extraction) store(
 
 	if err := checkNew(name); err != nil {
 		return refuse(CodeArchive, "The archive holds a path that cannot be used here.")
+	}
+
+	if err := extraction.staged.tree.blocked(path.Join(extraction.target, name)); err != nil {
+		return err
 	}
 
 	if !mode.IsDir() && !mode.IsRegular() {

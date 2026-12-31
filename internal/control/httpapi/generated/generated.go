@@ -2099,6 +2099,8 @@ const (
 	ActionPolicyCreate          ProposalAction = "policy.create"
 	ActionPolicyDelete          ProposalAction = "policy.delete"
 	ActionPolicyUpdate          ProposalAction = "policy.update"
+	ActionProtectionCreate      ProposalAction = "protection.create"
+	ActionProtectionDelete      ProposalAction = "protection.delete"
 	ActionRetentionUpdate       ProposalAction = "retention.update"
 	ActionRoleUpdate            ProposalAction = "role.update"
 	ActionScopeMove             ProposalAction = "scope.move"
@@ -2142,6 +2144,10 @@ func (e ProposalAction) Valid() bool {
 	case ActionPolicyDelete:
 		return true
 	case ActionPolicyUpdate:
+		return true
+	case ActionProtectionCreate:
+		return true
+	case ActionProtectionDelete:
 		return true
 	case ActionRetentionUpdate:
 		return true
@@ -5202,6 +5208,25 @@ type EffectivePolicy struct {
 	Sources []PolicySource `json:"sources"`
 }
 
+// EffectiveProtectedPath defines model for EffectiveProtectedPath.
+type EffectiveProtectedPath struct {
+	Path string `json:"path"`
+
+	// RuleID Present for an administrator rule.
+	RuleID *openapi_types.UUID `json:"ruleId,omitempty"`
+
+	// Source Names the template version or administrator rule that protects the path.
+	Source string `json:"source"`
+
+	// Volume Empty for the live directory, * for every place, or a volume name.
+	Volume string `json:"volume"`
+}
+
+// EffectiveProtectedPathPage defines model for EffectiveProtectedPathPage.
+type EffectiveProtectedPathPage struct {
+	Items []EffectiveProtectedPath `json:"items"`
+}
+
 // EffectiveVariable defines model for EffectiveVariable.
 type EffectiveVariable struct {
 	Name       string     `json:"name"`
@@ -5421,6 +5446,9 @@ type FileEntry struct {
 	Mode       int       `json:"mode"`
 	ModifiedAt time.Time `json:"modifiedAt"`
 	Name       string    `json:"name"`
+
+	// Protected A template or administrator rule protects this path. Present on entries visible to an exempt caller.
+	Protected *bool `json:"protected,omitempty"`
 
 	// Rendered Runtime wrote variables into the file, or into one inside the folder, so it may hold secrets.
 	Rendered bool `json:"rendered"`
@@ -7200,8 +7228,9 @@ type ProposalChange struct {
 	Mapping       *GroupMappingCreate  `json:"mapping,omitempty"`
 
 	// ParentID The new parent of a moved scope.
-	ParentID *openapi_types.UUID `json:"parentId,omitempty"`
-	Policy   *PolicyCreate       `json:"policy,omitempty"`
+	ParentID   *openapi_types.UUID  `json:"parentId,omitempty"`
+	Policy     *PolicyCreate        `json:"policy,omitempty"`
+	Protection *ProtectedPathCreate `json:"protection,omitempty"`
 
 	// ResourceID The policy, grant, user, scope, audit destination, webhook, role, group mapping, group, or grant on an instance to change.
 	ResourceID *openapi_types.UUID `json:"resourceId,omitempty"`
@@ -7234,6 +7263,48 @@ type ProposalPage struct {
 
 // ProposalState defines model for ProposalState.
 type ProposalState string
+
+// ProtectedPath An administrator rule that protects a path from delegated file access.
+type ProtectedPath struct {
+	// Author Who performed an action. The name is the one recorded at the time.
+	Author    Actor              `json:"author"`
+	CreatedAt time.Time          `json:"createdAt"`
+	ID        openapi_types.UUID `json:"id"`
+
+	// InstanceID The one instance the rule covers. Absent for a scope rule.
+	InstanceID *openapi_types.UUID `json:"instanceId,omitempty"`
+	Note       *string             `json:"note,omitempty"`
+
+	// Path A relative path pattern. A rule protects its path and everything beneath it.
+	Path string `json:"path"`
+
+	// ScopeID The scope whose instances the rule covers. Absent for an instance rule.
+	ScopeID *openapi_types.UUID `json:"scopeId,omitempty"`
+
+	// Volume Empty for the live directory, * for every place, or a volume name.
+	Volume string `json:"volume"`
+}
+
+// ProtectedPathCreate defines model for ProtectedPathCreate.
+type ProtectedPathCreate struct {
+	// InstanceID The one instance to protect. Exactly one of scopeId and instanceId is required.
+	InstanceID *openapi_types.UUID `json:"instanceId,omitempty"`
+	Note       *string             `json:"note,omitempty"`
+
+	// Path A relative path pattern, or empty for the whole place. * and ? match within one segment; ** is refused.
+	Path string `json:"path"`
+
+	// ScopeID The workspace root, group, or application to protect. Exactly one of scopeId and instanceId is required.
+	ScopeID *openapi_types.UUID `json:"scopeId,omitempty"`
+
+	// Volume Empty for the live directory, * for every place, or a volume name.
+	Volume *string `json:"volume,omitempty"`
+}
+
+// ProtectedPathPage defines model for ProtectedPathPage.
+type ProtectedPathPage struct {
+	Items []ProtectedPath `json:"items"`
+}
 
 // Provenance defines model for Provenance.
 type Provenance struct {
@@ -10099,6 +10170,12 @@ type ListProposalDecisionsParams struct {
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
+// ListProtectedPathsParams defines parameters for ListProtectedPaths.
+type ListProtectedPathsParams struct {
+	ScopeID    *openapi_types.UUID `form:"scopeId,omitempty" json:"scopeId,omitempty"`
+	InstanceID *openapi_types.UUID `form:"instanceId,omitempty" json:"instanceId,omitempty"`
+}
+
 // ListQuotasParams defines parameters for ListQuotas.
 type ListQuotasParams struct {
 	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
@@ -10739,6 +10816,9 @@ type OverrideProposalJSONRequestBody = OverrideCreate
 
 // RejectProposalJSONRequestBody defines body for RejectProposal for application/json ContentType.
 type RejectProposalJSONRequestBody = CommentCreate
+
+// CreateProtectedPathJSONRequestBody defines body for CreateProtectedPath for application/json ContentType.
+type CreateProtectedPathJSONRequestBody = ProtectedPathCreate
 
 // CreateQuotaJSONRequestBody defines body for CreateQuota for application/json ContentType.
 type CreateQuotaJSONRequestBody = QuotaCreate
@@ -11504,6 +11584,9 @@ type ServerInterface interface {
 	// SetInstanceLabels Replace the labels of an instance.
 	// (PUT /workspaces/{workspaceId}/instances/{instanceId}/labels)
 	SetInstanceLabels(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, instanceID InstancePath)
+	// ListInstanceProtectedPaths List the protected paths that apply to one instance.
+	// (GET /workspaces/{workspaceId}/instances/{instanceId}/protected-paths)
+	ListInstanceProtectedPaths(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, instanceID openapi_types.UUID)
 	// GetInstanceUsage Report what an instance uses now and used in the last day.
 	// (GET /workspaces/{workspaceId}/instances/{instanceId}/usage)
 	GetInstanceUsage(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, instanceID openapi_types.UUID, params GetInstanceUsageParams)
@@ -11612,6 +11695,15 @@ type ServerInterface interface {
 	// RejectProposal Reject a proposal and return its draft to its author.
 	// (POST /workspaces/{workspaceId}/proposals/{proposalId}/reject)
 	RejectProposal(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, proposalID ProposalPath)
+	// ListProtectedPaths List administrator-protected paths.
+	// (GET /workspaces/{workspaceId}/protected-paths)
+	ListProtectedPaths(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, params ListProtectedPathsParams)
+	// CreateProtectedPath Protect a path from delegated file access.
+	// (POST /workspaces/{workspaceId}/protected-paths)
+	CreateProtectedPath(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID)
+	// DeleteProtectedPath Remove an administrator-protected path.
+	// (DELETE /workspaces/{workspaceId}/protected-paths/{protectedPathId})
+	DeleteProtectedPath(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, protectedPathID openapi_types.UUID)
 	// ListQuotas List delegated quotas, newest first.
 	// (GET /workspaces/{workspaceId}/quotas)
 	ListQuotas(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, params ListQuotasParams)
@@ -21747,6 +21839,41 @@ func (siw *ServerInterfaceWrapper) SetInstanceLabels(w http.ResponseWriter, r *h
 	handler.ServeHTTP(w, r)
 }
 
+// ListInstanceProtectedPaths operation middleware
+func (siw *ServerInterfaceWrapper) ListInstanceProtectedPaths(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "instanceId" -------------
+	var instanceID openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "instanceId", r.PathValue("instanceId"), &instanceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "instanceId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListInstanceProtectedPaths(w, r, workspaceID, instanceID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetInstanceUsage operation middleware
 func (siw *ServerInterfaceWrapper) GetInstanceUsage(w http.ResponseWriter, r *http.Request) {
 
@@ -23510,6 +23637,122 @@ func (siw *ServerInterfaceWrapper) RejectProposal(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.RejectProposal(w, r, workspaceID, proposalID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListProtectedPaths operation middleware
+func (siw *ServerInterfaceWrapper) ListProtectedPaths(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListProtectedPathsParams
+
+	// ------------- Optional query parameter "scopeId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "scopeId", r.URL.Query(), &params.ScopeID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "scopeId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "scopeId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "instanceId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "instanceId", r.URL.Query(), &params.InstanceID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "instanceId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "instanceId", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListProtectedPaths(w, r, workspaceID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateProtectedPath operation middleware
+func (siw *ServerInterfaceWrapper) CreateProtectedPath(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateProtectedPath(w, r, workspaceID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteProtectedPath operation middleware
+func (siw *ServerInterfaceWrapper) DeleteProtectedPath(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "protectedPathId" -------------
+	var protectedPathID openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "protectedPathId", r.PathValue("protectedPathId"), &protectedPathID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "protectedPathId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteProtectedPath(w, r, workspaceID, protectedPathID)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -29029,6 +29272,10 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/quotas/preview", wrapper.PreviewQuotas)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/workspaces/{workspaceId}/quotas/{quotaId}", wrapper.DeleteQuota)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/workspaces/{workspaceId}/quotas/{quotaId}", wrapper.UpdateQuota)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/protected-paths", wrapper.ListProtectedPaths)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/protected-paths", wrapper.CreateProtectedPath)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/workspaces/{workspaceId}/protected-paths/{protectedPathId}", wrapper.DeleteProtectedPath)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/instances/{instanceId}/protected-paths", wrapper.ListInstanceProtectedPaths)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/instances", wrapper.ListInstances)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/instances/commands", wrapper.CommandInstances)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/instances/{instanceId}", wrapper.GetInstance)

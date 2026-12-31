@@ -381,6 +381,10 @@ func (handler *Handler) perform(
 		return generated.FileChange{}, err
 	}
 
+	if err := handler.protectChange(admitted, change); err != nil {
+		return generated.FileChange{}, err
+	}
+
 	policies, err := handler.judge(ctx, admitted, change)
 
 	if err != nil {

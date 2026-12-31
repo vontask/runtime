@@ -900,6 +900,29 @@ const SCREENS: readonly Screen[] = [
         act: page => expect(page.getByRole("link", {name: "notes.txt"})).toBeVisible(),
     },
     {
+        name: "files-protected",
+        path: `${PEER}/files`,
+        overrides: {
+            [SESSION]: {...data.instances.find(item => SESSION.endsWith(item.id))!, permissions: [
+                "config.read", "instance.read", "file.read", "file.write", "policy.manage",
+            ]},
+            [`${SESSION}/protected-paths`]: data.protectedPaths,
+        },
+        act: async page => {
+            const panel = page.getByRole("region", {name: "Protected paths"});
+
+            await expect(panel).toBeVisible();
+            await expect(panel.getByText("secret/config.yml")).toBeVisible();
+            await expect(panel.getByText("level.dat")).toBeVisible();
+            await expect(panel.getByText("Template", {exact: true})).toBeVisible();
+            await expect(panel.getByText("Administrator", {exact: true})).toBeVisible();
+            await expect(panel.getByLabel("Path to protect")).toBeVisible();
+            await page.getByLabel("Path to protect").fill("private/notes.txt");
+            await expect(panel.getByRole("button", {name: "Protect path"})).toBeEnabled();
+            await expect(panel.getByRole("button", {name: "Remove protection for level.dat"})).toBeVisible();
+        },
+    },
+    {
         name: "files-selected",
         path: `${PEER}/files`,
         act: async page => {

@@ -167,6 +167,13 @@ An agent accepts connections only if its administrator sets `RUNTIME_TRANSFER_LI
 `RUNTIME_TRANSFER_ADDRESS` for others to use. An agent without them can still take part, because it is enough if either
 of the two listens. Whichever can reach the other connects, and reads or writes parts depending on which end it is.
 
+**Protected paths.** A transfer of a file or folder checks the template and administrator protections defined in
+`instance-sessions.md#protected-paths` when it begins and again whenever its author is re-authorised. A delegated
+author receives `path_protected` for a protected upload target or download source, and an existing transfer whose path
+becomes protected ends with `path_protected` instead of continuing. An exempt administrator with `policy.manage` is not
+blocked. Backups, relocation, and other system transfers are Runtime work rather than a person's file transfer, so they
+are not limited by protected paths.
+
 **Identity.** Each agent creates a key and a self-signed certificate for transfers in its protected data directory and
 reports the certificate's SHA-256 fingerprint through its authenticated connection. Both agents present a certificate,
 and each accepts only the fingerprint that the control plane has named for this transfer. Nothing is sent before that

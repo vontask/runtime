@@ -18,6 +18,7 @@ import {FileList} from "./file-list";
 import {joinPath, listCrumbs, splitPath, writeSearch} from "./file-path";
 import {FileSearch} from "./file-search";
 import {createQueue, isActive, type UploadQueue} from "./file-upload";
+import {ProtectedPaths} from "./protected-paths";
 import {useTerms, type SessionAccess, type SessionProvider} from "./session-access";
 import {SessionRefusal} from "./session-notice";
 import {UploadList} from "./upload-list";
@@ -70,6 +71,7 @@ export function FilesView({instance, access, provider}: ViewProps): ReactElement
 
     return (
         <>
+            <ProtectedPaths instance={instance} />
             <PlaceLinks instanceId={instance.id} volumes={volumes} current={volume} />
             <FileCrumbs key={volume ?? ""} instanceId={instance.id} folder={folder} file={file} volume={volume} />
             <UploadList instance={instance} access={access} items={uploads} queue={queue} />

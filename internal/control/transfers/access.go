@@ -14,6 +14,7 @@ import (
 	"github.com/vontask/runtime/internal/control/access"
 	"github.com/vontask/runtime/internal/control/database"
 	"github.com/vontask/runtime/internal/control/fault"
+	"github.com/vontask/runtime/internal/protection"
 )
 
 const codeForbidden = "forbidden"
@@ -138,11 +139,88 @@ func (handler *Handler) authorise(ctx context.Context, source database.Source, t
 		if err := admit(ctx, source, transfer.Workspace, end); err != nil {
 			return err
 		}
+
+		// Backups, moves, and other system transfers carry protected data on purpose. Only interactive file transfers
+		// by people are limited by protected paths.
+		if transfer.Purpose == PurposeUpload || transfer.Purpose == PurposeDownload {
+			if err := handler.protect(ctx, source, transfer.Workspace, end); err != nil {
+				return err
+			}
+		}
 	}
 
 	_, err := handler.judge(ctx, source, transfer.Workspace, &transfer.Target)
 
 	return err
+}
+
+// protect refuses a transfer that would read or change a protected path for a caller who is not exempt.
+func (handler *Handler) protect(
+	ctx context.Context,
+	source database.Source,
+	workspace uuid.UUID,
+	end *End,
+) error {
+	if handler.rules == nil || end.Kind != KindAgent || end.Instance == uuid.Nil {
+		return nil
+	}
+
+	rules, err := handler.rules(ctx, source, workspace, end.Instance)
+
+	if err != nil {
+		return err
+	}
+
+	if len(rules) == 0 {
+		return nil
+	}
+
+	held, err := access.Held(ctx, source, access.Request{
+		Workspace: workspace, Scope: end.Scope, Environment: end.Environment, Instance: end.Instance,
+	})
+
+	if err != nil {
+		return err
+	}
+
+	for _, permission := range held {
+		if permission == access.PolicyManage {
+			return nil
+		}
+	}
+
+	set, err := protection.New(rules)
+
+	if err != nil {
+		return fmt.Errorf("compile protected paths: %w", err)
+	}
+
+	rule, covered := protection.Rule{}, false
+
+	if end.Details.Archive {
+		rule, covered = set.Overlaps(end.Details.Volume, end.Details.Path)
+	} else {
+		rule, covered = set.Match(end.Details.Volume, end.Details.Path)
+	}
+
+	if !covered {
+		return nil
+	}
+
+	ruleSource := rule.Source
+	if ruleSource == "" {
+		ruleSource = "a protection rule"
+	}
+
+	details := map[string]any{"path": end.Details.Path, "source": ruleSource}
+
+	if end.Details.Volume != "" {
+		details["volume"] = end.Details.Volume
+	}
+
+	return fault.New(
+		http.StatusForbidden, "path_protected", "The path \""+end.Details.Path+"\" is protected by "+ruleSource+".",
+	).Detailed(details)
 }
 
 // withdrawn reports whether an error of authorise means that the author has lost the permission.

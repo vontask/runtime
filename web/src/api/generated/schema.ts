@@ -3704,6 +3704,78 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/workspaces/{workspaceId}/protected-paths": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List administrator-protected paths.
+         * @description Lists the administrator rules the caller may manage. Template protections are resolved from effective configuration and appear through the instance's effective protected paths instead.
+         */
+        get: operations["listProtectedPaths"];
+        put?: never;
+        /**
+         * Protect a path from delegated file access.
+         * @description Needs `policy.manage` at the target. Exactly one of `scopeId` and `instanceId` is required. A rule at a scope reaches applications beneath it and instances included in its groups. An administration policy can require approval. The most restrictive rule applies, and template or draft edits cannot remove an administrator rule.
+         */
+        post: operations["createProtectedPath"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/protected-paths/{protectedPathId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                protectedPathId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove an administrator-protected path.
+         * @description Needs `policy.manage` at the rule's target. An administration policy can require approval.
+         */
+        delete: operations["deleteProtectedPath"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/instances/{instanceId}/protected-paths": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                instanceId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * List the protected paths that apply to one instance.
+         * @description Needs `instance.read`. Shows both administrator rules and the protections of the instance's effective template configuration, with the source of each rule. No secret value is included.
+         */
+        get: operations["listInstanceProtectedPaths"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/workspaces/{workspaceId}/instances": {
         parameters: {
             query?: never;
@@ -6827,6 +6899,13 @@ export interface components {
                 template?: boolean;
             }[];
             variables?: components["schemas"]["TemplateVariable"][];
+            /** @description Paths this template protects from delegated file access while pinned. Its workload settings paths and declared volumes are protected automatically. */
+            protected?: {
+                /** @description Empty for the live directory, * for every place, or a volume name. */
+                volume?: string;
+                /** @description Relative path pattern; empty protects the whole place. */
+                path: string;
+            }[];
         };
         /** @description A configuration variable that the template needs. An effective value that breaks these rules prevents publication. */
         TemplateVariable: {
@@ -8164,7 +8243,7 @@ export interface components {
         /** @enum {string} */
         ProposalState: "open" | "published" | "rejected" | "cancelled";
         /** @enum {string} */
-        ProposalAction: "policy.create" | "policy.update" | "policy.delete" | "grant.create" | "grant.delete" | "member.delete" | "scope.move" | "retention.update" | "audit.restart" | "destination.update" | "destination.delete" | "role.update" | "group_mapping.create" | "group_mapping.delete" | "content_retention.update" | "webhook.update" | "webhook.delete" | "instance_grant.create" | "instance_grant.delete" | "instance_access.approve" | "grant.update" | "group.update";
+        ProposalAction: "policy.create" | "policy.update" | "policy.delete" | "grant.create" | "grant.delete" | "member.delete" | "scope.move" | "retention.update" | "audit.restart" | "destination.update" | "destination.delete" | "role.update" | "group_mapping.create" | "group_mapping.delete" | "content_retention.update" | "webhook.update" | "webhook.delete" | "instance_grant.create" | "instance_grant.delete" | "instance_access.approve" | "grant.update" | "group.update" | "protection.create" | "protection.delete";
         /** @description One administrative request, with the properties its own endpoint takes. */
         ProposalChange: {
             action: components["schemas"]["ProposalAction"];
@@ -8193,6 +8272,7 @@ export interface components {
             approval?: components["schemas"]["InstanceAccessChoice"];
             grantUpdate?: components["schemas"]["GrantUpdate"];
             group?: components["schemas"]["GroupUpdate"];
+            protection?: components["schemas"]["ProtectedPathCreate"];
         };
         /** @description Takes either a draft or a change. */
         ProposalCreate: {
@@ -8459,6 +8539,64 @@ export interface components {
             used: number;
             /** Format: int64 */
             remaining: number;
+        };
+        /** @description An administrator rule that protects a path from delegated file access. */
+        ProtectedPath: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: uuid
+             * @description The scope whose instances the rule covers. Absent for an instance rule.
+             */
+            scopeId?: string;
+            /**
+             * Format: uuid
+             * @description The one instance the rule covers. Absent for a scope rule.
+             */
+            instanceId?: string;
+            /** @description Empty for the live directory, * for every place, or a volume name. */
+            volume: string;
+            /** @description A relative path pattern. A rule protects its path and everything beneath it. */
+            path: string;
+            note?: string;
+            author: components["schemas"]["Actor"];
+            /** Format: date-time */
+            createdAt: string;
+        };
+        ProtectedPathPage: {
+            items: components["schemas"]["ProtectedPath"][];
+        };
+        ProtectedPathCreate: {
+            /**
+             * Format: uuid
+             * @description The workspace root, group, or application to protect. Exactly one of scopeId and instanceId is required.
+             */
+            scopeId?: string;
+            /**
+             * Format: uuid
+             * @description The one instance to protect. Exactly one of scopeId and instanceId is required.
+             */
+            instanceId?: string;
+            /** @description Empty for the live directory, * for every place, or a volume name. */
+            volume?: string;
+            /** @description A relative path pattern, or empty for the whole place. * and ? match within one segment; ** is refused. */
+            path: string;
+            note?: string;
+        };
+        EffectiveProtectedPath: {
+            /** @description Empty for the live directory, * for every place, or a volume name. */
+            volume: string;
+            path: string;
+            /** @description Names the template version or administrator rule that protects the path. */
+            source: string;
+            /**
+             * Format: uuid
+             * @description Present for an administrator rule.
+             */
+            ruleId?: string;
+        };
+        EffectiveProtectedPathPage: {
+            items: components["schemas"]["EffectiveProtectedPath"][];
         };
         InstanceDesired: {
             running: boolean;
@@ -9911,6 +10049,8 @@ export interface components {
             drifted: boolean;
             /** @description Runtime wrote variables into the file, or into one inside the folder, so it may hold secrets. */
             rendered: boolean;
+            /** @description A template or administrator rule protects this path. Present on entries visible to an exempt caller. */
+            protected?: boolean;
         };
         FileCopy: {
             path: components["schemas"]["LivePath"];
@@ -17543,6 +17683,104 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    listProtectedPaths: {
+        parameters: {
+            query?: {
+                scopeId?: string;
+                instanceId?: string;
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Protected paths */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProtectedPathPage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    createProtectedPath: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProtectedPathCreate"];
+            };
+        };
+        responses: {
+            /** @description Protected path */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProtectedPath"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    deleteProtectedPath: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                protectedPathId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Protected path removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listInstanceProtectedPaths: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                instanceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Effective protected paths */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EffectiveProtectedPathPage"];
+                };
             };
             default: components["responses"]["Error"];
         };

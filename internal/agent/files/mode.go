@@ -26,6 +26,10 @@ func (tree *Tree) SetMode(name string, mode int) error {
 		return err
 	}
 
+	if err := tree.overlaps(name); err != nil {
+		return err
+	}
+
 	owned, err := tree.claims()
 
 	if err != nil {

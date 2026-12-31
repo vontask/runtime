@@ -19,11 +19,12 @@ import (
 )
 
 var fileEntries = view[client.FileEntry]{
-	titles: []string{"NAME", "KIND", "SIZE", "MODE", "MODIFIED", "MANAGED", "DRIFTED", "RENDERED"},
+	titles: []string{"NAME", "KIND", "SIZE", "MODE", "MODIFIED", "MANAGED", "DRIFTED", "RENDERED", "PROTECTED"},
 	row: func(item client.FileEntry) []string {
 		return []string{
 			item.Name, string(item.Kind), number(item.Size), fmt.Sprintf("%03o", item.Mode), moment(item.ModifiedAt),
 			fmt.Sprint(item.Managed), fmt.Sprint(item.Drifted), fmt.Sprint(item.Rendered),
+			fmt.Sprint(item.Protected != nil && *item.Protected),
 		}
 	},
 	name: func(item client.FileEntry) string { return item.Name },

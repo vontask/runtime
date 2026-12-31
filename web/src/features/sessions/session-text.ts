@@ -120,6 +120,11 @@ const TEXTS: Readonly<Record<string, SessionText>> = {
         title: "The active release owns this file",
         detail: "Changing it here affects only this instance, until the next deployment.",
     },
+    path_protected: {
+        title: "This path is protected",
+        detail: "A template or an administrator protects this data from delegated file access. An administrator can "
+            + "change the rule, and the path stays protected in the meantime.",
+    },
     rate_limited: {
         title: "Too many requests",
         detail: "Wait a minute, and then try again.",

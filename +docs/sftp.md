@@ -127,6 +127,10 @@ The gateway uses the caller's Runtime identity and holds no grants of its own. E
   rename, remove, and rmdir. These permissions come from the same grants at the application, environment, instance,
   or group as the browser API, including instance-limited grants and pending included access. No permission implies
   another.
+- **Protected paths.** Template and administrator protections described in `instance-sessions.md#protected-paths`
+  apply to SFTP through the same file sessions and translations. A protected path is refused with permission denied
+  and the Runtime error code, listings omit protected entries for delegated callers, and an administrator with
+  `policy.manage` at the application and environment is exempt.
 - **Rendered and managed files.** Reading a rendered file requires `secret.reveal` in addition to `file.read`, just as
   downloading it does. SFTP never sets the `managed` flag, so a file owned by the active release cannot be written,
   moved, deleted, or used as a target through SFTP. Those changes remain the work of a release or of an explicit

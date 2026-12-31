@@ -35,6 +35,11 @@ A definition is a JSON object of up to 1 MiB with three optional parts:
 - **`files`** lists up to 200 files with a path, `text` or `base64` content, and the `executable` and `template` flags
   of a file entry.
 - **`variables`** lists up to 200 variables with a type and rules.
+- **`protected`** lists up to 100 protected path patterns that apply while this version is pinned, such as
+  `{"volume": "worlds", "path": "level.dat"}`. The path syntax and enforcement are defined in
+  `instance-sessions.md#protected-paths`. The template's workload `settings` paths and its declared volumes are
+  protected automatically as its operating data paths; `protected` adds paths that are not already settings or whole
+  volumes.
 
 | Type | Accepts | Rules |
 | --- | --- | --- |
@@ -50,6 +55,11 @@ are readable by everyone who can use the template, so they must not contain secr
 A definition is checked by resolving it as if an application consisted of nothing else. One that could never be part of
 a release is refused with `template_invalid` and the list of violations. A required variable without a default is
 accepted, because each application supplies its own.
+
+Template protection is resolved from the effective configuration when a file operation runs; it is not stored in the
+release manifest and does not change a manifest digest. An application that removes the pin or pins another version
+loses the old version's template rules after publication, as `instance-sessions.md#protected-paths` describes.
+Administrator-protected paths are separate: editing a template or a draft can never remove them.
 
 ### Procedures
 

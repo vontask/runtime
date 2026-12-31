@@ -827,6 +827,10 @@ func (handler *Handler) performChange(
 		err = handler.members.RemoveInstanceGrant(ctx, tx, workspace, resource)
 	case change.Action == generated.ActionInstanceAccessApprove && change.Approval != nil:
 		_, err = handler.members.ApproveRequests(ctx, tx, workspace, *change.Approval)
+	case change.Action == generated.ActionProtectionCreate && change.Protection != nil:
+		_, err = handler.protections.Create(ctx, tx, workspace, *change.Protection)
+	case change.Action == generated.ActionProtectionDelete:
+		err = handler.protections.Delete(ctx, tx, workspace, resource)
 	default:
 		err = fault.Invalid("The change lacks a property that its action needs.")
 	}

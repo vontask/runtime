@@ -106,6 +106,7 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
         }
     },
     holds: () => page([]),
+    "protected-paths": () => page([]),
     "panel-connections": (_, [, id]) => id === undefined ? page(panelConnections) : find([panelConnection], id),
     "panel-imports": (_, [, id, part]) => {
         if (id === undefined) {
@@ -141,6 +142,10 @@ const HANDLERS: Readonly<Record<string, Handler>> = {
 
         if (part === "console") {
             return data.consoleHistory;
+        }
+
+        if (part === "protected-paths") {
+            return data.protectedPaths;
         }
 
         if (part === "files" && detail === undefined) {

@@ -3393,6 +3393,65 @@ paths:
       description: Needs `policy.manage` at the quota's scope. Existing resources remain; only future enforcement stops.
       responses:
         '204': {description: Quota removed}
+  /workspaces/{workspaceId}/protected-paths:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: listProtectedPaths
+      tags: [fleet]
+      summary: List administrator-protected paths.
+      description: >-
+        Lists the administrator rules the caller may manage. Template protections are resolved from effective
+        configuration and appear through the instance's effective protected paths instead.
+      parameters:
+        - {name: scopeId, in: query, schema: {type: string, format: uuid}}
+        - {name: instanceId, in: query, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: Protected paths, content: {application/json: {schema: {$ref: '#/components/schemas/ProtectedPathPage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: createProtectedPath
+      x-audit: protection.created
+      tags: [fleet]
+      summary: Protect a path from delegated file access.
+      description: >-
+        Needs `policy.manage` at the target. Exactly one of `scopeId` and `instanceId` is required. A rule at a scope
+        reaches applications beneath it and instances included in its groups. An administration policy can require
+        approval. The most restrictive rule applies, and template or draft edits cannot remove an administrator rule.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/ProtectedPathCreate'}}}
+      responses:
+        '201': {description: Protected path, content: {application/json: {schema: {$ref: '#/components/schemas/ProtectedPath'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/protected-paths/{protectedPathId}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - {name: protectedPathId, in: path, required: true, schema: {type: string, format: uuid}}
+    delete:
+      operationId: deleteProtectedPath
+      x-audit: protection.deleted
+      tags: [fleet]
+      summary: Remove an administrator-protected path.
+      description: Needs `policy.manage` at the rule's target. An administration policy can require approval.
+      responses:
+        '204': {description: Protected path removed}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/instances/{instanceId}/protected-paths:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - {name: instanceId, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      operationId: listInstanceProtectedPaths
+      tags: [fleet]
+      summary: List the protected paths that apply to one instance.
+      description: >-
+        Needs `instance.read`. Shows both administrator rules and the protections of the instance's effective template
+        configuration, with the source of each rule. No secret value is included.
+      responses:
+        '200': {description: Effective protected paths, content: {application/json: {schema: {$ref: '#/components/schemas/EffectiveProtectedPathPage'}}}}
         default: {$ref: '#/components/responses/Error'}
 
   /workspaces/{workspaceId}/instances:
@@ -6518,6 +6577,19 @@ components:
               executable: {type: boolean}
               template: {type: boolean, description: 'Replace references such as `${name}`.'}
         variables: {type: array, maxItems: 200, items: {$ref: '#/components/schemas/TemplateVariable'}}
+        protected:
+          type: array
+          maxItems: 100
+          description: >-
+            Paths this template protects from delegated file access while pinned. Its workload settings paths and
+            declared volumes are protected automatically.
+          items:
+            type: object
+            required: [path]
+            additionalProperties: false
+            properties:
+              volume: {type: string, description: 'Empty for the live directory, * for every place, or a volume name.'}
+              path: {type: string, maxLength: 1024, description: 'Relative path pattern; empty protects the whole place.'}
     TemplateVariable:
       type: object
       description: >-
@@ -7760,7 +7832,7 @@ components:
         - ProposalCancelled
     ProposalAction:
       type: string
-      enum: [policy.create, policy.update, policy.delete, grant.create, grant.delete, member.delete, scope.move, retention.update, audit.restart, destination.update, destination.delete, role.update, group_mapping.create, group_mapping.delete, content_retention.update, webhook.update, webhook.delete, instance_grant.create, instance_grant.delete, instance_access.approve, grant.update, group.update]
+      enum: [policy.create, policy.update, policy.delete, grant.create, grant.delete, member.delete, scope.move, retention.update, audit.restart, destination.update, destination.delete, role.update, group_mapping.create, group_mapping.delete, content_retention.update, webhook.update, webhook.delete, instance_grant.create, instance_grant.delete, instance_access.approve, grant.update, group.update, protection.create, protection.delete]
       x-enum-varnames:
         - ActionPolicyCreate
         - ActionPolicyUpdate
@@ -7784,6 +7856,8 @@ components:
         - ActionInstanceAccessApprove
         - ActionGrantUpdate
         - ActionGroupUpdate
+        - ActionProtectionCreate
+        - ActionProtectionDelete
     ProposalChange:
       type: object
       description: >-
@@ -7807,6 +7881,7 @@ components:
         approval: {$ref: '#/components/schemas/InstanceAccessChoice'}
         grantUpdate: {$ref: '#/components/schemas/GrantUpdate'}
         group: {$ref: '#/components/schemas/GroupUpdate'}
+        protection: {$ref: '#/components/schemas/ProtectedPathCreate'}
     ProposalCreate:
       type: object
       description: >-
@@ -8052,6 +8127,46 @@ components:
         limit: {type: integer, format: int64}
         used: {type: integer, format: int64}
         remaining: {type: integer, format: int64}
+    ProtectedPath:
+      type: object
+      description: An administrator rule that protects a path from delegated file access.
+      required: [id, volume, path, author, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        scopeId: {type: string, format: uuid, description: The scope whose instances the rule covers. Absent for an instance rule.}
+        instanceId: {type: string, format: uuid, description: The one instance the rule covers. Absent for a scope rule.}
+        volume: {type: string, description: 'Empty for the live directory, * for every place, or a volume name.'}
+        path: {type: string, description: 'A relative path pattern. A rule protects its path and everything beneath it.'}
+        note: {type: string}
+        author: {$ref: '#/components/schemas/Actor'}
+        createdAt: {type: string, format: date-time}
+    ProtectedPathPage:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/ProtectedPath'}}
+    ProtectedPathCreate:
+      type: object
+      required: [path]
+      properties:
+        scopeId: {type: string, format: uuid, description: 'The workspace root, group, or application to protect. Exactly one of scopeId and instanceId is required.'}
+        instanceId: {type: string, format: uuid, description: 'The one instance to protect. Exactly one of scopeId and instanceId is required.'}
+        volume: {type: string, description: 'Empty for the live directory, * for every place, or a volume name.'}
+        path: {type: string, maxLength: 1024, description: 'A relative path pattern, or empty for the whole place. * and ? match within one segment; ** is refused.'}
+        note: {type: string, minLength: 1, maxLength: 500}
+    EffectiveProtectedPath:
+      type: object
+      required: [volume, path, source]
+      properties:
+        volume: {type: string, description: 'Empty for the live directory, * for every place, or a volume name.'}
+        path: {type: string}
+        source: {type: string, description: 'Names the template version or administrator rule that protects the path.'}
+        ruleId: {type: string, format: uuid, description: Present for an administrator rule.}
+    EffectiveProtectedPathPage:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/EffectiveProtectedPath'}}
     InstanceDesired:
       type: object
       required: [running, removed]
@@ -9387,6 +9502,7 @@ components:
         managed: {type: boolean, description: 'The active release owns the file, or something inside the folder.'}
         drifted: {type: boolean, description: The content differed from the active release when it was last compared.}
         rendered: {type: boolean, description: 'Runtime wrote variables into the file, or into one inside the folder, so it may hold secrets.'}
+        protected: {type: boolean, description: 'A template or administrator rule protects this path. Present on entries visible to an exempt caller.'}
     FileCopy:
       type: object
       required: [path, target]

@@ -216,6 +216,17 @@ func newEstate(t *testing.T) *estate {
 		object{"instanceId": estate.values["instanceId"], "reason": "hidden hold"},
 	}
 
+	protections := uuid.New()
+	execute(t, estate.control, `INSERT INTO protected_paths (id, workspace_id, scope_id, volume, path, note,
+		author_kind, author_name, created_at)
+		VALUES ($1, $2, $3, '', 'guard.txt', 'guard', 'system', 'Runtime', now())`,
+		protections, estate.workspace.ID, estate.near)
+	estate.hide("protectedPathId", protections)
+	estate.bodies["createProtectedPath"] = []any{
+		object{"scopeId": estate.near, "path": "extra.txt"},
+		object{"instanceId": estate.values["instanceId"], "path": "instance.txt"},
+	}
+
 	estate.workflows(t)
 	estate.backups(t, environment)
 	estate.datastores(t)

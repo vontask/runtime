@@ -34,6 +34,7 @@ const CODES: Readonly<Record<string, string>> = {
     instance_moved: "The instance has moved to another machine.",
     outcome_unknown: "The machine disappeared while it put the file in place. Check whether the file is there.",
     path_managed: "The active release owns this file.",
+    path_protected: "A template or administrator protects this path from delegated file access.",
     path_special: "This is a link or a special file, which cannot be transferred.",
     secret_protected: "The file may contain secrets, which your role does not allow you to reveal.",
     source_changed: "The file changed while it was read. Download a snapshot to receive it as it is at one moment.",

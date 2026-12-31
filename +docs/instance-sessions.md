@@ -31,6 +31,11 @@ failure, and losing one never affects a deployment. The channel that carries ses
 Permissions apply at the application and environment of the instance. None of them implies another, so a custom role can
 delegate the console or the files alone. The built-in `operator` role has all four console and file permissions.
 
+A caller who holds `policy.manage` at the instance's application and environment is exempt from the protected paths of
+the instance as well. That permission is administrative: it does not come with `operator`, `developer`, `viewer`, or
+the instance permissions that a group grants to what it includes. Being exempt from a protected path does not reveal a
+file that may hold secrets; `secret.reveal` is still required for rendered files.
+
 The server repeats authentication, the permission check, and the check of the instance's placement every five seconds
 while a session lasts, and within about half a second of an event in the workspace. A session therefore ends soon after
 a sign-out, the revocation or expiry of a token, the loss of a grant or membership, or the instance's removal or move. A
@@ -147,6 +152,68 @@ managed or rendered if anything inside it is.
   place. If something else holds the instance for more than five seconds, the change fails with `instance_busy`. A
   change and a promotion therefore never overlap, and ownership is checked again at that moment.
 
+## Protected paths
+
+A protected path is data that delegated users cannot read or change even though they hold `file.read` or `file.write`.
+Two sources add rules, and all of them apply together. The most restrictive outcome always wins: if any rule covers a
+path, delegated callers are refused.
+
+- **Template rules.** They come from the template version that the instance's application pins in its effective
+  configuration at the time of the request. A template may list explicit `protected` patterns in its definition; see
+  `application-templates.md`. Its workload `settings` paths and its declared volumes are protected as well, because
+  those are the data paths it operates on. A template rule applies while the pin is effective. Changing the pin in a
+  draft changes template protection only when the draft is published; it never changes administrator rules.
+- **Administrator rules.** These belong to the workspace root, a group, an application, or one instance. A scope rule
+  reaches what lives beneath it and instances included in its groups. They are stored apart from configuration and
+  templates, so editing a template version or a configuration draft cannot remove or weaken one. They apply to every
+  instance and volume beneath or included in their target as well as to live files until they are deleted.
+
+A rule names the live directory (volume empty), every place (`*`), or one volume by name. Its path is relative and uses
+forward slashes. An empty path or `.` protects the whole place. In one path segment, `*` matches any run of characters,
+including a leading dot, and `?` matches one character. `**`, character classes, braces, escapes, absolute paths, `..`,
+empty segments, backslashes, control characters, trailing dots or spaces, and the reserved `.runtime` name are refused.
+A rule protects its path and everything beneath it. Matching folds letter case, Unicode normalization form, and
+backslash separators, so a case or Unicode alias, or a Windows separator, cannot reach protected data by another
+spelling.
+
+Every file operation enforces protection: listing and stat, text reads, downloads, uploads and writes, folder creation,
+moves, deletions, copies, mode changes, compression, extraction, and search, including the same operations through
+file transfers and SFTP. A request that names a protected path, or a folder that contains one where the operation would
+read or replace its contents, fails with `path_protected` (403). The error names the path and the source of the rule in
+its message and details; it never contains file content or a secret value.
+
+- **Listings** of a folder omit protected entries for a delegated caller and never descend into a protected folder.
+  An exempt caller sees them with `protected` set.
+- **Search** omits protected entries and counts them as skipped. A search rooted at a protected path is refused.
+- **Copy, move, delete, compression and extraction** refuse a protected source, target, or folder containing protected
+  data as a whole, leaving no partial archive, copy, or extraction behind. Extraction also refuses an archive whose
+  members would land on a protected path.
+- **Managed files** still follow `managed` and governance rules. Protection is an additional restriction, not a
+  replacement: a delegated caller without exemption cannot change a protected managed file through `managed`, while an
+  exempt administrator still follows the managed-file and policy rules.
+- **Secrets.** Protection and `secret.reveal` both apply, so the stricter result is taken. A protected rendered file
+  is refused for a delegated caller for either reason, and an exempt caller still needs `secret.reveal` to read it.
+
+The server resolves the effective rules from effective configuration and administrator records and enforces them before
+sending a file request to an agent. The agent repeats the check with the rules carried in the session, so an older or
+bypassed server check cannot open the path. The agent never follows links and refuses to create them, so a symlink
+cannot expose a protected path. A hard link that the application itself creates inside its directory is
+indistinguishable from another file name by path checks; Runtime's file APIs never create hard links. The console is
+not a file API: a console command is executed by the application process, which can already read its own files.
+`console.write` therefore remains a privileged permission, and protection cannot limit what an application does to its
+own data. Deployments, promotions, installations, upgrades, backups, restores, relocation, and system reconciliation
+operate as Runtime rather than through a person's file session and are not blocked; a backup can therefore contain
+protected data, and `backup.read` or `backup.restore` grants access to it.
+
+Administrator rules are managed through `GET`, `POST`, and `DELETE /protected-paths`, the CLI's
+`runtime protection list|create|delete|effective`, and the instance files screen in the dashboard. Creating or
+deleting one needs `policy.manage` at its target, is recorded in the audit log as `protection.created` or
+`protection.deleted` with an event of the same type, and can require approval through an `administration` policy as
+described in `change-governance.md`. `GET /instances/{instanceId}/protected-paths` lists the template and
+administrator rules that apply to an instance so the dashboard can show them. A change takes effect for new requests
+immediately; a transfer already in progress is rechecked and ends with `path_protected` when its author is no longer
+allowed.
+
 ## Managed files
 
 A change to a file of the active release reaches the application without a draft, a release, or a deployment. It must
@@ -240,6 +307,7 @@ can calculate one.
 | `approval_required` | 403 | A policy forbids changing this file directly |
 | `file_exists`, `file_changed` | 409 | Ask before replacing the file, or check what changed before repeating a copy or search |
 | `mode_invalid` | 422 | The requested mode is not between `000` and `777` |
+| `path_protected` | 403 | A template or administrator rule protects this path |
 | `secret_protected` | 403 | The file may contain secrets, and the person may not reveal them |
 | `url_invalid`, `url_scheme`, `url_credentials` | 422 | The address is malformed, is not HTTP or HTTPS, or contains a user or password |
 | `address_forbidden` | 422 | The address is private, local, reserved, or mapped |

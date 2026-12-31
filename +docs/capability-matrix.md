@@ -82,7 +82,7 @@ commits and replace the source table in the same change.
 | Compress and extract | `W:server/filesystem/compress.go` | **Implemented** | ZIP and gzip-compressed TAR. `internal/agent/files/files_test.go::TestHostileArchivesAreRefusedWhole` |
 | Fetch a remote URL into a server | `W:router/downloader/downloader.go` | **Required** | Needs protection against internal addresses |
 | Search files | `LW:router/router_server_files.go` | **Implemented** | Name, content, kind, size, modified time, and ownership filters over the bounded session channel. Content is searched only up to 1 MiB per file and 32 MiB in total, never follows links, omits secret-protected content without `secret.reveal`, and returns matches within entry, result, and time bounds. `internal/agent/files/operations_test.go::TestSearchFiltersAndBounds`, `internal/control/sessions/sessions_test.go::TestFileOperationsAcrossServers` |
-| Paths hidden from users | `W:server/filesystem/ignore.go` | **Required** | An egg's file denylist, which an import reports as unsupported. Ownership covers managed paths, but nothing protects chosen data paths |
+| Paths hidden from users | `W:server/filesystem/ignore.go` | **Implemented** | Template operating data paths and explicit template patterns, and administrator rules at workspace, group, application, and instance levels, protect paths from delegated users across files, transfers, and SFTP. `internal/control/sessions/protected_test.go`, `internal/agent/files/protection_test.go` |
 | SFTP with panel identities | `W:sftp/server.go`, `W:sftp/handler.go` | **Implemented** | Runtime accounts, personal SSH keys, permissions, managed-file rules, and auditing through the existing session path. `internal/control/sftp/sftp_test.go::TestSftpGateway`, `internal/control/server/ssh_keys_test.go`. See [sftp.md](sftp.md) |
 | SSH keys for SFTP | `P2:routes/api-client.php` | **Implemented** | Personal keys with validation, expiry, and revocation. Same tests |
 | Read-only SFTP for a machine | `W:config/config.go` | **Excluded** | Permissions decide who writes. A machine-wide switch would be a second rule |
@@ -231,7 +231,7 @@ Each of these needs a roadmap entry before the phase that owns it is designed.
 | Shared host directories | 17B | An allow list held by the agent, read-only by default, and checked after links are resolved |
 | Administrative hold | 17C | Stops an instance and refuses starts, sessions, and schedules until released. Data is kept |
 | Quotas for delegated access | 17C | Counts of databases, backups, ports, and schedules, plus total backup size |
-| Protected paths | 17C | Template rules for data that delegated users cannot read or change |
+| Protected paths | 17C | Implemented; see `instance-sessions.md#protected-paths` and `application-templates.md` |
 | Fetching remote files | 17C | Size and time limits, and refusal of internal addresses on every connection and redirect |
 | Protected backups | 17C | A lock that retention respects, and that needs permission to remove |
 

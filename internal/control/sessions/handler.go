@@ -20,6 +20,7 @@ import (
 	"github.com/vontask/runtime/internal/control/events"
 	"github.com/vontask/runtime/internal/control/fault"
 	"github.com/vontask/runtime/internal/control/fleet"
+	"github.com/vontask/runtime/internal/protection"
 	"github.com/vontask/runtime/internal/protocol"
 	"github.com/vontask/runtime/internal/protocol/channel"
 	"github.com/vontask/runtime/internal/release"
@@ -67,6 +68,14 @@ type Options struct {
 	// Archives is sent with every request to pack or unpack. Zero leaves a limit to the agent.
 	Archives Archives
 
+	// Rules resolves the effective template and administrator protections of one instance.
+	Rules func(
+		ctx context.Context,
+		source database.Source,
+		workspace uuid.UUID,
+		instance uuid.UUID,
+	) ([]protection.Rule, error)
+
 	Logger *slog.Logger
 }
 
@@ -113,6 +122,13 @@ type visit struct {
 
 	// reveal allows access to files that may hold secrets.
 	reveal bool
+
+	// exempt is true when the caller holds policy.manage here, which allows access to protected paths.
+	exempt bool
+
+	rules []protection.Rule
+
+	guard *protection.Set
 }
 
 // admit authorises the caller for every permission at the instance's application and environment.
@@ -163,6 +179,25 @@ func (handler *Handler) admit(
 	}
 
 	admitted.reveal = slices.Contains(held, access.SecretReveal)
+	admitted.exempt = slices.Contains(held, access.PolicyManage)
+
+	if handler.Rules != nil {
+		rules, err := handler.Rules(ctx, handler.pool, workspace, instance)
+
+		if err != nil {
+			return visit{}, err
+		}
+
+		admitted.rules = rules
+	}
+
+	guard, err := protection.New(admitted.rules)
+
+	if err != nil {
+		return visit{}, fmt.Errorf("compile protected paths: %w", err)
+	}
+
+	admitted.guard = guard
 
 	return admitted, nil
 }
@@ -280,6 +315,10 @@ func (handler *Handler) open(
 	session.Placement = admitted.placement
 	session.ExpiresAt = time.Now().Add(lifetime)
 	session.Reveal = admitted.reveal
+
+	if !admitted.exempt {
+		session.Protected = admitted.rules
+	}
 
 	limited, stop := context.WithDeadlineCause(r.Context(), session.ExpiresAt, expired())
 	ctx, cancel := context.WithCancelCause(limited)

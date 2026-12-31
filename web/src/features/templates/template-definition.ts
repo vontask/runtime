@@ -18,7 +18,7 @@ export const STARTER: Definition = {
     variables: [{name: "greeting", title: "Greeting", type: "text", default: "Hello"}],
 };
 
-const PARTS: ReadonlySet<string> = new Set(["workload", "files", "variables"]);
+const PARTS: ReadonlySet<string> = new Set(["workload", "files", "variables", "protected"]);
 
 /** Reads what somebody wrote, or says what is wrong with it. The server applies the complete rules. */
 export function parseDefinition(text: string): Definition | string {
@@ -37,14 +37,15 @@ export function parseDefinition(text: string): Definition | string {
     const unknown: string | undefined = Object.keys(value).find(name => !PARTS.has(name));
 
     if (unknown !== undefined) {
-        return `A definition has the parts workload, files, and variables, and none that is called ${unknown}.`;
+        return "A definition has the parts workload, files, variables, and protected, and none that is called "
+            + `${unknown}.`;
     }
 
     if (value["workload"] !== undefined && !isFields(value["workload"])) {
         return "The workload must be a JSON object.";
     }
 
-    const [broken] = ["files", "variables"].filter(name => {
+    const [broken] = ["files", "variables", "protected"].filter(name => {
         const part: unknown = value[name] ?? [];
 
         return !Array.isArray(part) || !part.every(isFields);

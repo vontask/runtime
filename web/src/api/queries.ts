@@ -310,6 +310,30 @@ export function searchFilesQuery(workspaceId: string, instanceId: string, filter
     });
 }
 
+export function instanceProtectedPathsQuery(workspaceId: string, instanceId: string) {
+    return queryOptions({
+        queryKey: ["live", workspaceId, instanceId, "protected-paths"],
+        queryFn: ({signal}) => unwrap(api.GET(
+            "/workspaces/{workspaceId}/instances/{instanceId}/protected-paths",
+            {signal, params: {path: {workspaceId, instanceId}}},
+        )),
+        retry: false,
+    });
+}
+
+export function protectedPathsQuery(
+    workspaceId: string,
+    filter: {readonly scopeId?: string | undefined; readonly instanceId?: string | undefined} = {},
+) {
+    return queryOptions({
+        queryKey: [workspaceId, "protected-path", filter],
+        queryFn: ({signal}) => unwrap(api.GET("/workspaces/{workspaceId}/protected-paths", {
+            signal,
+            params: {path: {workspaceId}, query: filter},
+        })),
+    });
+}
+
 export function textQuery(workspaceId: string, instanceId: string, {path, volume}: FileAddress) {
     return queryOptions({
         queryKey: ["live", workspaceId, instanceId, "text", volume ?? "", path],

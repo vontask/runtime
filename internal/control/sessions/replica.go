@@ -167,6 +167,6 @@ func endBoth(err error, streams ...*channel.Stream) {
 	errors.As(err, &reason)
 
 	for _, stream := range streams {
-		stream.End(reason.Code, reason.Message)
+		stream.EndDetailed(reason.Code, reason.Message, reason.Details)
 	}
 }

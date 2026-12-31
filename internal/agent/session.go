@@ -142,7 +142,7 @@ func (agent *Agent) dismiss(stream *channel.Stream, session protocol.Session, er
 	var refusal *files.Refusal
 
 	if errors.As(err, &refusal) {
-		stream.End(refusal.Code, refusal.Message)
+		stream.EndDetailed(refusal.Code, refusal.Message, refusal.Details)
 
 		return
 	}

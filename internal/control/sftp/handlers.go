@@ -47,7 +47,7 @@ func errorBase(code string) error {
 	switch code {
 	case "file_not_found", "not_found", "volume_missing":
 		return pkgsftp.ErrSSHFxNoSuchFile
-	case "forbidden", "path_managed", "secret_protected", "approval_required", "unauthenticated",
+	case "forbidden", "path_managed", "path_protected", "secret_protected", "approval_required", "unauthenticated",
 		"fresh_sign_in_required", "credentials_rejected", "second_factor_required":
 		return pkgsftp.ErrSSHFxPermissionDenied
 	case "unsupported":
@@ -61,7 +61,7 @@ func mapFailure(_ int, code string) error {
 	switch code {
 	case "file_not_found", "not_found", "volume_missing", "path_invalid":
 		return described(errorBase(code), code)
-	case "forbidden", "path_managed", "secret_protected", "approval_required", "unauthenticated",
+	case "forbidden", "path_managed", "path_protected", "secret_protected", "approval_required", "unauthenticated",
 		"fresh_sign_in_required", "credentials_rejected", "second_factor_required", "path_linked",
 		"path_special", "not_deployed", "instance_busy", "file_changed", "file_exists", "instance_stopped",
 		"file_too_large", "archive_invalid", "unsupported":

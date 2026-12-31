@@ -112,6 +112,19 @@ export function describeChange(change: Change, directory: Directory): string {
             return "Remove access to one instance";
         case "instance_access.approve":
             return "Approve access to included instances";
+        case "protection.create": {
+            const guarded: string = change.protection?.path === undefined
+                ? "a path"
+                : change.protection.path === ""
+                    ? "a whole place"
+                    : change.protection.path;
+
+            const where: string | undefined = nameScope(change.protection?.scopeId);
+
+            return `Protect ${guarded} on ${where ?? "an instance"}`;
+        }
+        case "protection.delete":
+            return "Remove a protected path";
     }
 }
 
@@ -163,5 +176,15 @@ export function readDemand(change: Change, {findPolicy, findGrant}: Directory): 
         case "webhook.update":
         case "webhook.delete":
             return {permission: "policy.manage", place: {}};
+        case "protection.create": {
+            const scope: string | undefined = change.protection?.scopeId;
+
+            return {
+                permission: "policy.manage",
+                place: scope === undefined ? undefined : {scopeId: scope},
+            };
+        }
+        case "protection.delete":
+            return {permission: "policy.manage", place: undefined};
     }
 }

@@ -178,6 +178,7 @@ An `administration` policy covers these changes at its scope, beneath it, and ab
 - handing external backups over to Runtime's retention;
 - enabling, disabling, or deleting an audit destination;
 - enabling, disabling, or deleting a webhook, and changing the events that an enabled one gets;
+- creating or deleting an administrator-protected path;
 - moving a scope.
 
 Without such a policy they are made directly, except that a scope move always takes every policy of any kind above the

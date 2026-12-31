@@ -65,6 +65,14 @@ func (tree *Tree) Copy(
 		return nil, err
 	}
 
+	if err := tree.overlaps(name); err != nil {
+		return nil, err
+	}
+
+	if err := tree.overlaps(target); err != nil {
+		return nil, err
+	}
+
 	owned, err := tree.claims()
 
 	if err != nil {

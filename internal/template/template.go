@@ -10,6 +10,8 @@ import (
 	"fmt"
 	"io"
 	"unicode/utf8"
+
+	"github.com/vontask/runtime/internal/protection"
 )
 
 const (
@@ -39,6 +41,10 @@ type Definition struct {
 	Files []File `json:"files,omitempty"`
 
 	Variables []Variable `json:"variables,omitempty"`
+
+	// Protected lists data paths that delegated users cannot read or change while an application pins this version.
+	// Its settings paths and volumes are protected as well; see application-templates.md.
+	Protected []protection.Pattern `json:"protected,omitempty"`
 }
 
 // File becomes part of the release like a file entry. Exactly one of Text and Base64 is set.
@@ -101,10 +107,18 @@ func Parse(content []byte) (Definition, error) {
 }
 
 func (definition Definition) check() error {
-	if len(definition.Files) > fileLimit || len(definition.Variables) > variableLimit {
+	if len(definition.Files) > fileLimit || len(definition.Variables) > variableLimit ||
+		len(definition.Protected) > protection.PatternLimit {
 		return fmt.Errorf(
-			"%w: it may have at most %d files and %d variables", ErrInvalid, fileLimit, variableLimit,
+			"%w: it may have at most %d files, %d variables, and %d protected paths",
+			ErrInvalid, fileLimit, variableLimit, protection.PatternLimit,
 		)
+	}
+
+	for index, pattern := range definition.Protected {
+		if err := protection.Validate(pattern); err != nil {
+			return fmt.Errorf("%w: protected.%d: %w", ErrInvalid, index, err)
+		}
 	}
 
 	for _, file := range definition.Files {

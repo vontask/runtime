@@ -58,10 +58,24 @@ func (handler *Handler) ListFiles(
 
 	defer opened.Close()
 
-	entries := make([]generated.FileEntry, len(reply.Entries))
+	entries := make([]generated.FileEntry, 0, len(reply.Entries))
 
-	for index, entry := range reply.Entries {
-		entries[index] = describeEntry(entry)
+	for _, entry := range reply.Entries {
+		full := path.Join(request.Path, entry.Name)
+
+		visible, protected := opened.admitted.visible(request.Volume, full)
+		if !visible {
+			continue
+		}
+
+		described := describeEntry(entry)
+
+		if protected {
+			value := true
+			described.Protected = &value
+		}
+
+		entries = append(entries, described)
 	}
 
 	httpapi.Respond(w, r, http.StatusOK, generated.FileListing{
@@ -88,6 +102,13 @@ func (handler *Handler) inspect(
 
 	if err == nil {
 		err = CheckVolume(r.Context(), handler.pool, instance, admitted.agent, request.Volume)
+	}
+
+	switch request.Action {
+	case protocol.FileList, protocol.FileRead, protocol.FileSearch:
+		if err == nil {
+			err = handler.protectPath(admitted, request.Volume, request.Path)
+		}
 	}
 
 	if err != nil {
@@ -369,6 +390,22 @@ func (handler *Handler) SearchFiles(
 
 	defer opened.Close()
 
+	kept := reply.Matches[:0]
+
+	for _, match := range reply.Matches {
+		visible, _ := opened.admitted.visible(request.Volume, path.Join(root, match.Path))
+
+		if !visible {
+			reply.Skipped++
+
+			continue
+		}
+
+		kept = append(kept, match)
+	}
+
+	reply.Matches = kept
+
 	names := make([]string, 0, 8)
 
 	if filter.Name != "" {
@@ -429,7 +466,14 @@ func (handler *Handler) SearchFiles(
 	matches := make([]generated.FileMatch, len(reply.Matches))
 
 	for index, match := range reply.Matches {
-		matches[index] = generated.FileMatch{Path: match.Path, Entry: describeEntry(match.Entry)}
+		described := describeEntry(match.Entry)
+
+		if _, protected := opened.admitted.visible(request.Volume, path.Join(root, match.Path)); protected {
+			value := true
+			described.Protected = &value
+		}
+
+		matches[index] = generated.FileMatch{Path: match.Path, Entry: described}
 
 		if len(match.Lines) > 0 {
 			lines := make([]generated.FileLine, len(match.Lines))

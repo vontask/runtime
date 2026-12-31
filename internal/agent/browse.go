@@ -103,6 +103,7 @@ func (agent *Agent) inside(item *instance, session protocol.Session) (*files.Tre
 		return files.Open(location, files.Options{
 			Claims: func() (map[string]bool, error) { return nil, nil },
 			Reveal: session.Reveal, Entries: agent.entries(session.File), Mark: mark, Fetcher: agent.settings.fetch,
+			Volume: volume, Protected: session.Protected,
 		})
 	}
 
@@ -113,13 +114,14 @@ func (agent *Agent) inside(item *instance, session protocol.Session) (*files.Tre
 	item.mutex.Unlock()
 
 	return files.Open(location, files.Options{
-		Claims:  func() (map[string]bool, error) { return deploy.Claims(item.directory) },
-		Drifted: drifted,
-		Reveal:  session.Reveal,
-		Managed: session.Managed,
-		Entries: agent.entries(session.File),
-		Mark:    mark,
-		Fetcher: agent.settings.fetch,
+		Claims:    func() (map[string]bool, error) { return deploy.Claims(item.directory) },
+		Drifted:   drifted,
+		Reveal:    session.Reveal,
+		Managed:   session.Managed,
+		Entries:   agent.entries(session.File),
+		Mark:      mark,
+		Fetcher:   agent.settings.fetch,
+		Protected: session.Protected,
 	})
 }
 

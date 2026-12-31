@@ -1,6 +1,10 @@
 package protocol
 
-import "time"
+import (
+	"time"
+
+	"github.com/vontask/runtime/internal/protection"
+)
 
 const (
 	// PathSessions is where an agent opens its session channel.
@@ -47,6 +51,10 @@ type Session struct {
 
 	// Managed allows changes to files that the active release owns.
 	Managed bool `json:"managed,omitempty"`
+
+	// Protected holds the template and administrator rules that this session must enforce. The server leaves it empty
+	// only when the caller is exempt, so the agent refuses protected paths even if the server check is bypassed.
+	Protected []protection.Rule `json:"protected,omitempty"`
 
 	Console *ConsoleRequest `json:"console,omitempty"`
 

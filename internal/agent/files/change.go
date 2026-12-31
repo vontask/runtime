@@ -301,6 +301,10 @@ func (tree *Tree) Create(name string) error {
 		return err
 	}
 
+	if err := tree.blocked(name); err != nil {
+		return err
+	}
+
 	if err := tree.obstruct(name); err != nil {
 		return err
 	}
@@ -350,6 +354,14 @@ func (tree *Tree) Move(name string, target string, replace bool) error {
 	}
 
 	if err := tree.admit(name, target); err != nil {
+		return err
+	}
+
+	if err := tree.overlaps(name); err != nil {
+		return err
+	}
+
+	if err := tree.overlaps(target); err != nil {
 		return err
 	}
 
@@ -433,6 +445,12 @@ func (tree *Tree) Delete(names []string) (int, func() error, error) {
 
 	if err := tree.admit(names...); err != nil {
 		return 0, erase, err
+	}
+
+	for _, name := range names {
+		if err := tree.overlaps(name); err != nil {
+			return 0, erase, err
+		}
 	}
 
 	for _, name := range names {

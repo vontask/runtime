@@ -526,7 +526,15 @@ The API document and the ledger of audit actions are shared. The first workstrea
   `internal/control/fleet/migrations_test.go::TestRelocationMovesOneWriterAndKeepsSourceData`,
   `internal/command/session_test.go::TestFileFetchSendsTheAddressAndDestination`,
   `web/tests/unit/files.test.ts`, `web/tests/visual/screens.spec.ts`)
-- [ ] Data paths a template or administrator protects from delegated users
+- [x] Data paths a template or administrator protects from delegated users. **Verified:** template settings paths,
+  declared volumes, and explicit template patterns; administrator rules at workspace, group, application, and instance
+  level; effective resolution at request time; every file operation, transfers, and SFTP; listing, search, copy, move,
+  archive, mode, case, Unicode, and traversal checks; exemption with `policy.manage`; administration-policy proposals,
+  audit, and events; and non-interference of backups and system operations
+  (`internal/protection/protection_test.go`, `internal/agent/files/protection_test.go`,
+  `internal/control/protections/protections_test.go`, `internal/control/sessions/protected_test.go`,
+  `internal/control/transfers/protection_test.go`, `internal/command/protection_test.go`,
+  `web/tests/unit/protection.test.ts`, `web/tests/visual/screens.spec.ts`)
 - [x] Live file changes subject to ownership, permissions, and governance
 - [ ] Live file changes subject to Loop
 - [x] Console and file screens in the dashboard

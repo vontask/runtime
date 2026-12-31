@@ -27,6 +27,7 @@ import (
 	"github.com/vontask/runtime/internal/control/fault"
 	"github.com/vontask/runtime/internal/control/replica"
 	"github.com/vontask/runtime/internal/control/sessions"
+	"github.com/vontask/runtime/internal/protection"
 )
 
 const (
@@ -127,6 +128,14 @@ type Options struct {
 	// Gate may be nil when nothing changes files of instances.
 	Gate Gate
 
+	// Rules resolves the effective template and administrator protections of one instance.
+	Rules func(
+		ctx context.Context,
+		source database.Source,
+		workspace uuid.UUID,
+		instance uuid.UUID,
+	) ([]protection.Rule, error)
+
 	// Archives limits folders that are packed while they are sent.
 	Archives sessions.Archives
 
@@ -151,6 +160,13 @@ type Handler struct {
 	limits Limits
 
 	gate Gate
+
+	rules func(
+		ctx context.Context,
+		source database.Source,
+		workspace uuid.UUID,
+		instance uuid.UUID,
+	) ([]protection.Rule, error)
 
 	archives sessions.Archives
 
@@ -198,7 +214,7 @@ func NewHandler(pool *pgxpool.Pool, options Options) *Handler {
 	}
 
 	handler := &Handler{
-		pool: pool, limits: limits, gate: options.Gate, archives: options.Archives, address: options.Address, signer: replica.NewSigner(replicaPurpose, options.Masters),
+		pool: pool, limits: limits, gate: options.Gate, rules: options.Rules, archives: options.Archives, address: options.Address, signer: replica.NewSigner(replicaPurpose, options.Masters),
 		client: &http.Client{Transport: transport}, closing: options.Closing,
 		logger: options.Logger, publishers: map[string]Publisher{}, signals: newSwitchboard(pool),
 		slots: newSlots(limits.Slots), desks: map[uuid.UUID]*desk{}, queues: map[uuid.UUID]int{},

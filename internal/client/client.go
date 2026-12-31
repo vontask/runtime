@@ -2100,6 +2100,8 @@ const (
 	ActionPolicyCreate          ProposalAction = "policy.create"
 	ActionPolicyDelete          ProposalAction = "policy.delete"
 	ActionPolicyUpdate          ProposalAction = "policy.update"
+	ActionProtectionCreate      ProposalAction = "protection.create"
+	ActionProtectionDelete      ProposalAction = "protection.delete"
 	ActionRetentionUpdate       ProposalAction = "retention.update"
 	ActionRoleUpdate            ProposalAction = "role.update"
 	ActionScopeMove             ProposalAction = "scope.move"
@@ -2143,6 +2145,10 @@ func (e ProposalAction) Valid() bool {
 	case ActionPolicyDelete:
 		return true
 	case ActionPolicyUpdate:
+		return true
+	case ActionProtectionCreate:
+		return true
+	case ActionProtectionDelete:
 		return true
 	case ActionRetentionUpdate:
 		return true
@@ -5203,6 +5209,25 @@ type EffectivePolicy struct {
 	Sources []PolicySource `json:"sources"`
 }
 
+// EffectiveProtectedPath defines model for EffectiveProtectedPath.
+type EffectiveProtectedPath struct {
+	Path string `json:"path"`
+
+	// RuleID Present for an administrator rule.
+	RuleID *openapi_types.UUID `json:"ruleId,omitempty"`
+
+	// Source Names the template version or administrator rule that protects the path.
+	Source string `json:"source"`
+
+	// Volume Empty for the live directory, * for every place, or a volume name.
+	Volume string `json:"volume"`
+}
+
+// EffectiveProtectedPathPage defines model for EffectiveProtectedPathPage.
+type EffectiveProtectedPathPage struct {
+	Items []EffectiveProtectedPath `json:"items"`
+}
+
 // EffectiveVariable defines model for EffectiveVariable.
 type EffectiveVariable struct {
 	Name       string     `json:"name"`
@@ -5422,6 +5447,9 @@ type FileEntry struct {
 	Mode       int       `json:"mode"`
 	ModifiedAt time.Time `json:"modifiedAt"`
 	Name       string    `json:"name"`
+
+	// Protected A template or administrator rule protects this path. Present on entries visible to an exempt caller.
+	Protected *bool `json:"protected,omitempty"`
 
 	// Rendered Runtime wrote variables into the file, or into one inside the folder, so it may hold secrets.
 	Rendered bool `json:"rendered"`
@@ -7201,8 +7229,9 @@ type ProposalChange struct {
 	Mapping       *GroupMappingCreate  `json:"mapping,omitempty"`
 
 	// ParentID The new parent of a moved scope.
-	ParentID *openapi_types.UUID `json:"parentId,omitempty"`
-	Policy   *PolicyCreate       `json:"policy,omitempty"`
+	ParentID   *openapi_types.UUID  `json:"parentId,omitempty"`
+	Policy     *PolicyCreate        `json:"policy,omitempty"`
+	Protection *ProtectedPathCreate `json:"protection,omitempty"`
 
 	// ResourceID The policy, grant, user, scope, audit destination, webhook, role, group mapping, group, or grant on an instance to change.
 	ResourceID *openapi_types.UUID `json:"resourceId,omitempty"`
@@ -7235,6 +7264,48 @@ type ProposalPage struct {
 
 // ProposalState defines model for ProposalState.
 type ProposalState string
+
+// ProtectedPath An administrator rule that protects a path from delegated file access.
+type ProtectedPath struct {
+	// Author Who performed an action. The name is the one recorded at the time.
+	Author    Actor              `json:"author"`
+	CreatedAt time.Time          `json:"createdAt"`
+	ID        openapi_types.UUID `json:"id"`
+
+	// InstanceID The one instance the rule covers. Absent for a scope rule.
+	InstanceID *openapi_types.UUID `json:"instanceId,omitempty"`
+	Note       *string             `json:"note,omitempty"`
+
+	// Path A relative path pattern. A rule protects its path and everything beneath it.
+	Path string `json:"path"`
+
+	// ScopeID The scope whose instances the rule covers. Absent for an instance rule.
+	ScopeID *openapi_types.UUID `json:"scopeId,omitempty"`
+
+	// Volume Empty for the live directory, * for every place, or a volume name.
+	Volume string `json:"volume"`
+}
+
+// ProtectedPathCreate defines model for ProtectedPathCreate.
+type ProtectedPathCreate struct {
+	// InstanceID The one instance to protect. Exactly one of scopeId and instanceId is required.
+	InstanceID *openapi_types.UUID `json:"instanceId,omitempty"`
+	Note       *string             `json:"note,omitempty"`
+
+	// Path A relative path pattern, or empty for the whole place. * and ? match within one segment; ** is refused.
+	Path string `json:"path"`
+
+	// ScopeID The workspace root, group, or application to protect. Exactly one of scopeId and instanceId is required.
+	ScopeID *openapi_types.UUID `json:"scopeId,omitempty"`
+
+	// Volume Empty for the live directory, * for every place, or a volume name.
+	Volume *string `json:"volume,omitempty"`
+}
+
+// ProtectedPathPage defines model for ProtectedPathPage.
+type ProtectedPathPage struct {
+	Items []ProtectedPath `json:"items"`
+}
 
 // Provenance defines model for Provenance.
 type Provenance struct {
@@ -10100,6 +10171,12 @@ type ListProposalDecisionsParams struct {
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
+// ListProtectedPathsParams defines parameters for ListProtectedPaths.
+type ListProtectedPathsParams struct {
+	ScopeID    *openapi_types.UUID `form:"scopeId,omitempty" json:"scopeId,omitempty"`
+	InstanceID *openapi_types.UUID `form:"instanceId,omitempty" json:"instanceId,omitempty"`
+}
+
 // ListQuotasParams defines parameters for ListQuotas.
 type ListQuotasParams struct {
 	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
@@ -10740,6 +10817,9 @@ type OverrideProposalJSONRequestBody = OverrideCreate
 
 // RejectProposalJSONRequestBody defines body for RejectProposal for application/json ContentType.
 type RejectProposalJSONRequestBody = CommentCreate
+
+// CreateProtectedPathJSONRequestBody defines body for CreateProtectedPath for application/json ContentType.
+type CreateProtectedPathJSONRequestBody = ProtectedPathCreate
 
 // CreateQuotaJSONRequestBody defines body for CreateQuota for application/json ContentType.
 type CreateQuotaJSONRequestBody = QuotaCreate
@@ -13184,6 +13264,13 @@ type ClientInterface interface {
 	// Corresponds with PUT /workspaces/{workspaceId}/instances/{instanceId}/labels (the `SetInstanceLabels` operationId).
 	SetInstanceLabels(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, body SetInstanceLabelsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListInstanceProtectedPaths List the protected paths that apply to one instance.
+	//
+	// Needs `instance.read`. Shows both administrator rules and the protections of the instance's effective template configuration, with the source of each rule. No secret value is included.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/instances/{instanceId}/protected-paths (the `ListInstanceProtectedPaths` operationId).
+	ListInstanceProtectedPaths(ctx context.Context, workspaceID WorkspaceID, instanceID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetInstanceUsage Report what an instance uses now and used in the last day.
 	//
 	// Needs `instance.read`. Returns the latest measurement as `current` with its freshness and unknown metrics, and the kept five-minute points summarized over the chosen range. A value that was not measured is absent and named in `unknown`; it is never zero. A stale measurement stays visible with `fresh: false`.
@@ -13531,6 +13618,38 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /workspaces/{workspaceId}/proposals/{proposalId}/reject (the `RejectProposal` operationId).
 	RejectProposal(ctx context.Context, workspaceID WorkspaceID, proposalID ProposalPath, body RejectProposalJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListProtectedPaths List administrator-protected paths.
+	//
+	// Lists the administrator rules the caller may manage. Template protections are resolved from effective configuration and appear through the instance's effective protected paths instead.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/protected-paths (the `ListProtectedPaths` operationId).
+	ListProtectedPaths(ctx context.Context, workspaceID WorkspaceID, params *ListProtectedPathsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateProtectedPathWithBody Protect a path from delegated file access.
+	//
+	// Needs `policy.manage` at the target. Exactly one of `scopeId` and `instanceId` is required. A rule at a scope reaches applications beneath it and instances included in its groups. An administration policy can require approval. The most restrictive rule applies, and template or draft edits cannot remove an administrator rule.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/protected-paths (the `CreateProtectedPath` operationId).
+	CreateProtectedPathWithBody(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateProtectedPath Protect a path from delegated file access.
+	//
+	// Needs `policy.manage` at the target. Exactly one of `scopeId` and `instanceId` is required. A rule at a scope reaches applications beneath it and instances included in its groups. An administration policy can require approval. The most restrictive rule applies, and template or draft edits cannot remove an administrator rule.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/protected-paths (the `CreateProtectedPath` operationId).
+	CreateProtectedPath(ctx context.Context, workspaceID WorkspaceID, body CreateProtectedPathJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteProtectedPath Remove an administrator-protected path.
+	//
+	// Needs `policy.manage` at the rule's target. An administration policy can require approval.
+	//
+	// Corresponds with DELETE /workspaces/{workspaceId}/protected-paths/{protectedPathId} (the `DeleteProtectedPath` operationId).
+	DeleteProtectedPath(ctx context.Context, workspaceID WorkspaceID, protectedPathID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListQuotas List delegated quotas, newest first.
 	//
@@ -19900,6 +20019,23 @@ func (c *Client) SetInstanceLabels(ctx context.Context, workspaceID WorkspaceID,
 	return c.Client.Do(req)
 }
 
+// ListInstanceProtectedPaths List the protected paths that apply to one instance.
+//
+// Needs `instance.read`. Shows both administrator rules and the protections of the instance's effective template configuration, with the source of each rule. No secret value is included.
+//
+// Corresponds with GET /workspaces/{workspaceId}/instances/{instanceId}/protected-paths (the `ListInstanceProtectedPaths` operationId).
+func (c *Client) ListInstanceProtectedPaths(ctx context.Context, workspaceID WorkspaceID, instanceID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListInstanceProtectedPathsRequest(c.Server, workspaceID, instanceID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetInstanceUsage Report what an instance uses now and used in the last day.
 //
 // Needs `instance.read`. Returns the latest measurement as `current` with its freshness and unknown metrics, and the kept five-minute points summarized over the chosen range. A value that was not measured is absent and named in `unknown`; it is never zero. A stale measurement stays visible with `fresh: false`.
@@ -20718,6 +20854,78 @@ func (c *Client) RejectProposalWithBody(ctx context.Context, workspaceID Workspa
 // Corresponds with POST /workspaces/{workspaceId}/proposals/{proposalId}/reject (the `RejectProposal` operationId).
 func (c *Client) RejectProposal(ctx context.Context, workspaceID WorkspaceID, proposalID ProposalPath, body RejectProposalJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewRejectProposalRequest(c.Server, workspaceID, proposalID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListProtectedPaths List administrator-protected paths.
+//
+// Lists the administrator rules the caller may manage. Template protections are resolved from effective configuration and appear through the instance's effective protected paths instead.
+//
+// Corresponds with GET /workspaces/{workspaceId}/protected-paths (the `ListProtectedPaths` operationId).
+func (c *Client) ListProtectedPaths(ctx context.Context, workspaceID WorkspaceID, params *ListProtectedPathsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListProtectedPathsRequest(c.Server, workspaceID, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateProtectedPathWithBody Protect a path from delegated file access.
+//
+// Needs `policy.manage` at the target. Exactly one of `scopeId` and `instanceId` is required. A rule at a scope reaches applications beneath it and instances included in its groups. An administration policy can require approval. The most restrictive rule applies, and template or draft edits cannot remove an administrator rule.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/protected-paths (the `CreateProtectedPath` operationId).
+func (c *Client) CreateProtectedPathWithBody(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateProtectedPathRequestWithBody(c.Server, workspaceID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateProtectedPath Protect a path from delegated file access.
+//
+// Needs `policy.manage` at the target. Exactly one of `scopeId` and `instanceId` is required. A rule at a scope reaches applications beneath it and instances included in its groups. An administration policy can require approval. The most restrictive rule applies, and template or draft edits cannot remove an administrator rule.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/protected-paths (the `CreateProtectedPath` operationId).
+func (c *Client) CreateProtectedPath(ctx context.Context, workspaceID WorkspaceID, body CreateProtectedPathJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateProtectedPathRequest(c.Server, workspaceID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteProtectedPath Remove an administrator-protected path.
+//
+// Needs `policy.manage` at the rule's target. An administration policy can require approval.
+//
+// Corresponds with DELETE /workspaces/{workspaceId}/protected-paths/{protectedPathId} (the `DeleteProtectedPath` operationId).
+func (c *Client) DeleteProtectedPath(ctx context.Context, workspaceID WorkspaceID, protectedPathID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteProtectedPathRequest(c.Server, workspaceID, protectedPathID)
 	if err != nil {
 		return nil, err
 	}
@@ -36151,6 +36359,47 @@ func NewSetInstanceLabelsRequestWithBody(server string, workspaceID WorkspaceID,
 	return req, nil
 }
 
+// NewListInstanceProtectedPathsRequest constructs an http.Request for the ListInstanceProtectedPaths method
+func NewListInstanceProtectedPathsRequest(server string, workspaceID WorkspaceID, instanceID openapi_types.UUID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "instanceId", instanceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/instances/" + pathParam1 + "/protected-paths"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetInstanceUsageRequest constructs an http.Request for the GetInstanceUsage method
 func NewGetInstanceUsageRequest(server string, workspaceID WorkspaceID, instanceID openapi_types.UUID, params *GetInstanceUsageParams) (*http.Request, error) {
 	var err error
@@ -38374,6 +38623,167 @@ func NewRejectProposalRequestWithBody(server string, workspaceID WorkspaceID, pr
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewListProtectedPathsRequest constructs an http.Request for the ListProtectedPaths method
+func NewListProtectedPathsRequest(server string, workspaceID WorkspaceID, params *ListProtectedPathsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/protected-paths"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.ScopeID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "scopeId", *params.ScopeID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.InstanceID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "instanceId", *params.InstanceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreateProtectedPathRequest calls the generic CreateProtectedPath builder with application/json body
+func NewCreateProtectedPathRequest(server string, workspaceID WorkspaceID, body CreateProtectedPathJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateProtectedPathRequestWithBody(server, workspaceID, "application/json", bodyReader)
+}
+
+// NewCreateProtectedPathRequestWithBody constructs an http.Request for the CreateProtectedPath method, with any body, and a specified content type
+func NewCreateProtectedPathRequestWithBody(server string, workspaceID WorkspaceID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/protected-paths"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDeleteProtectedPathRequest constructs an http.Request for the DeleteProtectedPath method
+func NewDeleteProtectedPathRequest(server string, workspaceID WorkspaceID, protectedPathID openapi_types.UUID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "protectedPathId", protectedPathID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/protected-paths/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
 
 	return req, nil
 }
@@ -47477,6 +47887,15 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PUT /workspaces/{workspaceId}/instances/{instanceId}/labels (the `SetInstanceLabels` operationId).
 	SetInstanceLabelsWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, body SetInstanceLabelsJSONRequestBody, reqEditors ...RequestEditorFn) (*SetInstanceLabelsResponse, error)
 
+	// ListInstanceProtectedPathsWithResponse List the protected paths that apply to one instance.
+	//
+	// Needs `instance.read`. Shows both administrator rules and the protections of the instance's effective template configuration, with the source of each rule. No secret value is included.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/instances/{instanceId}/protected-paths (the `ListInstanceProtectedPaths` operationId).
+	ListInstanceProtectedPathsWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID openapi_types.UUID, reqEditors ...RequestEditorFn) (*ListInstanceProtectedPathsResponse, error)
+
 	// GetInstanceUsageWithResponse Report what an instance uses now and used in the last day.
 	//
 	// Needs `instance.read`. Returns the latest measurement as `current` with its freshness and unknown metrics, and the kept five-minute points summarized over the chosen range. A value that was not measured is absent and named in `unknown`; it is never zero. A stale measurement stays visible with `fresh: false`.
@@ -47872,6 +48291,42 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /workspaces/{workspaceId}/proposals/{proposalId}/reject (the `RejectProposal` operationId).
 	RejectProposalWithResponse(ctx context.Context, workspaceID WorkspaceID, proposalID ProposalPath, body RejectProposalJSONRequestBody, reqEditors ...RequestEditorFn) (*RejectProposalResponse, error)
+
+	// ListProtectedPathsWithResponse List administrator-protected paths.
+	//
+	// Lists the administrator rules the caller may manage. Template protections are resolved from effective configuration and appear through the instance's effective protected paths instead.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/protected-paths (the `ListProtectedPaths` operationId).
+	ListProtectedPathsWithResponse(ctx context.Context, workspaceID WorkspaceID, params *ListProtectedPathsParams, reqEditors ...RequestEditorFn) (*ListProtectedPathsResponse, error)
+
+	// CreateProtectedPathWithBodyWithResponse Protect a path from delegated file access.
+	//
+	// Needs `policy.manage` at the target. Exactly one of `scopeId` and `instanceId` is required. A rule at a scope reaches applications beneath it and instances included in its groups. An administration policy can require approval. The most restrictive rule applies, and template or draft edits cannot remove an administrator rule.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/protected-paths (the `CreateProtectedPath` operationId).
+	CreateProtectedPathWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateProtectedPathResponse, error)
+
+	// CreateProtectedPathWithResponse Protect a path from delegated file access.
+	//
+	// Needs `policy.manage` at the target. Exactly one of `scopeId` and `instanceId` is required. A rule at a scope reaches applications beneath it and instances included in its groups. An administration policy can require approval. The most restrictive rule applies, and template or draft edits cannot remove an administrator rule.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/protected-paths (the `CreateProtectedPath` operationId).
+	CreateProtectedPathWithResponse(ctx context.Context, workspaceID WorkspaceID, body CreateProtectedPathJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateProtectedPathResponse, error)
+
+	// DeleteProtectedPathWithResponse Remove an administrator-protected path.
+	//
+	// Needs `policy.manage` at the rule's target. An administration policy can require approval.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /workspaces/{workspaceId}/protected-paths/{protectedPathId} (the `DeleteProtectedPath` operationId).
+	DeleteProtectedPathWithResponse(ctx context.Context, workspaceID WorkspaceID, protectedPathID openapi_types.UUID, reqEditors ...RequestEditorFn) (*DeleteProtectedPathResponse, error)
 
 	// ListQuotasWithResponse List delegated quotas, newest first.
 	//
@@ -59575,6 +60030,54 @@ func (r SetInstanceLabelsResponse) ContentType() string {
 	return ""
 }
 
+type ListInstanceProtectedPathsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *EffectiveProtectedPathPage
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListInstanceProtectedPathsResponse) GetJSON200() *EffectiveProtectedPathPage {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListInstanceProtectedPathsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListInstanceProtectedPathsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListInstanceProtectedPathsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListInstanceProtectedPathsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListInstanceProtectedPathsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetInstanceUsageResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -61275,6 +61778,143 @@ func (r RejectProposalResponse) ContentType() string {
 	return ""
 }
 
+type ListProtectedPathsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ProtectedPathPage
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListProtectedPathsResponse) GetJSON200() *ProtectedPathPage {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListProtectedPathsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListProtectedPathsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListProtectedPathsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListProtectedPathsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListProtectedPathsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CreateProtectedPathResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *ProtectedPath
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CreateProtectedPathResponse) GetJSON201() *ProtectedPath {
+	return r.JSON201
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r CreateProtectedPathResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateProtectedPathResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateProtectedPathResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateProtectedPathResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateProtectedPathResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeleteProtectedPathResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r DeleteProtectedPathResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteProtectedPathResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteProtectedPathResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteProtectedPathResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteProtectedPathResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListQuotasResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -61422,13 +62062,6 @@ func (r PreviewQuotasResponse) ContentType() string {
 type DeleteQuotaResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
-	// JSONDefault the response for an HTTP default `application/json` response
-	JSONDefault *Error
-}
-
-// GetJSONDefault returns the response for an HTTP default `application/json` response
-func (r DeleteQuotaResponse) GetJSONDefault() *Error {
-	return r.JSONDefault
 }
 
 // GetBody returns the raw response body bytes
@@ -70862,6 +71495,21 @@ func (c *ClientWithResponses) SetInstanceLabelsWithResponse(ctx context.Context,
 	return ParseSetInstanceLabelsResponse(rsp)
 }
 
+// ListInstanceProtectedPathsWithResponse List the protected paths that apply to one instance.
+//
+// Needs `instance.read`. Shows both administrator rules and the protections of the instance's effective template configuration, with the source of each rule. No secret value is included.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/instances/{instanceId}/protected-paths (the `ListInstanceProtectedPaths` operationId).
+func (c *ClientWithResponses) ListInstanceProtectedPathsWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID openapi_types.UUID, reqEditors ...RequestEditorFn) (*ListInstanceProtectedPathsResponse, error) {
+	rsp, err := c.ListInstanceProtectedPaths(ctx, workspaceID, instanceID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListInstanceProtectedPathsResponse(rsp)
+}
+
 // GetInstanceUsageWithResponse Report what an instance uses now and used in the last day.
 //
 // Needs `instance.read`. Returns the latest measurement as `current` with its freshness and unknown metrics, and the kept five-minute points summarized over the chosen range. A value that was not measured is absent and named in `unknown`; it is never zero. A stale measurement stays visible with `fresh: false`.
@@ -71544,6 +72192,66 @@ func (c *ClientWithResponses) RejectProposalWithResponse(ctx context.Context, wo
 		return nil, err
 	}
 	return ParseRejectProposalResponse(rsp)
+}
+
+// ListProtectedPathsWithResponse List administrator-protected paths.
+//
+// Lists the administrator rules the caller may manage. Template protections are resolved from effective configuration and appear through the instance's effective protected paths instead.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/protected-paths (the `ListProtectedPaths` operationId).
+func (c *ClientWithResponses) ListProtectedPathsWithResponse(ctx context.Context, workspaceID WorkspaceID, params *ListProtectedPathsParams, reqEditors ...RequestEditorFn) (*ListProtectedPathsResponse, error) {
+	rsp, err := c.ListProtectedPaths(ctx, workspaceID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListProtectedPathsResponse(rsp)
+}
+
+// CreateProtectedPathWithBodyWithResponse Protect a path from delegated file access.
+//
+// Needs `policy.manage` at the target. Exactly one of `scopeId` and `instanceId` is required. A rule at a scope reaches applications beneath it and instances included in its groups. An administration policy can require approval. The most restrictive rule applies, and template or draft edits cannot remove an administrator rule.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/protected-paths (the `CreateProtectedPath` operationId).
+func (c *ClientWithResponses) CreateProtectedPathWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateProtectedPathResponse, error) {
+	rsp, err := c.CreateProtectedPathWithBody(ctx, workspaceID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateProtectedPathResponse(rsp)
+}
+
+// CreateProtectedPathWithResponse Protect a path from delegated file access.
+//
+// Needs `policy.manage` at the target. Exactly one of `scopeId` and `instanceId` is required. A rule at a scope reaches applications beneath it and instances included in its groups. An administration policy can require approval. The most restrictive rule applies, and template or draft edits cannot remove an administrator rule.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/protected-paths (the `CreateProtectedPath` operationId).
+func (c *ClientWithResponses) CreateProtectedPathWithResponse(ctx context.Context, workspaceID WorkspaceID, body CreateProtectedPathJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateProtectedPathResponse, error) {
+	rsp, err := c.CreateProtectedPath(ctx, workspaceID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateProtectedPathResponse(rsp)
+}
+
+// DeleteProtectedPathWithResponse Remove an administrator-protected path.
+//
+// Needs `policy.manage` at the rule's target. An administration policy can require approval.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /workspaces/{workspaceId}/protected-paths/{protectedPathId} (the `DeleteProtectedPath` operationId).
+func (c *ClientWithResponses) DeleteProtectedPathWithResponse(ctx context.Context, workspaceID WorkspaceID, protectedPathID openapi_types.UUID, reqEditors ...RequestEditorFn) (*DeleteProtectedPathResponse, error) {
+	rsp, err := c.DeleteProtectedPath(ctx, workspaceID, protectedPathID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteProtectedPathResponse(rsp)
 }
 
 // ListQuotasWithResponse List delegated quotas, newest first.
@@ -80898,6 +81606,39 @@ func ParseSetInstanceLabelsResponse(rsp *http.Response) (*SetInstanceLabelsRespo
 	return response, nil
 }
 
+// ParseListInstanceProtectedPathsResponse parses an HTTP response from a ListInstanceProtectedPathsWithResponse call
+func ParseListInstanceProtectedPathsResponse(rsp *http.Response) (*ListInstanceProtectedPathsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListInstanceProtectedPathsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest EffectiveProtectedPathPage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetInstanceUsageResponse parses an HTTP response from a GetInstanceUsageWithResponse call
 func ParseGetInstanceUsageResponse(rsp *http.Response) (*GetInstanceUsageResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -82067,6 +82808,101 @@ func ParseRejectProposalResponse(rsp *http.Response) (*RejectProposalResponse, e
 	return response, nil
 }
 
+// ParseListProtectedPathsResponse parses an HTTP response from a ListProtectedPathsWithResponse call
+func ParseListProtectedPathsResponse(rsp *http.Response) (*ListProtectedPathsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListProtectedPathsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ProtectedPathPage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreateProtectedPathResponse parses an HTTP response from a CreateProtectedPathWithResponse call
+func ParseCreateProtectedPathResponse(rsp *http.Response) (*CreateProtectedPathResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateProtectedPathResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest ProtectedPath
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteProtectedPathResponse parses an HTTP response from a DeleteProtectedPathWithResponse call
+func ParseDeleteProtectedPathResponse(rsp *http.Response) (*DeleteProtectedPathResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteProtectedPathResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseListQuotasResponse parses an HTTP response from a ListQuotasWithResponse call
 func ParseListQuotasResponse(rsp *http.Response) (*ListQuotasResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -82177,19 +83013,6 @@ func ParseDeleteQuotaResponse(rsp *http.Response) (*DeleteQuotaResponse, error) 
 	response := &DeleteQuotaResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
-	}
-
-	switch {
-	case rsp.StatusCode == 204:
-		break // No content-type
-
-	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
-		var dest Error
-		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
-			return nil, err
-		}
-		response.JSONDefault = &dest
-
 	}
 
 	return response, nil

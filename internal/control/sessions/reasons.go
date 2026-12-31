@@ -43,6 +43,7 @@ var statuses = map[string]int{
 	"mode_invalid":       http.StatusUnprocessableEntity,
 	"filter_invalid":     http.StatusUnprocessableEntity,
 	"secret_protected":   http.StatusForbidden,
+	"path_protected":     http.StatusForbidden,
 	"insufficient_space": http.StatusInsufficientStorage,
 
 	"url_invalid":       http.StatusUnprocessableEntity,
@@ -68,7 +69,13 @@ func translate(err error) error {
 	}
 
 	if status := statuses[reason.Code]; status != 0 {
-		return fault.New(status, reason.Code, cleanMessage(reason.Message))
+		failure := fault.New(status, reason.Code, cleanMessage(reason.Message))
+
+		if reason.Details != nil {
+			failure = failure.Detailed(reason.Details)
+		}
+
+		return failure
 	}
 
 	switch reason.Code {

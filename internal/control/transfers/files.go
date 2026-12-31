@@ -263,7 +263,15 @@ func (handler *Handler) place(
 
 	held, err := access.Held(ctx, tx, access.Request{Workspace: workspace, Scope: end.Scope, Environment: end.Environment})
 
-	return end, held, err
+	if err != nil {
+		return End{}, nil, err
+	}
+
+	if err := handler.protect(ctx, tx, workspace, &end); err != nil {
+		return End{}, nil, err
+	}
+
+	return end, held, nil
 }
 
 // describeFile records what a transfer does with a file, under the instance that holds it.

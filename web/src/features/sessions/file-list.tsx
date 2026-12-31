@@ -208,7 +208,7 @@ interface RowProps {
 
 function FileRow({place, entry, marked, onMark, onAct}: RowProps): ReactElement {
     const {access, folder, volume, download} = place;
-    const {name, kind, size, modifiedAt, drifted, rendered} = entry;
+    const {name, kind, size, modifiedAt, drifted, rendered, protected: guarded} = entry;
     const path: string = joinPath(folder, name);
     const downloadable: boolean = kind === "file" && (!rendered || access.reveal);
     const offered: boolean = downloadable || kind === "folder" || access.write;
@@ -232,6 +232,9 @@ function FileRow({place, entry, marked, onMark, onAct}: RowProps): ReactElement 
                     <EntrySource entry={entry} />
                     {drifted && (
                         <span className="block"><Status tone="warning">Edited on the machine</Status></span>
+                    )}
+                    {guarded && (
+                        <span className="block"><Status tone="warning">Protected</Status></span>
                     )}
                 </Cell>
             )}
@@ -283,7 +286,7 @@ interface NameProps {
 function EntryName({place, entry}: NameProps): ReactElement {
     const {instance, folder, volume} = place;
     const {slug} = useWorkspace();
-    const {name, kind, rendered} = entry;
+    const {name, kind, rendered, protected: guarded} = entry;
     const path: string = joinPath(folder, name);
 
     if (kind === "link" || kind === "other") {
@@ -311,7 +314,7 @@ function EntryName({place, entry}: NameProps): ReactElement {
             data-entry={name}
             className="mt-0.5 flex min-w-0 gap-2 decoration-edge underline-offset-3 hover:underline"
         >
-            <Icon name={kind === "folder" ? "group" : rendered ? "lock" : "file"} className="mt-0.5 text-ink-mute" />
+            <Icon name={kind === "folder" ? "group" : rendered || guarded ? "lock" : "file"} className="mt-0.5 text-ink-mute" />
             <span className={`font-mono text-code break-all ${kind === "folder" ? "font-semibold" : ""}`}>
                 {name}{kind === "folder" && "/"}
             </span>

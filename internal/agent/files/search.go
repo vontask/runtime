@@ -71,6 +71,10 @@ func (tree *Tree) Search(ctx context.Context, name string, filter protocol.FileF
 		return result, refuse(CodeFilter, "A search needs at least one filter.")
 	}
 
+	if err := tree.blocked(name); err != nil {
+		return result, err
+	}
+
 	if filter.Kind != "" && filter.Kind != "file" && filter.Kind != "folder" {
 		return result, refuse(CodeFilter, "A search kind must be file or folder.")
 	}
@@ -246,6 +250,14 @@ func (scan *searchScan) walk(directory *os.Root, location string) error {
 			return nil
 		}
 
+		child := path.Join(location, name)
+
+		if scan.tree.hidden(child) {
+			scan.result.Skipped++
+
+			continue
+		}
+
 		scan.result.Scanned++
 
 		info, err := directory.Lstat(name)
@@ -259,8 +271,6 @@ func (scan *searchScan) walk(directory *os.Root, location string) error {
 		if err != nil {
 			return err
 		}
-
-		child := path.Join(location, name)
 
 		entry := scan.tree.describe(info, child, scan.owned)
 

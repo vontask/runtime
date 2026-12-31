@@ -12,6 +12,7 @@ import (
 	"strings"
 
 	"github.com/vontask/runtime/internal/patch"
+	"github.com/vontask/runtime/internal/protection"
 	"github.com/vontask/runtime/internal/release"
 	"github.com/vontask/runtime/internal/template"
 )
@@ -185,6 +186,10 @@ type Result struct {
 
 	// Workload lists the entries that were merged, in order.
 	Workload []Origin
+
+	// Protected lists paths that the effective template protects from delegated file access. It is not part of the
+	// manifest digest, because protection changes nothing the application receives.
+	Protected []protection.Rule
 }
 
 // Definition is a variable's effective source. Exactly one of Literal and Secret is set.
@@ -245,6 +250,9 @@ type resolver struct {
 
 	// declared lists the variables of the pinned template.
 	declared []template.Variable
+
+	// protected holds the rules of the pinned template.
+	protected []protection.Rule
 
 	// guards maps each protected key to the first mandatory entry that protects it.
 	guards map[string]Origin
@@ -584,6 +592,7 @@ func (resolver *resolver) finish() Result {
 		Files:     make(map[string][]Origin, len(paths)),
 		Variables: resolver.variables,
 		Workload:  resolver.origins,
+		Protected: protection.Combined(resolver.protected),
 	}
 
 	var templates []Template
