@@ -41,6 +41,9 @@ type settlement struct {
 	// instance may neither run nor change here.
 	Fenced int64 `json:"fenced,omitempty"`
 
+	// Retain asks that the data of the generation named by Fenced is kept as moved data after the application stops.
+	Retain bool `json:"retain,omitempty"`
+
 	// Ports holds the host port allocated for each named port, including those of earlier releases.
 	Ports map[string]int `json:"ports,omitempty"`
 
@@ -146,6 +149,9 @@ type instance struct {
 
 	// fence is a newer placement that the control plane reported and that is not yet in the settlement.
 	fence int64
+
+	// retain asks that the fenced placement's data be kept as moved data.
+	retain bool
 }
 
 func (item *instance) acquire(ctx context.Context) error {
@@ -488,15 +494,21 @@ func (agent *Agent) evict(ctx context.Context, item *instance) error {
 
 	settled := item.settled
 	fence := item.fence
+	retain := item.retain
 
 	item.mutex.Unlock()
 
 	if fence <= max(settled.Placement, settled.Fenced) {
+		if settled.Retain && settled.Fenced > 0 {
+			return agent.retainMoved(ctx, item, settled)
+		}
+
 		return nil
 	}
 
 	settled = settled.conclude()
 	settled.Fenced = fence
+	settled.Retain = retain
 	settled.Running = false
 
 	if err := item.persist(settled); err != nil {
@@ -513,6 +525,10 @@ func (agent *Agent) evict(ctx context.Context, item *instance) error {
 
 		return provider.Stop(ctx, item.id)
 	})
+
+	if err == nil && settled.Retain {
+		err = agent.retainMoved(ctx, item, settled)
+	}
 
 	// Recovery stops the application again until that succeeds.
 	item.update(func() { item.recovered = err == nil })
@@ -617,6 +633,10 @@ func (agent *Agent) repair(ctx context.Context, item *instance) error {
 			if err := provider.Stop(ctx, item.id); err != nil {
 				return err
 			}
+		}
+
+		if settled.Retain {
+			return agent.retainMoved(ctx, item, settled)
 		}
 
 		item.update(func() { item.recovered = true })

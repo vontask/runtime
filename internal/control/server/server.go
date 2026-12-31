@@ -176,6 +176,7 @@ func New(
 		Gate:       gate,
 		Sessions:   exchange,
 		Transfers:  carrier,
+		Policy:     gate,
 	})
 
 	members := membership.NewHandler(pool, gate)

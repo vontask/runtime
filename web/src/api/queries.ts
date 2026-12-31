@@ -150,6 +150,26 @@ export function retainedQuery(workspaceId: string) {
     });
 }
 
+export function movedRetentionQuery(workspaceId: string) {
+    return queryOptions({
+        queryKey: [workspaceId, "retained", "movedRetention"],
+        queryFn: ({signal}) => unwrap(api.GET("/workspaces/{workspaceId}/retained-data/retention", {
+            signal,
+            params: {path: {workspaceId}},
+        })),
+    });
+}
+
+export function instanceMigrationsQuery(workspaceId: string, instanceId?: string) {
+    return queryOptions({
+        queryKey: [workspaceId, "instance", "migrations", instanceId ?? ""],
+        queryFn: ({signal}) => collect(cursor => unwrap(api.GET("/workspaces/{workspaceId}/instance-migrations", {
+            signal,
+            params: {path: {workspaceId}, query: {limit, cursor, instanceId}},
+        }))),
+    });
+}
+
 export function registriesQuery(workspaceId: string) {
     return queryOptions({
         queryKey: [workspaceId, "registry"],

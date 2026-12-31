@@ -4,7 +4,7 @@ import {useState} from "react";
 import type {ReactElement} from "react";
 
 import {api, unwrap, type Schema} from "@/api/client";
-import {agentsQuery, operationsQuery, retainedQuery} from "@/api/queries";
+import {agentsQuery, movedRetentionQuery, operationsQuery, retainedQuery} from "@/api/queries";
 import {useWorkspace} from "@/app/workspace";
 import {formatBytes} from "@/features/configuration/layers";
 import {Button} from "@/ui/button";
@@ -13,7 +13,7 @@ import {Field, Input} from "@/ui/field";
 import {Cell, Ledger} from "@/ui/ledger";
 import {Moment} from "@/ui/moment";
 import {Callout, Empty, Failure, Pending} from "@/ui/notice";
-import {Page} from "@/ui/page";
+import {Page, Section} from "@/ui/page";
 import {Status} from "@/ui/status";
 import {useToast} from "@/ui/toast";
 
@@ -23,6 +23,7 @@ import {ScopeLink} from "./scope-link";
 import {TakeoverDialog} from "./takeover-dialog";
 
 type Retained = Schema<"RetainedData">;
+type Moved = Schema<"MovedData">;
 type Operation = Schema<"Operation">;
 
 /** The list does not say that a deletion is under way, so the operations have to. The latest one of each counts. */
@@ -80,6 +81,11 @@ export function RetainedPage(): ReactElement {
 
     const items: readonly Retained[] | undefined = data?.items.filter(({environmentId}) => environment === undefined
         || environmentId === environment.id);
+
+    const moved: readonly Moved[] | undefined = data?.moved.filter(({environmentId}) => environment === undefined
+        || environmentId === environment.id);
+
+    const [chosenMoved, setChosenMoved] = useState<Moved>();
 
     return (
         <Page
@@ -163,13 +169,272 @@ export function RetainedPage(): ReactElement {
                     })}
                 </Ledger>
             )}
+            <MovedDataSection items={moved} names={names} onChoose={setChosenMoved} />
+            <MovedRetentionSection />
             {taken !== undefined && (
                 <TakeoverDialog item={taken} agent={names.get(taken.agentId)} onClose={() => setTakenItem(undefined)} />
             )}
             {chosen !== undefined && (
                 <EraseDialog item={chosen} agent={names.get(chosen.agentId)} onClose={() => setChosenItem(undefined)} />
             )}
+            {chosenMoved !== undefined && (
+                <MovedEraseDialog
+                    item={chosenMoved}
+                    agent={names.get(chosenMoved.agentId)}
+                    onClose={() => setChosenMoved(undefined)}
+                />
+            )}
         </Page>
+    );
+}
+
+interface MovedSectionProps {
+    readonly items: readonly Moved[] | undefined;
+    readonly names: ReadonlyMap<string, string>;
+    readonly onChoose: (item: Moved) => void;
+}
+
+function describeMoved(item: Moved): string {
+    const sizes: readonly number[] = item.volumes.flatMap(({bytes}) => bytes === undefined ? [] : [bytes]);
+    const all: readonly number[] = item.filesBytes === undefined ? sizes : [item.filesBytes, ...sizes];
+
+    if (all.length === 0) {
+        return "Not measured";
+    }
+
+    const complete: boolean = !item.files || item.filesBytes !== undefined;
+
+    return `${complete && sizes.length === item.volumes.length ? "" : "At least "}${formatBytes(
+        all.reduce((sum, size) => sum + size, 0),
+    )}`;
+}
+
+function MovedDataSection({items, names, onChoose}: MovedSectionProps): ReactElement {
+    const {environment, findEnvironment, can} = useWorkspace();
+
+    if (items === undefined) {
+        return <Section title="Data left by moves"><Pending rows={1} /></Section>;
+    }
+
+    if (items.length === 0) {
+        return (
+            <Section
+                title="Data left by moves"
+                note="A relocation keeps the files and volumes on the former machine until they are deleted or a
+                    retention rule ends."
+            >
+                <p className="py-2 text-ink-mute">
+                    {environment === undefined
+                        ? "No moved data is kept."
+                        : `No moved data is kept in ${environment.name}.`}
+                </p>
+            </Section>
+        );
+    }
+
+    return (
+        <Section
+            title="Data left by moves"
+            note="Files and volumes stay on the former machine after a relocation. Retention counts from acceptance."
+        >
+            <Ledger
+                label="Data left by moves"
+                columns={["Instance", "Application", "Machine", "Placement", "Size", "Accepted", ""]}
+            >
+                {items.map(item => {
+                    const {id, instanceName, applicationId, environmentId, agentId, placement} = item;
+                    const place = {scopeId: applicationId, environmentId};
+
+                    return (
+                        <tr key={id}>
+                            <Cell>
+                                <span className="font-mono text-code font-semibold break-all">{instanceName}</span>
+                            </Cell>
+                            <Cell label="Application">
+                                <ScopeLink scopeId={applicationId} environmentId={environmentId} />
+                                <span className="block text-note text-ink-mute">
+                                    {findEnvironment(environmentId)?.name ?? "A removed environment"}
+                                </span>
+                            </Cell>
+                            <Cell label="Machine">{names.get(agentId) ?? agentId}</Cell>
+                            <Cell label="Placement">{placement}</Cell>
+                            <Cell label="Size">{describeMoved(item)}</Cell>
+                            <Cell label="Accepted">
+                                {item.acceptedAt === undefined ? "Not yet" : <Moment at={item.acceptedAt} />}
+                            </Cell>
+                            <Cell>
+                                {can("instance.control", place) && can("file.write", place) && (
+                                    <span className="flex justify-end">
+                                        <Button
+                                            small
+                                            tone="quiet"
+                                            icon="remove"
+                                            aria-label={`Delete the moved data of ${instanceName}`}
+                                            onClick={() => onChoose(item)}
+                                        >
+                                            Delete
+                                        </Button>
+                                    </span>
+                                )}
+                            </Cell>
+                        </tr>
+                    );
+                })}
+            </Ledger>
+        </Section>
+    );
+}
+
+function MovedRetentionSection(): ReactElement {
+    const {id, can} = useWorkspace();
+    const {data, error, refetch} = useQuery(movedRetentionQuery(id));
+    const [days, setDays] = useState("");
+    const [preview, setPreview] = useState<Schema<"MovedDataRetentionPreview">>();
+    const client = useQueryClient();
+    const announce = useToast();
+    const editable: boolean = can("policy.manage");
+
+    const save = useMutation({
+        mutationFn: (value: number | null) => unwrap(api.PUT("/workspaces/{workspaceId}/retained-data/retention", {
+            params: {path: {workspaceId: id}},
+            body: {days: value},
+        })),
+        onSuccess: rule => {
+            announce(rule.days === undefined
+                ? "Moved-data retention rule removed"
+                : `Moved data is kept for ${rule.days} days after acceptance`);
+
+            setPreview(undefined);
+        },
+        onSettled: () => client.invalidateQueries({queryKey: [id, "retained"]}),
+    });
+
+    const previewing = useMutation({
+        mutationFn: (value: number) => unwrap(api.GET("/workspaces/{workspaceId}/retained-data/retention/preview", {
+            params: {path: {workspaceId: id}, query: {days: value}},
+        })),
+        onSuccess: result => setPreview(result),
+    });
+
+    const parsed: number = Number.parseInt(days, 10);
+    const valid: boolean = Number.isInteger(parsed) && parsed >= 1 && parsed <= 3650;
+
+    return (
+        <Section
+            title="Retention of moved data"
+            note="Whole days after acceptance of a relocation. Data of a move that nobody accepted is never deleted by
+                a rule."
+        >
+            {error !== null && data === undefined && (
+                <Failure error={error} subject="the retention rule" retry={refetch} />
+            )}
+            <div className="flex flex-wrap items-end gap-3 border-t border-edge pt-3 pb-2">
+                <p className="min-w-48 flex-1 text-ink-soft">
+                    {data === undefined
+                        ? "Loading…"
+                        : data.days === undefined
+                            ? "No rule. Moved data is kept until somebody deletes it."
+                            : `Moved data is deleted ${data.days} days after acceptance.`}
+                </p>
+                {editable && (
+                    <span className="flex flex-wrap items-end gap-2">
+                        <Field label="Days">
+                            {links => (
+                                <Input
+                                    {...links}
+                                    inputMode="numeric"
+                                    className="w-24"
+                                    value={days}
+                                    onChange={event => setDays(event.target.value)}
+                                />
+                            )}
+                        </Field>
+                        <Button
+                            busy={previewing.isPending}
+                            disabled={!valid}
+                            onClick={() => previewing.mutate(parsed)}
+                        >
+                            Preview
+                        </Button>
+                        <Button
+                            tone="primary"
+                            busy={save.isPending}
+                            disabled={!valid}
+                            onClick={() => save.mutate(parsed)}
+                        >
+                            {data?.days === undefined ? "Set rule" : "Change rule"}
+                        </Button>
+                        {data?.days !== undefined && (
+                            <Button tone="quiet" busy={save.isPending} onClick={() => save.mutate(null)}>
+                                Remove
+                            </Button>
+                        )}
+                    </span>
+                )}
+            </div>
+            {save.error !== null && <Callout tone="warning">{save.error.message}</Callout>}
+            {previewing.error !== null && <Callout tone="warning">{previewing.error.message}</Callout>}
+            {preview !== undefined && (
+                <p className="border-t border-rule py-2 text-ink-soft">
+                    A {preview.days}-day rule would delete {preview.count} {preview.count === 1 ? "entry" : "entries"}
+                    {" "}now, freeing {formatBytes(preview.bytes)}.
+                </p>
+            )}
+        </Section>
+    );
+}
+
+interface MovedEraseProps {
+    readonly item: Moved;
+    readonly agent: string | undefined;
+    readonly onClose: () => void;
+}
+
+function MovedEraseDialog({item, agent, onClose}: MovedEraseProps): ReactElement {
+    const {id} = useWorkspace();
+    const {instanceId, instanceName, agentId, placement, acceptedAt} = item;
+    const client = useQueryClient();
+    const announce = useToast();
+
+    const mutation = useMutation({
+        mutationFn: () => unwrap(api.DELETE("/workspaces/{workspaceId}/retained-data/{instanceId}", {
+            params: {
+                path: {workspaceId: id, instanceId},
+                query: {agentId, placement, confirm: acceptedAt === undefined},
+            },
+        })),
+        onSuccess: () => {
+            announce(`Deletion of the moved data of ${instanceName} queued`);
+            onClose();
+        },
+        onSettled: () => Promise.all([
+            client.invalidateQueries({queryKey: [id, "retained"]}),
+            client.invalidateQueries({queryKey: [id, "operation"]}),
+        ]),
+    });
+
+    return (
+        <Dialog open title={`Delete the moved data of ${instanceName}?`} onClose={onClose}>
+            <Form
+                action="Delete moved data"
+                tone="danger"
+                busy={mutation.isPending}
+                error={mutation.error}
+                onSubmit={() => mutation.mutate()}
+                onCancel={onClose}
+            >
+                <p>
+                    This deletes the files and volumes that placement {placement} left on
+                    {" "}{agent ?? "its former machine"}. The instance keeps running where it is now.
+                </p>
+                {acceptedAt === undefined && (
+                    <Callout tone="warning">
+                        The move has not been accepted. Deleting this data removes any way to return to it.
+                    </Callout>
+                )}
+                <Callout tone="warning">This cannot be undone.</Callout>
+            </Form>
+        </Dialog>
     );
 }
 
@@ -253,7 +518,10 @@ function EraseDialog({item, agent, onClose}: EraseProps): ReactElement {
                     )}
                 </ul>
                 <Callout tone="warning">This cannot be undone. Runtime keeps no other copy of this data.</Callout>
-                <Field label="Name of the instance" hint={<>Type <strong className="font-semibold text-ink">{instanceName}</strong> to confirm.</>}>
+                <Field
+                    label="Name of the instance"
+                    hint={<>Type <strong className="font-semibold text-ink">{instanceName}</strong> to confirm.</>}
+                >
                     {links => (
                         <Input
                             {...links}

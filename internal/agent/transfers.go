@@ -43,6 +43,10 @@ func (agent *Agent) exchange(ctx context.Context) {
 		runner.Register(purpose, &fileEnds{agent: agent})
 	}
 
+	for _, purpose := range []string{purposeRelocate, purposeClone} {
+		runner.Register(purpose, &treeEnds{agent: agent})
+	}
+
 	runner.Run(ctx)
 }
 

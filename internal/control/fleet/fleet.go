@@ -85,6 +85,9 @@ type Options struct {
 	// Transfers moves large files. Without it, agents take part in none.
 	Transfers Transfers
 
+	// Policy judges administrative changes such as the retention rule for moved data.
+	Policy access.Gate
+
 	// Refuse records an attempt that was denied, outside the transaction that failed.
 	Refuse func(ctx context.Context, record audit.Record)
 
@@ -114,6 +117,8 @@ type Handler struct {
 
 	transfers Transfers
 
+	policy access.Gate
+
 	refuse func(ctx context.Context, record audit.Record)
 
 	grace grace
@@ -141,6 +146,7 @@ func NewHandler(pool *pgxpool.Pool, options Options) *Handler {
 		gate:       options.Gate,
 		sessions:   options.Sessions,
 		transfers:  options.Transfers,
+		policy:     options.Policy,
 		refuse:     options.Refuse,
 		closing:    options.Closing,
 		signals:    newSwitchboard(pool),
@@ -182,6 +188,10 @@ func (handler *Handler) RunLoops(ctx context.Context) {
 
 		if err := handler.ReconcileTargets(ctx); err != nil && ctx.Err() == nil {
 			slog.ErrorContext(ctx, "Targets could not be reconciled.", "error", err)
+		}
+
+		if err := handler.AdvanceMigrations(ctx); err != nil && ctx.Err() == nil {
+			slog.ErrorContext(ctx, "Relocations could not be advanced.", "error", err)
 		}
 
 		select {

@@ -682,6 +682,63 @@ func (e InstanceCommandAction) Valid() bool {
 	}
 }
 
+// Defines values for InstanceMigrationKind.
+const (
+	Clone    InstanceMigrationKind = "clone"
+	Relocate InstanceMigrationKind = "relocate"
+)
+
+// Valid indicates whether the value is a known member of the InstanceMigrationKind enum.
+func (e InstanceMigrationKind) Valid() bool {
+	switch e {
+	case Clone:
+		return true
+	case Relocate:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for InstanceMigrationState.
+const (
+	InstanceMigrationStateAccepted  InstanceMigrationState = "accepted"
+	InstanceMigrationStateCancelled InstanceMigrationState = "cancelled"
+	InstanceMigrationStateCopying   InstanceMigrationState = "copying"
+	InstanceMigrationStateFailed    InstanceMigrationState = "failed"
+	InstanceMigrationStateReserving InstanceMigrationState = "reserving"
+	InstanceMigrationStateStarted   InstanceMigrationState = "started"
+	InstanceMigrationStateStarting  InstanceMigrationState = "starting"
+	InstanceMigrationStateStopping  InstanceMigrationState = "stopping"
+	InstanceMigrationStateSwitching InstanceMigrationState = "switching"
+)
+
+// Valid indicates whether the value is a known member of the InstanceMigrationState enum.
+func (e InstanceMigrationState) Valid() bool {
+	switch e {
+	case InstanceMigrationStateAccepted:
+		return true
+	case InstanceMigrationStateCancelled:
+		return true
+	case InstanceMigrationStateCopying:
+		return true
+	case InstanceMigrationStateFailed:
+		return true
+	case InstanceMigrationStateReserving:
+		return true
+	case InstanceMigrationStateStarted:
+		return true
+	case InstanceMigrationStateStarting:
+		return true
+	case InstanceMigrationStateStopping:
+		return true
+	case InstanceMigrationStateSwitching:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for InstanceState.
 const (
 	InstanceStateDamaged  InstanceState = "damaged"
@@ -3235,6 +3292,67 @@ type InstanceDesired struct {
 	Running   bool                `json:"running"`
 }
 
+// InstanceMigration defines model for InstanceMigration.
+type InstanceMigration struct {
+	AcceptedAt *time.Time `json:"acceptedAt,omitempty"`
+
+	// Author Who performed an action. The name is the one recorded at the time.
+	Author            Actor                  `json:"author"`
+	Cancelling        bool                   `json:"cancelling"`
+	Code              *string                `json:"code,omitempty"`
+	CreatedAt         time.Time              `json:"createdAt"`
+	DeployOperationID *openapi_types.UUID    `json:"deployOperationId,omitempty"`
+	FinishedAt        *time.Time             `json:"finishedAt,omitempty"`
+	ID                openapi_types.UUID     `json:"id"`
+	InstanceID        openapi_types.UUID     `json:"instanceId"`
+	Kind              InstanceMigrationKind  `json:"kind"`
+	Message           *string                `json:"message,omitempty"`
+	ReleaseID         *openapi_types.UUID    `json:"releaseId,omitempty"`
+	SourceAgentID     openapi_types.UUID     `json:"sourceAgentId"`
+	SourcePlacement   int64                  `json:"sourcePlacement"`
+	SourceRunning     bool                   `json:"sourceRunning"`
+	State             InstanceMigrationState `json:"state"`
+	StopOperationID   *openapi_types.UUID    `json:"stopOperationId,omitempty"`
+	SwitchedAt        *time.Time             `json:"switchedAt,omitempty"`
+	TargetAgentID     openapi_types.UUID     `json:"targetAgentId"`
+	TargetInstanceID  openapi_types.UUID     `json:"targetInstanceId"`
+	TargetRunning     bool                   `json:"targetRunning"`
+	TransferID        *openapi_types.UUID    `json:"transferId,omitempty"`
+	UpdatedAt         time.Time              `json:"updatedAt"`
+	WorkspaceID       openapi_types.UUID     `json:"workspaceId"`
+}
+
+// InstanceMigrationCreate defines model for InstanceMigrationCreate.
+type InstanceMigrationCreate struct {
+	// InstanceID The source instance.
+	InstanceID openapi_types.UUID    `json:"instanceId"`
+	Kind       InstanceMigrationKind `json:"kind"`
+
+	// Name A name for the clone. The default appends -clone to the source name.
+	Name *string `json:"name,omitempty"`
+
+	// ReleaseID The release for a clone. The source's release is the default.
+	ReleaseID *openapi_types.UUID `json:"releaseId,omitempty"`
+
+	// TargetAgentID The agent that receives the data.
+	TargetAgentID openapi_types.UUID `json:"targetAgentId"`
+
+	// TargetRunning Whether a clone starts. The default matches whether the source is running.
+	TargetRunning *bool `json:"targetRunning,omitempty"`
+}
+
+// InstanceMigrationKind defines model for InstanceMigrationKind.
+type InstanceMigrationKind string
+
+// InstanceMigrationPage defines model for InstanceMigrationPage.
+type InstanceMigrationPage struct {
+	Items      []InstanceMigration `json:"items"`
+	NextCursor *string             `json:"nextCursor,omitempty"`
+}
+
+// InstanceMigrationState defines model for InstanceMigrationState.
+type InstanceMigrationState string
+
 // InstanceObserved defines model for InstanceObserved.
 type InstanceObserved struct {
 	Drifted    []string            `json:"drifted"`
@@ -3411,6 +3529,46 @@ type MemberCreate struct {
 type MemberPage struct {
 	Items      []Member `json:"items"`
 	NextCursor *string  `json:"nextCursor,omitempty"`
+}
+
+// MovedData Files and volumes that a relocation left on its former machine.
+type MovedData struct {
+	AcceptedAt    *time.Time          `json:"acceptedAt,omitempty"`
+	AgentID       openapi_types.UUID  `json:"agentId"`
+	ApplicationID openapi_types.UUID  `json:"applicationId"`
+	CreatedAt     time.Time           `json:"createdAt"`
+	EnvironmentID openapi_types.UUID  `json:"environmentId"`
+	Files         bool                `json:"files"`
+	FilesBytes    *int64              `json:"filesBytes,omitempty"`
+	ID            openapi_types.UUID  `json:"id"`
+	InstanceID    openapi_types.UUID  `json:"instanceId"`
+	InstanceName  string              `json:"instanceName"`
+	MeasuredAt    *time.Time          `json:"measuredAt,omitempty"`
+	MigrationID   *openapi_types.UUID `json:"migrationId,omitempty"`
+	Placement     int64               `json:"placement"`
+	ReportedAt    *time.Time          `json:"reportedAt,omitempty"`
+	Volumes       []RetainedVolume    `json:"volumes"`
+}
+
+// MovedDataRetention defines model for MovedDataRetention.
+type MovedDataRetention struct {
+	// Days Absent when there is no rule.
+	Days      *int      `json:"days,omitempty"`
+	UpdatedAt time.Time `json:"updatedAt"`
+}
+
+// MovedDataRetentionPreview defines model for MovedDataRetentionPreview.
+type MovedDataRetentionPreview struct {
+	Bytes int64       `json:"bytes"`
+	Count int         `json:"count"`
+	Days  int         `json:"days"`
+	Items []MovedData `json:"items"`
+}
+
+// MovedDataRetentionPut defines model for MovedDataRetentionPut.
+type MovedDataRetentionPut struct {
+	// Days Null removes the rule.
+	Days *int `json:"days"`
 }
 
 // NewPassword defines model for NewPassword.
@@ -3937,6 +4095,7 @@ type RetainedData struct {
 // RetainedDataList defines model for RetainedDataList.
 type RetainedDataList struct {
 	Items []RetainedData `json:"items"`
+	Moved []MovedData    `json:"moved"`
 }
 
 // RetainedVolume defines model for RetainedVolume.
@@ -5221,6 +5380,9 @@ type InstancePath = openapi_types.UUID
 // Limit defines model for Limit.
 type Limit = int
 
+// MigrationPath defines model for MigrationPath.
+type MigrationPath = openapi_types.UUID
+
 // PolicyPath defines model for PolicyPath.
 type PolicyPath = openapi_types.UUID
 
@@ -5610,6 +5772,22 @@ type ListGroupMappingsParams struct {
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
+// ListInstanceMigrationsParams defines parameters for ListInstanceMigrations.
+type ListInstanceMigrationsParams struct {
+	// Cursor The `nextCursor` of the previous page.
+	Cursor     *Cursor                 `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Limit      *Limit                  `form:"limit,omitempty" json:"limit,omitempty"`
+	InstanceID *openapi_types.UUID     `form:"instanceId,omitempty" json:"instanceId,omitempty"`
+	Kind       *InstanceMigrationKind  `form:"kind,omitempty" json:"kind,omitempty"`
+	State      *InstanceMigrationState `form:"state,omitempty" json:"state,omitempty"`
+}
+
+// CreateInstanceMigrationParams defines parameters for CreateInstanceMigration.
+type CreateInstanceMigrationParams struct {
+	// IdempotencyKey Repeating a key returns the original result. Reusing one with a different request fails with `idempotency_mismatch`.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
 // ListInstancesParams defines parameters for ListInstances.
 type ListInstancesParams struct {
 	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
@@ -5828,6 +6006,18 @@ type ReadReleaseParams struct {
 // ListRetainedDataParams defines parameters for ListRetainedData.
 type ListRetainedDataParams struct {
 	AgentID *AgentFilter `form:"agentId,omitempty" json:"agentId,omitempty"`
+}
+
+// PreviewMovedDataRetentionParams defines parameters for PreviewMovedDataRetention.
+type PreviewMovedDataRetentionParams struct {
+	Days int `form:"days" json:"days"`
+}
+
+// DeleteRetainedDataParams defines parameters for DeleteRetainedData.
+type DeleteRetainedDataParams struct {
+	AgentID   *openapi_types.UUID `form:"agentId,omitempty" json:"agentId,omitempty"`
+	Placement *int64              `form:"placement,omitempty" json:"placement,omitempty"`
+	Confirm   *bool               `form:"confirm,omitempty" json:"confirm,omitempty"`
 }
 
 // PreviewContentRetentionParams defines parameters for PreviewContentRetention.
@@ -6145,6 +6335,9 @@ type CreateGrantJSONRequestBody = GrantCreate
 // CreateGroupMappingJSONRequestBody defines body for CreateGroupMapping for application/json ContentType.
 type CreateGroupMappingJSONRequestBody = GroupMappingCreate
 
+// CreateInstanceMigrationJSONRequestBody defines body for CreateInstanceMigration for application/json ContentType.
+type CreateInstanceMigrationJSONRequestBody = InstanceMigrationCreate
+
 // CommandInstancesJSONRequestBody defines body for CommandInstances for application/json ContentType.
 type CommandInstancesJSONRequestBody = InstanceBatch
 
@@ -6207,6 +6400,9 @@ type PutRegistryJSONRequestBody = RegistryPut
 
 // CreateReleaseJSONRequestBody defines body for CreateRelease for application/json ContentType.
 type CreateReleaseJSONRequestBody = ReleaseCreate
+
+// PutMovedDataRetentionJSONRequestBody defines body for PutMovedDataRetention for application/json ContentType.
+type PutMovedDataRetentionJSONRequestBody = MovedDataRetentionPut
 
 // SetContentRetentionJSONRequestBody defines body for SetContentRetention for application/json ContentType.
 type SetContentRetentionJSONRequestBody = ContentRetention
@@ -6624,6 +6820,21 @@ type ServerInterface interface {
 	// DeleteGroupMapping Delete a group mapping and every grant it made.
 	// (DELETE /workspaces/{workspaceId}/group-mappings/{mappingId})
 	DeleteGroupMapping(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, mappingID openapi_types.UUID)
+	// ListInstanceMigrations List relocations and clones.
+	// (GET /workspaces/{workspaceId}/instance-migrations)
+	ListInstanceMigrations(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, params ListInstanceMigrationsParams)
+	// CreateInstanceMigration Relocate an instance to another agent, or clone it beside its source.
+	// (POST /workspaces/{workspaceId}/instance-migrations)
+	CreateInstanceMigration(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, params CreateInstanceMigrationParams)
+	// GetInstanceMigration Read one relocation or clone.
+	// (GET /workspaces/{workspaceId}/instance-migrations/{migrationId})
+	GetInstanceMigration(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, migrationID MigrationPath)
+	// AcceptInstanceMigration Accept a relocation whose destination has started.
+	// (POST /workspaces/{workspaceId}/instance-migrations/{migrationId}/accept)
+	AcceptInstanceMigration(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, migrationID MigrationPath)
+	// CancelInstanceMigration Cancel a relocation or clone before the switch.
+	// (POST /workspaces/{workspaceId}/instance-migrations/{migrationId}/cancel)
+	CancelInstanceMigration(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, migrationID MigrationPath)
 	// ListInstances List instances.
 	// (GET /workspaces/{workspaceId}/instances)
 	ListInstances(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, params ListInstancesParams)
@@ -6774,12 +6985,21 @@ type ServerInterface interface {
 	// GetManifest Read a release's files, variables, and workload.
 	// (GET /workspaces/{workspaceId}/releases/{releaseId}/manifest)
 	GetManifest(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, releaseID ReleaseID)
-	// ListRetainedData List the data that removed instances left on their machines.
+	// ListRetainedData List the data that removed instances and relocations left on their machines.
 	// (GET /workspaces/{workspaceId}/retained-data)
 	ListRetainedData(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, params ListRetainedDataParams)
-	// DeleteRetainedData Delete the data of a removed instance for good.
+	// GetMovedDataRetention Read the retention rule for data left by relocations.
+	// (GET /workspaces/{workspaceId}/retained-data/retention)
+	GetMovedDataRetention(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID)
+	// PutMovedDataRetention Set or remove the retention rule for data left by relocations.
+	// (PUT /workspaces/{workspaceId}/retained-data/retention)
+	PutMovedDataRetention(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID)
+	// PreviewMovedDataRetention Show what a retention period would delete now.
+	// (GET /workspaces/{workspaceId}/retained-data/retention/preview)
+	PreviewMovedDataRetention(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, params PreviewMovedDataRetentionParams)
+	// DeleteRetainedData Delete the data of a removed instance, or of a former placement, for good.
 	// (DELETE /workspaces/{workspaceId}/retained-data/{instanceId})
-	DeleteRetainedData(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, instanceID InstancePath)
+	DeleteRetainedData(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, instanceID InstancePath, params DeleteRetainedDataParams)
 	// GetContentRetention Read how long releases and revisions keep the assets they use.
 	// (GET /workspaces/{workspaceId}/retention)
 	GetContentRetention(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID)
@@ -11674,6 +11894,255 @@ func (siw *ServerInterfaceWrapper) DeleteGroupMapping(w http.ResponseWriter, r *
 	handler.ServeHTTP(w, r)
 }
 
+// ListInstanceMigrations operation middleware
+func (siw *ServerInterfaceWrapper) ListInstanceMigrations(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListInstanceMigrationsParams
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "instanceId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "instanceId", r.URL.Query(), &params.InstanceID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "instanceId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "instanceId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "kind" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "kind", r.URL.Query(), &params.Kind, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "kind"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "kind", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "state" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "state", r.URL.Query(), &params.State, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "state"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "state", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListInstanceMigrations(w, r, workspaceID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateInstanceMigration operation middleware
+func (siw *ServerInterfaceWrapper) CreateInstanceMigration(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params CreateInstanceMigrationParams
+
+	headers := r.Header
+
+	// ------------- Optional header parameter "Idempotency-Key" -------------
+	if valueList, found := headers[http.CanonicalHeaderKey("Idempotency-Key")]; found {
+		var IdempotencyKey IdempotencyKey
+		n := len(valueList)
+		if n != 1 {
+			siw.ErrorHandlerFunc(w, r, &TooManyValuesForParamError{ParamName: "Idempotency-Key", Count: n})
+			return
+		}
+
+		err = runtime.BindStyledParameterWithOptions("simple", "Idempotency-Key", valueList[0], &IdempotencyKey, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""})
+		if err != nil {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "Idempotency-Key", Err: err})
+			return
+		}
+
+		params.IdempotencyKey = &IdempotencyKey
+
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateInstanceMigration(w, r, workspaceID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetInstanceMigration operation middleware
+func (siw *ServerInterfaceWrapper) GetInstanceMigration(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "migrationId" -------------
+	var migrationID MigrationPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "migrationId", r.PathValue("migrationId"), &migrationID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "migrationId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetInstanceMigration(w, r, workspaceID, migrationID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AcceptInstanceMigration operation middleware
+func (siw *ServerInterfaceWrapper) AcceptInstanceMigration(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "migrationId" -------------
+	var migrationID MigrationPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "migrationId", r.PathValue("migrationId"), &migrationID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "migrationId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AcceptInstanceMigration(w, r, workspaceID, migrationID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CancelInstanceMigration operation middleware
+func (siw *ServerInterfaceWrapper) CancelInstanceMigration(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "migrationId" -------------
+	var migrationID MigrationPath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "migrationId", r.PathValue("migrationId"), &migrationID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "migrationId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CancelInstanceMigration(w, r, workspaceID, migrationID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListInstances operation middleware
 func (siw *ServerInterfaceWrapper) ListInstances(w http.ResponseWriter, r *http.Request) {
 
@@ -14278,6 +14747,100 @@ func (siw *ServerInterfaceWrapper) ListRetainedData(w http.ResponseWriter, r *ht
 	handler.ServeHTTP(w, r)
 }
 
+// GetMovedDataRetention operation middleware
+func (siw *ServerInterfaceWrapper) GetMovedDataRetention(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetMovedDataRetention(w, r, workspaceID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PutMovedDataRetention operation middleware
+func (siw *ServerInterfaceWrapper) PutMovedDataRetention(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutMovedDataRetention(w, r, workspaceID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PreviewMovedDataRetention operation middleware
+func (siw *ServerInterfaceWrapper) PreviewMovedDataRetention(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params PreviewMovedDataRetentionParams
+
+	// ------------- Required query parameter "days" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "days", r.URL.Query(), &params.Days, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "days"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "days", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PreviewMovedDataRetention(w, r, workspaceID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // DeleteRetainedData operation middleware
 func (siw *ServerInterfaceWrapper) DeleteRetainedData(w http.ResponseWriter, r *http.Request) {
 
@@ -14302,8 +14865,50 @@ func (siw *ServerInterfaceWrapper) DeleteRetainedData(w http.ResponseWriter, r *
 		return
 	}
 
+	// Parameter object where we will unmarshal all parameters from the context
+	var params DeleteRetainedDataParams
+
+	// ------------- Optional query parameter "agentId" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "agentId", r.URL.Query(), &params.AgentID, runtime.BindQueryParameterOptions{Type: "string", Format: "uuid"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "agentId"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "agentId", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "placement" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "placement", r.URL.Query(), &params.Placement, runtime.BindQueryParameterOptions{Type: "integer", Format: "int64"})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "placement"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "placement", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "confirm" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "confirm", r.URL.Query(), &params.Confirm, runtime.BindQueryParameterOptions{Type: "boolean", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "confirm"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "confirm", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.DeleteRetainedData(w, r, workspaceID, instanceID)
+		siw.Handler.DeleteRetainedData(w, r, workspaceID, instanceID, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -17520,7 +18125,15 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/instances/{instanceId}/commands", wrapper.CommandInstance)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/instances/{instanceId}/crashes", wrapper.ListCrashes)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/instances/{instanceId}/volumes/{volume}/takeover", wrapper.TakeVolume)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/instance-migrations", wrapper.ListInstanceMigrations)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/instance-migrations", wrapper.CreateInstanceMigration)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/instance-migrations/{migrationId}", wrapper.GetInstanceMigration)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/instance-migrations/{migrationId}/cancel", wrapper.CancelInstanceMigration)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/instance-migrations/{migrationId}/accept", wrapper.AcceptInstanceMigration)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/retained-data", wrapper.ListRetainedData)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/retained-data/retention", wrapper.GetMovedDataRetention)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/workspaces/{workspaceId}/retained-data/retention", wrapper.PutMovedDataRetention)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/retained-data/retention/preview", wrapper.PreviewMovedDataRetention)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/workspaces/{workspaceId}/retained-data/{instanceId}", wrapper.DeleteRetainedData)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/registries", wrapper.ListRegistries)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/workspaces/{workspaceId}/registries/{host}", wrapper.DeleteRegistry)

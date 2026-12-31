@@ -162,6 +162,22 @@ type Report struct {
 	Crashes []Crash `json:"crashes,omitempty"`
 
 	Retained []Retained `json:"retained,omitempty"`
+
+	// Moved lists what relocations left on this machine, keyed by the placement that ended.
+	Moved []Moved `json:"moved,omitempty"`
+}
+
+// Moved is the data of an instance that a relocation left on its former machine.
+type Moved struct {
+	InstanceID string `json:"instanceId"`
+
+	Placement int64 `json:"placement"`
+
+	Files bool `json:"files,omitempty"`
+
+	Volumes []Storage `json:"volumes"`
+
+	FilesBytes *int64 `json:"filesBytes,omitempty"`
 }
 
 type Provider struct {
@@ -213,6 +229,9 @@ type Fence struct {
 	InstanceID string `json:"instanceId"`
 
 	Placement int64 `json:"placement"`
+
+	// Retain asks the agent to keep the files and volumes of the placement that ended as moved data.
+	Retain bool `json:"retain,omitempty"`
 }
 
 type Claim struct {
@@ -258,6 +277,14 @@ type Operation struct {
 
 	// Takeover is present only for KindTakeover.
 	Takeover *Takeover `json:"takeover,omitempty"`
+
+	// Erase is present only for KindErase of moved data on a former agent.
+	Erase *Erase `json:"erase,omitempty"`
+}
+
+// Erase names the moved data of a former placement that the operation deletes.
+type Erase struct {
+	Placement int64 `json:"placement"`
 }
 
 type Release struct {

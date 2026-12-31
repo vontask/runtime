@@ -38,6 +38,9 @@ const (
 			reserved_cpu_millis = 0, reserved_ports = '{}'
 		WHERE id = $1`
 
+	markMovedErased = `
+		UPDATE moved_data SET erased_at = $2, erase_operation_id = NULL WHERE erase_operation_id = $1`
+
 	expiryBatch = 200
 
 	eventLimit = 1000
@@ -201,7 +204,7 @@ func (handler *Handler) finishOperation(
 func (handler *Handler) expireLease(ctx context.Context, operation uuid.UUID, owner uuid.UUID) (bool, error) {
 	const read = `
 		SELECT o.agent_id, o.attempt, o.max_attempts, o.cancelling,
-			i.agent_id IS DISTINCT FROM o.agent_id OR i.placement <> o.placement
+			NOT o.detached AND (i.agent_id IS DISTINCT FROM o.agent_id OR i.placement <> o.placement)
 		FROM operations o JOIN instances i ON i.id = o.instance_id
 		WHERE o.id = $1 AND o.state = 'leased' AND o.lease_expires_at <= $2 FOR UPDATE OF o`
 
@@ -304,7 +307,7 @@ func lockAttempt(
 ) (attemptState, error) {
 	const statement = `
 		SELECT o.instance_id, o.attempt, o.placement, o.cancelling,
-			o.state = 'leased' AND i.agent_id = o.agent_id AND i.placement = o.placement
+			o.state = 'leased' AND (o.detached OR (i.agent_id = o.agent_id AND i.placement = o.placement))
 		FROM operations o JOIN agents a ON a.id = o.agent_id AND a.revoked_at IS NULL
 		JOIN instances i ON i.id = o.instance_id
 		WHERE o.id = $1 AND o.agent_id = $2 AND o.workspace_id = $3 FOR UPDATE OF o`
@@ -416,7 +419,8 @@ func concludeOperation(ctx context.Context, tx pgx.Tx, operation uuid.UUID, ende
 			lease_expires_at = NULL
 		FROM instances i WHERE o.id = $1 AND i.id = o.instance_id AND o.state IN ` + openStates + `
 		RETURNING o.workspace_id, i.application_id, i.environment_id, i.id, o.agent_id, o.deployment_id, o.release_id,
-			o.kind, o.author_kind, coalesce(o.author_id, '00000000-0000-0000-0000-000000000000'), o.author_name`
+			o.kind, o.author_kind, coalesce(o.author_id, '00000000-0000-0000-0000-000000000000'), o.author_name,
+			o.detached`
 
 	const attempts = `
 		UPDATE operation_attempts SET state = $2, code = $3, message = $4, finished_at = $5
@@ -448,6 +452,7 @@ func concludeOperation(ctx context.Context, tx pgx.Tx, operation uuid.UUID, ende
 		&about.author.Kind,
 		&about.author.ID,
 		&about.author.Name,
+		&about.detached,
 	)
 
 	if errors.Is(err, pgx.ErrNoRows) {
@@ -487,7 +492,11 @@ func concludeOperation(ctx context.Context, tx pgx.Tx, operation uuid.UUID, ende
 	}
 
 	if about.kind == protocol.KindErase && succeeded {
-		if err := runStatement(ctx, tx, "forget retained data", erase, about.instance); err != nil {
+		if about.detached {
+			if err := runStatement(ctx, tx, "forget moved data", markMovedErased, operation, now); err != nil {
+				return err
+			}
+		} else if err := runStatement(ctx, tx, "forget retained data", erase, about.instance); err != nil {
 			return err
 		}
 	}

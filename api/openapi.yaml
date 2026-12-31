@@ -2464,18 +2464,133 @@ paths:
         '202': {description: Operation queued, content: {application/json: {schema: {$ref: '#/components/schemas/Operation'}}}}
         default: {$ref: '#/components/responses/Error'}
 
+  /workspaces/{workspaceId}/instance-migrations:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: listInstanceMigrations
+      tags: [fleet]
+      summary: List relocations and clones.
+      parameters:
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/Limit'
+        - {name: instanceId, in: query, schema: {type: string, format: uuid}}
+        - {name: kind, in: query, schema: {$ref: '#/components/schemas/InstanceMigrationKind'}}
+        - {name: state, in: query, schema: {$ref: '#/components/schemas/InstanceMigrationState'}}
+      responses:
+        '200': {description: Migrations, content: {application/json: {schema: {$ref: '#/components/schemas/InstanceMigrationPage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: createInstanceMigration
+      x-audit: instance.migration_requested
+      tags: [fleet]
+      summary: Relocate an instance to another agent, or clone it beside its source.
+      description: >-
+        A relocation stops the source before copying its files and volumes, switches one placement generation, and
+        starts the destination. A clone copies the data without stopping the source and adds one replica. Needs
+        `instance.control` and `file.write`.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/InstanceMigrationCreate'}}}
+      responses:
+        '201': {description: Migration created, content: {application/json: {schema: {$ref: '#/components/schemas/InstanceMigration'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/instance-migrations/{migrationId}:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/MigrationPath'
+    get:
+      operationId: getInstanceMigration
+      tags: [fleet]
+      summary: Read one relocation or clone.
+      responses:
+        '200': {description: Migration, content: {application/json: {schema: {$ref: '#/components/schemas/InstanceMigration'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/instance-migrations/{migrationId}/cancel:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/MigrationPath'
+    post:
+      operationId: cancelInstanceMigration
+      x-audit: instance.migration_cancelled
+      tags: [fleet]
+      summary: Cancel a relocation or clone before the switch.
+      description: >-
+        Before the placement generation switches, cancelling restores the source. A relocation that has already switched
+        cannot be cancelled; move it back instead.
+      responses:
+        '200': {description: Migration, content: {application/json: {schema: {$ref: '#/components/schemas/InstanceMigration'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/instance-migrations/{migrationId}/accept:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/MigrationPath'
+    post:
+      operationId: acceptInstanceMigration
+      x-audit: instance.move_accepted
+      tags: [fleet]
+      summary: Accept a relocation whose destination has started.
+      description: Acceptance starts the optional retention period for the data left at the source.
+      responses:
+        '200': {description: Migration, content: {application/json: {schema: {$ref: '#/components/schemas/InstanceMigration'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
   /workspaces/{workspaceId}/retained-data:
     parameters:
       - $ref: '#/components/parameters/WorkspaceId'
     get:
       operationId: listRetainedData
       tags: [fleet]
-      summary: List the data that removed instances left on their machines.
-      description: Volumes stay until they are deleted here. An agent deletes retained files by itself after a time.
+      summary: List the data that removed instances and relocations left on their machines.
+      description: >-
+        Volumes stay until they are deleted here. An agent deletes the files of removed instances by itself after a
+        time. Data of moves stays until it is deleted, or until the workspace's retention period ends.
       parameters:
         - $ref: '#/components/parameters/AgentFilter'
       responses:
         '200': {description: Retained data, content: {application/json: {schema: {$ref: '#/components/schemas/RetainedDataList'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/retained-data/retention:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: getMovedDataRetention
+      tags: [fleet]
+      summary: Read the retention rule for data left by relocations.
+      responses:
+        '200': {description: Retention rule, content: {application/json: {schema: {$ref: '#/components/schemas/MovedDataRetention'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    put:
+      operationId: putMovedDataRetention
+      x-audit: retention.updated
+      tags: [fleet]
+      summary: Set or remove the retention rule for data left by relocations.
+      description: >-
+        The number of days counts from acceptance of each move. A null value removes the rule. Needs `policy.manage`.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/MovedDataRetentionPut'}}}
+      responses:
+        '200': {description: Retention rule, content: {application/json: {schema: {$ref: '#/components/schemas/MovedDataRetention'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/retained-data/retention/preview:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: previewMovedDataRetention
+      tags: [fleet]
+      summary: Show what a retention period would delete now.
+      parameters:
+        - {name: days, in: query, required: true, schema: {type: integer, minimum: 1, maximum: 3650}}
+      responses:
+        '200': {description: Preview, content: {application/json: {schema: {$ref: '#/components/schemas/MovedDataRetentionPreview'}}}}
         default: {$ref: '#/components/responses/Error'}
 
   /workspaces/{workspaceId}/retained-data/{instanceId}:
@@ -2486,10 +2601,16 @@ paths:
       operationId: deleteRetainedData
       x-audit: instance.data_erased
       tags: [fleet]
-      summary: Delete the data of a removed instance for good.
+      summary: Delete the data of a removed instance, or of a former placement, for good.
       description: >-
-        Deletes the instance's volumes and retained files on its machine. Needs `file.write` and `instance.control`.
-        Repeating the request while the deletion is queued or running returns the same operation.
+        Deletes the instance's volumes and retained files on its machine. Name `agentId` and `placement` to delete the
+        data that a relocation left at its source. Needs `file.write` and `instance.control`. Deleting the data of a
+        move that nobody accepted needs `confirm`. Repeating the request while the deletion is queued or running
+        returns the same operation.
+      parameters:
+        - {name: agentId, in: query, schema: {type: string, format: uuid}}
+        - {name: placement, in: query, schema: {type: integer, format: int64, minimum: 1}}
+        - {name: confirm, in: query, schema: {type: boolean, default: false}}
       responses:
         '202': {description: Operation queued, content: {application/json: {schema: {$ref: '#/components/schemas/Operation'}}}}
         default: {$ref: '#/components/responses/Error'}
@@ -3596,6 +3717,7 @@ components:
     PolicyPath: {name: policyId, in: path, required: true, schema: {type: string, format: uuid}}
     ProposalPath: {name: proposalId, in: path, required: true, schema: {type: string, format: uuid}}
     InstancePath: {name: instanceId, in: path, required: true, schema: {type: string, format: uuid}}
+    MigrationPath: {name: migrationId, in: path, required: true, schema: {type: string, format: uuid}}
     RegistryHost:
       name: host
       in: path
@@ -5938,9 +6060,98 @@ components:
         replace: {type: boolean, default: false, description: Exchange the volumes even if the instance's own holds data.}
     RetainedDataList:
       type: object
-      required: [items]
+      required: [items, moved]
       properties:
         items: {type: array, items: {$ref: '#/components/schemas/RetainedData'}}
+        moved: {type: array, items: {$ref: '#/components/schemas/MovedData'}}
+    MovedData:
+      type: object
+      description: Files and volumes that a relocation left on its former machine.
+      required: [id, instanceId, instanceName, applicationId, environmentId, agentId, placement, files, volumes, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        instanceId: {type: string, format: uuid}
+        instanceName: {type: string}
+        applicationId: {type: string, format: uuid}
+        environmentId: {type: string, format: uuid}
+        agentId: {type: string, format: uuid}
+        placement: {type: integer, format: int64}
+        migrationId: {type: string, format: uuid}
+        files: {type: boolean}
+        volumes: {type: array, items: {$ref: '#/components/schemas/RetainedVolume'}}
+        filesBytes: {type: integer, format: int64}
+        measuredAt: {type: string, format: date-time}
+        reportedAt: {type: string, format: date-time}
+        acceptedAt: {type: string, format: date-time}
+        createdAt: {type: string, format: date-time}
+    MovedDataRetention:
+      type: object
+      required: [updatedAt]
+      properties:
+        days: {type: integer, minimum: 1, maximum: 3650, description: Absent when there is no rule.}
+        updatedAt: {type: string, format: date-time}
+    MovedDataRetentionPut:
+      type: object
+      properties:
+        days: {type: integer, minimum: 1, maximum: 3650, nullable: true, description: Null removes the rule.}
+    MovedDataRetentionPreview:
+      type: object
+      required: [days, count, bytes, items]
+      properties:
+        days: {type: integer}
+        count: {type: integer}
+        bytes: {type: integer, format: int64}
+        items: {type: array, items: {$ref: '#/components/schemas/MovedData'}}
+    InstanceMigrationKind:
+      type: string
+      enum: [relocate, clone]
+    InstanceMigrationState:
+      type: string
+      enum: [reserving, stopping, copying, switching, starting, started, accepted, failed, cancelled]
+    InstanceMigrationCreate:
+      type: object
+      required: [kind, instanceId, targetAgentId]
+      properties:
+        kind: {$ref: '#/components/schemas/InstanceMigrationKind'}
+        instanceId: {type: string, format: uuid, description: The source instance.}
+        targetAgentId: {type: string, format: uuid, description: The agent that receives the data.}
+        name: {type: string, maxLength: 255, description: A name for the clone. The default appends -clone to the source name.}
+        releaseId: {type: string, format: uuid, description: The release for a clone. The source's release is the default.}
+        targetRunning: {type: boolean, description: Whether a clone starts. The default matches whether the source is running.}
+    InstanceMigration:
+      type: object
+      required: [id, workspaceId, kind, state, instanceId, targetInstanceId, sourceAgentId, sourcePlacement, targetAgentId, sourceRunning, targetRunning, cancelling, author, createdAt, updatedAt]
+      properties:
+        id: {type: string, format: uuid}
+        workspaceId: {type: string, format: uuid}
+        kind: {$ref: '#/components/schemas/InstanceMigrationKind'}
+        state: {$ref: '#/components/schemas/InstanceMigrationState'}
+        instanceId: {type: string, format: uuid}
+        targetInstanceId: {type: string, format: uuid}
+        sourceAgentId: {type: string, format: uuid}
+        sourcePlacement: {type: integer, format: int64}
+        targetAgentId: {type: string, format: uuid}
+        releaseId: {type: string, format: uuid}
+        transferId: {type: string, format: uuid}
+        stopOperationId: {type: string, format: uuid}
+        deployOperationId: {type: string, format: uuid}
+        sourceRunning: {type: boolean}
+        targetRunning: {type: boolean}
+        cancelling: {type: boolean}
+        code: {type: string}
+        message: {type: string}
+        author: {$ref: '#/components/schemas/Actor'}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+        switchedAt: {type: string, format: date-time}
+        acceptedAt: {type: string, format: date-time}
+        finishedAt: {type: string, format: date-time}
+    InstanceMigrationPage:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/InstanceMigration'}}
+        nextCursor: {type: string}
     Registry:
       type: object
       required: [host, username, updatedAt]

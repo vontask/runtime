@@ -1,10 +1,12 @@
 package fleet
 
 import (
+	"context"
 	"net/http"
 
 	"github.com/google/uuid"
 
+	"github.com/vontask/runtime/internal/control/access"
 	"github.com/vontask/runtime/internal/control/fault"
 )
 
@@ -16,6 +18,39 @@ type Sessions interface {
 // Transfers serves the ends of transfers that agents hold.
 type Transfers interface {
 	ServeAgent(w http.ResponseWriter, r *http.Request, agent uuid.UUID, workspace uuid.UUID) error
+
+	BeginTree(ctx context.Context, request TreeTransferRequest) (uuid.UUID, error)
+
+	TreeOutcome(ctx context.Context, workspace uuid.UUID, id uuid.UUID) (string, string, error)
+
+	CancelTree(ctx context.Context, workspace uuid.UUID, id uuid.UUID, code string) error
+}
+
+// TreeTransferRequest asks for a transfer that carries an instance's files and volumes between two agents.
+type TreeTransferRequest struct {
+	Workspace uuid.UUID
+
+	Purpose string
+
+	Class int
+
+	SourceAgent uuid.UUID
+
+	TargetAgent uuid.UUID
+
+	SourceInstance uuid.UUID
+
+	TargetInstance uuid.UUID
+
+	SourcePlacement int64
+
+	TargetPlacement int64
+
+	Scope uuid.UUID
+
+	Environment uuid.UUID
+
+	Author access.Principal
 }
 
 func (handler *Handler) serveTransfers(w http.ResponseWriter, r *http.Request, caller agentIdentity) error {

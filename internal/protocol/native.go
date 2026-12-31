@@ -31,6 +31,12 @@ const (
 
 	// ActionImage reports images that the agent had pulled and removed again because nothing used them.
 	ActionImage = "image.removed"
+
+	// ActionRetain reports that the data of a relocation was set aside on its former machine.
+	ActionRetain = "instance.data_retained"
+
+	// ActionMovedErase reports that moved data was deleted on its former machine.
+	ActionMovedErase = "instance.moved_data_erased"
 )
 
 const (

@@ -442,6 +442,7 @@ func knownAction(action string) bool {
 		protocol.ActionAltered, protocol.ActionFence, protocol.ActionErase, protocol.ActionExpire,
 		protocol.ActionRebuild, protocol.ActionAdopt, protocol.ActionFile,
 		protocol.ActionCrash, protocol.ActionExceed, protocol.ActionImage, protocol.ActionExchange,
+		protocol.ActionRetain, protocol.ActionMovedErase,
 	}, action)
 }
 

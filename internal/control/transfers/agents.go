@@ -325,6 +325,11 @@ func (handler *Handler) examine(ctx context.Context, tx pgx.Tx, transfer *Transf
 			continue
 		}
 
+		// A relocation and a clone copy into an instance that has not been placed at the destination yet.
+		if end == &transfer.Target && isTreePurpose(transfer.Purpose) {
+			continue
+		}
+
 		var current bool
 
 		if err := tx.QueryRow(ctx, placed, end.Instance, end.Agent, end.Placement).Scan(&current); err != nil {

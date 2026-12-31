@@ -489,6 +489,10 @@ func (task *errand) finish(err error) (*protocol.Result, error) {
 }
 
 func (task *errand) perform() error {
+	if task.operation.Kind == protocol.KindErase && task.operation.Erase != nil {
+		return task.eraseMoved()
+	}
+
 	if task.provider == nil {
 		return fail(codeUnsupported, fmt.Errorf("this agent has no provider named %q", task.operation.Provider))
 	}

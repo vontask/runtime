@@ -1,8 +1,9 @@
-import {useQuery} from "@tanstack/react-query";
+import {useMutation, useQuery, useQueryClient} from "@tanstack/react-query";
+import {useState} from "react";
 import type {ReactElement} from "react";
 
-import type {Schema} from "@/api/client";
-import {usageQuery} from "@/api/queries";
+import {api, unwrap, type Schema} from "@/api/client";
+import {agentsQuery, instanceMigrationsQuery, usageQuery} from "@/api/queries";
 import {useWorkspace} from "@/app/workspace";
 import {formatBytes} from "@/features/configuration/layers";
 import {describeCrash} from "@/features/configuration/workload-crash";
@@ -10,10 +11,15 @@ import type {LimitName} from "@/features/configuration/workload-drafts";
 import {formatLimit} from "@/features/configuration/workload-limits";
 import {writeSize} from "@/features/configuration/workload-values";
 import {formatCores} from "@/features/fleet/capacity-bar";
+import {Button} from "@/ui/button";
+import {Dialog, Form} from "@/ui/dialog";
+import {Field, Input, Select} from "@/ui/field";
 import {Cell, Ledger} from "@/ui/ledger";
 import {Moment} from "@/ui/moment";
 import {Callout, Failure, Pending} from "@/ui/notice";
 import {Section} from "@/ui/page";
+import {Status, type StatusTone} from "@/ui/status";
+import {useToast} from "@/ui/toast";
 
 import {CrashList} from "./crash-list";
 import {useTerms, type SessionTerms} from "./session-access";
@@ -28,6 +34,7 @@ export function OverviewView({instance}: {readonly instance: Instance}): ReactEl
     return (
         <>
             <UseSection instance={instance} terms={terms} />
+            <MigrationSection instance={instance} />
             <PortSection instance={instance} terms={terms} />
             <Section title="Volumes" note="Directories that no release changes and that outlive this instance.">
                 {pending && error === null && <Pending rows={1} label="Loading volumes" />}
@@ -65,6 +72,218 @@ export function OverviewView({instance}: {readonly instance: Instance}): ReactEl
                 <CrashList instance={instance} />
             </Section>
         </>
+    );
+}
+
+type Migration = Schema<"InstanceMigration">;
+type MigrationKind = Schema<"InstanceMigrationKind">;
+
+const MIGRATION_LABELS: Readonly<Record<Schema<"InstanceMigrationState">, readonly [string, StatusTone]>> = {
+    reserving: ["Reserving the destination", "moving"],
+    stopping: ["Stopping the source", "moving"],
+    copying: ["Copying data", "moving"],
+    switching: ["Switching machines", "moving"],
+    starting: ["Starting the destination", "moving"],
+    started: ["Started, waiting for acceptance", "waiting"],
+    accepted: ["Complete", "settled"],
+    failed: ["Failed", "failed"],
+    cancelled: ["Cancelled", "idle"],
+};
+
+function MigrationSection({instance}: {readonly instance: Instance}): ReactElement {
+    const {id, can} = useWorkspace();
+    const {data, error, refetch} = useQuery(instanceMigrationsQuery(id, instance.id));
+    const [choosing, setChoosing] = useState<MigrationKind>();
+    const place = {scopeId: instance.applicationId, environmentId: instance.environmentId};
+    const allowed: boolean = can("instance.control", place) && can("file.write", place);
+    const migrations: readonly Migration[] = data ?? [];
+
+    return (
+        <Section
+            title="Machine"
+            note="A relocation moves the instance and its data to another agent. A clone copies the data without
+                stopping this instance."
+            actions={allowed && instance.agentId !== undefined && !instance.desired.removed
+                ? (
+                    <>
+                        <Button small onClick={() => setChoosing("relocate")}>Relocate</Button>
+                        <Button small onClick={() => setChoosing("clone")}>Clone</Button>
+                    </>
+                )
+                : undefined}
+        >
+            {error !== null && data === undefined && (
+                <Failure error={error} subject="this instance's relocations" retry={refetch} />
+            )}
+            {data === undefined && error === null && <Pending rows={1} />}
+            {data !== undefined && migrations.length === 0 && (
+                <p className="py-2 text-ink-mute">This instance has not been moved or cloned.</p>
+            )}
+            {migrations.length > 0 && (
+                <Ledger
+                    label="Relocations and clones"
+                    columns={["Kind", "State", "Source agent", "Destination", "Updated", ""]}
+                >
+                    {migrations.map(item => {
+                        const [label, tone] = MIGRATION_LABELS[item.state];
+                        const movable: boolean = allowed && ["reserving", "stopping", "copying"].includes(item.state);
+                        const acceptable: boolean = allowed && item.kind === "relocate" && item.state === "started";
+
+                        return (
+                            <tr key={item.id}>
+                                <Cell>{item.kind === "relocate" ? "Relocation" : "Clone"}</Cell>
+                                <Cell label="State">
+                                    <Status tone={tone}>{label}</Status>
+                                    {item.code !== undefined && (
+                                        <span className="block font-mono text-note text-ink-mute">{item.code}</span>
+                                    )}
+                                </Cell>
+                                <Cell label="Source agent">
+                                    <span className="font-mono text-code">{item.sourceAgentId}</span>
+                                </Cell>
+                                <Cell label="Destination">
+                                    <span className="font-mono text-code">{item.targetAgentId}</span>
+                                </Cell>
+                                <Cell label="Updated"><Moment at={item.updatedAt} /></Cell>
+                                <Cell>
+                                    <span className="flex justify-end gap-1">
+                                        {acceptable && <MigrationAction item={item} action="accept" />}
+                                        {movable && item.state !== "cancelled" && (
+                                            <MigrationAction item={item} action="cancel" />
+                                        )}
+                                    </span>
+                                </Cell>
+                            </tr>
+                        );
+                    })}
+                </Ledger>
+            )}
+            {choosing !== undefined && (
+                <MigrationDialog
+                    instance={instance}
+                    kind={choosing}
+                    onClose={() => setChoosing(undefined)}
+                />
+            )}
+        </Section>
+    );
+}
+
+interface MigrationActionProps {
+    readonly item: Migration;
+    readonly action: "accept" | "cancel";
+}
+
+function MigrationAction({item, action}: MigrationActionProps): ReactElement {
+    const {id} = useWorkspace();
+    const client = useQueryClient();
+    const announce = useToast();
+
+    const mutation = useMutation({
+        mutationFn: () => unwrap(action === "accept"
+            ? api.POST("/workspaces/{workspaceId}/instance-migrations/{migrationId}/accept", {
+                params: {path: {workspaceId: id, migrationId: item.id}},
+            })
+            : api.POST("/workspaces/{workspaceId}/instance-migrations/{migrationId}/cancel", {
+                params: {path: {workspaceId: id, migrationId: item.id}},
+            })),
+        onSuccess: () => announce(action === "accept" ? "Move accepted" : "Migration cancelled"),
+        onSettled: () => Promise.all([
+            client.invalidateQueries({queryKey: [id, "instance"]}),
+            client.invalidateQueries({queryKey: [id, "retained"]}),
+        ]),
+    });
+
+    return (
+        <Button
+            small
+            busy={mutation.isPending}
+            tone={action === "accept" ? "primary" : "quiet"}
+            onClick={() => mutation.mutate()}
+        >
+            {action === "accept" ? "Accept move" : "Cancel"}
+        </Button>
+    );
+}
+
+interface MigrationDialogProps {
+    readonly instance: Instance;
+    readonly kind: MigrationKind;
+    readonly onClose: () => void;
+}
+
+function MigrationDialog({instance, kind, onClose}: MigrationDialogProps): ReactElement {
+    const {id, holds} = useWorkspace();
+    const agents = useQuery({...agentsQuery(id), enabled: holds("agent.read")});
+    const [agent, setAgent] = useState("");
+    const [name, setName] = useState(`${instance.name}-clone`);
+    const client = useQueryClient();
+    const announce = useToast();
+    const options = (agents.data ?? []).filter(item => kind === "clone" || item.id !== instance.agentId);
+
+    const mutation = useMutation({
+        mutationFn: () => unwrap(api.POST("/workspaces/{workspaceId}/instance-migrations", {
+            params: {path: {workspaceId: id}},
+            body: {
+                kind,
+                instanceId: instance.id,
+                targetAgentId: agent,
+                ...(kind === "clone" && name.trim() !== "" ? {name: name.trim()} : {}),
+            },
+        })),
+        onSuccess: () => {
+            announce(kind === "relocate" ? "Relocation requested" : "Clone requested");
+            onClose();
+        },
+        onSettled: () => Promise.all([
+            client.invalidateQueries({queryKey: [id, "instance"]}),
+            client.invalidateQueries({queryKey: [id, "target"]}),
+        ]),
+    });
+
+    return (
+        <Dialog
+            open
+            title={kind === "relocate" ? `Relocate ${instance.name}` : `Clone ${instance.name}`}
+            onClose={onClose}
+        >
+            <Form
+                action={kind === "relocate" ? "Relocate" : "Clone"}
+                busy={mutation.isPending}
+                blocked={agent === ""}
+                error={mutation.error}
+                onSubmit={() => mutation.mutate()}
+                onCancel={onClose}
+            >
+                <Field label="Destination agent">
+                    {links => (
+                        <Select
+                            {...links}
+                            value={agent}
+                            onChange={event => setAgent(event.target.value)}
+                        >
+                            <option value="">Choose a machine</option>
+                            {options.map(item => (
+                                <option key={item.id} value={item.id}>{item.name}</option>
+                            ))}
+                        </Select>
+                    )}
+                </Field>
+                {kind === "clone" && (
+                    <Field label="Name of the clone" hint="The clone is a new replica beside this instance.">
+                        {links => (
+                            <Input {...links} value={name} onChange={event => setName(event.target.value)} />
+                        )}
+                    </Field>
+                )}
+                {kind === "relocate" && (
+                    <Callout>
+                        The source stops before its data is copied, and the instance starts on the destination once the
+                        copy is verified. Files and volumes remain on the former machine until deleted.
+                    </Callout>
+                )}
+            </Form>
+        </Dialog>
     );
 }
 

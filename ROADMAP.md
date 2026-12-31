@@ -386,10 +386,18 @@ Depends on phase A and milestones 5, 9, 10, and 11.
 - [ ] Operations that name the source of a taken-over volume, and mark which of their output comes from a procedure
 - [ ] Files that Egg configuration changes in formats without semantic patches, and wildcards in the others
 - [ ] Placement constraints, affinity, and dynamic scaling
-- [ ] Instance cloning, and migration between machines with one writer at all times, using the
-  [transfer core](#large-file-transfers)
-- [ ] Data at the source of a move kept by default, listed with its size, machine, and instance, and deleted on request
-- [ ] Optional retention rule for that data, with a preview and counted from the acceptance of the move
+- [ ] **Partial:** Instance cloning, and migration between machines with one writer at all times, using the
+  [transfer core](#large-file-transfers). Tests prove the control-plane workflow (stop, copy, one switch, start,
+  accept, cancel and failure recovery), a verified resumable tree stream in the agent package, and clone creation
+  and verification. A real two-agent end-to-end move with the full agent operation executor is not yet tested, and
+  relocation copies once while stopped rather than in passes.
+- [ ] **Partial:** Data at the source of a move kept by default, listed with its size, machine, and instance, and
+  deleted on request. Tests prove listing, report measurement, fence retention flags, manual deletion and detached
+  erasure operations at the server; agent-side setting-aside and deletion are unit-tested at the tree-format level
+  only.
+- [ ] **Partial:** Optional retention rule for that data, with a preview and counted from the acceptance of the move.
+  Tests prove the preview, permission, rule persistence, acceptance boundary, and queued deletion; no executed agent
+  test yet deletes the directory after the rule expires.
 - [ ] Machine maintenance, draining, and evacuation
 
 **Complete when** templates for a Minecraft server, a Discord bot, a database, a website, and a background worker

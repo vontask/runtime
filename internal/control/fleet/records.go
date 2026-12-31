@@ -84,6 +84,9 @@ type ending struct {
 
 	kind protocol.Kind
 
+	// detached is true for an erasure of data that a relocation left on a former agent.
+	detached bool
+
 	// author asked for the operation. The principal in the context is whoever ended it.
 	author access.Principal
 }

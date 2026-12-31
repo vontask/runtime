@@ -2711,6 +2711,95 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/workspaces/{workspaceId}/instance-migrations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /** List relocations and clones. */
+        get: operations["listInstanceMigrations"];
+        put?: never;
+        /**
+         * Relocate an instance to another agent, or clone it beside its source.
+         * @description A relocation stops the source before copying its files and volumes, switches one placement generation, and starts the destination. A clone copies the data without stopping the source and adds one replica. Needs `instance.control` and `file.write`.
+         */
+        post: operations["createInstanceMigration"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/instance-migrations/{migrationId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                migrationId: components["parameters"]["MigrationPath"];
+            };
+            cookie?: never;
+        };
+        /** Read one relocation or clone. */
+        get: operations["getInstanceMigration"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/instance-migrations/{migrationId}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                migrationId: components["parameters"]["MigrationPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel a relocation or clone before the switch.
+         * @description Before the placement generation switches, cancelling restores the source. A relocation that has already switched cannot be cancelled; move it back instead.
+         */
+        post: operations["cancelInstanceMigration"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/instance-migrations/{migrationId}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                migrationId: components["parameters"]["MigrationPath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept a relocation whose destination has started.
+         * @description Acceptance starts the optional retention period for the data left at the source.
+         */
+        post: operations["acceptInstanceMigration"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/workspaces/{workspaceId}/retained-data": {
         parameters: {
             query?: never;
@@ -2721,10 +2810,52 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * List the data that removed instances left on their machines.
-         * @description Volumes stay until they are deleted here. An agent deletes retained files by itself after a time.
+         * List the data that removed instances and relocations left on their machines.
+         * @description Volumes stay until they are deleted here. An agent deletes the files of removed instances by itself after a time. Data of moves stays until it is deleted, or until the workspace's retention period ends.
          */
         get: operations["listRetainedData"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/retained-data/retention": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /** Read the retention rule for data left by relocations. */
+        get: operations["getMovedDataRetention"];
+        /**
+         * Set or remove the retention rule for data left by relocations.
+         * @description The number of days counts from acceptance of each move. A null value removes the rule. Needs `policy.manage`.
+         */
+        put: operations["putMovedDataRetention"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/retained-data/retention/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        /** Show what a retention period would delete now. */
+        get: operations["previewMovedDataRetention"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2747,8 +2878,8 @@ export interface paths {
         put?: never;
         post?: never;
         /**
-         * Delete the data of a removed instance for good.
-         * @description Deletes the instance's volumes and retained files on its machine. Needs `file.write` and `instance.control`. Repeating the request while the deletion is queued or running returns the same operation.
+         * Delete the data of a removed instance, or of a former placement, for good.
+         * @description Deletes the instance's volumes and retained files on its machine. Name `agentId` and `placement` to delete the data that a relocation left at its source. Needs `file.write` and `instance.control`. Deleting the data of a move that nobody accepted needs `confirm`. Repeating the request while the deletion is queued or running returns the same operation.
          */
         delete: operations["deleteRetainedData"];
         options?: never;
@@ -6222,6 +6353,126 @@ export interface components {
         };
         RetainedDataList: {
             items: components["schemas"]["RetainedData"][];
+            moved: components["schemas"]["MovedData"][];
+        };
+        /** @description Files and volumes that a relocation left on its former machine. */
+        MovedData: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            instanceId: string;
+            instanceName: string;
+            /** Format: uuid */
+            applicationId: string;
+            /** Format: uuid */
+            environmentId: string;
+            /** Format: uuid */
+            agentId: string;
+            /** Format: int64 */
+            placement: number;
+            /** Format: uuid */
+            migrationId?: string;
+            files: boolean;
+            volumes: components["schemas"]["RetainedVolume"][];
+            /** Format: int64 */
+            filesBytes?: number;
+            /** Format: date-time */
+            measuredAt?: string;
+            /** Format: date-time */
+            reportedAt?: string;
+            /** Format: date-time */
+            acceptedAt?: string;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        MovedDataRetention: {
+            /** @description Absent when there is no rule. */
+            days?: number;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        MovedDataRetentionPut: {
+            /** @description Null removes the rule. */
+            days?: number | null;
+        };
+        MovedDataRetentionPreview: {
+            days: number;
+            count: number;
+            /** Format: int64 */
+            bytes: number;
+            items: components["schemas"]["MovedData"][];
+        };
+        /** @enum {string} */
+        InstanceMigrationKind: "relocate" | "clone";
+        /** @enum {string} */
+        InstanceMigrationState: "reserving" | "stopping" | "copying" | "switching" | "starting" | "started" | "accepted" | "failed" | "cancelled";
+        InstanceMigrationCreate: {
+            kind: components["schemas"]["InstanceMigrationKind"];
+            /**
+             * Format: uuid
+             * @description The source instance.
+             */
+            instanceId: string;
+            /**
+             * Format: uuid
+             * @description The agent that receives the data.
+             */
+            targetAgentId: string;
+            /** @description A name for the clone. The default appends -clone to the source name. */
+            name?: string;
+            /**
+             * Format: uuid
+             * @description The release for a clone. The source's release is the default.
+             */
+            releaseId?: string;
+            /** @description Whether a clone starts. The default matches whether the source is running. */
+            targetRunning?: boolean;
+        };
+        InstanceMigration: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            workspaceId: string;
+            kind: components["schemas"]["InstanceMigrationKind"];
+            state: components["schemas"]["InstanceMigrationState"];
+            /** Format: uuid */
+            instanceId: string;
+            /** Format: uuid */
+            targetInstanceId: string;
+            /** Format: uuid */
+            sourceAgentId: string;
+            /** Format: int64 */
+            sourcePlacement: number;
+            /** Format: uuid */
+            targetAgentId: string;
+            /** Format: uuid */
+            releaseId?: string;
+            /** Format: uuid */
+            transferId?: string;
+            /** Format: uuid */
+            stopOperationId?: string;
+            /** Format: uuid */
+            deployOperationId?: string;
+            sourceRunning: boolean;
+            targetRunning: boolean;
+            cancelling: boolean;
+            code?: string;
+            message?: string;
+            author: components["schemas"]["Actor"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            /** Format: date-time */
+            switchedAt?: string;
+            /** Format: date-time */
+            acceptedAt?: string;
+            /** Format: date-time */
+            finishedAt?: string;
+        };
+        InstanceMigrationPage: {
+            items: components["schemas"]["InstanceMigration"][];
+            nextCursor?: string;
         };
         Registry: {
             host: string;
@@ -7227,6 +7478,7 @@ export interface components {
         PolicyPath: string;
         ProposalPath: string;
         InstancePath: string;
+        MigrationPath: string;
         /** @description The host that image references begin with, with its port if it has one, or `docker.io`. */
         RegistryHost: string;
         TemplatePath: string;
@@ -11558,6 +11810,138 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
+    listInstanceMigrations: {
+        parameters: {
+            query?: {
+                /** @description The `nextCursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+                instanceId?: string;
+                kind?: components["schemas"]["InstanceMigrationKind"];
+                state?: components["schemas"]["InstanceMigrationState"];
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Migrations */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstanceMigrationPage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    createInstanceMigration: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Repeating a key returns the original result. Reusing one with a different request fails with `idempotency_mismatch`. */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InstanceMigrationCreate"];
+            };
+        };
+        responses: {
+            /** @description Migration created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstanceMigration"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getInstanceMigration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                migrationId: components["parameters"]["MigrationPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Migration */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstanceMigration"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    cancelInstanceMigration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                migrationId: components["parameters"]["MigrationPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Migration */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstanceMigration"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    acceptInstanceMigration: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                migrationId: components["parameters"]["MigrationPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Migration */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InstanceMigration"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
     listRetainedData: {
         parameters: {
             query?: {
@@ -11583,9 +11967,88 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
-    deleteRetainedData: {
+    getMovedDataRetention: {
         parameters: {
             query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Retention rule */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MovedDataRetention"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    putMovedDataRetention: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MovedDataRetentionPut"];
+            };
+        };
+        responses: {
+            /** @description Retention rule */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MovedDataRetention"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    previewMovedDataRetention: {
+        parameters: {
+            query: {
+                days: number;
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Preview */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MovedDataRetentionPreview"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    deleteRetainedData: {
+        parameters: {
+            query?: {
+                agentId?: string;
+                placement?: number;
+                confirm?: boolean;
+            };
             header?: never;
             path: {
                 workspaceId: components["parameters"]["WorkspaceId"];

@@ -48,7 +48,7 @@ func (handler *Handler) claimOperation(ctx context.Context, caller agentIdentity
 		JOIN instances i ON i.id = o.instance_id
 		JOIN targets t ON t.application_id = i.application_id AND t.environment_id = i.environment_id
 		WHERE o.agent_id = $1 AND o.state = 'queued' AND a.revoked_at IS NULL AND o.id <> ALL ($2)
-			AND i.agent_id = o.agent_id AND i.placement = o.placement
+			AND (o.detached OR (i.agent_id = o.agent_id AND i.placement = o.placement))
 			AND ` + firstInLine + `
 		ORDER BY o.created_at, o.id LIMIT 1`
 
@@ -98,8 +98,10 @@ func (handler *Handler) claimOperation(ctx context.Context, caller agentIdentity
 func (handler *Handler) takeOpening(ctx context.Context, caller agentIdentity, found opening) (*lease, error) {
 	const lock = `
 		SELECT o.id FROM operations o JOIN agents a ON a.id = o.agent_id
-		JOIN instances i ON i.id = o.instance_id AND i.agent_id = o.agent_id AND i.placement = o.placement
-		WHERE o.id = $1 AND o.state = 'queued' AND a.revoked_at IS NULL AND ` + firstInLine + `
+		JOIN instances i ON i.id = o.instance_id
+		WHERE o.id = $1 AND o.state = 'queued' AND a.revoked_at IS NULL
+			AND (o.detached OR (i.agent_id = o.agent_id AND i.placement = o.placement))
+			AND ` + firstInLine + `
 		FOR UPDATE OF o SKIP LOCKED`
 
 	const take = `
@@ -107,7 +109,7 @@ func (handler *Handler) takeOpening(ctx context.Context, caller agentIdentity, f
 			started_at = coalesce(o.started_at, $3)
 		FROM instances i WHERE o.id = $1 AND i.id = o.instance_id
 		RETURNING o.id::text, o.attempt, o.kind, i.id::text, o.placement, i.name, i.ordinal, i.provider, o.running,
-			o.release_id, o.release_digest, o.takeover`
+			o.release_id, o.release_digest, o.takeover, o.erase`
 
 	const record = `
 		INSERT INTO operation_attempts (workspace_id, operation_id, attempt, agent_id, started_at)
@@ -156,6 +158,7 @@ func (handler *Handler) takeOpening(ctx context.Context, caller agentIdentity, f
 			&taken.release,
 			&taken.digest,
 			&message.Takeover,
+			&message.Erase,
 		)
 
 		if err != nil {

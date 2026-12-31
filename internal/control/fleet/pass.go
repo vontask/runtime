@@ -75,8 +75,12 @@ func (handler *Handler) ReconcileTargets(ctx context.Context) error {
 					AND i.removed_at IS NULL AND (
 						i.desired_removed
 						OR (t.active_release_id IS NOT NULL AND (i.agent_id IS NULL OR i.desired_release_id IS NULL
-							OR NOT EXISTS (
-								SELECT 1 FROM operations w WHERE w.instance_id = i.id AND w.kind = 'deploy')))
+							OR (NOT EXISTS (
+								SELECT 1 FROM operations w WHERE w.instance_id = i.id AND w.kind = 'deploy')
+								AND NOT EXISTS (
+									SELECT 1 FROM instance_migrations m WHERE m.kind = 'clone'
+										AND m.target_instance_id = i.id
+										AND m.state NOT IN ('accepted', 'failed', 'cancelled')))))
 						OR (a.revoked_at IS NOT NULL AND EXISTS (
 							SELECT 1 FROM operations w WHERE w.instance_id = i.id AND w.state IN ` + openStates + `))))
 		ORDER BY t.id`

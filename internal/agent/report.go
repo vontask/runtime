@@ -81,7 +81,13 @@ func (agent *Agent) publish(ctx context.Context) error {
 		item := agent.obtain(fence.InstanceID)
 
 		// Maintenance acts on it, because stopping an application can take longer than a report may.
-		item.update(func() { item.fence = max(item.fence, fence.Placement) })
+		item.update(func() {
+			if fence.Placement > item.fence {
+				item.fence, item.retain = fence.Placement, fence.Retain
+			} else if fence.Placement == item.fence && fence.Retain {
+				item.retain = true
+			}
+		})
 	}
 
 	return err
@@ -162,6 +168,7 @@ func (agent *Agent) compile(ctx context.Context) protocol.Report {
 	}
 
 	report.Retained = retained
+	report.Moved, _ = agent.movedLeftovers()
 
 	return report
 }

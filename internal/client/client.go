@@ -683,6 +683,63 @@ func (e InstanceCommandAction) Valid() bool {
 	}
 }
 
+// Defines values for InstanceMigrationKind.
+const (
+	Clone    InstanceMigrationKind = "clone"
+	Relocate InstanceMigrationKind = "relocate"
+)
+
+// Valid indicates whether the value is a known member of the InstanceMigrationKind enum.
+func (e InstanceMigrationKind) Valid() bool {
+	switch e {
+	case Clone:
+		return true
+	case Relocate:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for InstanceMigrationState.
+const (
+	InstanceMigrationStateAccepted  InstanceMigrationState = "accepted"
+	InstanceMigrationStateCancelled InstanceMigrationState = "cancelled"
+	InstanceMigrationStateCopying   InstanceMigrationState = "copying"
+	InstanceMigrationStateFailed    InstanceMigrationState = "failed"
+	InstanceMigrationStateReserving InstanceMigrationState = "reserving"
+	InstanceMigrationStateStarted   InstanceMigrationState = "started"
+	InstanceMigrationStateStarting  InstanceMigrationState = "starting"
+	InstanceMigrationStateStopping  InstanceMigrationState = "stopping"
+	InstanceMigrationStateSwitching InstanceMigrationState = "switching"
+)
+
+// Valid indicates whether the value is a known member of the InstanceMigrationState enum.
+func (e InstanceMigrationState) Valid() bool {
+	switch e {
+	case InstanceMigrationStateAccepted:
+		return true
+	case InstanceMigrationStateCancelled:
+		return true
+	case InstanceMigrationStateCopying:
+		return true
+	case InstanceMigrationStateFailed:
+		return true
+	case InstanceMigrationStateReserving:
+		return true
+	case InstanceMigrationStateStarted:
+		return true
+	case InstanceMigrationStateStarting:
+		return true
+	case InstanceMigrationStateStopping:
+		return true
+	case InstanceMigrationStateSwitching:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for InstanceState.
 const (
 	InstanceStateDamaged  InstanceState = "damaged"
@@ -3236,6 +3293,67 @@ type InstanceDesired struct {
 	Running   bool                `json:"running"`
 }
 
+// InstanceMigration defines model for InstanceMigration.
+type InstanceMigration struct {
+	AcceptedAt *time.Time `json:"acceptedAt,omitempty"`
+
+	// Author Who performed an action. The name is the one recorded at the time.
+	Author            Actor                  `json:"author"`
+	Cancelling        bool                   `json:"cancelling"`
+	Code              *string                `json:"code,omitempty"`
+	CreatedAt         time.Time              `json:"createdAt"`
+	DeployOperationID *openapi_types.UUID    `json:"deployOperationId,omitempty"`
+	FinishedAt        *time.Time             `json:"finishedAt,omitempty"`
+	ID                openapi_types.UUID     `json:"id"`
+	InstanceID        openapi_types.UUID     `json:"instanceId"`
+	Kind              InstanceMigrationKind  `json:"kind"`
+	Message           *string                `json:"message,omitempty"`
+	ReleaseID         *openapi_types.UUID    `json:"releaseId,omitempty"`
+	SourceAgentID     openapi_types.UUID     `json:"sourceAgentId"`
+	SourcePlacement   int64                  `json:"sourcePlacement"`
+	SourceRunning     bool                   `json:"sourceRunning"`
+	State             InstanceMigrationState `json:"state"`
+	StopOperationID   *openapi_types.UUID    `json:"stopOperationId,omitempty"`
+	SwitchedAt        *time.Time             `json:"switchedAt,omitempty"`
+	TargetAgentID     openapi_types.UUID     `json:"targetAgentId"`
+	TargetInstanceID  openapi_types.UUID     `json:"targetInstanceId"`
+	TargetRunning     bool                   `json:"targetRunning"`
+	TransferID        *openapi_types.UUID    `json:"transferId,omitempty"`
+	UpdatedAt         time.Time              `json:"updatedAt"`
+	WorkspaceID       openapi_types.UUID     `json:"workspaceId"`
+}
+
+// InstanceMigrationCreate defines model for InstanceMigrationCreate.
+type InstanceMigrationCreate struct {
+	// InstanceID The source instance.
+	InstanceID openapi_types.UUID    `json:"instanceId"`
+	Kind       InstanceMigrationKind `json:"kind"`
+
+	// Name A name for the clone. The default appends -clone to the source name.
+	Name *string `json:"name,omitempty"`
+
+	// ReleaseID The release for a clone. The source's release is the default.
+	ReleaseID *openapi_types.UUID `json:"releaseId,omitempty"`
+
+	// TargetAgentID The agent that receives the data.
+	TargetAgentID openapi_types.UUID `json:"targetAgentId"`
+
+	// TargetRunning Whether a clone starts. The default matches whether the source is running.
+	TargetRunning *bool `json:"targetRunning,omitempty"`
+}
+
+// InstanceMigrationKind defines model for InstanceMigrationKind.
+type InstanceMigrationKind string
+
+// InstanceMigrationPage defines model for InstanceMigrationPage.
+type InstanceMigrationPage struct {
+	Items      []InstanceMigration `json:"items"`
+	NextCursor *string             `json:"nextCursor,omitempty"`
+}
+
+// InstanceMigrationState defines model for InstanceMigrationState.
+type InstanceMigrationState string
+
 // InstanceObserved defines model for InstanceObserved.
 type InstanceObserved struct {
 	Drifted    []string            `json:"drifted"`
@@ -3412,6 +3530,46 @@ type MemberCreate struct {
 type MemberPage struct {
 	Items      []Member `json:"items"`
 	NextCursor *string  `json:"nextCursor,omitempty"`
+}
+
+// MovedData Files and volumes that a relocation left on its former machine.
+type MovedData struct {
+	AcceptedAt    *time.Time          `json:"acceptedAt,omitempty"`
+	AgentID       openapi_types.UUID  `json:"agentId"`
+	ApplicationID openapi_types.UUID  `json:"applicationId"`
+	CreatedAt     time.Time           `json:"createdAt"`
+	EnvironmentID openapi_types.UUID  `json:"environmentId"`
+	Files         bool                `json:"files"`
+	FilesBytes    *int64              `json:"filesBytes,omitempty"`
+	ID            openapi_types.UUID  `json:"id"`
+	InstanceID    openapi_types.UUID  `json:"instanceId"`
+	InstanceName  string              `json:"instanceName"`
+	MeasuredAt    *time.Time          `json:"measuredAt,omitempty"`
+	MigrationID   *openapi_types.UUID `json:"migrationId,omitempty"`
+	Placement     int64               `json:"placement"`
+	ReportedAt    *time.Time          `json:"reportedAt,omitempty"`
+	Volumes       []RetainedVolume    `json:"volumes"`
+}
+
+// MovedDataRetention defines model for MovedDataRetention.
+type MovedDataRetention struct {
+	// Days Absent when there is no rule.
+	Days      *int      `json:"days,omitempty"`
+	UpdatedAt time.Time `json:"updatedAt"`
+}
+
+// MovedDataRetentionPreview defines model for MovedDataRetentionPreview.
+type MovedDataRetentionPreview struct {
+	Bytes int64       `json:"bytes"`
+	Count int         `json:"count"`
+	Days  int         `json:"days"`
+	Items []MovedData `json:"items"`
+}
+
+// MovedDataRetentionPut defines model for MovedDataRetentionPut.
+type MovedDataRetentionPut struct {
+	// Days Null removes the rule.
+	Days *int `json:"days"`
 }
 
 // NewPassword defines model for NewPassword.
@@ -3938,6 +4096,7 @@ type RetainedData struct {
 // RetainedDataList defines model for RetainedDataList.
 type RetainedDataList struct {
 	Items []RetainedData `json:"items"`
+	Moved []MovedData    `json:"moved"`
 }
 
 // RetainedVolume defines model for RetainedVolume.
@@ -5222,6 +5381,9 @@ type InstancePath = openapi_types.UUID
 // Limit defines model for Limit.
 type Limit = int
 
+// MigrationPath defines model for MigrationPath.
+type MigrationPath = openapi_types.UUID
+
 // PolicyPath defines model for PolicyPath.
 type PolicyPath = openapi_types.UUID
 
@@ -5611,6 +5773,22 @@ type ListGroupMappingsParams struct {
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
+// ListInstanceMigrationsParams defines parameters for ListInstanceMigrations.
+type ListInstanceMigrationsParams struct {
+	// Cursor The `nextCursor` of the previous page.
+	Cursor     *Cursor                 `form:"cursor,omitempty" json:"cursor,omitempty"`
+	Limit      *Limit                  `form:"limit,omitempty" json:"limit,omitempty"`
+	InstanceID *openapi_types.UUID     `form:"instanceId,omitempty" json:"instanceId,omitempty"`
+	Kind       *InstanceMigrationKind  `form:"kind,omitempty" json:"kind,omitempty"`
+	State      *InstanceMigrationState `form:"state,omitempty" json:"state,omitempty"`
+}
+
+// CreateInstanceMigrationParams defines parameters for CreateInstanceMigration.
+type CreateInstanceMigrationParams struct {
+	// IdempotencyKey Repeating a key returns the original result. Reusing one with a different request fails with `idempotency_mismatch`.
+	IdempotencyKey *IdempotencyKey `json:"Idempotency-Key,omitempty"`
+}
+
 // ListInstancesParams defines parameters for ListInstances.
 type ListInstancesParams struct {
 	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
@@ -5829,6 +6007,18 @@ type ReadReleaseParams struct {
 // ListRetainedDataParams defines parameters for ListRetainedData.
 type ListRetainedDataParams struct {
 	AgentID *AgentFilter `form:"agentId,omitempty" json:"agentId,omitempty"`
+}
+
+// PreviewMovedDataRetentionParams defines parameters for PreviewMovedDataRetention.
+type PreviewMovedDataRetentionParams struct {
+	Days int `form:"days" json:"days"`
+}
+
+// DeleteRetainedDataParams defines parameters for DeleteRetainedData.
+type DeleteRetainedDataParams struct {
+	AgentID   *openapi_types.UUID `form:"agentId,omitempty" json:"agentId,omitempty"`
+	Placement *int64              `form:"placement,omitempty" json:"placement,omitempty"`
+	Confirm   *bool               `form:"confirm,omitempty" json:"confirm,omitempty"`
 }
 
 // PreviewContentRetentionParams defines parameters for PreviewContentRetention.
@@ -6146,6 +6336,9 @@ type CreateGrantJSONRequestBody = GrantCreate
 // CreateGroupMappingJSONRequestBody defines body for CreateGroupMapping for application/json ContentType.
 type CreateGroupMappingJSONRequestBody = GroupMappingCreate
 
+// CreateInstanceMigrationJSONRequestBody defines body for CreateInstanceMigration for application/json ContentType.
+type CreateInstanceMigrationJSONRequestBody = InstanceMigrationCreate
+
 // CommandInstancesJSONRequestBody defines body for CommandInstances for application/json ContentType.
 type CommandInstancesJSONRequestBody = InstanceBatch
 
@@ -6208,6 +6401,9 @@ type PutRegistryJSONRequestBody = RegistryPut
 
 // CreateReleaseJSONRequestBody defines body for CreateRelease for application/json ContentType.
 type CreateReleaseJSONRequestBody = ReleaseCreate
+
+// PutMovedDataRetentionJSONRequestBody defines body for PutMovedDataRetention for application/json ContentType.
+type PutMovedDataRetentionJSONRequestBody = MovedDataRetentionPut
 
 // SetContentRetentionJSONRequestBody defines body for SetContentRetention for application/json ContentType.
 type SetContentRetentionJSONRequestBody = ContentRetention
@@ -7513,6 +7709,48 @@ type ClientInterface interface {
 	// Corresponds with DELETE /workspaces/{workspaceId}/group-mappings/{mappingId} (the `DeleteGroupMapping` operationId).
 	DeleteGroupMapping(ctx context.Context, workspaceID WorkspaceID, mappingID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListInstanceMigrations List relocations and clones.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/instance-migrations (the `ListInstanceMigrations` operationId).
+	ListInstanceMigrations(ctx context.Context, workspaceID WorkspaceID, params *ListInstanceMigrationsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateInstanceMigrationWithBody Relocate an instance to another agent, or clone it beside its source.
+	//
+	// A relocation stops the source before copying its files and volumes, switches one placement generation, and starts the destination. A clone copies the data without stopping the source and adds one replica. Needs `instance.control` and `file.write`.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/instance-migrations (the `CreateInstanceMigration` operationId).
+	CreateInstanceMigrationWithBody(ctx context.Context, workspaceID WorkspaceID, params *CreateInstanceMigrationParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateInstanceMigration Relocate an instance to another agent, or clone it beside its source.
+	//
+	// A relocation stops the source before copying its files and volumes, switches one placement generation, and starts the destination. A clone copies the data without stopping the source and adds one replica. Needs `instance.control` and `file.write`.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/instance-migrations (the `CreateInstanceMigration` operationId).
+	CreateInstanceMigration(ctx context.Context, workspaceID WorkspaceID, params *CreateInstanceMigrationParams, body CreateInstanceMigrationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetInstanceMigration Read one relocation or clone.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/instance-migrations/{migrationId} (the `GetInstanceMigration` operationId).
+	GetInstanceMigration(ctx context.Context, workspaceID WorkspaceID, migrationID MigrationPath, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AcceptInstanceMigration Accept a relocation whose destination has started.
+	//
+	// Acceptance starts the optional retention period for the data left at the source.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/instance-migrations/{migrationId}/accept (the `AcceptInstanceMigration` operationId).
+	AcceptInstanceMigration(ctx context.Context, workspaceID WorkspaceID, migrationID MigrationPath, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CancelInstanceMigration Cancel a relocation or clone before the switch.
+	//
+	// Before the placement generation switches, cancelling restores the source. A relocation that has already switched cannot be cancelled; move it back instead.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/instance-migrations/{migrationId}/cancel (the `CancelInstanceMigration` operationId).
+	CancelInstanceMigration(ctx context.Context, workspaceID WorkspaceID, migrationID MigrationPath, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListInstances List instances.
 	//
 	// Corresponds with GET /workspaces/{workspaceId}/instances (the `ListInstances` operationId).
@@ -8036,19 +8274,47 @@ type ClientInterface interface {
 	// Corresponds with GET /workspaces/{workspaceId}/releases/{releaseId}/manifest (the `GetManifest` operationId).
 	GetManifest(ctx context.Context, workspaceID WorkspaceID, releaseID ReleaseID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// ListRetainedData List the data that removed instances left on their machines.
+	// ListRetainedData List the data that removed instances and relocations left on their machines.
 	//
-	// Volumes stay until they are deleted here. An agent deletes retained files by itself after a time.
+	// Volumes stay until they are deleted here. An agent deletes the files of removed instances by itself after a time. Data of moves stays until it is deleted, or until the workspace's retention period ends.
 	//
 	// Corresponds with GET /workspaces/{workspaceId}/retained-data (the `ListRetainedData` operationId).
 	ListRetainedData(ctx context.Context, workspaceID WorkspaceID, params *ListRetainedDataParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// DeleteRetainedData Delete the data of a removed instance for good.
+	// GetMovedDataRetention Read the retention rule for data left by relocations.
 	//
-	// Deletes the instance's volumes and retained files on its machine. Needs `file.write` and `instance.control`. Repeating the request while the deletion is queued or running returns the same operation.
+	// Corresponds with GET /workspaces/{workspaceId}/retained-data/retention (the `GetMovedDataRetention` operationId).
+	GetMovedDataRetention(ctx context.Context, workspaceID WorkspaceID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutMovedDataRetentionWithBody Set or remove the retention rule for data left by relocations.
+	//
+	// The number of days counts from acceptance of each move. A null value removes the rule. Needs `policy.manage`.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /workspaces/{workspaceId}/retained-data/retention (the `PutMovedDataRetention` operationId).
+	PutMovedDataRetentionWithBody(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutMovedDataRetention Set or remove the retention rule for data left by relocations.
+	//
+	// The number of days counts from acceptance of each move. A null value removes the rule. Needs `policy.manage`.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /workspaces/{workspaceId}/retained-data/retention (the `PutMovedDataRetention` operationId).
+	PutMovedDataRetention(ctx context.Context, workspaceID WorkspaceID, body PutMovedDataRetentionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PreviewMovedDataRetention Show what a retention period would delete now.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/retained-data/retention/preview (the `PreviewMovedDataRetention` operationId).
+	PreviewMovedDataRetention(ctx context.Context, workspaceID WorkspaceID, params *PreviewMovedDataRetentionParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteRetainedData Delete the data of a removed instance, or of a former placement, for good.
+	//
+	// Deletes the instance's volumes and retained files on its machine. Name `agentId` and `placement` to delete the data that a relocation left at its source. Needs `file.write` and `instance.control`. Deleting the data of a move that nobody accepted needs `confirm`. Repeating the request while the deletion is queued or running returns the same operation.
 	//
 	// Corresponds with DELETE /workspaces/{workspaceId}/retained-data/{instanceId} (the `DeleteRetainedData` operationId).
-	DeleteRetainedData(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, reqEditors ...RequestEditorFn) (*http.Response, error)
+	DeleteRetainedData(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *DeleteRetainedDataParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetContentRetention Read how long releases and revisions keep the assets they use.
 	//
@@ -11406,6 +11672,108 @@ func (c *Client) DeleteGroupMapping(ctx context.Context, workspaceID WorkspaceID
 	return c.Client.Do(req)
 }
 
+// ListInstanceMigrations List relocations and clones.
+//
+// Corresponds with GET /workspaces/{workspaceId}/instance-migrations (the `ListInstanceMigrations` operationId).
+func (c *Client) ListInstanceMigrations(ctx context.Context, workspaceID WorkspaceID, params *ListInstanceMigrationsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListInstanceMigrationsRequest(c.Server, workspaceID, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateInstanceMigrationWithBody Relocate an instance to another agent, or clone it beside its source.
+//
+// A relocation stops the source before copying its files and volumes, switches one placement generation, and starts the destination. A clone copies the data without stopping the source and adds one replica. Needs `instance.control` and `file.write`.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/instance-migrations (the `CreateInstanceMigration` operationId).
+func (c *Client) CreateInstanceMigrationWithBody(ctx context.Context, workspaceID WorkspaceID, params *CreateInstanceMigrationParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateInstanceMigrationRequestWithBody(c.Server, workspaceID, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateInstanceMigration Relocate an instance to another agent, or clone it beside its source.
+//
+// A relocation stops the source before copying its files and volumes, switches one placement generation, and starts the destination. A clone copies the data without stopping the source and adds one replica. Needs `instance.control` and `file.write`.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/instance-migrations (the `CreateInstanceMigration` operationId).
+func (c *Client) CreateInstanceMigration(ctx context.Context, workspaceID WorkspaceID, params *CreateInstanceMigrationParams, body CreateInstanceMigrationJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateInstanceMigrationRequest(c.Server, workspaceID, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetInstanceMigration Read one relocation or clone.
+//
+// Corresponds with GET /workspaces/{workspaceId}/instance-migrations/{migrationId} (the `GetInstanceMigration` operationId).
+func (c *Client) GetInstanceMigration(ctx context.Context, workspaceID WorkspaceID, migrationID MigrationPath, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetInstanceMigrationRequest(c.Server, workspaceID, migrationID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AcceptInstanceMigration Accept a relocation whose destination has started.
+//
+// Acceptance starts the optional retention period for the data left at the source.
+//
+// Corresponds with POST /workspaces/{workspaceId}/instance-migrations/{migrationId}/accept (the `AcceptInstanceMigration` operationId).
+func (c *Client) AcceptInstanceMigration(ctx context.Context, workspaceID WorkspaceID, migrationID MigrationPath, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAcceptInstanceMigrationRequest(c.Server, workspaceID, migrationID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CancelInstanceMigration Cancel a relocation or clone before the switch.
+//
+// Before the placement generation switches, cancelling restores the source. A relocation that has already switched cannot be cancelled; move it back instead.
+//
+// Corresponds with POST /workspaces/{workspaceId}/instance-migrations/{migrationId}/cancel (the `CancelInstanceMigration` operationId).
+func (c *Client) CancelInstanceMigration(ctx context.Context, workspaceID WorkspaceID, migrationID MigrationPath, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCancelInstanceMigrationRequest(c.Server, workspaceID, migrationID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ListInstances List instances.
 //
 // Corresponds with GET /workspaces/{workspaceId}/instances (the `ListInstances` operationId).
@@ -12639,9 +13007,9 @@ func (c *Client) GetManifest(ctx context.Context, workspaceID WorkspaceID, relea
 	return c.Client.Do(req)
 }
 
-// ListRetainedData List the data that removed instances left on their machines.
+// ListRetainedData List the data that removed instances and relocations left on their machines.
 //
-// Volumes stay until they are deleted here. An agent deletes retained files by itself after a time.
+// Volumes stay until they are deleted here. An agent deletes the files of removed instances by itself after a time. Data of moves stays until it is deleted, or until the workspace's retention period ends.
 //
 // Corresponds with GET /workspaces/{workspaceId}/retained-data (the `ListRetainedData` operationId).
 func (c *Client) ListRetainedData(ctx context.Context, workspaceID WorkspaceID, params *ListRetainedDataParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -12656,13 +13024,81 @@ func (c *Client) ListRetainedData(ctx context.Context, workspaceID WorkspaceID, 
 	return c.Client.Do(req)
 }
 
-// DeleteRetainedData Delete the data of a removed instance for good.
+// GetMovedDataRetention Read the retention rule for data left by relocations.
 //
-// Deletes the instance's volumes and retained files on its machine. Needs `file.write` and `instance.control`. Repeating the request while the deletion is queued or running returns the same operation.
+// Corresponds with GET /workspaces/{workspaceId}/retained-data/retention (the `GetMovedDataRetention` operationId).
+func (c *Client) GetMovedDataRetention(ctx context.Context, workspaceID WorkspaceID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetMovedDataRetentionRequest(c.Server, workspaceID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutMovedDataRetentionWithBody Set or remove the retention rule for data left by relocations.
+//
+// The number of days counts from acceptance of each move. A null value removes the rule. Needs `policy.manage`.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /workspaces/{workspaceId}/retained-data/retention (the `PutMovedDataRetention` operationId).
+func (c *Client) PutMovedDataRetentionWithBody(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutMovedDataRetentionRequestWithBody(c.Server, workspaceID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutMovedDataRetention Set or remove the retention rule for data left by relocations.
+//
+// The number of days counts from acceptance of each move. A null value removes the rule. Needs `policy.manage`.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /workspaces/{workspaceId}/retained-data/retention (the `PutMovedDataRetention` operationId).
+func (c *Client) PutMovedDataRetention(ctx context.Context, workspaceID WorkspaceID, body PutMovedDataRetentionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutMovedDataRetentionRequest(c.Server, workspaceID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PreviewMovedDataRetention Show what a retention period would delete now.
+//
+// Corresponds with GET /workspaces/{workspaceId}/retained-data/retention/preview (the `PreviewMovedDataRetention` operationId).
+func (c *Client) PreviewMovedDataRetention(ctx context.Context, workspaceID WorkspaceID, params *PreviewMovedDataRetentionParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPreviewMovedDataRetentionRequest(c.Server, workspaceID, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteRetainedData Delete the data of a removed instance, or of a former placement, for good.
+//
+// Deletes the instance's volumes and retained files on its machine. Name `agentId` and `placement` to delete the data that a relocation left at its source. Needs `file.write` and `instance.control`. Deleting the data of a move that nobody accepted needs `confirm`. Repeating the request while the deletion is queued or running returns the same operation.
 //
 // Corresponds with DELETE /workspaces/{workspaceId}/retained-data/{instanceId} (the `DeleteRetainedData` operationId).
-func (c *Client) DeleteRetainedData(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewDeleteRetainedDataRequest(c.Server, workspaceID, instanceID)
+func (c *Client) DeleteRetainedData(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *DeleteRetainedDataParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteRetainedDataRequest(c.Server, workspaceID, instanceID, params)
 	if err != nil {
 		return nil, err
 	}
@@ -20474,6 +20910,300 @@ func NewDeleteGroupMappingRequest(server string, workspaceID WorkspaceID, mappin
 	return req, nil
 }
 
+// NewListInstanceMigrationsRequest constructs an http.Request for the ListInstanceMigrations method
+func NewListInstanceMigrationsRequest(server string, workspaceID WorkspaceID, params *ListInstanceMigrationsParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/instance-migrations"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.InstanceID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "instanceId", *params.InstanceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Kind != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "kind", *params.Kind, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.State != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "state", *params.State, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreateInstanceMigrationRequest calls the generic CreateInstanceMigration builder with application/json body
+func NewCreateInstanceMigrationRequest(server string, workspaceID WorkspaceID, params *CreateInstanceMigrationParams, body CreateInstanceMigrationJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateInstanceMigrationRequestWithBody(server, workspaceID, params, "application/json", bodyReader)
+}
+
+// NewCreateInstanceMigrationRequestWithBody constructs an http.Request for the CreateInstanceMigration method, with any body, and a specified content type
+func NewCreateInstanceMigrationRequestWithBody(server string, workspaceID WorkspaceID, params *CreateInstanceMigrationParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/instance-migrations"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	if params != nil {
+
+		if params.IdempotencyKey != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "Idempotency-Key", *params.IdempotencyKey, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("Idempotency-Key", headerParam0)
+		}
+
+	}
+
+	return req, nil
+}
+
+// NewGetInstanceMigrationRequest constructs an http.Request for the GetInstanceMigration method
+func NewGetInstanceMigrationRequest(server string, workspaceID WorkspaceID, migrationID MigrationPath) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "migrationId", migrationID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/instance-migrations/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewAcceptInstanceMigrationRequest constructs an http.Request for the AcceptInstanceMigration method
+func NewAcceptInstanceMigrationRequest(server string, workspaceID WorkspaceID, migrationID MigrationPath) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "migrationId", migrationID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/instance-migrations/" + pathParam1 + "/accept"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCancelInstanceMigrationRequest constructs an http.Request for the CancelInstanceMigration method
+func NewCancelInstanceMigrationRequest(server string, workspaceID WorkspaceID, migrationID MigrationPath) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "migrationId", migrationID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/instance-migrations/" + pathParam1 + "/cancel"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewListInstancesRequest constructs an http.Request for the ListInstances method
 func NewListInstancesRequest(server string, workspaceID WorkspaceID, params *ListInstancesParams) (*http.Request, error) {
 	var err error
@@ -23844,8 +24574,146 @@ func NewListRetainedDataRequest(server string, workspaceID WorkspaceID, params *
 	return req, nil
 }
 
+// NewGetMovedDataRetentionRequest constructs an http.Request for the GetMovedDataRetention method
+func NewGetMovedDataRetentionRequest(server string, workspaceID WorkspaceID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/retained-data/retention"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewPutMovedDataRetentionRequest calls the generic PutMovedDataRetention builder with application/json body
+func NewPutMovedDataRetentionRequest(server string, workspaceID WorkspaceID, body PutMovedDataRetentionJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPutMovedDataRetentionRequestWithBody(server, workspaceID, "application/json", bodyReader)
+}
+
+// NewPutMovedDataRetentionRequestWithBody constructs an http.Request for the PutMovedDataRetention method, with any body, and a specified content type
+func NewPutMovedDataRetentionRequestWithBody(server string, workspaceID WorkspaceID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/retained-data/retention"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewPreviewMovedDataRetentionRequest constructs an http.Request for the PreviewMovedDataRetention method
+func NewPreviewMovedDataRetentionRequest(server string, workspaceID WorkspaceID, params *PreviewMovedDataRetentionParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/retained-data/retention/preview"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "days", params.Days, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewDeleteRetainedDataRequest constructs an http.Request for the DeleteRetainedData method
-func NewDeleteRetainedDataRequest(server string, workspaceID WorkspaceID, instanceID InstancePath) (*http.Request, error) {
+func NewDeleteRetainedDataRequest(server string, workspaceID WorkspaceID, instanceID InstancePath, params *DeleteRetainedDataParams) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -23875,6 +24743,57 @@ func NewDeleteRetainedDataRequest(server string, workspaceID WorkspaceID, instan
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.AgentID != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "agentId", *params.AgentID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: "uuid"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Placement != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "placement", *params.Placement, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: "int64"}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Confirm != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "confirm", *params.Confirm, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "boolean", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
 	}
 
 	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
@@ -28973,6 +29892,56 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with DELETE /workspaces/{workspaceId}/group-mappings/{mappingId} (the `DeleteGroupMapping` operationId).
 	DeleteGroupMappingWithResponse(ctx context.Context, workspaceID WorkspaceID, mappingID openapi_types.UUID, reqEditors ...RequestEditorFn) (*DeleteGroupMappingResponse, error)
 
+	// ListInstanceMigrationsWithResponse List relocations and clones.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/instance-migrations (the `ListInstanceMigrations` operationId).
+	ListInstanceMigrationsWithResponse(ctx context.Context, workspaceID WorkspaceID, params *ListInstanceMigrationsParams, reqEditors ...RequestEditorFn) (*ListInstanceMigrationsResponse, error)
+
+	// CreateInstanceMigrationWithBodyWithResponse Relocate an instance to another agent, or clone it beside its source.
+	//
+	// A relocation stops the source before copying its files and volumes, switches one placement generation, and starts the destination. A clone copies the data without stopping the source and adds one replica. Needs `instance.control` and `file.write`.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/instance-migrations (the `CreateInstanceMigration` operationId).
+	CreateInstanceMigrationWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, params *CreateInstanceMigrationParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateInstanceMigrationResponse, error)
+
+	// CreateInstanceMigrationWithResponse Relocate an instance to another agent, or clone it beside its source.
+	//
+	// A relocation stops the source before copying its files and volumes, switches one placement generation, and starts the destination. A clone copies the data without stopping the source and adds one replica. Needs `instance.control` and `file.write`.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/instance-migrations (the `CreateInstanceMigration` operationId).
+	CreateInstanceMigrationWithResponse(ctx context.Context, workspaceID WorkspaceID, params *CreateInstanceMigrationParams, body CreateInstanceMigrationJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateInstanceMigrationResponse, error)
+
+	// GetInstanceMigrationWithResponse Read one relocation or clone.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/instance-migrations/{migrationId} (the `GetInstanceMigration` operationId).
+	GetInstanceMigrationWithResponse(ctx context.Context, workspaceID WorkspaceID, migrationID MigrationPath, reqEditors ...RequestEditorFn) (*GetInstanceMigrationResponse, error)
+
+	// AcceptInstanceMigrationWithResponse Accept a relocation whose destination has started.
+	//
+	// Acceptance starts the optional retention period for the data left at the source.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/instance-migrations/{migrationId}/accept (the `AcceptInstanceMigration` operationId).
+	AcceptInstanceMigrationWithResponse(ctx context.Context, workspaceID WorkspaceID, migrationID MigrationPath, reqEditors ...RequestEditorFn) (*AcceptInstanceMigrationResponse, error)
+
+	// CancelInstanceMigrationWithResponse Cancel a relocation or clone before the switch.
+	//
+	// Before the placement generation switches, cancelling restores the source. A relocation that has already switched cannot be cancelled; move it back instead.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/instance-migrations/{migrationId}/cancel (the `CancelInstanceMigration` operationId).
+	CancelInstanceMigrationWithResponse(ctx context.Context, workspaceID WorkspaceID, migrationID MigrationPath, reqEditors ...RequestEditorFn) (*CancelInstanceMigrationResponse, error)
+
 	// ListInstancesWithResponse List instances.
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -29552,23 +30521,55 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /workspaces/{workspaceId}/releases/{releaseId}/manifest (the `GetManifest` operationId).
 	GetManifestWithResponse(ctx context.Context, workspaceID WorkspaceID, releaseID ReleaseID, reqEditors ...RequestEditorFn) (*GetManifestResponse, error)
 
-	// ListRetainedDataWithResponse List the data that removed instances left on their machines.
+	// ListRetainedDataWithResponse List the data that removed instances and relocations left on their machines.
 	//
-	// Volumes stay until they are deleted here. An agent deletes retained files by itself after a time.
+	// Volumes stay until they are deleted here. An agent deletes the files of removed instances by itself after a time. Data of moves stays until it is deleted, or until the workspace's retention period ends.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /workspaces/{workspaceId}/retained-data (the `ListRetainedData` operationId).
 	ListRetainedDataWithResponse(ctx context.Context, workspaceID WorkspaceID, params *ListRetainedDataParams, reqEditors ...RequestEditorFn) (*ListRetainedDataResponse, error)
 
-	// DeleteRetainedDataWithResponse Delete the data of a removed instance for good.
+	// GetMovedDataRetentionWithResponse Read the retention rule for data left by relocations.
 	//
-	// Deletes the instance's volumes and retained files on its machine. Needs `file.write` and `instance.control`. Repeating the request while the deletion is queued or running returns the same operation.
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/retained-data/retention (the `GetMovedDataRetention` operationId).
+	GetMovedDataRetentionWithResponse(ctx context.Context, workspaceID WorkspaceID, reqEditors ...RequestEditorFn) (*GetMovedDataRetentionResponse, error)
+
+	// PutMovedDataRetentionWithBodyWithResponse Set or remove the retention rule for data left by relocations.
+	//
+	// The number of days counts from acceptance of each move. A null value removes the rule. Needs `policy.manage`.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /workspaces/{workspaceId}/retained-data/retention (the `PutMovedDataRetention` operationId).
+	PutMovedDataRetentionWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutMovedDataRetentionResponse, error)
+
+	// PutMovedDataRetentionWithResponse Set or remove the retention rule for data left by relocations.
+	//
+	// The number of days counts from acceptance of each move. A null value removes the rule. Needs `policy.manage`.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /workspaces/{workspaceId}/retained-data/retention (the `PutMovedDataRetention` operationId).
+	PutMovedDataRetentionWithResponse(ctx context.Context, workspaceID WorkspaceID, body PutMovedDataRetentionJSONRequestBody, reqEditors ...RequestEditorFn) (*PutMovedDataRetentionResponse, error)
+
+	// PreviewMovedDataRetentionWithResponse Show what a retention period would delete now.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/retained-data/retention/preview (the `PreviewMovedDataRetention` operationId).
+	PreviewMovedDataRetentionWithResponse(ctx context.Context, workspaceID WorkspaceID, params *PreviewMovedDataRetentionParams, reqEditors ...RequestEditorFn) (*PreviewMovedDataRetentionResponse, error)
+
+	// DeleteRetainedDataWithResponse Delete the data of a removed instance, or of a former placement, for good.
+	//
+	// Deletes the instance's volumes and retained files on its machine. Name `agentId` and `placement` to delete the data that a relocation left at its source. Needs `file.write` and `instance.control`. Deleting the data of a move that nobody accepted needs `confirm`. Repeating the request while the deletion is queued or running returns the same operation.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with DELETE /workspaces/{workspaceId}/retained-data/{instanceId} (the `DeleteRetainedData` operationId).
-	DeleteRetainedDataWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, reqEditors ...RequestEditorFn) (*DeleteRetainedDataResponse, error)
+	DeleteRetainedDataWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *DeleteRetainedDataParams, reqEditors ...RequestEditorFn) (*DeleteRetainedDataResponse, error)
 
 	// GetContentRetentionWithResponse Read how long releases and revisions keep the assets they use.
 	//
@@ -35891,6 +36892,246 @@ func (r DeleteGroupMappingResponse) ContentType() string {
 	return ""
 }
 
+type ListInstanceMigrationsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *InstanceMigrationPage
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListInstanceMigrationsResponse) GetJSON200() *InstanceMigrationPage {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListInstanceMigrationsResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListInstanceMigrationsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListInstanceMigrationsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListInstanceMigrationsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListInstanceMigrationsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CreateInstanceMigrationResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *InstanceMigration
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CreateInstanceMigrationResponse) GetJSON201() *InstanceMigration {
+	return r.JSON201
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r CreateInstanceMigrationResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateInstanceMigrationResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateInstanceMigrationResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateInstanceMigrationResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateInstanceMigrationResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetInstanceMigrationResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *InstanceMigration
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetInstanceMigrationResponse) GetJSON200() *InstanceMigration {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetInstanceMigrationResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetInstanceMigrationResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetInstanceMigrationResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetInstanceMigrationResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetInstanceMigrationResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type AcceptInstanceMigrationResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *InstanceMigration
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r AcceptInstanceMigrationResponse) GetJSON200() *InstanceMigration {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r AcceptInstanceMigrationResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r AcceptInstanceMigrationResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r AcceptInstanceMigrationResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r AcceptInstanceMigrationResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r AcceptInstanceMigrationResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CancelInstanceMigrationResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *InstanceMigration
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r CancelInstanceMigrationResponse) GetJSON200() *InstanceMigration {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r CancelInstanceMigrationResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r CancelInstanceMigrationResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CancelInstanceMigrationResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CancelInstanceMigrationResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CancelInstanceMigrationResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListInstancesResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -38298,6 +39539,150 @@ func (r ListRetainedDataResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ListRetainedDataResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetMovedDataRetentionResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *MovedDataRetention
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetMovedDataRetentionResponse) GetJSON200() *MovedDataRetention {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetMovedDataRetentionResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetMovedDataRetentionResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetMovedDataRetentionResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetMovedDataRetentionResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetMovedDataRetentionResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PutMovedDataRetentionResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *MovedDataRetention
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PutMovedDataRetentionResponse) GetJSON200() *MovedDataRetention {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r PutMovedDataRetentionResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r PutMovedDataRetentionResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PutMovedDataRetentionResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PutMovedDataRetentionResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PutMovedDataRetentionResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PreviewMovedDataRetentionResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *MovedDataRetentionPreview
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PreviewMovedDataRetentionResponse) GetJSON200() *MovedDataRetentionPreview {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r PreviewMovedDataRetentionResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r PreviewMovedDataRetentionResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PreviewMovedDataRetentionResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PreviewMovedDataRetentionResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PreviewMovedDataRetentionResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -43616,6 +45001,92 @@ func (c *ClientWithResponses) DeleteGroupMappingWithResponse(ctx context.Context
 	return ParseDeleteGroupMappingResponse(rsp)
 }
 
+// ListInstanceMigrationsWithResponse List relocations and clones.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/instance-migrations (the `ListInstanceMigrations` operationId).
+func (c *ClientWithResponses) ListInstanceMigrationsWithResponse(ctx context.Context, workspaceID WorkspaceID, params *ListInstanceMigrationsParams, reqEditors ...RequestEditorFn) (*ListInstanceMigrationsResponse, error) {
+	rsp, err := c.ListInstanceMigrations(ctx, workspaceID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListInstanceMigrationsResponse(rsp)
+}
+
+// CreateInstanceMigrationWithBodyWithResponse Relocate an instance to another agent, or clone it beside its source.
+//
+// A relocation stops the source before copying its files and volumes, switches one placement generation, and starts the destination. A clone copies the data without stopping the source and adds one replica. Needs `instance.control` and `file.write`.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/instance-migrations (the `CreateInstanceMigration` operationId).
+func (c *ClientWithResponses) CreateInstanceMigrationWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, params *CreateInstanceMigrationParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateInstanceMigrationResponse, error) {
+	rsp, err := c.CreateInstanceMigrationWithBody(ctx, workspaceID, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateInstanceMigrationResponse(rsp)
+}
+
+// CreateInstanceMigrationWithResponse Relocate an instance to another agent, or clone it beside its source.
+//
+// A relocation stops the source before copying its files and volumes, switches one placement generation, and starts the destination. A clone copies the data without stopping the source and adds one replica. Needs `instance.control` and `file.write`.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/instance-migrations (the `CreateInstanceMigration` operationId).
+func (c *ClientWithResponses) CreateInstanceMigrationWithResponse(ctx context.Context, workspaceID WorkspaceID, params *CreateInstanceMigrationParams, body CreateInstanceMigrationJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateInstanceMigrationResponse, error) {
+	rsp, err := c.CreateInstanceMigration(ctx, workspaceID, params, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateInstanceMigrationResponse(rsp)
+}
+
+// GetInstanceMigrationWithResponse Read one relocation or clone.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/instance-migrations/{migrationId} (the `GetInstanceMigration` operationId).
+func (c *ClientWithResponses) GetInstanceMigrationWithResponse(ctx context.Context, workspaceID WorkspaceID, migrationID MigrationPath, reqEditors ...RequestEditorFn) (*GetInstanceMigrationResponse, error) {
+	rsp, err := c.GetInstanceMigration(ctx, workspaceID, migrationID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetInstanceMigrationResponse(rsp)
+}
+
+// AcceptInstanceMigrationWithResponse Accept a relocation whose destination has started.
+//
+// Acceptance starts the optional retention period for the data left at the source.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/instance-migrations/{migrationId}/accept (the `AcceptInstanceMigration` operationId).
+func (c *ClientWithResponses) AcceptInstanceMigrationWithResponse(ctx context.Context, workspaceID WorkspaceID, migrationID MigrationPath, reqEditors ...RequestEditorFn) (*AcceptInstanceMigrationResponse, error) {
+	rsp, err := c.AcceptInstanceMigration(ctx, workspaceID, migrationID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAcceptInstanceMigrationResponse(rsp)
+}
+
+// CancelInstanceMigrationWithResponse Cancel a relocation or clone before the switch.
+//
+// Before the placement generation switches, cancelling restores the source. A relocation that has already switched cannot be cancelled; move it back instead.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/instance-migrations/{migrationId}/cancel (the `CancelInstanceMigration` operationId).
+func (c *ClientWithResponses) CancelInstanceMigrationWithResponse(ctx context.Context, workspaceID WorkspaceID, migrationID MigrationPath, reqEditors ...RequestEditorFn) (*CancelInstanceMigrationResponse, error) {
+	rsp, err := c.CancelInstanceMigration(ctx, workspaceID, migrationID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCancelInstanceMigrationResponse(rsp)
+}
+
 // ListInstancesWithResponse List instances.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -44621,9 +46092,9 @@ func (c *ClientWithResponses) GetManifestWithResponse(ctx context.Context, works
 	return ParseGetManifestResponse(rsp)
 }
 
-// ListRetainedDataWithResponse List the data that removed instances left on their machines.
+// ListRetainedDataWithResponse List the data that removed instances and relocations left on their machines.
 //
-// Volumes stay until they are deleted here. An agent deletes retained files by itself after a time.
+// Volumes stay until they are deleted here. An agent deletes the files of removed instances by itself after a time. Data of moves stays until it is deleted, or until the workspace's retention period ends.
 //
 // Returns a wrapper object for the known response body format(s).
 //
@@ -44636,15 +46107,71 @@ func (c *ClientWithResponses) ListRetainedDataWithResponse(ctx context.Context, 
 	return ParseListRetainedDataResponse(rsp)
 }
 
-// DeleteRetainedDataWithResponse Delete the data of a removed instance for good.
+// GetMovedDataRetentionWithResponse Read the retention rule for data left by relocations.
 //
-// Deletes the instance's volumes and retained files on its machine. Needs `file.write` and `instance.control`. Repeating the request while the deletion is queued or running returns the same operation.
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/retained-data/retention (the `GetMovedDataRetention` operationId).
+func (c *ClientWithResponses) GetMovedDataRetentionWithResponse(ctx context.Context, workspaceID WorkspaceID, reqEditors ...RequestEditorFn) (*GetMovedDataRetentionResponse, error) {
+	rsp, err := c.GetMovedDataRetention(ctx, workspaceID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetMovedDataRetentionResponse(rsp)
+}
+
+// PutMovedDataRetentionWithBodyWithResponse Set or remove the retention rule for data left by relocations.
+//
+// The number of days counts from acceptance of each move. A null value removes the rule. Needs `policy.manage`.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /workspaces/{workspaceId}/retained-data/retention (the `PutMovedDataRetention` operationId).
+func (c *ClientWithResponses) PutMovedDataRetentionWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutMovedDataRetentionResponse, error) {
+	rsp, err := c.PutMovedDataRetentionWithBody(ctx, workspaceID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutMovedDataRetentionResponse(rsp)
+}
+
+// PutMovedDataRetentionWithResponse Set or remove the retention rule for data left by relocations.
+//
+// The number of days counts from acceptance of each move. A null value removes the rule. Needs `policy.manage`.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /workspaces/{workspaceId}/retained-data/retention (the `PutMovedDataRetention` operationId).
+func (c *ClientWithResponses) PutMovedDataRetentionWithResponse(ctx context.Context, workspaceID WorkspaceID, body PutMovedDataRetentionJSONRequestBody, reqEditors ...RequestEditorFn) (*PutMovedDataRetentionResponse, error) {
+	rsp, err := c.PutMovedDataRetention(ctx, workspaceID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutMovedDataRetentionResponse(rsp)
+}
+
+// PreviewMovedDataRetentionWithResponse Show what a retention period would delete now.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/retained-data/retention/preview (the `PreviewMovedDataRetention` operationId).
+func (c *ClientWithResponses) PreviewMovedDataRetentionWithResponse(ctx context.Context, workspaceID WorkspaceID, params *PreviewMovedDataRetentionParams, reqEditors ...RequestEditorFn) (*PreviewMovedDataRetentionResponse, error) {
+	rsp, err := c.PreviewMovedDataRetention(ctx, workspaceID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePreviewMovedDataRetentionResponse(rsp)
+}
+
+// DeleteRetainedDataWithResponse Delete the data of a removed instance, or of a former placement, for good.
+//
+// Deletes the instance's volumes and retained files on its machine. Name `agentId` and `placement` to delete the data that a relocation left at its source. Needs `file.write` and `instance.control`. Deleting the data of a move that nobody accepted needs `confirm`. Repeating the request while the deletion is queued or running returns the same operation.
 //
 // Returns a wrapper object for the known response body format(s).
 //
 // Corresponds with DELETE /workspaces/{workspaceId}/retained-data/{instanceId} (the `DeleteRetainedData` operationId).
-func (c *ClientWithResponses) DeleteRetainedDataWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, reqEditors ...RequestEditorFn) (*DeleteRetainedDataResponse, error) {
-	rsp, err := c.DeleteRetainedData(ctx, workspaceID, instanceID, reqEditors...)
+func (c *ClientWithResponses) DeleteRetainedDataWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *DeleteRetainedDataParams, reqEditors ...RequestEditorFn) (*DeleteRetainedDataResponse, error) {
+	rsp, err := c.DeleteRetainedData(ctx, workspaceID, instanceID, params, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -49777,6 +51304,171 @@ func ParseDeleteGroupMappingResponse(rsp *http.Response) (*DeleteGroupMappingRes
 	return response, nil
 }
 
+// ParseListInstanceMigrationsResponse parses an HTTP response from a ListInstanceMigrationsWithResponse call
+func ParseListInstanceMigrationsResponse(rsp *http.Response) (*ListInstanceMigrationsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListInstanceMigrationsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest InstanceMigrationPage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreateInstanceMigrationResponse parses an HTTP response from a CreateInstanceMigrationWithResponse call
+func ParseCreateInstanceMigrationResponse(rsp *http.Response) (*CreateInstanceMigrationResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateInstanceMigrationResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest InstanceMigration
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetInstanceMigrationResponse parses an HTTP response from a GetInstanceMigrationWithResponse call
+func ParseGetInstanceMigrationResponse(rsp *http.Response) (*GetInstanceMigrationResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetInstanceMigrationResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest InstanceMigration
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseAcceptInstanceMigrationResponse parses an HTTP response from a AcceptInstanceMigrationWithResponse call
+func ParseAcceptInstanceMigrationResponse(rsp *http.Response) (*AcceptInstanceMigrationResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &AcceptInstanceMigrationResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest InstanceMigration
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCancelInstanceMigrationResponse parses an HTTP response from a CancelInstanceMigrationWithResponse call
+func ParseCancelInstanceMigrationResponse(rsp *http.Response) (*CancelInstanceMigrationResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CancelInstanceMigrationResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest InstanceMigration
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseListInstancesResponse parses an HTTP response from a ListInstancesWithResponse call
 func ParseListInstancesResponse(rsp *http.Response) (*ListInstancesResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -51426,6 +53118,105 @@ func ParseListRetainedDataResponse(rsp *http.Response) (*ListRetainedDataRespons
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest RetainedDataList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetMovedDataRetentionResponse parses an HTTP response from a GetMovedDataRetentionWithResponse call
+func ParseGetMovedDataRetentionResponse(rsp *http.Response) (*GetMovedDataRetentionResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetMovedDataRetentionResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest MovedDataRetention
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePutMovedDataRetentionResponse parses an HTTP response from a PutMovedDataRetentionWithResponse call
+func ParsePutMovedDataRetentionResponse(rsp *http.Response) (*PutMovedDataRetentionResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PutMovedDataRetentionResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest MovedDataRetention
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePreviewMovedDataRetentionResponse parses an HTTP response from a PreviewMovedDataRetentionWithResponse call
+func ParsePreviewMovedDataRetentionResponse(rsp *http.Response) (*PreviewMovedDataRetentionResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PreviewMovedDataRetentionResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest MovedDataRetentionPreview
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
