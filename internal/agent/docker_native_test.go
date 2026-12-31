@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net"
 	"os"
 	"path/filepath"
 	"slices"
@@ -304,6 +305,26 @@ func TestDockerRecordsExitsThatTheEngineRestarts(t *testing.T) {
 
 // An image comes from a registry that needs a password. Cleanup removes it once nothing uses it, and never an image
 // that was already on the machine.
+// unusedAddress returns a loopback address that nothing uses. Its port is below those that systems give to connections, one of
+// which could otherwise take it before the container does.
+func unusedAddress(t *testing.T) string {
+	t.Helper()
+
+	for offset := range 1000 {
+		address := fmt.Sprintf("127.0.0.1:%d", 21000+(os.Getpid()+offset)%1000)
+
+		if listener, err := net.Listen("tcp", address); err == nil {
+			_ = listener.Close()
+
+			return address
+		}
+	}
+
+	t.Fatal("no port is free")
+
+	return ""
+}
+
 func TestDockerPullsFromAPrivateRegistryAndCleansUp(t *testing.T) {
 	s := newSite(t)
 	s.stop()
@@ -332,7 +353,7 @@ func TestDockerPullsFromAPrivateRegistryAndCleansUp(t *testing.T) {
 		t.Fatal(err)
 	}
 	// The engine speaks plain HTTP only with its own loopback address, which on a desktop is that of a virtual machine.
-	host := fmt.Sprintf("127.0.0.1:%d", 41000+os.Getpid()%1000)
+	host := unusedAddress(t)
 	created, err := engine.ContainerCreate(ctx, client.ContainerCreateOptions{
 		Name: "vontask-registry-" + s.instance,
 		Config: &container.Config{Image: registryImage, Env: []string{

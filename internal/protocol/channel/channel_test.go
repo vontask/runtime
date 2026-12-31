@@ -11,6 +11,7 @@ import (
 	"sync"
 	"testing"
 	"testing/synctest"
+	"time"
 
 	"github.com/coder/websocket"
 
@@ -276,5 +277,45 @@ func TestPeerThatIgnoresCreditEndsTheLink(t *testing.T) {
 	}
 	if !errors.Is(stream.allow(1), ErrViolation) {
 		t.Error("credit beyond the window was accepted")
+	}
+}
+
+// A server that passes a session on closes the link with its only stream. The peer's reason must survive that, even when
+// something is being sent at that moment.
+func TestReasonOutlivesTheLink(t *testing.T) {
+	sends := map[string]func(*Stream) error{
+		"write":  func(stream *Stream) error { _, err := stream.Write([]byte("request")); return err },
+		"finish": (*Stream).Finish,
+	}
+
+	for name, send := range sends {
+		t.Run(name, func(t *testing.T) {
+			opener, _ := connect(t, 1, func(stream *Stream) { <-stream.Context().Done() })
+			stream, err := opener.Open(t.Context(), "session")
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			context.AfterFunc(stream.Context(), opener.Close)
+			opener.writing.Lock()
+
+			result := make(chan error, 1)
+			go func() { result <- send(stream) }()
+
+			for busy := false; !busy; time.Sleep(time.Millisecond) {
+				stream.mutex.Lock()
+				busy = stream.finished || stream.credit < Window
+				stream.mutex.Unlock()
+			}
+
+			err = opener.dispatch(frameEnd, stream.id, []byte(`{"code":"path_invalid","message":"No."}`))
+			<-opener.Done()
+			opener.writing.Unlock()
+
+			var fault *Fault
+			if sent := <-result; err != nil || !errors.As(sent, &fault) || fault.Code != "path_invalid" {
+				t.Fatalf("dispatched: %v, sent: %v", err, sent)
+			}
+		})
 	}
 }
