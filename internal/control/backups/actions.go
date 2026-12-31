@@ -27,6 +27,15 @@ type CreateBackupInput struct {
 	Protect bool `json:"protect"`
 
 	Source string `json:"source,omitempty"`
+
+	// The fields below are set by scheduled occurrences and workflow backup steps, never by an API caller.
+	policyID *uuid.UUID
+
+	scheduleID *uuid.UUID
+
+	scheduledFor *time.Time
+
+	idempotencyKey *string
 }
 
 func (handler *Handler) createBackup(
@@ -43,6 +52,32 @@ func (handler *Handler) createBackup(
 
 	if err := requireInstance(ctx, handler.pool, workspace, info, access.BackupCreate); err != nil {
 		return nil, err
+	}
+
+	if input.idempotencyKey != nil && *input.idempotencyKey != "" {
+		existing, err := findBackupByKey(ctx, handler.pool, workspace, *input.idempotencyKey)
+
+		if err != nil {
+			return nil, err
+		}
+
+		if existing != nil {
+			return existing, nil
+		}
+	}
+
+	if input.policyID != nil && input.scheduledFor != nil {
+		existing, err := findBackupByOccurrence(
+			ctx, handler.pool, workspace, *input.policyID, instanceID, *input.scheduledFor,
+		)
+
+		if err != nil {
+			return nil, err
+		}
+
+		if existing != nil {
+			return existing, nil
+		}
 	}
 
 	if err := handler.backupAllowed(ctx, workspace, instanceID); err != nil {
@@ -67,7 +102,29 @@ func (handler *Handler) createBackup(
 		return nil, err
 	}
 
+	if input.policyID != nil {
+		found := false
+
+		for _, policy := range policies {
+			if policy.ID == *input.policyID {
+				found = true
+
+				break
+			}
+		}
+
+		if !found {
+			return nil, fault.Conflict("policy_inactive", "The policy no longer applies to this instance.")
+		}
+	}
+
 	settings := settingsFor(policies)
+
+	if input.policyID != nil {
+		override := *input.policyID
+		settings.PolicyID = &override
+	}
+
 	excludes := uniqueStrings(append(normaliseExcludes(input.Exclude), settings.Exclude...))
 	protect := input.Protect || settings.Protect
 	source := input.Source
@@ -95,18 +152,33 @@ func (handler *Handler) createBackup(
 
 	var created *backupRow
 
+	inserted := false
+
 	err = database.Transact(ctx, handler.pool, func(tx pgx.Tx) error {
-		_, err := tx.Exec(ctx, `
+		const insert = `
 			INSERT INTO backups (id, workspace_id, instance_id, application_id, environment_id, policy_id, source,
-				owner, label, protected, state, running, author_kind, author_id, author_name)
-			VALUES ($1, $2, $3, $4, $5, $6, $7, 'runtime', $8, $9, 'creating', $10, $11, $12, $13)`,
+				owner, label, protected, state, running, author_kind, author_id, author_name, idempotency_key,
+				schedule_id, scheduled_for)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, 'runtime', $8, $9, 'creating', $10, $11, $12, $13, $14, $15, $16)
+			ON CONFLICT DO NOTHING`
+
+		tag, err := tx.Exec(ctx, insert,
 			id, workspace, instanceID, info.Application, info.Environment, settings.PolicyID, source,
 			input.Label, protect, info.Running, author.Kind, author.ID, author.Name,
+			input.idempotencyKey, input.scheduleID, input.scheduledFor,
 		)
 
 		if err != nil {
 			return err
 		}
+
+		if tag.RowsAffected() == 0 {
+			created, err = findExistingBackup(ctx, tx, workspace, instanceID, input)
+
+			return err
+		}
+
+		inserted = true
 
 		var archiveKey string
 
@@ -160,6 +232,14 @@ func (handler *Handler) createBackup(
 			record.Details["policyId"] = *settings.PolicyID
 		}
 
+		if input.scheduleID != nil {
+			record.Details["scheduleId"] = *input.scheduleID
+		}
+
+		if input.scheduledFor != nil {
+			record.Details["scheduledFor"] = input.scheduledFor.UTC()
+		}
+
 		return audit.Write(ctx, tx, record)
 	})
 
@@ -167,9 +247,89 @@ func (handler *Handler) createBackup(
 		return nil, err
 	}
 
-	handler.wake()
+	if inserted {
+		handler.wake()
+	}
 
 	return created, nil
+}
+
+func findBackupByKey(
+	ctx context.Context,
+	source database.Source,
+	workspace uuid.UUID,
+	key string,
+) (*backupRow, error) {
+	const statement = "SELECT " + backupColumns + ` FROM backups b
+		WHERE b.workspace_id = $1 AND b.idempotency_key = $2`
+
+	found, err := collect(ctx, source, scanBackup, statement, workspace, key)
+
+	if err != nil {
+		return nil, err
+	}
+
+	if len(found) == 0 {
+		return nil, nil
+	}
+
+	return found[0], nil
+}
+
+func findBackupByOccurrence(
+	ctx context.Context,
+	source database.Source,
+	workspace, policy, instance uuid.UUID,
+	scheduledFor time.Time,
+) (*backupRow, error) {
+	const statement = "SELECT " + backupColumns + ` FROM backups b
+		WHERE b.workspace_id = $1 AND b.policy_id = $2 AND b.instance_id = $3 AND b.scheduled_for = $4`
+
+	found, err := collect(ctx, source, scanBackup, statement, workspace, policy, instance, scheduledFor)
+
+	if err != nil {
+		return nil, err
+	}
+
+	if len(found) == 0 {
+		return nil, nil
+	}
+
+	return found[0], nil
+}
+
+func findExistingBackup(
+	ctx context.Context,
+	source database.Source,
+	workspace uuid.UUID,
+	instance uuid.UUID,
+	input CreateBackupInput,
+) (*backupRow, error) {
+	if input.idempotencyKey != nil && *input.idempotencyKey != "" {
+		found, err := findBackupByKey(ctx, source, workspace, *input.idempotencyKey)
+
+		if err != nil {
+			return nil, err
+		}
+
+		if found != nil {
+			return found, nil
+		}
+	}
+
+	if input.policyID != nil && input.scheduledFor != nil {
+		found, err := findBackupByOccurrence(ctx, source, workspace, *input.policyID, instance, *input.scheduledFor)
+
+		if err != nil {
+			return nil, err
+		}
+
+		if found != nil {
+			return found, nil
+		}
+	}
+
+	return nil, fault.Conflict("backup_duplicate", "The backup occurrence already exists.")
 }
 
 func (handler *Handler) backupAllowed(ctx context.Context, workspace, instance uuid.UUID) error {

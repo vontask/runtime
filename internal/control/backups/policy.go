@@ -90,6 +90,9 @@ type policyRow struct {
 	CreatedAt time.Time
 
 	UpdatedAt time.Time
+
+	// Schedule is the policy's optional schedule, loaded separately from its own table.
+	Schedule *scheduleRow
 }
 
 const policyColumns = `
@@ -345,6 +348,10 @@ func (handler *Handler) listPolicies(
 		}
 	}
 
+	if err := attachSchedules(ctx, handler.pool, workspace, visible); err != nil {
+		return nil, err
+	}
+
 	return visible, nil
 }
 
@@ -363,6 +370,10 @@ func (handler *Handler) getPolicy(ctx context.Context, workspace, id uuid.UUID) 
 	}
 
 	if err := requirePolicyTarget(ctx, handler.pool, workspace, found[0].Scope, found[0].Instance, access.BackupRead); err != nil {
+		return nil, err
+	}
+
+	if err := attachSchedules(ctx, handler.pool, workspace, found); err != nil {
 		return nil, err
 	}
 
@@ -425,6 +436,12 @@ func (handler *Handler) createPolicy(ctx context.Context, workspace uuid.UUID, i
 		return audit.Write(ctx, tx, policyAudit(ctx, workspace, "backup.policy_created", created))
 	})
 
+	if err == nil && created != nil {
+		if err = attachSchedules(ctx, handler.pool, workspace, []*policyRow{created}); err != nil {
+			return nil, err
+		}
+	}
+
 	return created, err
 }
 
@@ -485,6 +502,12 @@ func (handler *Handler) updatePolicy(ctx context.Context, workspace, id uuid.UUI
 
 		return audit.Write(ctx, tx, record)
 	})
+
+	if err == nil && updated != nil {
+		if err = attachSchedules(ctx, handler.pool, workspace, []*policyRow{updated}); err != nil {
+			return nil, err
+		}
+	}
 
 	return updated, err
 }

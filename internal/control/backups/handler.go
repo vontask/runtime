@@ -46,6 +46,11 @@ func (policy *policyRow) present() generated.BackupPolicy {
 		shown.InstanceID = &copied
 	}
 
+	if policy.Schedule != nil {
+		schedule := policy.Schedule.present()
+		shown.Schedule = &schedule
+	}
+
 	return shown
 }
 

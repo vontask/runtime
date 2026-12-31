@@ -39,9 +39,9 @@ func valueInt64(pointer *int64) int64 {
 }
 
 var backupPolicies = view[client.BackupPolicy]{
-	titles: []string{"ID", "NAME", "ENABLED", "DAYS", "COUNT", "PROTECT", "SCOPE", "INSTANCE"},
+	titles: []string{"ID", "NAME", "ENABLED", "DAYS", "COUNT", "PROTECT", "SCOPE", "INSTANCE", "SCHEDULE", "NEXT RUN"},
 	row: func(item client.BackupPolicy) []string {
-		scope, instance := "", ""
+		scope, instance, scheduled, next := "", "", "", ""
 
 		if item.ScopeID != nil {
 			scope = item.ScopeID.String()
@@ -51,12 +51,41 @@ var backupPolicies = view[client.BackupPolicy]{
 			instance = item.InstanceID.String()
 		}
 
+		if item.Schedule != nil {
+			scheduled = item.Schedule.Cron + " " + item.Schedule.TimeZone
+
+			if !item.Schedule.Enabled {
+				scheduled = "disabled"
+			}
+
+			if item.Schedule.NextRunAt != nil {
+				next = moment(*item.Schedule.NextRunAt)
+			}
+		}
+
 		return []string{
 			item.ID.String(), item.Name, fmt.Sprint(item.Enabled), number(item.RetentionDays),
-			number(item.RetentionCount), fmt.Sprint(item.Protect), scope, instance,
+			number(item.RetentionCount), fmt.Sprint(item.Protect), scope, instance, scheduled, next,
 		}
 	},
 	name: func(item client.BackupPolicy) string { return item.ID.String() },
+}
+
+var backupSchedules = view[client.BackupSchedule]{
+	titles: []string{"ID", "POLICY", "CRON", "TIME ZONE", "ENABLED", "OVERLAP", "MISSED", "NEXT RUN"},
+	row: func(item client.BackupSchedule) []string {
+		next := ""
+
+		if item.NextRunAt != nil {
+			next = moment(*item.NextRunAt)
+		}
+
+		return []string{
+			item.ID.String(), item.PolicyID.String(), item.Cron, item.TimeZone, fmt.Sprint(item.Enabled),
+			string(item.Overlap), string(item.MissedRun), next,
+		}
+	},
+	name: func(item client.BackupSchedule) string { return item.ID.String() },
 }
 
 var backupExemptions = view[client.BackupExemption]{
@@ -475,11 +504,132 @@ func decodeInto(content []byte, target any) error {
 }
 
 func (cli *console) backupPoliciesGroup() *cobra.Command {
-	return group("policies", "Manage shared backup policies and exemptions.",
+	return group("policies", "Manage shared backup policies, schedules, and exemptions.",
 		cli.backupPolicyList(), cli.backupPolicyGet(), cli.backupPolicyCreate(),
 		cli.backupPolicyUpdate(), cli.backupPolicyDelete(), cli.backupPolicyPreview(),
-		cli.backupExemptionsGroup(),
+		cli.backupExemptionsGroup(), cli.backupSchedulesGroup(),
 	)
+}
+
+func (cli *console) backupSchedulesGroup() *cobra.Command {
+	var cron, timeZone, missedRun, overlap string
+	var enabled bool
+
+	get := shown(cli, "get <policy>", "Show a policy's schedule and its next run.", 1, backupSchedules,
+		func(ctx context.Context, arguments []string) (*http.Response, error) {
+			id, err := identifier(arguments[0])
+
+			if err != nil {
+				return nil, err
+			}
+
+			api, space, err := cli.scoped(ctx)
+
+			if err != nil {
+				return nil, err
+			}
+
+			return api.GetBackupPolicySchedule(ctx, space, id)
+		})
+
+	set := shown(cli, "set <policy>", "Set or replace a policy's schedule.", 1, backupSchedules,
+		func(ctx context.Context, arguments []string) (*http.Response, error) {
+			id, err := identifier(arguments[0])
+
+			if err != nil {
+				return nil, err
+			}
+
+			api, space, err := cli.scoped(ctx)
+
+			if err != nil {
+				return nil, err
+			}
+
+			missed := client.BackupMissedRun(missedRun)
+
+			if missedRun == "" {
+				missed = client.BackupMissedRunSkip
+			}
+
+			shared := client.BackupOverlap(overlap)
+
+			if overlap == "" {
+				shared = client.BackupOverlapSkip
+			}
+
+			body := client.BackupScheduleInput{
+				Cron: cron, TimeZone: timeZone, Enabled: &enabled, MissedRun: &missed, Overlap: &shared,
+			}
+
+			return api.PutBackupPolicySchedule(ctx, space, id, body)
+		})
+
+	flags := set.Flags()
+	flags.StringVar(&cron, "cron", "", "five cron fields")
+	flags.StringVar(&timeZone, "time-zone", "UTC", "IANA time zone name")
+	flags.StringVar(&missedRun, "missed-run", "skip", "skip or run_once")
+	flags.StringVar(&overlap, "overlap", "skip", "skip or cancel")
+	flags.BoolVar(&enabled, "enabled", true, "whether the schedule creates backups")
+
+	remove := removal("delete <policy>", "Remove a policy's schedule.", 1,
+		func(ctx context.Context, arguments []string) (*http.Response, error) {
+			id, err := identifier(arguments[0])
+
+			if err != nil {
+				return nil, err
+			}
+
+			api, space, err := cli.scoped(ctx)
+
+			if err != nil {
+				return nil, err
+			}
+
+			return api.DeleteBackupPolicySchedule(ctx, space, id)
+		})
+
+	var count int
+
+	next := leaf("next <policy>", "Preview the next scheduled backups of a policy.", 1,
+		func(ctx context.Context, arguments []string) error {
+			id, err := identifier(arguments[0])
+
+			if err != nil {
+				return err
+			}
+
+			api, space, err := cli.scoped(ctx)
+
+			if err != nil {
+				return err
+			}
+
+			result, err := fetch[client.BackupNextRuns](
+				api.PreviewBackupPolicySchedule(ctx, space, id,
+					&client.PreviewBackupPolicyScheduleParams{Count: &count}),
+			)
+
+			if err != nil {
+				return err
+			}
+
+			if done, err := cli.structured(result.raw); done {
+				return err
+			}
+
+			for _, item := range result.value.Items {
+				if _, err := fmt.Fprintln(cli.streams.Output, item.UTC().Format(time.RFC3339)); err != nil {
+					return err
+				}
+			}
+
+			return nil
+		})
+
+	next.Flags().IntVar(&count, "count", 5, "how many upcoming backups to preview")
+
+	return group("schedule", "Manage a backup policy's schedule.", get, set, remove, next)
 }
 
 func (cli *console) backupExemptionsGroup() *cobra.Command {

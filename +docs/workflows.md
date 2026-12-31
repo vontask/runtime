@@ -71,9 +71,12 @@ skipped with `not_in_release`. A deployment held as `awaiting_approval` fails th
 remains an ordinary waiting deployment; approving and starting it is a separate action by a person. A failed
 deployment is retried by creating another ordinary deployment on the next attempt.
 
-A backup step calls `workflows.BackupAction`, which returns `workflows.Work` that finishes when the backup itself has
-finished. The backup capability exists as its own control-plane domain, but the server's action adapter does not supply
-it to workflows yet, so backup steps fail with `backup_unavailable` until they are connected.
+A backup step calls `workflows.BackupAction`, which the backups domain implements, and returns `workflows.Work` that
+finishes when the backup itself reaches `available` or `failed`. The step creates an ordinary backup with the
+deterministic key described below as `source: workflow` and optional `label`, records its ID on the instance result,
+and fails with the backup's stable code when the backup fails. A repeated key adopts the backup already created and
+never starts a second one. The backups handler requires `backup.create` for the instance in the author's name, so the
+workflow authorisation and token checks below are preserved; there is no separate bypass for backup steps.
 
 A power or deployment step records the operation or deployment ID on its instance result as soon as the work is
 created. Creation uses a deterministic key derived from the run, step, instance or application and environment, and
@@ -194,8 +197,8 @@ runs, cancel and retry.
 - `workflows.Membership` resolves a scope to instances. The default follows homes; the included-groups workstream
   replaces it.
 - `workflows.Actions` carries out power, command, backup, and deployment steps and returns `workflows.Work`.
-- `workflows.BackupAction` is the narrow backup interface. The server's action adapter does not connect the backups
-  capability to it yet; tests use a fake.
+- `workflows.BackupAction` is the narrow backup interface. The backups handler implements it directly and the server
+  connects it to the action adapter; the adapter still has a fake in workflow unit tests.
 - `workflows.Commander` is implemented by `sessions.Handler.SendCommand`, which reuses the console command path.
 - `fleet.Handler.QueueInstanceCommand` and `fleet.Handler.DeployRelease` expose the ordinary operation and deployment
   paths to the server's workflow adapter, with idempotency keys.
@@ -205,8 +208,8 @@ Migration `00157_workflows.sql` owns the tables. No second migration was needed.
 ## Limits and gaps
 
 - Included groups and rules are not in this base; membership follows homes only until the resolver is replaced.
-- Backup steps have the interface and tests, and the server has a real backup capability, but the two are not wired
-  together yet; a backup step currently fails with `backup_unavailable`.
+- Backup steps are wired to the backups domain and exercised by an integration test with the real backup handler and
+  agent; the workflow unit tests still supply a fake adapter for deterministic timing.
 - Only deployment steps pass a policy gate. Approval of new group members by a workflow author is not implemented.
 - A run's steps are sequential: a long wait holds later steps of that run. Steps within a step run in batches.
 - A deployment step waits for the ordinary deployment of the whole application and environment, not a single

@@ -38,6 +38,12 @@ const (
 	pollInterval = time.Second
 
 	retentionInterval = time.Hour
+
+	defaultScheduleGrace = time.Minute
+
+	defaultScheduleBatch = 10
+
+	defaultOccurrenceBatch = 25
 )
 
 // Shelf is the storage of backups. New objects go to the assigned profile, existing ones stay where they are.
@@ -75,6 +81,12 @@ type Options struct {
 	) (uuid.UUID, error)
 
 	Logger *slog.Logger
+
+	// Now supplies the time used for schedules. It defaults to the system clock in UTC.
+	Now func() time.Time
+
+	// ScheduleGrace is how late a scheduled occurrence may be noticed and still run normally. Defaults to a minute.
+	ScheduleGrace time.Duration
 }
 
 // Handler serves backups, policies, restores, and batches, and runs their background work.
@@ -92,12 +104,29 @@ type Handler struct {
 	logger *slog.Logger
 
 	resolver Resolver
+
+	now func() time.Time
+
+	scheduleGrace time.Duration
 }
 
 func NewHandler(pool *pgxpool.Pool, options Options) *Handler {
 	handler := &Handler{
 		pool: pool, shelf: options.Shelf, core: options.Transfers, logger: options.Logger,
 		queueRestore: options.QueueRestore, resolver: HomeResolver{},
+		now: options.Now, scheduleGrace: options.ScheduleGrace,
+	}
+
+	if handler.now == nil {
+		handler.now = func() time.Time { return time.Now().UTC() }
+	}
+
+	if handler.scheduleGrace <= 0 {
+		handler.scheduleGrace = defaultScheduleGrace
+	}
+
+	if handler.logger == nil {
+		handler.logger = slog.Default()
 	}
 
 	if options.Transfers != nil {

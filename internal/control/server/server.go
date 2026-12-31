@@ -217,7 +217,7 @@ func New(
 		Archives: settings.Archives,
 	})
 	workflowHandler := workflows.NewHandler(pool, workflows.Options{
-		Actions: &workflowActions{fleet: agents, commands: sessionHandler, pool: pool},
+		Actions: &workflowActions{fleet: agents, commands: sessionHandler, backups: archives, pool: pool},
 		Logger:  logger,
 	})
 

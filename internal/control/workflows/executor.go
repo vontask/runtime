@@ -99,12 +99,12 @@ func (handler *Handler) fireSchedule(
 	}
 
 	if _, err := tx.Exec(
-		ctx, "UPDATE workflow_schedules SET next_run_at = $2 WHERE id = $1", schedule.id, outcome.next,
+		ctx, "UPDATE workflow_schedules SET next_run_at = $2 WHERE id = $1", schedule.id, outcome.Next,
 	); err != nil {
 		return fmt.Errorf("advance schedule: %w", err)
 	}
 
-	if !outcome.fire {
+	if !outcome.Fire {
 		return nil
 	}
 
@@ -121,7 +121,7 @@ func (handler *Handler) fireSchedule(
 	author := workflow.author.principal(schedule.workspace)
 	authCtx := access.Attach(ctx, author)
 
-	scheduledFor := outcome.scheduledFor
+	scheduledFor := outcome.ScheduledFor
 	spec := runSpec{
 		trigger: generated.WorkflowTriggerSchedule, batchSize: workflow.batchSize,
 		failureLimit: workflow.failureLimit, scheduleID: &schedule.id, scheduledFor: &scheduledFor,
@@ -1201,6 +1201,8 @@ func (handler *Handler) performInstance(
 	attempt int,
 ) error {
 	config := step.config()
+	// Steps act in the author's name, so their ordinary handlers check the same permissions and record the same actor.
+	attemptCtx = access.Attach(attemptCtx, claim.author.principal(claim.workspace))
 
 	switch step.kind {
 	case generated.WorkflowStepKindPower:

@@ -1083,6 +1083,15 @@ const SCREENS: readonly Screen[] = [
         },
     },
     {
+        name: "backups-schedule-dialog",
+        path: `${base}/backups`,
+        act: async page => {
+            await expect(page.getByText("0 3 * * *")).toBeVisible();
+            await page.getByRole("button", {name: "Schedule"}).first().click();
+            await expect(page.getByRole("dialog").getByLabel("Cron expression")).toHaveValue("0 3 * * *");
+        },
+    },
+    {
         name: "asset",
         path: `${base}/assets`,
         act: async page => {

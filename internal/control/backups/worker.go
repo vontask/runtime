@@ -56,6 +56,10 @@ func (handler *Handler) Run(ctx context.Context) {
 			handler.logger.WarnContext(ctx, "Restores could not be staged.", "error", err)
 		}
 
+		if err := handler.processBackupSchedules(ctx); err != nil && ctx.Err() == nil {
+			handler.logger.WarnContext(ctx, "Backup schedules could not be processed.", "error", err)
+		}
+
 		if err := handler.progressBatches(ctx); err != nil && ctx.Err() == nil {
 			handler.logger.WarnContext(ctx, "Backup batches could not be advanced.", "error", err)
 		}

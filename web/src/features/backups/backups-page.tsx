@@ -408,6 +408,7 @@ function PolicySection({
     const [reason, setReason] = useState<string>("");
     const [actionError, setActionError] = useState<unknown>(undefined);
     const [creating, setCreating] = useState<boolean>(false);
+    const [scheduling, setScheduling] = useState<Policy | undefined>(undefined);
 
     const exemptions = useQuery({
         ...backupExemptionsQuery(id, chosen),
@@ -549,7 +550,7 @@ function PolicySection({
             {policies.length > 0 && (
                 <Ledger
                     label="Backup policies"
-                    columns={["Name", "Enabled", "Keep days", "Keep count", "Protect", ""]}
+                    columns={["Name", "Enabled", "Keep days", "Keep count", "Protect", "Schedule", ""]}
                 >
                     {policies.map(policy => (
                         <tr key={policy.id}>
@@ -565,8 +566,31 @@ function PolicySection({
                             <Cell label="Keep days">{policy.retentionDays}</Cell>
                             <Cell label="Keep count">{policy.retentionCount}</Cell>
                             <Cell label="Protect">{policy.protect ? "Yes" : "No"}</Cell>
+                            <Cell label="Schedule">
+                                {policy.schedule === undefined
+                                    ? <span className="text-ink-mute">Manual</span>
+                                    : (
+                                        <>
+                                            <span className="font-mono text-code">{policy.schedule.cron}</span>
+                                            <span className="block text-note text-ink-mute">
+                                                {policy.schedule.timeZone}
+                                                {policy.schedule.enabled ? "" : " · disabled"}
+                                            </span>
+                                            {policy.schedule.nextRunAt !== undefined && (
+                                                <span className="block text-note text-ink-mute">
+                                                    Next <Moment at={policy.schedule.nextRunAt} />
+                                                </span>
+                                            )}
+                                        </>
+                                    )}
+                            </Cell>
                             <Cell>
                                 <div className="flex flex-wrap justify-end gap-1">
+                                    {canManage && (
+                                        <Button small tone="quiet" onClick={() => setScheduling(policy)}>
+                                            Schedule
+                                        </Button>
+                                    )}
                                     <Button small tone="quiet" onClick={() => setChosen(policy.id)}>Exemptions</Button>
                                     {canManage && (
                                         <Button small tone="danger" onClick={() => deletePolicy.mutate(policy)}>
@@ -578,6 +602,9 @@ function PolicySection({
                         </tr>
                     ))}
                 </Ledger>
+            )}
+            {scheduling !== undefined && (
+                <ScheduleDialog policy={scheduling} onClose={() => setScheduling(undefined)} />
             )}
             {chosen !== "" && (
                 <div className="mt-5">
@@ -650,5 +677,129 @@ function PolicySection({
                 </div>
             )}
         </Section>
+    );
+}
+
+function ScheduleDialog({policy, onClose}: {readonly policy: Policy; readonly onClose: () => void}): ReactElement {
+    const {id} = useWorkspace();
+    const client = useQueryClient();
+    const [cron, setCron] = useState(policy.schedule?.cron ?? "0 3 * * *");
+    const [timeZone, setTimeZone] = useState(policy.schedule?.timeZone ?? "UTC");
+    const [enabled, setEnabled] = useState(policy.schedule?.enabled ?? true);
+    const [missedRun, setMissedRun] = useState<"skip" | "run_once">(policy.schedule?.missedRun ?? "skip");
+    const [overlap, setOverlap] = useState<"skip" | "cancel">(policy.schedule?.overlap ?? "skip");
+
+    const refresh = async (): Promise<void> => {
+        await client.invalidateQueries({queryKey: [id, "backup"]});
+    };
+
+    const save = useMutation({
+        mutationFn: () => settle(api.PUT(
+            "/workspaces/{workspaceId}/backup-policies/{backupPolicyId}/schedule",
+            {
+                params: {path: {workspaceId: id, backupPolicyId: policy.id}},
+                body: {cron, timeZone, enabled, missedRun, overlap},
+            },
+        )),
+        onSuccess: async () => {
+            await refresh();
+            onClose();
+        },
+    });
+
+    const remove = useMutation({
+        mutationFn: () => settle(api.DELETE(
+            "/workspaces/{workspaceId}/backup-policies/{backupPolicyId}/schedule",
+            {params: {path: {workspaceId: id, backupPolicyId: policy.id}}},
+        )),
+        onSuccess: async () => {
+            await refresh();
+            onClose();
+        },
+    });
+
+    const error = save.error ?? remove.error;
+
+    return (
+        <Dialog
+            open
+            title="Backup schedule"
+            summary={policy.name}
+            onClose={onClose}
+        >
+            <Form
+                action="Save schedule"
+                busy={save.isPending || remove.isPending}
+                error={error}
+                onSubmit={() => save.mutate()}
+                onCancel={onClose}
+            >
+                <Field label="Cron expression" hint="Five fields: minute, hour, day of month, month, day of week.">
+                    {links => (
+                        <Input
+                            {...links}
+                            value={cron}
+                            onChange={event => setCron(event.target.value)}
+                            placeholder="0 3 * * *"
+                            code
+                            required
+                        />
+                    )}
+                </Field>
+                <Field label="Time zone" hint="An IANA name such as Australia/Brisbane or Europe/Berlin.">
+                    {links => (
+                        <Input
+                            {...links}
+                            value={timeZone}
+                            onChange={event => setTimeZone(event.target.value)}
+                            placeholder="UTC"
+                            required
+                        />
+                    )}
+                </Field>
+                <Checkbox label="Enabled" checked={enabled} onChange={setEnabled} />
+                <Field label="When an occurrence is missed">
+                    {links => (
+                        <Select
+                            {...links}
+                            value={missedRun}
+                            onChange={event => setMissedRun(event.target.value as "skip" | "run_once")}
+                        >
+                            <option value="skip">Skip it</option>
+                            <option value="run_once">Run one catch-up backup</option>
+                        </Select>
+                    )}
+                </Field>
+                <Field label="When an earlier backup is unfinished">
+                    {links => (
+                        <Select
+                            {...links}
+                            value={overlap}
+                            onChange={event => setOverlap(event.target.value as "skip" | "cancel")}
+                        >
+                            <option value="skip">Skip this occurrence</option>
+                            <option value="cancel">Cancel the earlier backup</option>
+                        </Select>
+                    )}
+                </Field>
+                {policy.schedule !== undefined && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-rule pt-3">
+                        <span className="text-note text-ink-mute">
+                            {policy.schedule.nextRunAt === undefined
+                                ? "No next run while disabled."
+                                : <>Next run <Moment at={policy.schedule.nextRunAt} />.</>}
+                        </span>
+                        <Button
+                            small
+                            tone="danger"
+                            busy={remove.isPending}
+                            onClick={() => remove.mutate()}
+                        >
+                            Remove schedule
+                        </Button>
+                    </div>
+                )}
+            </Form>
+        </Dialog>
     );
 }

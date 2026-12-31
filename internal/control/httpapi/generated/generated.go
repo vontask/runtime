@@ -213,8 +213,9 @@ func (e BackupOwner) Valid() bool {
 
 // Defines values for BackupSource.
 const (
-	BackupSourceManual BackupSource = "manual"
-	BackupSourcePolicy BackupSource = "policy"
+	BackupSourceManual   BackupSource = "manual"
+	BackupSourcePolicy   BackupSource = "policy"
+	BackupSourceWorkflow BackupSource = "workflow"
 )
 
 // Valid indicates whether the value is a known member of the BackupSource enum.
@@ -223,6 +224,8 @@ func (e BackupSource) Valid() bool {
 	case BackupSourceManual:
 		return true
 	case BackupSourcePolicy:
+		return true
+	case BackupSourceWorkflow:
 		return true
 	default:
 		return false
@@ -346,6 +349,42 @@ func (e BackupBatchItemState) Valid() bool {
 	case BackupBatchItemStateSkipped:
 		return true
 	case BackupBatchItemStateSucceeded:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BackupMissedRun.
+const (
+	BackupMissedRunRunOnce BackupMissedRun = "run_once"
+	BackupMissedRunSkip    BackupMissedRun = "skip"
+)
+
+// Valid indicates whether the value is a known member of the BackupMissedRun enum.
+func (e BackupMissedRun) Valid() bool {
+	switch e {
+	case BackupMissedRunRunOnce:
+		return true
+	case BackupMissedRunSkip:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BackupOverlap.
+const (
+	BackupOverlapCancel BackupOverlap = "cancel"
+	BackupOverlapSkip   BackupOverlap = "skip"
+)
+
+// Valid indicates whether the value is a known member of the BackupOverlap enum.
+func (e BackupOverlap) Valid() bool {
+	switch e {
+	case BackupOverlapCancel:
+		return true
+	case BackupOverlapSkip:
 		return true
 	default:
 		return false
@@ -3064,6 +3103,17 @@ type BackupInstanceRef struct {
 	Name          string             `json:"name"`
 }
 
+// BackupMissedRun defines model for BackupMissedRun.
+type BackupMissedRun string
+
+// BackupNextRuns defines model for BackupNextRuns.
+type BackupNextRuns struct {
+	Items []time.Time `json:"items"`
+}
+
+// BackupOverlap defines model for BackupOverlap.
+type BackupOverlap string
+
 // BackupPage defines model for BackupPage.
 type BackupPage struct {
 	Items      []Backup `json:"items"`
@@ -3083,6 +3133,7 @@ type BackupPolicy struct {
 	Protect        bool                `json:"protect"`
 	RetentionCount int                 `json:"retentionCount"`
 	RetentionDays  int                 `json:"retentionDays"`
+	Schedule       *BackupSchedule     `json:"schedule,omitempty"`
 	ScopeID        *openapi_types.UUID `json:"scopeId,omitempty"`
 	UpdatedAt      time.Time           `json:"updatedAt"`
 }
@@ -3164,6 +3215,33 @@ type BackupRestoreCreate struct {
 // BackupRestorePage defines model for BackupRestorePage.
 type BackupRestorePage struct {
 	Items []BackupRestore `json:"items"`
+}
+
+// BackupSchedule defines model for BackupSchedule.
+type BackupSchedule struct {
+	// Author Who performed an action. The name is the one recorded at the time.
+	Author       Actor               `json:"author"`
+	CreatedAt    time.Time           `json:"createdAt"`
+	Cron         string              `json:"cron"`
+	Enabled      bool                `json:"enabled"`
+	ID           openapi_types.UUID  `json:"id"`
+	LastBackupID *openapi_types.UUID `json:"lastBackupId,omitempty"`
+	LastRunAt    *time.Time          `json:"lastRunAt,omitempty"`
+	MissedRun    BackupMissedRun     `json:"missedRun"`
+	NextRunAt    *time.Time          `json:"nextRunAt,omitempty"`
+	Overlap      BackupOverlap       `json:"overlap"`
+	PolicyID     openapi_types.UUID  `json:"policyId"`
+	TimeZone     string              `json:"timeZone"`
+	UpdatedAt    time.Time           `json:"updatedAt"`
+}
+
+// BackupScheduleInput defines model for BackupScheduleInput.
+type BackupScheduleInput struct {
+	Cron      string           `json:"cron"`
+	Enabled   *bool            `json:"enabled,omitempty"`
+	MissedRun *BackupMissedRun `json:"missedRun,omitempty"`
+	Overlap   *BackupOverlap   `json:"overlap,omitempty"`
+	TimeZone  string           `json:"timeZone"`
 }
 
 // BackupSummary defines model for BackupSummary.
@@ -7774,6 +7852,11 @@ type ListBackupPoliciesParams struct {
 	InstanceID *InstanceFilter `form:"instanceId,omitempty" json:"instanceId,omitempty"`
 }
 
+// PreviewBackupPolicyScheduleParams defines parameters for PreviewBackupPolicySchedule.
+type PreviewBackupPolicyScheduleParams struct {
+	Count *int `form:"count,omitempty" json:"count,omitempty"`
+}
+
 // ListBackupsParams defines parameters for ListBackups.
 type ListBackupsParams struct {
 	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
@@ -8630,6 +8713,9 @@ type UpdateBackupPolicyJSONRequestBody = BackupPolicyInput
 // CreateBackupPolicyExemptionJSONRequestBody defines body for CreateBackupPolicyExemption for application/json ContentType.
 type CreateBackupPolicyExemptionJSONRequestBody = BackupExemptionCreate
 
+// PutBackupPolicyScheduleJSONRequestBody defines body for PutBackupPolicySchedule for application/json ContentType.
+type PutBackupPolicyScheduleJSONRequestBody = BackupScheduleInput
+
 // CreateBackupJSONRequestBody defines body for CreateBackup for application/json ContentType.
 type CreateBackupJSONRequestBody = BackupCreate
 
@@ -9154,6 +9240,18 @@ type ServerInterface interface {
 	// DeleteBackupPolicyExemption Remove an exemption.
 	// (DELETE /workspaces/{workspaceId}/backup-policies/{backupPolicyId}/exemptions/{exemptionId})
 	DeleteBackupPolicyExemption(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, backupPolicyID openapi_types.UUID, exemptionID openapi_types.UUID)
+	// DeleteBackupPolicySchedule Remove a policy's schedule.
+	// (DELETE /workspaces/{workspaceId}/backup-policies/{backupPolicyId}/schedule)
+	DeleteBackupPolicySchedule(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, backupPolicyID openapi_types.UUID)
+	// GetBackupPolicySchedule Read a policy's schedule and its next run.
+	// (GET /workspaces/{workspaceId}/backup-policies/{backupPolicyId}/schedule)
+	GetBackupPolicySchedule(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, backupPolicyID openapi_types.UUID)
+	// PutBackupPolicySchedule Set or replace a policy's schedule.
+	// (PUT /workspaces/{workspaceId}/backup-policies/{backupPolicyId}/schedule)
+	PutBackupPolicySchedule(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, backupPolicyID openapi_types.UUID)
+	// PreviewBackupPolicySchedule Preview the next scheduled backups in the schedule's time zone.
+	// (GET /workspaces/{workspaceId}/backup-policies/{backupPolicyId}/schedule/next-runs)
+	PreviewBackupPolicySchedule(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, backupPolicyID openapi_types.UUID, params PreviewBackupPolicyScheduleParams)
 	// ListBackups List backups the caller may read.
 	// (GET /workspaces/{workspaceId}/backups)
 	ListBackups(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, params ListBackupsParams)
@@ -13252,6 +13350,162 @@ func (siw *ServerInterfaceWrapper) DeleteBackupPolicyExemption(w http.ResponseWr
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.DeleteBackupPolicyExemption(w, r, workspaceID, backupPolicyID, exemptionID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteBackupPolicySchedule operation middleware
+func (siw *ServerInterfaceWrapper) DeleteBackupPolicySchedule(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "backupPolicyId" -------------
+	var backupPolicyID openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "backupPolicyId", r.PathValue("backupPolicyId"), &backupPolicyID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "backupPolicyId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteBackupPolicySchedule(w, r, workspaceID, backupPolicyID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetBackupPolicySchedule operation middleware
+func (siw *ServerInterfaceWrapper) GetBackupPolicySchedule(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "backupPolicyId" -------------
+	var backupPolicyID openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "backupPolicyId", r.PathValue("backupPolicyId"), &backupPolicyID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "backupPolicyId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetBackupPolicySchedule(w, r, workspaceID, backupPolicyID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PutBackupPolicySchedule operation middleware
+func (siw *ServerInterfaceWrapper) PutBackupPolicySchedule(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "backupPolicyId" -------------
+	var backupPolicyID openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "backupPolicyId", r.PathValue("backupPolicyId"), &backupPolicyID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "backupPolicyId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutBackupPolicySchedule(w, r, workspaceID, backupPolicyID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PreviewBackupPolicySchedule operation middleware
+func (siw *ServerInterfaceWrapper) PreviewBackupPolicySchedule(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "backupPolicyId" -------------
+	var backupPolicyID openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "backupPolicyId", r.PathValue("backupPolicyId"), &backupPolicyID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "backupPolicyId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params PreviewBackupPolicyScheduleParams
+
+	// ------------- Optional query parameter "count" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "count", r.URL.Query(), &params.Count, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "count"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "count", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PreviewBackupPolicySchedule(w, r, workspaceID, backupPolicyID, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -24714,6 +24968,10 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/backup-policies/{backupPolicyId}/exemptions", wrapper.ListBackupPolicyExemptions)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/backup-policies/{backupPolicyId}/exemptions", wrapper.CreateBackupPolicyExemption)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/workspaces/{workspaceId}/backup-policies/{backupPolicyId}/exemptions/{exemptionId}", wrapper.DeleteBackupPolicyExemption)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/workspaces/{workspaceId}/backup-policies/{backupPolicyId}/schedule", wrapper.DeleteBackupPolicySchedule)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/backup-policies/{backupPolicyId}/schedule", wrapper.GetBackupPolicySchedule)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/workspaces/{workspaceId}/backup-policies/{backupPolicyId}/schedule", wrapper.PutBackupPolicySchedule)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/backup-policies/{backupPolicyId}/schedule/next-runs", wrapper.PreviewBackupPolicySchedule)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/backups", wrapper.ListBackups)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/backups", wrapper.CreateBackup)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/backups/summary", wrapper.GetBackupSummary)

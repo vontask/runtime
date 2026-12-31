@@ -214,8 +214,9 @@ func (e BackupOwner) Valid() bool {
 
 // Defines values for BackupSource.
 const (
-	BackupSourceManual BackupSource = "manual"
-	BackupSourcePolicy BackupSource = "policy"
+	BackupSourceManual   BackupSource = "manual"
+	BackupSourcePolicy   BackupSource = "policy"
+	BackupSourceWorkflow BackupSource = "workflow"
 )
 
 // Valid indicates whether the value is a known member of the BackupSource enum.
@@ -224,6 +225,8 @@ func (e BackupSource) Valid() bool {
 	case BackupSourceManual:
 		return true
 	case BackupSourcePolicy:
+		return true
+	case BackupSourceWorkflow:
 		return true
 	default:
 		return false
@@ -347,6 +350,42 @@ func (e BackupBatchItemState) Valid() bool {
 	case BackupBatchItemStateSkipped:
 		return true
 	case BackupBatchItemStateSucceeded:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BackupMissedRun.
+const (
+	BackupMissedRunRunOnce BackupMissedRun = "run_once"
+	BackupMissedRunSkip    BackupMissedRun = "skip"
+)
+
+// Valid indicates whether the value is a known member of the BackupMissedRun enum.
+func (e BackupMissedRun) Valid() bool {
+	switch e {
+	case BackupMissedRunRunOnce:
+		return true
+	case BackupMissedRunSkip:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BackupOverlap.
+const (
+	BackupOverlapCancel BackupOverlap = "cancel"
+	BackupOverlapSkip   BackupOverlap = "skip"
+)
+
+// Valid indicates whether the value is a known member of the BackupOverlap enum.
+func (e BackupOverlap) Valid() bool {
+	switch e {
+	case BackupOverlapCancel:
+		return true
+	case BackupOverlapSkip:
 		return true
 	default:
 		return false
@@ -3065,6 +3104,17 @@ type BackupInstanceRef struct {
 	Name          string             `json:"name"`
 }
 
+// BackupMissedRun defines model for BackupMissedRun.
+type BackupMissedRun string
+
+// BackupNextRuns defines model for BackupNextRuns.
+type BackupNextRuns struct {
+	Items []time.Time `json:"items"`
+}
+
+// BackupOverlap defines model for BackupOverlap.
+type BackupOverlap string
+
 // BackupPage defines model for BackupPage.
 type BackupPage struct {
 	Items      []Backup `json:"items"`
@@ -3084,6 +3134,7 @@ type BackupPolicy struct {
 	Protect        bool                `json:"protect"`
 	RetentionCount int                 `json:"retentionCount"`
 	RetentionDays  int                 `json:"retentionDays"`
+	Schedule       *BackupSchedule     `json:"schedule,omitempty"`
 	ScopeID        *openapi_types.UUID `json:"scopeId,omitempty"`
 	UpdatedAt      time.Time           `json:"updatedAt"`
 }
@@ -3165,6 +3216,33 @@ type BackupRestoreCreate struct {
 // BackupRestorePage defines model for BackupRestorePage.
 type BackupRestorePage struct {
 	Items []BackupRestore `json:"items"`
+}
+
+// BackupSchedule defines model for BackupSchedule.
+type BackupSchedule struct {
+	// Author Who performed an action. The name is the one recorded at the time.
+	Author       Actor               `json:"author"`
+	CreatedAt    time.Time           `json:"createdAt"`
+	Cron         string              `json:"cron"`
+	Enabled      bool                `json:"enabled"`
+	ID           openapi_types.UUID  `json:"id"`
+	LastBackupID *openapi_types.UUID `json:"lastBackupId,omitempty"`
+	LastRunAt    *time.Time          `json:"lastRunAt,omitempty"`
+	MissedRun    BackupMissedRun     `json:"missedRun"`
+	NextRunAt    *time.Time          `json:"nextRunAt,omitempty"`
+	Overlap      BackupOverlap       `json:"overlap"`
+	PolicyID     openapi_types.UUID  `json:"policyId"`
+	TimeZone     string              `json:"timeZone"`
+	UpdatedAt    time.Time           `json:"updatedAt"`
+}
+
+// BackupScheduleInput defines model for BackupScheduleInput.
+type BackupScheduleInput struct {
+	Cron      string           `json:"cron"`
+	Enabled   *bool            `json:"enabled,omitempty"`
+	MissedRun *BackupMissedRun `json:"missedRun,omitempty"`
+	Overlap   *BackupOverlap   `json:"overlap,omitempty"`
+	TimeZone  string           `json:"timeZone"`
 }
 
 // BackupSummary defines model for BackupSummary.
@@ -7775,6 +7853,11 @@ type ListBackupPoliciesParams struct {
 	InstanceID *InstanceFilter `form:"instanceId,omitempty" json:"instanceId,omitempty"`
 }
 
+// PreviewBackupPolicyScheduleParams defines parameters for PreviewBackupPolicySchedule.
+type PreviewBackupPolicyScheduleParams struct {
+	Count *int `form:"count,omitempty" json:"count,omitempty"`
+}
+
 // ListBackupsParams defines parameters for ListBackups.
 type ListBackupsParams struct {
 	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
@@ -8630,6 +8713,9 @@ type UpdateBackupPolicyJSONRequestBody = BackupPolicyInput
 
 // CreateBackupPolicyExemptionJSONRequestBody defines body for CreateBackupPolicyExemption for application/json ContentType.
 type CreateBackupPolicyExemptionJSONRequestBody = BackupExemptionCreate
+
+// PutBackupPolicyScheduleJSONRequestBody defines body for PutBackupPolicySchedule for application/json ContentType.
+type PutBackupPolicyScheduleJSONRequestBody = BackupScheduleInput
 
 // CreateBackupJSONRequestBody defines body for CreateBackup for application/json ContentType.
 type CreateBackupJSONRequestBody = BackupCreate
@@ -9860,6 +9946,43 @@ type ClientInterface interface {
 	//
 	// Corresponds with DELETE /workspaces/{workspaceId}/backup-policies/{backupPolicyId}/exemptions/{exemptionId} (the `DeleteBackupPolicyExemption` operationId).
 	DeleteBackupPolicyExemption(ctx context.Context, workspaceID WorkspaceID, backupPolicyID openapi_types.UUID, exemptionID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteBackupPolicySchedule Remove a policy's schedule.
+	//
+	// Needs `schedule.manage` at the policy's target.
+	//
+	// Corresponds with DELETE /workspaces/{workspaceId}/backup-policies/{backupPolicyId}/schedule (the `DeleteBackupPolicySchedule` operationId).
+	DeleteBackupPolicySchedule(ctx context.Context, workspaceID WorkspaceID, backupPolicyID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetBackupPolicySchedule Read a policy's schedule and its next run.
+	//
+	// Needs `backup.read` at the policy's target.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/backup-policies/{backupPolicyId}/schedule (the `GetBackupPolicySchedule` operationId).
+	GetBackupPolicySchedule(ctx context.Context, workspaceID WorkspaceID, backupPolicyID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutBackupPolicyScheduleWithBody Set or replace a policy's schedule.
+	//
+	// Needs `schedule.manage` at the policy's target.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /workspaces/{workspaceId}/backup-policies/{backupPolicyId}/schedule (the `PutBackupPolicySchedule` operationId).
+	PutBackupPolicyScheduleWithBody(ctx context.Context, workspaceID WorkspaceID, backupPolicyID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutBackupPolicySchedule Set or replace a policy's schedule.
+	//
+	// Needs `schedule.manage` at the policy's target.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /workspaces/{workspaceId}/backup-policies/{backupPolicyId}/schedule (the `PutBackupPolicySchedule` operationId).
+	PutBackupPolicySchedule(ctx context.Context, workspaceID WorkspaceID, backupPolicyID openapi_types.UUID, body PutBackupPolicyScheduleJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PreviewBackupPolicySchedule Preview the next scheduled backups in the schedule's time zone.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/backup-policies/{backupPolicyId}/schedule/next-runs (the `PreviewBackupPolicySchedule` operationId).
+	PreviewBackupPolicySchedule(ctx context.Context, workspaceID WorkspaceID, backupPolicyID openapi_types.UUID, params *PreviewBackupPolicyScheduleParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListBackups List backups the caller may read.
 	//
@@ -14300,6 +14423,93 @@ func (c *Client) CreateBackupPolicyExemption(ctx context.Context, workspaceID Wo
 // Corresponds with DELETE /workspaces/{workspaceId}/backup-policies/{backupPolicyId}/exemptions/{exemptionId} (the `DeleteBackupPolicyExemption` operationId).
 func (c *Client) DeleteBackupPolicyExemption(ctx context.Context, workspaceID WorkspaceID, backupPolicyID openapi_types.UUID, exemptionID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewDeleteBackupPolicyExemptionRequest(c.Server, workspaceID, backupPolicyID, exemptionID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteBackupPolicySchedule Remove a policy's schedule.
+//
+// Needs `schedule.manage` at the policy's target.
+//
+// Corresponds with DELETE /workspaces/{workspaceId}/backup-policies/{backupPolicyId}/schedule (the `DeleteBackupPolicySchedule` operationId).
+func (c *Client) DeleteBackupPolicySchedule(ctx context.Context, workspaceID WorkspaceID, backupPolicyID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteBackupPolicyScheduleRequest(c.Server, workspaceID, backupPolicyID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetBackupPolicySchedule Read a policy's schedule and its next run.
+//
+// Needs `backup.read` at the policy's target.
+//
+// Corresponds with GET /workspaces/{workspaceId}/backup-policies/{backupPolicyId}/schedule (the `GetBackupPolicySchedule` operationId).
+func (c *Client) GetBackupPolicySchedule(ctx context.Context, workspaceID WorkspaceID, backupPolicyID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetBackupPolicyScheduleRequest(c.Server, workspaceID, backupPolicyID)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutBackupPolicyScheduleWithBody Set or replace a policy's schedule.
+//
+// Needs `schedule.manage` at the policy's target.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /workspaces/{workspaceId}/backup-policies/{backupPolicyId}/schedule (the `PutBackupPolicySchedule` operationId).
+func (c *Client) PutBackupPolicyScheduleWithBody(ctx context.Context, workspaceID WorkspaceID, backupPolicyID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutBackupPolicyScheduleRequestWithBody(c.Server, workspaceID, backupPolicyID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutBackupPolicySchedule Set or replace a policy's schedule.
+//
+// Needs `schedule.manage` at the policy's target.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /workspaces/{workspaceId}/backup-policies/{backupPolicyId}/schedule (the `PutBackupPolicySchedule` operationId).
+func (c *Client) PutBackupPolicySchedule(ctx context.Context, workspaceID WorkspaceID, backupPolicyID openapi_types.UUID, body PutBackupPolicyScheduleJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutBackupPolicyScheduleRequest(c.Server, workspaceID, backupPolicyID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PreviewBackupPolicySchedule Preview the next scheduled backups in the schedule's time zone.
+//
+// Corresponds with GET /workspaces/{workspaceId}/backup-policies/{backupPolicyId}/schedule/next-runs (the `PreviewBackupPolicySchedule` operationId).
+func (c *Client) PreviewBackupPolicySchedule(ctx context.Context, workspaceID WorkspaceID, backupPolicyID openapi_types.UUID, params *PreviewBackupPolicyScheduleParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPreviewBackupPolicyScheduleRequest(c.Server, workspaceID, backupPolicyID, params)
 	if err != nil {
 		return nil, err
 	}
@@ -24481,6 +24691,210 @@ func NewDeleteBackupPolicyExemptionRequest(server string, workspaceID WorkspaceI
 	}
 
 	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewDeleteBackupPolicyScheduleRequest constructs an http.Request for the DeleteBackupPolicySchedule method
+func NewDeleteBackupPolicyScheduleRequest(server string, workspaceID WorkspaceID, backupPolicyID openapi_types.UUID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "backupPolicyId", backupPolicyID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/backup-policies/" + pathParam1 + "/schedule"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetBackupPolicyScheduleRequest constructs an http.Request for the GetBackupPolicySchedule method
+func NewGetBackupPolicyScheduleRequest(server string, workspaceID WorkspaceID, backupPolicyID openapi_types.UUID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "backupPolicyId", backupPolicyID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/backup-policies/" + pathParam1 + "/schedule"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewPutBackupPolicyScheduleRequest calls the generic PutBackupPolicySchedule builder with application/json body
+func NewPutBackupPolicyScheduleRequest(server string, workspaceID WorkspaceID, backupPolicyID openapi_types.UUID, body PutBackupPolicyScheduleJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPutBackupPolicyScheduleRequestWithBody(server, workspaceID, backupPolicyID, "application/json", bodyReader)
+}
+
+// NewPutBackupPolicyScheduleRequestWithBody constructs an http.Request for the PutBackupPolicySchedule method, with any body, and a specified content type
+func NewPutBackupPolicyScheduleRequestWithBody(server string, workspaceID WorkspaceID, backupPolicyID openapi_types.UUID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "backupPolicyId", backupPolicyID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/backup-policies/" + pathParam1 + "/schedule"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewPreviewBackupPolicyScheduleRequest constructs an http.Request for the PreviewBackupPolicySchedule method
+func NewPreviewBackupPolicyScheduleRequest(server string, workspaceID WorkspaceID, backupPolicyID openapi_types.UUID, params *PreviewBackupPolicyScheduleParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "backupPolicyId", backupPolicyID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/backup-policies/" + pathParam1 + "/schedule/next-runs"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Count != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "count", *params.Count, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -39638,6 +40052,49 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with DELETE /workspaces/{workspaceId}/backup-policies/{backupPolicyId}/exemptions/{exemptionId} (the `DeleteBackupPolicyExemption` operationId).
 	DeleteBackupPolicyExemptionWithResponse(ctx context.Context, workspaceID WorkspaceID, backupPolicyID openapi_types.UUID, exemptionID openapi_types.UUID, reqEditors ...RequestEditorFn) (*DeleteBackupPolicyExemptionResponse, error)
 
+	// DeleteBackupPolicyScheduleWithResponse Remove a policy's schedule.
+	//
+	// Needs `schedule.manage` at the policy's target.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /workspaces/{workspaceId}/backup-policies/{backupPolicyId}/schedule (the `DeleteBackupPolicySchedule` operationId).
+	DeleteBackupPolicyScheduleWithResponse(ctx context.Context, workspaceID WorkspaceID, backupPolicyID openapi_types.UUID, reqEditors ...RequestEditorFn) (*DeleteBackupPolicyScheduleResponse, error)
+
+	// GetBackupPolicyScheduleWithResponse Read a policy's schedule and its next run.
+	//
+	// Needs `backup.read` at the policy's target.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/backup-policies/{backupPolicyId}/schedule (the `GetBackupPolicySchedule` operationId).
+	GetBackupPolicyScheduleWithResponse(ctx context.Context, workspaceID WorkspaceID, backupPolicyID openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetBackupPolicyScheduleResponse, error)
+
+	// PutBackupPolicyScheduleWithBodyWithResponse Set or replace a policy's schedule.
+	//
+	// Needs `schedule.manage` at the policy's target.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /workspaces/{workspaceId}/backup-policies/{backupPolicyId}/schedule (the `PutBackupPolicySchedule` operationId).
+	PutBackupPolicyScheduleWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, backupPolicyID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutBackupPolicyScheduleResponse, error)
+
+	// PutBackupPolicyScheduleWithResponse Set or replace a policy's schedule.
+	//
+	// Needs `schedule.manage` at the policy's target.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /workspaces/{workspaceId}/backup-policies/{backupPolicyId}/schedule (the `PutBackupPolicySchedule` operationId).
+	PutBackupPolicyScheduleWithResponse(ctx context.Context, workspaceID WorkspaceID, backupPolicyID openapi_types.UUID, body PutBackupPolicyScheduleJSONRequestBody, reqEditors ...RequestEditorFn) (*PutBackupPolicyScheduleResponse, error)
+
+	// PreviewBackupPolicyScheduleWithResponse Preview the next scheduled backups in the schedule's time zone.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/backup-policies/{backupPolicyId}/schedule/next-runs (the `PreviewBackupPolicySchedule` operationId).
+	PreviewBackupPolicyScheduleWithResponse(ctx context.Context, workspaceID WorkspaceID, backupPolicyID openapi_types.UUID, params *PreviewBackupPolicyScheduleParams, reqEditors ...RequestEditorFn) (*PreviewBackupPolicyScheduleResponse, error)
+
 	// ListBackupsWithResponse List backups the caller may read.
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -46642,6 +47099,191 @@ func (r DeleteBackupPolicyExemptionResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r DeleteBackupPolicyExemptionResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeleteBackupPolicyScheduleResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r DeleteBackupPolicyScheduleResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteBackupPolicyScheduleResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteBackupPolicyScheduleResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteBackupPolicyScheduleResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteBackupPolicyScheduleResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetBackupPolicyScheduleResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *BackupSchedule
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetBackupPolicyScheduleResponse) GetJSON200() *BackupSchedule {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetBackupPolicyScheduleResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetBackupPolicyScheduleResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetBackupPolicyScheduleResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetBackupPolicyScheduleResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetBackupPolicyScheduleResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PutBackupPolicyScheduleResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *BackupSchedule
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PutBackupPolicyScheduleResponse) GetJSON200() *BackupSchedule {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r PutBackupPolicyScheduleResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r PutBackupPolicyScheduleResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PutBackupPolicyScheduleResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PutBackupPolicyScheduleResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PutBackupPolicyScheduleResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PreviewBackupPolicyScheduleResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *BackupNextRuns
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PreviewBackupPolicyScheduleResponse) GetJSON200() *BackupNextRuns {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r PreviewBackupPolicyScheduleResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r PreviewBackupPolicyScheduleResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PreviewBackupPolicyScheduleResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PreviewBackupPolicyScheduleResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PreviewBackupPolicyScheduleResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -59494,6 +60136,79 @@ func (c *ClientWithResponses) DeleteBackupPolicyExemptionWithResponse(ctx contex
 	return ParseDeleteBackupPolicyExemptionResponse(rsp)
 }
 
+// DeleteBackupPolicyScheduleWithResponse Remove a policy's schedule.
+//
+// Needs `schedule.manage` at the policy's target.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /workspaces/{workspaceId}/backup-policies/{backupPolicyId}/schedule (the `DeleteBackupPolicySchedule` operationId).
+func (c *ClientWithResponses) DeleteBackupPolicyScheduleWithResponse(ctx context.Context, workspaceID WorkspaceID, backupPolicyID openapi_types.UUID, reqEditors ...RequestEditorFn) (*DeleteBackupPolicyScheduleResponse, error) {
+	rsp, err := c.DeleteBackupPolicySchedule(ctx, workspaceID, backupPolicyID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteBackupPolicyScheduleResponse(rsp)
+}
+
+// GetBackupPolicyScheduleWithResponse Read a policy's schedule and its next run.
+//
+// Needs `backup.read` at the policy's target.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/backup-policies/{backupPolicyId}/schedule (the `GetBackupPolicySchedule` operationId).
+func (c *ClientWithResponses) GetBackupPolicyScheduleWithResponse(ctx context.Context, workspaceID WorkspaceID, backupPolicyID openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetBackupPolicyScheduleResponse, error) {
+	rsp, err := c.GetBackupPolicySchedule(ctx, workspaceID, backupPolicyID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetBackupPolicyScheduleResponse(rsp)
+}
+
+// PutBackupPolicyScheduleWithBodyWithResponse Set or replace a policy's schedule.
+//
+// Needs `schedule.manage` at the policy's target.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /workspaces/{workspaceId}/backup-policies/{backupPolicyId}/schedule (the `PutBackupPolicySchedule` operationId).
+func (c *ClientWithResponses) PutBackupPolicyScheduleWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, backupPolicyID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutBackupPolicyScheduleResponse, error) {
+	rsp, err := c.PutBackupPolicyScheduleWithBody(ctx, workspaceID, backupPolicyID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutBackupPolicyScheduleResponse(rsp)
+}
+
+// PutBackupPolicyScheduleWithResponse Set or replace a policy's schedule.
+//
+// Needs `schedule.manage` at the policy's target.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /workspaces/{workspaceId}/backup-policies/{backupPolicyId}/schedule (the `PutBackupPolicySchedule` operationId).
+func (c *ClientWithResponses) PutBackupPolicyScheduleWithResponse(ctx context.Context, workspaceID WorkspaceID, backupPolicyID openapi_types.UUID, body PutBackupPolicyScheduleJSONRequestBody, reqEditors ...RequestEditorFn) (*PutBackupPolicyScheduleResponse, error) {
+	rsp, err := c.PutBackupPolicySchedule(ctx, workspaceID, backupPolicyID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutBackupPolicyScheduleResponse(rsp)
+}
+
+// PreviewBackupPolicyScheduleWithResponse Preview the next scheduled backups in the schedule's time zone.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/backup-policies/{backupPolicyId}/schedule/next-runs (the `PreviewBackupPolicySchedule` operationId).
+func (c *ClientWithResponses) PreviewBackupPolicyScheduleWithResponse(ctx context.Context, workspaceID WorkspaceID, backupPolicyID openapi_types.UUID, params *PreviewBackupPolicyScheduleParams, reqEditors ...RequestEditorFn) (*PreviewBackupPolicyScheduleResponse, error) {
+	rsp, err := c.PreviewBackupPolicySchedule(ctx, workspaceID, backupPolicyID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePreviewBackupPolicyScheduleResponse(rsp)
+}
+
 // ListBackupsWithResponse List backups the caller may read.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -67063,6 +67778,134 @@ func ParseDeleteBackupPolicyExemptionResponse(rsp *http.Response) (*DeleteBackup
 	switch {
 	case rsp.StatusCode == 204:
 		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteBackupPolicyScheduleResponse parses an HTTP response from a DeleteBackupPolicyScheduleWithResponse call
+func ParseDeleteBackupPolicyScheduleResponse(rsp *http.Response) (*DeleteBackupPolicyScheduleResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteBackupPolicyScheduleResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetBackupPolicyScheduleResponse parses an HTTP response from a GetBackupPolicyScheduleWithResponse call
+func ParseGetBackupPolicyScheduleResponse(rsp *http.Response) (*GetBackupPolicyScheduleResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetBackupPolicyScheduleResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest BackupSchedule
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePutBackupPolicyScheduleResponse parses an HTTP response from a PutBackupPolicyScheduleWithResponse call
+func ParsePutBackupPolicyScheduleResponse(rsp *http.Response) (*PutBackupPolicyScheduleResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PutBackupPolicyScheduleResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest BackupSchedule
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePreviewBackupPolicyScheduleResponse parses an HTTP response from a PreviewBackupPolicyScheduleWithResponse call
+func ParsePreviewBackupPolicyScheduleResponse(rsp *http.Response) (*PreviewBackupPolicyScheduleResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PreviewBackupPolicyScheduleResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest BackupNextRuns
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
 		var dest Error

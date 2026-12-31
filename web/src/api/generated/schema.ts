@@ -5136,6 +5136,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/workspaces/{workspaceId}/backup-policies/{backupPolicyId}/schedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                backupPolicyId: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Read a policy's schedule and its next run.
+         * @description Needs `backup.read` at the policy's target.
+         */
+        get: operations["getBackupPolicySchedule"];
+        /**
+         * Set or replace a policy's schedule.
+         * @description Needs `schedule.manage` at the policy's target.
+         */
+        put: operations["putBackupPolicySchedule"];
+        post?: never;
+        /**
+         * Remove a policy's schedule.
+         * @description Needs `schedule.manage` at the policy's target.
+         */
+        delete: operations["deleteBackupPolicySchedule"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/backup-policies/{backupPolicyId}/schedule/next-runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                backupPolicyId: string;
+            };
+            cookie?: never;
+        };
+        /** Preview the next scheduled backups in the schedule's time zone. */
+        get: operations["previewBackupPolicySchedule"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/workspaces/{workspaceId}/backups": {
         parameters: {
             query?: never;
@@ -9669,11 +9720,49 @@ export interface components {
             retentionCount: number;
             exclude: string[];
             protect: boolean;
+            schedule?: components["schemas"]["BackupSchedule"];
             author: components["schemas"]["Actor"];
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+        };
+        /** @enum {string} */
+        BackupMissedRun: "skip" | "run_once";
+        /** @enum {string} */
+        BackupOverlap: "skip" | "cancel";
+        BackupScheduleInput: {
+            cron: string;
+            timeZone: string;
+            /** @default true */
+            enabled?: boolean;
+            missedRun?: components["schemas"]["BackupMissedRun"];
+            overlap?: components["schemas"]["BackupOverlap"];
+        };
+        BackupSchedule: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            policyId: string;
+            cron: string;
+            timeZone: string;
+            enabled: boolean;
+            missedRun: components["schemas"]["BackupMissedRun"];
+            overlap: components["schemas"]["BackupOverlap"];
+            /** Format: date-time */
+            nextRunAt?: string;
+            /** Format: date-time */
+            lastRunAt?: string;
+            /** Format: uuid */
+            lastBackupId?: string;
+            author: components["schemas"]["Actor"];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        BackupNextRuns: {
+            items: string[];
         };
         BackupPolicyList: {
             items: components["schemas"]["BackupPolicy"][];
@@ -9739,7 +9828,7 @@ export interface components {
             /** Format: uuid */
             policyId?: string;
             /** @enum {string} */
-            source: "manual" | "policy";
+            source: "manual" | "policy" | "workflow";
             /** @enum {string} */
             owner: "runtime" | "external";
             label?: string;
@@ -18184,6 +18273,106 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getBackupPolicySchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                backupPolicyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Schedule */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupSchedule"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    putBackupPolicySchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                backupPolicyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BackupScheduleInput"];
+            };
+        };
+        responses: {
+            /** @description Schedule */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupSchedule"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    deleteBackupPolicySchedule: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                backupPolicyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Schedule deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    previewBackupPolicySchedule: {
+        parameters: {
+            query?: {
+                count?: number;
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                backupPolicyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Next runs */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupNextRuns"];
+                };
             };
             default: components["responses"]["Error"];
         };

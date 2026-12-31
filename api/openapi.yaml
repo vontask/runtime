@@ -4681,6 +4681,54 @@ paths:
         '204': {description: Removed}
         default: {$ref: '#/components/responses/Error'}
 
+  /workspaces/{workspaceId}/backup-policies/{backupPolicyId}/schedule:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - {name: backupPolicyId, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      operationId: getBackupPolicySchedule
+      tags: [backups]
+      summary: Read a policy's schedule and its next run.
+      description: Needs `backup.read` at the policy's target.
+      responses:
+        '200': {description: Schedule, content: {application/json: {schema: {$ref: '#/components/schemas/BackupSchedule'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    put:
+      operationId: putBackupPolicySchedule
+      x-audit: backup.schedule_updated
+      tags: [backups]
+      summary: Set or replace a policy's schedule.
+      description: Needs `schedule.manage` at the policy's target.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/BackupScheduleInput'}}}
+      responses:
+        '200': {description: Schedule, content: {application/json: {schema: {$ref: '#/components/schemas/BackupSchedule'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    delete:
+      operationId: deleteBackupPolicySchedule
+      x-audit: backup.schedule_deleted
+      tags: [backups]
+      summary: Remove a policy's schedule.
+      description: Needs `schedule.manage` at the policy's target.
+      responses:
+        '204': {description: Schedule deleted}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/backup-policies/{backupPolicyId}/schedule/next-runs:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - {name: backupPolicyId, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      operationId: previewBackupPolicySchedule
+      tags: [backups]
+      summary: Preview the next scheduled backups in the schedule's time zone.
+      parameters:
+        - {name: count, in: query, schema: {type: integer, minimum: 1, maximum: 20, default: 5}}
+      responses:
+        '200': {description: Next runs, content: {application/json: {schema: {$ref: '#/components/schemas/BackupNextRuns'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
   /workspaces/{workspaceId}/backups:
     parameters:
       - $ref: '#/components/parameters/WorkspaceId'
@@ -9091,9 +9139,49 @@ components:
         retentionCount: {type: integer}
         exclude: {type: array, items: {type: string}}
         protect: {type: boolean}
+        schedule: {$ref: '#/components/schemas/BackupSchedule'}
         author: {$ref: '#/components/schemas/Actor'}
         createdAt: {type: string, format: date-time}
         updatedAt: {type: string, format: date-time}
+    BackupMissedRun:
+      type: string
+      enum: [skip, run_once]
+    BackupOverlap:
+      type: string
+      enum: [skip, cancel]
+    BackupScheduleInput:
+      type: object
+      required: [cron, timeZone]
+      properties:
+        cron: {type: string, minLength: 1, maxLength: 200}
+        timeZone: {type: string, minLength: 1, maxLength: 100}
+        enabled: {type: boolean, default: true}
+        missedRun: {$ref: '#/components/schemas/BackupMissedRun'}
+        overlap: {$ref: '#/components/schemas/BackupOverlap'}
+    BackupSchedule:
+      type: object
+      required: [id, policyId, cron, timeZone, enabled, missedRun, overlap, author, createdAt, updatedAt]
+      properties:
+        id: {type: string, format: uuid}
+        policyId: {type: string, format: uuid}
+        cron: {type: string}
+        timeZone: {type: string}
+        enabled: {type: boolean}
+        missedRun: {$ref: '#/components/schemas/BackupMissedRun'}
+        overlap: {$ref: '#/components/schemas/BackupOverlap'}
+        nextRunAt: {type: string, format: date-time}
+        lastRunAt: {type: string, format: date-time}
+        lastBackupId: {type: string, format: uuid}
+        author: {$ref: '#/components/schemas/Actor'}
+        createdAt: {type: string, format: date-time}
+        updatedAt: {type: string, format: date-time}
+    BackupNextRuns:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items: {type: string, format: date-time}
     BackupPolicyList:
       type: object
       required: [items]
@@ -9160,7 +9248,7 @@ components:
         applicationId: {type: string, format: uuid}
         environmentId: {type: string, format: uuid}
         policyId: {type: string, format: uuid}
-        source: {type: string, enum: [manual, policy]}
+        source: {type: string, enum: [manual, policy, workflow]}
         owner: {type: string, enum: [runtime, external]}
         label: {type: string}
         protected: {type: boolean}

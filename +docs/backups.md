@@ -11,6 +11,7 @@ requires.
 - [What exists](#what-exists) - **Mandatory:** Policies, exemptions, backups, restores, and batches.
 - [Content](#content) - **Mandatory:** What is archived, what is left out, and what the list records.
 - [Creating a backup](#creating-a-backup) - **Mandatory:** Transfers, running and stopped, verification, and failure.
+- [Scheduled backups](#scheduled-backups) - **Mandatory:** Policy schedules, occurrences, missed runs, overlap, and previews.
 - [Restoring](#restoring) - **Mandatory:** Staging, stopping, swapping, acceptance, and recovery.
 - [Retention and protection](#retention-and-protection) - **Mandatory:** What may be deleted and what never is.
 - [Storage profiles](#storage-profiles) - **Mandatory:** The `backups` purpose and local storage.
@@ -24,7 +25,8 @@ requires.
 
 - **Backup policy.** A named rule attached to a workspace, a group, an application scope, or one instance. It selects
   content exclusions, how many backups and for how long they are kept, and whether backups it creates start protected.
-  Every enabled policy that reaches an instance applies. A policy reached in several ways applies once.
+  Every enabled policy that reaches an instance applies. A policy reached in several ways applies once. A policy may
+  carry one optional schedule, described under [scheduled backups](#scheduled-backups).
 - **Exemption.** Removes one instance from one policy without leaving the group. It records its author, a reason, and an
   optional end. Only a holder of `schedule.manage` at the policy's target may add or remove one, and every change is
   audited. An expired exemption stops applying at its end time and remains in history until removed.
@@ -86,6 +88,52 @@ archive available. The list is verified the same way. Until both are available t
   transfer with `forbidden` and fails the backup.
 - **Insufficient space.** The agent reports `insufficient_space`; the backup waits if the transfer can continue later or
   fails with that code and leaves no object.
+
+A backup records its origin in `source`: `manual`, `policy` for a scheduled backup, or `workflow` for a backup step. A
+workflow backup is an ordinary backup: it is visible, protected, retained, restorable, and transferred through the same
+path. A workflow step supplies a deterministic idempotency key derived from its run, step, instance, and attempt, so a
+resumed run adopts the backup it already created and never creates a second one. The step waits until the backup reaches
+`available` or `failed`, records the backup ID on its instance result, and fails with the backup's stable code when it
+fails. It runs in the workflow author's name under the workflow authorisation rules in
+[workflows.md](workflows.md#permission-and-governance).
+
+## Scheduled backups
+
+A backup policy may have one optional schedule. The schedule is a cron expression with a time zone, missed-run rule,
+overlap rule, and next-run preview, using the same model as workflow schedules in
+[workflows.md](workflows.md#schedules):
+
+- The expression has five cron fields: minute, hour, day of month, month, and day of week. Values, ranges, lists, and
+  steps are accepted; weekday 0 and 7 are Sunday. If both day-of-month and day-of-week are restricted, either matching
+  day qualifies.
+- The time zone is an IANA name such as `Australia/Brisbane` or `Europe/Berlin`. Zone data is embedded, so results do
+  not depend on the host. A local time skipped by a daylight-saving jump does not run; a repeated local time runs once.
+- The next-run preview lists coming occurrences in UTC as JSON timestamps, using the same calculation as the scheduler.
+- A schedule row is enabled separately from its policy. A disabled schedule has no next run and is not examined. A
+  disabled policy still advances its schedule without creating backups, and an instance exempted from the policy is
+  skipped.
+- An occurrence noticed within the grace period, one minute by default, runs late as normal. An occurrence noticed after
+  the grace period is missed: `missedRun: skip` drops it and advances to the following occurrence; `missedRun: run_once`
+  creates one catch-up occurrence and advances. Several occurrences that passed since the last look fold into that one
+  decision.
+- While an earlier scheduled backup of the same policy on an instance is still unfinished, the next occurrence follows
+  `overlap`. `overlap: skip` records the occurrence as skipped with code `overlap_skipped` and creates no backup.
+  `overlap: cancel` cancels the earlier unfinished scheduled backup with code `overlap_cancelled` and proceeds with the
+  new occurrence. A cancellation of a transfer already handed to an agent stops them from continuing to store it.
+- Each occurrence is recorded per policy, instance, and scheduled time in `backup_schedule_runs`, with its state, code,
+  backup ID, and author. A unique constraint on the policy, instance, and occurrence and another on the backup record
+  ensure that two servers can never create the same occurrence twice. A schedule row is locked while it is evaluated and
+  its next run advances in the same transaction as the occurrence records.
+- The scheduler runs on every server. It claims due schedule rows transactionally with `FOR UPDATE SKIP LOCKED`, creates
+  bounded occurrence batches, and processes pending occurrence rows through claims. An interrupted server leaves pending
+  rows that another server or a restarted server resumes; a backup created before the crash is adopted by its unique
+  occurrence rather than duplicated.
+- Scheduled backups use the ordinary creation path for each target instance. Their content exclusions and protection
+  are the effective settings of the policies that reach the instance, their `source` is `policy`, their `policyId` is
+  the schedule's policy, and their occurrence is recorded. Retention treats them like every other runtime backup.
+- Every occurrence runs in the policy author's name. If that author's token has been revoked or expired, or the author
+  has lost `backup.create` for the instance, the occurrence fails with `forbidden`; background work never gains
+  permission from the schedule or policy.
 
 ## Restoring
 
@@ -186,6 +234,8 @@ list or batch response records the resolved sets at the moment of the request, a
 | Delete or unprotect a backup, delete an external record | `backup.delete` |
 | Protect a backup | `backup.delete` |
 | Create, change, or delete a policy or exemption, preview a policy | `schedule.manage` at the policy target, and `backup.read` there |
+| Read a policy schedule, preview its next runs | `backup.read` at the policy target |
+| Set, change, or remove a policy schedule | `schedule.manage` at the policy target, and `backup.read` there |
 
 Each request authorises against the instance's application and environment, so environment-limited grants work and a
 grant at one application cannot reach another. A backup whose instance and backup are in another workspace is
@@ -193,8 +243,9 @@ grant at one application cannot reach another. A backup whose instance and backu
 runs in the author's name and stops with `forbidden` when the author's permission or token ends.
 
 Audit actions: `backup.policy_created`, `backup.policy_updated`, `backup.policy_deleted`, `backup.exemption_added`,
-`backup.exemption_removed`, `backup.created`, `backup.completed`, `backup.failed`, `backup.deleted`,
-`backup.protected`, `backup.unprotected`, `backup.restore_requested`, `backup.restore_staged`,
+`backup.exemption_removed`, `backup.schedule_created`, `backup.schedule_updated`, `backup.schedule_deleted`,
+`backup.schedule_skipped`, `backup.schedule_failed`, `backup.created`, `backup.completed`, `backup.failed`,
+`backup.deleted`, `backup.protected`, `backup.unprotected`, `backup.restore_requested`, `backup.restore_staged`,
 `backup.restoring`, `backup.restored`, `backup.restore_failed`, `backup.restore_accepted`,
 `backup.batch_created`, `backup.batch_retried`, `backup.batch_finished`, `backup.policy_previewed`. Failed and denied
 actions carry their code and never carry file contents or credentials. Events of the workspace announce state changes: `backup.changed`, `backup.restore_changed`.
@@ -207,6 +258,8 @@ Everything is below `/api/v1/workspaces/{workspaceId}`.
 | --- | --- |
 | `GET/POST /backup-policies`, `GET/PUT/DELETE /backup-policies/{policyId}` | Shared backup policies |
 | `POST /backup-policies/preview` | Coverage gained or lost by a proposed policy |
+| `GET/PUT/DELETE /backup-policies/{policyId}/schedule` | A policy's optional schedule |
+| `GET /backup-policies/{policyId}/schedule/next-runs` | Next scheduled occurrences in UTC |
 | `GET/POST /backup-policies/{policyId}/exemptions`, `DELETE .../{exemptionId}` | Exemptions |
 | `GET /backups`, `GET /backups/summary` | Backups and counts, filtered by instance, scope, state, protection |
 | `POST /backups`, `POST /instances/{instanceId}/backups` | Create one backup |
@@ -217,9 +270,10 @@ Everything is below `/api/v1/workspaces/{workspaceId}`.
 | `GET /restores`, `GET /restores/{restoreId}`, `POST /restores/{restoreId}/accept` | Restore records and acceptance |
 | `GET /backup-batches`, `GET /backup-batches/{batchId}`, `POST /backup-batches/{batchId}/retry` | Bulk work and retries |
 
-On the command line: `runtime backup policies ...`, `runtime backup list|show|create|delete|protect|restore|restores|accept`,
-and `runtime backup batch ...`. The dashboard has a Backups area and instance, group, and workspace views using the same
-records. The dashboard never sends one request per instance to imitate a batch.
+On the command line: `runtime backup policies ...` including `runtime backup policies schedule get|set|delete|next`,
+`runtime backup list|show|create|delete|protect|restore|restores|accept`, and `runtime backup batch ...`. The dashboard
+has a Backups area and instance, group, and workspace views using the same records, including a policy's schedule and
+its next run. The dashboard never sends one request per instance to imitate a batch.
 
 ## Panel backups
 
@@ -230,8 +284,8 @@ handover operation are remaining work recorded in the roadmap.
 
 ## Limits and unknowns
 
-- Backups of volumes, scheduled automatic runs, incremental or deduplicated storage, and panel backup import are not
-  implemented yet. Policies store exclusions and retention; there is no scheduler loop creating backups automatically.
+- Backups of volumes, incremental or deduplicated storage, and panel backup import are not implemented yet. Scheduled
+  policies create backups of the instance data directory; volumes are not included.
 - `running` is known from how the archive was taken. The byte count shown during creation comes from the transfer record;
   a total of zero means nothing has been verified yet and is never presented as an empty backup.
 - Storage used sums verified archive and list sizes. Unknown size, unavailable storage, and instances without a visible

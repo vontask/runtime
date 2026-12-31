@@ -491,9 +491,13 @@ The API document and the ledger of audit actions are shared. The first workstrea
 - [x] Live file changes subject to ownership, permissions, and governance
 - [ ] Live file changes subject to Loop
 - [x] Console and file screens in the dashboard
-- [ ] **Partial:** Manual and batch backups, verification, retention, restoration and acceptance, moved by the transfer
-  subsystem and covered by executed tests. Scheduled policies are stored and evaluated for retention but no scheduler
-  loop creates backups automatically yet
+- [x] Manual and batch backups, verification, retention, restoration and acceptance, moved by the transfer subsystem
+  and covered by executed tests
+- [x] Scheduled backup policies with five-field cron expressions, IANA time zones, missed-run and overlap rules,
+  next-run previews, and a durable scheduler loop that deduplicates each policy occurrence across servers
+  **Verified:** schedule contract and preview, automatic policy backups, missed-run skip and catch-up, exemptions and
+  disabled policies, overlap skip and cancel, interrupted occurrence recovery, and two servers without duplicates are
+  tested with the real backup handler and agent
 - [x] Backups protected from retention and removal
 - [ ] **Partial:** Backups use a storage profile of their own on a local filesystem, tested with the local store. The
   S3-compatible route is implemented through the same store but has not been executed
@@ -513,9 +517,9 @@ The API document and the ledger of audit actions are shared. The first workstrea
   of those that failed
 - [ ] **Partial:** Backup policies can be shared by workspace, group, application, or instance targets, with coverage
   previews and recorded exemptions. The other policy families still use the earlier governance shape
-- [ ] **Partial:** Backup policies, coverage, storage used, and bulk backup and restore batches work at workspace,
-  group, application, and instance level, with per-target results and retries. Group resolution uses the base scope
-  tree through the resolver interface until the included-groups workstream replaces it
+- [ ] **Partial:** Backup policies with optional schedules, coverage, storage used, and bulk backup and restore batches
+  work at workspace, group, application, and instance level, with per-target results and retries. Group resolution uses
+  the base scope tree through the resolver interface until the included-groups workstream replaces it
 - [ ] Monitoring for a workspace or group: combined health and use, comparison of members, and alert policies
 - [ ] Transfers for a workspace or group, and one file sent to many instances
 - [ ] Commands sent to many instances, with the answer of each
@@ -548,11 +552,12 @@ These build on [groups](#groups).
   **Verified:** definitions at workspace, group, and application scopes target scopes and instances, with overlapping
   targets deduplicated and provenance recorded. Included-group membership waits for its resolver.
 - [ ] **Partial:** Steps for power, commands, backups, deployments, and waiting, which end only when the work itself
-  has ended. **Implemented and verified with fake actions:** all five step kinds run in order and wait for their work;
+  has ended. **Implemented and verified:** all five step kinds run in order and wait for their work with fake actions;
   the server adapter routes power and deployment steps through ordinary operations and deploy releases, commands
-  through the console path, and backup steps through `workflows.BackupAction`. The backup capability exists as its own
-  domain, but the server does not connect it to `workflows.BackupAction` yet, so backup steps currently fail with
-  `backup_unavailable`; a real agent round trip through the adapter is not exercised
+  through the console path, and backup steps through `workflows.BackupAction`, which the backups domain now implements.
+  A real workflow backup step runs through the real backup handler and agent, records its backup ID, and adopts the
+  existing backup when a run resumes with the same key. Power, command, and deployment steps are not yet exercised by a
+  full agent round trip in the tests
 - [x] Schedules with time zones, rules for missed and overlapping runs, and a preview of the next runs.
   **Verified:** next-run calculations across time zones and daylight saving, missed-run skip and catch-up, overlap
   skip and preview lists are tested.
