@@ -7444,14 +7444,15 @@ export interface components {
             upgrade?: components["schemas"]["Procedure"];
             stop?: components["schemas"]["StopRequest"];
         };
-        /** @description A program that runs to its end in a container of its own. `install` fills an empty directory, whose content becomes part of the live files only as a whole. `upgrade` changes the live files and volumes once, while the application is stopped and before the release that defines it first starts. */
+        /** @description A program that runs to its end in a container of its own. `install` fills an empty directory, whose content becomes part of the live files only as a whole. `upgrade` changes the live files and volumes once, while the application is stopped and before the release that defines it first starts. `limits` uses the same fields as a workload; `cpuMillis` is in millicores and must be at least 10 when set. When no limit is set, the limits of the workload apply. */
         Procedure: {
             /** @description The image of the workload when absent. */
             image?: string;
-            /** @description With `script`, the shell and its options. The default is `/bin/sh`. */
+            /** @description With `script`, the shell and its options. The default is `/bin/sh`. Without `script`, the program and its arguments, replacing the entry point of the image. */
             command?: string[];
             /** @description Passed to the shell as it is. References to variables are replaced only in `environment`. */
             script?: string;
+            /** @description A non-negative numeric user, or a user and group joined by a colon, such as `1000` or `1000:1001`. When absent, the workload's user applies if the procedure uses the workload's image; otherwise the image's own user applies, which is root for the images of both panels and the shipped templates. */
             user?: string;
             environment?: {
                 [key: string]: string;

@@ -1,4 +1,5 @@
 import {useQuery} from "@tanstack/react-query";
+import {useNavigate} from "@tanstack/react-router";
 import {useRef, useState} from "react";
 import type {ReactElement} from "react";
 
@@ -7,15 +8,16 @@ import {isCode, type Schema} from "@/api/client";
 import {contentQuery, entryQuery, type ContentSource} from "@/api/queries";
 import {useWorkspace, type Environment} from "@/app/workspace";
 import {AssetSummary} from "@/features/assets/asset-field";
-import {useDraft, useRemoval, useUndo} from "@/features/drafts/working-draft";
-import {readPin, type Pin} from "@/features/templates/template-definition";
+import {useDraft, useEdit, useRemoval, useUndo} from "@/features/drafts/working-draft";
+import {PinDialog} from "@/features/templates/pin-dialog";
+import {readPin, removePin, type Pin} from "@/features/templates/template-definition";
 import {TemplatePin} from "@/features/templates/upgrade-dialog";
 import {Button} from "@/ui/button";
 import {CodeView} from "@/ui/code";
 import {Copy} from "@/ui/copy";
 import {Icon} from "@/ui/icon";
 import {Item as MenuItem, Menu} from "@/ui/menu";
-import {Failure, Pending} from "@/ui/notice";
+import {Failure, Pending, Refusal} from "@/ui/notice";
 
 import {EntryEditor} from "./entry-editor";
 import type {Item} from "./items";
@@ -313,26 +315,103 @@ export function ItemPane({node, item, layers, effective, fresh, onClose}: PanePr
 
 interface WorkloadProps {
     readonly node: ScopeNode;
+    readonly item: Item;
     readonly workload: Schema<"WorkloadDocument">;
 }
 
 /** The result is known without its origins, so those are added once they arrive. */
-function WorkloadResult({node, workload}: WorkloadProps): ReactElement {
-    const {environment} = useWorkspace();
+function WorkloadResult({node, item, workload}: WorkloadProps): ReactElement {
+    const {environment, can, slug} = useWorkspace();
+    const navigate = useNavigate();
+    const edit = useEdit();
+    const [pinning, setPinning] = useState(false);
     const {contributions = []} = useInheritance(node, environment);
     const pin: Pin | undefined = readPin(resolveWorkload(contributions));
-    const holder: Contribution | undefined = contributions.findLast(item => item.workload["template"] !== undefined);
+    const holder: Contribution | undefined = contributions.findLast(entry => entry.workload["template"] !== undefined);
     const layer: Layer | undefined = listLayers(node, environment).find(({key}) => key === holder?.key);
 
-    const place = layer === undefined
+    const inheritedPlace = layer === undefined
         ? undefined
         : {scopeId: layer.node.scope.id, environmentId: layer.environment?.id};
+
+    const place = node.scope.kind === "application"
+        ? {scopeId: node.scope.id, environmentId: environment?.id}
+        : inheritedPlace;
+
+    const editable: boolean = can("config.write", {scopeId: node.scope.id, environmentId: environment?.id});
+    const subject: string = node.scope.kind === "root" ? "the workspace" : node.scope.name;
+
+    function remove(): void {
+        const held = item.held.find(entry => entry.kind === "workload"
+            && entry.environmentId === environment?.id);
+
+        const source = held?.change ?? held?.entry;
+        const nextWorkload = removePin(held?.change?.workload);
+
+        edit.mutate({
+            title: `Remove template from ${subject}`,
+            change: {
+                scopeId: node.scope.id,
+                ...(environment === undefined ? {} : {environmentId: environment.id}),
+                kind: "workload",
+                path: "workload",
+                mandatory: source?.mandatory ?? false,
+                ...(source?.include !== undefined && source.include.length > 0 ? {include: source.include} : {}),
+                ...(source?.exclude !== undefined && source.exclude.length > 0 ? {exclude: source.exclude} : {}),
+                workload: nextWorkload,
+            },
+        }, {
+            onSuccess: draftId => {
+                void navigate({
+                    to: "/$workspace/drafts/$draftId",
+                    params: {workspace: slug, draftId},
+                    search: previous => ({env: previous.env}),
+                });
+            },
+        });
+    }
+
+    if (pin !== undefined) {
+        return (
+            <WorkloadSummary
+                workload={workload}
+                contributions={contributions}
+                template={(
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                        <TemplatePin pin={pin} place={place} />
+                        {editable && node.scope.kind === "application" && (
+                            <Button small tone="quiet" busy={edit.isPending} onClick={remove}>
+                                Remove template
+                            </Button>
+                        )}
+                        {edit.error !== null && <Refusal error={edit.error} />}
+                    </div>
+                )}
+            />
+        );
+    }
+
+    const chooser: ReactElement = (
+        <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span className="text-ink-mute">No template</span>
+            {editable && (
+                <Button small onClick={() => setPinning(true)}>Use a template</Button>
+            )}
+            {pinning && (
+                <PinDialog
+                    node={node}
+                    environmentId={environment?.id}
+                    onClose={() => setPinning(false)}
+                />
+            )}
+        </span>
+    );
 
     return (
         <WorkloadSummary
             workload={workload}
             contributions={contributions}
-            template={pin === undefined ? undefined : <TemplatePin pin={pin} place={place} />}
+            template={node.scope.kind === "application" ? chooser : undefined}
         />
     );
 }
@@ -349,7 +428,7 @@ function ResultView({node, item, effective}: ResultProps): ReactElement | null {
 
     if (effective !== undefined) {
         if (kind === "workload") {
-            return <WorkloadResult node={node} workload={effective.workload} />;
+            return <WorkloadResult node={node} item={item} workload={effective.workload} />;
         }
 
         if (variable !== undefined) {

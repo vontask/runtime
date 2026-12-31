@@ -6545,9 +6545,9 @@ type PrincipalInstanceGrant struct {
 	Permissions []Permission       `json:"permissions"`
 }
 
-// Procedure A program that runs to its end in a container of its own. `install` fills an empty directory, whose content becomes part of the live files only as a whole. `upgrade` changes the live files and volumes once, while the application is stopped and before the release that defines it first starts.
+// Procedure A program that runs to its end in a container of its own. `install` fills an empty directory, whose content becomes part of the live files only as a whole. `upgrade` changes the live files and volumes once, while the application is stopped and before the release that defines it first starts. `limits` uses the same fields as a workload; `cpuMillis` is in millicores and must be at least 10 when set. When no limit is set, the limits of the workload apply.
 type Procedure struct {
-	// Command With `script`, the shell and its options. The default is `/bin/sh`.
+	// Command With `script`, the shell and its options. The default is `/bin/sh`. Without `script`, the program and its arguments, replacing the entry point of the image.
 	Command     *[]string          `json:"command,omitempty"`
 	Environment *map[string]string `json:"environment,omitempty"`
 
@@ -6567,8 +6567,10 @@ type Procedure struct {
 	Script *string `json:"script,omitempty"`
 
 	// TimeoutSeconds The default is 1800.
-	TimeoutSeconds *int    `json:"timeoutSeconds,omitempty"`
-	User           *string `json:"user,omitempty"`
+	TimeoutSeconds *int `json:"timeoutSeconds,omitempty"`
+
+	// User A non-negative numeric user, or a user and group joined by a colon, such as `1000` or `1000:1001`. When absent, the workload's user applies if the procedure uses the workload's image; otherwise the image's own user applies, which is root for the images of both panels and the shipped templates.
+	User *string `json:"user,omitempty"`
 }
 
 // Proposal A listing includes the readiness only on request.
@@ -8307,7 +8309,7 @@ type Workload struct {
 	Hooks *Hooks  `json:"hooks,omitempty"`
 	Image *string `json:"image,omitempty"`
 
-	// Install A program that runs to its end in a container of its own. `install` fills an empty directory, whose content becomes part of the live files only as a whole. `upgrade` changes the live files and volumes once, while the application is stopped and before the release that defines it first starts.
+	// Install A program that runs to its end in a container of its own. `install` fills an empty directory, whose content becomes part of the live files only as a whole. `upgrade` changes the live files and volumes once, while the application is stopped and before the release that defines it first starts. `limits` uses the same fields as a workload; `cpuMillis` is in millicores and must be at least 10 when set. When no limit is set, the limits of the workload apply.
 	Install *Procedure `json:"install,omitempty"`
 
 	// Limits What the machine enforces while the application runs. Placement uses `resources` instead. An agent that cannot enforce a limit refuses the release.
@@ -8323,7 +8325,7 @@ type Workload struct {
 	Stop        *StopRequest `json:"stop,omitempty"`
 	StopSeconds *int         `json:"stopSeconds,omitempty"`
 
-	// Upgrade A program that runs to its end in a container of its own. `install` fills an empty directory, whose content becomes part of the live files only as a whole. `upgrade` changes the live files and volumes once, while the application is stopped and before the release that defines it first starts.
+	// Upgrade A program that runs to its end in a container of its own. `install` fills an empty directory, whose content becomes part of the live files only as a whole. `upgrade` changes the live files and volumes once, while the application is stopped and before the release that defines it first starts. `limits` uses the same fields as a workload; `cpuMillis` is in millicores and must be at least 10 when set. When no limit is set, the limits of the workload apply.
 	Upgrade *Procedure `json:"upgrade,omitempty"`
 
 	// User A numeric user, or user and group joined by a colon.

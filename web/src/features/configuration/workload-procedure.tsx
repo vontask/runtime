@@ -103,6 +103,40 @@ function ProcedureFields({name, draft, problems, inherited, onChange}: Procedure
                     />
                 )}
             </Field>
+            <div className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
+                <Field
+                    label="Command"
+                    hint={"The shell and its options with a script, or the program and its arguments. Leave it empty "
+                        + "to use /bin/sh with a script. Quote arguments that contain spaces."}
+                    error={problems["command"]}
+                >
+                    {links => (
+                        <Input
+                            {...links}
+                            code
+                            placeholder="/bin/sh"
+                            value={draft.command}
+                            onChange={event => onChange({...draft, command: event.target.value})}
+                        />
+                    )}
+                </Field>
+                <Field
+                    label="User"
+                    hint={"A numeric user, or user and group joined by a colon, such as 1000 or 1000:1000. Leave it "
+                        + "empty to use the application's user with its image, or the image's own user."}
+                    error={problems["user"]}
+                >
+                    {links => (
+                        <Input
+                            {...links}
+                            code
+                            placeholder="0:0"
+                            value={draft.user}
+                            onChange={event => onChange({...draft, user: event.target.value})}
+                        />
+                    )}
+                </Field>
+            </div>
             <Field
                 label="Variables"
                 hint={hidden.length === 0
@@ -123,6 +157,9 @@ function ProcedureFields({name, draft, problems, inherited, onChange}: Procedure
                     />
                 )}
             </Field>
+            <p className="text-ink-mute">
+                If you set any limit here, it replaces the application's limits for this procedure.
+            </p>
             <div className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
                 <Field label="Image" hint="Leave it empty to use the application's image." error={problems["image"]}>
                     {links => (
@@ -160,6 +197,20 @@ function ProcedureFields({name, draft, problems, inherited, onChange}: Procedure
                             placeholder="2 GiB"
                             value={draft.memory}
                             onChange={event => onChange({...draft, memory: event.target.value})}
+                        />
+                    )}
+                </Field>
+                <Field
+                    label="CPU limit"
+                    hint="In cores, such as 0.5. Leave it empty to use the limits of the application."
+                    error={problems["cpu"]}
+                >
+                    {links => (
+                        <Input
+                            {...links}
+                            placeholder="0.5"
+                            value={draft.cpu}
+                            onChange={event => onChange({...draft, cpu: event.target.value})}
                         />
                     )}
                 </Field>

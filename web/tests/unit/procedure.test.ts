@@ -4,7 +4,9 @@ import {
     describeProcedure,
     describeStop,
     listHidden,
+    parseCommand,
     readStop,
+    writeCommand,
     writeStop,
     type ProcedureDraft,
 } from "@/features/configuration/procedure-drafts";
@@ -108,6 +110,15 @@ describe("procedures", () => {
         [{script: "x", period: "0 s"}, "period"],
         [{script: "x", period: "soon"}, "period"],
         [{script: "x", memory: "1 MiB"}, "memory"],
+        [{script: "x", cpu: "0.001"}, "cpu"],
+        [{script: "x", cpu: "1.2345"}, "cpu"],
+        [{script: "x", cpu: "many"}, "cpu"],
+        [{script: "x", user: "root"}, "user"],
+        [{script: "x", user: "-1"}, "user"],
+        [{script: "x", user: "1000:"}, "user"],
+        [{script: "x", user: "3000000000"}, "user"],
+        [{script: "x", user: "1000:1000:1000"}, "user"],
+        [{script: "x", command: "'unclosed"}, "command"],
         [{script: "x", disk: "0 B"}, "disk"],
     ])("refuses %j", (change, field) => {
         const {problems, valid} = editInstall({}, {mount: "/data"}, change);
@@ -123,6 +134,48 @@ describe("procedures", () => {
 
     it("accepts a command in place of a script", () => {
         expect(editInstall({install: {command: ["setup"]}}, {mount: "/data"}, {}).valid).toBe(true);
+    });
+
+    it("writes the command, user, and CPU limit of a procedure", () => {
+        const {layer, valid} = editInstall({}, {mount: "/data"}, {
+            script: "x",
+            command: "/bin/bash -e",
+            user: "1000:1001",
+            cpu: "0.25",
+        });
+
+        expect(valid).toBe(true);
+
+        expect(layer).toEqual({
+            install: {
+                command: ["/bin/bash", "-e"],
+                script: "x",
+                user: "1000:1001",
+                limits: {cpuMillis: 250},
+            },
+        });
+    });
+
+    it("writes a command that parses back to the same arguments", () => {
+        const args = ["/bin/sh", "-c", "printf '%s' \"hello world\"", "", "a b"];
+        const written: string = writeCommand(args);
+
+        expect(parseCommand(written)).toEqual(args);
+        expect(parseCommand("")).toEqual([]);
+        expect(parseCommand("'unclosed")).toBe("Close the quote in the command.");
+    });
+
+    it("keeps the command, user, and CPU limit that a layer already writes", () => {
+        const layer = {
+            install: {
+                script: "x",
+                command: ["/bin/bash", "-e"],
+                user: "1000:1001",
+                limits: {cpuMillis: 250, memoryBytes: 16 * MIB},
+            },
+        };
+
+        expect(editInstall(layer, {mount: "/data"}, {}).layer).toEqual(layer);
     });
 
     it("describes what runs", () => {

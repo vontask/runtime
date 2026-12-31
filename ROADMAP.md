@@ -387,7 +387,16 @@ Depends on phase A and milestones 5, 9, 10, and 11.
 - [x] Restoring an archived template, and a description and note when an Egg is imported. **Verified:** the template
   test archives and restores a template, checks its versions remain, and imports Eggs with description and note
   overrides
-- [ ] Pinning an existing application to a template in the dashboard, and a procedure's command, user, and CPU limit
+- [x] Pinning an existing application to a template in the dashboard, changing its version, removing the pin, and
+  previewing the effect in a draft. **Verified:** `web/tests/visual/screens.spec.ts` covers the pin dialog and removal
+  action, `web/tests/unit/template.test.ts` covers unpinning without dropping the layer, and
+  `internal/control/templates/templates_test.go::TestApplicationsPinTemplateVersions` covers the draft changes and
+  resolution
+- [x] A procedure's command, user, and CPU limit in template definitions, release manifests, the dashboard, and its
+  own container. **Verified:** `internal/resolve/procedure_test.go::TestProcedureFieldsReachTheManifest`,
+  `internal/release/procedure_test.go`, `internal/control/templates/templates_test.go::TestTemplateProceduresKeepCommandUserAndCPU`,
+  `internal/agent/docker_procedures_test.go::TestDockerProcedureHonoursCommandUserAndCPU`,
+  `internal/egg/egg_test.go::TestInstallationSettingsAreMappedOrReported`, and `web/tests/unit/procedure.test.ts`
 - [ ] Operations that name the source of a taken-over volume, and mark which of their output comes from a procedure
 - [ ] Files that Egg configuration changes in formats without semantic patches, and wildcards in the others
 - [ ] Placement constraints, affinity, and dynamic scaling

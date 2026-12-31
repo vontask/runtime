@@ -506,6 +506,30 @@ const SCREENS: readonly Screen[] = [
         },
     },
     {
+        name: "workload-template-remove",
+        path: WORKLOAD,
+        act: async page => {
+            await expect(page.getByRole("link", {name: /Blockfield server v2/})).toBeVisible();
+            await expect(page.getByRole("button", {name: "Remove template"})).toBeVisible();
+            await page.getByText("Template", {exact: true}).scrollIntoViewIfNeeded();
+        },
+    },
+    {
+        name: "workload-template-pin",
+        path: `${base}/scopes/${uuid("arena")}/configuration?env=production&item=workload:workload`,
+        act: async page => {
+            await page.getByRole("button", {name: "Use a template"}).click();
+
+            const dialog = page.getByRole("dialog");
+
+            await expect(dialog).toBeVisible();
+            await expect(dialog.getByLabel("Template", {exact: true})).toHaveValue(uuid("template/blockfield"));
+            await expect(dialog.getByLabel("Version", {exact: true})).toHaveValue("3");
+            await expect(dialog.getByText("Still needed: Server name, Remote console password")).toBeVisible();
+            await expect(dialog.getByRole("button", {name: "Preview in a draft"})).toBeDisabled();
+        },
+    },
+    {
         name: "instance-overview",
         path: PEER,
         act: async page => {

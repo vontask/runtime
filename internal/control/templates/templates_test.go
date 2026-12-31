@@ -195,6 +195,46 @@ func TestApplicationsPinTemplateVersions(t *testing.T) {
 	}
 }
 
+func TestTemplateProceduresKeepCommandUserAndCPU(t *testing.T) {
+	f := newFixture(t)
+	path := f.prefix + "/templates"
+	definition := object{
+		"workload": object{
+			"image": "example/app:1", "mount": "/data",
+			"install": object{
+				"image": "example/tools:1", "command": []string{"/bin/bash", "-e"}, "script": "make",
+				"user": "1000:1001", "limits": object{"cpuMillis": 250, "memoryBytes": 64 << 20},
+			},
+		},
+	}
+	made := controltest.Expect[generated.Template](t, f.root, 201, post, path,
+		object{"scopeId": f.group, "name": "Builder", "definition": definition})
+	draft := f.apply(t, object{"scopeId": f.app, "templateId": made.ID})
+	controltest.Expect[generated.Revision](t, f.root, 201, post, draft+"/publish", object{})
+	built := controltest.Expect[generated.Release](t, f.root, 201, post, f.prefix+"/releases",
+		object{"applicationId": f.app, "environmentId": f.environment})
+	response := f.root.Send(t, get, f.prefix+"/releases/"+built.ID.String()+"/manifest", nil)
+
+	var manifest generated.Manifest
+	if err := json.Unmarshal(response.Body, &manifest); err != nil {
+		t.Fatal(err)
+	}
+	install := manifest.Workload.Install
+	if install == nil || install.Command == nil || len(*install.Command) != 2 || (*install.Command)[0] != "/bin/bash" ||
+		install.User == nil || *install.User != "1000:1001" || install.Limits == nil || install.Limits.CPUMillis == nil ||
+		*install.Limits.CPUMillis != 250 || install.Limits.MemoryBytes == nil || *install.Limits.MemoryBytes != 64<<20 {
+		t.Fatalf("install: %+v", install)
+	}
+
+	for name, broken := range map[string]object{
+		"user": {"workload": object{"image": "example/app:1", "install": object{"script": "make", "user": "root"}}},
+		"cpu":  {"workload": object{"image": "example/app:1", "install": object{"script": "make", "limits": object{"cpuMillis": 5}}}},
+	} {
+		controltest.Refuse(t, f.root, "template_invalid", post, path,
+			object{"scopeId": f.group, "name": "Broken " + name, "definition": broken})
+	}
+}
+
 func TestTemplatesRespectScopes(t *testing.T) {
 	f := newFixture(t)
 	path := f.prefix + "/templates"

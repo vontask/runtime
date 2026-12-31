@@ -51,6 +51,27 @@ A definition is checked by resolving it as if an application consisted of nothin
 a release is refused with `template_invalid` and the list of violations. A required variable without a default is
 accepted, because each application supplies its own.
 
+### Procedures
+
+A workload can include an `install` and an `upgrade` procedure. A procedure owns its container and can set:
+
+- **`command`**: with a `script`, the shell and its options, which default to `/bin/sh` when omitted; without a
+  `script`, the program and arguments that replace the image's entry point.
+- **`user`**: a non-negative numeric user, or a user and group joined by a colon, such as `1000` or `1000:1001`. An
+  omitted user follows the application's user when the procedure uses the application's image; otherwise the image's
+  own user applies, which is root for the images of both panels and the shipped templates.
+- **`limits`**: limits for the procedure container, in the same units as the workload's limits. `cpuMillis` is in
+  millicores, so `250` is one quarter of a core and must be at least `10` when set; the dashboard accepts cores and
+  writes millicores. The remaining fields are memory, swap, processes, and disk for an installation; disk weight
+  applies only to an application. When no limit is set the procedure inherits the application's limits, as
+  [deployment-integrity.md](deployment-integrity.md#procedures) describes.
+- **`image`**, **`environment`**, **`mount`**, **`timeoutSeconds`**, and whether an upgrade is **`repeatable`**.
+
+These fields live in the definition's `workload`, reach the release manifest unchanged, and are enforced on the
+procedure's own container. They cannot change the installation's atomic sealing, log limits, secret redaction, or
+timeout. `cpus`, fractional cores, and named users have no safe equivalent in the container runtime and are
+refused.
+
 ## Pinning a version
 
 An application selects a template with the `template` property of its workload entry, which always names both the
@@ -69,7 +90,14 @@ manifest, which contains only the result.
 `PUT /drafts/{draftId}/template` writes the pin and any variables as ordinary changes in a draft and keeps the rest of
 the workload entry. **A new template version changes nothing by itself.** To upgrade, pin the newer version in a draft.
 Its preview and difference show the effect on every application before publication, policies apply as they do to any
-change, and reverting the revision restores the earlier version.
+change, and reverting the revision restores the earlier version. Removing a pin is the same kind of draft change:
+setting `template` to `null` in a workload entry, which leaves the rest of that entry and the layer beneath it intact.
+
+The dashboard's application configuration page offers the same workflow. **Use a template** chooses a template
+available at the application's scope and a version, asks for any variables that are needed, and adds the pin and
+values to the working draft. **Change version** and **Remove template** write to the same draft and open its
+difference so the effect can be reviewed before publication. None of them changes managed files, running releases, or
+governance directly.
 
 Publication checks the effective values, whichever scope they come from:
 
@@ -105,7 +133,7 @@ Every part of the Egg appears in the report with one of three outcomes. `convert
 | Variables | Variables in lower case with hyphens, such as `server-jarfile`, and an environment value under the original name |
 | Validation rules | A type and its limits, as far as RE2 and the types above can express them |
 | Variables whose names suggest a secret | The type `secret`. The default is dropped, because every user of the Egg would share it |
-| Installation script | The `install` procedure with the Egg's own image and shell, in `/mnt/server` as root |
+| Installation script | The `install` procedure with the Egg's own image, container and entry point as its command, in `/mnt/server` as root. Each mapping and any installation setting without an equivalent is reported. An Egg cannot name a procedure CPU limit, so it inherits the workload's limits. A numeric `user` or `user:group` installation setting is kept; any other value leaves it as root |
 | Done text and stop command | Console readiness, and a console line or signal to stop |
 | Changes to properties, YAML, and JSON files | `settings` of the workload |
 | Changes to other files, wildcards, and list positions | Unsupported |

@@ -200,7 +200,7 @@ function LayerForm({body, inherited}: LayerProps): ReactElement {
                     </FormSection>
                     <p className="mt-8 max-w-2xl text-note text-ink-mute">
                         The image, command, ports, readiness, and everything else about the workload can be edited as
-                        JSON. So can the command, user, and processor limit of a procedure.
+                        JSON. So can the remaining limits of a procedure, such as processes and swap.
                     </p>
                 </>
             )}

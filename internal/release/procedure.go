@@ -25,13 +25,16 @@ type Procedure struct {
 	// Image is the workload's own when it is empty.
 	Image string `json:"image,omitempty"`
 
-	// Command replaces the entry point of the image. With a script, it is the shell and its options.
+	// Command replaces the entry point of the image. With a script, it is the shell and its options, which default to
+	// /bin/sh when omitted.
 	Command []string `json:"command,omitempty"`
 
 	// Script is passed to the shell as one argument. References to variables in it are not replaced, because a value
 	// could then change the program. The environment supplies values instead.
 	Script string `json:"script,omitempty"`
 
+	// User is a numeric user, or user and group joined by a colon. An empty user follows the workload's user when the
+	// procedure uses the workload's image; otherwise the image's own user applies.
 	User string `json:"user,omitempty"`
 
 	Environment map[string]string `json:"environment,omitempty"`
@@ -39,7 +42,8 @@ type Procedure struct {
 	// Mount is where the files appear. It is the workload's own when it is empty.
 	Mount string `json:"mount,omitempty"`
 
-	// Limits apply to this container alone. They are those of the application when none is set.
+	// Limits apply to this container alone. They are those of the application when none is set. CPUMillis is in
+	// millicores, consistent with the workload's limits.
 	Limits Limits `json:"limits,omitzero"`
 
 	// TimeoutSeconds is ProcedureTimeout when it is zero.

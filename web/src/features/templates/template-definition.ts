@@ -110,3 +110,8 @@ export function readPin(workload: Fields): Pin | undefined {
 
     return typeof id === "string" && typeof version === "number" ? {id, version} : undefined;
 }
+
+/** Removes a pin in a workload layer without changing anything else that the layer sets. */
+export function removePin(workload: unknown): Fields {
+    return {...(isFields(workload) ? workload : {}), template: null};
+}

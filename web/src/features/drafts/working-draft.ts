@@ -61,7 +61,7 @@ async function withdraw(workspaceId: string, draftId: string, held: Held): Promi
     }));
 }
 
-export function useEdit(): UseMutationResult<void, Error, Edit> {
+export function useEdit(): UseMutationResult<string, Error, Edit> {
     const {id} = useWorkspace();
     const {draft, select} = useDraft();
     const client = useQueryClient();
@@ -83,6 +83,8 @@ export function useEdit(): UseMutationResult<void, Error, Edit> {
             }
 
             await unwrap(api.PUT("/workspaces/{workspaceId}/drafts/{draftId}/changes", {params, body: change}));
+
+            return destination.id;
         },
         onSuccess: (_, {title}) => announce(`${title} added to your draft`),
         onSettled: () => client.invalidateQueries({queryKey: [id, "draft"]}),

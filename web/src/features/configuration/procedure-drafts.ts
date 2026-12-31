@@ -2,7 +2,16 @@ import type {Schema} from "@/api/client";
 
 import type {Written} from "./workload-drafts";
 import {isFields, mergeFields, type Fields} from "./workload-layers";
-import {parsePeriod, parseSize, readText, writePeriod, writeSize, type Parsed} from "./workload-values";
+import {
+    parseCores,
+    parsePeriod,
+    parseSize,
+    readText,
+    writeCores,
+    writePeriod,
+    writeSize,
+    type Parsed,
+} from "./workload-values";
 
 /*
  * What the form holds about the programs that install and upgrade an application, and about how it stops. A layer
@@ -17,12 +26,17 @@ export interface ProcedureDraft {
     readonly mode: ProcedureMode;
     /** Empty text uses the image of the application. */
     readonly image: string;
+    /** Empty text uses `/bin/sh` with a script. */
+    readonly command: string;
     readonly script: string;
+    /** Numeric user or user:group. Empty text keeps the inherited user. */
+    readonly user: string;
     /** One variable on each line, as in `NAME=value`. */
     readonly environment: string;
     /** Empty text uses the default time limit. */
     readonly period: string;
     readonly memory: string;
+    readonly cpu: string;
     readonly disk: string;
     readonly repeatable: boolean;
 }
@@ -40,9 +54,108 @@ export const DEFAULT_TIMEOUT = 1800;
 const LONGEST_TIMEOUT = 86_400;
 const LARGEST_SCRIPT = 64 * 1024;
 const LEAST_MEMORY = 6 * 1024 ** 2;
+const LONGEST_USER = 2_147_483_647;
+const LEAST_CPU = 10;
 
 function readString(value: unknown): string {
     return value === undefined || value === null ? "" : typeof value === "string" ? value : JSON.stringify(value);
+}
+
+/** Joins arguments so that reading them again gives the same list. */
+export function writeCommand(value: unknown): string {
+    if (!Array.isArray(value)) {
+        return "";
+    }
+
+    return value
+        .filter((item): item is string => typeof item === "string")
+        .map(quoteArgument)
+        .join(" ");
+}
+
+function quoteArgument(argument: string): string {
+    if (argument !== "" && /^[A-Za-z0-9_@%+=,:./-]+$/.test(argument)) {
+        return argument;
+    }
+
+    return `'${argument.replaceAll("'", "'\\''")}'`;
+}
+
+/** Splits a command into arguments, or says which quote is still open. */
+export function parseCommand(text: string): readonly string[] | string {
+    const args: string[] = [];
+
+    let current = "";
+    let quoted: "'" | "\"" | undefined;
+    let started = false;
+
+    for (let index = 0; index < text.length; index++) {
+        const character: string = text.charAt(index);
+
+        if (quoted === "'") {
+            if (character === "'") {
+                quoted = undefined;
+            } else {
+                current += character;
+            }
+
+            continue;
+        }
+
+        if (quoted === "\"") {
+            if (character === "\"") {
+                quoted = undefined;
+            } else if (character === "\\" && index + 1 < text.length) {
+                index++;
+                current += text[index];
+            } else {
+                current += character;
+            }
+
+            continue;
+        }
+
+        if (character === "'" || character === "\"") {
+            quoted = character;
+            started = true;
+        } else if (character === "\\" && index + 1 < text.length) {
+            index++;
+            current += text[index];
+            started = true;
+        } else if (/\s/.test(character)) {
+            if (started) {
+                args.push(current);
+                current = "";
+                started = false;
+            }
+        } else {
+            current += character;
+            started = true;
+        }
+    }
+
+    if (quoted !== undefined) {
+        return "Close the quote in the command.";
+    }
+
+    if (started) {
+        args.push(current);
+    }
+
+    return args;
+}
+
+function validUser(user: string): boolean {
+    const parts: readonly string[] = user.split(":");
+
+    return parts.length <= 2
+        && parts.every(part => /^\d+$/.test(part) && Number(part) <= LONGEST_USER);
+}
+
+function sameCommand(former: unknown, command: readonly string[]): boolean {
+    return Array.isArray(former)
+        && former.length === command.length
+        && former.every((item, index) => item === command[index]);
 }
 
 function readFields(value: unknown): Fields {
@@ -63,20 +176,23 @@ export function listHidden(procedure: unknown): readonly string[] {
 
 export function readProcedure(value: unknown, inherited: unknown): ProcedureDraft {
     const procedure: Fields = mergeFields(inherited, readFields(value));
-    const {image, script, environment, timeoutSeconds, limits, repeatable} = procedure;
-    const {memoryBytes, diskBytes} = readFields(limits);
+    const {image, command, script, user, environment, timeoutSeconds, limits, repeatable} = procedure;
+    const {memoryBytes, cpuMillis, diskBytes} = readFields(limits);
     const removed: ProcedureMode = isFields(inherited) ? "none" : "inherit";
 
     return {
         mode: value === undefined ? "inherit" : value === null ? removed : "custom",
         image: readString(image),
+        command: writeCommand(command),
         script: readString(script),
+        user: readString(user),
         environment: Object.entries(readFields(environment))
             .filter(([, text]) => fitsLine(text))
             .map(([name, text]) => `${name}=${String(text)}`)
             .join("\n"),
         period: timeoutSeconds === 0 ? "" : readText(timeoutSeconds, writePeriod),
         memory: memoryBytes === 0 ? "" : readText(memoryBytes, writeSize),
+        cpu: cpuMillis === 0 ? "" : readText(cpuMillis, writeCores),
         disk: diskBytes === 0 ? "" : readText(diskBytes, writeSize),
         repeatable: repeatable === true,
     };
@@ -153,13 +269,24 @@ export function writeProcedure(name: ProcedureName, draft: ProcedureDraft, surro
     const own: Fields = readFields(stored);
     const problems: Record<string, string> = {};
 
+    const command = parseCommand(draft.command);
+    const user: string | undefined = draft.user.trim() === "" ? undefined : draft.user.trim();
     const environment = parseEnvironment(draft.environment);
     const period = parseOptional(draft.period, parsePeriod);
     const memory = parseOptional(draft.memory, parseSize);
+    const cpu = parseOptional(draft.cpu, parseCores);
     const disk = parseOptional(draft.disk, parseSize);
 
     if (/\s/.test(draft.image.trim())) {
         problems["image"] = "An image name cannot contain spaces.";
+    }
+
+    if (typeof command === "string") {
+        problems["command"] = command;
+    }
+
+    if (user !== undefined && !validUser(user)) {
+        problems["user"] = "Enter a numeric user, or a user and group joined by a colon, such as 1000 or 1000:1000.";
     }
 
     if (typeof environment === "string") {
@@ -178,6 +305,12 @@ export function writeProcedure(name: ProcedureName, draft: ProcedureDraft, surro
         problems["memory"] = "The smallest possible limit is 6 MiB.";
     }
 
+    if (typeof cpu === "string") {
+        problems["cpu"] = cpu;
+    } else if (cpu !== undefined && cpu < LEAST_CPU) {
+        problems["cpu"] = "The smallest possible limit is 0.01 cores.";
+    }
+
     if (name === "install" && (typeof disk === "string" || disk === 0)) {
         problems["disk"] = disk === 0 ? "Enter more than zero, or leave it empty." : String(disk);
     }
@@ -194,17 +327,28 @@ export function writeProcedure(name: ProcedureName, draft: ProcedureDraft, surro
     );
 
     const limits: Fields = writeFields(
-        {memoryBytes: memory, ...(name === "install" ? {diskBytes: disk} : {})},
+        {memoryBytes: memory, cpuMillis: cpu, ...(name === "install" ? {diskBytes: disk} : {})},
         own["limits"],
         base["limits"],
     );
 
     const {environment: _environment, limits: _limits, ...others} = own;
+    const formerCommand: unknown = base["command"];
+
+    const commandValue: unknown = typeof command === "string"
+        ? undefined
+        : sameCommand(formerCommand, command)
+            ? formerCommand
+            : command.length === 0
+                ? undefined
+                : command;
 
     const value: Fields = {
         ...writeFields({
             image: draft.image.trim() === "" ? undefined : draft.image.trim(),
+            command: commandValue,
             script: draft.script.trim() === "" ? undefined : draft.script,
+            user,
             timeoutSeconds: period,
             ...(name === "upgrade" ? {repeatable: draft.repeatable ? true : undefined} : {}),
         }, others, base),
@@ -212,14 +356,14 @@ export function writeProcedure(name: ProcedureName, draft: ProcedureDraft, surro
         ...(Object.keys(limits).length > 0 ? {limits} : {}),
     };
 
-    const {script, command, mount} = mergeFields(base, value);
-    const vacant: boolean = !Array.isArray(command) || command.length === 0;
+    const merged = mergeFields(base, value);
+    const vacant: boolean = !Array.isArray(merged["command"]) || merged["command"].length === 0;
 
-    if (script === undefined && vacant) {
+    if (merged["script"] === undefined && vacant) {
         problems["script"] = "Enter the script that it runs.";
     } else if (new TextEncoder().encode(draft.script).length > LARGEST_SCRIPT || draft.script.includes("\0")) {
         problems["script"] = "A script can have up to 64 KiB of text.";
-    } else if (mount === undefined && workload["mount"] === undefined) {
+    } else if (merged["mount"] === undefined && workload["mount"] === undefined) {
         problems["script"] = "The application has no directory for its files yet. Set mount in the JSON view first.";
     }
 

@@ -43,9 +43,24 @@ unchanged.
 
 ## Procedures
 
-A workload can define two programs that run to their end in containers of their own, with their own image, user,
-environment, limits, and `timeoutSeconds`, which is 1,800 by default. Such a container has the same isolation as the
-application and is removed afterwards. Anything it does not set comes from the workload.
+A workload can define two programs that run to their end in containers of their own, with their own image, command,
+user, environment, limits, and `timeoutSeconds`, which is 1,800 by default. Such a container has the same isolation as
+the application and is removed afterwards. The workload's image, user when the procedure uses the workload's image,
+mount, and limits apply when the procedure omits them.
+
+- **Command.** A procedure with a `script` runs it through the shell named by `command` plus its options, which
+  default to `/bin/sh`. A procedure without a `script` runs `command` as its program and arguments, replacing the
+  image's entry point. A procedure needs a `script` or a non-empty `command` whose first argument is a program.
+- **User.** `user` is a non-negative numeric user, or a user and group joined by a colon, such as `1000` or
+  `1000:1001`. Names are refused because only the image could resolve them. An omitted user follows the workload's user
+  when the procedure uses the workload's image, and otherwise keeps the image's own user, which is root for the images
+  of both panels and the shipped templates. Imported Eggs run as root explicitly.
+- **CPU limit.** `limits.cpuMillis` is the most processor time the procedure may use in millicores, in the same unit
+  and with the same minimum of `10` as a workload limit. The dashboard accepts cores and writes millicores. A limit of
+  `0` leaves the procedure's limits to come from the workload; when any limit is set for a procedure, that object
+  replaces the workload's limits for its container. The other limits apply as they do to an application: disk only for
+  an installation, and no disk weight. The agent refuses a CPU limit above the machine's capacity before it creates
+  the container.
 
 **`install`** produces the application's own files, such as a server's JAR, in a new and empty directory.
 
