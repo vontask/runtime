@@ -251,6 +251,9 @@ type history struct {
 
 	// reported is when anything about the path was last reported.
 	reported time.Time
+
+	// suppressed is true until the path has been quiet, even if its latest content is new.
+	suppressed bool
 }
 
 // readHistory looks back as far as the window of the churn limit, and at least as far as its quiet time.
@@ -333,7 +336,9 @@ func readHistory(
 func restrainPath(past history, churn generated.LoopChurn, result string, now time.Time) (verdict, time.Time, bool) {
 	pause := time.Duration(churn.QuietMinutes) * time.Minute
 
-	if quiet := past.reported.Add(pause); returns(append(slices.Clone(past.results), result)) > 1 && now.Before(quiet) {
+	fought := past.suppressed || returns(append(slices.Clone(past.results), result)) > 1
+
+	if quiet := past.reported.Add(pause); fought && now.Before(quiet) {
 		return verdict{
 			state: generated.LoopSuppressed, reason: "oscillation",
 			message: fmt.Sprintf(

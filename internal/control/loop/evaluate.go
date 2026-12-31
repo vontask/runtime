@@ -37,7 +37,7 @@ type item struct {
 	// protected names the keys whose new value is a credential that stayed on the machine.
 	protected []string
 
-	// expected is the source that the path must have afterwards. It is nil for a removed file.
+	// expected is the source that the path must have afterwards, or nil if it must have none.
 	expected *text
 
 	mode generated.LoopMode
@@ -88,6 +88,10 @@ func (rule rule) route() route {
 // inspection is what comparing a change with current configuration showed.
 type inspection struct {
 	released *text
+
+	// base is what the live content and the source were last known to share, which is later than the release if Loop
+	// published an earlier edit of the same file.
+	base *text
 
 	merged *text
 
@@ -164,6 +168,49 @@ func (evaluator *evaluator) readReleased(ctx context.Context, id uuid.UUID, path
 	}, err
 }
 
+// readBase returns the content of the last edit in a row whose publication was complete, or otherwise the release. Editing
+// a file again before a deployment is no conflict with the source that the first edit led to.
+func (evaluator *evaluator) readBase(ctx context.Context, change change, released *text) (*text, error) {
+	statement := `
+		WITH RECURSIVE chain (id, depth) AS (
+			SELECT $1::uuid, 1
+			UNION ALL
+			SELECT c.ancestor_id, depth + 1 FROM chain JOIN loop_changes c USING (id)
+			WHERE c.ancestor_id IS NOT NULL AND c.state <> 'published' AND depth < 100
+		)` + selectChanges(true) + ` JOIN chain USING (id)
+		WHERE c.state = 'published' AND c.conflicts = '{}' AND c.release_id = $2`
+
+	if change.Ancestor == nil || released == nil || released.asset {
+		return released, nil
+	}
+
+	found, err := readChanges(ctx, evaluator.source, statement, *change.Ancestor, change.Release)
+
+	if err != nil || len(found) == 0 {
+		return released, err
+	}
+
+	former := found[0]
+
+	if !former.usable() || former.Form == generated.LoopFormAsset || former.Form == generated.LoopFormMissing {
+		return released, nil
+	}
+
+	wanted, err := applyChange(former, *released)
+
+	if err == nil {
+		wanted, _, err = withholdCredentials(former, *released, wanted)
+	}
+
+	var failure *patch.Error
+
+	if errors.As(err, &failure) {
+		return released, nil
+	}
+
+	return &wanted, err
+}
+
 // inspectChange decides what changes with the same content on several instances mean for current configuration.
 func (evaluator *evaluator) inspectChange(
 	ctx context.Context,
@@ -188,6 +235,11 @@ func (evaluator *evaluator) inspectChange(
 	}
 
 	found.released = released
+	found.base, err = evaluator.readBase(ctx, latest, released)
+
+	if err != nil {
+		return found, err
+	}
 
 	own, err := evaluator.bench.ReadEntry(ctx, evaluator.source, place.EnvironmentID, latest.Path)
 
@@ -243,7 +295,7 @@ func (evaluator *evaluator) inspectChange(
 		return found.hold("destructive", "More than half of the file would be removed. A person has to decide."), nil
 	}
 
-	merged, conflicts, err := evaluator.combine(latest.Path, *released, present, wanted)
+	merged, conflicts, err := evaluator.combine(latest.Path, *found.base, present, wanted)
 
 	if errors.As(err, &failure) {
 		return found.refuse(failure), nil
@@ -535,7 +587,8 @@ func (evaluator *evaluator) readWithout(
 	return file.Content, nil
 }
 
-// inspectAbsence handles a file that is gone. The destination's own entry is removed, or an inherited file is hidden.
+// inspectAbsence handles a file that is gone. The destination's own entry is removed, which brings an inherited file back.
+// Without such an entry, the inherited file is hidden.
 func (evaluator *evaluator) inspectAbsence(
 	ctx context.Context,
 	found inspection,
@@ -548,9 +601,9 @@ func (evaluator *evaluator) inspectAbsence(
 		return found.converge(evaluator.bench.Revision()), nil
 	}
 
-	released := found.released
-	unchanged := released != nil && released.asset == file.Asset &&
-		(released.digest == file.Digest || (!file.Asset && sameContent(place.Path, file.Content, released.content)))
+	base := found.base
+	unchanged := base != nil && base.asset == file.Asset &&
+		(base.digest == file.Digest || (!file.Asset && sameContent(place.Path, file.Content, base.content)))
 
 	if !unchanged && !evaluator.forced {
 		return found.conflict([]string{""}, "The source changed since the release, and the live file is gone."), nil
@@ -562,23 +615,28 @@ func (evaluator *evaluator) inspectAbsence(
 		), nil
 	}
 
-	entries := []generated.ChangePut{}
+	entry := place
+
+	entry.Kind = generated.EntryKindExclusion
 
 	if own != nil {
-		entries = append(entries, removal(place, own))
+		entry = removal(place, own)
+
+		trial, err := evaluator.bench.TryChanges(ctx, evaluator.source, []generated.ChangePut{entry})
+
+		if err != nil {
+			return found, err
+		}
+
+		if inherited, remains := trial.ReadFile(place.Path); remains && !inherited.Asset {
+			found.item.expected = &text{
+				content: inherited.Content, executable: inherited.Executable, template: inherited.Template,
+			}
+			found.item.result = digestText(*found.item.expected)
+		}
 	}
 
-	exclusion := place
-
-	exclusion.Kind = generated.EntryKindExclusion
-
-	alternatives := [][]generated.ChangePut{}
-
-	for _, entry := range append(entries, exclusion) {
-		alternatives = append(alternatives, []generated.ChangePut{entry})
-	}
-
-	return evaluator.chooseEntries(ctx, found, alternatives)
+	return evaluator.chooseEntries(ctx, found, [][]generated.ChangePut{{entry}})
 }
 
 // chooseEntries takes the first alternative that leads to exactly the expected file and breaks nothing.
@@ -891,7 +949,7 @@ func (handler *Handler) planPath(
 	found.item.mode = generated.LoopProposal
 
 	// A missing file never leads to more than a proposal.
-	if modes[0] == generated.LoopDirect && found.item.expected != nil {
+	if modes[0] == generated.LoopDirect && changes[0].Form != generated.LoopFormMissing {
 		found.item.mode = generated.LoopDirect
 	}
 
@@ -914,6 +972,10 @@ func (handler *Handler) planPath(
 	if err != nil {
 		return nil, err
 	}
+
+	past.suppressed = slices.ContainsFunc(changes, func(change change) bool {
+		return change.State == generated.LoopSuppressed
+	})
 
 	if outcome, until, restrained := restrainPath(past, rule.churn, found.item.result, now); restrained {
 		planned.wait(until)

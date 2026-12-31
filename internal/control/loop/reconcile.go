@@ -466,10 +466,17 @@ func (outcome outcome) describe(change change, rule rule) (verdict, bool) {
 
 	switch {
 	case outcome.state == generated.Published:
-		return verdict{
+		published := verdict{
 			state: generated.LoopPublished, draft: &outcome.draft, proposal: outcome.proposal,
 			revision: outcome.revision, ruling: tolerate, carried: true, closed: !change.Current,
-		}, true
+		}
+
+		// Nothing goes on about the keys that were left out of replaced content, so they stay named here.
+		if !change.Current {
+			published.conflicts = change.Conflicts
+		}
+
+		return published, true
 	case outcome.decision == nil:
 		// A draft without a proposal was meant to be published at once, and was not.
 		return undecided, true

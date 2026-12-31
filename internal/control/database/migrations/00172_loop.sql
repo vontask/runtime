@@ -100,6 +100,9 @@ CREATE TABLE loop_changes (
     due_at timestamptz,
     -- False once the path has newer content or agrees with its release again.
     current boolean NOT NULL DEFAULT true,
+    -- The change of the same file that this one replaced, unless the file agreed with its release in between. The row may
+    -- be gone.
+    ancestor_id uuid,
     state text NOT NULL CHECK (state IN ('observed', 'pending', 'held', 'conflict', 'proposed', 'published', 'restored',
         'rejected', 'kept', 'withheld', 'suppressed', 'superseded')),
     reason text,

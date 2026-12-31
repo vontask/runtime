@@ -99,6 +99,8 @@ type change struct {
 
 	Current bool `db:"current"`
 
+	Ancestor *uuid.UUID `db:"ancestor_id"`
+
 	State generated.LoopState `db:"state"`
 
 	Reason *string `db:"reason"`
@@ -145,8 +147,8 @@ func selectChanges(content bool) string {
 	return `SELECT c.id, c.workspace_id, c.application_id, c.environment_id, c.instance_id, c.placement, c.release_id,
 		c.path, c.form, c.digest, c.baseline, c.size, c.executable, c.template, c.payload, ` + payload + `, c.withheld,
 		c.findings, c.first_at, c.latest_at, c.count, c.received_at, c.origin_kind, c.session_id, c.actor_kind, c.actor_id,
-		c.actor_name, c.policy_id, c.policy_version, c.mode, c.drift, c.action, c.due_at, c.current, c.state, c.reason,
-		c.message, c.violations, c.conflicts, c.result, c.draft_id, c.proposal_id, c.revision, c.published_at, c.ruling,
+		c.actor_name, c.policy_id, c.policy_version, c.mode, c.drift, c.action, c.due_at, c.current, c.ancestor_id, c.state,
+		c.reason, c.message, c.violations, c.conflicts, c.result, c.draft_id, c.proposal_id, c.revision, c.published_at, c.ruling,
 		c.decided_kind, c.decided_id, c.decided_name, c.decided_at, c.purged_at, c.updated_at
 		FROM loop_changes c`
 }

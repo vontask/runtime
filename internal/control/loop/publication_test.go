@@ -97,7 +97,7 @@ const edited = "one\ntwo\nlive\nfour\nfive\n"
 func TestApprovalPolicyTurnsPublicationIntoProposal(t *testing.T) {
 	f := newFixture(t)
 
-	ada, ben := f.member(t, "ada", "owner", f.base, nil), f.member(t, "ben", "owner", f.base, nil)
+	ada, ben := f.member(t, "ada", "admin", f.base, nil), f.member(t, "ben", "admin", f.base, nil)
 
 	f.review(t)
 	f.policy(t, generated.LoopDirect)
@@ -209,7 +209,7 @@ func TestInvalidChangeWaitsAlone(t *testing.T) {
 		t.Errorf("%d events, then %d", records, again)
 	}
 
-	f.publish(t, f.root, object{"scopeId": f.app, "kind": "variable", "path": "greeting", "variable": object{"value": "hi"}})
+	f.publish(t, f.root, object{"scopeId": f.app, "kind": "variable", "path": "greeting", "variable": object{"literal": "hi"}})
 	f.reach(t, invalid.ID, generated.LoopPublished, "")
 }
 
@@ -322,8 +322,8 @@ func TestPolicyIsCheckedWhilePublishing(t *testing.T) {
 	f.policy(t, generated.LoopDirect)
 	f.execute(t, `CREATE FUNCTION withdraw() RETURNS trigger LANGUAGE plpgsql AS
 		$$ BEGIN UPDATE policies SET deleted_at = now() WHERE kind = 'loop'; RETURN NULL; END $$`)
-	f.execute(t, `CREATE TRIGGER withdraw AFTER INSERT ON drafts FOR EACH ROW
-		WHEN (NEW.loop_application_id IS NOT NULL) EXECUTE FUNCTION withdraw()`)
+	f.execute(t, `CREATE TRIGGER withdraw AFTER UPDATE ON loop_changes FOR EACH ROW
+		WHEN (NEW.draft_id IS NOT NULL AND OLD.draft_id IS NULL) EXECUTE FUNCTION withdraw()`)
 
 	change := f.edit(t, 0, "notes.txt", edited)
 
