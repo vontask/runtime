@@ -14,10 +14,10 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/vontask/runtime/internal/control/database"
+	"github.com/vontask/runtime/internal/control/groups"
 	"github.com/vontask/runtime/internal/protocol"
 )
 
@@ -46,45 +46,34 @@ type Member struct {
 	Ordinal int
 }
 
-// Membership resolves the instances of a scope when a run starts. The base implementation follows homes: an
-// application belongs to every scope in its lineage. Included groups, included applications, included instances and
-// rules can replace this implementation without changing runs.
+// Membership resolves the instances of a scope when a run starts. The default uses the group membership rules.
 type Membership interface {
 	Instances(ctx context.Context, source database.Source, workspace uuid.UUID, scope uuid.UUID) ([]Member, error)
 }
 
-// ScopeMembership resolves a scope to every instance of an application in its lineage.
-type ScopeMembership struct{}
+// GroupMembership resolves a scope through the group membership rules.
+type GroupMembership struct{}
 
-// Instances returns the active instances whose application lives in the scope or beneath it.
-func (ScopeMembership) Instances(
+// Instances returns every active instance covered by the scope through homes, included members, or rules.
+func (GroupMembership) Instances(
 	ctx context.Context,
 	source database.Source,
 	workspace uuid.UUID,
 	scope uuid.UUID,
 ) ([]Member, error) {
-	const statement = `
-		SELECT i.id, i.application_id, i.environment_id, i.name, i.ordinal
-		FROM instances i JOIN scopes a ON a.id = i.application_id AND a.workspace_id = i.workspace_id
-		WHERE i.workspace_id = $1 AND i.removed_at IS NULL AND $2 = ANY (a.lineage)
-		ORDER BY i.id`
-
-	rows, err := source.Query(ctx, statement, workspace, scope)
+	found, err := groups.ResolveInstances(ctx, source, workspace, scope)
 
 	if err != nil {
-		return nil, fmt.Errorf("resolve workflow scope: %w", err)
+		return nil, err
 	}
 
-	members, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (Member, error) {
-		var member Member
+	members := make([]Member, len(found))
 
-		err := row.Scan(&member.Instance, &member.Application, &member.Environment, &member.Name, &member.Ordinal)
-
-		return member, err
-	})
-
-	if err != nil {
-		return nil, fmt.Errorf("resolve workflow scope: %w", err)
+	for index, item := range found {
+		members[index] = Member{
+			Instance: item.ID, Application: item.Application, Environment: item.Environment, Name: item.Name,
+			Ordinal: item.Ordinal,
+		}
 	}
 
 	return members, nil
@@ -278,7 +267,7 @@ func NewHandler(pool *pgxpool.Pool, options Options) *Handler {
 	}
 
 	if handler.membership == nil {
-		handler.membership = ScopeMembership{}
+		handler.membership = GroupMembership{}
 	}
 
 	if handler.actions == nil {

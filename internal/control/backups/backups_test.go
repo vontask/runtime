@@ -449,6 +449,37 @@ func TestBackupPolicyDeletionKeepsBackup(t *testing.T) {
 	}
 }
 
+func TestBackupPolicyCoversIncludedGroupMembers(t *testing.T) {
+	s := startSite(t)
+	root := s.WorkspaceRoot(t)
+	group := controltest.Expect[generated.Scope](t, s.root, 201, "POST", s.prefix+"/scopes", object{
+		"parentId": root, "kind": "group", "slug": "backup-group", "name": "Backup group",
+	}).ID
+
+	s.expect(200, "PATCH", "/scopes/"+group.String()+"/contents", object{
+		"version": 1, "includeScopes": []object{{"scopeId": s.scope}},
+	})
+
+	policy := controltest.Expect[generated.BackupPolicy](t, s.root, 201, "POST", s.prefix+"/backup-policies", object{
+		"name": "included", "enabled": true, "retentionDays": 7, "retentionCount": 2, "scopeId": group,
+	})
+	effective := controltest.Expect[generated.EffectiveBackupPolicies](t, s.root, 200, "GET",
+		s.prefix+"/instances/"+s.instance.String()+"/backup-policies", nil)
+
+	if len(effective.Items) != 1 || effective.Items[0].ID != policy.ID {
+		t.Fatalf("included group policy = %+v", effective)
+	}
+
+	preview := controltest.Expect[generated.BackupPolicyPreview](t, s.root, 200, "POST",
+		s.prefix+"/backup-policies/preview", object{
+			"name": "included", "enabled": true, "retentionDays": 7, "retentionCount": 2, "scopeId": group,
+		})
+
+	if len(preview.Gained) != 1 || preview.Gained[0].ID != s.instance {
+		t.Fatalf("included group preview = %+v", preview)
+	}
+}
+
 func TestBackupRequiresStorage(t *testing.T) {
 	s := startSite(t, func(configured *settings.Settings) {
 		configured.Storage = settings.Storage{}

@@ -13,6 +13,7 @@ import (
 	"github.com/vontask/runtime/internal/control/audit"
 	"github.com/vontask/runtime/internal/control/database"
 	"github.com/vontask/runtime/internal/control/fault"
+	"github.com/vontask/runtime/internal/control/groups"
 )
 
 // InstanceRef identifies one instance that a scope or batch resolves to.
@@ -26,38 +27,36 @@ type InstanceRef struct {
 	Name string `json:"name"`
 }
 
-// Resolver expands a scope into the instances it covers. The base implementation follows the scope tree; included
-// groups can be added by replacing it at construction without changing policies or batches.
+// Resolver expands a scope into the instances it covers. The default uses the group resolver, which includes homes,
+// included members, and rules.
 type Resolver interface {
 	Instances(ctx context.Context, source database.Source, workspace uuid.UUID, scope uuid.UUID) ([]InstanceRef, error)
 }
 
-// HomeResolver resolves a scope to instances whose application is that scope or lives below it, plus the root.
-type HomeResolver struct{}
+// GroupResolver resolves a scope through the group membership rules.
+type GroupResolver struct{}
 
-func (HomeResolver) Instances(
+func (GroupResolver) Instances(
 	ctx context.Context,
 	source database.Source,
 	workspace uuid.UUID,
 	scope uuid.UUID,
 ) ([]InstanceRef, error) {
-	const statement = `
-		SELECT i.id, i.application_id, i.environment_id, i.name
-		FROM instances i
-		JOIN scopes app ON app.workspace_id = i.workspace_id AND app.id = i.application_id
-		JOIN scopes target ON target.workspace_id = i.workspace_id AND target.id = $2
-		WHERE i.workspace_id = $1 AND i.removed_at IS NULL
-			AND (target.kind = 'root' OR app.id = target.id OR target.id = ANY (app.lineage))
-		ORDER BY i.name, i.id`
+	found, err := groups.ResolveInstances(ctx, source, workspace, scope)
 
-	return collect(ctx, source, scanInstanceRef, statement, workspace, scope)
-}
+	if err != nil {
+		return nil, err
+	}
 
-func scanInstanceRef(row pgx.CollectableRow) (InstanceRef, error) {
-	var found InstanceRef
-	err := row.Scan(&found.ID, &found.Application, &found.Environment, &found.Name)
+	out := make([]InstanceRef, len(found))
 
-	return found, err
+	for index, item := range found {
+		out[index] = InstanceRef{
+			ID: item.ID, Application: item.Application, Environment: item.Environment, Name: item.Name,
+		}
+	}
+
+	return out, nil
 }
 
 type policyRow struct {
@@ -161,23 +160,22 @@ func applicable(
 	at time.Time,
 ) ([]*policyRow, error) {
 	const statement = `
+		WITH RECURSIVE matched (id) AS (
+			SELECT m.group_id FROM group_matches m
+			WHERE m.workspace_id = $1 AND m.instance_id = $2
+			UNION
+			SELECT e.parent_id FROM matched x JOIN group_edges e ON e.workspace_id = $1 AND e.child_id = x.id
+		)
 		SELECT ` + policyColumns + `
 		FROM backup_policies p
-		JOIN scopes app ON app.workspace_id = p.workspace_id AND app.id = $3
-		LEFT JOIN scopes target ON target.workspace_id = p.workspace_id AND target.id = p.scope_id
 		WHERE p.workspace_id = $1 AND p.enabled
-			AND (
-				p.instance_id = $2 OR (
-					p.scope_id IS NOT NULL
-					AND (target.kind = 'root' OR target.id = app.id OR target.id = ANY (app.lineage))
-				)
-			)
+			AND (p.instance_id = $2 OR (p.scope_id IS NOT NULL AND p.scope_id IN (SELECT id FROM matched)))
 			AND NOT EXISTS (
 				SELECT 1 FROM backup_policy_exemptions e
-				WHERE e.policy_id = p.id AND e.instance_id = $2 AND (e.ends_at IS NULL OR e.ends_at > $4))
+				WHERE e.policy_id = p.id AND e.instance_id = $2 AND (e.ends_at IS NULL OR e.ends_at > $3))
 		ORDER BY p.created_at, p.id`
 
-	return collect(ctx, source, scanPolicy, statement, workspace, instance.ID, instance.Application, at)
+	return collect(ctx, source, scanPolicy, statement, workspace, instance.ID, at)
 }
 
 // effectiveSettings combines every policy that reaches an instance. Policies that add work all apply; retention

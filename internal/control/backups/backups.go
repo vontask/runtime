@@ -113,7 +113,7 @@ type Handler struct {
 func NewHandler(pool *pgxpool.Pool, options Options) *Handler {
 	handler := &Handler{
 		pool: pool, shelf: options.Shelf, core: options.Transfers, logger: options.Logger,
-		queueRestore: options.QueueRestore, resolver: HomeResolver{},
+		queueRestore: options.QueueRestore, resolver: GroupResolver{},
 		now: options.Now, scheduleGrace: options.ScheduleGrace,
 	}
 
