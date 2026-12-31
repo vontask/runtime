@@ -123,6 +123,9 @@ type plane struct {
 	onRenew func()
 	// gone names the runs of the agent that have ended. A request of theirs can still arrive.
 	gone map[string]bool
+	// inventories holds the delivered searches. While refusing is set, they are answered with its status.
+	inventories []protocol.Inventory
+	refusing    int
 }
 
 func newPlane(t *testing.T) *plane {
@@ -209,6 +212,16 @@ func (fake *plane) ServeHTTP(writer http.ResponseWriter, request *http.Request) 
 		_ = json.NewDecoder(request.Body).Decode(&report)
 		fake.reports = append(fake.reports, report)
 		_ = json.NewEncoder(writer).Encode(protocol.Verdict{Fenced: fake.fences})
+	case request.URL.Path == protocol.PathInventories:
+		var inventory protocol.Inventory
+		_ = json.NewDecoder(request.Body).Decode(&inventory)
+		if fake.refusing != 0 {
+			refuse(writer, fake.refusing, "refused")
+
+			return
+		}
+		fake.inventories = append(fake.inventories, inventory)
+		writer.WriteHeader(http.StatusNoContent)
 	case request.URL.Path == protocol.PathClaims:
 		if len(fake.queue) == 0 {
 			writer.WriteHeader(http.StatusNoContent)
@@ -475,6 +488,7 @@ type rig struct {
 	destinations []Destination
 	metrics      string
 	booted       func() time.Time
+	mandate      func(instance string) *protocol.Mandate
 
 	// step is what the clock advances for each real millisecond, and patience ends a wait. Both have defaults.
 	step     time.Duration
