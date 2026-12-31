@@ -31,6 +31,7 @@ tags:
   - name: groups
   - name: fleet
   - name: sessions
+  - name: discovery
   - name: governance
   - name: history
 
@@ -3985,6 +3986,121 @@ paths:
         '200': {description: Audit health, content: {application/json: {schema: {$ref: '#/components/schemas/AuditHealth'}}}}
         default: {$ref: '#/components/responses/Error'}
 
+  /workspaces/{workspaceId}/discovery/files:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: listDiscoveredFiles
+      tags: [discovery]
+      summary: List files that exist on instances and belong to no release.
+      description: >-
+        Covers every instance the caller can read, newest finds first. Filters combine. Nothing here takes part in a
+        release until somebody imports it into a draft and publishes that draft.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/DiscoveryScopeFilter'
+        - $ref: '#/components/parameters/DiscoveryGroupFilter'
+        - $ref: '#/components/parameters/EnvironmentFilter'
+        - $ref: '#/components/parameters/DiscoveryInstanceFilter'
+        - {name: path, in: query, description: 'Return paths that contain this text, regardless of letter case.', schema: {type: string, minLength: 1, maxLength: 1024}}
+        - {name: state, in: query, description: 'Repeat it for several states. Without it, every state is returned.', schema: {type: array, maxItems: 5, items: {$ref: '#/components/schemas/DiscoveredState'}}}
+      responses:
+        '200': {description: Files, content: {application/json: {schema: {$ref: '#/components/schemas/DiscoveredFilePage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/discovery/files/{fileId}/content:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - {name: fileId, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      operationId: getDiscoveredContent
+      x-audit: discovered_file.read
+      tags: [discovery]
+      summary: Read the collected text of a discovered file.
+      description: >-
+        Requires permission to read the instance's files and the target's configuration. Fails with
+        `content_unavailable` when nothing was collected or the content has expired. Every reading is recorded.
+      responses:
+        '200': {description: Content, content: {application/json: {schema: {$ref: '#/components/schemas/DiscoveredContent'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/discovery/inventories:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    get:
+      operationId: listInventories
+      tags: [discovery]
+      summary: Read the latest search of each instance.
+      description: Instances that were never searched, and for which nobody requested a search, are absent.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+        - $ref: '#/components/parameters/DiscoveryScopeFilter'
+        - $ref: '#/components/parameters/DiscoveryGroupFilter'
+        - $ref: '#/components/parameters/EnvironmentFilter'
+        - $ref: '#/components/parameters/DiscoveryInstanceFilter'
+      responses:
+        '200': {description: Searches, content: {application/json: {schema: {$ref: '#/components/schemas/DiscoveryInventoryPage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/discovery/searches:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    post:
+      operationId: requestSearch
+      x-audit: inventory.requested
+      x-rate-limit: expensive
+      tags: [discovery]
+      summary: Ask instances to search for unmanaged files again.
+      description: >-
+        Decides each instance on its own. An agent searches when it next receives its policy, and only where a loop
+        policy configures discovery.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/SearchRequest'}}}
+      responses:
+        '202': {description: One result for each instance, content: {application/json: {schema: {$ref: '#/components/schemas/SearchResult'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/discovery/imports:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    post:
+      operationId: importFiles
+      x-audit: discovered_file.imported
+      x-rate-limit: expensive
+      tags: [discovery]
+      summary: Put discovered files into a draft.
+      description: >-
+        Adds the files to an open draft of the caller, or to a new one. Each file is decided on its own. Runtime imports
+        the content it collected, and never a file whose content was withheld. When several of the files have the same
+        path in one target, their content must agree, or all of them are refused with `content_differs`. When every file
+        is refused, the request fails with `nothing_imported`, `details.items` holds the results, and no draft is
+        created.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/FileImport'}}}
+      responses:
+        '201': {description: One result for each file, content: {application/json: {schema: {$ref: '#/components/schemas/FileImportResult'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/discovery/dismissals:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    post:
+      operationId: dismissFiles
+      x-audit: discovered_file.dismissed
+      tags: [discovery]
+      summary: Dismiss discovered files, or bring them back.
+      description: Decides each file on its own. A dismissed file stays dismissed when later searches find it again.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/FileDismissal'}}}
+      responses:
+        '200': {description: One result for each file, content: {application/json: {schema: {$ref: '#/components/schemas/FileDismissalResult'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
   /workspaces/{workspaceId}/events:
     parameters:
       - $ref: '#/components/parameters/WorkspaceId'
@@ -4060,6 +4176,9 @@ components:
     AuditFromFilter: {name: from, in: query, description: The earliest time to include., schema: {type: string, format: date-time}}
     AuditToFilter: {name: to, in: query, description: The first time to exclude., schema: {type: string, format: date-time}}
     BulkPath: {name: bulkId, in: path, required: true, schema: {type: string, format: uuid}}
+    DiscoveryScopeFilter: {name: scopeId, in: query, description: Return what this scope and everything beneath it holds., schema: {type: string, format: uuid}}
+    DiscoveryGroupFilter: {name: groupId, in: query, description: 'Return what the group and the groups beneath it hold, included members as well.', schema: {type: string, format: uuid}}
+    DiscoveryInstanceFilter: {name: instanceId, in: query, schema: {type: string, format: uuid}}
     IdempotencyKey:
       name: Idempotency-Key
       in: header
@@ -6731,6 +6850,153 @@ components:
       properties:
         items: {type: array, items: {$ref: '#/components/schemas/BulkResult'}}
         nextCursor: {type: string}
+
+    DiscoveredState:
+      type: string
+      description: >-
+        `candidate` awaits a decision. `imported` is in a draft, or in a published revision that no active release holds
+        yet. `managed` means the active release owns the path. `gone` means a complete search no longer found it.
+      enum: [candidate, imported, dismissed, managed, gone]
+      x-enum-varnames: [DiscoveredCandidate, DiscoveredImported, DiscoveredDismissed, DiscoveredManaged, DiscoveredGone]
+    WithheldReason:
+      type: string
+      description: 'Why the content was not collected. `off` means that no policy asks for content.'
+      enum: [binary, too_large, credentials, log, database, session, 'off']
+      x-enum-varnames: [WithheldBinary, WithheldTooLarge, WithheldCredentials, WithheldLog, WithheldDatabase, WithheldSession, WithheldOff]
+    DiscoveredFile:
+      type: object
+      required: [id, applicationId, environmentId, instanceId, instanceName, path, size, modifiedAt, firstAt, latestAt, state, content, instances]
+      properties:
+        id: {type: string, format: uuid}
+        applicationId: {type: string, format: uuid}
+        environmentId: {type: string, format: uuid}
+        instanceId: {type: string, format: uuid}
+        instanceName: {type: string}
+        path: {type: string}
+        size: {type: integer, format: int64}
+        digest: {type: string, description: 'The SHA-256 digest of the content. Absent for a file that looks like credentials or was too large to read.'}
+        modifiedAt: {type: string, format: date-time}
+        firstAt: {type: string, format: date-time, description: When a search first found the file.}
+        latestAt: {type: string, format: date-time, description: When a search last found the file.}
+        state: {$ref: '#/components/schemas/DiscoveredState'}
+        withheld: {$ref: '#/components/schemas/WithheldReason'}
+        content: {type: boolean, description: The content can be read and imported now.}
+        expiresAt: {type: string, format: date-time, description: When the collected content is deleted.}
+        draftId: {type: string, format: uuid, description: 'The draft that holds the file, if the caller can read it.'}
+        instances:
+          type: integer
+          description: >-
+            How many instances of the target that the caller can read hold this path with the same content, including
+            this one.
+    DiscoveredFilePage:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/DiscoveredFile'}}
+        nextCursor: {type: string}
+    DiscoveredContent:
+      type: object
+      required: [content, digest, expiresAt]
+      properties:
+        content: {type: string}
+        digest: {type: string}
+        expiresAt: {type: string, format: date-time}
+    DiscoveryFolder:
+      type: object
+      required: [path, files, bytes]
+      properties:
+        path: {type: string, description: Empty for the live directory itself.}
+        files: {type: integer}
+        bytes: {type: integer, format: int64}
+    DiscoveryInventory:
+      type: object
+      required: [instanceId, instanceName, applicationId, environmentId, complete, files, folders]
+      properties:
+        instanceId: {type: string, format: uuid}
+        instanceName: {type: string}
+        applicationId: {type: string, format: uuid}
+        environmentId: {type: string, format: uuid}
+        at: {type: string, format: date-time, description: When the latest search ended. Absent until the first one arrives.}
+        complete: {type: boolean, description: 'False when a limit ended the search, so other files may exist.'}
+        limit: {$ref: '#/components/schemas/DiscoveryLimit'}
+        files: {type: integer, description: The files that the latest search reported.}
+        folders: {type: array, description: 'The folders that contributed most, largest first.', items: {$ref: '#/components/schemas/DiscoveryFolder'}}
+        requestedAt: {type: string, format: date-time, description: When somebody asked for a search that has not arrived yet.}
+    DiscoveryLimit:
+      type: string
+      description: >-
+        What ended the search early. `unreadable` means that a file or folder could not be examined. `stored` means that
+        the control plane keeps no more files for the instance.
+      enum: [files, folders, depth, time, bytes, unreadable, stored]
+      x-enum-varnames: [LimitFiles, LimitFolders, LimitDepth, LimitTime, LimitBytes, LimitUnreadable, LimitStored]
+    DiscoveryInventoryPage:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/DiscoveryInventory'}}
+        nextCursor: {type: string}
+    SearchRequest:
+      type: object
+      required: [instanceIds]
+      properties:
+        instanceIds: {type: array, minItems: 1, maxItems: 200, uniqueItems: true, items: {type: string, format: uuid}}
+    SearchOutcome:
+      type: object
+      required: [instanceId, accepted]
+      properties:
+        instanceId: {type: string, format: uuid}
+        accepted: {type: boolean}
+        code: {type: string, description: Why the instance was refused.}
+        message: {type: string}
+    SearchResult:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/SearchOutcome'}}
+    FileDestination:
+      type: string
+      description: '`environment` changes the instance''s environment only. `application` changes every environment of it.'
+      enum: [environment, application]
+      x-enum-varnames: [DestinationEnvironment, DestinationApplication]
+    FileImport:
+      type: object
+      required: [fileIds, destination, template]
+      properties:
+        fileIds: {type: array, minItems: 1, maxItems: 200, uniqueItems: true, items: {type: string, format: uuid}}
+        draftId: {type: string, format: uuid, description: An open draft of the caller. A new one is created without it.}
+        title: {type: string, minLength: 1, maxLength: 200, description: The title of a new draft.}
+        destination: {$ref: '#/components/schemas/FileDestination'}
+        template:
+          type: boolean
+          description: >-
+            True keeps text such as `${name}` as references that a release resolves. Otherwise such text is escaped, so
+            that a release contains exactly what the instance holds.
+    FileOutcome:
+      type: object
+      required: [fileId, accepted]
+      properties:
+        fileId: {type: string, format: uuid}
+        accepted: {type: boolean}
+        code: {type: string, description: Why the file was refused.}
+        message: {type: string}
+    FileImportResult:
+      type: object
+      required: [draftId, items]
+      properties:
+        draftId: {type: string, format: uuid}
+        items: {type: array, items: {$ref: '#/components/schemas/FileOutcome'}}
+    FileDismissal:
+      type: object
+      required: [fileIds, dismissed, reason]
+      properties:
+        fileIds: {type: array, minItems: 1, maxItems: 200, uniqueItems: true, items: {type: string, format: uuid}}
+        dismissed: {type: boolean, description: False returns the files to the candidates.}
+        reason: {type: string, minLength: 1, maxLength: 500}
+    FileDismissalResult:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/FileOutcome'}}
 
     AgentState: {type: string, enum: [online, offline, incompatible, revoked]}
     Agent:
