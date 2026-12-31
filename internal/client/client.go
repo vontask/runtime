@@ -877,16 +877,16 @@ func (e InstanceState) Valid() bool {
 
 // Defines values for LoopApply.
 const (
-	LoopApplyLive   LoopApply = "live"
-	LoopApplyManual LoopApply = "manual"
+	ApplyLive   LoopApply = "live"
+	ApplyManual LoopApply = "manual"
 )
 
 // Valid indicates whether the value is a known member of the LoopApply enum.
 func (e LoopApply) Valid() bool {
 	switch e {
-	case LoopApplyLive:
+	case ApplyLive:
 		return true
-	case LoopApplyManual:
+	case ApplyManual:
 		return true
 	default:
 		return false
@@ -922,16 +922,16 @@ func (e LoopDecisionAction) Valid() bool {
 
 // Defines values for LoopDestination.
 const (
-	LoopDestinationApplication LoopDestination = "application"
-	LoopDestinationEnvironment LoopDestination = "environment"
+	DestinationApplication LoopDestination = "application"
+	DestinationEnvironment LoopDestination = "environment"
 )
 
 // Valid indicates whether the value is a known member of the LoopDestination enum.
 func (e LoopDestination) Valid() bool {
 	switch e {
-	case LoopDestinationApplication:
+	case DestinationApplication:
 		return true
-	case LoopDestinationEnvironment:
+	case DestinationEnvironment:
 		return true
 	default:
 		return false
@@ -940,19 +940,37 @@ func (e LoopDestination) Valid() bool {
 
 // Defines values for LoopDrift.
 const (
-	LoopDriftEscalate LoopDrift = "escalate"
-	LoopDriftRestore  LoopDrift = "restore"
-	LoopDriftTolerate LoopDrift = "tolerate"
+	DriftEscalate LoopDrift = "escalate"
+	DriftRestore  LoopDrift = "restore"
+	DriftTolerate LoopDrift = "tolerate"
 )
 
 // Valid indicates whether the value is a known member of the LoopDrift enum.
 func (e LoopDrift) Valid() bool {
 	switch e {
-	case LoopDriftEscalate:
+	case DriftEscalate:
 		return true
-	case LoopDriftRestore:
+	case DriftRestore:
 		return true
-	case LoopDriftTolerate:
+	case DriftTolerate:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LoopFollowUp.
+const (
+	FollowEscalate LoopFollowUp = "escalate"
+	FollowRestore  LoopFollowUp = "restore"
+)
+
+// Valid indicates whether the value is a known member of the LoopFollowUp enum.
+func (e LoopFollowUp) Valid() bool {
+	switch e {
+	case FollowEscalate:
+		return true
+	case FollowRestore:
 		return true
 	default:
 		return false
@@ -988,49 +1006,25 @@ func (e LoopForm) Valid() bool {
 
 // Defines values for LoopMode.
 const (
-	LoopModeAuthoritative LoopMode = "authoritative"
-	LoopModeDirect        LoopMode = "direct"
-	LoopModeDisabled      LoopMode = "disabled"
-	LoopModeObserve       LoopMode = "observe"
-	LoopModeProposal      LoopMode = "proposal"
+	LoopAuthoritative LoopMode = "authoritative"
+	LoopDirect        LoopMode = "direct"
+	LoopDisabled      LoopMode = "disabled"
+	LoopObserve       LoopMode = "observe"
+	LoopProposal      LoopMode = "proposal"
 )
 
 // Valid indicates whether the value is a known member of the LoopMode enum.
 func (e LoopMode) Valid() bool {
 	switch e {
-	case LoopModeAuthoritative:
+	case LoopAuthoritative:
 		return true
-	case LoopModeDirect:
+	case LoopDirect:
 		return true
-	case LoopModeDisabled:
+	case LoopDisabled:
 		return true
-	case LoopModeObserve:
+	case LoopObserve:
 		return true
-	case LoopModeProposal:
-		return true
-	default:
-		return false
-	}
-}
-
-// Defines values for LoopNoncomplianceAction.
-const (
-	LoopContinue   LoopNoncomplianceAction = "continue"
-	LoopEscalate   LoopNoncomplianceAction = "escalate"
-	LoopQuarantine LoopNoncomplianceAction = "quarantine"
-	LoopShutdown   LoopNoncomplianceAction = "shutdown"
-)
-
-// Valid indicates whether the value is a known member of the LoopNoncomplianceAction enum.
-func (e LoopNoncomplianceAction) Valid() bool {
-	switch e {
-	case LoopContinue:
-		return true
-	case LoopEscalate:
-		return true
-	case LoopQuarantine:
-		return true
-	case LoopShutdown:
+	case LoopProposal:
 		return true
 	default:
 		return false
@@ -1049,6 +1043,48 @@ func (e LoopOriginKind) Valid() bool {
 	case LoopOriginSession:
 		return true
 	case LoopOriginUnknown:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LoopRepresentation.
+const (
+	RepresentationFile  LoopRepresentation = "file"
+	RepresentationPatch LoopRepresentation = "patch"
+)
+
+// Valid indicates whether the value is a known member of the LoopRepresentation enum.
+func (e LoopRepresentation) Valid() bool {
+	switch e {
+	case RepresentationFile:
+		return true
+	case RepresentationPatch:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for LoopResponse.
+const (
+	NoncomplianceContinue   LoopResponse = "continue"
+	NoncomplianceEscalate   LoopResponse = "escalate"
+	NoncomplianceQuarantine LoopResponse = "quarantine"
+	NoncomplianceShutdown   LoopResponse = "shutdown"
+)
+
+// Valid indicates whether the value is a known member of the LoopResponse enum.
+func (e LoopResponse) Valid() bool {
+	switch e {
+	case NoncomplianceContinue:
+		return true
+	case NoncomplianceEscalate:
+		return true
+	case NoncomplianceQuarantine:
+		return true
+	case NoncomplianceShutdown:
 		return true
 	default:
 		return false
@@ -4264,6 +4300,7 @@ type LoopApply string
 
 // LoopChange One path of one instance with one content.
 type LoopChange struct {
+	// Action What happens to the running file until the change is approved. `tolerate` leaves it, `restore` backs it up and replaces it with the published content, and `escalate` leaves it and raises an attention event.
 	Action        *LoopDrift         `json:"action,omitempty"`
 	ApplicationID openapi_types.UUID `json:"applicationId"`
 
@@ -4323,7 +4360,7 @@ type LoopChangePage struct {
 	NextCursor *string      `json:"nextCursor,omitempty"`
 }
 
-// LoopChurn defines model for LoopChurn.
+// LoopChurn Slows a path down once `changes` of its changes were published within `windowMinutes`. Only its latest content is then published, once every `quietMinutes`.
 type LoopChurn struct {
 	Changes       int `json:"changes"`
 	QuietMinutes  int `json:"quietMinutes"`
@@ -4380,14 +4417,25 @@ type LoopDiagnostic struct {
 	Path       *string            `json:"path,omitempty"`
 }
 
-// LoopDiscovery defines model for LoopDiscovery.
+// LoopDiscovery Lists files that no release owns. The rules of all policies that apply to a place add up, from the workspace down to the instance, and the last one that matches a file decides it. Exclusions of a mandatory policy come after all others. A policy limited to a path cannot have any.
 type LoopDiscovery struct {
-	Content bool     `json:"content"`
-	Exclude []string `json:"exclude"`
-	Include []string `json:"include"`
+	Rules []LoopDiscoveryRule `json:"rules"`
 }
 
-// LoopDrift defines model for LoopDrift.
+// LoopDiscoveryRule defines model for LoopDiscoveryRule.
+type LoopDiscoveryRule struct {
+	// Adopt Import new matching files without a person. Needs a policy limited to an environment or an instance.
+	Adopt *bool `json:"adopt,omitempty"`
+
+	// Content Also collect the text of eligible files.
+	Content *bool `json:"content,omitempty"`
+
+	// Exclude Leave matching files out.
+	Exclude *bool  `json:"exclude,omitempty"`
+	Pattern string `json:"pattern"`
+}
+
+// LoopDrift What happens to the running file until the change is approved. `tolerate` leaves it, `restore` backs it up and replaces it with the published content, and `escalate` leaves it and raises an attention event.
 type LoopDrift string
 
 // LoopEvent One transition of a change. An event without a change concerns the whole application and environment.
@@ -4412,6 +4460,9 @@ type LoopEventPage struct {
 	NextCursor *string     `json:"nextCursor,omitempty"`
 }
 
+// LoopFollowUp defines model for LoopFollowUp.
+type LoopFollowUp string
+
 // LoopForm How the change carries its content. An `asset` is a binary that is known by its digest until it is uploaded. `withheld` content never left the machine.
 type LoopForm string
 
@@ -4422,23 +4473,22 @@ type LoopFreshness struct {
 	Stale   int `json:"stale"`
 }
 
-// LoopLoss defines model for LoopLoss.
+// LoopLoss Suspends publication once both this many and this share of the managed files of an instance are missing.
 type LoopLoss struct {
 	Files   int `json:"files"`
 	Percent int `json:"percent"`
 }
 
-// LoopMode defines model for LoopMode.
+// LoopMode What happens to the record of a live change. `direct` publishes it, unless a publication policy asks for approval. `proposal` always opens a proposal. `observe` records it. `authoritative` records it and restores the published content. `disabled` detects nothing.
 type LoopMode string
 
 // LoopNoncompliance defines model for LoopNoncompliance.
 type LoopNoncompliance struct {
-	Action       LoopNoncomplianceAction `json:"action"`
-	AfterMinutes int                     `json:"afterMinutes"`
-}
+	Action LoopResponse `json:"action"`
 
-// LoopNoncomplianceAction defines model for LoopNoncompliance.Action.
-type LoopNoncomplianceAction string
+	// AfterMinutes The grace period. Every action except `continue` needs one.
+	AfterMinutes *int `json:"afterMinutes,omitempty"`
+}
 
 // LoopOrigin defines model for LoopOrigin.
 type LoopOrigin struct {
@@ -4461,7 +4511,10 @@ type LoopPlace struct {
 
 // LoopPolicyReference defines model for LoopPolicyReference.
 type LoopPolicyReference struct {
-	Drift    LoopDrift           `json:"drift"`
+	// Drift What happens to the running file until the change is approved. `tolerate` leaves it, `restore` backs it up and replaces it with the published content, and `escalate` leaves it and raises an attention event.
+	Drift LoopDrift `json:"drift"`
+
+	// Mode What happens to the record of a live change. `direct` publishes it, unless a publication policy asks for approval. `proposal` always opens a proposal. `observe` records it. `authoritative` records it and restores the published content. `disabled` detects nothing.
 	Mode     LoopMode            `json:"mode"`
 	PolicyID *openapi_types.UUID `json:"policyId,omitempty"`
 	Version  *int                `json:"version,omitempty"`
@@ -4488,23 +4541,51 @@ type LoopReleaseVerdict struct {
 	Message       *string            `json:"message,omitempty"`
 }
 
-// LoopSettings Settings of a loop policy. Requests may omit any of them, and responses hold all of them.
-type LoopSettings struct {
-	Apply          *LoopApply         `json:"apply,omitempty"`
-	Churn          *LoopChurn         `json:"churn,omitempty"`
-	Destination    *LoopDestination   `json:"destination,omitempty"`
-	Discovery      *LoopDiscovery     `json:"discovery,omitempty"`
-	Drift          *LoopDrift         `json:"drift,omitempty"`
-	FollowUp       *LoopDrift         `json:"followUp,omitempty"`
-	FreshnessHours *int               `json:"freshnessHours,omitempty"`
-	Loss           *LoopLoss          `json:"loss,omitempty"`
-	Mode           *LoopMode          `json:"mode,omitempty"`
-	Noncompliance  *LoopNoncompliance `json:"noncompliance,omitempty"`
-	SettleSeconds  *int               `json:"settleSeconds,omitempty"`
+// LoopRepresentation `patch` records the changed keys in formats with semantic patches. `file` replaces whole files in every format.
+type LoopRepresentation string
 
-	// ToleranceMinutes How long a tolerated change may stay. Omit it for no limit.
-	ToleranceMinutes *int            `json:"toleranceMinutes,omitempty"`
-	Volatile         *[]LoopVolatile `json:"volatile,omitempty"`
+// LoopResponse defines model for LoopResponse.
+type LoopResponse string
+
+// LoopSettings How Loop handles live changes. A request may leave out any property to get its default. Responses hold every property, except `toleranceMinutes` without a limit and `discovery` without rules. `loss`, `freshnessHours`, and `noncompliance` concern a whole instance, so they come from the most specific policy without a path wherever there is one.
+type LoopSettings struct {
+	Apply *LoopApply `json:"apply,omitempty"`
+
+	// Assets Upload changed binaries of managed assets and treat them like other changes.
+	Assets *bool `json:"assets,omitempty"`
+
+	// Churn Slows a path down once `changes` of its changes were published within `windowMinutes`. Only its latest content is then published, once every `quietMinutes`.
+	Churn       *LoopChurn       `json:"churn,omitempty"`
+	Destination *LoopDestination `json:"destination,omitempty"`
+
+	// Discovery Lists files that no release owns. The rules of all policies that apply to a place add up, from the workspace down to the instance, and the last one that matches a file decides it. Exclusions of a mandatory policy come after all others. A policy limited to a path cannot have any.
+	Discovery *LoopDiscovery `json:"discovery,omitempty"`
+
+	// Drift What happens to the running file until the change is approved. `tolerate` leaves it, `restore` backs it up and replaces it with the published content, and `escalate` leaves it and raises an attention event.
+	Drift    *LoopDrift    `json:"drift,omitempty"`
+	FollowUp *LoopFollowUp `json:"followUp,omitempty"`
+
+	// FreshnessHours How long an agent may use the policy without confirmation.
+	FreshnessHours *int `json:"freshnessHours,omitempty"`
+
+	// Loss Suspends publication once both this many and this share of the managed files of an instance are missing.
+	Loss *LoopLoss `json:"loss,omitempty"`
+
+	// Mode What happens to the record of a live change. `direct` publishes it, unless a publication policy asks for approval. `proposal` always opens a proposal. `observe` records it. `authoritative` records it and restores the published content. `disabled` detects nothing.
+	Mode          *LoopMode          `json:"mode,omitempty"`
+	Noncompliance *LoopNoncompliance `json:"noncompliance,omitempty"`
+
+	// Representation `patch` records the changed keys in formats with semantic patches. `file` replaces whole files in every format.
+	Representation *LoopRepresentation `json:"representation,omitempty"`
+
+	// SettleSeconds How long a file must stay the same before its content is used.
+	SettleSeconds *int `json:"settleSeconds,omitempty"`
+
+	// ToleranceMinutes How long a tolerated change may stay. Needs `followUp`. Omit it for no limit.
+	ToleranceMinutes *int `json:"toleranceMinutes,omitempty"`
+
+	// Volatile Keys that never count as a change.
+	Volatile *[]LoopVolatile `json:"volatile,omitempty"`
 }
 
 // LoopState defines model for LoopState.
@@ -4531,14 +4612,18 @@ type LoopTarget struct {
 	Apply         LoopApply          `json:"apply"`
 
 	// Counts Undecided and withheld changes by state.
-	Counts        map[string]int     `json:"counts"`
-	Diagnostics   []LoopDiagnostic   `json:"diagnostics"`
+	Counts      map[string]int   `json:"counts"`
+	Diagnostics []LoopDiagnostic `json:"diagnostics"`
+
+	// Drift What happens to the running file until the change is approved. `tolerate` leaves it, `restore` backs it up and replaces it with the published content, and `escalate` leaves it and raises an attention event.
 	Drift         LoopDrift          `json:"drift"`
 	EnvironmentID openapi_types.UUID `json:"environmentId"`
 	Instances     int                `json:"instances"`
 	LatestAt      *time.Time         `json:"latestAt,omitempty"`
-	Mode          LoopMode           `json:"mode"`
-	Suspension    *LoopSuspension    `json:"suspension,omitempty"`
+
+	// Mode What happens to the record of a live change. `direct` publishes it, unless a publication policy asks for approval. `proposal` always opens a proposal. `observe` records it. `authoritative` records it and restores the published content. `disabled` detects nothing.
+	Mode       LoopMode        `json:"mode"`
+	Suspension *LoopSuspension `json:"suspension,omitempty"`
 }
 
 // LoopTargetPage defines model for LoopTargetPage.
@@ -4569,9 +4654,14 @@ type LoopVerdict struct {
 
 // LoopVolatile defines model for LoopVolatile.
 type LoopVolatile struct {
-	Key    []string `json:"key"`
-	Path   string   `json:"path"`
-	Reason string   `json:"reason"`
+	// Key The fields from the root of the document. A field called `*` matches any.
+	Key []string `json:"key"`
+
+	// Path The files it applies to, as a pattern like that of the policy.
+	Path string `json:"path"`
+
+	// Reason Why the key changes by itself.
+	Reason string `json:"reason"`
 }
 
 // LoopWithheldPart defines model for LoopWithheldPart.

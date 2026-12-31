@@ -2,7 +2,6 @@ package loop
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -27,7 +26,13 @@ import (
 type item struct {
 	changes []change
 
-	entry generated.ChangePut
+	path string
+
+	// entries has more than one only if the environment decides some of the changed keys and the application the others.
+	entries []generated.ChangePut
+
+	// contested names the keys that are left out, because the source changed them as well. They stay undecided.
+	contested []string
 
 	// expected is the source that the path must have afterwards. It is nil for a removed file.
 	expected *text
@@ -36,8 +41,38 @@ type item struct {
 
 	result string
 
-	// owner is the revision of the entry that this one replaces, or zero.
-	owner int64
+	// owners are the revisions of the application's own entries.
+	owners []int64
+}
+
+// waiting is what the changes say while a draft holds the item.
+func (item item) waiting() verdict {
+	if len(item.contested) == 0 {
+		return verdict{state: generated.LoopPending}
+	}
+
+	return verdict{
+		state: generated.LoopPending, reason: "partly_contested", conflicts: item.contested,
+		message: "The source changed some of these keys since the release. The other keys are used without them.",
+	}
+}
+
+func (item item) everywhere() bool {
+	return slices.ContainsFunc(item.entries, func(entry generated.ChangePut) bool { return entry.EnvironmentID == nil })
+}
+
+// route says where a change goes and in which form.
+type route struct {
+	destination generated.LoopDestination
+
+	// whole replaces files even in formats with semantic patches.
+	whole bool
+}
+
+func (rule rule) route() route {
+	return route{
+		destination: rule.destination, whole: rule.representation == generated.RepresentationFile,
+	}
 }
 
 // inspection is what comparing a change with current configuration showed.
@@ -123,7 +158,7 @@ func (evaluator *evaluator) readReleased(ctx context.Context, id uuid.UUID, path
 func (evaluator *evaluator) inspectChange(
 	ctx context.Context,
 	changes []change,
-	destination generated.LoopDestination,
+	route route,
 ) (inspection, error) {
 	// The latest report was compared with the release that is most likely still active.
 	latest := slices.MaxFunc(changes, func(left change, right change) int { return left.Received.Compare(right.Received) })
@@ -131,7 +166,7 @@ func (evaluator *evaluator) inspectChange(
 	place := generated.ChangePut{ScopeID: target.application, Path: latest.Path}
 	found := inspection{place: generated.LoopPlace{ScopeID: target.application}}
 
-	if destination == generated.LoopDestinationEnvironment {
+	if route.destination == generated.DestinationEnvironment {
 		place.EnvironmentID = &target.environment
 		found.place.EnvironmentID = &target.environment
 	}
@@ -151,10 +186,10 @@ func (evaluator *evaluator) inspectChange(
 	}
 
 	file, exists := evaluator.bench.ReadFile(latest.Path)
-	found.item = item{changes: changes}
+	found.item = item{changes: changes, path: latest.Path}
 
 	if own != nil {
-		found.item.owner = own.Revision
+		found.item.owners = append(found.item.owners, own.Revision)
 	}
 
 	if latest.Form == generated.LoopFormMissing {
@@ -175,7 +210,7 @@ func (evaluator *evaluator) inspectChange(
 	var failure *patch.Error
 
 	if errors.As(err, &failure) {
-		return found.hold("invalid_change", "The change cannot be applied to the source of its release."), nil
+		return found.refuse(failure), nil
 	}
 
 	if err != nil {
@@ -188,14 +223,10 @@ func (evaluator *evaluator) inspectChange(
 		return found.hold("destructive", "More than half of the file would be removed. A person has to decide."), nil
 	}
 
-	merged, conflicts, err := evaluator.combine(latest, *released, present, wanted)
-
-	if errors.Is(err, errDiverged) {
-		return found.conflict(conflicts, "The source changed in the same place since the release."), nil
-	}
+	merged, conflicts, err := evaluator.combine(latest.Path, *released, present, wanted)
 
 	if errors.As(err, &failure) {
-		return found.hold("invalid_change", "The change cannot be combined with the current source."), nil
+		return found.refuse(failure), nil
 	}
 
 	if err != nil {
@@ -207,8 +238,14 @@ func (evaluator *evaluator) inspectChange(
 	found.item.expected = &merged
 
 	if merged.executable == present.executable && sameContent(latest.Path, present.content, merged.content) {
+		if len(conflicts) > 0 {
+			return found.conflict(conflicts, "The source changed in the same place since the release."), nil
+		}
+
 		return found.converge(file.Revision), nil
 	}
+
+	found.item.contested = conflicts
 
 	if own != nil && own.Mandatory && !evaluator.forced {
 		return found.hold(
@@ -216,13 +253,145 @@ func (evaluator *evaluator) inspectChange(
 		), nil
 	}
 
-	beneath, err := evaluator.readBeneath(ctx, place, own)
+	entries, err := evaluator.amendLayers(ctx, &found.item, place, own, present, merged, route.whole)
+
+	if errors.As(err, &failure) {
+		return found.refuse(failure), nil
+	}
+
+	var refused *fault.Error
+
+	if errors.As(err, &refused) && refused.Status < http.StatusInternalServerError {
+		return found.hold(refused.Code, refused.Message), nil
+	}
 
 	if err != nil {
 		return found, err
 	}
 
-	return evaluator.chooseEntry(ctx, found, draftEntries(place, own, present, beneath, merged))
+	return evaluator.chooseEntries(ctx, found, [][]generated.ChangePut{entries})
+}
+
+// amendLayers returns the entries that record a change at its destination. Keys that the environment's own entry of the
+// application decides are amended there, because a change beneath it would have no effect.
+func (evaluator *evaluator) amendLayers(
+	ctx context.Context,
+	item *item,
+	place generated.ChangePut,
+	own *configuration.OwnedEntry,
+	present text,
+	wanted text,
+	whole bool,
+) ([]generated.ChangePut, error) {
+	entries := []generated.ChangePut{}
+	removed := []generated.ChangePut{}
+
+	if place.EnvironmentID == nil {
+		above, err := evaluator.bench.ReadEntry(ctx, evaluator.source, &evaluator.target.environment, place.Path)
+
+		if err != nil {
+			return nil, err
+		}
+
+		if above != nil {
+			item.owners = append(item.owners, above.Revision)
+
+			if above.Mandatory && !evaluator.forced {
+				return nil, fault.Conflict(
+					"mandatory_configuration", "The environment's entry is mandatory, so only a person can change it.",
+				)
+			}
+
+			upper := place
+			upper.EnvironmentID = &evaluator.target.environment
+
+			decided := wanted
+
+			if above.Kind == generated.EntryKindPatch {
+				decided, err = selectDecided(place.Path, above.Patch, present, wanted)
+
+				if err != nil {
+					return nil, err
+				}
+			}
+
+			removed = append(removed, removal(upper, above))
+
+			if !sameText(place.Path, present, decided) {
+				inherited, err := evaluator.readWithout(ctx, place.Path, present, removed)
+
+				if err != nil {
+					return nil, err
+				}
+
+				entry, err := layer{place: upper, own: above, inherited: inherited}.amend(present, decided, whole)
+
+				if err != nil {
+					return nil, err
+				}
+
+				if entry != nil {
+					entries = append(entries, *entry)
+				}
+
+				present = decided
+			}
+
+			if sameText(place.Path, present, wanted) {
+				return entries, nil
+			}
+		}
+	}
+
+	if own != nil && own.Kind == generated.EntryKindPatch {
+		removed = append(removed, removal(place, own))
+	}
+
+	inherited, err := evaluator.readWithout(ctx, place.Path, present, removed)
+
+	if err != nil {
+		return nil, err
+	}
+
+	entry, err := layer{place: place, own: own, inherited: inherited}.amend(present, wanted, whole)
+
+	if err != nil || entry == nil {
+		return entries, err
+	}
+
+	return append(entries, *entry), nil
+}
+
+func removal(place generated.ChangePut, own *configuration.OwnedEntry) generated.ChangePut {
+	place.Kind = own.Kind
+	place.Delete = new(true)
+
+	return place
+}
+
+// sameText compares everything that an entry can change about a file.
+func sameText(path string, left text, right text) bool {
+	return left.executable == right.executable && left.template == right.template &&
+		sameContent(path, left.content, right.content)
+}
+
+func selectDecided(path string, encoded []byte, present text, wanted text) (text, error) {
+	format, err := patch.DetectFormat(path)
+
+	if err != nil {
+		return present, err
+	}
+
+	existing, err := patch.ParsePatch(encoded)
+
+	if err != nil {
+		return present, err
+	}
+
+	decided := present
+	decided.content, err = patch.SelectDecided(format, existing, present.content, wanted.content)
+
+	return decided, err
 }
 
 // uploadPending is the reason of a binary whose bytes are not in asset storage yet.
@@ -246,7 +415,7 @@ func (found inspection) inspectAsset(change change, file configuration.SourceFil
 // combine merges the change with what was published since its release. A person who chose a change in a conflict chose
 // its side.
 func (evaluator *evaluator) combine(
-	change change,
+	path string,
 	released text,
 	present text,
 	wanted text,
@@ -258,50 +427,47 @@ func (evaluator *evaluator) combine(
 	}
 
 	if released.template != present.template && !evaluator.forced {
-		return merged, []string{""}, errDiverged
+		return present, []string{""}, nil
 	}
 
-	content, conflicts, err := mergeContent(change.Path, released.content, present.content, wanted.content)
+	winner := patch.SideLeft
 
-	if errors.Is(err, errDiverged) && evaluator.forced {
-		if change.Form == generated.LoopFormContent {
-			return wanted, nil, nil
-		}
-
-		content, err = applyPatch(change.Path, present.content, change.Patch)
+	if evaluator.forced {
+		winner = patch.SideRight
 	}
+
+	content, conflicts, err := mergeContent(path, released.content, present.content, wanted.content, winner)
 
 	merged.content = content
+
+	if evaluator.forced {
+		conflicts = nil
+	}
 
 	return merged, conflicts, err
 }
 
-// readBeneath returns the file as it would be without the destination's own patch.
-func (evaluator *evaluator) readBeneath(
+// readWithout returns the file as it would be without some of the application's own entries.
+func (evaluator *evaluator) readWithout(
 	ctx context.Context,
-	place generated.ChangePut,
-	own *configuration.OwnedEntry,
-) (*text, error) {
-	if own == nil || own.Kind != generated.EntryKindPatch {
-		return nil, nil
+	path string,
+	present text,
+	removals []generated.ChangePut,
+) ([]byte, error) {
+	if len(removals) == 0 {
+		return present.content, nil
 	}
 
-	place.Kind = own.Kind
-	place.Delete = new(true)
-
-	trial, err := evaluator.bench.TryChanges(ctx, evaluator.source, []generated.ChangePut{place})
+	trial, err := evaluator.bench.TryChanges(ctx, evaluator.source, removals)
 
 	if err != nil {
 		return nil, err
 	}
 
-	file, exists := trial.ReadFile(place.Path)
+	// Without the application's own file, nothing may be left to inherit.
+	file, _ := trial.ReadFile(path)
 
-	if !exists || file.Asset {
-		return nil, nil
-	}
-
-	return &text{content: file.Content, executable: file.Executable, template: file.Template}, nil
+	return file.Content, nil
 }
 
 // inspectAbsence handles a file that is gone. The destination's own entry is removed, or an inherited file is hidden.
@@ -334,33 +500,34 @@ func (evaluator *evaluator) inspectAbsence(
 	entries := []generated.ChangePut{}
 
 	if own != nil {
-		removal := place
-
-		removal.Kind = own.Kind
-		removal.Delete = new(true)
-
-		entries = append(entries, removal)
+		entries = append(entries, removal(place, own))
 	}
 
 	exclusion := place
 
 	exclusion.Kind = generated.EntryKindExclusion
 
-	return evaluator.chooseEntry(ctx, found, append(entries, exclusion))
+	alternatives := [][]generated.ChangePut{}
+
+	for _, entry := range append(entries, exclusion) {
+		alternatives = append(alternatives, []generated.ChangePut{entry})
+	}
+
+	return evaluator.chooseEntries(ctx, found, alternatives)
 }
 
-// chooseEntry takes the first entry that leads to exactly the expected file and breaks nothing.
-func (evaluator *evaluator) chooseEntry(
+// chooseEntries takes the first alternative that leads to exactly the expected file and breaks nothing.
+func (evaluator *evaluator) chooseEntries(
 	ctx context.Context,
 	found inspection,
-	entries []generated.ChangePut,
+	alternatives [][]generated.ChangePut,
 ) (inspection, error) {
 	refused := found.hold("overridden", "Another layer decides what this file holds, so the change has no effect here.")
 
-	for _, entry := range entries {
-		found.item.entry = entry
+	for _, entries := range alternatives {
+		found.item.entries = entries
 
-		trial, err := evaluator.bench.TryChanges(ctx, evaluator.source, []generated.ChangePut{entry})
+		trial, err := evaluator.bench.TryChanges(ctx, evaluator.source, entries)
 
 		var failure *fault.Error
 
@@ -390,15 +557,14 @@ func (evaluator *evaluator) chooseEntry(
 
 // reaches reports whether a trial leads to the file that an item expects.
 func reaches(trial configuration.Trial, item item) bool {
-	path := item.entry.Path
-	file, exists := trial.ReadFile(path)
+	file, exists := trial.ReadFile(item.path)
 
 	if item.expected == nil {
 		return !exists
 	}
 
 	return exists && file.Executable == item.expected.executable && file.Template == item.expected.template &&
-		sameContent(path, file.Content, item.expected.content)
+		sameContent(item.path, file.Content, item.expected.content)
 }
 
 func (found inspection) settle(outcome verdict) inspection {
@@ -410,6 +576,26 @@ func (found inspection) settle(outcome verdict) inspection {
 
 func (found inspection) hold(reason string, message string) inspection {
 	return found.settle(verdict{state: generated.LoopHeld, reason: reason, message: message})
+}
+
+// refuse holds a change that cannot be expressed as operations, and never turns it into a file of its own.
+func (found inspection) refuse(failure *patch.Error) inspection {
+	message := "The change cannot be recorded"
+
+	if failure.Path != "" {
+		message += " at " + failure.Path
+	}
+
+	message += ": " + failure.Reason + "."
+
+	switch failure.Code {
+	case patch.CodeConflict:
+		return found.hold("overridden", message)
+	case patch.CodeDocument, patch.CodeValue, patch.CodeSize:
+		return found.hold("unsupported_document", message)
+	}
+
+	return found.hold("invalid_change", message)
 }
 
 func (found inspection) conflict(places []string, message string) inspection {
@@ -526,7 +712,7 @@ func (handler *Handler) planTarget(
 	}
 
 	for _, item := range items {
-		if item.mode == generated.LoopModeDirect {
+		if item.mode == generated.LoopDirect {
 			planned.direct = append(planned.direct, item)
 		} else {
 			planned.proposed = append(planned.proposed, item)
@@ -592,15 +778,19 @@ func (handler *Handler) planPath(
 	}
 
 	rule := rules[changes[0].ID]
-	destination := rule.destination
+	route := rule.route()
 
+	// Where policies of the instances differ, the one that reaches less decides.
 	for _, change := range changes {
-		if rules[change.ID].destination != destination {
-			destination = generated.LoopDestinationEnvironment
+		other := rules[change.ID].route()
+		route.whole = route.whole && other.whole
+
+		if other.destination != route.destination {
+			route.destination = generated.DestinationEnvironment
 		}
 	}
 
-	found, err := evaluator.inspectChange(ctx, changes, destination)
+	found, err := evaluator.inspectChange(ctx, changes, route)
 
 	if err != nil {
 		return nil, err
@@ -613,18 +803,18 @@ func (handler *Handler) planPath(
 	}
 
 	modes, err := handler.weighModes(ctx, evaluator.source, evaluator.target, []reach{{
-		path: changes[0].Path, instances: instances, everywhere: destination == generated.LoopDestinationApplication,
+		path: changes[0].Path, instances: instances, everywhere: found.item.everywhere(),
 	}})
 
 	if err != nil {
 		return nil, err
 	}
 
-	found.item.mode = generated.LoopModeProposal
+	found.item.mode = generated.LoopProposal
 
 	// A missing file never leads to more than a proposal.
-	if modes[0] == generated.LoopModeDirect && found.item.expected != nil {
-		found.item.mode = generated.LoopModeDirect
+	if modes[0] == generated.LoopDirect && found.item.expected != nil {
+		found.item.mode = generated.LoopDirect
 	}
 
 	// What is already under review was judged when it was proposed.
@@ -722,10 +912,10 @@ func (handler *Handler) readRules(
 }
 
 func listEntries(items []item) []generated.ChangePut {
-	entries := make([]generated.ChangePut, len(items))
+	entries := []generated.ChangePut{}
 
-	for index, item := range items {
-		entries[index] = item.entry
+	for _, item := range items {
+		entries = append(entries, item.entries...)
 	}
 
 	return entries
@@ -746,9 +936,7 @@ func digestItems(items []item) string {
 	parts := []string{}
 
 	for _, item := range items {
-		entry, _ := json.Marshal(item.entry)
-
-		parts = append(parts, string(entry), fmt.Sprint(item.owner))
+		parts = append(parts, string(encode(item.entries)), fmt.Sprint(item.owners, item.contested))
 
 		for _, change := range item.changes {
 			parts = append(parts, change.ID.String())

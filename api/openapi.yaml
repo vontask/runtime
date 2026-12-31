@@ -6304,46 +6304,65 @@ components:
       x-enum-varnames: [LoopFormPatch, LoopFormContent, LoopFormAsset, LoopFormMissing, LoopFormWithheld]
     LoopMode:
       type: string
+      description: >-
+        What happens to the record of a live change. `direct` publishes it, unless a publication policy asks for
+        approval. `proposal` always opens a proposal. `observe` records it. `authoritative` records it and restores the
+        published content. `disabled` detects nothing.
       enum: [direct, proposal, observe, authoritative, disabled]
-      x-enum-varnames: [LoopModeDirect, LoopModeProposal, LoopModeObserve, LoopModeAuthoritative, LoopModeDisabled]
+      x-enum-varnames:
+        - LoopDirect
+        - LoopProposal
+        - LoopObserve
+        - LoopAuthoritative
+        - LoopDisabled
     LoopDrift:
       type: string
+      description: >-
+        What happens to the running file until the change is approved. `tolerate` leaves it, `restore` backs it up and
+        replaces it with the published content, and `escalate` leaves it and raises an attention event.
       enum: [tolerate, restore, escalate]
-      x-enum-varnames: [LoopDriftTolerate, LoopDriftRestore, LoopDriftEscalate]
-    LoopApply:
+      x-enum-varnames:
+        - DriftTolerate
+        - DriftRestore
+        - DriftEscalate
+    LoopFollowUp:
       type: string
-      enum: [manual, live]
-      x-enum-varnames: [LoopApplyManual, LoopApplyLive]
+      enum: [restore, escalate]
+      x-enum-varnames:
+        - FollowRestore
+        - FollowEscalate
     LoopDestination:
       type: string
       enum: [environment, application]
-      x-enum-varnames: [LoopDestinationEnvironment, LoopDestinationApplication]
-    LoopSettings:
-      type: object
-      description: Settings of a loop policy. Requests may omit any of them, and responses hold all of them.
-      properties:
-        mode: {$ref: '#/components/schemas/LoopMode'}
-        drift: {$ref: '#/components/schemas/LoopDrift'}
-        toleranceMinutes: {type: integer, minimum: 1, maximum: 43200, description: How long a tolerated change may stay. Omit it for no limit.}
-        followUp: {$ref: '#/components/schemas/LoopDrift'}
-        destination: {$ref: '#/components/schemas/LoopDestination'}
-        apply: {$ref: '#/components/schemas/LoopApply'}
-        settleSeconds: {type: integer, minimum: 2, maximum: 3600}
-        volatile: {type: array, maxItems: 50, items: {$ref: '#/components/schemas/LoopVolatile'}}
-        churn: {$ref: '#/components/schemas/LoopChurn'}
-        loss: {$ref: '#/components/schemas/LoopLoss'}
-        freshnessHours: {type: integer, minimum: 1, maximum: 8760}
-        noncompliance: {$ref: '#/components/schemas/LoopNoncompliance'}
-        discovery: {$ref: '#/components/schemas/LoopDiscovery'}
+      x-enum-varnames:
+        - DestinationEnvironment
+        - DestinationApplication
+    LoopApply:
+      type: string
+      enum: [manual, live]
+      x-enum-varnames:
+        - ApplyManual
+        - ApplyLive
+    LoopResponse:
+      type: string
+      enum: [continue, escalate, quarantine, shutdown]
+      x-enum-varnames:
+        - NoncomplianceContinue
+        - NoncomplianceEscalate
+        - NoncomplianceQuarantine
+        - NoncomplianceShutdown
     LoopVolatile:
       type: object
       required: [path, key, reason]
       properties:
-        path: {type: string, minLength: 1, maxLength: 1024}
-        key: {type: array, minItems: 1, maxItems: 20, items: {type: string, maxLength: 1024}}
-        reason: {type: string, minLength: 1, maxLength: 500}
+        path: {type: string, minLength: 1, maxLength: 1024, description: 'The files it applies to, as a pattern like that of the policy.'}
+        key: {type: array, minItems: 1, maxItems: 20, description: The fields from the root of the document. A field called `*` matches any., items: {type: string, minLength: 1, maxLength: 256}}
+        reason: {type: string, minLength: 1, maxLength: 500, description: Why the key changes by itself.}
     LoopChurn:
       type: object
+      description: >-
+        Slows a path down once `changes` of its changes were published within `windowMinutes`. Only its latest content is
+        then published, once every `quietMinutes`.
       required: [changes, windowMinutes, quietMinutes]
       properties:
         changes: {type: integer, minimum: 2, maximum: 100}
@@ -6351,26 +6370,63 @@ components:
         quietMinutes: {type: integer, minimum: 1, maximum: 1440}
     LoopLoss:
       type: object
+      description: Suspends publication once both this many and this share of the managed files of an instance are missing.
       required: [files, percent]
       properties:
         files: {type: integer, minimum: 1, maximum: 100000}
         percent: {type: integer, minimum: 1, maximum: 100}
     LoopNoncompliance:
       type: object
-      required: [afterMinutes, action]
+      required: [action]
       properties:
-        afterMinutes: {type: integer, minimum: 1, maximum: 43200}
-        action:
-          type: string
-          enum: [continue, escalate, quarantine, shutdown]
-          x-enum-varnames: [LoopContinue, LoopEscalate, LoopQuarantine, LoopShutdown]
+        afterMinutes: {type: integer, minimum: 1, maximum: 43200, description: The grace period. Every action except `continue` needs one.}
+        action: {$ref: '#/components/schemas/LoopResponse'}
+    LoopRepresentation:
+      type: string
+      enum: [patch, file]
+      x-enum-varnames: [RepresentationPatch, RepresentationFile]
+      description: >-
+        `patch` records the changed keys in formats with semantic patches. `file` replaces whole files in every format.
     LoopDiscovery:
       type: object
-      required: [include, exclude, content]
+      description: >-
+        Lists files that no release owns. The rules of all policies that apply to a place add up, from the workspace down
+        to the instance, and the last one that matches a file decides it. Exclusions of a mandatory policy come after all
+        others. A policy limited to a path cannot have any.
+      required: [rules]
       properties:
-        include: {type: array, maxItems: 50, items: {type: string, minLength: 1, maxLength: 1024}}
-        exclude: {type: array, maxItems: 50, items: {type: string, minLength: 1, maxLength: 1024}}
-        content: {type: boolean}
+        rules: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/LoopDiscoveryRule'}}
+    LoopDiscoveryRule:
+      type: object
+      required: [pattern]
+      properties:
+        pattern: {type: string, minLength: 1, maxLength: 1024}
+        exclude: {type: boolean, description: Leave matching files out.}
+        content: {type: boolean, description: Also collect the text of eligible files.}
+        adopt: {type: boolean, description: Import new matching files without a person. Needs a policy limited to an environment or an instance.}
+    LoopSettings:
+      type: object
+      description: >-
+        How Loop handles live changes. A request may leave out any property to get its default. Responses hold every
+        property, except `toleranceMinutes` without a limit and `discovery` without rules. `loss`, `freshnessHours`, and
+        `noncompliance` concern a whole instance, so they come from the most specific policy without a path wherever
+        there is one.
+      properties:
+        mode: {$ref: '#/components/schemas/LoopMode'}
+        drift: {$ref: '#/components/schemas/LoopDrift'}
+        toleranceMinutes: {type: integer, minimum: 1, maximum: 43200, description: 'How long a tolerated change may stay. Needs `followUp`. Omit it for no limit.'}
+        followUp: {$ref: '#/components/schemas/LoopFollowUp'}
+        destination: {$ref: '#/components/schemas/LoopDestination'}
+        apply: {$ref: '#/components/schemas/LoopApply'}
+        settleSeconds: {type: integer, minimum: 2, maximum: 3600, description: How long a file must stay the same before its content is used.}
+        volatile: {type: array, maxItems: 50, description: Keys that never count as a change., items: {$ref: '#/components/schemas/LoopVolatile'}}
+        churn: {$ref: '#/components/schemas/LoopChurn'}
+        loss: {$ref: '#/components/schemas/LoopLoss'}
+        freshnessHours: {type: integer, minimum: 1, maximum: 8760, description: How long an agent may use the policy without confirmation.}
+        noncompliance: {$ref: '#/components/schemas/LoopNoncompliance'}
+        discovery: {$ref: '#/components/schemas/LoopDiscovery'}
+        representation: {$ref: '#/components/schemas/LoopRepresentation'}
+        assets: {type: boolean, description: Upload changed binaries of managed assets and treat them like other changes.}
     LoopChange:
       type: object
       description: One path of one instance with one content.

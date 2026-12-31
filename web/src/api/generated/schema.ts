@@ -6623,54 +6623,88 @@ export interface components {
          * @enum {string}
          */
         LoopForm: "patch" | "content" | "asset" | "missing" | "withheld";
-        /** @enum {string} */
+        /**
+         * @description What happens to the record of a live change. `direct` publishes it, unless a publication policy asks for approval. `proposal` always opens a proposal. `observe` records it. `authoritative` records it and restores the published content. `disabled` detects nothing.
+         * @enum {string}
+         */
         LoopMode: "direct" | "proposal" | "observe" | "authoritative" | "disabled";
-        /** @enum {string} */
+        /**
+         * @description What happens to the running file until the change is approved. `tolerate` leaves it, `restore` backs it up and replaces it with the published content, and `escalate` leaves it and raises an attention event.
+         * @enum {string}
+         */
         LoopDrift: "tolerate" | "restore" | "escalate";
+        /** @enum {string} */
+        LoopFollowUp: "restore" | "escalate";
+        /** @enum {string} */
+        LoopDestination: "environment" | "application";
         /** @enum {string} */
         LoopApply: "manual" | "live";
         /** @enum {string} */
-        LoopDestination: "environment" | "application";
-        /** @description Settings of a loop policy. Requests may omit any of them, and responses hold all of them. */
-        LoopSettings: {
-            mode?: components["schemas"]["LoopMode"];
-            drift?: components["schemas"]["LoopDrift"];
-            /** @description How long a tolerated change may stay. Omit it for no limit. */
-            toleranceMinutes?: number;
-            followUp?: components["schemas"]["LoopDrift"];
-            destination?: components["schemas"]["LoopDestination"];
-            apply?: components["schemas"]["LoopApply"];
-            settleSeconds?: number;
-            volatile?: components["schemas"]["LoopVolatile"][];
-            churn?: components["schemas"]["LoopChurn"];
-            loss?: components["schemas"]["LoopLoss"];
-            freshnessHours?: number;
-            noncompliance?: components["schemas"]["LoopNoncompliance"];
-            discovery?: components["schemas"]["LoopDiscovery"];
-        };
+        LoopResponse: "continue" | "escalate" | "quarantine" | "shutdown";
         LoopVolatile: {
+            /** @description The files it applies to, as a pattern like that of the policy. */
             path: string;
+            /** @description The fields from the root of the document. A field called `*` matches any. */
             key: string[];
+            /** @description Why the key changes by itself. */
             reason: string;
         };
+        /** @description Slows a path down once `changes` of its changes were published within `windowMinutes`. Only its latest content is then published, once every `quietMinutes`. */
         LoopChurn: {
             changes: number;
             windowMinutes: number;
             quietMinutes: number;
         };
+        /** @description Suspends publication once both this many and this share of the managed files of an instance are missing. */
         LoopLoss: {
             files: number;
             percent: number;
         };
         LoopNoncompliance: {
-            afterMinutes: number;
-            /** @enum {string} */
-            action: "continue" | "escalate" | "quarantine" | "shutdown";
+            /** @description The grace period. Every action except `continue` needs one. */
+            afterMinutes?: number;
+            action: components["schemas"]["LoopResponse"];
         };
+        /**
+         * @description `patch` records the changed keys in formats with semantic patches. `file` replaces whole files in every format.
+         * @enum {string}
+         */
+        LoopRepresentation: "patch" | "file";
+        /** @description Lists files that no release owns. The rules of all policies that apply to a place add up, from the workspace down to the instance, and the last one that matches a file decides it. Exclusions of a mandatory policy come after all others. A policy limited to a path cannot have any. */
         LoopDiscovery: {
-            include: string[];
-            exclude: string[];
-            content: boolean;
+            rules: components["schemas"]["LoopDiscoveryRule"][];
+        };
+        LoopDiscoveryRule: {
+            pattern: string;
+            /** @description Leave matching files out. */
+            exclude?: boolean;
+            /** @description Also collect the text of eligible files. */
+            content?: boolean;
+            /** @description Import new matching files without a person. Needs a policy limited to an environment or an instance. */
+            adopt?: boolean;
+        };
+        /** @description How Loop handles live changes. A request may leave out any property to get its default. Responses hold every property, except `toleranceMinutes` without a limit and `discovery` without rules. `loss`, `freshnessHours`, and `noncompliance` concern a whole instance, so they come from the most specific policy without a path wherever there is one. */
+        LoopSettings: {
+            mode?: components["schemas"]["LoopMode"];
+            drift?: components["schemas"]["LoopDrift"];
+            /** @description How long a tolerated change may stay. Needs `followUp`. Omit it for no limit. */
+            toleranceMinutes?: number;
+            followUp?: components["schemas"]["LoopFollowUp"];
+            destination?: components["schemas"]["LoopDestination"];
+            apply?: components["schemas"]["LoopApply"];
+            /** @description How long a file must stay the same before its content is used. */
+            settleSeconds?: number;
+            /** @description Keys that never count as a change. */
+            volatile?: components["schemas"]["LoopVolatile"][];
+            churn?: components["schemas"]["LoopChurn"];
+            loss?: components["schemas"]["LoopLoss"];
+            /** @description How long an agent may use the policy without confirmation. */
+            freshnessHours?: number;
+            noncompliance?: components["schemas"]["LoopNoncompliance"];
+            discovery?: components["schemas"]["LoopDiscovery"];
+            representation?: components["schemas"]["LoopRepresentation"];
+            /** @description Upload changed binaries of managed assets and treat them like other changes. */
+            assets?: boolean;
         };
         /** @description One path of one instance with one content. */
         LoopChange: {

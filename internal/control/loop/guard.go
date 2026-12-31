@@ -67,7 +67,7 @@ func (handler *Handler) recordHealth(ctx context.Context, tx pgx.Tx, report repo
 	lost := max(0, *known.healthy-present)
 	rule := overallRule(report.policy)
 
-	guarded := rule.mode != generated.LoopModeDisabled
+	guarded := rule.mode != generated.LoopDisabled
 	unmarked := guarded && report.Unmarked && !known.exempt
 	damaged := guarded && lost >= rule.loss.Files && lost*100 >= rule.loss.Percent**known.healthy
 

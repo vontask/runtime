@@ -3,18 +3,13 @@ package loop
 import (
 	"bytes"
 	"encoding/json"
-	"errors"
 	"slices"
-	"strings"
 
 	"github.com/vontask/runtime/internal/control/configuration"
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
 	"github.com/vontask/runtime/internal/patch"
 	"github.com/vontask/runtime/internal/release"
 )
-
-// errDiverged means that both sides changed the same place.
-var errDiverged = errors.New("both sides changed the same place")
 
 // text is a source file, whose references have not been replaced.
 type text struct {
@@ -74,34 +69,30 @@ func relax(parsed patch.Patch) patch.Patch {
 	return relaxed
 }
 
-// mergeContent combines two edits of a base. The conflicts name the keys that both changed, and an empty name is the
-// whole file.
-func mergeContent(path string, base []byte, left []byte, right []byte) ([]byte, []string, error) {
+// mergeContent combines two edits of a base. The conflicts name the keys that both changed, where the result has the
+// value of the winner, and an empty name is the whole file. Text without keys is either merged or in conflict as a whole.
+func mergeContent(path string, base []byte, left []byte, right []byte, winner patch.Side) ([]byte, []string, error) {
 	if format, err := patch.DetectFormat(path); err == nil {
-		merged, conflicts, err := patch.MergeDocuments(format, base, left, right)
+		merged, conflicts, err := patch.SettleDocuments(format, base, left, right, winner)
+		names := make([]string, len(conflicts))
 
-		if err == nil && len(conflicts) == 0 {
-			return merged, nil, nil
+		for index, conflict := range conflicts {
+			names[index] = conflict.String()
 		}
 
-		if err == nil {
-			names := make([]string, len(conflicts))
-
-			for index, conflict := range conflicts {
-				names[index] = strings.Join(conflict.Path, ".")
-			}
-
-			return nil, names, errDiverged
-		}
+		return merged, names, err
 	}
 
 	merged, ok := mergeLines(splitLines(base), splitLines(left), splitLines(right))
 
-	if !ok {
-		return nil, []string{""}, errDiverged
+	switch {
+	case ok:
+		return merged, nil, nil
+	case winner == patch.SideRight:
+		return right, []string{""}, nil
+	default:
+		return left, []string{""}, nil
 	}
-
-	return merged, nil, nil
 }
 
 // sameContent compares by meaning where the format allows it.
@@ -116,9 +107,9 @@ func sameContent(path string, left []byte, right []byte) bool {
 		return false
 	}
 
-	difference, err := patch.DerivePatch(format, left, right)
+	same, err := patch.EqualDocuments(format, left, right)
 
-	return err == nil && len(difference.Operations) == 0
+	return err == nil && same
 }
 
 func splitLines(content []byte) [][]byte {
@@ -194,16 +185,20 @@ func destroys(path string, before []byte, after []byte) bool {
 	return (former-latter)*2 > former
 }
 
-// draftEntries returns the entries that could turn the present file at the destination into the merged one, best first.
-// The caller checks which one leads there, because layers above the destination can change the result.
-func draftEntries(
-	place generated.ChangePut,
-	own *configuration.OwnedEntry,
-	present text,
-	beneath *text,
-	merged text,
-) []generated.ChangePut {
-	entries := []generated.ChangePut{}
+// layer is what the application itself has for a path, in one environment or in all of them.
+type layer struct {
+	place generated.ChangePut
+
+	own *configuration.OwnedEntry
+
+	// inherited is the file without the layer's own patch.
+	inherited []byte
+}
+
+// amend returns the entry that turns the present file into the wanted one, or nil when the layer needs none. In a format
+// with semantic patches, a file replaces what it inherits only if it already did so, or if whole is true.
+func (layer layer) amend(present text, wanted text, whole bool) (*generated.ChangePut, error) {
+	place, own := layer.place, layer.own
 
 	if own != nil {
 		// Whoever limited or fixed the entry meant it for its present content as well.
@@ -219,98 +214,73 @@ func draftEntries(
 	}
 
 	if own != nil && own.Kind == generated.EntryKindFile {
-		content := merged.content
+		content, conflicts, err := mergeContent(
+			place.Path, present.content, own.Content, wanted.content, patch.SideLeft,
+		)
 
-		if !bytes.Equal(own.Content, present.content) {
-			combined, _, err := mergeContent(place.Path, present.content, own.Content, merged.content)
-
-			if err != nil {
-				return entries
-			}
-
-			content = combined
+		if err == nil && len(conflicts) > 0 {
+			err = &patch.Error{Code: patch.CodeConflict, Path: conflicts[0], Reason: "another layer decides this value"}
 		}
 
-		return append(entries, fileEntry(place, text{
-			content: content, executable: merged.executable, template: own.Template || merged.template,
-		}))
+		return fileEntry(place, text{
+			content: content, executable: wanted.executable, template: own.Template || wanted.template,
+		}), err
 	}
 
-	flagged := merged.executable == present.executable && merged.template == present.template
+	format, err := patch.DetectFormat(place.Path)
 
-	if flagged {
-		if own != nil && own.Kind == generated.EntryKindPatch {
-			if entry, ok := extendPatch(place, own.Patch, present.content, merged.content); ok {
-				entries = append(entries, entry)
-			}
+	if err != nil || whole {
+		return fileEntry(place, wanted), nil
+	}
 
-			if beneath != nil {
-				if entry, ok := extendPatch(place, nil, beneath.content, merged.content); ok {
-					entries = append(entries, entry)
-				}
-			}
-		} else if entry, ok := extendPatch(place, nil, present.content, merged.content); ok {
-			entries = append(entries, entry)
+	if wanted.executable != present.executable || wanted.template != present.template {
+		return nil, &patch.Error{Code: patch.CodeDocument, Reason: "a patch cannot change the properties of a file"}
+	}
+
+	var existing patch.Patch
+
+	if own != nil && own.Kind == generated.EntryKindPatch {
+		existing, err = patch.ParsePatch(own.Patch)
+
+		if err != nil {
+			return nil, err
 		}
 	}
 
-	return append(entries, fileEntry(place, merged))
+	amended, err := patch.AmendPatch(format, layer.inherited, existing, present.content, wanted.content)
+
+	if err != nil {
+		return nil, err
+	}
+
+	place.Kind = generated.EntryKindPatch
+
+	if len(amended.Operations) == 0 {
+		if own == nil {
+			return nil, nil
+		}
+
+		place.Mandatory, place.Include, place.Exclude = nil, nil, nil
+		place.Delete = new(true)
+
+		return &place, nil
+	}
+
+	encoded := json.RawMessage(encode(amended))
+	place.Patch = &encoded
+
+	return &place, nil
 }
 
-func fileEntry(place generated.ChangePut, merged text) generated.ChangePut {
-	content := string(merged.content)
+func fileEntry(place generated.ChangePut, wanted text) *generated.ChangePut {
+	content := string(wanted.content)
 
 	place.Kind = generated.EntryKindFile
 	place.File = &generated.FileInput{
-		Text: &content, Executable: &merged.executable, Template: &merged.template,
+		Text: &content, Executable: &wanted.executable, Template: &wanted.template,
 	}
 
-	return place
-}
-
-// extendPatch adds the difference to a patch. An operation that a new one replaces is left out.
-func extendPatch(
-	place generated.ChangePut,
-	existing []byte,
-	before []byte,
-	after []byte,
-) (generated.ChangePut, bool) {
-	format, err := patch.DetectFormat(place.Path)
-
-	if err != nil {
-		return place, false
-	}
-
-	difference, err := patch.DerivePatch(format, before, after)
-
-	if err != nil {
-		return place, false
-	}
-
-	combined := relax(difference)
-
-	if existing != nil {
-		former, err := patch.ParsePatch(existing)
-
-		if err != nil {
-			return place, false
-		}
-
-		kept := slices.DeleteFunc(former.Operations, func(operation patch.Operation) bool {
-			return slices.ContainsFunc(combined.Operations, func(other patch.Operation) bool {
-				return bytes.Equal(encode(operation.Path), encode(other.Path))
-			})
-		})
-
-		combined.Operations = append(kept, combined.Operations...)
-	}
-
-	encoded := json.RawMessage(encode(combined))
-
-	place.Kind = generated.EntryKindPatch
-	place.Patch = &encoded
-
-	return place, true
+	return &place
 }
 
 // digestText identifies the content that a change leads to.

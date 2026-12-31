@@ -337,9 +337,9 @@ func (handler *Handler) describeDetail(
 		return nil, err
 	}
 
-	destination := rules[change.ID].destination
+	route := rules[change.ID].route()
 
-	if destination == generated.LoopDestinationApplication {
+	if route.destination == generated.DestinationApplication {
 		detail.Destination.EnvironmentID = nil
 	}
 
@@ -363,7 +363,7 @@ func (handler *Handler) describeDetail(
 		return completeDetail(detail, conflicts), nil
 	}
 
-	found, err := evaluator.inspectChange(ctx, changes, destination)
+	found, err := evaluator.inspectChange(ctx, changes, route)
 
 	if err != nil {
 		return nil, err

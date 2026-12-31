@@ -543,7 +543,7 @@ func (handler *Handler) prepareDecision(
 		}
 
 		for _, path := range sortedKeys(groups) {
-			found, err := evaluator.inspectChange(ctx, groups[path], rules[groups[path][0].ID].destination)
+			found, err := evaluator.inspectChange(ctx, groups[path], rules[groups[path][0].ID].route())
 
 			if err != nil {
 				return err

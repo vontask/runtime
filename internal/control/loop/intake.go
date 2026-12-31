@@ -423,7 +423,7 @@ func initialState(row change, rule rule) (generated.LoopState, *string) {
 		return generated.LoopPending, nil
 	}
 
-	if deref(row.Action) == generated.LoopDriftRestore {
+	if deref(row.Action) == generated.DriftRestore {
 		return generated.LoopRestored, nil
 	}
 
@@ -469,7 +469,7 @@ func describeChange(report report, file release.File, found protocol.Change) cha
 	}
 
 	switch action := generated.LoopDrift(found.Action); action {
-	case generated.LoopDriftTolerate, generated.LoopDriftRestore, generated.LoopDriftEscalate:
+	case generated.DriftTolerate, generated.DriftRestore, generated.DriftEscalate:
 		row.Action = &action
 	}
 
@@ -723,7 +723,7 @@ func (handler *Handler) repeatChange(ctx context.Context, tx pgx.Tx, former chan
 	}
 
 	rule := rule{mode: row.Mode}
-	restored := deref(row.Action) == generated.LoopDriftRestore
+	restored := deref(row.Action) == generated.DriftRestore
 	ctx = access.Attach(ctx, principal)
 
 	switch {
@@ -757,7 +757,7 @@ func (handler *Handler) settlePath(ctx context.Context, tx pgx.Tx, report report
 	}
 
 	former := existing[0]
-	restored := deref(former.Action) == generated.LoopDriftRestore || deref(former.Ruling) == restore
+	restored := deref(former.Action) == generated.DriftRestore || deref(former.Ruling) == restore
 
 	settled := verdict{
 		state: former.State, reason: deref(former.Reason), message: deref(former.Message), draft: former.Draft,
