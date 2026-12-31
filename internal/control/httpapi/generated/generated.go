@@ -5444,6 +5444,24 @@ type FileExtract struct {
 	Target *string `json:"target,omitempty"`
 }
 
+// FileFetch defines model for FileFetch.
+type FileFetch struct {
+	// Digest A SHA-256 digest in lowercase hexadecimal.
+	Digest *ContentDigest `json:"digest,omitempty"`
+
+	// Managed Allow a change to files that the active release owns. See `FileChange`.
+	Managed *ManagedFlag `json:"managed,omitempty"`
+
+	// Path The destination file, an existing folder, or a folder path ending in `/`. An empty value selects the root of the live directory or volume.
+	Path string `json:"path"`
+
+	// Replace Replace a regular file at the destination.
+	Replace *bool `json:"replace,omitempty"`
+
+	// URL A public HTTP or HTTPS address. Credentials in the URL are refused.
+	URL string `json:"url"`
+}
+
 // FileInput Exactly one of `text` and `base64` is required. Content is limited to 1 MiB.
 type FileInput struct {
 	Base64     *string `json:"base64,omitempty"`
@@ -9873,6 +9891,12 @@ type ExtractFileParams struct {
 	Volume *VolumeFilter `form:"volume,omitempty" json:"volume,omitempty"`
 }
 
+// FetchFileParams defines parameters for FetchFile.
+type FetchFileParams struct {
+	// Volume Work in this volume instead of the live directory. Nothing in a volume belongs to a release, so `managed` has no effect there.
+	Volume *VolumeFilter `form:"volume,omitempty" json:"volume,omitempty"`
+}
+
 // CreateFolderParams defines parameters for CreateFolder.
 type CreateFolderParams struct {
 	// Volume Work in this volume instead of the live directory. Nothing in a volume belongs to a release, so `managed` has no effect there.
@@ -10658,6 +10682,9 @@ type DeleteFilesJSONRequestBody = FileDelete
 
 // ExtractFileJSONRequestBody defines body for ExtractFile for application/json ContentType.
 type ExtractFileJSONRequestBody = FileExtract
+
+// FetchFileJSONRequestBody defines body for FetchFile for application/json ContentType.
+type FetchFileJSONRequestBody = FileFetch
 
 // CreateFolderJSONRequestBody defines body for CreateFolder for application/json ContentType.
 type CreateFolderJSONRequestBody = FolderCreate
@@ -11450,6 +11477,9 @@ type ServerInterface interface {
 	// ExtractFile Unpack an archive into a folder.
 	// (POST /workspaces/{workspaceId}/instances/{instanceId}/files/extract)
 	ExtractFile(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, instanceID InstancePath, params ExtractFileParams)
+	// FetchFile Download a public HTTP or HTTPS address into a file or folder.
+	// (POST /workspaces/{workspaceId}/instances/{instanceId}/files/fetch)
+	FetchFile(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, instanceID InstancePath, params FetchFileParams)
 	// CreateFolder Create a folder in an existing one.
 	// (POST /workspaces/{workspaceId}/instances/{instanceId}/files/folders)
 	CreateFolder(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, instanceID InstancePath, params CreateFolderParams)
@@ -21105,6 +21135,57 @@ func (siw *ServerInterfaceWrapper) ExtractFile(w http.ResponseWriter, r *http.Re
 	handler.ServeHTTP(w, r)
 }
 
+// FetchFile operation middleware
+func (siw *ServerInterfaceWrapper) FetchFile(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "instanceId" -------------
+	var instanceID InstancePath
+
+	err = runtime.BindStyledParameterWithOptions("simple", "instanceId", r.PathValue("instanceId"), &instanceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "instanceId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params FetchFileParams
+
+	// ------------- Optional query parameter "volume" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "volume", r.URL.Query(), &params.Volume, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "volume"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "volume", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.FetchFile(w, r, workspaceID, instanceID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // CreateFolder operation middleware
 func (siw *ServerInterfaceWrapper) CreateFolder(w http.ResponseWriter, r *http.Request) {
 
@@ -28995,6 +29076,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/instances/{instanceId}/files/compress", wrapper.CompressFiles)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/instances/{instanceId}/files/extract", wrapper.ExtractFile)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/instances/{instanceId}/files/copy", wrapper.CopyFile)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/instances/{instanceId}/files/fetch", wrapper.FetchFile)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/instances/{instanceId}/files/mode", wrapper.ChangeFileMode)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/instances/{instanceId}/files/search", wrapper.SearchFiles)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/agents/{agentId}/usage", wrapper.GetAgentUsage)

@@ -3,6 +3,7 @@ package fleet_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"sync"
 	"testing"
@@ -11,6 +12,7 @@ import (
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/vontask/runtime/internal/control/fault"
 	"github.com/vontask/runtime/internal/control/fleet"
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
 	"github.com/vontask/runtime/internal/protocol"
@@ -177,6 +179,11 @@ func TestRelocationMovesOneWriterAndKeepsSourceData(t *testing.T) {
 	if found.State != generated.InstanceMigrationStateSettling || found.FinalTransferID == nil ||
 		found.SettleDeadline == nil {
 		t.Fatalf("after stop: %+v", found)
+	}
+
+	var moving *fault.Error
+	if err := fleet.CheckMoving(t.Context(), world.pool, source); !errors.As(err, &moving) || moving.Code != "instance_moving" {
+		t.Fatalf("CheckMoving during settling = %v", err)
 	}
 	finalID, finalRequest := world.transfers.last()
 	if finalID != *found.FinalTransferID || finalRequest.TreePass != "final" || !finalRequest.TreeCommit ||

@@ -23,7 +23,7 @@ failure, and losing one never affects a deployment. The channel that carries ses
 | `console.read` | Follow, read, and search output |
 | `console.write` | Send commands |
 | `file.read` | List and search folders, and read or download files |
-| `file.write` | Change files that the active release does not own, including copying them and changing their mode |
+| `file.write` | Change files that the active release does not own, including copying, fetching, and changing their mode |
 | `file.write` and `config.write` | Change files that it does own |
 | `secret.reveal`, as well as `file.read` | Read a file that Runtime wrote variables into, or search its content |
 | `secret.reveal`, as well as `file.write` | Copy a file that Runtime wrote variables into, or change its mode |
@@ -114,6 +114,24 @@ managed or rendered if anything inside it is.
 - **Transfers.** `file-transfers.md` defines uploads and downloads that resume, are always verified, and follow limits
   set by the operator. The dashboard and the CLI use them. They keep the rules of this guide for paths, permissions,
   managed files, and placement.
+- **Remote fetch.** An HTTP or HTTPS address can be downloaded directly into a file or folder of the live directory or a
+  volume. The agent connects to the source, so the content never passes through the control plane. Only `http` and
+  `https` are accepted; `file`, `data`, `ftp`, and other schemes, and addresses with a user or password, are refused.
+  Environment proxies are ignored. Loopback, private, link-local, carrier-grade NAT, multicast, unspecified,
+  documentation, and other reserved addresses are refused, as are IPv4-mapped and zoned IPv6 addresses, both as
+  literals and after name resolution. Every redirect, of which at most five are followed, is checked again, and the
+  client dials only the addresses it validated so a changed DNS answer cannot reach another address. The destination
+  may be a file path, an existing folder, or a folder with a trailing slash; a folder takes the last segment of the
+  address path, decoded, as the file name, and an empty path selects the root of the live directory or volume. The
+  address must name a usable file when a folder is selected. Only a 2xx answer is accepted. Content is staged under a
+  temporary name beside the destination with the free-space headroom and the operator's upload size limit,
+  `RUNTIME_TRANSFER_LIMIT_BYTES`, and its SHA-256 digest and size are computed as it arrives; when the request names a
+  `digest`, different content fails with `file_changed`. The staged file is renamed into place only when complete,
+  under the same replacement, managed-change, permission, hold, moving, and deployment-lock rules as an upload. A
+  failure, refusal, or cancellation deletes the temporary file and leaves the previous destination. A file that
+  happens to be an archive is stored as it arrives and is never extracted; use the archive operation to unpack it.
+  Dialling allows 10 seconds, a response header 30 seconds, each read or write 60 seconds of inactivity, and the
+  request shares the 6-hour session limit. Concurrent fetches count against the session limits.
 - **Content in one request.** `GET` and `PUT /files/content` remain for agents without the capability `transfers`, and
   for small files. An upload follows the operator's limit as well. Its content is written under a temporary name and
   takes its real one only once all of it has arrived and matches the digest, if one was given. An interrupted request
@@ -158,8 +176,8 @@ possible. Each one names the person, the instance, and the session or transfer.
 | `console.command_sent` | Before the agent receives the command. The text is never recorded, because it may hold a secret |
 | `file.read`, `file.downloaded` | Before content is returned, with the path, size, and whether it was rendered |
 | `file.searched` | Before results of a search are returned, with the root path, whether content was searched, the filters used, the limit, and the number of matches. The search text is not recorded |
-| `file.change_requested` | Before the agent receives a change, with its paths and the policies that allowed it. For an upload as a transfer, when it begins |
-| `file.written`, `file.uploaded`, `file.folder_created`, `file.moved`, `file.deleted`, `file.compressed`, `file.extracted`, `file.copied`, `file.mode_changed` | After the change |
+| `file.change_requested` | Before the agent receives a change, with its paths and the policies that allowed it. For an upload as a transfer, when it begins. For a fetch, the source is recorded only as its scheme and host, never its path or query |
+| `file.written`, `file.uploaded`, `file.folder_created`, `file.moved`, `file.deleted`, `file.compressed`, `file.extracted`, `file.copied`, `file.fetched`, `file.mode_changed` | After the change |
 
 A change whose connection was lost leaves the request without a result. The agent journals every change it makes as
 `instance.file_changed` with the same session, so the outcome reaches the log once it reconnects. Listings are recorded
@@ -199,7 +217,8 @@ A comment arrives every 15 seconds while there is no output. A client should rec
 **Sending a command.** `POST /console/commands` answers `204` once the application's input has accepted the line. Its
 effect, if any, appears in the stream.
 
-**Files.** The other endpoints are ordinary requests that answer with JSON. Begin an upload or a download with
+**Files.** The other endpoints are ordinary requests that answer with JSON. A remote fetch is `POST /files/fetch` with
+an address and destination, and reports the result as a change. Begin an upload or a download with
 `POST /files/transfers`. For a download, wait until the transfer has a `partSize`, and then link to its content on the
 same origin. It is always an attachment, so a file is never displayed on Runtime's origin. If an agent is too old, the
 request fails with `transfer_unsupported`. Then link to `GET /files/content?path=…` instead, and upload with a `PUT` to
@@ -222,6 +241,11 @@ can calculate one.
 | `file_exists`, `file_changed` | 409 | Ask before replacing the file, or check what changed before repeating a copy or search |
 | `mode_invalid` | 422 | The requested mode is not between `000` and `777` |
 | `secret_protected` | 403 | The file may contain secrets, and the person may not reveal them |
+| `url_invalid`, `url_scheme`, `url_credentials` | 422 | The address is malformed, is not HTTP or HTTPS, or contains a user or password |
+| `address_forbidden` | 422 | The address is private, local, reserved, or mapped |
+| `redirect_limit` | 422 | The source redirects more than five times |
+| `fetch_failed` | 502 | The source refused the request, answered with an error, or could not be reached |
+| `fetch_timeout` | 504 | The source did not answer, or stopped sending, within its time limit |
 | `session_limit` | 429 | Too many sessions are open |
 
 ## SFTP

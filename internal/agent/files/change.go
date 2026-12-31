@@ -38,6 +38,11 @@ type Staged struct {
 	Size   int64
 }
 
+// Path returns the destination path of the staged content.
+func (staged *Staged) Path() string {
+	return path.Join(staged.parent.path, staged.name)
+}
+
 // Discard deletes what was not put in place.
 func (staged *Staged) Discard() {
 	if staged.temporary != "" {

@@ -3,6 +3,7 @@ package command_test
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"net/http"
 	"net/url"
 	"os"
@@ -58,6 +59,43 @@ func TestConsoleGivesUpReconnecting(test *testing.T) {
 
 	if result.code != 9 || len(stub.recorded()) != 6 {
 		test.Errorf("follow: %d after %d calls", result.code, len(stub.recorded()))
+	}
+}
+
+func TestFileFetchSendsTheAddressAndDestination(test *testing.T) {
+	stub := newFake(test, func(received call) reply {
+		return automatic(received)
+	})
+	digest := strings.Repeat("a", 64)
+	result := stub.session(test).exec(
+		"file", "fetch", firstID, "https://example.com/file.jar", "plugins/file.jar",
+		"--replace", "--managed", "--digest", digest,
+	)
+
+	if result.code != 0 {
+		test.Fatalf("fetch: %d %s", result.code, result.errors)
+	}
+
+	var sent call
+
+	for _, received := range stub.recorded() {
+		if received.route.Operation.OperationID == "fetchFile" {
+			sent = received
+		}
+	}
+
+	if sent.method != http.MethodPost || sent.route.Operation.OperationID != "fetchFile" {
+		test.Fatalf("fetch request was not sent: %+v", stub.recorded())
+	}
+
+	var body map[string]any
+	if err := json.Unmarshal([]byte(sent.body), &body); err != nil {
+		test.Fatal(err)
+	}
+
+	if body["url"] != "https://example.com/file.jar" || body["path"] != "plugins/file.jar" ||
+		body["replace"] != true || body["managed"] != true || body["digest"] != digest {
+		test.Errorf("fetch body = %v", body)
 	}
 }
 

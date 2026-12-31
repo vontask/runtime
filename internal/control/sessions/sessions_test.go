@@ -722,6 +722,29 @@ func TestFileOperationsAcrossServers(t *testing.T) {
 	controltest.Refuse(t, operator, "mode_invalid", post, files+"/mode", object{"path": "src/a.txt", "mode": 0o1000})
 	controltest.Refuse(t, operator, "path_invalid", post, files+"/mode", object{"path": ".", "mode": 0o700})
 
+	// A remote fetch is checked before any request reaches the agent, and the agent refuses internal addresses.
+	controltest.Refuse(t, operator, "url_scheme", post, files+"/fetch", object{"url": "file:///etc/passwd", "path": "x"})
+	controltest.Refuse(t, operator, "url_credentials", post, files+"/fetch", object{
+		"url": "http://user:pass@example.com/x", "path": "x",
+	})
+	controltest.Refuse(t, operator, "address_forbidden", post, files+"/fetch", object{
+		"url": "http://127.0.0.1/x", "path": "x",
+	})
+	controltest.Refuse(t, operator, "url_invalid", post, files+"/fetch", object{"url": "not a url", "path": "x"})
+	controltest.Refuse(t, viewer, "forbidden", post, files+"/fetch", object{
+		"url": "http://example.invalid/x", "path": "fetched.bin",
+	})
+	refusedFetch := controltest.Refuse(t, operator, "address_forbidden", post, files+"/fetch", object{
+		"url": "http://localhost:1/secret-path?token=secret-token", "path": "fetched.bin",
+	})
+	if strings.Contains(refusedFetch.Message, "secret-token") || strings.Contains(refusedFetch.Message, "localhost") {
+		t.Errorf("a refusal repeated the address: %q", refusedFetch.Message)
+	}
+	if audits := string(e.root.Send(t, get, e.prefix+"/audit?action=file.change_requested&outcome=succeeded", nil).Body); !strings.Contains(audits, `"url":"http://localhost:1"`) ||
+		strings.Contains(audits, "secret-token") || strings.Contains(audits, "secret-path") {
+		t.Errorf("fetch audit: %s", audits)
+	}
+
 	controltest.Refuse(t, operator, "path_managed", post, files+"/copy", object{"path": "settings.txt", "target": "settings-copy.txt"})
 	controltest.Expect[any](t, operator, 200, post, files+"/copy", object{
 		"path": "settings.txt", "target": "settings-copy.txt", "managed": true,
@@ -781,6 +804,19 @@ func TestFileOperationsAcrossServers(t *testing.T) {
 	controltest.Refuse(t, operator, "approval_required", post, files+"/mode", object{
 		"path": "settings.txt", "mode": 0o600, "managed": true,
 	})
+	controltest.Refuse(t, operator, "approval_required", post, files+"/fetch", object{
+		"url": "http://example.invalid/x", "path": "settings.txt", "managed": true,
+	})
+
+	// An administrative hold refuses a fetch before the source is contacted, and releasing it allows access again.
+	instanceID := uuid.MustParse(e.instance[strings.LastIndex(e.instance, "/")+1:])
+	hold := controltest.Expect[generated.Hold](t, e.root, 201, post, e.prefix+"/holds", object{
+		"instanceId": instanceID, "reason": "investigation",
+	})
+	controltest.Refuse(t, operator, "instance_held", post, files+"/fetch", object{
+		"url": "http://example.invalid/x", "path": "held.bin",
+	})
+	controltest.Expect[any](t, e.root, 200, post, e.prefix+"/holds/"+hold.ID.String()+"/release", object{})
 
 	// Withdrawing the grant ends access to every file operation at once.
 	grants := controltest.Expect[generated.GrantPage](t, e.root, 200, get, e.prefix+"/grants", nil)
@@ -797,6 +833,7 @@ func TestFileOperationsAcrossServers(t *testing.T) {
 		{get, files + "/search?name=a", nil},
 		{post, files + "/copy", object{"path": "src/a.txt", "target": "denied.txt"}},
 		{post, files + "/mode", object{"path": "src/a.txt", "mode": 0o644}},
+		{post, files + "/fetch", object{"url": "http://example.invalid/x", "path": "denied.bin"}},
 	} {
 		controltest.Refuse(t, nora, "not_found", call.method, call.path, call.body)
 	}

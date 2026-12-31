@@ -126,6 +126,8 @@ const (
 	FileMode FileAction = "mode"
 
 	FileSearch FileAction = "search"
+
+	FileFetch FileAction = "fetch"
 )
 
 // FileRequest is one action below an instance's live directory or one of its volumes. An empty path is that directory.
@@ -163,6 +165,9 @@ type FileRequest struct {
 
 	// Filter narrows what a search returns.
 	Filter *FileFilter `json:"filter,omitempty"`
+
+	// URL is the public HTTP or HTTPS address that a fetch reads.
+	URL string `json:"url,omitempty"`
 }
 
 // FileFilter says which entries a search returns. A filter with no conditions would match everything.

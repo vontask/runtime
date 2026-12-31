@@ -4603,6 +4603,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/workspaces/{workspaceId}/instances/{instanceId}/files/fetch": {
+        parameters: {
+            query?: {
+                /** @description Work in this volume instead of the live directory. Nothing in a volume belongs to a release, so `managed` has no effect there. */
+                volume?: components["parameters"]["VolumeFilter"];
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                instanceId: components["parameters"]["InstancePath"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Download a public HTTP or HTTPS address into a file or folder.
+         * @description Needs `file.write`, and `config.write` with `managed`. The instance's agent downloads the address itself, so the content does not pass through the server. Only HTTP and HTTPS are accepted; credentials in the address, private, loopback, link-local, multicast, unspecified, carrier-grade NAT, and IPv4-mapped addresses are refused before any connection, after name resolution, and on every redirect. Environment proxies are ignored. A destination folder, written with a trailing slash or already present, takes the last segment of the address path as the file name; an empty path selects the root of the live directory or volume. At most 5 redirects are followed. Content is staged beside the destination, checked against the operator's upload size limit and `digest` when given, and renamed into place only when complete. Existing files are replaced only with `replace`. An archive is stored as it arrives and is not extracted. See `FileChange` for the rules that every change follows; a fetch counts every publication policy.
+         */
+        post: operations["fetchFile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/workspaces/{workspaceId}/instances/{instanceId}/files/mode": {
         parameters: {
             query?: {
@@ -9891,6 +9917,19 @@ export interface components {
             target: components["schemas"]["LivePath"];
             /**
              * @description Replace a regular file at the target.
+             * @default false
+             */
+            replace?: boolean;
+            managed?: components["schemas"]["ManagedFlag"];
+        };
+        FileFetch: {
+            /** @description A public HTTP or HTTPS address. Credentials in the URL are refused. */
+            url: string;
+            /** @description The destination file, an existing folder, or a folder path ending in `/`. An empty value selects the root of the live directory or volume. */
+            path: string;
+            digest?: components["schemas"]["ContentDigest"];
+            /**
+             * @description Replace a regular file at the destination.
              * @default false
              */
             replace?: boolean;
@@ -18821,6 +18860,37 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["FileCopy"];
+            };
+        };
+        responses: {
+            /** @description The change was made */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileChange"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    fetchFile: {
+        parameters: {
+            query?: {
+                /** @description Work in this volume instead of the live directory. Nothing in a volume belongs to a release, so `managed` has no effect there. */
+                volume?: components["parameters"]["VolumeFilter"];
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                instanceId: components["parameters"]["InstancePath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FileFetch"];
             };
         };
         responses: {

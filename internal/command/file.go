@@ -59,8 +59,8 @@ func (cli *console) files() *cobra.Command {
 		cli.fileList(find, &volume), cli.fileRead(find, &volume), cli.fileWrite(find, &volume),
 		cli.fileDownload(find, &volume), cli.fileUpload(find, &volume), cli.fileFolder(find, &volume),
 		cli.fileMove(find, &volume), cli.fileDelete(find, &volume), cli.fileCompress(find, &volume),
-		cli.fileExtract(find, &volume), cli.fileCopy(find, &volume), cli.fileMode(find, &volume),
-		cli.fileSearch(find, &volume),
+		cli.fileExtract(find, &volume), cli.fileCopy(find, &volume), cli.fileFetch(find, &volume),
+		cli.fileMode(find, &volume), cli.fileSearch(find, &volume),
 	)
 
 	parent.Long = "Work with the files in an instance's live directory.\n\n" +
@@ -490,6 +490,34 @@ func (cli *console) fileCopy(find located, volume *string) *cobra.Command {
 		})
 
 	cmd.Flags().BoolVar(&replace, "replace", false, "replace a file at the target")
+	allowManaged(cmd, &managed)
+
+	return cmd
+}
+
+func (cli *console) fileFetch(find located, volume *string) *cobra.Command {
+	var replace, managed bool
+	var digest string
+
+	var cmd *cobra.Command
+
+	cmd = shown(cli, "fetch <instance> <url> <path>", "Download a public HTTP or HTTPS address into a file or folder.",
+		3, fileChanges, func(ctx context.Context, arguments []string) (*http.Response, error) {
+			api, space, found, err := find(ctx, arguments[0])
+
+			if err != nil {
+				return nil, err
+			}
+
+			return api.FetchFile(ctx, space, found, &client.FetchFileParams{Volume: volume}, client.FileFetch{
+				URL: arguments[1], Path: arguments[2], Digest: changed(cmd, "digest", &digest),
+				Replace: &replace, Managed: &managed,
+			})
+		})
+
+	cmd.Example = "  runtime file fetch lobby-1 https://example.com/server.jar plugins/server.jar"
+	cmd.Flags().BoolVar(&replace, "replace", false, "replace a file at the destination")
+	cmd.Flags().StringVar(&digest, "digest", "", "the SHA-256 digest that the content must have")
 	allowManaged(cmd, &managed)
 
 	return cmd

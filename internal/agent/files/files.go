@@ -17,6 +17,7 @@ import (
 	"syscall"
 	"unicode/utf8"
 
+	"github.com/vontask/runtime/internal/outbound"
 	"github.com/vontask/runtime/internal/protocol"
 	"github.com/vontask/runtime/internal/release"
 )
@@ -93,12 +94,16 @@ type Options struct {
 
 	// Mark records an unfinished file before it exists, so that a later start can delete it. It returns what forgets it.
 	Mark func(path string) (func(), error)
+
+	// Fetcher reads a remote address for a fetch. Nil uses the guarded client that refuses internal addresses.
+	Fetcher *outbound.Client
 }
 
 // Tree is an open live directory.
 type Tree struct {
 	root    *os.Root
 	options Options
+	fetcher *outbound.Client
 }
 
 // Open opens the directory, which must exist and must not be a link.
@@ -123,7 +128,12 @@ func Open(location string, options Options) (*Tree, error) {
 		options.Mark = func(string) (func(), error) { return func() {}, nil }
 	}
 
-	return &Tree{root: root, options: options}, nil
+	fetcher := options.Fetcher
+	if fetcher == nil {
+		fetcher = outbound.NewClient(nil)
+	}
+
+	return &Tree{root: root, options: options, fetcher: fetcher}, nil
 }
 
 // Root describes the open directory, which may have been moved since.

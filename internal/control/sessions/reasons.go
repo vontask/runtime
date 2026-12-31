@@ -44,6 +44,14 @@ var statuses = map[string]int{
 	"filter_invalid":     http.StatusUnprocessableEntity,
 	"secret_protected":   http.StatusForbidden,
 	"insufficient_space": http.StatusInsufficientStorage,
+
+	"url_invalid":       http.StatusUnprocessableEntity,
+	"url_scheme":        http.StatusUnprocessableEntity,
+	"url_credentials":   http.StatusUnprocessableEntity,
+	"address_forbidden": http.StatusUnprocessableEntity,
+	"redirect_limit":    http.StatusUnprocessableEntity,
+	"fetch_failed":      http.StatusBadGateway,
+	"fetch_timeout":     http.StatusGatewayTimeout,
 }
 
 // translate turns the end of a stream into what the caller may be told.

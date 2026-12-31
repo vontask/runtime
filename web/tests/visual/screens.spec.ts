@@ -967,6 +967,19 @@ const SCREENS: readonly Screen[] = [
         },
     },
     {
+        name: "files-fetch",
+        path: `${PEER}/files`,
+        act: async page => {
+            await page.getByRole("button", {name: "Fetch from URL"}).click();
+
+            const dialog = page.getByRole("dialog");
+
+            await dialog.getByLabel("Address").fill("https://example.com/server.jar");
+            await dialog.getByLabel("File name").fill("server.jar");
+            await expect(dialog.getByText("Local, private, and reserved network addresses are refused")).toBeVisible();
+        },
+    },
+    {
         name: "files-mode",
         path: `${PEER}/files`,
         act: async page => {

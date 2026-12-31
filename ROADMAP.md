@@ -515,7 +515,17 @@ The API document and the ledger of audit actions are shared. The first workstrea
 - [x] SFTP for conventional clients and scripts, with Runtime identities, instance permissions, and auditing. Runtime
   itself never depends on it
 - [x] Personal SSH keys for file access
-- [ ] Fetching a remote file into an instance, with internal addresses refused
+- [x] Fetching a remote file into an instance, with internal addresses refused. **Verified:** an agent-side guarded
+  client accepts only HTTP and HTTPS, refuses credentials in the address, proxies, private, loopback, link-local,
+  carrier-grade NAT, multicast, unspecified, reserved, IPv4-mapped, zoned, and post-resolution addresses on every
+  redirect, stages content atomically with size, digest, cancellation, cleanup, managed, held, and moving rules, and
+  serves the API, CLI, and dashboard (`internal/outbound/fetch_test.go`,
+  `internal/agent/files/fetch_test.go`, `internal/agent/operations_test.go::TestSessionFetchesRemoteFiles`,
+  `internal/agent/operations_test.go::TestSessionFetchRefusesInternalAddresses`,
+  `internal/control/sessions/sessions_test.go::TestFileOperationsAcrossServers`,
+  `internal/control/fleet/migrations_test.go::TestRelocationMovesOneWriterAndKeepsSourceData`,
+  `internal/command/session_test.go::TestFileFetchSendsTheAddressAndDestination`,
+  `web/tests/unit/files.test.ts`, `web/tests/visual/screens.spec.ts`)
 - [ ] Data paths a template or administrator protects from delegated users
 - [x] Live file changes subject to ownership, permissions, and governance
 - [ ] Live file changes subject to Loop

@@ -42,6 +42,37 @@ export function checkName(name: string): string | undefined {
     return /[/\\]/.test(name) ? "A name cannot contain a slash." : undefined;
 }
 
+/** Explains why a remote address cannot be fetched here. The agent and server apply the final address rules. */
+export function checkFetchURL(address: string): string | undefined {
+    const trimmed: string = address.trim();
+
+    if (trimmed === "") {
+        return "Enter a public HTTP or HTTPS address.";
+    }
+
+    if (trimmed.length > 4096) {
+        return "The address is longer than 4,096 characters.";
+    }
+
+    let parsed: URL;
+
+    try {
+        parsed = new URL(trimmed);
+    } catch {
+        return "Enter a complete HTTP or HTTPS address.";
+    }
+
+    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+        return "Only HTTP and HTTPS addresses can be fetched.";
+    }
+
+    if (parsed.username !== "" || parsed.password !== "") {
+        return "The address must not contain a user or password.";
+    }
+
+    return undefined;
+}
+
 export function formatMode(mode: number): string {
     return mode.toString(8).padStart(3, "0");
 }

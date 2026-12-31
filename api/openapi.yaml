@@ -4200,6 +4200,35 @@ paths:
         '200': {description: The change was made, content: {application/json: {schema: {$ref: '#/components/schemas/FileChange'}}}}
         default: {$ref: '#/components/responses/Error'}
 
+  /workspaces/{workspaceId}/instances/{instanceId}/files/fetch:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/InstancePath'
+      - $ref: '#/components/parameters/VolumeFilter'
+    post:
+      operationId: fetchFile
+      x-audit: file.fetched
+      x-rate-limit: expensive
+      tags: [sessions]
+      summary: Download a public HTTP or HTTPS address into a file or folder.
+      description: >-
+        Needs `file.write`, and `config.write` with `managed`. The instance's agent downloads the address itself, so
+        the content does not pass through the server. Only HTTP and HTTPS are accepted; credentials in the address,
+        private, loopback, link-local, multicast, unspecified, carrier-grade NAT, and IPv4-mapped addresses are refused
+        before any connection, after name resolution, and on every redirect. Environment proxies are ignored. A
+        destination folder, written with a trailing slash or already present, takes the last segment of the address path
+        as the file name; an empty path selects the root of the live directory or volume. At most 5 redirects are
+        followed. Content is staged beside the destination, checked against the operator's upload size limit and
+        `digest` when given, and renamed into place only when complete. Existing files are replaced only with `replace`.
+        An archive is stored as it arrives and is not extracted. See `FileChange` for the rules that every change
+        follows; a fetch counts every publication policy.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/FileFetch'}}}
+      responses:
+        '200': {description: The change was made, content: {application/json: {schema: {$ref: '#/components/schemas/FileChange'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
   /workspaces/{workspaceId}/instances/{instanceId}/files/mode:
     parameters:
       - $ref: '#/components/parameters/WorkspaceId'
@@ -9365,6 +9394,15 @@ components:
         path: {$ref: '#/components/schemas/LivePath'}
         target: {$ref: '#/components/schemas/LivePath'}
         replace: {type: boolean, default: false, description: Replace a regular file at the target.}
+        managed: {$ref: '#/components/schemas/ManagedFlag'}
+    FileFetch:
+      type: object
+      required: [url, path]
+      properties:
+        url: {type: string, minLength: 1, maxLength: 4096, description: 'A public HTTP or HTTPS address. Credentials in the URL are refused.'}
+        path: {type: string, maxLength: 1024, description: 'The destination file, an existing folder, or a folder path ending in `/`. An empty value selects the root of the live directory or volume.'}
+        digest: {$ref: '#/components/schemas/ContentDigest'}
+        replace: {type: boolean, default: false, description: Replace a regular file at the destination.}
         managed: {$ref: '#/components/schemas/ManagedFlag'}
     FileMode:
       type: object

@@ -11,7 +11,7 @@ import {Dialog, Form} from "@/ui/dialog";
 import {Icon} from "@/ui/icon";
 import {Pending} from "@/ui/notice";
 
-import {CreateDialog, type FilePlace} from "./file-dialogs";
+import {CreateDialog, FetchDialog, type FilePlace} from "./file-dialogs";
 import {DownloadList, useDownloads} from "./file-download";
 import {FilePage} from "./file-editor";
 import {FileList} from "./file-list";
@@ -239,6 +239,7 @@ function FolderPage({place, queue, onOpen}: FolderProps): ReactElement {
     const {instance, access, folder, volume, download} = place;
     const {id} = useWorkspace();
     const [creating, setCreateKind] = useState<"file" | "folder">();
+    const [fetching, setFetching] = useState(false);
     const [searching, setSearching] = useState(false);
     const [hovered, setDropHovered] = useState(false);
     const chooser = useRef<HTMLInputElement>(null);
@@ -287,6 +288,7 @@ function FolderPage({place, queue, onOpen}: FolderProps): ReactElement {
                         </Button>
                         <Button icon="add" onClick={() => setCreateKind("file")}>New file</Button>
                         <Button icon="group" onClick={() => setCreateKind("folder")}>New folder</Button>
+                        <Button icon="download" onClick={() => setFetching(true)}>Fetch from URL</Button>
                         <input
                             ref={chooser}
                             type="file"
@@ -343,6 +345,7 @@ function FolderPage({place, queue, onOpen}: FolderProps): ReactElement {
                     onClose={() => setCreateKind(undefined)}
                 />
             )}
+            {fetching && <FetchDialog place={place} onClose={() => setFetching(false)} />}
         </div>
     );
 }

@@ -634,7 +634,7 @@ archives with each request. An agent applies the lower one if it has its own.
 
 | Setting | Where | Default |
 | --- | --- | --- |
-| `RUNTIME_TRANSFER_LIMIT_BYTES` | Server | None. The largest file or tree |
+| `RUNTIME_TRANSFER_LIMIT_BYTES` | Server | None. The largest file or tree, and the largest file that a remote fetch may store |
 | `RUNTIME_ASSET_LIMIT_BYTES` | Server | 20 GiB. The largest asset |
 | `RUNTIME_TRANSFER_ROUTES` | Server | `direct,storage,relay`. The relay is always allowed |
 | `RUNTIME_TRANSFER_PARTS` | Server | 4 parts in flight for each transfer |

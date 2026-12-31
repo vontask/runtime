@@ -231,6 +231,21 @@ func movingMigration(ctx context.Context, source database.Source, instance uuid.
 	return moving, nil
 }
 
+// CheckMoving refuses an action while a relocation holds an instance between machines.
+func CheckMoving(ctx context.Context, source database.Source, instance uuid.UUID) error {
+	moving, err := movingMigration(ctx, source, instance)
+
+	if err != nil {
+		return err
+	}
+
+	if moving {
+		return fault.Conflict("instance_moving", "The instance is moving between machines. Try again after the move.")
+	}
+
+	return nil
+}
+
 func checkCommand(found subject) error {
 	offered := provider{Capabilities: found.capabilities}
 

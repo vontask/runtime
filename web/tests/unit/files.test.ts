@@ -17,6 +17,7 @@ import {sortEntries} from "@/features/sessions/file-list";
 import {
     buildAddress,
     checkArchive,
+    checkFetchURL,
     checkName,
     cleanFolder,
     formatMode,
@@ -100,6 +101,13 @@ it("reads and builds paths", () => {
         .toEqual([undefined, undefined, undefined, undefined]);
 
     expect([checkArchive("w.tar.gz"), checkArchive("w.tar")]).toEqual([true, false]);
+    expect(checkFetchURL("https://example.com/file.jar")).toBeUndefined();
+    expect(checkFetchURL("http://example.com:8080/a?b=c")).toBeUndefined();
+    expect(checkFetchURL("")).toBeDefined();
+    expect(checkFetchURL("file:///etc/passwd")).toBe("Only HTTP and HTTPS addresses can be fetched.");
+    expect(checkFetchURL("data:text/plain,hello")).toBe("Only HTTP and HTTPS addresses can be fetched.");
+    expect(checkFetchURL("http://user:pass@example.com/file")).toBe("The address must not contain a user or password.");
+    expect(checkFetchURL("not a url")).toBe("Enter a complete HTTP or HTTPS address.");
     expect(buildAddress("w", "i", {path: "a&b=c#d.txt"})).toMatch(/content\?path=a%26b%3Dc%23d\.txt$/);
     expect(buildAddress("w", "i", {path: "l.dat", volume: "world"})).toMatch(/content\?path=l\.dat&volume=world$/);
     expect(writeSearch({path: "", volume: undefined})).toEqual({});

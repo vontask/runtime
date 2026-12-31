@@ -35,6 +35,35 @@ const TEXTS: Readonly<Record<string, SessionText>> = {
         title: "This file cannot be shown as text",
         detail: "It holds something other than UTF-8 text. You can download it instead.",
     },
+    address_forbidden: {
+        title: "This address is not on the public internet",
+        detail: "Runtime refuses loopback, private, link-local, carrier-grade NAT, multicast, unspecified, and mapped "
+            + "addresses, including after a redirect.",
+    },
+    fetch_failed: {
+        title: "The source could not be fetched",
+        detail: "It may be unavailable, refused the request, or answer with an error. Nothing was saved.",
+    },
+    fetch_timeout: {
+        title: "The source stopped answering",
+        detail: "Its connection or response took too long. Nothing was saved.",
+    },
+    redirect_limit: {
+        title: "The source redirects too often",
+        detail: "Runtime follows at most five redirects. Use the final address instead.",
+    },
+    url_credentials: {
+        title: "The address contains a sign-in",
+        detail: "Remove the user or password from the URL. Runtime does not send credentials when fetching.",
+    },
+    url_invalid: {
+        title: "This is not a valid address",
+        detail: "Enter a complete HTTP or HTTPS URL of at most 4,096 characters.",
+    },
+    url_scheme: {
+        title: "Only HTTP and HTTPS can be fetched",
+        detail: "File, data, FTP, and other schemes are refused.",
+    },
     file_too_large: {
         title: "This file is too large",
         detail: "Text can be shown and edited up to 1 MiB, and larger files can be uploaded and downloaded. Copies are "

@@ -5445,6 +5445,24 @@ type FileExtract struct {
 	Target *string `json:"target,omitempty"`
 }
 
+// FileFetch defines model for FileFetch.
+type FileFetch struct {
+	// Digest A SHA-256 digest in lowercase hexadecimal.
+	Digest *ContentDigest `json:"digest,omitempty"`
+
+	// Managed Allow a change to files that the active release owns. See `FileChange`.
+	Managed *ManagedFlag `json:"managed,omitempty"`
+
+	// Path The destination file, an existing folder, or a folder path ending in `/`. An empty value selects the root of the live directory or volume.
+	Path string `json:"path"`
+
+	// Replace Replace a regular file at the destination.
+	Replace *bool `json:"replace,omitempty"`
+
+	// URL A public HTTP or HTTPS address. Credentials in the URL are refused.
+	URL string `json:"url"`
+}
+
 // FileInput Exactly one of `text` and `base64` is required. Content is limited to 1 MiB.
 type FileInput struct {
 	Base64     *string `json:"base64,omitempty"`
@@ -9874,6 +9892,12 @@ type ExtractFileParams struct {
 	Volume *VolumeFilter `form:"volume,omitempty" json:"volume,omitempty"`
 }
 
+// FetchFileParams defines parameters for FetchFile.
+type FetchFileParams struct {
+	// Volume Work in this volume instead of the live directory. Nothing in a volume belongs to a release, so `managed` has no effect there.
+	Volume *VolumeFilter `form:"volume,omitempty" json:"volume,omitempty"`
+}
+
 // CreateFolderParams defines parameters for CreateFolder.
 type CreateFolderParams struct {
 	// Volume Work in this volume instead of the live directory. Nothing in a volume belongs to a release, so `managed` has no effect there.
@@ -10659,6 +10683,9 @@ type DeleteFilesJSONRequestBody = FileDelete
 
 // ExtractFileJSONRequestBody defines body for ExtractFile for application/json ContentType.
 type ExtractFileJSONRequestBody = FileExtract
+
+// FetchFileJSONRequestBody defines body for FetchFile for application/json ContentType.
+type FetchFileJSONRequestBody = FileFetch
 
 // CreateFolderJSONRequestBody defines body for CreateFolder for application/json ContentType.
 type CreateFolderJSONRequestBody = FolderCreate
@@ -13024,6 +13051,24 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/extract (the `ExtractFile` operationId).
 	ExtractFile(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *ExtractFileParams, body ExtractFileJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// FetchFileWithBody Download a public HTTP or HTTPS address into a file or folder.
+	//
+	// Needs `file.write`, and `config.write` with `managed`. The instance's agent downloads the address itself, so the content does not pass through the server. Only HTTP and HTTPS are accepted; credentials in the address, private, loopback, link-local, multicast, unspecified, carrier-grade NAT, and IPv4-mapped addresses are refused before any connection, after name resolution, and on every redirect. Environment proxies are ignored. A destination folder, written with a trailing slash or already present, takes the last segment of the address path as the file name; an empty path selects the root of the live directory or volume. At most 5 redirects are followed. Content is staged beside the destination, checked against the operator's upload size limit and `digest` when given, and renamed into place only when complete. Existing files are replaced only with `replace`. An archive is stored as it arrives and is not extracted. See `FileChange` for the rules that every change follows; a fetch counts every publication policy.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/fetch (the `FetchFile` operationId).
+	FetchFileWithBody(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *FetchFileParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// FetchFile Download a public HTTP or HTTPS address into a file or folder.
+	//
+	// Needs `file.write`, and `config.write` with `managed`. The instance's agent downloads the address itself, so the content does not pass through the server. Only HTTP and HTTPS are accepted; credentials in the address, private, loopback, link-local, multicast, unspecified, carrier-grade NAT, and IPv4-mapped addresses are refused before any connection, after name resolution, and on every redirect. Environment proxies are ignored. A destination folder, written with a trailing slash or already present, takes the last segment of the address path as the file name; an empty path selects the root of the live directory or volume. At most 5 redirects are followed. Content is staged beside the destination, checked against the operator's upload size limit and `digest` when given, and renamed into place only when complete. Existing files are replaced only with `replace`. An archive is stored as it arrives and is not extracted. See `FileChange` for the rules that every change follows; a fetch counts every publication policy.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/fetch (the `FetchFile` operationId).
+	FetchFile(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *FetchFileParams, body FetchFileJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CreateFolderWithBody Create a folder in an existing one.
 	//
@@ -19553,6 +19598,44 @@ func (c *Client) ExtractFileWithBody(ctx context.Context, workspaceID WorkspaceI
 // Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/extract (the `ExtractFile` operationId).
 func (c *Client) ExtractFile(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *ExtractFileParams, body ExtractFileJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewExtractFileRequest(c.Server, workspaceID, instanceID, params, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// FetchFileWithBody Download a public HTTP or HTTPS address into a file or folder.
+//
+// Needs `file.write`, and `config.write` with `managed`. The instance's agent downloads the address itself, so the content does not pass through the server. Only HTTP and HTTPS are accepted; credentials in the address, private, loopback, link-local, multicast, unspecified, carrier-grade NAT, and IPv4-mapped addresses are refused before any connection, after name resolution, and on every redirect. Environment proxies are ignored. A destination folder, written with a trailing slash or already present, takes the last segment of the address path as the file name; an empty path selects the root of the live directory or volume. At most 5 redirects are followed. Content is staged beside the destination, checked against the operator's upload size limit and `digest` when given, and renamed into place only when complete. Existing files are replaced only with `replace`. An archive is stored as it arrives and is not extracted. See `FileChange` for the rules that every change follows; a fetch counts every publication policy.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/fetch (the `FetchFile` operationId).
+func (c *Client) FetchFileWithBody(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *FetchFileParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewFetchFileRequestWithBody(c.Server, workspaceID, instanceID, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// FetchFile Download a public HTTP or HTTPS address into a file or folder.
+//
+// Needs `file.write`, and `config.write` with `managed`. The instance's agent downloads the address itself, so the content does not pass through the server. Only HTTP and HTTPS are accepted; credentials in the address, private, loopback, link-local, multicast, unspecified, carrier-grade NAT, and IPv4-mapped addresses are refused before any connection, after name resolution, and on every redirect. Environment proxies are ignored. A destination folder, written with a trailing slash or already present, takes the last segment of the address path as the file name; an empty path selects the root of the live directory or volume. At most 5 redirects are followed. Content is staged beside the destination, checked against the operator's upload size limit and `digest` when given, and renamed into place only when complete. Existing files are replaced only with `replace`. An archive is stored as it arrives and is not extracted. See `FileChange` for the rules that every change follows; a fetch counts every publication policy.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/fetch (the `FetchFile` operationId).
+func (c *Client) FetchFile(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *FetchFileParams, body FetchFileJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewFetchFileRequest(c.Server, workspaceID, instanceID, params, body)
 	if err != nil {
 		return nil, err
 	}
@@ -35240,6 +35323,87 @@ func NewExtractFileRequestWithBody(server string, workspaceID WorkspaceID, insta
 	return req, nil
 }
 
+// NewFetchFileRequest calls the generic FetchFile builder with application/json body
+func NewFetchFileRequest(server string, workspaceID WorkspaceID, instanceID InstancePath, params *FetchFileParams, body FetchFileJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewFetchFileRequestWithBody(server, workspaceID, instanceID, params, "application/json", bodyReader)
+}
+
+// NewFetchFileRequestWithBody constructs an http.Request for the FetchFile method, with any body, and a specified content type
+func NewFetchFileRequestWithBody(server string, workspaceID WorkspaceID, instanceID InstancePath, params *FetchFileParams, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "instanceId", instanceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/instances/" + pathParam1 + "/files/fetch"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Volume != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "volume", *params.Volume, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewCreateFolderRequest calls the generic CreateFolder builder with application/json body
 func NewCreateFolderRequest(server string, workspaceID WorkspaceID, instanceID InstancePath, params *CreateFolderParams, body CreateFolderJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -47177,6 +47341,24 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/extract (the `ExtractFile` operationId).
 	ExtractFileWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *ExtractFileParams, body ExtractFileJSONRequestBody, reqEditors ...RequestEditorFn) (*ExtractFileResponse, error)
 
+	// FetchFileWithBodyWithResponse Download a public HTTP or HTTPS address into a file or folder.
+	//
+	// Needs `file.write`, and `config.write` with `managed`. The instance's agent downloads the address itself, so the content does not pass through the server. Only HTTP and HTTPS are accepted; credentials in the address, private, loopback, link-local, multicast, unspecified, carrier-grade NAT, and IPv4-mapped addresses are refused before any connection, after name resolution, and on every redirect. Environment proxies are ignored. A destination folder, written with a trailing slash or already present, takes the last segment of the address path as the file name; an empty path selects the root of the live directory or volume. At most 5 redirects are followed. Content is staged beside the destination, checked against the operator's upload size limit and `digest` when given, and renamed into place only when complete. Existing files are replaced only with `replace`. An archive is stored as it arrives and is not extracted. See `FileChange` for the rules that every change follows; a fetch counts every publication policy.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/fetch (the `FetchFile` operationId).
+	FetchFileWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *FetchFileParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*FetchFileResponse, error)
+
+	// FetchFileWithResponse Download a public HTTP or HTTPS address into a file or folder.
+	//
+	// Needs `file.write`, and `config.write` with `managed`. The instance's agent downloads the address itself, so the content does not pass through the server. Only HTTP and HTTPS are accepted; credentials in the address, private, loopback, link-local, multicast, unspecified, carrier-grade NAT, and IPv4-mapped addresses are refused before any connection, after name resolution, and on every redirect. Environment proxies are ignored. A destination folder, written with a trailing slash or already present, takes the last segment of the address path as the file name; an empty path selects the root of the live directory or volume. At most 5 redirects are followed. Content is staged beside the destination, checked against the operator's upload size limit and `digest` when given, and renamed into place only when complete. Existing files are replaced only with `replace`. An archive is stored as it arrives and is not extracted. See `FileChange` for the rules that every change follows; a fetch counts every publication policy.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/fetch (the `FetchFile` operationId).
+	FetchFileWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *FetchFileParams, body FetchFileJSONRequestBody, reqEditors ...RequestEditorFn) (*FetchFileResponse, error)
+
 	// CreateFolderWithBodyWithResponse Create a folder in an existing one.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -58954,6 +59136,54 @@ func (r ExtractFileResponse) ContentType() string {
 	return ""
 }
 
+type FetchFileResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *FileChange
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r FetchFileResponse) GetJSON200() *FileChange {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r FetchFileResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r FetchFileResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r FetchFileResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r FetchFileResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r FetchFileResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type CreateFolderResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -70400,6 +70630,36 @@ func (c *ClientWithResponses) ExtractFileWithResponse(ctx context.Context, works
 	return ParseExtractFileResponse(rsp)
 }
 
+// FetchFileWithBodyWithResponse Download a public HTTP or HTTPS address into a file or folder.
+//
+// Needs `file.write`, and `config.write` with `managed`. The instance's agent downloads the address itself, so the content does not pass through the server. Only HTTP and HTTPS are accepted; credentials in the address, private, loopback, link-local, multicast, unspecified, carrier-grade NAT, and IPv4-mapped addresses are refused before any connection, after name resolution, and on every redirect. Environment proxies are ignored. A destination folder, written with a trailing slash or already present, takes the last segment of the address path as the file name; an empty path selects the root of the live directory or volume. At most 5 redirects are followed. Content is staged beside the destination, checked against the operator's upload size limit and `digest` when given, and renamed into place only when complete. Existing files are replaced only with `replace`. An archive is stored as it arrives and is not extracted. See `FileChange` for the rules that every change follows; a fetch counts every publication policy.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/fetch (the `FetchFile` operationId).
+func (c *ClientWithResponses) FetchFileWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *FetchFileParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*FetchFileResponse, error) {
+	rsp, err := c.FetchFileWithBody(ctx, workspaceID, instanceID, params, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseFetchFileResponse(rsp)
+}
+
+// FetchFileWithResponse Download a public HTTP or HTTPS address into a file or folder.
+//
+// Needs `file.write`, and `config.write` with `managed`. The instance's agent downloads the address itself, so the content does not pass through the server. Only HTTP and HTTPS are accepted; credentials in the address, private, loopback, link-local, multicast, unspecified, carrier-grade NAT, and IPv4-mapped addresses are refused before any connection, after name resolution, and on every redirect. Environment proxies are ignored. A destination folder, written with a trailing slash or already present, takes the last segment of the address path as the file name; an empty path selects the root of the live directory or volume. At most 5 redirects are followed. Content is staged beside the destination, checked against the operator's upload size limit and `digest` when given, and renamed into place only when complete. Existing files are replaced only with `replace`. An archive is stored as it arrives and is not extracted. See `FileChange` for the rules that every change follows; a fetch counts every publication policy.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/instances/{instanceId}/files/fetch (the `FetchFile` operationId).
+func (c *ClientWithResponses) FetchFileWithResponse(ctx context.Context, workspaceID WorkspaceID, instanceID InstancePath, params *FetchFileParams, body FetchFileJSONRequestBody, reqEditors ...RequestEditorFn) (*FetchFileResponse, error) {
+	rsp, err := c.FetchFile(ctx, workspaceID, instanceID, params, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseFetchFileResponse(rsp)
+}
+
 // CreateFolderWithBodyWithResponse Create a folder in an existing one.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -80310,6 +80570,39 @@ func ParseExtractFileResponse(rsp *http.Response) (*ExtractFileResponse, error) 
 	}
 
 	response := &ExtractFileResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest FileChange
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseFetchFileResponse parses an HTTP response from a FetchFileWithResponse call
+func ParseFetchFileResponse(rsp *http.Response) (*FetchFileResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &FetchFileResponse{
 		Body:         bodyBytes,
 		HTTPResponse: rsp,
 	}

@@ -1,6 +1,12 @@
 package agent
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -8,6 +14,7 @@ import (
 	"testing"
 
 	"github.com/vontask/runtime/internal/agent/files"
+	"github.com/vontask/runtime/internal/outbound"
 	"github.com/vontask/runtime/internal/protocol"
 )
 
@@ -107,6 +114,118 @@ func TestSessionCopiesModesAndSearches(t *testing.T) {
 	}
 	_, _, err = h.file(protocol.FileRequest{Action: protocol.FileCopy, Volume: "../i1", Path: "app.yml", Target: "x"}, "", nil)
 	refused(t, codeInvalid, err)
+	h.empty()
+}
+
+func TestSessionFetchesRemoteFiles(t *testing.T) {
+	h := newHost(t)
+	h.fetch = outbound.NewClient(func(address netip.Addr) bool { return address.IsLoopback() })
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, request *http.Request) {
+		switch request.URL.Path {
+		case "/plugin.jar":
+			_, _ = io.WriteString(w, "jar bytes")
+		case "/missing":
+			http.NotFound(w, request)
+		default:
+			_, _ = io.WriteString(w, "remote")
+		}
+	}))
+	defer server.Close()
+	h.start()
+	succeed(t, h.deploy("o1", h.release("r1", "a", "x: ${password}")))
+	h.connected()
+
+	if _, _, err := h.file(protocol.FileRequest{Action: protocol.FileFolder, Path: "plugins"}, "", nil); err != nil {
+		t.Fatal(err)
+	}
+	reply, _, err := h.file(protocol.FileRequest{
+		Action: protocol.FileFetch, Path: "plugins/", URL: server.URL + "/plugin.jar",
+	}, "", nil)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	sum := sha256.Sum256([]byte("jar bytes"))
+
+	if reply.Changed != 1 || reply.Digest != hex.EncodeToString(sum[:]) || reply.Entry == nil ||
+		reply.Entry.Name != "plugin.jar" || reply.Entry.Size != 9 {
+		t.Fatalf("fetch reply = %+v", reply)
+	}
+
+	if h.live("i1", "plugins/plugin.jar") != "jar bytes" {
+		t.Error("the fetched file is wrong")
+	}
+
+	_, _, err = h.file(protocol.FileRequest{
+		Action: protocol.FileFetch, Path: "plugins/plugin.jar", URL: server.URL + "/plugin.jar",
+	}, "", nil)
+	refused(t, files.CodeExists, err)
+
+	if _, _, err := h.file(protocol.FileRequest{
+		Action: protocol.FileFetch, Path: "plugins/plugin.jar", URL: server.URL + "/plugin.jar", Replace: true,
+	}, "", nil); err != nil {
+		t.Errorf("replace: %v", err)
+	}
+
+	_, _, err = h.file(protocol.FileRequest{Action: protocol.FileFetch, Path: "x.bin", URL: "file:///etc/passwd"}, "", nil)
+	refused(t, outbound.CodeScheme, err)
+
+	_, _, err = h.file(protocol.FileRequest{
+		Action: protocol.FileFetch, Path: "x.bin", URL: server.URL + "/missing",
+	}, "", nil)
+	refused(t, outbound.CodeFailed, err)
+
+	// A file of the active release needs managed consent, and a held instance refuses the change before the source.
+	_, _, err = h.file(protocol.FileRequest{
+		Action: protocol.FileFetch, Path: "app.yml", URL: server.URL + "/app.yml",
+	}, "", nil)
+	refused(t, files.CodeManaged, err)
+
+	managed := func(session *protocol.Session) { session.Managed = true }
+
+	if _, _, err := h.file(protocol.FileRequest{
+		Action: protocol.FileFetch, Path: "app.yml", URL: server.URL + "/app.yml", Replace: true,
+	}, "", managed); err != nil {
+		t.Errorf("managed fetch: %v", err)
+	}
+
+	if h.live("i1", "app.yml") != "remote" {
+		t.Error("the managed fetch did not replace the file")
+	}
+
+	h.agent.mutex.Lock()
+	item := h.agent.instances["i1"]
+	h.agent.mutex.Unlock()
+	item.mutex.Lock()
+	item.settled.Held = true
+	item.mutex.Unlock()
+
+	_, _, err = h.file(protocol.FileRequest{
+		Action: protocol.FileFetch, Path: "held.bin", URL: server.URL + "/file",
+	}, "", nil)
+	refused(t, "instance_moving", err)
+	h.empty()
+}
+
+func TestSessionFetchRefusesInternalAddresses(t *testing.T) {
+	h := newHost(t)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, "private")
+	}))
+	defer server.Close()
+	h.start()
+	succeed(t, h.deploy("o1", h.release("r1", "a", "x: ${password}")))
+	h.connected()
+	_, _, err := h.file(protocol.FileRequest{
+		Action: protocol.FileFetch, Path: "private.bin", URL: server.URL + "/file",
+	}, "", nil)
+	refused(t, outbound.CodeForbidden, err)
+
+	if h.live("i1", "private.bin") != "" {
+		t.Error("a private address was fetched")
+	}
+
 	h.empty()
 }
 

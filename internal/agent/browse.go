@@ -52,6 +52,9 @@ type change struct {
 
 	// clean runs afterwards, whether or not the change succeeded.
 	clean func()
+
+	// destination is the path that a folder fetch resolved to.
+	destination string
 }
 
 // location returns the directory of the live files or of a volume. It changes nothing, unlike opening an engine.
@@ -99,7 +102,7 @@ func (agent *Agent) inside(item *instance, session protocol.Session) (*files.Tre
 	if volume != "" {
 		return files.Open(location, files.Options{
 			Claims: func() (map[string]bool, error) { return nil, nil },
-			Reveal: session.Reveal, Entries: agent.entries(session.File), Mark: mark,
+			Reveal: session.Reveal, Entries: agent.entries(session.File), Mark: mark, Fetcher: agent.settings.fetch,
 		})
 	}
 
@@ -116,6 +119,7 @@ func (agent *Agent) inside(item *instance, session protocol.Session) (*files.Tre
 		Managed: session.Managed,
 		Entries: agent.entries(session.File),
 		Mark:    mark,
+		Fetcher: agent.settings.fetch,
 	})
 }
 
@@ -360,6 +364,10 @@ func (agent *Agent) alter(
 		name = change.request.Target
 	}
 
+	if change.destination != "" {
+		name = change.destination
+	}
+
 	if name != "" && change.request.Action != protocol.FileDelete {
 		if entry, err := tree.Entry(name); err == nil {
 			change.reply.Entry = &entry
@@ -472,6 +480,20 @@ func (change *change) prepare(ctx context.Context, stream *channel.Stream) error
 		reply.Changed = copied.Count()
 		change.clean = copied.Discard
 		change.commit = func() error { return copied.Commit(request.Replace) }
+	case protocol.FileFetch:
+		staged, err := tree.Fetch(ctx, request.URL, request.Path, request.Digest, limit)
+
+		if err != nil {
+			return err
+		}
+
+		reply.Digest = staged.Digest
+		reply.Changed = 1
+
+		change.destination = staged.Path()
+		change.touched = []string{change.destination}
+		change.clean = staged.Discard
+		change.commit = func() error { return staged.Commit(request.Replace, nil) }
 	case protocol.FileMode:
 		if request.Mode == nil {
 			return &files.Refusal{Code: files.CodeMode, Message: "The mode must be between 000 and 777."}
