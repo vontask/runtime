@@ -24,9 +24,15 @@ source syntax, protocol values, and machine formats follow the relevant code and
 
 ## Writing for colleagues
 
-Plain language respects what the reader already knows. An infrastructure engineer will recognise “configuration
-inheritance” and “immutable revisions”, but may have no reason to know what a particular product calls a scope.
-Even someone familiar with inheritance needs to know which setting takes precedence when two definitions apply.
+Write in the professional register that developers, infrastructure engineers, operators, and administrators
+use with colleagues. Plain language needn't be elementary. When atomic publication, immutable revisions, or
+reproducible releases describe the guarantee precisely, use those terms. “All or nothing” leaves the reader
+to guess which operations succeed or fail together.
+
+Use established terms such as configuration inheritance, precedence, outbound connections, deployment recovery,
+resource allocation, and audit integrity where they are precise. “The most specific one applies” leaves
+readers to infer how specificity is determined. An engineer familiar with inheritance may still need to know
+what this product calls a scope.
 
 Consider a group of applications that share a configuration file. If one application needs a different timeout,
 can its maintainer override that value and still inherit future changes to the rest of the file? An explanation
@@ -40,15 +46,19 @@ There is no prescribed opening or sequence of problem, solution, and benefit. On
 
 ### What the sentence is about
 
-In a discussion of publication, “Drafts are published atomically” keeps the reader's
-attention on the guarantee. Passive voice is often preferable when the subject is a resource, operation, result,
-or constraint, even when everyone knows who performs the work. In a discussion of compatibility, “Runtime supports
-Docker” is entirely natural. Where responsibility matters, make it clear who has permission or who must act.
+There is no default preference for active voice. Making the actor the subject merely to avoid the passive
+can distract from the point of the sentence. In a discussion of publication, “Drafts are published atomically”
+keeps the guarantee in view. Passive voice is often preferable when the subject is an operation, resource, result,
+or constraint, even when everyone knows who performs the work. Mechanically converting active sentences to the
+passive is equally misguided. “Runtime supports Docker” reads naturally in a discussion of compatibility.
 
-“The server accepts connections” describes an operation the server performs. “Each file lists its sources” would
-suggest that provenance is part of the file itself. If the information appears in a dashboard, “The source of each
-file is shown alongside its contents” may be more accurate. The distinction matters to someone wondering whether
-that information will still be available in a downloaded copy.
+Artificial agency is a fault when the wording credits a file, journal, policy, record, or setting with an operation
+it doesn't perform. “The server accepts connections” describes real behaviour. In “a journal lets the agent finish”
+and “a policy stops people approving their own work”, the phrasing obscures how recovery works or whose approval
+counts. Where responsibility matters, explain who can act and under what conditions.
+
+“Each file lists its sources” suggests that provenance is embedded in the file. If the dashboard displays it
+alongside the contents, say so. Someone downloading a copy may need to know whether that information goes with it.
 
 ## Connections and rhythm
 
@@ -70,8 +80,25 @@ Replacing the comma with a full stop still leaves the reader to work out the con
 
 Ordinary conjunctions work well for related observations. “One instance is ready, and the other two are still
 starting” gives a coherent account of a rollout. Parallel labels likewise make equivalent options easy to compare.
-Let the material determine the rhythm. A quota for sentence lengths, a rhetorical question between sections,
-or a different synonym for every occurrence of “release” can make the writing sound more mechanical.
+When every sentence gives a component a verb and an object, even accurate prose can sound like an API inventory.
+Vary the structure as the reasoning develops. Forced transitions, rhetorical questions, personification, and
+sentence-length targets merely exchange one mechanical rhythm for another.
+
+### Recognisable patterns
+
+The following edits assume the facts in the last column are true. The pattern is a reason to examine what the
+reader is being told, never a ban on particular words or punctuation.
+
+| Pattern | Original | Possible edit |
+| --- | --- | --- |
+| Staged opening | Ready to deploy? | Before deploying, check which instances will restart. |
+| Vague container | Everything in one place. | The dashboard shows which release is running on each host. |
+| Forced triad | Browse, compare, and enjoy themes. | You can preview a theme before applying it. |
+| Manufactured contrast | More than a backup. | Each backup includes the configuration needed to restore the site. |
+| Generic reassurance | You can always change it later. | You can edit the draft until you submit it for review. |
+| Empty closer | Export the log for full control. | Export the log to verify it offline. |
+| Performative openness | Built in the open. | The source is available on GitHub under the AGPLv3. |
+| Staccato over-compression | Reload failed. Settings kept. | If reload fails, the previous settings remain active. |
 
 ## Websites and releases
 
