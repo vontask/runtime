@@ -17,10 +17,12 @@ drafts, proposals, revisions, and deployments. Loop has no configuration store o
   three-way comparison.
 - [Several instances](#several-instances) - **Mandatory:** Agreement, divergence, and publishers.
 - [Safeguards](#safeguards) - **Mandatory:** Churn, oscillation, and large losses.
+- [Binaries](#binaries) - **Mandatory:** Uploads before references, and changes that need a restart.
 - [Rulings](#rulings) - **Mandatory:** How decisions return to the agent.
 - [Applying published configuration](#applying-published-configuration) - **Mandatory:** Live deployment without a
   restart.
-- [Discovery](#discovery) - **Mandatory:** Finding files that Runtime does not manage, and adopting them.
+- [Discovery](#discovery) - **Mandatory:** Finding files that Runtime does not manage, and importing them.
+- [Automatic adoption](#automatic-adoption) - **Mandatory:** Importing new files without a person, where policy asks for it.
 
 ## Responsibilities
 
@@ -52,13 +54,14 @@ freshness limit or a weaker action for noncompliance. Weakening a mandatory poli
 | `followUp` | `restore` or `escalate` when that time ends, or when a proposal is rejected | `escalate` |
 | `destination` | `environment` writes at the application within the instance's environment. `application` writes for every environment | `environment` |
 | `apply` | `manual`, or `live` to deploy published changes at once without a restart | `manual` |
-| `settleSeconds` | How long a file must stay the same before its content is used | 10 |
+| `settleSeconds` | How long a file must stay the same before its content is used | 3 |
 | `volatile` | Key paths that never count as a change, each with a file pattern and a reason | None |
-| `churn` | How many published changes of one path within how many minutes suppress it, and for how long it must be quiet | 5 in 60, quiet for 30 |
+| `churn` | How many published changes of one path within how many minutes slow it down, and by how many minutes | 5 in 60, then 30 |
 | `loss` | How many managed files, and which share of them, must disappear to suspend publication. Both must be reached | 5 and 50 % |
 | `freshnessHours` | How long an agent may use the policy without confirmation | 24 |
 | `noncompliance` | What an agent does once it has lacked current policy or journal space for some minutes | `continue` |
-| `discovery` | Patterns to search for unmanaged files, patterns to leave out, and whether text content is collected | Off |
+| `assets` | Whether changed binaries of managed assets are uploaded and treated like other changes | Off |
+| `discovery` | Ordered rules that list, leave out, or adopt unmanaged files by pattern, and say whether text content is collected | Off |
 
 A workspace without a `loop` policy keeps the behaviour it had: drift is listed on the instance and nothing else happens.
 The defaults above apply only to settings that an existing policy leaves out.
@@ -71,7 +74,7 @@ detection.
 The baseline of a file is the content that Runtime last wrote for the active release, which `deployment-integrity.md`
 records as an ownership entry. Every promotion and restoration by Runtime moves the baseline, so its own writes never
 count as changes. Only managed paths are compared. A path that is never captured, whatever a policy says, is below
-`.runtime`, a link, a special file, or an asset.
+`.runtime`, a link, or a special file. A managed asset is captured only with `assets`, as [binaries](#binaries) describes.
 
 The agent looks at the size and modification time of managed files every few seconds and reads only files where these
 changed. It uses content after it has stayed the same for `settleSeconds` and a second reading gives the same digest.
@@ -83,9 +86,11 @@ that matches nothing in the file is reported as a diagnostic.
 
 If the stored state of an instance is damaged, the agent reports `state_invalid` and restores nothing until it has
 rebuilt the state from the active release. A changed release or policy also discards what was captured and compares
-again.
+again. A deployment never discards a change that the server holds undecided: the file agrees again only because Runtime
+replaced it, so the change stays and is merged with the newer source. A path settles without a decision only when
+somebody else returned the file to the published content.
 
-A missing file is recorded as `missing`. Loop never deletes a live file and never publishes a deletion by itself: a
+A missing file is recorded as `missing` after a minute, because replacing a file often deletes it first. Loop never deletes a live file and never publishes a deletion by itself: a
 missing file leads to a proposal at most.
 
 ## Substitutions and secrets
@@ -173,9 +178,14 @@ environment, so several servers cannot publish the same change twice.
 
 ## Safeguards
 
-**Churn.** When a path reaches the churn limit, or returns to content that Loop published before within the same window,
-it is `suppressed`. Suppression is visible, survives restarts, and ends after the quiet time. Loop then uses the latest
-content.
+**Churn.** A path that reaches the churn limit is slowed down, not excluded: Loop publishes only its latest content, once
+in each quiet time. Frequent editing by a person is normal work, so changes made in a file session never count. The
+target's diagnostics name the keys that change most, so that somebody can review a `volatile` rule. Loop never adds one
+itself and never excludes a whole file.
+
+**Oscillation.** A path that repeatedly returns to content that Loop already published, without a person editing it, is
+`suppressed` until it has been quiet. Two writers are then fighting over it. Suppression is visible and survives
+restarts, and Loop afterwards uses the latest content.
 
 **Loss.** If at least the configured number and share of an instance's managed files are missing, or its identity marker is
 gone, Loop suspends the whole application in that environment. Losses add up over an hour, so a slow disappearance counts
@@ -185,6 +195,23 @@ good, and a verified deployment ends it as well.
 
 **Destruction.** A change that would remove more than half of the keys or lines of a file is `held` with `destructive`
 even in `direct` mode, until a person decides.
+
+## Binaries
+
+Loop treats a binary, such as a plugin, as an asset. Content is uploaded to asset storage and verified there before
+anything refers to it, so no draft names a file that cannot be deployed. The server asks for the upload of an exact path
+and digest. The agent refuses if the file no longer matches, a policy no longer covers it, or it holds a secret value of
+the release. An asset that storage already has is not uploaded again, and equal files of several instances are uploaded
+once.
+
+Binaries are never merged. If the source and the live file both changed, the change is a `conflict`. An application may
+hold a binary open, so a new version is never written while the application runs, whatever `apply` says. It is reported as
+`restart_required` and applied by the next ordinary deployment. A failing upload holds back only its own file.
+
+Installing a new version often leaves a new file name, for example `plugin-1.1.jar` instead of `plugin-1.0.jar`. When a
+managed asset is missing and an unmanaged file with the same name apart from its version appears in the same folder,
+Loop treats both as one replacement and always proposes it, even in `direct` mode. Restoring only the old file would leave
+two versions side by side.
 
 ## Rulings
 
@@ -204,14 +231,42 @@ lifecycle hook to reload them.
 
 ## Discovery
 
-Discovery lists files in the live directory that no release owns. The agent searches the patterns of the policy when the
+Discovery lists files in the live directory that no release owns. Unlike the other settings, discovery rules add up: those
+of the workspace come first, then those of each group, the application, and the instance, and the last rule that matches
+a file decides it. A shared rule therefore covers a whole fleet, and one application can leave out its generated files
+without repeating the rest. A mandatory policy's exclusions cannot be undone. No rule can include Runtime's own files,
+databases, session data, or files that look like credentials for content collection.
+
+The agent searches the patterns of the policy when the
 policy or release changes, once a day, and on request. A search is bounded in files, folders, time, and bytes. A partial
 search is marked as such, and never removes files that an earlier one found.
 
 The agent reports path, size, digest, and kind. If policy collects content, it also sends text of at most 64 KiB, unless
 the file looks like it holds credentials. Binary files, larger files, logs, databases, and session data are listed with
-the reason for leaving their content out. Collected content is encrypted, needs `file.read` as well as `config.read`, and
+the reason for leaving their content out. A folder that holds a game world is listed as one entry. Collected content is encrypted, needs `file.read` as well as `config.read`, and
 expires after seven days. The largest folders are listed for each instance, so that a pattern can be corrected.
 
-Importing files creates or extends an ordinary draft. Nothing is published by discovery. The agent takes ownership of the
+Importing files creates or extends an ordinary draft, at the application or at any group or workspace above it where the
+caller may write, for one environment or all. Nothing is published by discovery. The agent takes ownership of the
 file when the deployment writes it, and backs up the earlier content as for any unowned file.
+
+A binary can be imported as well. If asset storage does not have it, the file is uploaded first, and the draft
+receives it once the upload has been verified.
+
+## Automatic adoption
+
+A discovery rule with `adopt` imports new matching files without a person. It suits environments where people install and
+configure things directly on the machine, such as development servers. The policy must be limited to an environment or to
+one instance, so a rule for a whole workspace can never adopt files in production by accident.
+
+An adopted file goes to the destination of the `loop` policy that covers its path. `direct` publishes it and `proposal`
+proposes it, through the same draft as other changes. Every other mode leaves it as a candidate. A file is adopted only
+after it has settled, and it stays a candidate, with the reason, if any of these applies:
+
+- It looks like it holds credentials, or it contains a secret value of the release.
+- It is a database, a log, session data, or part of a game world.
+- It was managed before. Somebody removed it from the configuration, and it must not return.
+- Somebody dismissed it.
+- Instances of the application hold different content for it.
+- A single search finds more than 50 new files for one application. A new installation or a mistaken pattern then needs
+  a person.
