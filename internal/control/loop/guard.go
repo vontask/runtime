@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/google/uuid"
@@ -154,10 +155,6 @@ func (handler *Handler) suspendTarget(
 		return err
 	}
 
-	if err := raiseAttention(ctx, tx, target, target.application); err != nil {
-		return err
-	}
-
 	if err := touchTarget(ctx, tx, target, 0); err != nil {
 		return err
 	}
@@ -243,14 +240,20 @@ func (handler *Handler) informTarget(ctx context.Context, tx pgx.Tx, target targ
 
 // history is what Loop recently did with one path of a target.
 type history struct {
-	// results holds the sources that changes of the path were published or proposed as, latest first.
+	// results holds the sources that the path was published or proposed as, oldest first.
 	results []string
 
-	// latest is when anything about the path was last reported.
-	latest time.Time
+	// frequent counts the ones that no person made in a file session.
+	frequent int
+
+	// published is when the latest of them was.
+	published time.Time
+
+	// reported is when anything about the path was last reported.
+	reported time.Time
 }
 
-// readHistory looks back as far as the window of the churn limit.
+// readHistory looks back as far as the window of the churn limit, and at least as far as its quiet time.
 func readHistory(
 	ctx context.Context,
 	source database.Source,
@@ -259,90 +262,116 @@ func readHistory(
 	churn generated.LoopChurn,
 	excluded []uuid.UUID,
 ) (history, error) {
-	const statement = `
+	const activity = `
 		SELECT max(c.received_at) FROM loop_changes c
 		WHERE c.application_id = $1 AND c.environment_id = $2 AND c.path = $3`
 
 	// Instances that made the same change count once.
 	const results = `
-		SELECT coalesce(c.result, ''), max(e.created_at) FROM loop_changes c JOIN loop_events e ON e.change_id = c.id
+		SELECT coalesce(c.result, ''), bool_or(c.origin_kind = 'session'), max(e.created_at) AS at,
+			max(e.created_at) > now() - $4 * interval '1 minute'
+		FROM loop_changes c JOIN loop_events e ON e.change_id = c.id
 		WHERE c.application_id = $1 AND c.environment_id = $2 AND c.path = $3 AND e.state IN ('proposed', 'published')
-			AND e.created_at > now() - $4 * interval '1 minute' AND NOT c.id = ANY ($5)
+			AND e.created_at > now() - greatest($4, $5) * interval '1 minute' AND NOT c.id = ANY ($6)
 			AND (c.state <> 'published' OR c.published_at IS NOT NULL)
-		GROUP BY coalesce(c.draft_id, c.id), 1 ORDER BY 2 DESC`
+		GROUP BY coalesce(c.draft_id, c.id), 1 ORDER BY at`
 
 	var found history
-	var latest *time.Time
+	var reported *time.Time
 
-	row := source.QueryRow(ctx, statement, target.application, target.environment, path)
+	row := source.QueryRow(ctx, activity, target.application, target.environment, path)
 
-	if err := row.Scan(&latest); err != nil {
+	if err := row.Scan(&reported); err != nil {
 		return found, fmt.Errorf("read activity of path: %w", err)
 	}
 
-	if latest != nil {
-		found.latest = *latest
+	if reported != nil {
+		found.reported = *reported
 	}
 
 	rows, err := source.Query(
-		ctx, results, target.application, target.environment, path, churn.WindowMinutes, excluded,
+		ctx, results, target.application, target.environment, path, churn.WindowMinutes, churn.QuietMinutes, excluded,
 	)
 
 	if err != nil {
 		return found, fmt.Errorf("read history of path: %w", err)
 	}
 
-	found.results, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (result string, err error) {
-		var at time.Time
+	defer rows.Close()
 
-		err = row.Scan(&result, &at)
+	for rows.Next() {
+		var result string
+		var personal, recent bool
 
-		return result, err
-	})
+		if err := rows.Scan(&result, &personal, &found.published, &recent); err != nil {
+			return found, fmt.Errorf("read history of path: %w", err)
+		}
 
-	if err != nil {
+		// A person's edit starts over, because whatever came before it was no fight between two programs.
+		if personal {
+			found.results = nil
+
+			continue
+		}
+
+		if recent {
+			found.frequent++
+			found.results = append(found.results, result)
+		}
+	}
+
+	if err := rows.Err(); err != nil {
 		return found, fmt.Errorf("read history of path: %w", err)
 	}
 
 	return found, nil
 }
 
-// suppressPath decides whether a path changes too often to follow. It ends by itself once nothing was reported for the
-// quiet time.
-func suppressPath(
-	past history,
-	churn generated.LoopChurn,
-	result string,
-	now time.Time,
-) (verdict, time.Time, bool) {
-	quiet := past.latest.Add(time.Duration(churn.QuietMinutes) * time.Minute)
+// restrainPath decides whether Loop must wait before it uses a change that no person made in a file session. A path that
+// changes often is used once in each quiet time. One that keeps returning to earlier content is suppressed until nothing
+// was reported for that long. It returns when to look again.
+func restrainPath(past history, churn generated.LoopChurn, result string, now time.Time) (verdict, time.Time, bool) {
+	pause := time.Duration(churn.QuietMinutes) * time.Minute
 
-	if !now.Before(quiet) {
-		return verdict{}, quiet, false
-	}
-
-	if len(past.results) >= churn.Changes {
+	if quiet := past.reported.Add(pause); returns(append(slices.Clone(past.results), result)) > 1 && now.Before(quiet) {
 		return verdict{
-			state: generated.LoopSuppressed, reason: "churn",
+			state: generated.LoopSuppressed, reason: "oscillation",
 			message: fmt.Sprintf(
-				"This path changed %d times within %d minutes. Loop continues once it has not changed for %d minutes.",
-				len(past.results), churn.WindowMinutes, churn.QuietMinutes,
+				"This path keeps returning to content that Loop used before. Two programs may be writing to it. Loop "+
+					"continues once it has not changed for %d minutes.", churn.QuietMinutes,
 			),
 		}, quiet, true
 	}
 
-	// The first entry is what Loop published last. Returning to anything before it is a circle.
-	for _, former := range past.results {
-		if former == result && result != "" {
-			return verdict{
-				state: generated.LoopSuppressed, reason: "oscillation",
-				message: fmt.Sprintf(
-					"This path returned to content that Loop published before. Loop continues once it has not changed "+
-						"for %d minutes.", churn.QuietMinutes,
-				),
-			}, quiet, true
-		}
+	if next := past.published.Add(pause); past.frequent >= churn.Changes && now.Before(next) {
+		return verdict{
+			state: generated.LoopPending, reason: "slowed",
+			message: fmt.Sprintf(
+				"This path changed %d times within %d minutes. Loop uses its latest content once every %d minutes.",
+				past.frequent, churn.WindowMinutes, churn.QuietMinutes,
+			),
+		}, next, true
 	}
 
-	return verdict{}, quiet, false
+	return verdict{}, time.Time{}, false
+}
+
+// returns counts how often a sequence of contents came back to one that it had left.
+func returns(results []string) int {
+	seen := map[string]bool{}
+	count := 0
+
+	for index, result := range results {
+		if index > 0 && result == results[index-1] {
+			continue
+		}
+
+		if seen[result] && result != "" {
+			count++
+		}
+
+		seen[result] = true
+	}
+
+	return count
 }

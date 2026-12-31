@@ -21,6 +21,7 @@ import (
 	"github.com/vontask/runtime/internal/control/assets"
 	"github.com/vontask/runtime/internal/control/audit"
 	"github.com/vontask/runtime/internal/control/bulk"
+	"github.com/vontask/runtime/internal/control/bundles"
 	"github.com/vontask/runtime/internal/control/configuration"
 	"github.com/vontask/runtime/internal/control/database"
 	"github.com/vontask/runtime/internal/control/delivery"
@@ -34,6 +35,7 @@ import (
 	"github.com/vontask/runtime/internal/control/identity"
 	"github.com/vontask/runtime/internal/control/imports"
 	"github.com/vontask/runtime/internal/control/keyring"
+	"github.com/vontask/runtime/internal/control/loop"
 	"github.com/vontask/runtime/internal/control/membership"
 	"github.com/vontask/runtime/internal/control/metrics"
 	"github.com/vontask/runtime/internal/control/registries"
@@ -162,6 +164,9 @@ func New(
 
 	members := membership.NewHandler(pool, gate)
 
+	// The fleet's gateway hands observations over, and Loop publishes through handlers that need the fleet.
+	var live *loop.Handler
+
 	agents := fleet.NewHandler(pool, fleet.Options{
 		Settle: func(ctx context.Context, tx pgx.Tx, workspace uuid.UUID) error {
 			change := access.Change{Workspace: workspace, Action: "instance_access.approve"}
@@ -187,12 +192,25 @@ func New(
 		Gate:       gate,
 		Sessions:   exchange,
 		Transfers:  carrier,
+		Observations: func(w http.ResponseWriter, r *http.Request, agent uuid.UUID, workspace uuid.UUID) error {
+			return live.ServeObservations(w, r, agent, workspace)
+		},
 	})
 
 	scopes := workspace.NewHandler(pool, gate)
 	drafts := configuration.NewHandler(pool, gate)
 	collections := groups.NewHandler(pool, members)
 	batches := bulk.NewHandler(pool, agents, logger)
+
+	rulers := governance.NewHandler(pool, governance.Options{
+		Drafts: drafts, Rollouts: agents, Members: members, Scopes: scopes, Records: records,
+		Destinations: destinations, Webhooks: listeners, Content: content, Groups: collections,
+	})
+
+	live = loop.NewHandler(pool, loop.Options{
+		Drafts: drafts, Proposals: rulers, Bundles: &bundles.Handler{}, Vault: vault, Resolver: governance.ResolveLoop,
+		Logger: logger,
+	})
 
 	domains := handlers{
 		identityHandler:   identities,
@@ -204,10 +222,7 @@ func New(
 		secretsHandler:    secrets.NewHandler(pool, vault, ring),
 		releasesHandler:   releases.NewHandler(pool),
 		fleetHandler:      agents,
-		governanceHandler: governance.NewHandler(pool, governance.Options{
-			Drafts: drafts, Rollouts: agents, Members: members, Scopes: scopes, Records: records,
-			Destinations: destinations, Webhooks: listeners, Content: content, Groups: collections,
-		}),
+		governanceHandler: rulers,
 		deliveryHandler:   destinations,
 		assetsHandler:     content,
 		webhooksHandler:   listeners,
@@ -222,6 +237,7 @@ func New(
 		importsHandler:   intake,
 		groupsHandler:    collections,
 		bulkHandler:      batches,
+		loopHandler:      live,
 	}
 
 	rules, err := newContract(ctx, pool, identities, journal)
@@ -286,6 +302,7 @@ func New(
 		loops: []func(context.Context){
 			hub.Run, journal.Run, ring.Run, sealer.Run, pump.Run, courier.Run, agents.RunLoops, content.Run, prune,
 			exchange.Run, depot.Run, carrier.Run, intake.Run, batches.Run,
+			live.Run,
 		},
 		closing: closing,
 	}, nil

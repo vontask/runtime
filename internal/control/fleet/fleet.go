@@ -85,6 +85,9 @@ type Options struct {
 	// Transfers moves large files. Without it, agents take part in none.
 	Transfers Transfers
 
+	// Observations stores what agents found in live files. Without it, agents report none.
+	Observations Observations
+
 	// Settle decides about an instance that a change of its labels brought within reach of a grant on a group.
 	// Without it, such an instance waits for approval.
 	Settle func(ctx context.Context, tx pgx.Tx, workspace uuid.UUID) error
@@ -118,6 +121,8 @@ type Handler struct {
 
 	transfers Transfers
 
+	observations Observations
+
 	settle func(ctx context.Context, tx pgx.Tx, workspace uuid.UUID) error
 
 	refuse func(ctx context.Context, record audit.Record)
@@ -137,20 +142,21 @@ func NewHandler(pool *pgxpool.Pool, options Options) *Handler {
 	}
 
 	return &Handler{
-		pool:       pool,
-		loader:     options.Loader,
-		reader:     options.Reader,
-		assets:     options.Assets,
-		vault:      options.Vault,
-		registries: options.Registries,
-		clock:      clock,
-		settle:     options.Settle,
-		gate:       options.Gate,
-		sessions:   options.Sessions,
-		transfers:  options.Transfers,
-		refuse:     options.Refuse,
-		closing:    options.Closing,
-		signals:    newSwitchboard(pool),
+		pool:         pool,
+		loader:       options.Loader,
+		reader:       options.Reader,
+		assets:       options.Assets,
+		vault:        options.Vault,
+		registries:   options.Registries,
+		clock:        clock,
+		settle:       options.Settle,
+		gate:         options.Gate,
+		sessions:     options.Sessions,
+		transfers:    options.Transfers,
+		observations: options.Observations,
+		refuse:       options.Refuse,
+		closing:      options.Closing,
+		signals:      newSwitchboard(pool),
 	}
 }
 

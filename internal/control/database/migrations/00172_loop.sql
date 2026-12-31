@@ -68,7 +68,7 @@ CREATE TABLE loop_changes (
     placement bigint NOT NULL,
     release_id uuid NOT NULL,
     path text NOT NULL,
-    form text NOT NULL CHECK (form IN ('patch', 'content', 'missing', 'withheld')),
+    form text NOT NULL CHECK (form IN ('patch', 'content', 'asset', 'missing', 'withheld')),
     -- Empty for a missing file.
     digest text NOT NULL,
     baseline text NOT NULL,
@@ -157,6 +157,24 @@ CREATE TABLE loop_events (
 CREATE INDEX loop_events_workspace ON loop_events (workspace_id, id DESC);
 CREATE INDEX loop_events_change ON loop_events (change_id, id) WHERE change_id IS NOT NULL;
 
+-- What somebody should look at. A row lasts as long as its condition, so that attention is raised once for each and only
+-- for one that persists.
+CREATE TABLE loop_conditions (
+    id uuid PRIMARY KEY,
+    workspace_id uuid NOT NULL,
+    application_id uuid NOT NULL,
+    environment_id uuid NOT NULL,
+    code text NOT NULL,
+    -- Empty when it concerns the whole target.
+    path text NOT NULL,
+    resource_id uuid NOT NULL,
+    since timestamptz NOT NULL DEFAULT now(),
+    raised_at timestamptz,
+    UNIQUE (application_id, environment_id, code, path),
+    FOREIGN KEY (application_id, environment_id) REFERENCES loop_targets (application_id, environment_id)
+        ON DELETE CASCADE
+);
+
 -- A draft that holds live changes says where they came from. One that Loop wrote itself also names its target.
 ALTER TABLE drafts ADD COLUMN provenance jsonb CHECK (jsonb_typeof(provenance) = 'object');
 ALTER TABLE drafts ADD COLUMN loop_application_id uuid;
@@ -173,4 +191,4 @@ CREATE UNIQUE INDEX drafts_loop_target ON drafts (loop_application_id, loop_envi
 DROP INDEX drafts_loop_target;
 ALTER TABLE drafts DROP CONSTRAINT drafts_loop;
 ALTER TABLE drafts DROP COLUMN loop_environment_id, DROP COLUMN loop_application_id, DROP COLUMN provenance;
-DROP TABLE loop_events, loop_changes, loop_instances, loop_targets;
+DROP TABLE loop_conditions, loop_events, loop_changes, loop_instances, loop_targets;

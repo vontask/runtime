@@ -6297,9 +6297,11 @@ components:
         - LoopSuperseded
     LoopForm:
       type: string
-      description: How the change carries its content. `withheld` content never left the machine.
-      enum: [patch, content, missing, withheld]
-      x-enum-varnames: [LoopFormPatch, LoopFormContent, LoopFormMissing, LoopFormWithheld]
+      description: >-
+        How the change carries its content. An `asset` is a binary that is known by its digest until it is uploaded.
+        `withheld` content never left the machine.
+      enum: [patch, content, asset, missing, withheld]
+      x-enum-varnames: [LoopFormPatch, LoopFormContent, LoopFormAsset, LoopFormMissing, LoopFormWithheld]
     LoopMode:
       type: string
       enum: [direct, proposal, observe, authoritative, disabled]
@@ -6578,7 +6580,7 @@ components:
         changeId: {type: string, format: uuid}
         applicationId: {type: string, format: uuid}
         environmentId: {type: string, format: uuid}
-        state: {type: string, description: 'The state of the change, or `suspended` or `released` without one.'}
+        state: {type: string, description: 'The state of the change. Without one, `suspended`, `released`, `alarmed`, or `recovered`.'}
         reason: {type: string}
         message: {type: string}
         actor: {$ref: '#/components/schemas/Actor'}

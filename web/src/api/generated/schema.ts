@@ -6619,10 +6619,10 @@ export interface components {
         /** @enum {string} */
         LoopState: "observed" | "pending" | "held" | "conflict" | "proposed" | "published" | "restored" | "rejected" | "kept" | "withheld" | "suppressed" | "superseded";
         /**
-         * @description How the change carries its content. `withheld` content never left the machine.
+         * @description How the change carries its content. An `asset` is a binary that is known by its digest until it is uploaded. `withheld` content never left the machine.
          * @enum {string}
          */
-        LoopForm: "patch" | "content" | "missing" | "withheld";
+        LoopForm: "patch" | "content" | "asset" | "missing" | "withheld";
         /** @enum {string} */
         LoopMode: "direct" | "proposal" | "observe" | "authoritative" | "disabled";
         /** @enum {string} */
@@ -6891,7 +6891,7 @@ export interface components {
             applicationId: string;
             /** Format: uuid */
             environmentId: string;
-            /** @description The state of the change, or `suspended` or `released` without one. */
+            /** @description The state of the change. Without one, `suspended`, `released`, `alarmed`, or `recovered`. */
             state: string;
             reason?: string;
             message?: string;

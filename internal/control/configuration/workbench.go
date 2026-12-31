@@ -28,10 +28,13 @@ type Workbench struct {
 type SourceFile struct {
 	Content []byte
 
+	Digest string
+
 	Executable bool
 
 	Template bool
 
+	// Asset is true for a binary, whose content is left out.
 	Asset bool
 
 	// Revision is the latest one that contributed to the file.
@@ -138,7 +141,8 @@ func (snapshot *snapshot) readFile(result resolve.Result, path string) (SourceFi
 		}
 
 		found := SourceFile{
-			Content: result.Content[file.Digest], Executable: file.Executable, Template: file.Template, Asset: file.Asset,
+			Content: result.Content[file.Digest], Digest: file.Digest, Executable: file.Executable,
+			Template: file.Template, Asset: file.Asset,
 		}
 
 		for _, origin := range result.Files[path] {

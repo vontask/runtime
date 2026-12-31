@@ -16,7 +16,6 @@ import (
 	"github.com/vontask/runtime/internal/control/audit"
 	"github.com/vontask/runtime/internal/control/configuration"
 	"github.com/vontask/runtime/internal/control/database"
-	"github.com/vontask/runtime/internal/control/events"
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
 	"github.com/vontask/runtime/internal/protocol"
 )
@@ -188,6 +187,11 @@ func (change change) author() access.Principal {
 	return author
 }
 
+// usable reports whether the content is known and still stored.
+func (change change) usable() bool {
+	return change.Form != generated.LoopFormWithheld && change.Purged == nil
+}
+
 func (change change) open() bool {
 	return slices.Contains(openStates, change.State)
 }
@@ -222,12 +226,6 @@ type verdict struct {
 
 	// decided is true when a person chose this.
 	decided bool
-
-	// quiet leaves out the attention event of a state that would raise one.
-	quiet bool
-
-	// alarmed raises one although the state does not.
-	alarmed bool
 }
 
 // matches reports whether the row already says the same.
@@ -343,20 +341,7 @@ func recordTransition(
 		record.Policies = []map[string]any{{"id": *change.Policy, "version": *change.PolicyVersion}}
 	}
 
-	if err := audit.Write(ctx, tx, record); err != nil {
-		return err
-	}
-
-	switch verdict.state {
-	case generated.LoopHeld, generated.LoopConflict, generated.LoopSuppressed:
-		verdict.alarmed = !verdict.quiet
-	}
-
-	if !verdict.alarmed {
-		return nil
-	}
-
-	return raiseAttention(ctx, tx, change.target(), change.ID)
+	return audit.Write(ctx, tx, record)
 }
 
 func recordEvent(ctx context.Context, tx pgx.Tx, target target, change *uuid.UUID, verdict verdict) error {
@@ -383,16 +368,6 @@ func recordEvent(ctx context.Context, tx pgx.Tx, target target, change *uuid.UUI
 	}
 
 	return nil
-}
-
-func raiseAttention(ctx context.Context, tx pgx.Tx, target target, resource uuid.UUID) error {
-	return events.Append(ctx, tx, events.Event{
-		Workspace:   target.workspace,
-		Type:        "attention.raised",
-		Resource:    resource,
-		Scope:       target.application,
-		Environment: &target.environment,
-	})
 }
 
 // moveAll applies one verdict to several changes and tells the agents about new rulings.

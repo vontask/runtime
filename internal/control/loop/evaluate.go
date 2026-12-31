@@ -104,13 +104,19 @@ func (evaluator *evaluator) readReleased(ctx context.Context, id uuid.UUID, path
 
 	file, exists := files[path]
 
-	if !exists || file.Asset {
+	if !exists {
 		return nil, nil
+	}
+
+	if file.Asset {
+		return &text{asset: true, digest: file.Digest, executable: file.Executable}, nil
 	}
 
 	content, err := configuration.ReadBlob(ctx, evaluator.source, evaluator.target.workspace, file.Digest)
 
-	return &text{content: content, executable: file.Executable, template: file.Template}, err
+	return &text{
+		content: content, digest: file.Digest, executable: file.Executable, template: file.Template,
+	}, err
 }
 
 // inspectChange decides what changes with the same content on several instances mean for current configuration.
@@ -155,7 +161,11 @@ func (evaluator *evaluator) inspectChange(
 		return evaluator.inspectAbsence(ctx, found, place, own, file, exists)
 	}
 
-	if !exists || file.Asset || released == nil {
+	if latest.Form == generated.LoopFormAsset {
+		return found.inspectAsset(latest, file, exists), nil
+	}
+
+	if !exists || file.Asset || released == nil || released.asset {
 		return found.conflict(nil, "The source no longer holds a file that this change could apply to."), nil
 	}
 
@@ -213,6 +223,24 @@ func (evaluator *evaluator) inspectChange(
 	}
 
 	return evaluator.chooseEntry(ctx, found, draftEntries(place, own, present, beneath, merged))
+}
+
+// uploadPending is the reason of a binary whose bytes are not in asset storage yet.
+const uploadPending = "upload_pending"
+
+// inspectAsset compares a binary by its digest alone, because two versions cannot be merged. Its bytes must be in asset
+// storage before anything may refer to them.
+func (found inspection) inspectAsset(change change, file configuration.SourceFile, exists bool) inspection {
+	found.item.result = change.Digest
+
+	switch {
+	case exists && file.Digest == change.Digest:
+		return found.converge(file.Revision)
+	case !exists || !file.Asset || found.released == nil || file.Digest != found.released.digest:
+		return found.conflict([]string{""}, "The source has another version of this file since the release.")
+	}
+
+	return found.hold(uploadPending, "The file has not been uploaded to asset storage yet.")
 }
 
 // combine merges the change with what was published since its release. A person who chose a change in a conflict chose
@@ -289,7 +317,9 @@ func (evaluator *evaluator) inspectAbsence(
 		return found.converge(evaluator.bench.Revision()), nil
 	}
 
-	unchanged := found.released != nil && !file.Asset && sameContent(place.Path, file.Content, found.released.content)
+	released := found.released
+	unchanged := released != nil && released.asset == file.Asset &&
+		(released.digest == file.Digest || (!file.Asset && sameContent(place.Path, file.Content, released.content)))
 
 	if !unchanged && !evaluator.forced {
 		return found.conflict([]string{""}, "The source changed since the release, and the live file is gone."), nil
@@ -606,14 +636,19 @@ func (handler *Handler) planPath(
 		return &found.item, nil
 	}
 
+	// Frequent editing by a person is normal work.
+	if slices.ContainsFunc(changes, func(change change) bool { return change.Session != nil }) {
+		return &found.item, nil
+	}
+
 	past, err := readHistory(ctx, evaluator.source, evaluator.target, changes[0].Path, rule.churn, ids)
 
 	if err != nil {
 		return nil, err
 	}
 
-	if outcome, quiet, suppressed := suppressPath(past, rule.churn, found.item.result, now); suppressed {
-		planned.wait(quiet)
+	if outcome, until, restrained := restrainPath(past, rule.churn, found.item.result, now); restrained {
+		planned.wait(until)
 		decide(outcome)
 
 		return nil, nil

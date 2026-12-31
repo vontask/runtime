@@ -321,7 +321,7 @@ func (handler *Handler) storeReport(
 
 func validChange(found protocol.Change) bool {
 	forms := []protocol.ChangeForm{
-		protocol.FormPatch, protocol.FormContent, protocol.FormMissing, protocol.FormWithheld,
+		protocol.FormPatch, protocol.FormContent, protocol.FormAsset, protocol.FormMissing, protocol.FormWithheld,
 	}
 
 	missing := found.Form == protocol.FormMissing
@@ -385,7 +385,8 @@ func (handler *Handler) storeChange(
 			return false, err
 		}
 
-		if former.State == generated.LoopSuppressed && row.Form != generated.LoopFormWithheld {
+		// Two writers that fight over a path do not stop doing so with the next change. A person's edit is not one.
+		if former.State == generated.LoopSuppressed && row.Form != generated.LoopFormWithheld && row.Session == nil {
 			row.State = generated.LoopSuppressed
 			row.Reason = former.Reason
 			row.Message = former.Message
@@ -404,8 +405,7 @@ func (handler *Handler) storeChange(
 		return false, err
 	}
 
-	first := verdict{state: row.State, reason: deref(row.Reason), message: deref(row.Message), quiet: true}
-	first.alarmed = deref(row.Action) == generated.LoopDriftEscalate
+	first := verdict{state: row.State, reason: deref(row.Reason), message: deref(row.Message)}
 
 	// The person behind a session is the actor. Otherwise nobody is, and the agent only reported it.
 	err = recordTransition(access.Attach(ctx, row.author()), tx, row, first, report.agent)
@@ -490,7 +490,10 @@ func describeChange(report report, file release.File, found protocol.Change) cha
 		}
 	}
 
-	if file.Asset && row.Form != generated.LoopFormMissing && row.Form != generated.LoopFormWithheld {
+	// Text cannot replace a binary, or the other way round. Their own forms say which one the agent compared.
+	carries := row.Form == generated.LoopFormPatch || row.Form == generated.LoopFormContent
+
+	if (file.Asset && carries) || (!file.Asset && row.Form == generated.LoopFormAsset) {
 		reason = "asset"
 	}
 
@@ -505,8 +508,8 @@ func describeChange(report report, file release.File, found protocol.Change) cha
 		[]byte(string(row.Form)+"\n"), row.Patch, row.Content, fmt.Appendf(nil, "\n%t", row.Executable),
 	))
 
-	// Withheld content is known by its digest alone.
-	if row.Form == generated.LoopFormWithheld {
+	// Content that is not here is known by its digest alone.
+	if row.Form == generated.LoopFormWithheld || row.Form == generated.LoopFormAsset {
 		row.Payload = row.Digest
 	}
 
@@ -719,14 +722,6 @@ func (handler *Handler) repeatChange(ctx context.Context, tx pgx.Tx, former chan
 		relevant = former.open()
 	}
 
-	escalated := deref(row.Action) == generated.LoopDriftEscalate && deref(former.Action) != generated.LoopDriftEscalate
-
-	if escalated {
-		if err := raiseAttention(ctx, tx, former.target(), former.ID); err != nil {
-			return false, err
-		}
-	}
-
 	rule := rule{mode: row.Mode}
 	restored := deref(row.Action) == generated.LoopDriftRestore
 	ctx = access.Attach(ctx, principal)
@@ -751,7 +746,8 @@ func (handler *Handler) repeatChange(ctx context.Context, tx pgx.Tx, former chan
 	return relevant, err
 }
 
-// settlePath ends a change whose file agrees with its release again. It returns whether that alters what Loop prepares.
+// settlePath ends a change whose file somebody returned to the published content. An agent leaves out a file that Runtime
+// itself replaced, so that an undecided change survives a deployment. It returns whether that alters what Loop prepares.
 func (handler *Handler) settlePath(ctx context.Context, tx pgx.Tx, report report, path string) (bool, error) {
 	statement := selectChanges(false) + " WHERE c.instance_id = $1 AND c.path = $2 AND c.current"
 	existing, err := readChanges(ctx, tx, statement, report.instance, path)
@@ -769,10 +765,6 @@ func (handler *Handler) settlePath(ctx context.Context, tx pgx.Tx, report report
 	}
 
 	switch {
-	case former.open() && former.State != generated.LoopWithheld && rule{mode: former.Mode}.eligible() &&
-		(restored || (former.State == generated.LoopProposed && former.Release != report.release)):
-		// The file was replaced while the change waits for a decision. The record keeps what it held.
-		return false, nil
 	case restored && former.State != generated.LoopPublished:
 		settled = verdict{state: generated.LoopRestored, closed: true}
 	case former.open():

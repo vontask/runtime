@@ -20,9 +20,14 @@ var errDiverged = errors.New("both sides changed the same place")
 type text struct {
 	content []byte
 
+	digest string
+
 	executable bool
 
 	template bool
+
+	// asset is true for a binary, whose content is not here.
+	asset bool
 }
 
 // applyChange returns what the live file would be as source, starting from the released source.

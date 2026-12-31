@@ -961,6 +961,7 @@ func (e LoopDrift) Valid() bool {
 
 // Defines values for LoopForm.
 const (
+	LoopFormAsset    LoopForm = "asset"
 	LoopFormContent  LoopForm = "content"
 	LoopFormMissing  LoopForm = "missing"
 	LoopFormPatch    LoopForm = "patch"
@@ -970,6 +971,8 @@ const (
 // Valid indicates whether the value is a known member of the LoopForm enum.
 func (e LoopForm) Valid() bool {
 	switch e {
+	case LoopFormAsset:
+		return true
 	case LoopFormContent:
 		return true
 	case LoopFormMissing:
@@ -4283,7 +4286,7 @@ type LoopChange struct {
 	EnvironmentID openapi_types.UUID `json:"environmentId"`
 	FirstAt       time.Time          `json:"firstAt"`
 
-	// Form How the change carries its content. `withheld` content never left the machine.
+	// Form How the change carries its content. An `asset` is a binary that is known by its digest until it is uploaded. `withheld` content never left the machine.
 	Form         LoopForm           `json:"form"`
 	ID           openapi_types.UUID `json:"id"`
 	InstanceID   openapi_types.UUID `json:"instanceId"`
@@ -4399,7 +4402,7 @@ type LoopEvent struct {
 	Message       *string             `json:"message,omitempty"`
 	Reason        *string             `json:"reason,omitempty"`
 
-	// State The state of the change, or `suspended` or `released` without one.
+	// State The state of the change. Without one, `suspended`, `released`, `alarmed`, or `recovered`.
 	State string `json:"state"`
 }
 
@@ -4409,7 +4412,7 @@ type LoopEventPage struct {
 	NextCursor *string     `json:"nextCursor,omitempty"`
 }
 
-// LoopForm How the change carries its content. `withheld` content never left the machine.
+// LoopForm How the change carries its content. An `asset` is a binary that is known by its digest until it is uploaded. `withheld` content never left the machine.
 type LoopForm string
 
 // LoopFreshness Placed instances by the policy their agent last used. `stale` ones reported with an earlier policy than the latest, or longer ago than policy allows. `missing` ones have not reported.

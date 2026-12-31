@@ -6,6 +6,7 @@ package loop
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"time"
 
@@ -102,6 +103,8 @@ func NewHandler(pool *pgxpool.Pool, options Options) *Handler {
 const (
 	pollInterval = 2 * time.Second
 
+	reviewInterval = 30 * time.Second
+
 	pruneInterval = time.Hour
 )
 
@@ -114,6 +117,10 @@ func (handler *Handler) Run(ctx context.Context) {
 	prune := time.NewTicker(pruneInterval)
 
 	defer prune.Stop()
+
+	review := time.NewTicker(reviewInterval)
+
+	defer review.Stop()
 
 	for {
 		for ctx.Err() == nil {
@@ -133,6 +140,10 @@ func (handler *Handler) Run(ctx context.Context) {
 			return
 		case <-handler.wake:
 		case <-poll.C:
+		case <-review.C:
+			if err := handler.ReviewConditions(ctx); err != nil && ctx.Err() == nil {
+				handler.logger.WarnContext(ctx, "Problems of Loop could not be reviewed.", "error", err)
+			}
 		case <-prune.C:
 			if err := handler.PruneChanges(ctx); err != nil && ctx.Err() == nil {
 				handler.logger.WarnContext(ctx, "Old live changes could not be pruned.", "error", err)
@@ -146,4 +157,21 @@ func (handler *Handler) wakeUp() {
 	case handler.wake <- struct{}{}:
 	default:
 	}
+}
+
+// ResumeAssets makes every change that waited for the bytes of a file due again. Whoever verified an upload calls it in
+// the same transaction.
+func (handler *Handler) ResumeAssets(ctx context.Context, tx pgx.Tx, workspace uuid.UUID, digest string) error {
+	const statement = `
+		UPDATE loop_targets t SET touched = touched + 1, due_at = now()
+		WHERE t.workspace_id = $1 AND EXISTS (
+			SELECT 1 FROM loop_changes c WHERE c.application_id = t.application_id
+				AND c.environment_id = t.environment_id AND c.current AND c.reason = $3 AND c.digest = $2
+		)`
+
+	if _, err := tx.Exec(ctx, statement, workspace, digest, uploadPending); err != nil {
+		return fmt.Errorf("resume live changes: %w", err)
+	}
+
+	return nil
 }

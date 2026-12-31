@@ -16,13 +16,11 @@ import (
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
 )
 
-// Actions of a ruling and of an agent.
+// Actions of a ruling.
 const (
 	tolerate = "tolerate"
 
 	restore = "restore"
-
-	escalate = "escalate"
 )
 
 // target is one application and environment, whose instances share configuration.
@@ -101,7 +99,7 @@ func describeRule(found governance.LoopRule, mode generated.LoopMode) rule {
 		followUp:    fill(settings.FollowUp, generated.LoopDriftEscalate),
 		destination: fill(settings.Destination, generated.LoopDestinationEnvironment),
 		apply:       fill(settings.Apply, generated.LoopApplyManual),
-		settle:      fill(settings.SettleSeconds, 10),
+		settle:      fill(settings.SettleSeconds, 3),
 		freshness:   fill(settings.FreshnessHours, 24),
 		churn:       fill(settings.Churn, generated.LoopChurn{Changes: 5, WindowMinutes: 60, QuietMinutes: 30}),
 		loss:        fill(settings.Loss, generated.LoopLoss{Files: 5, Percent: 50}),

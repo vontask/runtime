@@ -371,7 +371,8 @@ func (handler *Handler) absorbDrafts(ctx context.Context, tx pgx.Tx, target targ
 		) p ON true
 		WHERE d.id IN (
 			SELECT c.draft_id FROM loop_changes c WHERE c.application_id = $1 AND c.environment_id = $2
-				AND c.draft_id IS NOT NULL AND c.state IN ('pending', 'proposed', 'superseded')
+				AND c.draft_id IS NOT NULL
+				AND c.state IN ('observed', 'pending', 'held', 'conflict', 'proposed', 'suppressed', 'superseded')
 				AND c.updated_at > now() - interval '30 days'
 		)`
 
@@ -403,7 +404,7 @@ func (handler *Handler) absorbDrafts(ctx context.Context, tx pgx.Tx, target targ
 func (handler *Handler) absorbDraft(ctx context.Context, tx pgx.Tx, target target, outcome outcome) error {
 	statement := selectChanges(false) + `
 		WHERE c.application_id = $1 AND c.environment_id = $2 AND c.draft_id = $3
-			AND c.state IN ('pending', 'proposed', 'superseded')
+			AND c.state IN ('observed', 'pending', 'held', 'conflict', 'proposed', 'suppressed', 'superseded')
 		ORDER BY c.id`
 
 	changes, err := readChanges(ctx, tx, statement, target.application, target.environment, outcome.draft)
@@ -467,8 +468,6 @@ func (outcome outcome) describe(change change, rule rule) (verdict, bool) {
 		// Rejecting applies at once what policy provides for the end of a tolerated change.
 		if rule.followUp == generated.LoopDriftRestore || rule.drift == generated.LoopDriftRestore {
 			rejected.ruling = restore
-		} else {
-			rejected.alarmed = true
 		}
 
 		return rejected, true
@@ -546,7 +545,7 @@ func (handler *Handler) holdAll(ctx context.Context, claim claim, changes []chan
 		for _, change := range changes {
 			if change.State != generated.LoopObserved {
 				moves = append(moves, move{change: change, verdict: verdict{
-					state: generated.LoopHeld, reason: "suspended", quiet: true,
+					state: generated.LoopHeld, reason: "suspended",
 					message: "Loop is suspended for this application and environment.",
 				}})
 			}
@@ -616,50 +615,73 @@ func (handler *Handler) publishDirect(ctx context.Context, claim claim, items []
 		return nil, nil
 	}
 
-	ctx = handler.entrust(ctx, claim.target, items)
-	draft, err := handler.composeItems(ctx, claim, items, generated.Open)
+	entrusted := handler.entrust(ctx, claim.target, items)
+	draft, err := handler.composeItems(entrusted, claim, items, generated.Open)
 
-	if err != nil {
-		return nil, err
+	// Without a draft, the content changed in the meantime and the target is already due again.
+	if err == nil && draft != uuid.Nil {
+		_, err = handler.drafts.Publish(entrusted, configuration.Request{
+			Workspace: claim.target.workspace, Draft: draft, Origin: configuration.OriginLoop,
+		})
 	}
 
-	// The content changed in the meantime, so the target is already due again.
-	if draft == uuid.Nil {
-		return nil, nil
+	if err == nil {
+		return nil, handler.settleDrafts(ctx, claim)
 	}
-
-	_, err = handler.drafts.Publish(ctx, configuration.Request{
-		Workspace: claim.target.workspace, Draft: draft, Origin: configuration.OriginLoop,
-	})
 
 	var refused *fault.Error
 
-	if errors.As(err, &refused) && refused.Status < http.StatusInternalServerError {
-		// The open draft stays and is used again, for the proposal or by the next attempt.
-		if refused.Code == "approval_required" {
-			return items, nil
-		}
-
-		if refused.Code == "violations" || refused.Status == http.StatusUnprocessableEntity {
-			return nil, handler.refuseItems(ctx, claim, items, refused)
-		}
+	// The open draft stays and is used again, for the proposal or by the next attempt.
+	if errors.As(err, &refused) && refused.Code == "approval_required" {
+		return items, nil
 	}
 
-	if err != nil {
+	if !permanent(err) {
 		return nil, fmt.Errorf("publish live changes: %w", err)
 	}
 
-	return nil, handler.settleDrafts(ctx, claim)
+	if len(items) == 1 {
+		return nil, handler.refuseItems(ctx, claim, items, err)
+	}
+
+	// One of them is at fault, and the others need not wait for it.
+	unapproved := []item{}
+
+	for index := range items {
+		rest, err := handler.publishDirect(ctx, claim, items[index:index+1])
+
+		if err != nil {
+			return nil, err
+		}
+
+		unapproved = append(unapproved, rest...)
+	}
+
+	return unapproved, nil
+}
+
+// permanent reports whether an error says that a change can never be made as it is, and not that the moment was wrong.
+func permanent(err error) bool {
+	var refused *fault.Error
+
+	return errors.As(err, &refused) &&
+		(refused.Status == http.StatusForbidden || refused.Status == http.StatusUnprocessableEntity)
 }
 
 // refuseItems holds changes that publication found a fault with which the evaluation could not see.
-func (handler *Handler) refuseItems(ctx context.Context, claim claim, items []item, refused *fault.Error) error {
+func (handler *Handler) refuseItems(ctx context.Context, claim claim, items []item, failure error) error {
+	var refused *fault.Error
+
+	if !errors.As(failure, &refused) {
+		return failure
+	}
+
 	return database.Transact(ctx, handler.pool, func(tx pgx.Tx) error {
 		if err := claim.hold(ctx, tx); err != nil {
 			return err
 		}
 
-		statement := selectChanges(false) + " WHERE c.id = ANY ($1) AND c.current AND c.state = 'pending'"
+		statement := selectChanges(false) + " WHERE c.id = ANY ($1) AND c.current AND c.state IN ('pending', 'proposed')"
 		changes, err := readChanges(ctx, tx, statement, listIDs(listChanges(items)))
 
 		if err != nil {
@@ -724,6 +746,10 @@ func (handler *Handler) proposeRest(ctx context.Context, claim claim, items []it
 
 	draft, err = handler.composeItems(ctx, claim, items, state)
 
+	if permanent(err) {
+		return handler.refuseItems(ctx, claim, items, err)
+	}
+
 	if err != nil || draft == uuid.Nil {
 		return err
 	}
@@ -755,9 +781,6 @@ func (handler *Handler) composeItems(
 			return err
 		}
 
-		// A path that nothing was said about yet is still observed.
-		moves := []move{}
-
 		present, err := confirmChanges(ctx, tx, changes)
 
 		if err != nil || len(present) < len(changes) {
@@ -779,6 +802,8 @@ func (handler *Handler) composeItems(
 		if err != nil {
 			return err
 		}
+
+		moves := make([]move, 0, len(changes))
 
 		for _, change := range changes {
 			waiting := verdict{state: generated.LoopPending, draft: &draft}
@@ -803,7 +828,28 @@ func (handler *Handler) composeItems(
 		return nil
 	})
 
-	return draft, err
+	if err != nil || draft == uuid.Nil {
+		return uuid.Nil, err
+	}
+
+	// A second attempt within this reconciliation must recognise the rows that this one wrote.
+	for _, item := range items {
+		for index := range item.changes {
+			change := &item.changes[index]
+
+			change.Draft = &draft
+
+			if change.State != generated.LoopProposed {
+				change.State = generated.LoopPending
+				change.Reason = nil
+				change.Message = nil
+				change.Violations = nil
+				change.Conflicts = nil
+			}
+		}
+	}
+
+	return draft, nil
 }
 
 func (handler *Handler) composeDraft(
