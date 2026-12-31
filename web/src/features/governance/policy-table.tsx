@@ -57,7 +57,7 @@ export function PolicyTable({policies}: {readonly policies: readonly Policy[]}):
 
     return (
         <>
-            <Ledger label="Policies" columns={["Before", "Covers", "Asks for", "Last changed", ""]}>
+            <Ledger label="Policies" columns={["For", "Covers", "Asks for", "Last changed", ""]}>
                 {sorted.map(policy => {
                     const {id, kind, scopeId, environmentId, settings, version, author, updatedAt} = policy;
                     const manageable: boolean = can("policy.manage", {scopeId, environmentId});
@@ -83,7 +83,7 @@ export function PolicyTable({policies}: {readonly policies: readonly Policy[]}):
                                         />
                                     )}
                                 >
-                                    {manageable && (
+                                    {manageable && kind !== "loop" && (
                                         <Item onSelect={() => setDialogIntent({kind: "edit", policy})}>Edit</Item>
                                     )}
                                     <Item onSelect={() => setDialogIntent({kind: "history", policy})}>
@@ -207,8 +207,10 @@ function RemovalDialog({policy, onClose}: DialogProps): ReactElement {
                 onCancel={onClose}
             >
                 <p>
-                    The next policy above takes over here. Without one, nothing needs approval. Whatever waits because
-                    of this policy no longer has to meet it.
+                    {policy.kind === "loop"
+                        ? "The next policy above takes over here. Without one, Loop does not watch these files."
+                        : "The next policy above takes over here. Without one, nothing needs approval. Whatever waits "
+                            + "because of this policy no longer has to meet it."}
                 </p>
             </Form>
         </Dialog>

@@ -1,4 +1,5 @@
 import type {ApiError, Schema} from "@/api/client";
+import {countNoun} from "@/features/groups/group-text";
 
 type Settings = Schema<"PolicySettings">;
 
@@ -25,9 +26,17 @@ export const POLICY_KINDS: Readonly<Record<Schema<"PolicyKind">, KindText>> = {
         detail: "a policy, a grant, a membership, a scope's position, or a retention limit changes",
         carrier: "apply it",
     },
+    loop: {
+        label: "Loop",
+        detail: "a file changes on a running instance",
+        carrier: "publish it",
+    },
 };
 
-export const KIND_ORDER: readonly Schema<"PolicyKind">[] = ["publication", "deployment", "administration"];
+/** The kinds that ask for approval. Loop policies decide how live changes are handled instead. */
+export const APPROVAL_KINDS: readonly Schema<"PolicyKind">[] = ["publication", "deployment", "administration"];
+
+export const KIND_ORDER: readonly Schema<"PolicyKind">[] = [...APPROVAL_KINDS, "loop"];
 
 export function countApprovals(quantity: number): string {
     if (quantity === 0) {
@@ -77,8 +86,67 @@ export function listConditions(
     ];
 }
 
+const LOOP_MODES: Readonly<Record<Schema<"LoopMode">, string>> = {
+    direct: "Publishes live changes.",
+    proposal: "Opens a proposal for live changes.",
+    observe: "Records live changes.",
+    authoritative: "Records live changes and restores the published content.",
+    disabled: "Ignores live changes.",
+};
+
+const NONCOMPLIANCE: Readonly<Record<Exclude<Schema<"LoopResponse">, "continue">, string>> = {
+    escalate: "Raises an alert",
+    quarantine: "Quarantines the instance",
+    shutdown: "Stops the instance",
+};
+
+function describeDrift({mode, drift, toleranceMinutes, followUp}: Schema<"LoopSettings">): string | undefined {
+    if (mode === "authoritative" || mode === "disabled") {
+        return undefined;
+    }
+
+    if (drift === "restore") {
+        return "Restores the published content until they are approved.";
+    }
+
+    if (drift === "escalate") {
+        return "Leaves them running and raises an alert.";
+    }
+
+    return toleranceMinutes === undefined
+        ? "Leaves them running."
+        : `Leaves them running for ${countNoun(toleranceMinutes, "minute")}, then `
+            + (followUp === "restore" ? "restores the published content." : "raises an alert.");
+}
+
+/** What decides about a live change, each as a sentence. */
+export function describeLoop(settings: Schema<"LoopSettings">): string {
+    const {mode, destination, apply, representation, assets, freshnessHours, noncompliance, discovery} = settings;
+    const rules: readonly Schema<"LoopDiscoveryRule">[] = discovery?.rules ?? [];
+
+    return [
+        LOOP_MODES[mode ?? "observe"],
+        describeDrift(settings),
+        destination === "application" && "Publishes for every environment of the application.",
+        apply === "live" && "Applies published changes to running instances.",
+        representation === "file" && "Replaces whole files instead of changed keys.",
+        assets === true && "Includes changed binaries.",
+        freshnessHours !== undefined
+            && `Agents may use it for ${countNoun(freshnessHours, "hour")} without confirmation.`,
+        noncompliance !== undefined && noncompliance.action !== "continue"
+            && `${NONCOMPLIANCE[noncompliance.action]} after ${countNoun(noncompliance.afterMinutes ?? 0, "minute")} `
+                + "of noncompliance.",
+        rules.some(({exclude}) => exclude !== true) && "Lists unmanaged files.",
+        rules.some(({adopt}) => adopt === true) && "Imports new files without a person.",
+    ].filter(Boolean).join(" ");
+}
+
 export function describeSettings(settings: Settings, kind: Schema<"PolicyKind">, names: PersonNames): string {
-    const {approvals, reviewers} = settings;
+    const {approvals, reviewers, loop} = settings;
+
+    if (loop !== undefined) {
+        return describeLoop(loop);
+    }
 
     if (approvals === 0) {
         return "No approval needed.";

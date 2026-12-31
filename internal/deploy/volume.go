@@ -77,6 +77,17 @@ func (store *volume) announce(action, target string) error {
 // replace writes content beside its destination and renames it into place. When digest is set, content that does not
 // match it never reaches the destination.
 func (store *volume) replace(target string, source io.Reader, mode fs.FileMode, digest string) (string, error) {
+	return store.exchange(target, source, mode, digest, nil)
+}
+
+// exchange does the same, but asks guard immediately before the rename. An error from it leaves the destination alone.
+func (store *volume) exchange(
+	target string,
+	source io.Reader,
+	mode fs.FileMode,
+	digest string,
+	guard func() error,
+) (string, error) {
 	staged := stagedName(target)
 
 	if err := store.remove(staged); err != nil {
@@ -101,6 +112,10 @@ func (store *volume) replace(target string, source io.Reader, mode fs.FileMode, 
 
 	if err == nil {
 		err = store.announce("rename", target)
+	}
+
+	if err == nil && guard != nil {
+		err = guard()
 	}
 
 	if err == nil {
@@ -268,7 +283,7 @@ func (store *volume) examine(target string) (finding, error) {
 	if mode&fs.ModeSymlink != 0 {
 		destination, err := store.root.Readlink(target)
 
-		return finding{kind: link, digest: release.HashContent([]byte("link:" + destination))}, err
+		return finding{kind: link, digest: hashLink(destination)}, err
 	}
 
 	if !mode.IsRegular() {
@@ -280,8 +295,54 @@ func (store *volume) examine(target string) (finding, error) {
 	return finding{kind: regular, digest: digest, executable: mode&0o100 != 0}, err
 }
 
+// open returns a regular file and never waits for a pipe or follows a link that has just taken its place. Applications
+// often replace a file by renaming another over it, so it tries again when that happens in between.
+func (store *volume) open(target string) (*os.File, fs.FileInfo, error) {
+	for range attempts {
+		file, info, err := store.reach(target)
+
+		if !errors.Is(err, ErrChanged) {
+			return file, info, err
+		}
+	}
+
+	return nil, nil, fmt.Errorf("%w: %q", ErrChanged, target)
+}
+
+func (store *volume) reach(target string) (*os.File, fs.FileInfo, error) {
+	before, err := store.root.Lstat(target)
+
+	if err != nil {
+		return nil, nil, err
+	}
+
+	if !before.Mode().IsRegular() {
+		return nil, nil, ErrChanged
+	}
+
+	file, err := store.root.OpenFile(target, os.O_RDONLY|unblocked, 0)
+
+	if err != nil {
+		return nil, nil, err
+	}
+
+	info, err := file.Stat()
+
+	if err != nil || !info.Mode().IsRegular() || !os.SameFile(before, info) {
+		_ = file.Close()
+
+		return nil, nil, errors.Join(ErrChanged, err)
+	}
+
+	return file, info, nil
+}
+
+func hashLink(destination string) string {
+	return release.HashContent([]byte("link:" + destination))
+}
+
 func (store *volume) hash(target string) (string, int64, error) {
-	file, err := store.root.Open(target)
+	file, _, err := store.open(target)
 
 	if err != nil {
 		return "", 0, err

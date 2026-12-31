@@ -18,6 +18,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/vontask/runtime/internal/capture"
 	"github.com/vontask/runtime/internal/release"
 )
 
@@ -27,6 +28,11 @@ const (
 	manifestName = "tree.json"
 
 	workloadName = "workload.json"
+
+	// originsName records where substituted values stand, and templatesName keeps the templates as they were.
+	originsName = "origins.json"
+
+	templatesName = "templates"
 
 	readyName = "READY"
 
@@ -66,8 +72,14 @@ type valueSet struct {
 	values   map[string]string
 	builtins map[string]string
 
+	// secrets names the variables whose values are secret.
+	secrets map[string]bool
+
 	mutex sync.Mutex
 	used  map[string]string
+
+	// origins describes the files whose content is more than a copy of a release object.
+	origins map[string]origin
 }
 
 // Tree is a rendered release beside the live files.
@@ -85,6 +97,10 @@ type Tree struct {
 
 	// Workload is the digest of the rendered workload, which may contain secrets and is stored separately.
 	Workload string `json:"workload"`
+
+	// Origins is the digest of the record that leads from rendered files back to their templates. It is empty for a
+	// tree that was made before this was recorded. Such a tree stays valid, because its files would not change.
+	Origins string `json:"origins,omitempty"`
 
 	// Reused is true when Prepare found an existing tree.
 	Reused bool `json:"-"`
@@ -108,7 +124,8 @@ func (engine *Engine) Prepare(ctx context.Context, source Package) (Tree, error)
 	for _, name := range slices.Backward(names) {
 		tree, err := engine.read(name)
 
-		if err != nil || tree.Inputs != inputs || !known.covers(tree.Builtins) || engine.verify(tree) != nil {
+		if err != nil || tree.Inputs != inputs || !known.covers(tree.Builtins) || engine.verify(tree) != nil ||
+			engine.confirmOrigins(tree) != nil {
 			continue
 		}
 
@@ -272,6 +289,12 @@ func (engine *Engine) build(
 		return Tree{}, err
 	}
 
+	tree.Origins, err = engine.state.encode(path.Join(directory, originsName), known.origins)
+
+	if err != nil {
+		return Tree{}, err
+	}
+
 	digest, err := engine.state.encode(path.Join(directory, manifestName), tree)
 
 	if err != nil {
@@ -364,6 +387,8 @@ func (engine *Engine) render(
 
 	if file.Asset {
 		open = engine.settings.Objects.OpenAsset
+
+		known.record(file.Path, origin{Withheld: capture.Asset})
 	}
 
 	for attempt := 0; ; attempt++ {
@@ -376,7 +401,7 @@ func (engine *Engine) render(
 		entry := Entry{Path: file.Path, Digest: file.Digest, Size: file.Size, Executable: file.Executable}
 
 		if file.Template {
-			entry, err = engine.expand(object, target, file, known)
+			entry, err = engine.expand(object, directory, file, known)
 		} else {
 			_, err = engine.state.replace(target, object, stateMode(file.Executable), file.Digest)
 		}
@@ -400,26 +425,31 @@ func (engine *Engine) render(
 
 func (engine *Engine) expand(
 	source io.Reader,
-	target string,
+	directory string,
 	file release.File,
 	known *valueSet,
 ) (Entry, error) {
-	content, err := io.ReadAll(source)
+	template, err := io.ReadAll(source)
 
 	if err != nil {
 		return Entry{}, err
 	}
 
-	if release.HashContent(content) != file.Digest {
+	if release.HashContent(template) != file.Digest {
 		return Entry{}, fmt.Errorf("%w: cached template does not match its digest", ErrDamaged)
 	}
 
-	content, err = engine.settings.Substitute(known.mix(content))
+	content, err := engine.settings.Substitute(known.mix(template))
 
 	if err != nil {
 		return Entry{}, fmt.Errorf("%w: %w", ErrInvalid, err)
 	}
 
+	if err := engine.trace(path.Dir(directory), file, template, content, known); err != nil {
+		return Entry{}, err
+	}
+
+	target := path.Join(directory, file.Path)
 	digest, err := engine.state.replace(target, bytes.NewReader(content), stateMode(file.Executable), "")
 
 	return Entry{
@@ -581,6 +611,7 @@ func (source Package) resolve() (*valueSet, string, error) {
 	}
 
 	values := make(map[string]string, len(manifest.Variables)+len(source.Builtins))
+	secrets := make(map[string]bool)
 
 	for _, variable := range manifest.Variables {
 		if strings.HasPrefix(variable.Name, reserved) {
@@ -598,6 +629,7 @@ func (source Package) resolve() (*valueSet, string, error) {
 		}
 
 		values[variable.Name] = value
+		secrets[variable.Name] = variable.Literal == nil
 	}
 
 	inputs, err := json.Marshal(struct {
@@ -613,7 +645,13 @@ func (source Package) resolve() (*valueSet, string, error) {
 
 	maps.Copy(values, source.Builtins)
 
-	known := &valueSet{values: values, builtins: source.Builtins, used: make(map[string]string)}
+	known := &valueSet{
+		values:   values,
+		builtins: source.Builtins,
+		secrets:  secrets,
+		used:     make(map[string]string),
+		origins:  make(map[string]origin),
+	}
 
 	return known, release.HashContent(inputs), nil
 }
