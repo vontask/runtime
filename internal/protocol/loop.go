@@ -95,6 +95,9 @@ type Mandate struct {
 
 	Rulings []Ruling `json:"rulings,omitempty"`
 
+	// Uploads lists the files that the server wants in asset storage.
+	Uploads []WantedFile `json:"uploads,omitempty"`
+
 	// Suspended stops every restoration.
 	Suspended bool `json:"suspended,omitempty"`
 
@@ -130,6 +133,9 @@ type LoopRule struct {
 
 	SettleSeconds int64 `json:"settleSeconds"`
 
+	// Assets includes managed assets, which are otherwise not compared by Loop.
+	Assets bool `json:"assets,omitempty"`
+
 	Volatile []Volatile `json:"volatile,omitempty"`
 }
 
@@ -139,6 +145,15 @@ type Volatile struct {
 
 	// Key names the fields from the document's root. A field called * matches any.
 	Key []string `json:"key"`
+}
+
+// WantedFile asks for the bytes of one file, and only while it still has this digest.
+type WantedFile struct {
+	Path string `json:"path"`
+
+	Digest string `json:"digest"`
+
+	Size int64 `json:"size"`
 }
 
 // Ruling decides one exact content of one path. It prevails over the rule.
@@ -181,7 +196,8 @@ type Observation struct {
 
 	Changes []Change `json:"changes,omitempty"`
 
-	// Settled lists paths that agree with the release again after an acknowledged change.
+	// Settled lists paths that agree with the release again after an acknowledged change, unless Runtime itself wrote
+	// them.
 	Settled []string `json:"settled,omitempty"`
 
 	Diagnostics []Diagnostic `json:"diagnostics,omitempty"`
@@ -207,6 +223,9 @@ const (
 
 	// FormContent carries the whole file with its references restored.
 	FormContent ChangeForm = "content"
+
+	// FormAsset names a binary whose bytes the server may ask for.
+	FormAsset ChangeForm = "asset"
 
 	FormMissing ChangeForm = "missing"
 
@@ -307,6 +326,9 @@ type DiscoveryRule struct {
 
 	// Content asks for the text of eligible files as well.
 	Content bool `json:"content,omitempty"`
+
+	// Adopt imports matching files without a person. The agent reports such files soon instead of once a day.
+	Adopt bool `json:"adopt,omitempty"`
 }
 
 // Inventory is the result of one search.
