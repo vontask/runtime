@@ -287,9 +287,11 @@ func (agent *Agent) maintain(ctx context.Context) {
 		}
 
 		if agent.clock.Elapsed() >= next {
-			agent.sweep(ctx)
-
 			next = agent.clock.Elapsed() + sweeping
+
+			if !agent.sweep(ctx) {
+				next = agent.clock.Elapsed() + resweeping
+			}
 		}
 
 		if !pause(ctx, agent.clock, protocol.ReportInterval) {

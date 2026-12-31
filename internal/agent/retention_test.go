@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"context"
 	"errors"
 	"os"
 	"path/filepath"
@@ -92,6 +93,28 @@ func TestRetiredDataIsErasedOnSchedule(t *testing.T) {
 	succeed(t, r.result("last"))
 	r.clock.advance(sweeping)
 	r.until("the older copy is erased", func() bool { return r.retired("i2") == 1 })
+}
+
+// Whatever holds an instance during the search must not put off erasing its secrets until the next full search.
+func TestSecretsOfBusyInstanceAreErasedSoon(t *testing.T) {
+	r := newRig(t)
+	r.start()
+	succeed(t, r.deploy("o1", r.release("r1", "one", "first ${password}")))
+	succeed(t, r.deploy("o2", r.release("r2", "one", "second ${password}")))
+	reached, proceed := make(chan struct{}, 1), make(chan struct{})
+	r.engine.with(func() {
+		r.engine.onStart = func(context.Context, string) error { reached <- struct{}{}; <-proceed; return nil }
+	})
+	r.push(protocol.Operation{ID: "o3", Kind: protocol.KindRestart})
+	r.until("the restart begins", arrived(reached))
+	r.clock.advance(7 * 24 * time.Hour)
+	r.pass(time.Minute)
+	close(proceed)
+	released := r.clock.Elapsed()
+	r.until("the old tree is erased", r.recorded("release.erased:ended"))
+	if waited := r.clock.Elapsed() - released; waited > sweeping*3/4 {
+		t.Fatalf("the erasure took %s", waited)
+	}
 }
 
 func TestSupersededSecretsAreErasedOnSchedule(t *testing.T) {

@@ -115,11 +115,12 @@ The second period limits how long a replaced secret stays on the machine. The tr
 good release are always kept, and so are files an unconfirmed release took over. Nothing is erased while a promotion is
 unfinished.
 
-The agent looks for expired data at start and every hour, by its own clock and without the control plane. It journals
-each erasure before it begins and its outcome afterwards as `instance.erased` or `release.erased`, and repeats one that
-failed or was interrupted. While an instance with the same ID exists on the machine, its earlier files are kept
-regardless of age. Erasure deletes a symbolic link and never what it points to, and ignores anything in the retention
-directory that the agent did not put there. Damaged records that were set aside are kept.
+The agent looks for expired data at start and every hour, by its own clock and without the control plane. When an
+instance is busy at that moment, it looks again every minute until it has reached them all. It journals each erasure
+before it begins and its outcome afterwards as `instance.erased` or `release.erased`, and repeats one that failed or was
+interrupted. While an instance with the same ID exists on the machine, its earlier files are kept regardless of age.
+Erasure deletes a symbolic link and never what it points to, and ignores anything in the retention directory that the
+agent did not put there. Damaged records that were set aside are kept.
 
 ## Filesystem guarantees
 

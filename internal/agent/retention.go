@@ -16,13 +16,16 @@ const (
 	// sweeping separates searches for expired data.
 	sweeping = time.Hour
 
+	// resweeping separates them while an instance is busy, since something else could hold it at every full hour.
+	resweeping = time.Minute
+
 	// stamp is the removal time that begins the name of a retention directory.
 	stamp = "20060102T150405Z"
 )
 
 // sweep erases what has been kept for as long as the settings allow. Every erasure can be repeated, so an interruption
-// only leaves work for the next search.
-func (agent *Agent) sweep(ctx context.Context) {
+// only leaves work for the next search. It returns false when it had to leave out an instance that was busy.
+func (agent *Agent) sweep(ctx context.Context) bool {
 	agent.reclaim(ctx)
 
 	if err := agent.curate(ctx); err != nil {
@@ -36,15 +39,19 @@ func (agent *Agent) sweep(ctx context.Context) {
 	}
 
 	if agent.settings.Exposure <= 0 {
-		return
+		return true
 	}
+
+	complete := true
 
 	for _, item := range agent.snapshot() {
 		if ctx.Err() != nil {
-			return
+			return false
 		}
 
 		if !item.attempt() {
+			complete = false
+
 			continue
 		}
 
@@ -55,6 +62,8 @@ func (agent *Agent) sweep(ctx context.Context) {
 
 		item.free()
 	}
+
+	return complete
 }
 
 // reclaim removes networks that this agent created for instances it has no record of, such as those of a machine whose
