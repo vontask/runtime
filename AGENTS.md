@@ -63,6 +63,7 @@ you are changing.
 - [`+docs/change-governance.md`](+docs/change-governance.md): policies, proposals, approvals, and live drift.
 - [`+docs/audit-log.md`](+docs/audit-log.md): coverage, attribution, integrity, and failure behaviour.
 - [`+docs/event-webhooks.md`](+docs/event-webhooks.md): messages, signatures, retries, and external approvals.
+- [`+docs/api-compatibility.md`](+docs/api-compatibility.md): changes to the public contract, client duties, and the SDK.
 - [`+docs/telemetry-metrics.md`](+docs/telemetry-metrics.md): Prometheus metrics, and measured use of machines and instances.
 - [`+docs/key-rotation.md`](+docs/key-rotation.md): replacing the master key, and rotating secrets.
 - [`+docs/disconnected-operation.md`](+docs/disconnected-operation.md): retained policy, offline limits, evidence, and reconnection.
@@ -81,7 +82,8 @@ you are changing.
   not count.
 - Design every management capability for a workspace, a group, and an instance, as `+docs/fleet-management.md`
   requires.
-- Change `api/openapi.yaml` before changing a public endpoint, then regenerate. Never edit generated files.
+- Change `api/openapi.yaml` before changing a public endpoint, then regenerate. Never edit generated files. Acknowledge a
+  breaking change as `+docs/api-compatibility.md` requires.
 - Never edit an applied migration. Add a new one.
 - Never put a secret value in a log, error, event, audit record, test snapshot, or release manifest.
 - Never modify the Oceanias Runtime repository or any production system.

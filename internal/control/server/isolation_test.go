@@ -37,7 +37,7 @@ const marker = "hidden"
 // unprotected lists the operations that need no credential. A new one must be added here on purpose.
 var unprotected = []string{
 	"answerSignInChallenge", "completeAccountReset", "completeSetup", "createSession", "finishProviderSignIn",
-	"getBuild", "getSetup", "getSignInChallenge", "getSignInMethods", "startProviderSignIn",
+	"getBuild", "getContract", "getSetup", "getSignInChallenge", "getSignInMethods", "startProviderSignIn",
 }
 
 // personal lists the operations outside a workspace that everyone may use, because they cover only the

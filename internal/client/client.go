@@ -13,6 +13,8 @@ import (
 	"strings"
 	"time"
 
+	"go.yaml.in/yaml/v3"
+
 	"github.com/oapi-codegen/runtime"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 )
@@ -4656,9 +4658,10 @@ type RetainedData struct {
 	Volumes      []RetainedVolume   `json:"volumes"`
 }
 
-// RetainedDataList defines model for RetainedDataList.
-type RetainedDataList struct {
-	Items []RetainedData `json:"items"`
+// RetainedDataPage defines model for RetainedDataPage.
+type RetainedDataPage struct {
+	Items      []RetainedData `json:"items"`
+	NextCursor *string        `json:"nextCursor,omitempty"`
 }
 
 // RetainedVolume defines model for RetainedVolume.
@@ -5832,13 +5835,14 @@ type Workload struct {
 	Install *Procedure `json:"install,omitempty"`
 
 	// Limits What the machine enforces while the application runs. Placement uses `resources` instead. An agent that cannot enforce a limit refuses the release.
-	Limits    *Limits    `json:"limits,omitempty"`
-	Live      *bool      `json:"live,omitempty"`
-	Mount     *string    `json:"mount,omitempty"`
-	Ports     *[]Port    `json:"ports,omitempty"`
-	Readiness *Readiness `json:"readiness,omitempty"`
-	Resources *Resources `json:"resources,omitempty"`
-	Rollout   *Rollout   `json:"rollout,omitempty"`
+	Limits    *Limits            `json:"limits,omitempty"`
+	Live      *bool              `json:"live,omitempty"`
+	Mount     *string            `json:"mount,omitempty"`
+	Ports     *[]Port            `json:"ports,omitempty"`
+	Readiness *Readiness         `json:"readiness,omitempty"`
+	Resources *Resources         `json:"resources,omitempty"`
+	Rollout   *Rollout           `json:"rollout,omitempty"`
+	Settings  *[]WorkloadSetting `json:"settings,omitempty"`
 
 	// Stop How the application is asked to stop. The default is the stop signal of its image.
 	Stop        *StopRequest `json:"stop,omitempty"`
@@ -5854,6 +5858,16 @@ type Workload struct {
 
 // WorkloadDocument A partial workload combined with inherited layers by JSON Merge Patch. A null property removes the inherited value. The property `template`, an object with an `id` and a `version`, pins the template version that lies beneath every layer.
 type WorkloadDocument = json.RawMessage
+
+// WorkloadSetting Values that Runtime changes in a live file of the application before each start.
+type WorkloadSetting struct {
+	// Format One of `yaml`, `json`, `toml`, and `properties`. The file extension decides when absent.
+	Format *string `json:"format,omitempty"`
+
+	// Patch A semantic patch without expectations.
+	Patch map[string]any `json:"patch"`
+	Path  string         `json:"path"`
+}
 
 // Workspace defines model for Workspace.
 type Workspace struct {
@@ -6628,6 +6642,10 @@ type ReadReleaseParams struct {
 // ListRetainedDataParams defines parameters for ListRetainedData.
 type ListRetainedDataParams struct {
 	AgentID *AgentFilter `form:"agentId,omitempty" json:"agentId,omitempty"`
+	Limit   *Limit       `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
 // PreviewContentRetentionParams defines parameters for PreviewContentRetention.
@@ -7532,6 +7550,11 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /me/security (the `GetAccountSecurity` operationId).
 	GetAccountSecurity(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetContract Read this document as the server uses it.
+	//
+	// Corresponds with GET /openapi.yaml (the `GetContract` operationId).
+	GetContract(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CreateSessionWithBody Sign in with an email address and password.
 	//
@@ -10497,6 +10520,21 @@ func (c *Client) ConfirmSecondFactor(ctx context.Context, factorID openapi_types
 // Corresponds with GET /me/security (the `GetAccountSecurity` operationId).
 func (c *Client) GetAccountSecurity(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetAccountSecurityRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetContract Read this document as the server uses it.
+//
+// Corresponds with GET /openapi.yaml (the `GetContract` operationId).
+func (c *Client) GetContract(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetContractRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -17107,6 +17145,33 @@ func NewGetAccountSecurityRequest(server string) (*http.Request, error) {
 	}
 
 	operationPath := "/me/security"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetContractRequest constructs an http.Request for the GetContract method
+func NewGetContractRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/openapi.yaml"
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -26592,6 +26657,30 @@ func NewListRetainedDataRequest(server string, workspaceID WorkspaceID, params *
 
 		}
 
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
 		if encoded := queryValues.Encode(); encoded != "" {
 			rawQueryFragments = append(rawQueryFragments, encoded)
 		}
@@ -31357,6 +31446,13 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /me/security (the `GetAccountSecurity` operationId).
 	GetAccountSecurityWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetAccountSecurityResponse, error)
 
+	// GetContractWithResponse Read this document as the server uses it.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /openapi.yaml (the `GetContract` operationId).
+	GetContractWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetContractResponse, error)
+
 	// CreateSessionWithBodyWithResponse Sign in with an email address and password.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -35268,6 +35364,61 @@ func (r GetAccountSecurityResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetAccountSecurityResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+// GetContractResponse200Headers the declared response headers of an HTTP 200 response for GetContract
+type GetContractResponse200Headers struct {
+	ETag *string
+}
+
+type GetContractResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// YAML200 the response for an HTTP 200 `application/yaml` response
+	YAML200 *map[string]any
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+	// Headers200 the parsed response headers for an HTTP 200 response
+	Headers200 *GetContractResponse200Headers
+}
+
+// GetYAML200 returns the response for an HTTP 200 `application/yaml` response
+func (r GetContractResponse) GetYAML200() *map[string]any {
+	return r.YAML200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r GetContractResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r GetContractResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetContractResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetContractResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetContractResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -42716,13 +42867,13 @@ type ListRetainedDataResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
 	// JSON200 the response for an HTTP 200 `application/json` response
-	JSON200 *RetainedDataList
+	JSON200 *RetainedDataPage
 	// JSONDefault the response for an HTTP default `application/json` response
 	JSONDefault *Error
 }
 
 // GetJSON200 returns the response for an HTTP 200 `application/json` response
-func (r ListRetainedDataResponse) GetJSON200() *RetainedDataList {
+func (r ListRetainedDataResponse) GetJSON200() *RetainedDataPage {
 	return r.JSON200
 }
 
@@ -46819,6 +46970,19 @@ func (c *ClientWithResponses) GetAccountSecurityWithResponse(ctx context.Context
 		return nil, err
 	}
 	return ParseGetAccountSecurityResponse(rsp)
+}
+
+// GetContractWithResponse Read this document as the server uses it.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /openapi.yaml (the `GetContract` operationId).
+func (c *ClientWithResponses) GetContractWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetContractResponse, error) {
+	rsp, err := c.GetContract(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetContractResponse(rsp)
 }
 
 // CreateSessionWithBodyWithResponse Sign in with an email address and password.
@@ -52156,6 +52320,55 @@ func ParseGetAccountSecurityResponse(rsp *http.Response) (*GetAccountSecurityRes
 	return response, nil
 }
 
+// ParseGetContractResponse parses an HTTP response from a GetContractWithResponse call
+func ParseGetContractResponse(rsp *http.Response) (*GetContractResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetContractResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "yaml") && rsp.StatusCode == 200:
+		var dest map[string]any
+		if err := yaml.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.YAML200 = &dest
+
+	case rsp.StatusCode == 304:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	switch {
+	case rsp.StatusCode == 200:
+		var headers GetContractResponse200Headers
+		if values := rsp.Header.Values("ETag"); len(values) > 0 {
+			var value string
+			if err := runtime.BindStyledParameterWithOptions("simple", "ETag", values[0], &value, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationHeader, Explode: false, Required: false, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			}
+			headers.ETag = &value
+		}
+		response.Headers200 = &headers
+	}
+
+	return response, nil
+}
+
 // ParseCreateSessionResponse parses an HTTP response from a CreateSessionWithResponse call
 func ParseCreateSessionResponse(rsp *http.Response) (*CreateSessionResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -57368,7 +57581,7 @@ func ParseListRetainedDataResponse(rsp *http.Response) (*ListRetainedDataRespons
 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
-		var dest RetainedDataList
+		var dest RetainedDataPage
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

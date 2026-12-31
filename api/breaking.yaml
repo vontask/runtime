@@ -1,0 +1,3 @@
+# Changes to api/openapi.yaml that break clients of the last published contract, each with its reason.
+# "task contract:check" names the changes. +docs/api-compatibility.md explains when one is acceptable.
+changes: []

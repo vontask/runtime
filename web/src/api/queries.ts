@@ -143,10 +143,10 @@ export function crashesQuery(workspaceId: string, instanceId: string) {
 export function retainedQuery(workspaceId: string) {
     return queryOptions({
         queryKey: [workspaceId, "retained"],
-        queryFn: ({signal}) => unwrap(api.GET("/workspaces/{workspaceId}/retained-data", {
+        queryFn: ({signal}) => collect(cursor => unwrap(api.GET("/workspaces/{workspaceId}/retained-data", {
             signal,
-            params: {path: {workspaceId}},
-        })),
+            params: {path: {workspaceId}, query: {limit, cursor}},
+        }))),
     });
 }
 

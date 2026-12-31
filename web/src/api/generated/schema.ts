@@ -21,6 +21,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/openapi.yaml": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read this document as the server uses it. */
+        get: operations["getContract"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/setup": {
         parameters: {
             query?: never;
@@ -6039,10 +6056,21 @@ export interface components {
             rollout?: components["schemas"]["Rollout"];
             limits?: components["schemas"]["Limits"];
             volumes?: components["schemas"]["Volume"][];
+            settings?: components["schemas"]["WorkloadSetting"][];
             crash?: components["schemas"]["CrashPolicy"];
             install?: components["schemas"]["Procedure"];
             upgrade?: components["schemas"]["Procedure"];
             stop?: components["schemas"]["StopRequest"];
+        };
+        /** @description Values that Runtime changes in a live file of the application before each start. */
+        WorkloadSetting: {
+            path: string;
+            /** @description One of `yaml`, `json`, `toml`, and `properties`. The file extension decides when absent. */
+            format?: string;
+            /** @description A semantic patch without expectations. */
+            patch: {
+                [key: string]: unknown;
+            };
         };
         /** @description A program that runs to its end in a container of its own. `install` fills an empty directory, whose content becomes part of the live files only as a whole. `upgrade` changes the live files and volumes once, while the application is stopped and before the release that defines it first starts. */
         Procedure: {
@@ -7151,8 +7179,9 @@ export interface components {
              */
             replace?: boolean;
         };
-        RetainedDataList: {
+        RetainedDataPage: {
             items: components["schemas"]["RetainedData"][];
+            nextCursor?: string;
         };
         Registry: {
             host: string;
@@ -8226,6 +8255,37 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Build"];
                 };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getContract: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The OpenAPI document of this server version */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/yaml": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description The document still has the entity tag in `If-None-Match` */
+            304: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             default: components["responses"]["Error"];
         };
@@ -13197,6 +13257,9 @@ export interface operations {
         parameters: {
             query?: {
                 agentId?: components["parameters"]["AgentFilter"];
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
             };
             header?: never;
             path: {
@@ -13212,7 +13275,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["RetainedDataList"];
+                    "application/json": components["schemas"]["RetainedDataPage"];
                 };
             };
             default: components["responses"]["Error"];

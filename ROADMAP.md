@@ -253,7 +253,7 @@ release that never becomes ready stops within its configured limits.
 
 ## 12. Telemetry and external automation
 
-- [ ] Documented OpenAPI contract with structured errors and pagination
+- [x] Documented OpenAPI contract with structured errors and pagination, which every server returns
 - [x] Resumable event stream
 - [x] Capacity, reservations, pending demand, constraints, and machine health for external provisioners
 - [x] Signed webhooks with event identity, retry, delivery history, and secret rotation
@@ -261,7 +261,9 @@ release that never becomes ready stops within its configured limits.
 - [x] Prometheus metrics for the control plane and agents
 - [x] CPU, memory, disk, and network use per instance and machine, explicitly unknown where a provider cannot measure it
 - [ ] Custom application metrics with unit, source, time, and freshness
-- [ ] API compatibility policy and generated SDKs
+- [x] API compatibility policy, and a check that names breaking changes since the last published contract
+- [x] Go SDK with structured errors, page iteration, idempotency keys, and repetition of safe requests
+- [ ] **Partial:** TypeScript SDK. Types can be generated from the contract of a server, but there is no package
 - [ ] Reference external provisioner
 
 **Complete when** the reference provisioner can detect unmet demand, enrol a machine, and see the pending instance

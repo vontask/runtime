@@ -181,6 +181,22 @@ func TestExportsAreSavedWholeOrNotAtAll(test *testing.T) {
 	}
 }
 
+func TestContractIsPrinted(test *testing.T) {
+	const body = "openapi: 3.0.3\n"
+
+	stub := newFake(test, func(received call) reply {
+		if received.header.Get("Authorization") != "" {
+			test.Error("a public operation got the credential")
+		}
+
+		return reply{raw: body, headers: map[string]string{"Content-Type": "application/yaml"}}
+	})
+
+	if result := stub.session(test).exec("contract"); result.code != 0 || result.output != body {
+		test.Errorf("exited %d with %q: %s", result.code, result.output, result.errors)
+	}
+}
+
 func TestVerificationReportsTheProblem(test *testing.T) {
 	answer := map[string]any{"valid": true, "intact": true, "unproven": 0, "checked": 3, "pending": 0}
 

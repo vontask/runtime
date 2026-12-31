@@ -4655,9 +4655,10 @@ type RetainedData struct {
 	Volumes      []RetainedVolume   `json:"volumes"`
 }
 
-// RetainedDataList defines model for RetainedDataList.
-type RetainedDataList struct {
-	Items []RetainedData `json:"items"`
+// RetainedDataPage defines model for RetainedDataPage.
+type RetainedDataPage struct {
+	Items      []RetainedData `json:"items"`
+	NextCursor *string        `json:"nextCursor,omitempty"`
 }
 
 // RetainedVolume defines model for RetainedVolume.
@@ -5831,13 +5832,14 @@ type Workload struct {
 	Install *Procedure `json:"install,omitempty"`
 
 	// Limits What the machine enforces while the application runs. Placement uses `resources` instead. An agent that cannot enforce a limit refuses the release.
-	Limits    *Limits    `json:"limits,omitempty"`
-	Live      *bool      `json:"live,omitempty"`
-	Mount     *string    `json:"mount,omitempty"`
-	Ports     *[]Port    `json:"ports,omitempty"`
-	Readiness *Readiness `json:"readiness,omitempty"`
-	Resources *Resources `json:"resources,omitempty"`
-	Rollout   *Rollout   `json:"rollout,omitempty"`
+	Limits    *Limits            `json:"limits,omitempty"`
+	Live      *bool              `json:"live,omitempty"`
+	Mount     *string            `json:"mount,omitempty"`
+	Ports     *[]Port            `json:"ports,omitempty"`
+	Readiness *Readiness         `json:"readiness,omitempty"`
+	Resources *Resources         `json:"resources,omitempty"`
+	Rollout   *Rollout           `json:"rollout,omitempty"`
+	Settings  *[]WorkloadSetting `json:"settings,omitempty"`
 
 	// Stop How the application is asked to stop. The default is the stop signal of its image.
 	Stop        *StopRequest `json:"stop,omitempty"`
@@ -5853,6 +5855,16 @@ type Workload struct {
 
 // WorkloadDocument A partial workload combined with inherited layers by JSON Merge Patch. A null property removes the inherited value. The property `template`, an object with an `id` and a `version`, pins the template version that lies beneath every layer.
 type WorkloadDocument = json.RawMessage
+
+// WorkloadSetting Values that Runtime changes in a live file of the application before each start.
+type WorkloadSetting struct {
+	// Format One of `yaml`, `json`, `toml`, and `properties`. The file extension decides when absent.
+	Format *string `json:"format,omitempty"`
+
+	// Patch A semantic patch without expectations.
+	Patch map[string]any `json:"patch"`
+	Path  string         `json:"path"`
+}
 
 // Workspace defines model for Workspace.
 type Workspace struct {
@@ -6627,6 +6639,10 @@ type ReadReleaseParams struct {
 // ListRetainedDataParams defines parameters for ListRetainedData.
 type ListRetainedDataParams struct {
 	AgentID *AgentFilter `form:"agentId,omitempty" json:"agentId,omitempty"`
+	Limit   *Limit       `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
 // PreviewContentRetentionParams defines parameters for PreviewContentRetention.
@@ -7218,6 +7234,9 @@ type ServerInterface interface {
 	// GetAccountSecurity Read how the signed-in user can prove who they are.
 	// (GET /me/security)
 	GetAccountSecurity(w http.ResponseWriter, r *http.Request)
+	// GetContract Read this document as the server uses it.
+	// (GET /openapi.yaml)
+	GetContract(w http.ResponseWriter, r *http.Request)
 	// CreateSession Sign in with an email address and password.
 	// (POST /sessions)
 	CreateSession(w http.ResponseWriter, r *http.Request)
@@ -8732,6 +8751,20 @@ func (siw *ServerInterfaceWrapper) GetAccountSecurity(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetAccountSecurity(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetContract operation middleware
+func (siw *ServerInterfaceWrapper) GetContract(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetContract(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -16013,6 +16046,32 @@ func (siw *ServerInterfaceWrapper) ListRetainedData(w http.ResponseWriter, r *ht
 		return
 	}
 
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListRetainedData(w, r, workspaceID, params)
 	}))
@@ -19582,6 +19641,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	}
 
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/version", wrapper.GetBuild)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/openapi.yaml", wrapper.GetContract)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/setup", wrapper.GetSetup)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/setup", wrapper.CompleteSetup)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/sessions", wrapper.CreateSession)
