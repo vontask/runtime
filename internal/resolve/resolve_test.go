@@ -571,3 +571,15 @@ func FuzzWorkload(f *testing.F) {
 		}
 	})
 }
+
+func FuzzEscape(f *testing.F) {
+	for _, text := range []string{"${a}", "$${a}", "$$$${a.b}", "${HOME}", "$${", "$", "${a", "${${a}}"} {
+		f.Add([]byte(text))
+	}
+	f.Fuzz(func(t *testing.T, text []byte) {
+		content, err := Substitute(Escape(text), nil)
+		if err != nil || string(content) != string(text) {
+			t.Fatalf("%q became %q: %v", text, content, err)
+		}
+	})
+}

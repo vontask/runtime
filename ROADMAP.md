@@ -277,10 +277,12 @@ placed using only public interfaces.
 - [ ] **Partial:** Direct, proposal, observe, authoritative, and disabled policies with separate drift actions. The
   policies, their combination, and their management through the API and CLI work. The dashboard lists them but cannot
   create or edit them, and nothing acts on them yet
-- [ ] Baselines and change detection on the agent
+- [ ] **Partial:** Baselines and change detection on the agent. The deployment engine finds changed files, compares them
+  with their baseline, and restores them with a backup. The agent does not call it yet
 - [ ] Inbound application of published configuration without a restart
 - [ ] Live edits returned as scoped patches with provenance
-- [ ] Protected substitutions restored before publication
+- [ ] **Partial:** Protected substitutions restored before publication. References are restored from recorded positions,
+  and secrets are withheld. Nothing is sent or published yet
 - [ ] Ownership when several instances edit one resource
 - [ ] Conflict, churn, oscillation, and destructive-change protection
 - [ ] Observable decisions and deferred changes
