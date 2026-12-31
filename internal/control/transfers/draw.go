@@ -171,7 +171,7 @@ func (handler *Handler) draw(ctx context.Context, found *Transfer, pump *pump) e
 	return errors.Join(pump.failure, handler.receive(silence{}, request, claim, part, size))
 }
 
-// judge declares the digest that the server calculated once the origin has confirmed the content, and publishes it.
+// attest declares the digest that the server calculated once the origin has confirmed the content, and publishes it.
 func (handler *Handler) attest(ctx context.Context, found *Transfer, origin Origin) error {
 	const record = "UPDATE transfers SET digest = $2 WHERE id = $1"
 

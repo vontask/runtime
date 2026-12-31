@@ -255,7 +255,10 @@ func TestDownloadContinuesInANewRun(test *testing.T) {
 			return reply{}
 		}
 
-		cancel()
+		// Parts are requested together and arrive in any order, so the run ends only after some were served.
+		if len(server.parts) > 5 {
+			cancel()
+		}
 
 		return refusal(http.StatusServiceUnavailable, "transfer_waiting", "Try again.")
 	}

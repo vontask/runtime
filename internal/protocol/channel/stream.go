@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/binary"
 	"encoding/json"
+	"errors"
 	"io"
 	"sync"
 	"time"
@@ -162,7 +163,7 @@ func (stream *Stream) Write(content []byte) (int, error) {
 		}
 
 		if err := stream.link.send(frameData, stream.id, content[written:written+size]); err != nil {
-			return written, err
+			return written, stream.explain(err)
 		}
 
 		written += size
@@ -230,7 +231,27 @@ func (stream *Stream) Finish() error {
 		return nil
 	}
 
-	return stream.link.send(frameFinish, stream.id, nil)
+	return stream.explain(stream.link.send(frameFinish, stream.id, nil))
+}
+
+// explain prefers the reason that the peer gave to the error of a write. A link that serves one stream closes as soon
+// as that stream ends, which may be while something is still being sent on it.
+func (stream *Stream) explain(err error) error {
+	var fault *Fault
+
+	if err == nil {
+		return nil
+	}
+
+	stream.mutex.Lock()
+
+	defer stream.mutex.Unlock()
+
+	if errors.As(stream.failure, &fault) {
+		return fault
+	}
+
+	return err
 }
 
 // End stops both directions and tells the peer why.
