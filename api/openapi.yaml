@@ -1362,6 +1362,29 @@ paths:
         '200': {description: Entry versions, content: {application/json: {schema: {$ref: '#/components/schemas/EntryPage'}}}}
         default: {$ref: '#/components/responses/Error'}
 
+  /workspaces/{workspaceId}/revisions/{number}/revert:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - {name: number, in: path, required: true, schema: {type: integer, format: int64, minimum: 1}}
+    post:
+      operationId: revertRevision
+      x-audit: draft.created
+      x-rate-limit: expensive
+      tags: [configuration]
+      summary: Start a draft that returns to an earlier revision, or undoes one.
+      description: >-
+        Publishes nothing. The draft belongs to the caller and is previewed, proposed, and published like any other. It
+        holds only entries that the caller can read and write. `skipped` lists the others that the caller can read, and
+        `incomplete` tells whether there are some that they cannot. Homes are never restored. Fails with
+        `nothing_to_revert` when no change remains, with the skipped entries in the details, and with `revision_moved`
+        when the revision to undo moved a scope.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/RevertRequest'}}}
+      responses:
+        '201': {description: Draft and what was left out, content: {application/json: {schema: {$ref: '#/components/schemas/RevertResult'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
   /workspaces/{workspaceId}/applications/{scopeId}/effective:
     parameters:
       - $ref: '#/components/parameters/WorkspaceId'
@@ -5524,6 +5547,39 @@ components:
         scopeId: {type: string, format: uuid}
         formerParentId: {type: string, format: uuid}
         parentId: {type: string, format: uuid}
+    RevertMode:
+      type: string
+      description: >-
+        `restore` returns to the content at the revision. `undo` takes back what this one revision wrote, and leaves out
+        entries that were changed again since.
+      enum: [restore, undo]
+      x-enum-varnames: [RevertModeRestore, RevertModeUndo]
+    RevertRequest:
+      type: object
+      required: [mode]
+      properties:
+        mode: {$ref: '#/components/schemas/RevertMode'}
+        scopeId: {type: string, format: uuid, description: Only entries held at this scope or beneath it.}
+        environmentId: {type: string, format: uuid, description: Only entries limited to this environment.}
+        title: {type: string, minLength: 1, maxLength: 200}
+    RevertSkip:
+      type: object
+      required: [entryId, scopeId, kind, path, code, message]
+      properties:
+        entryId: {type: string, format: uuid}
+        scopeId: {type: string, format: uuid}
+        environmentId: {type: string, format: uuid}
+        kind: {$ref: '#/components/schemas/EntryKind'}
+        path: {type: string}
+        code: {type: string, example: changed_since}
+        message: {type: string}
+    RevertResult:
+      type: object
+      required: [draft, skipped, incomplete]
+      properties:
+        draft: {$ref: '#/components/schemas/Draft'}
+        skipped: {type: array, items: {$ref: '#/components/schemas/RevertSkip'}}
+        incomplete: {type: boolean, description: Whether entries that the caller cannot read were left out as well.}
     RevisionPage:
       type: object
       required: [items]

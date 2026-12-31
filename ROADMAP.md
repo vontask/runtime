@@ -105,7 +105,7 @@ history or changing permissions unexpectedly.
 
 - [x] Drafts with atomic publication and entry-level conflict detection
 - [x] Immutable revisions with history and diffs
-- [ ] Revert to an earlier revision as a new revision
+- [x] Revert to an earlier revision, or undo one, as a new revision
 - [x] Layered resolution across scopes and environments with recorded provenance
 - [x] Selectors, exclusions, and mandatory entries
 - [x] Impact preview of every affected application before publication

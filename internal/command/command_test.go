@@ -89,6 +89,7 @@ func TestEveryOperationMatchesContract(test *testing.T) {
 		{"draft", "set", "variable", id, id, "password", "--secret", id, "--secret-version", "1"},
 		{"draft", "set", "workload", id, id, "-f", "-"},
 		{"revision", "list"}, {"revision", "get", "1"}, {"revision", "entries", "1"},
+		{"revision", "revert", "1", "--undo", "--scope", id, "--env", id, "--title", "Back"},
 		{"effective", "show", id, "--env", id}, {"effective", "files", id, "--env", id},
 		{"effective", "content", id, "sample", "--env", id}, {"effective", "explain", id, "workload", "--env", id},
 		{"secret", "list", "--scope", id}, {"secret", "get", id}, {"secret", "versions", id},

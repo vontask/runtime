@@ -1292,6 +1292,24 @@ func (e ReadinessKind) Valid() bool {
 	}
 }
 
+// Defines values for RevertMode.
+const (
+	RevertModeRestore RevertMode = "restore"
+	RevertModeUndo    RevertMode = "undo"
+)
+
+// Valid indicates whether the value is a known member of the RevertMode enum.
+func (e RevertMode) Valid() bool {
+	switch e {
+	case RevertModeRestore:
+		return true
+	case RevertModeUndo:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for Role.
 const (
 	Admin     Role = "admin"
@@ -4683,6 +4701,43 @@ type RetentionPreview struct {
 	Versions int `json:"versions"`
 }
 
+// RevertMode `restore` returns to the content at the revision. `undo` takes back what this one revision wrote, and leaves out entries that were changed again since.
+type RevertMode string
+
+// RevertRequest defines model for RevertRequest.
+type RevertRequest struct {
+	// EnvironmentID Only entries limited to this environment.
+	EnvironmentID *openapi_types.UUID `json:"environmentId,omitempty"`
+
+	// Mode `restore` returns to the content at the revision. `undo` takes back what this one revision wrote, and leaves out entries that were changed again since.
+	Mode RevertMode `json:"mode"`
+
+	// ScopeID Only entries held at this scope or beneath it.
+	ScopeID *openapi_types.UUID `json:"scopeId,omitempty"`
+	Title   *string             `json:"title,omitempty"`
+}
+
+// RevertResult defines model for RevertResult.
+type RevertResult struct {
+	Draft Draft `json:"draft"`
+
+	// Incomplete Whether entries that the caller cannot read were left out as well.
+	Incomplete bool         `json:"incomplete"`
+	Skipped    []RevertSkip `json:"skipped"`
+}
+
+// RevertSkip defines model for RevertSkip.
+type RevertSkip struct {
+	// Code Example: changed_since
+	Code          string              `json:"code"`
+	EntryID       openapi_types.UUID  `json:"entryId"`
+	EnvironmentID *openapi_types.UUID `json:"environmentId,omitempty"`
+	Kind          EntryKind           `json:"kind"`
+	Message       string              `json:"message"`
+	Path          string              `json:"path"`
+	ScopeID       openapi_types.UUID  `json:"scopeId"`
+}
+
 // Revision defines model for Revision.
 type Revision struct {
 	// Author Who performed an action. The name is the one recorded at the time.
@@ -7070,6 +7125,9 @@ type CreateReleaseJSONRequestBody = ReleaseCreate
 // SetContentRetentionJSONRequestBody defines body for SetContentRetention for application/json ContentType.
 type SetContentRetentionJSONRequestBody = ContentRetention
 
+// RevertRevisionJSONRequestBody defines body for RevertRevision for application/json ContentType.
+type RevertRevisionJSONRequestBody = RevertRequest
+
 // CreateRoleJSONRequestBody defines body for CreateRole for application/json ContentType.
 type CreateRoleJSONRequestBody = RoleCreate
 
@@ -9142,6 +9200,24 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /workspaces/{workspaceId}/revisions/{number}/entries (the `InspectRevision` operationId).
 	InspectRevision(ctx context.Context, workspaceID WorkspaceID, number int64, params *InspectRevisionParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RevertRevisionWithBody Start a draft that returns to an earlier revision, or undoes one.
+	//
+	// Publishes nothing. The draft belongs to the caller and is previewed, proposed, and published like any other. It holds only entries that the caller can read and write. `skipped` lists the others that the caller can read, and `incomplete` tells whether there are some that they cannot. Homes are never restored. Fails with `nothing_to_revert` when no change remains, with the skipped entries in the details, and with `revision_moved` when the revision to undo moved a scope.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/revisions/{number}/revert (the `RevertRevision` operationId).
+	RevertRevisionWithBody(ctx context.Context, workspaceID WorkspaceID, number int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RevertRevision Start a draft that returns to an earlier revision, or undoes one.
+	//
+	// Publishes nothing. The draft belongs to the caller and is previewed, proposed, and published like any other. It holds only entries that the caller can read and write. `skipped` lists the others that the caller can read, and `incomplete` tells whether there are some that they cannot. Homes are never restored. Fails with `nothing_to_revert` when no change remains, with the skipped entries in the details, and with `revision_moved` when the revision to undo moved a scope.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/revisions/{number}/revert (the `RevertRevision` operationId).
+	RevertRevision(ctx context.Context, workspaceID WorkspaceID, number int64, body RevertRevisionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListRoles List built-in and custom roles.
 	//
@@ -14327,6 +14403,44 @@ func (c *Client) GetRevision(ctx context.Context, workspaceID WorkspaceID, numbe
 // Corresponds with GET /workspaces/{workspaceId}/revisions/{number}/entries (the `InspectRevision` operationId).
 func (c *Client) InspectRevision(ctx context.Context, workspaceID WorkspaceID, number int64, params *InspectRevisionParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewInspectRevisionRequest(c.Server, workspaceID, number, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RevertRevisionWithBody Start a draft that returns to an earlier revision, or undoes one.
+//
+// Publishes nothing. The draft belongs to the caller and is previewed, proposed, and published like any other. It holds only entries that the caller can read and write. `skipped` lists the others that the caller can read, and `incomplete` tells whether there are some that they cannot. Homes are never restored. Fails with `nothing_to_revert` when no change remains, with the skipped entries in the details, and with `revision_moved` when the revision to undo moved a scope.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/revisions/{number}/revert (the `RevertRevision` operationId).
+func (c *Client) RevertRevisionWithBody(ctx context.Context, workspaceID WorkspaceID, number int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRevertRevisionRequestWithBody(c.Server, workspaceID, number, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RevertRevision Start a draft that returns to an earlier revision, or undoes one.
+//
+// Publishes nothing. The draft belongs to the caller and is previewed, proposed, and published like any other. It holds only entries that the caller can read and write. `skipped` lists the others that the caller can read, and `incomplete` tells whether there are some that they cannot. Homes are never restored. Fails with `nothing_to_revert` when no change remains, with the skipped entries in the details, and with `revision_moved` when the revision to undo moved a scope.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/revisions/{number}/revert (the `RevertRevision` operationId).
+func (c *Client) RevertRevision(ctx context.Context, workspaceID WorkspaceID, number int64, body RevertRevisionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRevertRevisionRequest(c.Server, workspaceID, number, body)
 	if err != nil {
 		return nil, err
 	}
@@ -27027,6 +27141,60 @@ func NewInspectRevisionRequest(server string, workspaceID WorkspaceID, number in
 	return req, nil
 }
 
+// NewRevertRevisionRequest calls the generic RevertRevision builder with application/json body
+func NewRevertRevisionRequest(server string, workspaceID WorkspaceID, number int64, body RevertRevisionJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewRevertRevisionRequestWithBody(server, workspaceID, number, "application/json", bodyReader)
+}
+
+// NewRevertRevisionRequestWithBody constructs an http.Request for the RevertRevision method, with any body, and a specified content type
+func NewRevertRevisionRequestWithBody(server string, workspaceID WorkspaceID, number int64, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "number", number, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: "int64"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/revisions/" + pathParam1 + "/revert"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewListRolesRequest constructs an http.Request for the ListRoles method
 func NewListRolesRequest(server string, workspaceID WorkspaceID) (*http.Request, error) {
 	var err error
@@ -33180,6 +33348,24 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /workspaces/{workspaceId}/revisions/{number}/entries (the `InspectRevision` operationId).
 	InspectRevisionWithResponse(ctx context.Context, workspaceID WorkspaceID, number int64, params *InspectRevisionParams, reqEditors ...RequestEditorFn) (*InspectRevisionResponse, error)
+
+	// RevertRevisionWithBodyWithResponse Start a draft that returns to an earlier revision, or undoes one.
+	//
+	// Publishes nothing. The draft belongs to the caller and is previewed, proposed, and published like any other. It holds only entries that the caller can read and write. `skipped` lists the others that the caller can read, and `incomplete` tells whether there are some that they cannot. Homes are never restored. Fails with `nothing_to_revert` when no change remains, with the skipped entries in the details, and with `revision_moved` when the revision to undo moved a scope.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/revisions/{number}/revert (the `RevertRevision` operationId).
+	RevertRevisionWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, number int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RevertRevisionResponse, error)
+
+	// RevertRevisionWithResponse Start a draft that returns to an earlier revision, or undoes one.
+	//
+	// Publishes nothing. The draft belongs to the caller and is previewed, proposed, and published like any other. It holds only entries that the caller can read and write. `skipped` lists the others that the caller can read, and `incomplete` tells whether there are some that they cannot. Homes are never restored. Fails with `nothing_to_revert` when no change remains, with the skipped entries in the details, and with `revision_moved` when the revision to undo moved a scope.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/revisions/{number}/revert (the `RevertRevision` operationId).
+	RevertRevisionWithResponse(ctx context.Context, workspaceID WorkspaceID, number int64, body RevertRevisionJSONRequestBody, reqEditors ...RequestEditorFn) (*RevertRevisionResponse, error)
 
 	// ListRolesWithResponse List built-in and custom roles.
 	//
@@ -43096,6 +43282,54 @@ func (r InspectRevisionResponse) ContentType() string {
 	return ""
 }
 
+type RevertRevisionResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *RevertResult
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r RevertRevisionResponse) GetJSON201() *RevertResult {
+	return r.JSON201
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r RevertRevisionResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r RevertRevisionResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RevertRevisionResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RevertRevisionResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RevertRevisionResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListRolesResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -49975,6 +50209,36 @@ func (c *ClientWithResponses) InspectRevisionWithResponse(ctx context.Context, w
 		return nil, err
 	}
 	return ParseInspectRevisionResponse(rsp)
+}
+
+// RevertRevisionWithBodyWithResponse Start a draft that returns to an earlier revision, or undoes one.
+//
+// Publishes nothing. The draft belongs to the caller and is previewed, proposed, and published like any other. It holds only entries that the caller can read and write. `skipped` lists the others that the caller can read, and `incomplete` tells whether there are some that they cannot. Homes are never restored. Fails with `nothing_to_revert` when no change remains, with the skipped entries in the details, and with `revision_moved` when the revision to undo moved a scope.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/revisions/{number}/revert (the `RevertRevision` operationId).
+func (c *ClientWithResponses) RevertRevisionWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, number int64, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RevertRevisionResponse, error) {
+	rsp, err := c.RevertRevisionWithBody(ctx, workspaceID, number, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRevertRevisionResponse(rsp)
+}
+
+// RevertRevisionWithResponse Start a draft that returns to an earlier revision, or undoes one.
+//
+// Publishes nothing. The draft belongs to the caller and is previewed, proposed, and published like any other. It holds only entries that the caller can read and write. `skipped` lists the others that the caller can read, and `incomplete` tells whether there are some that they cannot. Homes are never restored. Fails with `nothing_to_revert` when no change remains, with the skipped entries in the details, and with `revision_moved` when the revision to undo moved a scope.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/revisions/{number}/revert (the `RevertRevision` operationId).
+func (c *ClientWithResponses) RevertRevisionWithResponse(ctx context.Context, workspaceID WorkspaceID, number int64, body RevertRevisionJSONRequestBody, reqEditors ...RequestEditorFn) (*RevertRevisionResponse, error) {
+	rsp, err := c.RevertRevision(ctx, workspaceID, number, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRevertRevisionResponse(rsp)
 }
 
 // ListRolesWithResponse List built-in and custom roles.
@@ -57604,6 +57868,39 @@ func ParseInspectRevisionResponse(rsp *http.Response) (*InspectRevisionResponse,
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRevertRevisionResponse parses an HTTP response from a RevertRevisionWithResponse call
+func ParseRevertRevisionResponse(rsp *http.Response) (*RevertRevisionResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RevertRevisionResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest RevertResult
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
 		var dest Error

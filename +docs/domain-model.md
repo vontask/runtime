@@ -8,6 +8,7 @@ Every concept below has a stable UUID. Names and slugs may change without affect
 - [Desired and observed state](#desired-and-observed-state) - **Mandatory:** Two records that must never overwrite each other.
 - [Scopes](#scopes) - **Mandatory:** The tree that carries both inheritance and permissions.
 - [Drafts and revisions](#drafts-and-revisions) - **Mandatory:** Atomic publication and optimistic conflicts.
+- [Reverting](#reverting) - **Mandatory:** Returning to a revision or undoing one, and what is left out.
 - [Permissions](#permissions) - **Mandatory:** Roles, grants, delegation, and impact-based authorisation.
 
 ## Concepts
@@ -81,12 +82,47 @@ Only its author can edit a draft, and only while it is `open`. A `submitted` dra
 removed a change is kept as a contributor, even after that change is replaced.
 
 The configuration at revision `N` is, for each entry, its latest version numbered `N` or lower, in the tree as revision
-`N` left it. Reverting publishes a new revision with the earlier content. It restores entries and never homes, and is
-validated against the present tree like any other draft. Revisions are never rewritten or removed.
+`N` left it. Revisions are never rewritten or removed.
 
 An entry's key is its scope, optional environment, kind, and path. At one scope and environment, a path has at
 most one of `file`, `asset`, `patch`, or `exclusion`. Those kinds share one conflict key, so replacing a file with a
 patch conflicts with a concurrent edit to the file.
+
+## Reverting
+
+Reverting creates an ordinary draft with the changes that bring earlier content back. The draft is previewed, checked
+for conflicts, proposed, and published like any other, so its publication is a new revision. It restores entries and
+never homes, and is validated against the present tree. There are two modes:
+
+- `restore` returns every entry to its content at revision `N`, including what later revisions changed. An entry that
+  did not exist at `N` is deleted.
+- `undo` takes back what revision `N` alone wrote. An entry returns to its version before `N`, or is deleted if it had
+  none. If a later revision changed the entry again, it is left out as `changed_since`, because undoing `N` would
+  discard that edit. If the later edit already returned it to the earlier content, there is nothing to do.
+
+A revert can be limited to a scope with everything beneath it, in the present tree. What the scope inherits from above
+is not touched, because those entries reach other scopes too. It can also be limited to an environment, which covers
+only the entries limited to that environment. A revision that moved a scope wrote no entries, so undoing it fails with
+`revision_moved`. Move the scope back instead.
+
+The draft starts from the latest revision, and its author is whoever asked for it. It contains only entries that the
+author can read and write. The result lists every other entry that they can read, with a reason, and says `incomplete`
+if entries that they cannot read changed as well. If no change remains, no draft is created and the request fails with
+`nothing_to_revert` and the same list.
+
+| Left out as | Because |
+| --- | --- |
+| `changed_since` | A later revision changed the entry again. Only for `undo` |
+| `forbidden` | The author lacks `config.read` or `config.write` where the entry is held |
+| `enforcement` | The entry is mandatory now, or was then, and the author lacks `config.enforce` |
+| `environment_archived` | The content belongs to an archived environment. An entry can still be deleted there |
+| `invalid_selector` | The entry selected a scope that is no longer beneath it. Dropping the selector would widen its effect |
+| `secret_unavailable` | The secret, or the version the entry pins, is not available to the author at this place |
+| `asset_unavailable` | The content of the asset version was deleted, or the author may not read it |
+| `template_unavailable` | The template belongs to a scope that the entry no longer inherits from |
+
+A variable that refers to a secret without a version gets the reference back, and never the value the secret had then.
+Whoever needs an earlier value writes it as a new version.
 
 ## Permissions
 

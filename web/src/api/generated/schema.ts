@@ -1457,6 +1457,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/workspaces/{workspaceId}/revisions/{number}/revert": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                number: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start a draft that returns to an earlier revision, or undoes one.
+         * @description Publishes nothing. The draft belongs to the caller and is previewed, proposed, and published like any other. It holds only entries that the caller can read and write. `skipped` lists the others that the caller can read, and `incomplete` tells whether there are some that they cannot. Homes are never restored. Fails with `nothing_to_revert` when no change remains, with the skipped entries in the details, and with `revision_moved` when the revision to undo moved a scope.
+         */
+        post: operations["revertRevision"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/workspaces/{workspaceId}/applications/{scopeId}/effective": {
         parameters: {
             query?: never;
@@ -5853,6 +5876,44 @@ export interface components {
             formerParentId?: string;
             /** Format: uuid */
             parentId?: string;
+        };
+        /**
+         * @description `restore` returns to the content at the revision. `undo` takes back what this one revision wrote, and leaves out entries that were changed again since.
+         * @enum {string}
+         */
+        RevertMode: "restore" | "undo";
+        RevertRequest: {
+            mode: components["schemas"]["RevertMode"];
+            /**
+             * Format: uuid
+             * @description Only entries held at this scope or beneath it.
+             */
+            scopeId?: string;
+            /**
+             * Format: uuid
+             * @description Only entries limited to this environment.
+             */
+            environmentId?: string;
+            title?: string;
+        };
+        RevertSkip: {
+            /** Format: uuid */
+            entryId: string;
+            /** Format: uuid */
+            scopeId: string;
+            /** Format: uuid */
+            environmentId?: string;
+            kind: components["schemas"]["EntryKind"];
+            path: string;
+            /** @example changed_since */
+            code: string;
+            message: string;
+        };
+        RevertResult: {
+            draft: components["schemas"]["Draft"];
+            skipped: components["schemas"]["RevertSkip"][];
+            /** @description Whether entries that the caller cannot read were left out as well. */
+            incomplete: boolean;
         };
         RevisionPage: {
             items: components["schemas"]["Revision"][];
@@ -10511,6 +10572,34 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EntryPage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    revertRevision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                number: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RevertRequest"];
+            };
+        };
+        responses: {
+            /** @description Draft and what was left out */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RevertResult"];
                 };
             };
             default: components["responses"]["Error"];

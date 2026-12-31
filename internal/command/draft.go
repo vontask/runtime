@@ -45,6 +45,17 @@ var revisions = view[client.Revision]{
 	name: func(item client.Revision) string { return number(item.Number) },
 }
 
+var reverts = view[client.RevertResult]{
+	titles: []string{"DRAFT ID", "TITLE", "CHANGES", "LEFT OUT", "MORE NOT VISIBLE"},
+	row: func(item client.RevertResult) []string {
+		return []string{
+			item.Draft.ID.String(), item.Draft.Title, number(item.Draft.ChangeCount), number(len(item.Skipped)),
+			answer(item.Incomplete),
+		}
+	},
+	name: func(item client.RevertResult) string { return item.Draft.ID.String() },
+}
+
 // edit holds the flags that describe one drafted change.
 type edit struct {
 	env       string

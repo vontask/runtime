@@ -1291,6 +1291,24 @@ func (e ReadinessKind) Valid() bool {
 	}
 }
 
+// Defines values for RevertMode.
+const (
+	RevertModeRestore RevertMode = "restore"
+	RevertModeUndo    RevertMode = "undo"
+)
+
+// Valid indicates whether the value is a known member of the RevertMode enum.
+func (e RevertMode) Valid() bool {
+	switch e {
+	case RevertModeRestore:
+		return true
+	case RevertModeUndo:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for Role.
 const (
 	Admin     Role = "admin"
@@ -4682,6 +4700,43 @@ type RetentionPreview struct {
 	Versions int `json:"versions"`
 }
 
+// RevertMode `restore` returns to the content at the revision. `undo` takes back what this one revision wrote, and leaves out entries that were changed again since.
+type RevertMode string
+
+// RevertRequest defines model for RevertRequest.
+type RevertRequest struct {
+	// EnvironmentID Only entries limited to this environment.
+	EnvironmentID *openapi_types.UUID `json:"environmentId,omitempty"`
+
+	// Mode `restore` returns to the content at the revision. `undo` takes back what this one revision wrote, and leaves out entries that were changed again since.
+	Mode RevertMode `json:"mode"`
+
+	// ScopeID Only entries held at this scope or beneath it.
+	ScopeID *openapi_types.UUID `json:"scopeId,omitempty"`
+	Title   *string             `json:"title,omitempty"`
+}
+
+// RevertResult defines model for RevertResult.
+type RevertResult struct {
+	Draft Draft `json:"draft"`
+
+	// Incomplete Whether entries that the caller cannot read were left out as well.
+	Incomplete bool         `json:"incomplete"`
+	Skipped    []RevertSkip `json:"skipped"`
+}
+
+// RevertSkip defines model for RevertSkip.
+type RevertSkip struct {
+	// Code Example: changed_since
+	Code          string              `json:"code"`
+	EntryID       openapi_types.UUID  `json:"entryId"`
+	EnvironmentID *openapi_types.UUID `json:"environmentId,omitempty"`
+	Kind          EntryKind           `json:"kind"`
+	Message       string              `json:"message"`
+	Path          string              `json:"path"`
+	ScopeID       openapi_types.UUID  `json:"scopeId"`
+}
+
 // Revision defines model for Revision.
 type Revision struct {
 	// Author Who performed an action. The name is the one recorded at the time.
@@ -7069,6 +7124,9 @@ type CreateReleaseJSONRequestBody = ReleaseCreate
 // SetContentRetentionJSONRequestBody defines body for SetContentRetention for application/json ContentType.
 type SetContentRetentionJSONRequestBody = ContentRetention
 
+// RevertRevisionJSONRequestBody defines body for RevertRevision for application/json ContentType.
+type RevertRevisionJSONRequestBody = RevertRequest
+
 // CreateRoleJSONRequestBody defines body for CreateRole for application/json ContentType.
 type CreateRoleJSONRequestBody = RoleCreate
 
@@ -7713,6 +7771,9 @@ type ServerInterface interface {
 	// InspectRevision List the entry versions a revision wrote, including deletions.
 	// (GET /workspaces/{workspaceId}/revisions/{number}/entries)
 	InspectRevision(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, number int64, params InspectRevisionParams)
+	// RevertRevision Start a draft that returns to an earlier revision, or undoes one.
+	// (POST /workspaces/{workspaceId}/revisions/{number}/revert)
+	RevertRevision(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, number int64)
 	// ListRoles List built-in and custom roles.
 	// (GET /workspaces/{workspaceId}/roles)
 	ListRoles(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID)
@@ -16359,6 +16420,41 @@ func (siw *ServerInterfaceWrapper) InspectRevision(w http.ResponseWriter, r *htt
 	handler.ServeHTTP(w, r)
 }
 
+// RevertRevision operation middleware
+func (siw *ServerInterfaceWrapper) RevertRevision(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "number" -------------
+	var number int64
+
+	err = runtime.BindStyledParameterWithOptions("simple", "number", r.PathValue("number"), &number, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "int64", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "number", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RevertRevision(w, r, workspaceID, number)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListRoles operation middleware
 func (siw *ServerInterfaceWrapper) ListRoles(w http.ResponseWriter, r *http.Request) {
 
@@ -19671,6 +19767,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/revisions", wrapper.ListRevisions)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/revisions/{number}", wrapper.GetRevision)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/revisions/{number}/entries", wrapper.InspectRevision)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/revisions/{number}/revert", wrapper.RevertRevision)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/applications/{scopeId}/effective", wrapper.GetEffective)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/applications/{scopeId}/effective/content", wrapper.ReadEffective)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/templates", wrapper.ListTemplates)

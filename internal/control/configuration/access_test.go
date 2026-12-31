@@ -80,6 +80,7 @@ func everyCall(t *testing.T, f *fixture) []call {
 		{post, f.prefix + "/drafts", object{"title": "Another"}},
 		{remove, draft + "/changes/" + change.ID.String(), nil},
 		{post, draft + "/publish", object{}},
+		{post, f.prefix + "/revisions/1/revert", object{"mode": "undo", "scopeId": f.app}},
 		{remove, f.draft(t, f.root, file(f.app, "d.txt", "d")), nil},
 	}
 }
@@ -89,8 +90,8 @@ func TestWorkspacesAreIsolated(t *testing.T) {
 	other := newWorkspace(t, f.control, f.root, "second")
 	calls := everyCall(t, f)
 
-	if len(calls) != 30 {
-		t.Fatalf("%d of 30 endpoints are covered", len(calls))
+	if len(calls) != 31 {
+		t.Fatalf("%d of 31 endpoints are covered", len(calls))
 	}
 
 	outsider := other.member(t, "outsider", "admin", other.base, nil)

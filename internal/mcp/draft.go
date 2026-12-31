@@ -27,6 +27,16 @@ type createInput struct {
 	Workspace string `json:"workspace,omitempty" jsonschema:"workspace slug or ID"`
 }
 
+type revertInput struct {
+	Revision  int64  `json:"revision" jsonschema:"revision number"`
+	Mode      string `json:"mode" jsonschema:"restore the content at the revision, or undo what this one revision wrote"`
+	Title     string `json:"title,omitempty" jsonschema:"what the change is for"`
+	Workspace string `json:"workspace,omitempty" jsonschema:"workspace slug or ID"`
+
+	Scope       string `json:"scope,omitempty" jsonschema:"only entries held at this scope or beneath it"`
+	Environment string `json:"environment,omitempty" jsonschema:"only entries limited to this environment"`
+}
+
 type editInput struct {
 	Draft     string `json:"draft" jsonschema:"draft ID"`
 	Action    string `json:"action" jsonschema:"set, delete a published entry, remove a drafted change, or discard"`
@@ -65,6 +75,11 @@ func (link *bridge) drafting() {
 
 	register(link, "create_draft", "Start a draft of configuration changes. Nothing changes until it is published.",
 		adds, nil, bounded(link, link.create))
+
+	register(link, "revert_revision",
+		"Start a draft that returns to an earlier revision or undoes one. The result lists what was left out and why. "+
+			"Nothing changes until the draft is published.",
+		adds, choices[revertInput](map[string][]string{"mode": {"restore", "undo"}}), bounded(link, link.revert))
 
 	register(link, "edit_draft", "Add, replace, or remove a change in an open draft, or discard the draft.",
 		replaces, choices[editInput](map[string][]string{
@@ -141,6 +156,46 @@ func (link *bridge) create(ctx context.Context, input createInput) (report, erro
 	}
 
 	result.Record, err = record(link.api.CreateDraft(ctx, space, client.DraftCreate{Title: input.Title}))
+
+	return result, err
+}
+
+func (link *bridge) revert(ctx context.Context, input revertInput) (report, error) {
+	result := report{Record: map[string]any{}, Notice: notice}
+
+	space, err := link.workspace(ctx, input.Workspace)
+
+	if err != nil {
+		return result, err
+	}
+
+	body := client.RevertRequest{Mode: client.RevertMode(input.Mode)}
+
+	if input.Title != "" {
+		body.Title = &input.Title
+	}
+
+	if input.Scope != "" {
+		found, err := link.scope(ctx, space, input.Scope)
+
+		if err != nil {
+			return result, err
+		}
+
+		body.ScopeID = &found
+	}
+
+	if input.Environment != "" {
+		found, err := link.environment(ctx, space, input.Environment)
+
+		if err != nil {
+			return result, err
+		}
+
+		body.EnvironmentID = &found
+	}
+
+	result.Record, err = record(link.api.RevertRevision(ctx, space, input.Revision, body))
 
 	return result, err
 }
