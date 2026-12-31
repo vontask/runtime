@@ -134,7 +134,7 @@ function LayerForm({body, inherited}: LayerProps): ReactElement {
                 <>
                     <FormSection
                         title="Limits"
-                        note="The machine enforces these while the application runs. Placement depends on reservations instead."
+                        note="Enforced while the application runs. Placement uses reservations instead."
                     >
                         <LimitsSection
                             draft={drafts.limits}
