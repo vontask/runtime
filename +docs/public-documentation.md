@@ -16,6 +16,7 @@ and published.
 - [Generated reference](#generated-reference) - **Mandatory:** What is never written by hand.
 - [Checks](#checks) - **Mandatory:** What fails the build.
 - [Keeping pages current](#keeping-pages-current) - **Mandatory:** When a change needs a page.
+- [Build contract](#build-contract) - **Mandatory:** What the website relies on.
 
 ## Two audiences
 
@@ -109,3 +110,10 @@ Code blocks that hold Runtime configuration, API requests, or commands are marke
 A change to behaviour that people see includes its public page, or names the missing page in `ROADMAP.md`. A renamed or
 moved page leaves a redirect. While a capability is still changing, its page waits: an outdated page misleads more than
 a missing one.
+
+## Build contract
+
+`pnpm -C docs install --frozen-lockfile` and `pnpm -C docs build` are the whole interface to the website.
+They need Node 24, the Go version in `go.mod`, and no running service. The result is `docs/dist`, whose `index.html` is the page at
+`/docs/runtime`. It also holds `404.html` and `csp.json`, which lists the hashes of every inline script under `scripts`,
+so that the website can allow exactly those.
