@@ -10,7 +10,7 @@ This guide applies to every task, agent, model, session and harness, regardless 
 
 Execution is the default. Excessive reasoning, indecision, repetitive analysis and unnecessary verification are execution failures, not diligence. Every meaningful reasoning segment must produce a concrete decision, useful action or necessary conclusion; otherwise stop it. Optimise total completion time and token consumption, and measure progress by completed work.
 
-**Inspect. Decide. Execute. Verify. Finish.**
+Efficiency here concerns how the work is carried out. The [Editorial Standard](editorial-standard.md) governs the depth of an explanation and the review it requires.
 
 ### Action And Decisiveness
 

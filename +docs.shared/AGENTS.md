@@ -44,7 +44,8 @@ The mandatory `execution-discipline.md`, `agent-workflow.md`, `code-style.md`, `
 
 * **PROSE:** Read `editorial-standard.md` before writing, generating, changing, or reviewing any human-readable text in any language, including comments, logs, errors, tests, documentation, and commit messages. Apply local presentation guides too.
   Complete the [editorial review](editorial-standard.md#editorial-review) for new or substantially revised prose.
-  [Editorial Research](editorial-research.md) gives the supporting evidence and examples for reference.
+  [Editorial Research](editorial-research.md) discusses the supporting evidence.
+  [Editorial Cases](editorial-cases.md) illustrates how to review a complete product page.
 * **COMMITS:** `commit-messages.md`, in full, before creating a commit or writing or proposing any commit message. Every completed checkpoint handback must include a ready-to-use commit message, even when no commit was requested or created, so this applies to every task.
 * **TOOLS:** `tool-selection.md` for selecting and using tools during investigation, implementation, documentation or verification.
 * **DOCUMENTATION:** `docs-workflow.md` for creating or modifying documentation, or changing a documented system.

@@ -1,17 +1,36 @@
 """Report repeated copy in plain HTML elements without printing page content."""
 
 import argparse
+import re
 import sys
 from html.parser import HTMLParser
 from pathlib import Path
 from typing import Final
 
+BOUNDARY: Final = re.compile(r"[.!?] +")
 HEADINGS: Final = frozenset(("h1", "h2", "h3", "h4", "h5", "h6"))
 EXCLUDED: Final = frozenset(("blockquote", "code", "pre", "q", "template", "textarea", "script", "style", "samp"))
 
 
 def normalise(text: str) -> str:
     return " ".join(text.split()).removesuffix(".")
+
+
+def repeats_coordination_pattern(text: str) -> bool:
+    streak = 0
+
+    for sentence in BOUNDARY.split(text):
+        if sentence.count(",") != 1 or ", and " not in sentence:
+            streak = 0
+
+            continue
+
+        streak += 1
+
+        if streak == 3:
+            return True
+
+    return False
 
 
 class CopyParser(HTMLParser):
@@ -68,6 +87,8 @@ class CopyParser(HTMLParser):
 
         if text and tag == "p" and text == self.heading:
             print(f"{self.path}:{self.line} Review paragraph repeating its heading.")
+        elif tag == "p" and repeats_coordination_pattern(text):
+            print(f"{self.path}:{self.line} Review repeated ', and' in consecutive sentences.")
         elif text and tag == "button" and text == normalise(self.title):
             print(f"{self.path}:{self.line} Review title repeating its button label.")
 

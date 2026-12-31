@@ -1,242 +1,186 @@
 # Editorial Standard
 
-Every sentence must earn its place. A polished passage fails if the reader learns nothing useful from it.
+An engineer reading about a failed deployment will probably want to know which version is running. A colleague
+investigating the same incident tomorrow may need to understand why the previous version was restored. Both deserve
+a clear explanation, even if one fits in a notification and the other takes a page of the operations manual.
 
-Apply this standard whenever you write, generate, change, or review human-readable text in any language. That includes
-internal prose and messages inside machine responses. Follow local presentation rules, code style, and design patterns.
-Technical conventions govern identifiers, source syntax, protocol values, and machine formats.
+This standard applies whenever you write, generate, change, or review human-readable text in any language, including
+internal prose and messages embedded in machine responses. Local presentation rules still apply. Identifiers,
+source syntax, protocol values, and machine formats follow the relevant code and design conventions.
 
 ## Annotated Contents
 
-- [Editorial review](#editorial-review) - **Mandatory:** Review meaning in context and report cuts and sources.
-- [Information and evidence](#information-and-evidence) - **Mandatory:** Cut repetition and verify claims.
-- [Websites and releases](#websites-and-releases) - **Mandatory:** Separate positioning from news.
-- [Interfaces and instructions](#interfaces-and-instructions) - **Mandatory:** Put consequences before decisions.
-- [Engineering prose](#engineering-prose) - **Mandatory:** Explain contracts and failure modes.
-- [Errors and diagnostics](#errors-and-diagnostics) - **Mandatory:** Give each audience safe, useful information.
-- [Generated cadence](#generated-cadence) - **Mandatory:** Recognise empty patterns and repair the underlying idea.
-- [Personality and humour](#personality-and-humour) - **Mandatory:** Preserve original jokes and cut formula comedy.
-- [Voice and usage](#voice-and-usage) - **Mandatory:** Preserve terminology and use Australian English.
-- [Automated checks](#automated-checks) - **Mandatory:** Limit rules to the contexts they can judge.
+- [Writing for colleagues](#writing-for-colleagues) - **Mandatory:** Choose terminology, voice, and order in context.
+- [Connections and rhythm](#connections-and-rhythm) - **Mandatory:** Make the reasoning clear across a passage.
+- [Websites and releases](#websites-and-releases) - **Mandatory:** Distinguish product decisions from implementation.
+- [Evidence](#evidence) - **Mandatory:** Establish the scope and limits of each claim.
+- [Interfaces and instructions](#interfaces-and-instructions) - **Mandatory:** Preserve accessibility and explain risk.
+- [Engineering prose](#engineering-prose) - **Mandatory:** Document the contracts that readers rely on.
+- [Errors and diagnostics](#errors-and-diagnostics) - **Mandatory:** Report failures safely to each audience.
+- [Personality and humour](#personality-and-humour) - **Mandatory:** Preserve original humour and recognise stock jokes.
+- [Usage](#usage) - **Mandatory:** Follow Australian conventions and the vocabulary of the product.
+- [Editorial review](#editorial-review) - **Mandatory:** Read the whole piece aloud and report edits and evidence.
+- [Automated checks](#automated-checks) - **Mandatory:** Limit automated findings to observable patterns.
 
-## Editorial review
+## Writing for colleagues
 
-Before handing over new or substantially revised prose, **review each substantive passage in place**. A headline or
-warning can be a whole passage. Read the surrounding headings, controls, examples, and related messages together.
+Plain language respects what the reader already knows. An infrastructure engineer will recognise “configuration
+inheritance” and “immutable revisions”, but may have no reason to know what a particular product calls a scope.
+Even someone familiar with inheritance needs to know which setting takes precedence when two definitions apply.
 
-1. **Meaning.** What does this tell the reader? Why do they need it here? Name the decision, understanding, or
-   experience it supports. If you can only describe the space it fills, delete it.
-2. **Evidence.** Is it specific enough to use? Check the claim, terminology, and consequences in each relevant state
-   against the source of truth. Restore any missing condition or explanation the reader would have to guess.
-3. **Deletion.** Is it already said elsewhere? Read without each doubtful sentence. If the passage works better or
-   loses nothing, cut it. Remove the whole section when appropriate.
-4. **Delivery.** Read the result aloud. Will this sound natural and make sense on first reading? Fix awkward rhythm,
-   then inspect the final wording in context. Passing lint never completes this review.
+Consider a group of applications that share a configuration file. If one application needs a different timeout,
+can its maintainer override that value and still inherit future changes to the rest of the file? An explanation
+of how that works gives the reader a reason to care about patches. Once the relationship is clear, a diagram can
+show where the override belongs. In a reference for people already writing patches, the supported operations may
+be exactly the right place to begin.
 
-For substantial prose work, the handback must say in one or two lines what you deleted and which claims you checked
-against which sources. If nothing warranted deletion or a claim remains unverified, say so plainly.
+Introduce unfamiliar concepts as the explanation requires them, with enough context to understand each dependency.
+A useful example may do more than a definition, particularly when a familiar term has a narrower meaning here.
+There is no prescribed opening or sequence of problem, solution, and benefit. Once a term is established, keep it.
 
-Apply these rules to new and changed work, leaving good copy alone. Preserve meaning, placeholders, tags, colours,
-configuration keys, and
-required line order during rewrites and formatting changes. Update related references when a name changes.
+### What the sentence is about
 
-## Information and evidence
+In a discussion of publication, “Drafts are published atomically” keeps the reader's
+attention on the guarantee. Passive voice is often preferable when the subject is a resource, operation, result,
+or constraint, even when everyone knows who performs the work. In a discussion of compatibility, “Runtime supports
+Docker” is entirely natural. Where responsibility matters, make it clear who has permission or who must act.
 
-Start with what the reader came to find out. Drop introductions that announce the subject, transitions that merely
-mark progress, and conclusions that repeat the last paragraph. Keep a summary that lets someone decide whether to
-read on. Repeat a warning at the point of risk if the reader could arrive there directly.
+“The server accepts connections” describes an operation the server performs. “Each file lists its sources” would
+suggest that provenance is part of the file itself. If the information appears in a dashboard, “The source of each
+file is shown alongside its contents” may be more accurate. The distinction matters to someone wondering whether
+that information will still be available in a downloaded copy.
 
-### What earns space
+## Connections and rhythm
 
-Read properties, labels, actions, and descriptions together. Keep accessible names even when they match visible text.
-The examples in this guide assume verified facts. Check them against the product before reusing any wording.
+> The upload stops. The file stays. You can resume.
 
-| Reject | Prefer |
-| --- | --- |
-| This tool allows you to convert your PNG images into the JPG format. | Convert PNG images to JPG. |
-| The preview and file size update before you download. | Delete when both are visible. |
-| Temperature conversion uses the correct offsets. | Delete. Correct operation is expected. |
-| An invalid pattern shows an error. | Delete. Explain the invalid part when it occurs. |
-| Resizing still resamples the pixels. | Enlarging an image can make it look blurry. |
-| JPEG has no alpha channel. | JPEG doesn't support transparency. |
-| Higher values keep more detail and lower values make smaller files. | Lower the quality to reduce file size. |
-| Text and sharp edges need a different format. | Use PNG for screenshots and graphics with sharp edges. |
-| Some tags need a recent client. | Shadow colour requires Minecraft 1.21.4 or newer. |
-| Check important glyphs in the target client. | Symbol availability depends on the Minecraft font and resource pack. |
+How much of the file will have to be sent again? Where uploads are saved in chunks, the recovery point may be
+what matters most. “If the upload is interrupted, you can resume from the last saved chunk.”
+A succession of short statements can obscure the reasoning just as easily as a long sentence full of qualifications.
 
-The JPEG example suits someone choosing an export format. An implementer may need the precise representation of
-an alpha channel. Keep SHA-256, EXIF, OKLCH, and UUID v4 where the distinction matters, and explain unfamiliar terms
-through their use. “Compare the file's checksum with the published value to check that your download arrived intact.”
-Never sacrifice accuracy, causality, or a useful exception for brevity.
+Avoid unmotivated coordination. In “Each release has a digest, and building it again gives the same one”, the word
+“again” leaves the inputs unspecified. In a reproducibility guide, the point is that rebuilding for the same target
+from the same revision produces the same manifest digest. On a page about reviewing changes, readers may be more
+interested in which applications will be affected.
 
-Name the affected feature, platform, format, and version when known. “Tested on 1.21.4” establishes no minimum
-version. Avoid repeated privacy assurances and blanket quality claims.
-Verify storage, transmission, retention, and processing location separately. Local processing alone cannot
-establish that nothing leaves a device. Preserving transparency says nothing about retaining every pixel. List only
-working features and label plans explicitly. Never invent
-measurements, guarantees, endorsements, ratings, or usage figures.
+When several sentences in a row hinge on “, and”, consider why each pair of clauses belongs together. Sometimes
+the second fact depends on the first, qualifies it, or explains its consequence. Express that relationship where
+it exists. If the subjects need separate explanations, give each room or move the less relevant detail elsewhere.
+Replacing the comma with a full stop still leaves the reader to work out the connection.
+
+Ordinary conjunctions work well for related observations. “One instance is ready, and the other two are still
+starting” gives a coherent account of a rollout. Parallel labels likewise make equivalent options easy to compare.
+Let the material determine the rhythm. A quota for sentence lengths, a rhetorical question between sections,
+or a different synonym for every occurrence of “release” can make the writing sound more mechanical.
 
 ## Websites and releases
 
-A visitor deciding whether to stay needs to recognise the work and who it serves. Try another organisation's name
-in the headline. If it fits almost anywhere, find a distinguishing fact or let the product lead. Give supporting
-copy a different job, such as naming a constraint or showing a representative result. Never fill space for visual
-balance, search rankings, or a word count. Hide empty sections instead of inventing FAQs or benefits. Keep metadata and
-structured descriptions accurate when read apart from the page.
+Someone comparing deployment platforms may rule one out immediately if it requires inbound access to every host.
+That network requirement belongs on a product page even though it is technical. The order in which files are
+renamed during recovery usually belongs in the deployment guide. When the mechanism itself distinguishes the
+product, explain what difference it makes and link to the details an operator will need.
 
-### Editing a homepage
+Read the introduction with the product entry and its links. Under the Vontask name, “Vontask makes software”
+leaves the visitor guessing what kind. A standalone listing might say “Vontask develops Runtime, a self-hosted
+platform for managing application configuration and deployments.” Where the listing already explains this, the
+introduction could instead show how a team would use the product, or the listing could stand on its own.
 
-Under the Vontask name, “Vontask makes software.” tells a visitor little. Expanding it can make the problem worse.
+“Built in the open” leaves several different questions unanswered. A link labelled “Runtime source on GitHub”
+establishes where to inspect the code. Permission to reuse it depends on the licence, while a prospective contributor
+may be looking for the contribution guide. Check that each destination exists and that its label describes it.
+Metadata and social previews must also make sense away from the page.
 
-> Vontask is a software organisation. Runtime is its first public product, and it's being built in the open.
+Claims such as “simpler deployments for everyone” could describe almost any competitor. A concrete example of what
+happens during a failed rollout gives readers something to assess. Avoid manufacturing a contrast, a third benefit,
+a closing promise, or a list of frequently asked questions to fill a layout or meet a search target. When a section
+is thin, consider what a visitor still needs to understand before deciding whether the section belongs.
 
-- **“Vontask is a software organisation.”** The category may help in a directory. Here the product entry already
-  establishes it, while a visitor still has no idea what the software does.
-- **“Runtime is its first public product”** identifies Runtime, but the order of publication matters to the team
-  more than to someone deciding whether to use it. Keep the name where the visitor can follow it.
-- **“and it's being built in the open.”** A reader cannot tell whether they can inspect the code, reuse it, or
-  contribute. Each requires different evidence.
+Keep temporary news separate from enduring product descriptions. A changelog entry such as “Fixed an import failure
+when a CSV header contained a comma” helps someone decide whether to try their file again. In a closure announcement,
+participants need the deadline and instructions for exporting their projects before access ends.
 
-Start with the visitor's question. If the product entry already says who Runtime serves and where it runs, delete the
-introductory paragraph. Otherwise, put the missing distinction beside the product name. A standalone listing might
-say “Vontask develops Runtime, a deployment platform for teams running their own infrastructure.” Check availability
-before promising an action. If readers need to inspect the code, link to the repository. For reuse, give the licence.
-For contributions, point to the contribution guide if one exists.
+## Evidence
 
-### Positioning and news
+Check each claim against the relevant implementation, contract, or observed result before reusing an example.
+Distinguish working features from plans and estimates from measurements. A successful test on Minecraft 1.21.4
+establishes compatibility with that version, but it cannot establish the minimum supported version. Include the
+affected feature, platform, format, and version wherever they determine whether the advice applies.
 
-Claims of simplicity, openness, innovation, quality, or productivity need evidence a reader can assess. Keep temporary
-announcements separate from permanent positioning, and distinguish roadmap proposals from delivered features.
-
-- **Changelog.** “Improved import reliability” conceals the affected case. “Fixed an import failure when a CSV
-  header contained a comma” tells someone whether to try their file again.
-- **Announcement.** “We're excited to share our progress” reports the team's feelings. “The preview closes on
-  30 November 2026. Export your projects before then” gives participants a deadline and an action.
+Privacy claims require separate evidence about processing location, transmission, storage, and retention. A local
+conversion could still be followed by an upload. Likewise, preserving transparency says nothing about whether
+every pixel survives conversion. Never invent guarantees, measurements, endorsements, ratings, or usage figures.
 
 ## Interfaces and instructions
 
-Address the reader as “you” and use “players” for other people or a general rule. Give instructions in the imperative.
-Someone choosing a kit mid-fight needs to understand the choice in one reading, while a migration procedure may need
-several paragraphs. Keep task descriptions, steps, advice, compatibility limits, and warnings distinct, and apply
-local length and punctuation limits to their own components.
+Use the imperative for instructions to the reader. “Choose PNG to keep the background transparent” connects a
+specific choice to its purpose. For someone implementing an encoder, details of the alpha channel may be essential.
+Keep terms such as SHA-256, EXIF, OKLCH, and UUID v4 when the distinction matters.
 
-- **Names and actions.** Name the object or lead with the action. Prefer “Download WebP” to “Submit”. Describe only what
-  the label leaves open. Delete “Download WebP” from the tooltip when the button already says it. A disabled action
-  needs the reason or the present state.
-- **Menus and dialogs.** Give the purpose or key status first. “Choose the kit both teams use.” State the cost, limit,
-  or affected people before the decision. “You need 3 more players” tells a host how far short they are.
-- **Feedback.** Report what changed only when confirmation helps. An empty state names what is missing and how to start.
-  An announcement says what happened and how to participate. Omit a second sentence added for rhythm.
-- **Warnings and confirmations.** Say when the consequence occurs, what will be lost, who is affected, and whether
-  recovery is possible. Replace “Are you sure?” with “Deleting NoDebuff also removes its saved loadouts for everyone.”
-  Label the action “Delete kit”.
-- **Commands and CLI output.** A description may use third person (“Opens the kit editor.”). Keep syntax in usage help.
-  Give one example for unfamiliar input. Report the actual outcome, including partial completion. Keep machine output
-  parseable.
+Address the reader as “you”, reserving “players” for other participants or a general rule in a game. A host deciding
+whether to start a match needs to know how many more players are required. A player choosing a kit mid-fight may
+have time to read only its name. Observe local limits on length and punctuation for each component.
 
-In a user guide, “Configure your export preferences” leaves the choice unresolved. “Choose PNG to keep the background
-transparent” connects an exact option to the intended result. Put a local limit beside its control and a shared limit
-in one compatibility notice.
+A button labelled “Download WebP” rarely needs a tooltip repeating the label. When the button is disabled, the
+reason may be the most useful information on the screen. Preserve accessible names even when they match visible
+text. An informative image needs an equivalent text alternative, while its caption can explain the significance
+of the example or identify sample data. Check that colour, position, and motion are never the only clues.
+
+Before a consequential decision, explain the cost, timing, limits, people affected, and prospects for recovery
+as applicable. A confirmation for “Delete kit” might warn that deleting NoDebuff also removes everyone's saved
+loadouts for that kit. Someone arriving directly at the confirmation still needs that warning, even if it appeared
+earlier. A limit that applies to one control belongs beside it. Several controls may share a compatibility notice.
+
+Feedback should resolve uncertainty about the outcome. An empty state can explain how to create the first entry,
+while an announcement may need participation instructions. In command help, descriptions can use third person.
+Keep syntax in usage help and illustrate unfamiliar input. Report partial completion accurately and preserve
+parseable output for scripts.
 
 ## Engineering prose
 
-- **README.** Replace “Welcome to the project” with the purpose and the shortest usable starting point.
-  “Compare two CSV files by account ID. With Python 3.12 installed, run `python compare.py old.csv new.csv`.”
-  A contributor also needs to know where changes belong. “Edit the schema and regenerate the client” prevents an
-  edit that regeneration would discard.
-- **Architecture.** “The service handles failures gracefully” hides the contract. “If validation fails, the worker
-  keeps serving the last valid revision” identifies the owner and the state other components can rely on.
-  Explain boundaries, constraints, and the alternatives that matter to a maintainer.
-- **Runbook.** “Restart as needed” leaves the operator to guess. “Drain the queue before restarting the worker.
-  Resume intake when the health check passes” gives both a precondition and a signal to proceed. Include recovery
-  instructions where the procedure can fail.
+A README should give newcomers enough context to recognise the project and try it, including prerequisites and
+exact commands. Contributors also need to know where changes belong. If a client is generated from a schema,
+explain that edits to the client will be lost on regeneration and show how to regenerate it from the edited schema.
 
-Keep exact commands and the implementation detail people need to act. A comment earns its place when someone could
-understand the code and still make the wrong change. There is no quota.
+In an architecture guide, “If validation fails, the worker continues serving the last valid revision” describes a
+contract another component can rely on. An operator restarting the worker may also need to drain a queue beforehand,
+know which health check permits intake to resume, and have a recovery procedure if that check fails.
 
-| Reject | Prefer when the constraint is real |
-| --- | --- |
-| `// Increment the counter by one.` above `count++;` | `// Reserve the next sequence number before publishing.` |
-| `// This ensures that the application can seamlessly recover from any unexpected issues that may arise.` | `// Resume interrupted promotions before starting the application.` |
-| `// We need to check whether the instance is currently active.` | `// Stopped instances may retain an active deployment.` |
+Even a maintainer who understands the code might move a counter increment past a callback without noticing
+that the order matters. A comment can explain the race that would introduce.
 
-Delete the counter comment if the increment needs no explanation. When publication order matters, explain the race.
-“Subscribers can read the sequence number during publication. Reserving it afterwards lets two callbacks claim the same
-number.”
+> Subscribers can read the sequence number during publication. If we reserve it afterwards, two callbacks can
+> claim the same number.
 
-- Document the dependency behaviour or version that requires a workaround and the condition for removing it. Explain
-  which operations can race, who owns a resource, or why a lock must be released before a callback. Record the cost of a
-  deliberate trade-off. Name the threat or workload behind a security or performance decision. Avoid unsupported claims
-  of safety, speed, robustness, or complete coverage.
-- Remove decorative headings, syntax narration, paraphrased identifiers, and accounts of the editing process. Correct
-  stale explanations with the code. Distinguish hypotheses from established causes. Keep long explanations when
-  shortening them would hide a failure mode.
-- Documentation comments describe the caller's contract, including units, side effects, ownership, ordering, and
-  failures where relevant. Configuration comments explain consequences and interactions. “Zero disables retries”
-  resolves a real ambiguity. “Sets the retry count” usually repeats the key.
-- Test descriptions name the condition and observable result. Prefer “keeps the last valid configuration when reload
-  fails” to “tests reload”. Assertion messages identify the violated expectation and useful context. Leave expected and
-  actual values to the framework when it already prints them.
-- Commits describe the actual change. Pull requests explain its reason, risks, and verification without repeating the
-  diff. Preserve accurate operational history.
+Where a race is possible, explain the competing operations, ownership, and any constraint on locking or callbacks.
+For a workaround, document the dependency behaviour or version involved and the condition for removing it. Give
+the workload or threat behind a performance or security decision, including the cost of the trade-off. Distinguish
+suspected causes from established ones. Correct stale explanations with the code, leaving out syntax narration,
+decorative headings, and accounts of the editing process.
+
+Documentation comments describe the caller's contract, including units, side effects, ordering, ownership, and
+failures where relevant. Configuration comments are particularly useful where a value such as zero might disable
+retries or remove the limit altogether. A test description should identify the condition and observable result,
+as in “keeps the last valid configuration when reload fails”. Assertion messages can then supply context beyond
+the expected and actual values already printed by the framework.
+
+Commit messages must describe the change accurately. A pull request can explain the reasons, risks, and verification
+that would be difficult to infer from the diff. Preserve accurate operational history.
 
 ## Errors and diagnostics
 
-“Something went wrong” gives a caller no way to recover. Choose the detail each reader can use.
+A caller who sees “Something went wrong” has no basis for deciding whether to try again. Where a file exceeds the
+10 MB limit, for example, the message can give the limit and suggest choosing a smaller file. An operator needs
+the effect of a failure on the running system, as in “Revision 18 remains active because the new configuration
+failed validation.” A developer investigating an invalid retry interval needs the permitted range.
 
-| Reader or consumer | What belongs there |
-| --- | --- |
-| User or API caller | State the failed action and a safe next step. “The file exceeds 10 MB. Choose a smaller file.” |
-| Operator | “Reload failed. Revision 18 remains active.” Give the known outcome so operators can assess the impact. |
-| Developer | Identify the broken contract. “Expected a positive retry interval” gives the valid range. |
-| Software | Keep codes, types, fields, and statuses stable. Never require clients to parse a sentence. |
+Report the failed action and any safe next step without blame, apologies, or speculation. Recommend a retry only
+when it is safe and could help. Where there is no useful remedy, an accurate account of the outcome is enough.
+Keep response codes, types, fields, and statuses stable so clients never have to parse prose.
 
-A diagnostic log saying “An error occurred” cannot identify the operation. Prefer structured fields to long interpolated
-sentences.
-Use “Revision validation failed” with the failed rule, resource ID, revision, cause, and correlation ID in structured
-fields. Preserve the original cause
-and stack when translating exceptions. Include safe observed values. Never log secrets. Redact sensitive values,
-including those embedded in nested causes. Keep internal names and traces out of public responses.
-
-Never blame the reader, pad an error with apologies, or invent a cause. Recommend retrying only when it can help and is
-safe. If there is no useful next step, stop after the fact.
-
-## Generated cadence
-
-Reject formulaic phrasing in comments as well as public copy, even when the facts are correct. Look for what the
-pattern conceals. Sometimes the edit is a more precise sentence. Often the reader already has the answer.
-
-| Pattern | Reject | Edit | Why it fails |
-| --- | --- | --- | --- |
-| Staged opening | Looking for a fight? Pick a kit to get started. | Choose a kit to queue for. | A staged question delays the choice. |
-| Personification | Your options follow you to every server. | These settings apply on every server. | The metaphor suggests movement instead of shared scope. |
-| Vague container | Everything about your party in one place. | Your party's members, settings, and games. | The reader cannot tell what the page contains. |
-| Abstract behaviour | Adjust how your event behaves. | Change the event's rules. | The object of the change is missing. |
-| Indirect question | Who can see your profile, and how. | Choose who can see your profile. | A question fragment leaves the action unclear. |
-| Forced triad | Browse, compare, and enjoy cosmetics. | Browse cosmetics. | Two extra verbs inflate a single action. |
-| Manufactured contrast | Not just a kit, but your kit. | Delete. | The contrast implies a distinction it never supplies. |
-| Generic reassurance | You can always change this later. | Delete unless reversibility matters. | The reader needs to know which changes are reversible and until when. |
-| Empty closer | Saves the revision, giving you full control. | Saves the revision. | The promise adds nothing to the result. |
-| Announcing existence | Atlas is a software product. | Delete beside the product description. | A category alone gives no reason to investigate. |
-| Performative openness | Built in the open. | Read the source. | The slogan leaves the terms of access unclear. |
-| Narrated development history | We started by building the importer. | Import CSV files. | The order of development obscures what is available. |
-| Negation as definition | Atlas isn't a spreadsheet. | Atlas compares CSV files by account ID. | Ruling out one category leaves the purpose unknown. |
-| Interchangeable claim | Simpler deployments for everyone. | Deploy applications to servers you already run. | Any competitor could make the promise. |
-| Staccato over-compression | The upload stops. The file stays. You can resume. | If the upload stops, you can resume it from the last saved chunk. | Equal beats flatten the condition and omit the recovery point. |
-
-In the upload example, the conditional connects the interruption to the remedy. Verify the recovery point first.
-Equivalent choices benefit from parallel labels, but if six unrelated descriptions begin with “View”, find the
-specific actions or cut the redundant lines. Rotating synonyms leaves the pattern intact.
-
-Cut “Here you can”, “Whether you're”, “Please note”, and “The result?” when they stage an ordinary fact. Watch for
-symmetrical pairs, unnecessary “which” clauses, and participial endings such as “highlighting the importance of”.
-Cut false urgency, slogans, inflated milestones, needless self-reference, and commentary on the development process.
-Forced slang, deliberate typos, and extra exclamation marks cannot supply personality.
-
-Question vague praise such as “robust”, “seamless”, “powerful”, or “effortless”, and cut “just”, “simply”, “quickly”,
-“currently”, or “successfully”
-when they add nothing. If “leverage”, “delve”, “empower”, or “elevate” hides the action, name it. Judge meaning in
-context. Unlocking a slot and releasing a lock are real operations.
+In diagnostic logs, use structured fields for the operation, failed rule, resource ID, revision, cause, correlation
+ID, and safe observed values as appropriate. Preserve the original cause and stack when translating exceptions,
+keeping internal names and traces out of public responses. Never log secrets. Redact sensitive values even when
+they occur deep in a chain of exceptions.
 
 ## Personality and humour
 
@@ -282,45 +226,62 @@ Reject the pattern, including paraphrases.
 | Because manually deploying things is apparently a personality disorder. | Forced sarcasm. |
 | Production-ready-ish. What could possibly go wrong? | Generic irony obscures release status. |
 
-Drop duct tape, prayers, sheer determination, coffee dependency, and stock contrasts about therapy or emotional damage.
-Avoid giving components criminal tendencies or emotional problems. Skip mock drama about production, technical debt,
-YAML, Docker, or JavaScript. Remove “(yes, really)”, “(we don't talk about that)”, forced memes, and boasts about being
-clever or chaotic.
+A joke about surviving production on coffee and duct tape could appear in hundreds of unrelated repositories.
+Changing the props to prayers or sheer determination leaves the premise intact. The same applies to mock drama about
+technical debt, components with emotional problems, and asides such as “(yes, really)”. Where the only joke is the
+familiar delivery, the passage will usually read better without it.
 
-Could hundreds of unrelated repositories use the line unchanged? Does it rely on a familiar assistant rhythm? Is it
-trying conspicuously hard to be witty? Is there an original premise beneath the delivery? Would deletion improve it? Cut
-generic or forced humour. Plain writing is enough.
+## Usage
 
-## Voice and usage
+Use Australian English, including colour, behaviour, organise, optimise, and favourite. Preserve exact quotations,
+external names, and the conventional technical spellings in [Code Style](code-style.md#australian-english).
+Translations should follow the conventions of the target language.
 
-- Lead with the task, fact, or consequence. Prefer active voice. A passive result such as “Your request was declined”
-  works when the actor is unknown or irrelevant. Name the actor when responsibility matters.
-- Use familiar, specific verbs. “Remove”, “join”, and “show” usually say more than “manage”, “facilitate”, or “enable”.
-  Keep “Enable alerts” when it names a switch. Use contractions where they sound natural. Full forms can suit restrained
-  system messages. Keep the tone consistent within a screen.
-- Search for the established term. A file stays a file throughout the workflow. Match the exact label, setting, or
-  command readers must find. Use sentence case for ordinary headings, labels, and statuses. Preserve proper names and
-  acronyms such as Minecraft, PDF, and JSON in generated text too. Supply an inline label when grammar differs. Never
-  lowercase a whole display name to fit a sentence.
-- Use Australian English for English prose, including colour, behaviour, organise, optimise, and favourite. Keep
-  conventional technical spellings from [Code Style](code-style.md#australian-english), exact quotations, and external
-  names. Respect the target language in translations.
-- Use the Oxford comma. Avoid em dashes. Split thoughts instead of joining them with semicolons or ellipses. Omit
-  decorative punctuation. Follow the component's rules for fragments and full stops, [Docs Workflow](docs-workflow.md)
-  for guide titles, and [Commit Messages](commit-messages.md) for lowercase commits.
-- Write human dates as 30 Nov 2026 or 30 November 2026. Use 30/11/2026 only in tight spaces. Set the pattern and locale
-  explicitly, including in templates and notifications. Keep machine timestamps, ISO log fields, filenames, storage
-  formats, and parsed command or API inputs intact.
+Match the exact label, setting, or command the reader must find. Ordinary headings, labels, and statuses use
+sentence case, with proper names and acronyms such as Minecraft, PDF, and JSON intact even in generated text.
+Where the grammar requires a different form, supply an inline label instead of lowercasing a display name.
+Contractions suit some contexts better than others. Keep the tone consistent within a screen.
+
+Use the Oxford comma and avoid em dashes and decorative punctuation. Follow the component's conventions for
+fragments and full stops, [Docs Workflow](docs-workflow.md) for guide titles, and
+[Commit Messages](commit-messages.md) for lowercase commits.
+
+Human dates take the form 30 Nov 2026 or 30 November 2026, with 30/11/2026 reserved for tight spaces. Set the
+pattern and locale explicitly in templates and notifications as well as in the interface. Preserve machine
+timestamps, ISO log fields, filenames, storage formats, and parsed command or API inputs.
+
+## Editorial review
+
+Before handing over new or substantially revised prose, review each substantive passage in context, including
+headings, controls, examples, related messages, and alternative text. Consider what someone arriving here already
+knows and what they would still have to guess. Check the terminology, claims, and consequences in each relevant
+state against their sources. Where an explanation falls short, the right edit may be a fuller example, a different
+order, or a connection the reader has been left to infer. Remove repetition that serves no purpose.
+
+Read the **whole piece aloud as continuous prose**, including the transitions between components. Would a competent
+infrastructure engineer or technical writer have written it this way for a colleague? For other audiences, apply
+the same test with a writer and reader familiar with that setting. Revise anything that sounds like a catalogue
+of API calls, a succession of slogans, or a simplified account that loses the technical point. Check the revised
+passage with its neighbours. Passing lint cannot complete this review.
+
+Apply the standard to new and changed work, leaving good copy alone. Preserve meaning, placeholders, tags, colours,
+configuration keys, and required line order, and update related references when a name changes.
+
+For substantial prose work, include a brief account of what you deleted and which claims you checked against which
+sources in the handback. Say explicitly if nothing warranted deletion or if any claim remains unverified.
 
 ## Automated checks
 
-Use syntax-aware extraction or known prose fields. Separate examples, quotations, code, and machine values from
-authored copy. Scope product rules to their audience. Test legitimate uses alongside violations. Explain narrow
-exceptions, fix genuine defects, and review ambiguous findings in context.
+The optional command `python +docs.shared/check-copy page.html` accepts one or more UTF-8 HTML files on Python
+3.11 or later. It reports plain paragraphs repeating their headings, button titles repeating their labels, and
+three consecutive sentences in one plain paragraph where the only comma in each precedes “and”. The checker
+estimates sentence boundaries from punctuation and skips nested labels. Even a genuine match may be deliberate,
+so the report is advisory.
 
-For an optional check of generated HTML, run `python +docs.shared/check-copy page.html` with Python 3.11 or later.
-Supply one or more UTF-8 files. It reports repeated plain-text headings and introductions, and redundant button
-titles. The checker skips nested labels and reports findings for review because it cannot see layout, infer intent,
-verify a claim, or recognise a paraphrase.
+Use syntax-aware extraction or known prose fields, distinguishing authored copy from examples, quotations, code,
+and machine values. Scope product checks to their intended audience and test legitimate uses alongside violations.
+Explain narrow exceptions and correct genuine defects. Layout, emphasis, factual accuracy, and the relationship
+between ideas still require human judgement.
 
-See [Editorial Research](editorial-research.md) for the evidence and worked readings behind these decisions.
+[Editorial Cases](editorial-cases.md) follows a product page from its introduction through its licence notice.
+[Editorial Research](editorial-research.md) discusses the evidence behind reviewing a passage in its setting.

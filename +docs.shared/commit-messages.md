@@ -16,7 +16,7 @@ Use it whenever writing a commit message or proposing one in a checkpoint handba
 - [Discord Notification Suppression](#discord-notification-suppression) - **Mandatory:** The exact `[dc skip]` directive.
 - [CI Suppression](#ci-suppression) - **Mandatory:** The exact `[ci skip]` directive; both directives for automated documentation synchronisation commits.
 - [Message Structure](#message-structure) - **Mandatory:** Required subject; optional brief and extended descriptions.
-- [Subject Line](#subject-line) - **Mandatory:** Imperative verb first, no filler articles, no vague claims.
+- [Subject Line](#subject-line) - **Mandatory:** An imperative verb and a specific description of the change.
 - [Body](#body) - **Mandatory:** Proportional detail without fabrication.
 - [Style And Quality](#style-and-quality) - **Mandatory:** Lowercase styling and repository terminology.
 - [Examples](#examples) - **Reference:** Worked examples including an automated synchronisation commit.
@@ -97,8 +97,8 @@ A commit message follows this structure:
 ```
 
 1. **Subject line** — required. A concise, meaningful summary that communicates the change independently of the body.
-2. **Brief description** — optional. Use when the change benefits from additional context. Summarise what changed and, where useful, why, in one or two straightforward sentences.
-3. **Extended description** — optional. Use for larger implementations or changes that benefit from a breakdown. Write concise bullet points using `-` as the marker.
+2. **Brief description** — optional. Use when the change benefits from additional context. Summarise what changed and, where useful, why, in enough detail for someone reading the history to understand the decision.
+3. **Extended description** — optional. Use for larger implementations or changes that benefit from a breakdown. Write bullet points using `-` as the marker.
 
 The brief description and extended description can be used independently or together where appropriate. Do not force unnecessary sections into a simple change.
 
@@ -110,12 +110,9 @@ The subject line is required. It is reasonably brief and sufficiently descriptiv
 
 The subject line must always start with a verb, so the first word is never an article, noun, or other non-verb. Use an imperative verb, such as `fix`, `add`, `remove`, `make`, `normalise`, or `update`.
 
-Keep the subject straightforward and free of pleasantries. Omit filler such as articles (`a`, `an`, `the`) when they add nothing:
-
-```text
-bad:   fix false transfer-failure reporting after a successful connect
-good:  fix false transfer-failure reporting after successful connect
-```
+Keep the articles and prepositions a colleague would use when describing the change. For example,
+`stop reporting a failed transfer after a successful connection` explains when the report was misleading.
+The imperative convention applies to the subject. The body can explain how the failure arose in ordinary prose.
 
 Avoid vague subjects that communicate little:
 
@@ -131,9 +128,9 @@ Describe the actual change rather than exaggerating its importance.
 
 # Body
 
-Write the body only when it earns its place.
+Include a body when the reason for a change or its consequences would be difficult to infer from the subject.
 
-The brief description summarises what changed and, where useful, why. The extended description breaks a larger change into concise bullet points.
+The brief description summarises what changed and, where useful, why. The extended description breaks a larger change into bullet points.
 
 Do not repeat the subject line in the body.
 
@@ -151,7 +148,7 @@ Use lowercase styling throughout the commit message, including the subject line 
 
 Automated commits, such as documentation synchronisation commits, may use the capitalised subject form.
 
-Prioritise clarity, specificity, and useful information over technical jargon.
+Use established technical terms when they convey the change precisely.
 
 Avoid descriptions that sound impressive but communicate little.
 
@@ -164,7 +161,7 @@ Use the repository's own terminology for systems and features, such as the modul
 A small fix:
 
 ```text
-fix reboot plan not being removed
+remove the reboot plan after a successful reboot
 
 a completed reboot left its plan in place, so the node could be rebooted again before it was fully restored.
 ```

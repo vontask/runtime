@@ -5,7 +5,7 @@ Follow the [Editorial Standard](editorial-standard.md) for all prose. Complete i
 
 This guide defines the mandatory documentation workflow for participating repositories.
 
-Use it whenever creating documentation or modifying a documented system. Keep documentation concise, durable, and focused on information that materially helps someone understand, modify, debug, or extend the system.
+Use it whenever creating documentation or modifying a documented system. Include the context a maintainer needs to understand, modify, debug, or extend the system.
 
 ## Annotated Contents
 
@@ -154,7 +154,7 @@ Do not document volatile implementation identifiers. Method names, field names, 
 
 Do not list volatile configuration options, defaults, or individual key names in system documentation. Those details belong in the configuration schema and change too frequently for a durable guide. Document the configuration's role, ownership, lifecycle, and non-obvious operational constraints instead; mention a specific option only when it is essential to explain a lasting contract or safety requirement.
 
-Prefer concise explanations of decisions, relationships, invariants, lifecycle, extension points, and non-obvious behaviour over exhaustive descriptions.
+Where a decision depends on a lifecycle constraint or a relationship between systems, explain that dependency. A reader who knows each component in isolation may still need an example of how they interact.
 
 ## System Boundaries
 
@@ -222,7 +222,12 @@ Whenever adding a repository-specific documentation guide, update the repository
 
 ## Context Efficiency
 
-Shared guides are loaded into agent context, so every sentence has a cost. State each requirement once, in the guide that owns it, and reference it from other guides instead of restating it. Reserve `must-read: true` for content that applies to every task, and place specialised guidance in conditional guides that are loaded only when the task needs them. Omit filler, repeated examples and justification that does not help apply a rule. Keep one example per non-obvious rule, and keep examples that show exact layout, names or directive strings. Never trade a requirement, exception, precedence order, numeric limit or modality such as must, never or mandatory for brevity.
+State each requirement in the guide that owns it and link to it from related guides. Reserve `must-read: true` for
+requirements that apply to every task, so specialised material is loaded only when relevant.
+
+A reader may need contrasting examples to understand where a rule applies. Keep the reasoning that distinguishes
+them, along with exact layouts, names, and directive strings where these form part of the contract. When removing
+duplication, preserve every requirement, exception, precedence order, numeric limit, and degree of obligation.
 
 ## Guide Front Matter
 
