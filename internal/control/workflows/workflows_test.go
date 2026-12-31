@@ -604,7 +604,7 @@ func TestPartialFailureFailureLimitAndRetry(t *testing.T) {
 		t.Errorf("retried total = %d, want 2 failed instances", retriedRun.Total)
 	}
 
-	if retriedRun.Trigger != generated.Retry || retriedRun.RetryOf == nil || *retriedRun.RetryOf != run {
+	if retriedRun.Trigger != generated.WorkflowTriggerRetry || retriedRun.RetryOf == nil || *retriedRun.RetryOf != run {
 		t.Errorf("retried trigger = %s retryOf = %v", retriedRun.Trigger, retriedRun.RetryOf)
 	}
 

@@ -33,6 +33,10 @@ func (handler *Handler) listBackups(
 	workspace uuid.UUID,
 	filter BackupFilter,
 ) ([]*backupRow, *uuid.UUID, error) {
+	if err := access.Anywhere(ctx, handler.pool, workspace, access.BackupRead); err != nil {
+		return nil, nil, err
+	}
+
 	limit := filter.Limit
 
 	if limit <= 0 || limit > 200 {
@@ -115,6 +119,10 @@ func (handler *Handler) overview(
 	instanceID *uuid.UUID,
 	scopeID *uuid.UUID,
 ) (*Summary, error) {
+	if err := access.Anywhere(ctx, handler.pool, workspace, access.BackupRead); err != nil {
+		return nil, err
+	}
+
 	subject := access.Current(ctx).ID
 	roles := access.Roles(access.BackupRead)
 

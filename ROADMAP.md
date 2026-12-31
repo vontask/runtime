@@ -509,11 +509,11 @@ The API document and the ledger of audit actions are shared. The first workstrea
 - [ ] Selection of every match, not only of those on a page, which can be turned into a group
 - [ ] One bulk operation with a fixed list of targets, batches, a failure limit, a result for each instance, and a retry
   of those that failed
-- [ ] **Partial:** Backup policies can be shared by workspace, group, or instance targets, with coverage previews and
-  recorded exemptions. The other policy families still use the earlier governance shape
+- [ ] **Partial:** Backup policies can be shared by workspace, group, application, or instance targets, with coverage
+  previews and recorded exemptions. The other policy families still use the earlier governance shape
 - [ ] **Partial:** Backup policies, coverage, storage used, and bulk backup and restore batches work at workspace,
-  group, and instance level, with per-target results and retries. Group resolution uses the base scope tree through the
-  resolver interface until the included-groups workstream replaces it
+  group, application, and instance level, with per-target results and retries. Group resolution uses the base scope
+  tree through the resolver interface until the included-groups workstream replaces it
 - [ ] Monitoring for a workspace or group: combined health and use, comparison of members, and alert policies
 - [ ] Transfers for a workspace or group, and one file sent to many instances
 - [ ] Commands sent to many instances, with the answer of each
@@ -550,8 +550,9 @@ These build on [groups](#groups).
 - [ ] **Partial:** Steps for power, commands, backups, deployments, and waiting, which end only when the work itself
   has ended. **Implemented and verified with fake actions:** all five step kinds run in order and wait for their work;
   the server adapter routes power and deployment steps through ordinary operations and deploy releases, commands
-  through the console path, and backup steps through `workflows.BackupAction`. A real backup implementation and an
-  agent round trip through the adapter are not exercised yet
+  through the console path, and backup steps through `workflows.BackupAction`. The backup capability exists as its own
+  domain, but the server does not connect it to `workflows.BackupAction` yet, so backup steps currently fail with
+  `backup_unavailable`; a real agent round trip through the adapter is not exercised
 - [x] Schedules with time zones, rules for missed and overlapping runs, and a preview of the next runs.
   **Verified:** next-run calculations across time zones and daylight saving, missed-run skip and catch-up, overlap
   skip and preview lists are tested.

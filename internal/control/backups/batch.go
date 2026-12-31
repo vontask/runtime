@@ -76,6 +76,16 @@ func (handler *Handler) createBatch(ctx context.Context, workspace uuid.UUID, in
 		return nil, fault.Invalid("The action must be backup or restore.").Detailed(map[string]any{"field": "action"})
 	}
 
+	permission := access.BackupCreate
+
+	if input.Action == "restore" {
+		permission = access.BackupRestore
+	}
+
+	if err := access.Anywhere(ctx, handler.pool, workspace, permission); err != nil {
+		return nil, err
+	}
+
 	refs := map[uuid.UUID]InstanceRef{}
 
 	if len(input.InstanceIDs) > 0 {
@@ -173,12 +183,31 @@ func (handler *Handler) createBatch(ctx context.Context, workspace uuid.UUID, in
 		}
 	}
 
-	if input.AllOrNothing {
-		for _, item := range sorted {
-			if err := handler.preflightTarget(ctx, workspace, item, input.Action, backup); err != nil {
+	allowed := 0
+	var refusal error
+
+	for _, item := range sorted {
+		if err := handler.preflightTarget(ctx, workspace, item, input.Action, backup); err != nil {
+			if refusal == nil {
+				refusal = err
+			}
+
+			if input.AllOrNothing {
 				return nil, err
 			}
+
+			continue
 		}
+
+		allowed++
+	}
+
+	if allowed == 0 {
+		if refusal != nil {
+			return nil, refusal
+		}
+
+		return nil, fault.Forbidden("You need the " + string(permission) + " permission here.")
 	}
 
 	author := access.Current(ctx)
@@ -363,6 +392,10 @@ func (handler *Handler) getBatch(ctx context.Context, workspace, id uuid.UUID) (
 }
 
 func (handler *Handler) listBatches(ctx context.Context, workspace uuid.UUID) ([]*Batch, error) {
+	if err := access.Anywhere(ctx, handler.pool, workspace, access.BackupRead); err != nil {
+		return nil, err
+	}
+
 	rows, err := collect(ctx, handler.pool, func(row pgx.CollectableRow) (uuid.UUID, error) {
 		var id uuid.UUID
 		err := row.Scan(&id)
@@ -388,7 +421,7 @@ func (handler *Handler) listBatches(ctx context.Context, workspace uuid.UUID) ([
 }
 
 func (handler *Handler) retryBatch(ctx context.Context, workspace, id uuid.UUID) (*Batch, error) {
-	batch, err := handler.loadBatch(ctx, handler.pool, workspace, id)
+	batch, err := handler.getBatch(ctx, workspace, id)
 
 	if err != nil {
 		return nil, err

@@ -123,7 +123,7 @@ func (handler *Handler) fireSchedule(
 
 	scheduledFor := outcome.scheduledFor
 	spec := runSpec{
-		trigger: generated.Schedule, batchSize: workflow.batchSize,
+		trigger: generated.WorkflowTriggerSchedule, batchSize: workflow.batchSize,
 		failureLimit: workflow.failureLimit, scheduleID: &schedule.id, scheduledFor: &scheduledFor,
 	}
 

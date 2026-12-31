@@ -1096,8 +1096,8 @@ export function backupExemptionsQuery(workspaceId: string, policyId: string) {
     return queryOptions({
         queryKey: [workspaceId, "backup", "exemption", policyId],
         queryFn: ({signal}) => unwrap(api.GET(
-            "/workspaces/{workspaceId}/backup-policies/{policyId}/exemptions",
-            {signal, params: {path: {workspaceId, policyId}}},
+            "/workspaces/{workspaceId}/backup-policies/{backupPolicyId}/exemptions",
+            {signal, params: {path: {workspaceId, backupPolicyId: policyId}}},
         )).then(page => page.items),
     });
 }

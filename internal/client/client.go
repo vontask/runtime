@@ -8939,51 +8939,51 @@ type ClientInterface interface {
 
 	// DeleteBackupPolicy Delete a backup policy.
 	//
-	// Corresponds with DELETE /workspaces/{workspaceId}/backup-policies/{policyId} (the `DeleteBackupPolicy` operationId).
-	DeleteBackupPolicy(ctx context.Context, workspaceID WorkspaceID, policyID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
+	// Corresponds with DELETE /workspaces/{workspaceId}/backup-policies/{backupPolicyId} (the `DeleteBackupPolicy` operationId).
+	DeleteBackupPolicy(ctx context.Context, workspaceID WorkspaceID, backupPolicyID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetBackupPolicy Read one backup policy.
 	//
-	// Corresponds with GET /workspaces/{workspaceId}/backup-policies/{policyId} (the `GetBackupPolicy` operationId).
-	GetBackupPolicy(ctx context.Context, workspaceID WorkspaceID, policyID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
+	// Corresponds with GET /workspaces/{workspaceId}/backup-policies/{backupPolicyId} (the `GetBackupPolicy` operationId).
+	GetBackupPolicy(ctx context.Context, workspaceID WorkspaceID, backupPolicyID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// UpdateBackupPolicyWithBody Change a backup policy.
 	//
 	// Takes any type of body and a specified content type.
 	//
-	// Corresponds with PUT /workspaces/{workspaceId}/backup-policies/{policyId} (the `UpdateBackupPolicy` operationId).
-	UpdateBackupPolicyWithBody(ctx context.Context, workspaceID WorkspaceID, policyID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+	// Corresponds with PUT /workspaces/{workspaceId}/backup-policies/{backupPolicyId} (the `UpdateBackupPolicy` operationId).
+	UpdateBackupPolicyWithBody(ctx context.Context, workspaceID WorkspaceID, backupPolicyID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// UpdateBackupPolicy Change a backup policy.
 	//
 	// Takes a body of the `application/json` content type.
 	//
-	// Corresponds with PUT /workspaces/{workspaceId}/backup-policies/{policyId} (the `UpdateBackupPolicy` operationId).
-	UpdateBackupPolicy(ctx context.Context, workspaceID WorkspaceID, policyID openapi_types.UUID, body UpdateBackupPolicyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+	// Corresponds with PUT /workspaces/{workspaceId}/backup-policies/{backupPolicyId} (the `UpdateBackupPolicy` operationId).
+	UpdateBackupPolicy(ctx context.Context, workspaceID WorkspaceID, backupPolicyID openapi_types.UUID, body UpdateBackupPolicyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListBackupPolicyExemptions List exemptions of a policy.
 	//
-	// Corresponds with GET /workspaces/{workspaceId}/backup-policies/{policyId}/exemptions (the `ListBackupPolicyExemptions` operationId).
-	ListBackupPolicyExemptions(ctx context.Context, workspaceID WorkspaceID, policyID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
+	// Corresponds with GET /workspaces/{workspaceId}/backup-policies/{backupPolicyId}/exemptions (the `ListBackupPolicyExemptions` operationId).
+	ListBackupPolicyExemptions(ctx context.Context, workspaceID WorkspaceID, backupPolicyID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CreateBackupPolicyExemptionWithBody Excuse one instance from one policy.
 	//
 	// Takes any type of body and a specified content type.
 	//
-	// Corresponds with POST /workspaces/{workspaceId}/backup-policies/{policyId}/exemptions (the `CreateBackupPolicyExemption` operationId).
-	CreateBackupPolicyExemptionWithBody(ctx context.Context, workspaceID WorkspaceID, policyID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+	// Corresponds with POST /workspaces/{workspaceId}/backup-policies/{backupPolicyId}/exemptions (the `CreateBackupPolicyExemption` operationId).
+	CreateBackupPolicyExemptionWithBody(ctx context.Context, workspaceID WorkspaceID, backupPolicyID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CreateBackupPolicyExemption Excuse one instance from one policy.
 	//
 	// Takes a body of the `application/json` content type.
 	//
-	// Corresponds with POST /workspaces/{workspaceId}/backup-policies/{policyId}/exemptions (the `CreateBackupPolicyExemption` operationId).
-	CreateBackupPolicyExemption(ctx context.Context, workspaceID WorkspaceID, policyID openapi_types.UUID, body CreateBackupPolicyExemptionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+	// Corresponds with POST /workspaces/{workspaceId}/backup-policies/{backupPolicyId}/exemptions (the `CreateBackupPolicyExemption` operationId).
+	CreateBackupPolicyExemption(ctx context.Context, workspaceID WorkspaceID, backupPolicyID openapi_types.UUID, body CreateBackupPolicyExemptionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// DeleteBackupPolicyExemption Remove an exemption.
 	//
-	// Corresponds with DELETE /workspaces/{workspaceId}/backup-policies/{policyId}/exemptions/{exemptionId} (the `DeleteBackupPolicyExemption` operationId).
-	DeleteBackupPolicyExemption(ctx context.Context, workspaceID WorkspaceID, policyID openapi_types.UUID, exemptionID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
+	// Corresponds with DELETE /workspaces/{workspaceId}/backup-policies/{backupPolicyId}/exemptions/{exemptionId} (the `DeleteBackupPolicyExemption` operationId).
+	DeleteBackupPolicyExemption(ctx context.Context, workspaceID WorkspaceID, backupPolicyID openapi_types.UUID, exemptionID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListBackups List backups the caller may read.
 	//
@@ -13047,9 +13047,9 @@ func (c *Client) PreviewBackupPolicy(ctx context.Context, workspaceID WorkspaceI
 
 // DeleteBackupPolicy Delete a backup policy.
 //
-// Corresponds with DELETE /workspaces/{workspaceId}/backup-policies/{policyId} (the `DeleteBackupPolicy` operationId).
-func (c *Client) DeleteBackupPolicy(ctx context.Context, workspaceID WorkspaceID, policyID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewDeleteBackupPolicyRequest(c.Server, workspaceID, policyID)
+// Corresponds with DELETE /workspaces/{workspaceId}/backup-policies/{backupPolicyId} (the `DeleteBackupPolicy` operationId).
+func (c *Client) DeleteBackupPolicy(ctx context.Context, workspaceID WorkspaceID, backupPolicyID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteBackupPolicyRequest(c.Server, workspaceID, backupPolicyID)
 	if err != nil {
 		return nil, err
 	}
@@ -13062,9 +13062,9 @@ func (c *Client) DeleteBackupPolicy(ctx context.Context, workspaceID WorkspaceID
 
 // GetBackupPolicy Read one backup policy.
 //
-// Corresponds with GET /workspaces/{workspaceId}/backup-policies/{policyId} (the `GetBackupPolicy` operationId).
-func (c *Client) GetBackupPolicy(ctx context.Context, workspaceID WorkspaceID, policyID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewGetBackupPolicyRequest(c.Server, workspaceID, policyID)
+// Corresponds with GET /workspaces/{workspaceId}/backup-policies/{backupPolicyId} (the `GetBackupPolicy` operationId).
+func (c *Client) GetBackupPolicy(ctx context.Context, workspaceID WorkspaceID, backupPolicyID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetBackupPolicyRequest(c.Server, workspaceID, backupPolicyID)
 	if err != nil {
 		return nil, err
 	}
@@ -13079,9 +13079,9 @@ func (c *Client) GetBackupPolicy(ctx context.Context, workspaceID WorkspaceID, p
 //
 // Takes any type of body and a specified content type.
 //
-// Corresponds with PUT /workspaces/{workspaceId}/backup-policies/{policyId} (the `UpdateBackupPolicy` operationId).
-func (c *Client) UpdateBackupPolicyWithBody(ctx context.Context, workspaceID WorkspaceID, policyID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewUpdateBackupPolicyRequestWithBody(c.Server, workspaceID, policyID, contentType, body)
+// Corresponds with PUT /workspaces/{workspaceId}/backup-policies/{backupPolicyId} (the `UpdateBackupPolicy` operationId).
+func (c *Client) UpdateBackupPolicyWithBody(ctx context.Context, workspaceID WorkspaceID, backupPolicyID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateBackupPolicyRequestWithBody(c.Server, workspaceID, backupPolicyID, contentType, body)
 	if err != nil {
 		return nil, err
 	}
@@ -13096,9 +13096,9 @@ func (c *Client) UpdateBackupPolicyWithBody(ctx context.Context, workspaceID Wor
 //
 // Takes a body of the `application/json` content type.
 //
-// Corresponds with PUT /workspaces/{workspaceId}/backup-policies/{policyId} (the `UpdateBackupPolicy` operationId).
-func (c *Client) UpdateBackupPolicy(ctx context.Context, workspaceID WorkspaceID, policyID openapi_types.UUID, body UpdateBackupPolicyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewUpdateBackupPolicyRequest(c.Server, workspaceID, policyID, body)
+// Corresponds with PUT /workspaces/{workspaceId}/backup-policies/{backupPolicyId} (the `UpdateBackupPolicy` operationId).
+func (c *Client) UpdateBackupPolicy(ctx context.Context, workspaceID WorkspaceID, backupPolicyID openapi_types.UUID, body UpdateBackupPolicyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUpdateBackupPolicyRequest(c.Server, workspaceID, backupPolicyID, body)
 	if err != nil {
 		return nil, err
 	}
@@ -13111,9 +13111,9 @@ func (c *Client) UpdateBackupPolicy(ctx context.Context, workspaceID WorkspaceID
 
 // ListBackupPolicyExemptions List exemptions of a policy.
 //
-// Corresponds with GET /workspaces/{workspaceId}/backup-policies/{policyId}/exemptions (the `ListBackupPolicyExemptions` operationId).
-func (c *Client) ListBackupPolicyExemptions(ctx context.Context, workspaceID WorkspaceID, policyID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewListBackupPolicyExemptionsRequest(c.Server, workspaceID, policyID)
+// Corresponds with GET /workspaces/{workspaceId}/backup-policies/{backupPolicyId}/exemptions (the `ListBackupPolicyExemptions` operationId).
+func (c *Client) ListBackupPolicyExemptions(ctx context.Context, workspaceID WorkspaceID, backupPolicyID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListBackupPolicyExemptionsRequest(c.Server, workspaceID, backupPolicyID)
 	if err != nil {
 		return nil, err
 	}
@@ -13128,9 +13128,9 @@ func (c *Client) ListBackupPolicyExemptions(ctx context.Context, workspaceID Wor
 //
 // Takes any type of body and a specified content type.
 //
-// Corresponds with POST /workspaces/{workspaceId}/backup-policies/{policyId}/exemptions (the `CreateBackupPolicyExemption` operationId).
-func (c *Client) CreateBackupPolicyExemptionWithBody(ctx context.Context, workspaceID WorkspaceID, policyID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewCreateBackupPolicyExemptionRequestWithBody(c.Server, workspaceID, policyID, contentType, body)
+// Corresponds with POST /workspaces/{workspaceId}/backup-policies/{backupPolicyId}/exemptions (the `CreateBackupPolicyExemption` operationId).
+func (c *Client) CreateBackupPolicyExemptionWithBody(ctx context.Context, workspaceID WorkspaceID, backupPolicyID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateBackupPolicyExemptionRequestWithBody(c.Server, workspaceID, backupPolicyID, contentType, body)
 	if err != nil {
 		return nil, err
 	}
@@ -13145,9 +13145,9 @@ func (c *Client) CreateBackupPolicyExemptionWithBody(ctx context.Context, worksp
 //
 // Takes a body of the `application/json` content type.
 //
-// Corresponds with POST /workspaces/{workspaceId}/backup-policies/{policyId}/exemptions (the `CreateBackupPolicyExemption` operationId).
-func (c *Client) CreateBackupPolicyExemption(ctx context.Context, workspaceID WorkspaceID, policyID openapi_types.UUID, body CreateBackupPolicyExemptionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewCreateBackupPolicyExemptionRequest(c.Server, workspaceID, policyID, body)
+// Corresponds with POST /workspaces/{workspaceId}/backup-policies/{backupPolicyId}/exemptions (the `CreateBackupPolicyExemption` operationId).
+func (c *Client) CreateBackupPolicyExemption(ctx context.Context, workspaceID WorkspaceID, backupPolicyID openapi_types.UUID, body CreateBackupPolicyExemptionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateBackupPolicyExemptionRequest(c.Server, workspaceID, backupPolicyID, body)
 	if err != nil {
 		return nil, err
 	}
@@ -13160,9 +13160,9 @@ func (c *Client) CreateBackupPolicyExemption(ctx context.Context, workspaceID Wo
 
 // DeleteBackupPolicyExemption Remove an exemption.
 //
-// Corresponds with DELETE /workspaces/{workspaceId}/backup-policies/{policyId}/exemptions/{exemptionId} (the `DeleteBackupPolicyExemption` operationId).
-func (c *Client) DeleteBackupPolicyExemption(ctx context.Context, workspaceID WorkspaceID, policyID openapi_types.UUID, exemptionID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewDeleteBackupPolicyExemptionRequest(c.Server, workspaceID, policyID, exemptionID)
+// Corresponds with DELETE /workspaces/{workspaceId}/backup-policies/{backupPolicyId}/exemptions/{exemptionId} (the `DeleteBackupPolicyExemption` operationId).
+func (c *Client) DeleteBackupPolicyExemption(ctx context.Context, workspaceID WorkspaceID, backupPolicyID openapi_types.UUID, exemptionID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteBackupPolicyExemptionRequest(c.Server, workspaceID, backupPolicyID, exemptionID)
 	if err != nil {
 		return nil, err
 	}
@@ -22462,7 +22462,7 @@ func NewPreviewBackupPolicyRequestWithBody(server string, workspaceID WorkspaceI
 }
 
 // NewDeleteBackupPolicyRequest constructs an http.Request for the DeleteBackupPolicy method
-func NewDeleteBackupPolicyRequest(server string, workspaceID WorkspaceID, policyID openapi_types.UUID) (*http.Request, error) {
+func NewDeleteBackupPolicyRequest(server string, workspaceID WorkspaceID, backupPolicyID openapi_types.UUID) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -22474,7 +22474,7 @@ func NewDeleteBackupPolicyRequest(server string, workspaceID WorkspaceID, policy
 
 	var pathParam1 string
 
-	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "policyId", policyID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "backupPolicyId", backupPolicyID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
 	if err != nil {
 		return nil, err
 	}
@@ -22503,7 +22503,7 @@ func NewDeleteBackupPolicyRequest(server string, workspaceID WorkspaceID, policy
 }
 
 // NewGetBackupPolicyRequest constructs an http.Request for the GetBackupPolicy method
-func NewGetBackupPolicyRequest(server string, workspaceID WorkspaceID, policyID openapi_types.UUID) (*http.Request, error) {
+func NewGetBackupPolicyRequest(server string, workspaceID WorkspaceID, backupPolicyID openapi_types.UUID) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -22515,7 +22515,7 @@ func NewGetBackupPolicyRequest(server string, workspaceID WorkspaceID, policyID 
 
 	var pathParam1 string
 
-	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "policyId", policyID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "backupPolicyId", backupPolicyID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
 	if err != nil {
 		return nil, err
 	}
@@ -22544,18 +22544,18 @@ func NewGetBackupPolicyRequest(server string, workspaceID WorkspaceID, policyID 
 }
 
 // NewUpdateBackupPolicyRequest calls the generic UpdateBackupPolicy builder with application/json body
-func NewUpdateBackupPolicyRequest(server string, workspaceID WorkspaceID, policyID openapi_types.UUID, body UpdateBackupPolicyJSONRequestBody) (*http.Request, error) {
+func NewUpdateBackupPolicyRequest(server string, workspaceID WorkspaceID, backupPolicyID openapi_types.UUID, body UpdateBackupPolicyJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
 	buf, err := runtime.JSONMarshal(body)
 	if err != nil {
 		return nil, err
 	}
 	bodyReader = bytes.NewReader(buf)
-	return NewUpdateBackupPolicyRequestWithBody(server, workspaceID, policyID, "application/json", bodyReader)
+	return NewUpdateBackupPolicyRequestWithBody(server, workspaceID, backupPolicyID, "application/json", bodyReader)
 }
 
 // NewUpdateBackupPolicyRequestWithBody constructs an http.Request for the UpdateBackupPolicy method, with any body, and a specified content type
-func NewUpdateBackupPolicyRequestWithBody(server string, workspaceID WorkspaceID, policyID openapi_types.UUID, contentType string, body io.Reader) (*http.Request, error) {
+func NewUpdateBackupPolicyRequestWithBody(server string, workspaceID WorkspaceID, backupPolicyID openapi_types.UUID, contentType string, body io.Reader) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -22567,7 +22567,7 @@ func NewUpdateBackupPolicyRequestWithBody(server string, workspaceID WorkspaceID
 
 	var pathParam1 string
 
-	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "policyId", policyID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "backupPolicyId", backupPolicyID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
 	if err != nil {
 		return nil, err
 	}
@@ -22598,7 +22598,7 @@ func NewUpdateBackupPolicyRequestWithBody(server string, workspaceID WorkspaceID
 }
 
 // NewListBackupPolicyExemptionsRequest constructs an http.Request for the ListBackupPolicyExemptions method
-func NewListBackupPolicyExemptionsRequest(server string, workspaceID WorkspaceID, policyID openapi_types.UUID) (*http.Request, error) {
+func NewListBackupPolicyExemptionsRequest(server string, workspaceID WorkspaceID, backupPolicyID openapi_types.UUID) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -22610,7 +22610,7 @@ func NewListBackupPolicyExemptionsRequest(server string, workspaceID WorkspaceID
 
 	var pathParam1 string
 
-	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "policyId", policyID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "backupPolicyId", backupPolicyID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
 	if err != nil {
 		return nil, err
 	}
@@ -22639,18 +22639,18 @@ func NewListBackupPolicyExemptionsRequest(server string, workspaceID WorkspaceID
 }
 
 // NewCreateBackupPolicyExemptionRequest calls the generic CreateBackupPolicyExemption builder with application/json body
-func NewCreateBackupPolicyExemptionRequest(server string, workspaceID WorkspaceID, policyID openapi_types.UUID, body CreateBackupPolicyExemptionJSONRequestBody) (*http.Request, error) {
+func NewCreateBackupPolicyExemptionRequest(server string, workspaceID WorkspaceID, backupPolicyID openapi_types.UUID, body CreateBackupPolicyExemptionJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
 	buf, err := runtime.JSONMarshal(body)
 	if err != nil {
 		return nil, err
 	}
 	bodyReader = bytes.NewReader(buf)
-	return NewCreateBackupPolicyExemptionRequestWithBody(server, workspaceID, policyID, "application/json", bodyReader)
+	return NewCreateBackupPolicyExemptionRequestWithBody(server, workspaceID, backupPolicyID, "application/json", bodyReader)
 }
 
 // NewCreateBackupPolicyExemptionRequestWithBody constructs an http.Request for the CreateBackupPolicyExemption method, with any body, and a specified content type
-func NewCreateBackupPolicyExemptionRequestWithBody(server string, workspaceID WorkspaceID, policyID openapi_types.UUID, contentType string, body io.Reader) (*http.Request, error) {
+func NewCreateBackupPolicyExemptionRequestWithBody(server string, workspaceID WorkspaceID, backupPolicyID openapi_types.UUID, contentType string, body io.Reader) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -22662,7 +22662,7 @@ func NewCreateBackupPolicyExemptionRequestWithBody(server string, workspaceID Wo
 
 	var pathParam1 string
 
-	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "policyId", policyID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "backupPolicyId", backupPolicyID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
 	if err != nil {
 		return nil, err
 	}
@@ -22693,7 +22693,7 @@ func NewCreateBackupPolicyExemptionRequestWithBody(server string, workspaceID Wo
 }
 
 // NewDeleteBackupPolicyExemptionRequest constructs an http.Request for the DeleteBackupPolicyExemption method
-func NewDeleteBackupPolicyExemptionRequest(server string, workspaceID WorkspaceID, policyID openapi_types.UUID, exemptionID openapi_types.UUID) (*http.Request, error) {
+func NewDeleteBackupPolicyExemptionRequest(server string, workspaceID WorkspaceID, backupPolicyID openapi_types.UUID, exemptionID openapi_types.UUID) (*http.Request, error) {
 	var err error
 
 	var pathParam0 string
@@ -22705,7 +22705,7 @@ func NewDeleteBackupPolicyExemptionRequest(server string, workspaceID WorkspaceI
 
 	var pathParam1 string
 
-	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "policyId", policyID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "backupPolicyId", backupPolicyID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
 	if err != nil {
 		return nil, err
 	}
@@ -36222,57 +36222,57 @@ type ClientWithResponsesInterface interface {
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
-	// Corresponds with DELETE /workspaces/{workspaceId}/backup-policies/{policyId} (the `DeleteBackupPolicy` operationId).
-	DeleteBackupPolicyWithResponse(ctx context.Context, workspaceID WorkspaceID, policyID openapi_types.UUID, reqEditors ...RequestEditorFn) (*DeleteBackupPolicyResponse, error)
+	// Corresponds with DELETE /workspaces/{workspaceId}/backup-policies/{backupPolicyId} (the `DeleteBackupPolicy` operationId).
+	DeleteBackupPolicyWithResponse(ctx context.Context, workspaceID WorkspaceID, backupPolicyID openapi_types.UUID, reqEditors ...RequestEditorFn) (*DeleteBackupPolicyResponse, error)
 
 	// GetBackupPolicyWithResponse Read one backup policy.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
-	// Corresponds with GET /workspaces/{workspaceId}/backup-policies/{policyId} (the `GetBackupPolicy` operationId).
-	GetBackupPolicyWithResponse(ctx context.Context, workspaceID WorkspaceID, policyID openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetBackupPolicyResponse, error)
+	// Corresponds with GET /workspaces/{workspaceId}/backup-policies/{backupPolicyId} (the `GetBackupPolicy` operationId).
+	GetBackupPolicyWithResponse(ctx context.Context, workspaceID WorkspaceID, backupPolicyID openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetBackupPolicyResponse, error)
 
 	// UpdateBackupPolicyWithBodyWithResponse Change a backup policy.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
-	// Corresponds with PUT /workspaces/{workspaceId}/backup-policies/{policyId} (the `UpdateBackupPolicy` operationId).
-	UpdateBackupPolicyWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, policyID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateBackupPolicyResponse, error)
+	// Corresponds with PUT /workspaces/{workspaceId}/backup-policies/{backupPolicyId} (the `UpdateBackupPolicy` operationId).
+	UpdateBackupPolicyWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, backupPolicyID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateBackupPolicyResponse, error)
 
 	// UpdateBackupPolicyWithResponse Change a backup policy.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
-	// Corresponds with PUT /workspaces/{workspaceId}/backup-policies/{policyId} (the `UpdateBackupPolicy` operationId).
-	UpdateBackupPolicyWithResponse(ctx context.Context, workspaceID WorkspaceID, policyID openapi_types.UUID, body UpdateBackupPolicyJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateBackupPolicyResponse, error)
+	// Corresponds with PUT /workspaces/{workspaceId}/backup-policies/{backupPolicyId} (the `UpdateBackupPolicy` operationId).
+	UpdateBackupPolicyWithResponse(ctx context.Context, workspaceID WorkspaceID, backupPolicyID openapi_types.UUID, body UpdateBackupPolicyJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateBackupPolicyResponse, error)
 
 	// ListBackupPolicyExemptionsWithResponse List exemptions of a policy.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
-	// Corresponds with GET /workspaces/{workspaceId}/backup-policies/{policyId}/exemptions (the `ListBackupPolicyExemptions` operationId).
-	ListBackupPolicyExemptionsWithResponse(ctx context.Context, workspaceID WorkspaceID, policyID openapi_types.UUID, reqEditors ...RequestEditorFn) (*ListBackupPolicyExemptionsResponse, error)
+	// Corresponds with GET /workspaces/{workspaceId}/backup-policies/{backupPolicyId}/exemptions (the `ListBackupPolicyExemptions` operationId).
+	ListBackupPolicyExemptionsWithResponse(ctx context.Context, workspaceID WorkspaceID, backupPolicyID openapi_types.UUID, reqEditors ...RequestEditorFn) (*ListBackupPolicyExemptionsResponse, error)
 
 	// CreateBackupPolicyExemptionWithBodyWithResponse Excuse one instance from one policy.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
-	// Corresponds with POST /workspaces/{workspaceId}/backup-policies/{policyId}/exemptions (the `CreateBackupPolicyExemption` operationId).
-	CreateBackupPolicyExemptionWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, policyID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateBackupPolicyExemptionResponse, error)
+	// Corresponds with POST /workspaces/{workspaceId}/backup-policies/{backupPolicyId}/exemptions (the `CreateBackupPolicyExemption` operationId).
+	CreateBackupPolicyExemptionWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, backupPolicyID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateBackupPolicyExemptionResponse, error)
 
 	// CreateBackupPolicyExemptionWithResponse Excuse one instance from one policy.
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
-	// Corresponds with POST /workspaces/{workspaceId}/backup-policies/{policyId}/exemptions (the `CreateBackupPolicyExemption` operationId).
-	CreateBackupPolicyExemptionWithResponse(ctx context.Context, workspaceID WorkspaceID, policyID openapi_types.UUID, body CreateBackupPolicyExemptionJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateBackupPolicyExemptionResponse, error)
+	// Corresponds with POST /workspaces/{workspaceId}/backup-policies/{backupPolicyId}/exemptions (the `CreateBackupPolicyExemption` operationId).
+	CreateBackupPolicyExemptionWithResponse(ctx context.Context, workspaceID WorkspaceID, backupPolicyID openapi_types.UUID, body CreateBackupPolicyExemptionJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateBackupPolicyExemptionResponse, error)
 
 	// DeleteBackupPolicyExemptionWithResponse Remove an exemption.
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
-	// Corresponds with DELETE /workspaces/{workspaceId}/backup-policies/{policyId}/exemptions/{exemptionId} (the `DeleteBackupPolicyExemption` operationId).
-	DeleteBackupPolicyExemptionWithResponse(ctx context.Context, workspaceID WorkspaceID, policyID openapi_types.UUID, exemptionID openapi_types.UUID, reqEditors ...RequestEditorFn) (*DeleteBackupPolicyExemptionResponse, error)
+	// Corresponds with DELETE /workspaces/{workspaceId}/backup-policies/{backupPolicyId}/exemptions/{exemptionId} (the `DeleteBackupPolicyExemption` operationId).
+	DeleteBackupPolicyExemptionWithResponse(ctx context.Context, workspaceID WorkspaceID, backupPolicyID openapi_types.UUID, exemptionID openapi_types.UUID, reqEditors ...RequestEditorFn) (*DeleteBackupPolicyExemptionResponse, error)
 
 	// ListBackupsWithResponse List backups the caller may read.
 	//
@@ -54501,9 +54501,9 @@ func (c *ClientWithResponses) PreviewBackupPolicyWithResponse(ctx context.Contex
 //
 // Returns a wrapper object for the known response body format(s).
 //
-// Corresponds with DELETE /workspaces/{workspaceId}/backup-policies/{policyId} (the `DeleteBackupPolicy` operationId).
-func (c *ClientWithResponses) DeleteBackupPolicyWithResponse(ctx context.Context, workspaceID WorkspaceID, policyID openapi_types.UUID, reqEditors ...RequestEditorFn) (*DeleteBackupPolicyResponse, error) {
-	rsp, err := c.DeleteBackupPolicy(ctx, workspaceID, policyID, reqEditors...)
+// Corresponds with DELETE /workspaces/{workspaceId}/backup-policies/{backupPolicyId} (the `DeleteBackupPolicy` operationId).
+func (c *ClientWithResponses) DeleteBackupPolicyWithResponse(ctx context.Context, workspaceID WorkspaceID, backupPolicyID openapi_types.UUID, reqEditors ...RequestEditorFn) (*DeleteBackupPolicyResponse, error) {
+	rsp, err := c.DeleteBackupPolicy(ctx, workspaceID, backupPolicyID, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -54514,9 +54514,9 @@ func (c *ClientWithResponses) DeleteBackupPolicyWithResponse(ctx context.Context
 //
 // Returns a wrapper object for the known response body format(s).
 //
-// Corresponds with GET /workspaces/{workspaceId}/backup-policies/{policyId} (the `GetBackupPolicy` operationId).
-func (c *ClientWithResponses) GetBackupPolicyWithResponse(ctx context.Context, workspaceID WorkspaceID, policyID openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetBackupPolicyResponse, error) {
-	rsp, err := c.GetBackupPolicy(ctx, workspaceID, policyID, reqEditors...)
+// Corresponds with GET /workspaces/{workspaceId}/backup-policies/{backupPolicyId} (the `GetBackupPolicy` operationId).
+func (c *ClientWithResponses) GetBackupPolicyWithResponse(ctx context.Context, workspaceID WorkspaceID, backupPolicyID openapi_types.UUID, reqEditors ...RequestEditorFn) (*GetBackupPolicyResponse, error) {
+	rsp, err := c.GetBackupPolicy(ctx, workspaceID, backupPolicyID, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -54527,9 +54527,9 @@ func (c *ClientWithResponses) GetBackupPolicyWithResponse(ctx context.Context, w
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
-// Corresponds with PUT /workspaces/{workspaceId}/backup-policies/{policyId} (the `UpdateBackupPolicy` operationId).
-func (c *ClientWithResponses) UpdateBackupPolicyWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, policyID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateBackupPolicyResponse, error) {
-	rsp, err := c.UpdateBackupPolicyWithBody(ctx, workspaceID, policyID, contentType, body, reqEditors...)
+// Corresponds with PUT /workspaces/{workspaceId}/backup-policies/{backupPolicyId} (the `UpdateBackupPolicy` operationId).
+func (c *ClientWithResponses) UpdateBackupPolicyWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, backupPolicyID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UpdateBackupPolicyResponse, error) {
+	rsp, err := c.UpdateBackupPolicyWithBody(ctx, workspaceID, backupPolicyID, contentType, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -54540,9 +54540,9 @@ func (c *ClientWithResponses) UpdateBackupPolicyWithBodyWithResponse(ctx context
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
-// Corresponds with PUT /workspaces/{workspaceId}/backup-policies/{policyId} (the `UpdateBackupPolicy` operationId).
-func (c *ClientWithResponses) UpdateBackupPolicyWithResponse(ctx context.Context, workspaceID WorkspaceID, policyID openapi_types.UUID, body UpdateBackupPolicyJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateBackupPolicyResponse, error) {
-	rsp, err := c.UpdateBackupPolicy(ctx, workspaceID, policyID, body, reqEditors...)
+// Corresponds with PUT /workspaces/{workspaceId}/backup-policies/{backupPolicyId} (the `UpdateBackupPolicy` operationId).
+func (c *ClientWithResponses) UpdateBackupPolicyWithResponse(ctx context.Context, workspaceID WorkspaceID, backupPolicyID openapi_types.UUID, body UpdateBackupPolicyJSONRequestBody, reqEditors ...RequestEditorFn) (*UpdateBackupPolicyResponse, error) {
+	rsp, err := c.UpdateBackupPolicy(ctx, workspaceID, backupPolicyID, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -54553,9 +54553,9 @@ func (c *ClientWithResponses) UpdateBackupPolicyWithResponse(ctx context.Context
 //
 // Returns a wrapper object for the known response body format(s).
 //
-// Corresponds with GET /workspaces/{workspaceId}/backup-policies/{policyId}/exemptions (the `ListBackupPolicyExemptions` operationId).
-func (c *ClientWithResponses) ListBackupPolicyExemptionsWithResponse(ctx context.Context, workspaceID WorkspaceID, policyID openapi_types.UUID, reqEditors ...RequestEditorFn) (*ListBackupPolicyExemptionsResponse, error) {
-	rsp, err := c.ListBackupPolicyExemptions(ctx, workspaceID, policyID, reqEditors...)
+// Corresponds with GET /workspaces/{workspaceId}/backup-policies/{backupPolicyId}/exemptions (the `ListBackupPolicyExemptions` operationId).
+func (c *ClientWithResponses) ListBackupPolicyExemptionsWithResponse(ctx context.Context, workspaceID WorkspaceID, backupPolicyID openapi_types.UUID, reqEditors ...RequestEditorFn) (*ListBackupPolicyExemptionsResponse, error) {
+	rsp, err := c.ListBackupPolicyExemptions(ctx, workspaceID, backupPolicyID, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -54566,9 +54566,9 @@ func (c *ClientWithResponses) ListBackupPolicyExemptionsWithResponse(ctx context
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
-// Corresponds with POST /workspaces/{workspaceId}/backup-policies/{policyId}/exemptions (the `CreateBackupPolicyExemption` operationId).
-func (c *ClientWithResponses) CreateBackupPolicyExemptionWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, policyID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateBackupPolicyExemptionResponse, error) {
-	rsp, err := c.CreateBackupPolicyExemptionWithBody(ctx, workspaceID, policyID, contentType, body, reqEditors...)
+// Corresponds with POST /workspaces/{workspaceId}/backup-policies/{backupPolicyId}/exemptions (the `CreateBackupPolicyExemption` operationId).
+func (c *ClientWithResponses) CreateBackupPolicyExemptionWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, backupPolicyID openapi_types.UUID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateBackupPolicyExemptionResponse, error) {
+	rsp, err := c.CreateBackupPolicyExemptionWithBody(ctx, workspaceID, backupPolicyID, contentType, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -54579,9 +54579,9 @@ func (c *ClientWithResponses) CreateBackupPolicyExemptionWithBodyWithResponse(ct
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
-// Corresponds with POST /workspaces/{workspaceId}/backup-policies/{policyId}/exemptions (the `CreateBackupPolicyExemption` operationId).
-func (c *ClientWithResponses) CreateBackupPolicyExemptionWithResponse(ctx context.Context, workspaceID WorkspaceID, policyID openapi_types.UUID, body CreateBackupPolicyExemptionJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateBackupPolicyExemptionResponse, error) {
-	rsp, err := c.CreateBackupPolicyExemption(ctx, workspaceID, policyID, body, reqEditors...)
+// Corresponds with POST /workspaces/{workspaceId}/backup-policies/{backupPolicyId}/exemptions (the `CreateBackupPolicyExemption` operationId).
+func (c *ClientWithResponses) CreateBackupPolicyExemptionWithResponse(ctx context.Context, workspaceID WorkspaceID, backupPolicyID openapi_types.UUID, body CreateBackupPolicyExemptionJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateBackupPolicyExemptionResponse, error) {
+	rsp, err := c.CreateBackupPolicyExemption(ctx, workspaceID, backupPolicyID, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -54592,9 +54592,9 @@ func (c *ClientWithResponses) CreateBackupPolicyExemptionWithResponse(ctx contex
 //
 // Returns a wrapper object for the known response body format(s).
 //
-// Corresponds with DELETE /workspaces/{workspaceId}/backup-policies/{policyId}/exemptions/{exemptionId} (the `DeleteBackupPolicyExemption` operationId).
-func (c *ClientWithResponses) DeleteBackupPolicyExemptionWithResponse(ctx context.Context, workspaceID WorkspaceID, policyID openapi_types.UUID, exemptionID openapi_types.UUID, reqEditors ...RequestEditorFn) (*DeleteBackupPolicyExemptionResponse, error) {
-	rsp, err := c.DeleteBackupPolicyExemption(ctx, workspaceID, policyID, exemptionID, reqEditors...)
+// Corresponds with DELETE /workspaces/{workspaceId}/backup-policies/{backupPolicyId}/exemptions/{exemptionId} (the `DeleteBackupPolicyExemption` operationId).
+func (c *ClientWithResponses) DeleteBackupPolicyExemptionWithResponse(ctx context.Context, workspaceID WorkspaceID, backupPolicyID openapi_types.UUID, exemptionID openapi_types.UUID, reqEditors ...RequestEditorFn) (*DeleteBackupPolicyExemptionResponse, error) {
+	rsp, err := c.DeleteBackupPolicyExemption(ctx, workspaceID, backupPolicyID, exemptionID, reqEditors...)
 	if err != nil {
 		return nil, err
 	}

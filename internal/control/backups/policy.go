@@ -291,7 +291,7 @@ func normaliseScope(ctx context.Context, source database.Source, workspace uuid.
 
 	var found uuid.UUID
 	err := source.QueryRow(
-		ctx, "SELECT id FROM scopes WHERE workspace_id = $1 AND id = $2 AND kind <> 'application'",
+		ctx, "SELECT id FROM scopes WHERE workspace_id = $1 AND id = $2",
 		workspace, *scope,
 	).Scan(&found)
 
@@ -316,6 +316,10 @@ func (handler *Handler) listPolicies(
 	workspace uuid.UUID,
 	instanceID *uuid.UUID,
 ) ([]*policyRow, error) {
+	if err := access.Anywhere(ctx, handler.pool, workspace, access.BackupRead); err != nil {
+		return nil, err
+	}
+
 	statement := "SELECT " + policyColumns + " FROM backup_policies p WHERE p.workspace_id = $1"
 
 	arguments := []any{workspace}

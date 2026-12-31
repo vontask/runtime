@@ -8,6 +8,7 @@ import (
 	"github.com/google/uuid"
 	openapi_types "github.com/oapi-codegen/runtime/types"
 
+	"github.com/vontask/runtime/internal/control/access"
 	"github.com/vontask/runtime/internal/control/httpapi"
 	"github.com/vontask/runtime/internal/control/httpapi/generated"
 )
@@ -427,8 +428,23 @@ func (handler *Handler) ListInstanceBackups(
 	workspace generated.WorkspaceID,
 	instanceID generated.InstancePath,
 ) {
+	ctx := r.Context()
 	instance := uuid.UUID(instanceID)
-	found, _, err := handler.listBackups(r.Context(), workspace, BackupFilter{InstanceID: &instance, Limit: 200})
+	info, err := loadInstance(ctx, handler.pool, workspace, instance)
+
+	if err != nil {
+		httpapi.Fail(w, r, err)
+
+		return
+	}
+
+	if err := requireInstance(ctx, handler.pool, workspace, info, access.BackupRead); err != nil {
+		httpapi.Fail(w, r, err)
+
+		return
+	}
+
+	found, _, err := handler.listBackups(ctx, workspace, BackupFilter{InstanceID: &instance, Limit: 200})
 
 	if err != nil {
 		httpapi.Fail(w, r, err)

@@ -532,7 +532,7 @@ func (handler *Handler) CreateWorkflowRun(
 		}
 
 		id, err = handler.createRun(ctx, tx, workspaceID, workflow, runSpec{
-			trigger: generated.Manual, batchSize: batchSize, failureLimit: failureLimit,
+			trigger: generated.WorkflowTriggerManual, batchSize: batchSize, failureLimit: failureLimit,
 		}, idempotency.Claim{
 			Action: "workflow.run.create", Key: params.IdempotencyKey,
 			Body: map[string]any{"workflowId": workflowID, "options": body},
@@ -612,7 +612,7 @@ func (handler *Handler) createRun(
 
 	action := "workflow.run.created"
 
-	if spec.trigger == generated.Retry {
+	if spec.trigger == generated.WorkflowTriggerRetry {
 		action = "workflow.run.retried"
 	}
 
@@ -1172,7 +1172,7 @@ func (handler *Handler) RetryWorkflowRun(
 		retryOf := runID
 
 		id, err = handler.createRun(ctx, tx, workspaceID, workflow, runSpec{
-			trigger: generated.Retry, batchSize: batchSize, failureLimit: failureLimit,
+			trigger: generated.WorkflowTriggerRetry, batchSize: batchSize, failureLimit: failureLimit,
 			retryOf: &retryOf, targets: selected,
 		}, idempotency.Claim{
 			Action: "workflow.run.retry", Key: params.IdempotencyKey,

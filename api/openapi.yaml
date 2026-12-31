@@ -4192,10 +4192,10 @@ paths:
         '200': {description: Preview, content: {application/json: {schema: {$ref: '#/components/schemas/BackupPolicyPreview'}}}}
         default: {$ref: '#/components/responses/Error'}
 
-  /workspaces/{workspaceId}/backup-policies/{policyId}:
+  /workspaces/{workspaceId}/backup-policies/{backupPolicyId}:
     parameters:
       - $ref: '#/components/parameters/WorkspaceId'
-      - {name: policyId, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: backupPolicyId, in: path, required: true, schema: {type: string, format: uuid}}
     get:
       operationId: getBackupPolicy
       tags: [backups]
@@ -4223,10 +4223,10 @@ paths:
         '204': {description: Deleted}
         default: {$ref: '#/components/responses/Error'}
 
-  /workspaces/{workspaceId}/backup-policies/{policyId}/exemptions:
+  /workspaces/{workspaceId}/backup-policies/{backupPolicyId}/exemptions:
     parameters:
       - $ref: '#/components/parameters/WorkspaceId'
-      - {name: policyId, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: backupPolicyId, in: path, required: true, schema: {type: string, format: uuid}}
     get:
       operationId: listBackupPolicyExemptions
       tags: [backups]
@@ -4246,10 +4246,10 @@ paths:
         '201': {description: Exemption, content: {application/json: {schema: {$ref: '#/components/schemas/BackupExemption'}}}}
         default: {$ref: '#/components/responses/Error'}
 
-  /workspaces/{workspaceId}/backup-policies/{policyId}/exemptions/{exemptionId}:
+  /workspaces/{workspaceId}/backup-policies/{backupPolicyId}/exemptions/{exemptionId}:
     parameters:
       - $ref: '#/components/parameters/WorkspaceId'
-      - {name: policyId, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: backupPolicyId, in: path, required: true, schema: {type: string, format: uuid}}
       - {name: exemptionId, in: path, required: true, schema: {type: string, format: uuid}}
     delete:
       operationId: deleteBackupPolicyExemption

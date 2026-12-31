@@ -368,7 +368,7 @@ func TestPoliciesExemptionsAndIsolation(t *testing.T) {
 		t.Fatalf("backup policy = %v", created.PolicyID)
 	}
 
-	// Another workspace cannot see or act on this backup.
+	// Another workspace cannot see or act on this backup or list this workspace's records.
 	other := controltest.Start(t)
 	otherRoot := other.Setup(t)
 	otherWorkspace, otherPrefix := controltest.Tenant(t, otherRoot, "other")
@@ -377,6 +377,14 @@ func TestPoliciesExemptionsAndIsolation(t *testing.T) {
 
 	if response.Status != 404 {
 		t.Fatalf("cross-workspace backup read returned %d %s", response.Status, response.Body)
+	}
+
+	for _, path := range []string{"/backups", "/backups/summary", "/backup-policies", "/restores", "/backup-batches"} {
+		response := otherRoot.Send(t, "GET", s.prefix+path, nil)
+
+		if response.Status != 404 {
+			t.Fatalf("cross-workspace %s returned %d %s", path, response.Status, response.Body)
+		}
 	}
 
 	_ = otherWorkspace
@@ -412,6 +420,33 @@ func (s *site) WorkspaceRoot(t *testing.T) uuid.UUID {
 	}
 
 	return id
+}
+
+func TestBackupPolicyDeletionKeepsBackup(t *testing.T) {
+	s := startSite(t)
+	policy := controltest.Expect[generated.BackupPolicy](t, s.root, 201, "POST", s.prefix+"/backup-policies", object{
+		"name": "temporary", "enabled": true, "retentionDays": 7, "retentionCount": 2,
+		"scopeId": s.WorkspaceRoot(t),
+	})
+	created := controltest.Expect[generated.Backup](t, s.root, 201, "POST",
+		s.prefix+"/instances/"+s.instance.String()+"/backups", object{})
+
+	if created.PolicyID == nil || *created.PolicyID != policy.ID {
+		t.Fatalf("backup policy = %v", created.PolicyID)
+	}
+
+	done := s.waitBackup(created.ID)
+
+	if done.State != generated.BackupStateAvailable {
+		t.Fatalf("backup did not become available: %+v", done)
+	}
+
+	s.expect(204, "DELETE", "/backup-policies/"+policy.ID.String(), nil)
+	kept := controltest.Expect[generated.Backup](t, s.root, 200, "GET", s.prefix+"/backups/"+created.ID.String(), nil)
+
+	if kept.PolicyID != nil || kept.State != generated.BackupStateAvailable || kept.WorkspaceID != s.workspace {
+		t.Fatalf("backup after policy deletion = %+v", kept)
+	}
 }
 
 func TestBackupRequiresStorage(t *testing.T) {

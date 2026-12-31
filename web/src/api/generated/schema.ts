@@ -4601,13 +4601,13 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/workspaces/{workspaceId}/backup-policies/{policyId}": {
+    "/workspaces/{workspaceId}/backup-policies/{backupPolicyId}": {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 workspaceId: components["parameters"]["WorkspaceId"];
-                policyId: string;
+                backupPolicyId: string;
             };
             cookie?: never;
         };
@@ -4623,13 +4623,13 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/workspaces/{workspaceId}/backup-policies/{policyId}/exemptions": {
+    "/workspaces/{workspaceId}/backup-policies/{backupPolicyId}/exemptions": {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 workspaceId: components["parameters"]["WorkspaceId"];
-                policyId: string;
+                backupPolicyId: string;
             };
             cookie?: never;
         };
@@ -4644,13 +4644,13 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/workspaces/{workspaceId}/backup-policies/{policyId}/exemptions/{exemptionId}": {
+    "/workspaces/{workspaceId}/backup-policies/{backupPolicyId}/exemptions/{exemptionId}": {
         parameters: {
             query?: never;
             header?: never;
             path: {
                 workspaceId: components["parameters"]["WorkspaceId"];
-                policyId: string;
+                backupPolicyId: string;
                 exemptionId: string;
             };
             cookie?: never;
@@ -16410,7 +16410,7 @@ export interface operations {
             header?: never;
             path: {
                 workspaceId: components["parameters"]["WorkspaceId"];
-                policyId: string;
+                backupPolicyId: string;
             };
             cookie?: never;
         };
@@ -16434,7 +16434,7 @@ export interface operations {
             header?: never;
             path: {
                 workspaceId: components["parameters"]["WorkspaceId"];
-                policyId: string;
+                backupPolicyId: string;
             };
             cookie?: never;
         };
@@ -16462,7 +16462,7 @@ export interface operations {
             header?: never;
             path: {
                 workspaceId: components["parameters"]["WorkspaceId"];
-                policyId: string;
+                backupPolicyId: string;
             };
             cookie?: never;
         };
@@ -16484,7 +16484,7 @@ export interface operations {
             header?: never;
             path: {
                 workspaceId: components["parameters"]["WorkspaceId"];
-                policyId: string;
+                backupPolicyId: string;
             };
             cookie?: never;
         };
@@ -16508,7 +16508,7 @@ export interface operations {
             header?: never;
             path: {
                 workspaceId: components["parameters"]["WorkspaceId"];
-                policyId: string;
+                backupPolicyId: string;
             };
             cookie?: never;
         };
@@ -16536,7 +16536,7 @@ export interface operations {
             header?: never;
             path: {
                 workspaceId: components["parameters"]["WorkspaceId"];
-                policyId: string;
+                backupPolicyId: string;
                 exemptionId: string;
             };
             cookie?: never;

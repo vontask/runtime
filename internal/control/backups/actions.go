@@ -594,16 +594,20 @@ func (handler *Handler) listRestores(
 	instanceID *uuid.UUID,
 	backupID *uuid.UUID,
 ) ([]*restoreRow, error) {
+	if err := access.Anywhere(ctx, handler.pool, workspace, access.BackupRead); err != nil {
+		return nil, err
+	}
+
 	statement := "SELECT " + restoreColumns + ` FROM backup_restores r
-		WHERE r.workspace_id = $4 AND ($5::uuid IS NULL OR r.instance_id = $5)
-			AND ($6::uuid IS NULL OR r.backup_id = $6)
+		WHERE r.workspace_id = $3 AND ($4::uuid IS NULL OR r.instance_id = $4)
+			AND ($5::uuid IS NULL OR r.backup_id = $5)
 			AND ` + access.Clause("r.application_id", "r.environment_id", 1) + `
 		ORDER BY r.id DESC LIMIT 200`
 
 	subject := access.Current(ctx).ID
 	roles := access.Roles(access.BackupRead)
 
-	return collect(ctx, handler.pool, scanRestore, statement, subject, roles, nil, workspace, instanceID, backupID)
+	return collect(ctx, handler.pool, scanRestore, statement, subject, roles, workspace, instanceID, backupID)
 }
 
 func (handler *Handler) getRestore(ctx context.Context, workspace, id uuid.UUID) (*restoreRow, error) {

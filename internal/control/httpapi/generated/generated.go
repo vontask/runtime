@@ -8261,23 +8261,23 @@ type ServerInterface interface {
 	// (POST /workspaces/{workspaceId}/backup-policies/preview)
 	PreviewBackupPolicy(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID)
 	// DeleteBackupPolicy Delete a backup policy.
-	// (DELETE /workspaces/{workspaceId}/backup-policies/{policyId})
-	DeleteBackupPolicy(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, policyID openapi_types.UUID)
+	// (DELETE /workspaces/{workspaceId}/backup-policies/{backupPolicyId})
+	DeleteBackupPolicy(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, backupPolicyID openapi_types.UUID)
 	// GetBackupPolicy Read one backup policy.
-	// (GET /workspaces/{workspaceId}/backup-policies/{policyId})
-	GetBackupPolicy(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, policyID openapi_types.UUID)
+	// (GET /workspaces/{workspaceId}/backup-policies/{backupPolicyId})
+	GetBackupPolicy(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, backupPolicyID openapi_types.UUID)
 	// UpdateBackupPolicy Change a backup policy.
-	// (PUT /workspaces/{workspaceId}/backup-policies/{policyId})
-	UpdateBackupPolicy(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, policyID openapi_types.UUID)
+	// (PUT /workspaces/{workspaceId}/backup-policies/{backupPolicyId})
+	UpdateBackupPolicy(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, backupPolicyID openapi_types.UUID)
 	// ListBackupPolicyExemptions List exemptions of a policy.
-	// (GET /workspaces/{workspaceId}/backup-policies/{policyId}/exemptions)
-	ListBackupPolicyExemptions(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, policyID openapi_types.UUID)
+	// (GET /workspaces/{workspaceId}/backup-policies/{backupPolicyId}/exemptions)
+	ListBackupPolicyExemptions(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, backupPolicyID openapi_types.UUID)
 	// CreateBackupPolicyExemption Excuse one instance from one policy.
-	// (POST /workspaces/{workspaceId}/backup-policies/{policyId}/exemptions)
-	CreateBackupPolicyExemption(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, policyID openapi_types.UUID)
+	// (POST /workspaces/{workspaceId}/backup-policies/{backupPolicyId}/exemptions)
+	CreateBackupPolicyExemption(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, backupPolicyID openapi_types.UUID)
 	// DeleteBackupPolicyExemption Remove an exemption.
-	// (DELETE /workspaces/{workspaceId}/backup-policies/{policyId}/exemptions/{exemptionId})
-	DeleteBackupPolicyExemption(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, policyID openapi_types.UUID, exemptionID openapi_types.UUID)
+	// (DELETE /workspaces/{workspaceId}/backup-policies/{backupPolicyId}/exemptions/{exemptionId})
+	DeleteBackupPolicyExemption(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, backupPolicyID openapi_types.UUID, exemptionID openapi_types.UUID)
 	// ListBackups List backups the caller may read.
 	// (GET /workspaces/{workspaceId}/backups)
 	ListBackups(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, params ListBackupsParams)
@@ -12103,17 +12103,17 @@ func (siw *ServerInterfaceWrapper) DeleteBackupPolicy(w http.ResponseWriter, r *
 		return
 	}
 
-	// ------------- Path parameter "policyId" -------------
-	var policyID openapi_types.UUID
+	// ------------- Path parameter "backupPolicyId" -------------
+	var backupPolicyID openapi_types.UUID
 
-	err = runtime.BindStyledParameterWithOptions("simple", "policyId", r.PathValue("policyId"), &policyID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	err = runtime.BindStyledParameterWithOptions("simple", "backupPolicyId", r.PathValue("backupPolicyId"), &backupPolicyID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
 	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "policyId", Err: err})
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "backupPolicyId", Err: err})
 		return
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.DeleteBackupPolicy(w, r, workspaceID, policyID)
+		siw.Handler.DeleteBackupPolicy(w, r, workspaceID, backupPolicyID)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -12138,17 +12138,17 @@ func (siw *ServerInterfaceWrapper) GetBackupPolicy(w http.ResponseWriter, r *htt
 		return
 	}
 
-	// ------------- Path parameter "policyId" -------------
-	var policyID openapi_types.UUID
+	// ------------- Path parameter "backupPolicyId" -------------
+	var backupPolicyID openapi_types.UUID
 
-	err = runtime.BindStyledParameterWithOptions("simple", "policyId", r.PathValue("policyId"), &policyID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	err = runtime.BindStyledParameterWithOptions("simple", "backupPolicyId", r.PathValue("backupPolicyId"), &backupPolicyID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
 	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "policyId", Err: err})
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "backupPolicyId", Err: err})
 		return
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.GetBackupPolicy(w, r, workspaceID, policyID)
+		siw.Handler.GetBackupPolicy(w, r, workspaceID, backupPolicyID)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -12173,17 +12173,17 @@ func (siw *ServerInterfaceWrapper) UpdateBackupPolicy(w http.ResponseWriter, r *
 		return
 	}
 
-	// ------------- Path parameter "policyId" -------------
-	var policyID openapi_types.UUID
+	// ------------- Path parameter "backupPolicyId" -------------
+	var backupPolicyID openapi_types.UUID
 
-	err = runtime.BindStyledParameterWithOptions("simple", "policyId", r.PathValue("policyId"), &policyID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	err = runtime.BindStyledParameterWithOptions("simple", "backupPolicyId", r.PathValue("backupPolicyId"), &backupPolicyID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
 	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "policyId", Err: err})
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "backupPolicyId", Err: err})
 		return
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.UpdateBackupPolicy(w, r, workspaceID, policyID)
+		siw.Handler.UpdateBackupPolicy(w, r, workspaceID, backupPolicyID)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -12208,17 +12208,17 @@ func (siw *ServerInterfaceWrapper) ListBackupPolicyExemptions(w http.ResponseWri
 		return
 	}
 
-	// ------------- Path parameter "policyId" -------------
-	var policyID openapi_types.UUID
+	// ------------- Path parameter "backupPolicyId" -------------
+	var backupPolicyID openapi_types.UUID
 
-	err = runtime.BindStyledParameterWithOptions("simple", "policyId", r.PathValue("policyId"), &policyID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	err = runtime.BindStyledParameterWithOptions("simple", "backupPolicyId", r.PathValue("backupPolicyId"), &backupPolicyID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
 	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "policyId", Err: err})
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "backupPolicyId", Err: err})
 		return
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.ListBackupPolicyExemptions(w, r, workspaceID, policyID)
+		siw.Handler.ListBackupPolicyExemptions(w, r, workspaceID, backupPolicyID)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -12243,17 +12243,17 @@ func (siw *ServerInterfaceWrapper) CreateBackupPolicyExemption(w http.ResponseWr
 		return
 	}
 
-	// ------------- Path parameter "policyId" -------------
-	var policyID openapi_types.UUID
+	// ------------- Path parameter "backupPolicyId" -------------
+	var backupPolicyID openapi_types.UUID
 
-	err = runtime.BindStyledParameterWithOptions("simple", "policyId", r.PathValue("policyId"), &policyID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	err = runtime.BindStyledParameterWithOptions("simple", "backupPolicyId", r.PathValue("backupPolicyId"), &backupPolicyID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
 	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "policyId", Err: err})
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "backupPolicyId", Err: err})
 		return
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.CreateBackupPolicyExemption(w, r, workspaceID, policyID)
+		siw.Handler.CreateBackupPolicyExemption(w, r, workspaceID, backupPolicyID)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -12278,12 +12278,12 @@ func (siw *ServerInterfaceWrapper) DeleteBackupPolicyExemption(w http.ResponseWr
 		return
 	}
 
-	// ------------- Path parameter "policyId" -------------
-	var policyID openapi_types.UUID
+	// ------------- Path parameter "backupPolicyId" -------------
+	var backupPolicyID openapi_types.UUID
 
-	err = runtime.BindStyledParameterWithOptions("simple", "policyId", r.PathValue("policyId"), &policyID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	err = runtime.BindStyledParameterWithOptions("simple", "backupPolicyId", r.PathValue("backupPolicyId"), &backupPolicyID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
 	if err != nil {
-		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "policyId", Err: err})
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "backupPolicyId", Err: err})
 		return
 	}
 
@@ -12297,7 +12297,7 @@ func (siw *ServerInterfaceWrapper) DeleteBackupPolicyExemption(w http.ResponseWr
 	}
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		siw.Handler.DeleteBackupPolicyExemption(w, r, workspaceID, policyID, exemptionID)
+		siw.Handler.DeleteBackupPolicyExemption(w, r, workspaceID, backupPolicyID, exemptionID)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -22445,12 +22445,12 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/backup-policies", wrapper.ListBackupPolicies)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/backup-policies", wrapper.CreateBackupPolicy)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/backup-policies/preview", wrapper.PreviewBackupPolicy)
-	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/workspaces/{workspaceId}/backup-policies/{policyId}", wrapper.DeleteBackupPolicy)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/backup-policies/{policyId}", wrapper.GetBackupPolicy)
-	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/workspaces/{workspaceId}/backup-policies/{policyId}", wrapper.UpdateBackupPolicy)
-	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/backup-policies/{policyId}/exemptions", wrapper.ListBackupPolicyExemptions)
-	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/backup-policies/{policyId}/exemptions", wrapper.CreateBackupPolicyExemption)
-	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/workspaces/{workspaceId}/backup-policies/{policyId}/exemptions/{exemptionId}", wrapper.DeleteBackupPolicyExemption)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/workspaces/{workspaceId}/backup-policies/{backupPolicyId}", wrapper.DeleteBackupPolicy)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/backup-policies/{backupPolicyId}", wrapper.GetBackupPolicy)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/workspaces/{workspaceId}/backup-policies/{backupPolicyId}", wrapper.UpdateBackupPolicy)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/backup-policies/{backupPolicyId}/exemptions", wrapper.ListBackupPolicyExemptions)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/backup-policies/{backupPolicyId}/exemptions", wrapper.CreateBackupPolicyExemption)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/workspaces/{workspaceId}/backup-policies/{backupPolicyId}/exemptions/{exemptionId}", wrapper.DeleteBackupPolicyExemption)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/backups", wrapper.ListBackups)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/backups", wrapper.CreateBackup)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/backups/summary", wrapper.GetBackupSummary)

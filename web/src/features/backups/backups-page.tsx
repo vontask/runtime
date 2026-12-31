@@ -438,9 +438,10 @@ function PolicySection({
     });
 
     const deletePolicy = useMutation({
-        mutationFn: (policy: Policy) => settle(api.DELETE("/workspaces/{workspaceId}/backup-policies/{policyId}", {
-            params: {path: {workspaceId: id, policyId: policy.id}},
-        })),
+        mutationFn: (policy: Policy) => settle(api.DELETE(
+            "/workspaces/{workspaceId}/backup-policies/{backupPolicyId}",
+            {params: {path: {workspaceId: id, backupPolicyId: policy.id}}},
+        )),
         onSuccess: () => client.invalidateQueries({queryKey: [id, "backup"]}),
         onError: error => setActionError(error),
     });
@@ -448,8 +449,8 @@ function PolicySection({
     const addExemption = useMutation({
         mutationFn: async ({policy, instanceId}: {readonly policy: Policy; readonly instanceId: string}) => {
             await settle(api.POST(
-                "/workspaces/{workspaceId}/backup-policies/{policyId}/exemptions",
-                {params: {path: {workspaceId: id, policyId: policy.id}}, body: {instanceId, reason}},
+                "/workspaces/{workspaceId}/backup-policies/{backupPolicyId}/exemptions",
+                {params: {path: {workspaceId: id, backupPolicyId: policy.id}}, body: {instanceId, reason}},
             ));
         },
         onSuccess: async () => {
@@ -463,8 +464,8 @@ function PolicySection({
     const removeExemption = useMutation({
         mutationFn: ({policyId, exemptionId}: {readonly policyId: string; readonly exemptionId: string}) =>
             settle(api.DELETE(
-                "/workspaces/{workspaceId}/backup-policies/{policyId}/exemptions/{exemptionId}",
-                {params: {path: {workspaceId: id, policyId, exemptionId}}},
+                "/workspaces/{workspaceId}/backup-policies/{backupPolicyId}/exemptions/{exemptionId}",
+                {params: {path: {workspaceId: id, backupPolicyId: policyId, exemptionId}}},
             )),
         onSuccess: () => client.invalidateQueries({queryKey: [id, "backup"]}),
         onError: error => setActionError(error),
