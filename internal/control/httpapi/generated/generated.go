@@ -1966,6 +1966,60 @@ func (e SecretUsageState) Valid() bool {
 	}
 }
 
+// Defines values for SensitiveFindingConfidence.
+const (
+	Certain  SensitiveFindingConfidence = "certain"
+	Likely   SensitiveFindingConfidence = "likely"
+	Possible SensitiveFindingConfidence = "possible"
+)
+
+// Valid indicates whether the value is a known member of the SensitiveFindingConfidence enum.
+func (e SensitiveFindingConfidence) Valid() bool {
+	switch e {
+	case Certain:
+		return true
+	case Likely:
+		return true
+	case Possible:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SensitiveFindingKind.
+const (
+	SensitiveFindingKindAddress SensitiveFindingKind = "address"
+	SensitiveFindingKindFile    SensitiveFindingKind = "file"
+	SensitiveFindingKindFormat  SensitiveFindingKind = "format"
+	SensitiveFindingKindName    SensitiveFindingKind = "name"
+	SensitiveFindingKindRandom  SensitiveFindingKind = "random"
+	SensitiveFindingKindRule    SensitiveFindingKind = "rule"
+	SensitiveFindingKindSection SensitiveFindingKind = "section"
+)
+
+// Valid indicates whether the value is a known member of the SensitiveFindingKind enum.
+func (e SensitiveFindingKind) Valid() bool {
+	switch e {
+	case SensitiveFindingKindAddress:
+		return true
+	case SensitiveFindingKindFile:
+		return true
+	case SensitiveFindingKindFormat:
+		return true
+	case SensitiveFindingKindName:
+		return true
+	case SensitiveFindingKindRandom:
+		return true
+	case SensitiveFindingKindRule:
+		return true
+	case SensitiveFindingKindSection:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for StorageLocationKind.
 const (
 	StorageLocationKindLocal StorageLocationKind = "local"
@@ -2311,6 +2365,7 @@ const (
 	WithheldOff         WithheldReason = "off"
 	WithheldSession     WithheldReason = "session"
 	WithheldTooLarge    WithheldReason = "too_large"
+	WithheldWorld       WithheldReason = "world"
 )
 
 // Valid indicates whether the value is a known member of the WithheldReason enum.
@@ -2329,6 +2384,8 @@ func (e WithheldReason) Valid() bool {
 	case WithheldSession:
 		return true
 	case WithheldTooLarge:
+		return true
+	case WithheldWorld:
 		return true
 	default:
 		return false
@@ -3580,9 +3637,11 @@ type DiffVariable struct {
 
 // DiscoveredContent defines model for DiscoveredContent.
 type DiscoveredContent struct {
-	Content   string    `json:"content"`
-	Digest    string    `json:"digest"`
-	ExpiresAt time.Time `json:"expiresAt"`
+	// Content The text as it was found. With findings it is a template instead, in which `${name}` stands for each credential, and other text of that form is escaped as `$${name}`.
+	Content   string             `json:"content"`
+	Digest    string             `json:"digest"`
+	ExpiresAt time.Time          `json:"expiresAt"`
+	Findings  []SensitiveFinding `json:"findings"`
 }
 
 // DiscoveredFile defines model for DiscoveredFile.
@@ -3592,7 +3651,7 @@ type DiscoveredFile struct {
 	// Content The content can be read and imported now.
 	Content bool `json:"content"`
 
-	// Digest The SHA-256 digest of the content. Absent for a file that looks like credentials or was too large to read.
+	// Digest The SHA-256 digest of the content. It is absent for a file that consists of credentials or was too large to read. For a file that holds some credentials it is keyed, so it identifies equal content on one machine only.
 	Digest *string `json:"digest,omitempty"`
 
 	// DraftID The draft that holds the file, if the caller can read it.
@@ -3620,7 +3679,7 @@ type DiscoveredFile struct {
 	// State `candidate` awaits a decision. `imported` is in a draft, or in a published revision that no active release holds yet. `managed` means the active release owns the path. `gone` means a complete search no longer found it.
 	State DiscoveredState `json:"state"`
 
-	// Withheld Why the content was not collected. `off` means that no policy asks for content.
+	// Withheld Why the content was not collected. `off` means that no policy asks for content. `world` marks a folder that holds a game world, which is listed as one entry.
 	Withheld *WithheldReason `json:"withheld,omitempty"`
 }
 
@@ -4089,9 +4148,12 @@ type FileOutcome struct {
 	Accepted bool `json:"accepted"`
 
 	// Code Why the file was refused.
-	Code    *string            `json:"code,omitempty"`
-	FileID  openapi_types.UUID `json:"fileId"`
-	Message *string            `json:"message,omitempty"`
+	Code   *string            `json:"code,omitempty"`
+	FileID openapi_types.UUID `json:"fileId"`
+
+	// Findings The credentials that caused `credentials_detected`, if the content was collected.
+	Findings *[]SensitiveFinding `json:"findings,omitempty"`
+	Message  *string             `json:"message,omitempty"`
 
 	// OtherApplications How many applications beneath the scope of an import would receive the file as well. Those that replace or exclude the path themselves are not counted.
 	OtherApplications *int `json:"otherApplications,omitempty"`
@@ -6337,6 +6399,29 @@ type SecretUsageState string
 // SecretValue defines model for SecretValue.
 type SecretValue = string
 
+// SensitiveFinding A credential that was recognised. It never contains or describes the value.
+type SensitiveFinding struct {
+	Confidence SensitiveFindingConfidence `json:"confidence"`
+
+	// Key The key in a structured file. Absent in other text.
+	Key *[]string `json:"key,omitempty"`
+
+	// Kind The strongest evidence.
+	Kind SensitiveFindingKind `json:"kind"`
+
+	// Line The line of the value in the file on the machine.
+	Line *int `json:"line,omitempty"`
+
+	// Reference The variable that stands in the content in place of the value.
+	Reference *string `json:"reference,omitempty"`
+}
+
+// SensitiveFindingConfidence defines model for SensitiveFinding.Confidence.
+type SensitiveFindingConfidence string
+
+// SensitiveFindingKind The strongest evidence.
+type SensitiveFindingKind string
+
 // Session defines model for Session.
 type Session struct {
 	ExpiresAt time.Time `json:"expiresAt"`
@@ -7209,7 +7294,7 @@ type WebhookUpdate struct {
 	Types   *[]WebhookEventType `json:"types,omitempty"`
 }
 
-// WithheldReason Why the content was not collected. `off` means that no policy asks for content.
+// WithheldReason Why the content was not collected. `off` means that no policy asks for content. `world` marks a folder that holds a game world, which is listed as one entry.
 type WithheldReason string
 
 // Workload defines model for Workload.
