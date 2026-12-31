@@ -6,6 +6,7 @@ them.
 ## Annotated Contents
 
 - [Sessions](#sessions) - **Mandatory:** Lifetimes, recent sign-in, and what ends a session.
+- [SSH keys](#ssh-keys) - **Mandatory:** Personal keys for SFTP, expiry, and revocation.
 - [Identity providers](#identity-providers) - **Mandatory:** OpenID Connect sign-in, linking, and new accounts.
 - [Groups](#groups) - **Mandatory:** How a provider's groups give and remove access.
 - [Second factors](#second-factors) - **Mandatory:** Challenges, passkeys, recovery codes, and replay.
@@ -23,6 +24,19 @@ than 15 minutes ago, and none of them accepts an API token. A stolen token, or a
 be turned into lasting access to the account.
 
 A password change or a new second factor ends the account's other sessions.
+
+## SSH keys
+
+A signed-in person can enrol up to 20 personal SSH public keys for SFTP. Adding or removing one needs a session less
+than 15 minutes old and never accepts an API token, because a key is a way to sign in. Keys are validated when added:
+one OpenSSH public key line without options or certificates, at least Ed25519, ECDSA P-256, or RSA with 2048 bits.
+An optional expiry must be in the future. Each key states its algorithm, SHA-256 fingerprint, comment, creation time,
+last use, and expiry, and the private key never leaves the person's machine.
+
+A key works only for the account that owns it, which SFTP identifies by the full email address as the SSH username.
+Deleting a key, passing its expiry, or changing the password stops the credential on the next operation, including on
+connections that are already open. An account with a second factor signs in to SFTP only with an SSH key; its password
+does not replace the second factor. [sftp.md](sftp.md) defines SFTP access and records.
 
 ## Identity providers
 
@@ -113,7 +127,7 @@ IPv6 `/64` counts as one source.
 
 | Budget | Limit |
 | --- | --- |
-| Password attempts on one account from one source | 10 in 15 minutes |
+| Password attempts on one account from one source (HTTP and SFTP share this) | 10 in 15 minutes |
 | Password attempts from one source, or on one account from unknown browsers | 100 in 15 minutes |
 | Authenticator codes for one account from unknown browsers | 20 in an hour |
 | Reset codes tried from one source | 20 in 15 minutes |

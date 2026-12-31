@@ -493,9 +493,9 @@ The API document and the ledger of audit actions are shared. The first workstrea
 - [x] File browsing and editing that shows which paths Runtime manages
 - [x] Uploads, downloads, compression, and extraction
 - [ ] Copying files, changing their mode, and searching for them
-- [ ] SFTP for conventional clients and scripts, with Runtime identities, instance permissions, and auditing. Runtime
+- [x] SFTP for conventional clients and scripts, with Runtime identities, instance permissions, and auditing. Runtime
   itself never depends on it
-- [ ] Personal SSH keys for file access
+- [x] Personal SSH keys for file access
 - [ ] Fetching a remote file into an instance, with internal addresses refused
 - [ ] Data paths a template or administrator protects from delegated users
 - [x] Live file changes subject to ownership, permissions, and governance

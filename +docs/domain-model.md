@@ -38,6 +38,7 @@ Every concept below has a stable UUID. Names and slugs may change without affect
 | Registry | A workspace's access to the image registry at one host |
 | Template | A reusable description of an application with immutable versions, which configuration pins, as `application-templates.md` defines |
 | Secret | A named, encrypted value held at a scope, optionally for one environment. Its versions are immutable |
+| SSH key | A personal public key attached to an account for SFTP sign-in, which can expire or be removed |
 
 An environment is not a machine: one agent may host several environments. A deployment is an attempt to change state,
 whereas an instance's release is what the agent last confirmed.
@@ -108,7 +109,9 @@ every role with its permissions.
 `backup.read`, `backup.create`, `backup.restore`, `backup.delete`, and `schedule.manage` for backups and their policies.
 `file-transfers.md` lists the permission that each transfer needs. `datastores.md` defines `datastore.use`,
 `datastore.reveal`, `datastore.create`, and `datastore.destroy`; the developer role includes `datastore.use`, and the
-admin role includes all four. Reveal, create, and destroy also need a recent sign-in.
+admin role includes all four. Reveal, create, and destroy also need a recent sign-in. [sftp.md](sftp.md) applies
+`file.read`, `file.write`, `secret.reveal`, and the managed-file rules to SFTP, and personal SSH keys belong to an
+account rather than a workspace.
 
 ### Custom roles
 

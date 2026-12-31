@@ -13,6 +13,7 @@ failure, and losing one never affects a deployment. The channel that carries ses
 - [Managed files](#managed-files) - **Mandatory:** What a change to a file of the active release requires.
 - [Auditing](#auditing) - **Mandatory:** What is recorded, and when.
 - [Browser clients](#browser-clients) - **Mandatory:** Authentication, the event stream, transfers, and errors.
+- [SFTP](#sftp) - **Mandatory:** Remote file clients use the same sessions and rules.
 - [Several servers](#several-servers) - **Mandatory:** The setting that lets servers reach each other.
 
 ## Access
@@ -187,6 +188,13 @@ can calculate one.
 | `file_exists`, `file_changed` | 409 | Ask before replacing the file |
 | `secret_protected` | 403 | The file may contain secrets, and the person may not reveal them |
 | `session_limit` | 429 | Too many sessions are open |
+
+## SFTP
+
+People and their ordinary SSH file clients may work with live files and volumes over SFTP, using Runtime identities,
+personal SSH keys, and the same permissions, managed-file rules, and audit records as the browser. SFTP is disabled by
+default and is never used inside Runtime. [sftp.md](sftp.md) defines its listener, sign-in, path namespace, supported
+operations, rechecks, limits, and records.
 
 ## Several servers
 

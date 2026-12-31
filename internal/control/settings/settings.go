@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/vontask/runtime/internal/control/sessions"
+	"github.com/vontask/runtime/internal/control/sftp"
 	"github.com/vontask/runtime/internal/control/transfers"
 )
 
@@ -67,6 +68,9 @@ type Settings struct {
 
 	// Settling bounds the incremental final pass of a relocation, 30 minutes by default.
 	Settling time.Duration
+
+	// SFTP configures the optional SFTP listener. An empty Listen disables it.
+	SFTP sftp.Config
 
 	// Replica is the address at which other servers of this installation reach this one, or empty when it is the only one.
 	Replica string
@@ -162,6 +166,17 @@ func Load(lookup func(string) string) (Settings, error) {
 		}
 
 		settings.Settling = settling
+	}
+
+	settings.SFTP = sftp.Config{
+		Listen:      strings.TrimSpace(lookup("RUNTIME_SFTP_LISTEN")),
+		HostKeyFile: strings.TrimSpace(lookup("RUNTIME_SFTP_HOST_KEY_FILE")),
+	}
+
+	if settings.SFTP.Enabled() {
+		if err := sftp.ValidateConfig(settings.SFTP); err != nil {
+			problems = append(problems, fmt.Errorf("RUNTIME_SFTP_LISTEN/RUNTIME_SFTP_HOST_KEY_FILE: %w", err))
+		}
 	}
 
 	settings.Assets = assets

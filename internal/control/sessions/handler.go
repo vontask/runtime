@@ -237,6 +237,10 @@ func (handler *Handler) record(ctx context.Context, admitted visit, entry audit.
 	entry.Environment = admitted.place.Environment
 	entry.Details["sessionId"] = admitted.id
 
+	if transport := transportOf(ctx); transport != "" {
+		entry.Details["transport"] = transport
+	}
+
 	return database.Transact(ctx, handler.pool, func(tx pgx.Tx) error {
 		return audit.Write(ctx, tx, entry)
 	})
@@ -372,7 +376,9 @@ func (handler *Handler) recheck(r *http.Request, admitted visit) error {
 
 	var err error
 
-	if internal, _ := r.Context().Value(internalSessionKey{}).(bool); !internal && handler.Verify != nil {
+	if verify, _ := ctx.Value(verifierKey{}).(Verifier); verify != nil {
+		err = verify(ctx)
+	} else if internal, _ := r.Context().Value(internalSessionKey{}).(bool); !internal && handler.Verify != nil {
 		err = handler.Verify(r.WithContext(ctx))
 	}
 

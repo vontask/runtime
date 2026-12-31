@@ -498,6 +498,8 @@ export async function serve(target: Page, overrides: Overrides = {}): Promise<vo
             await answer(route, data.methods);
         } else if (path === "me/security") {
             await answer(route, data.security);
+        } else if (path === "me/ssh-keys") {
+            await answer(route, {items: data.sshKeys});
         } else if (path === "version") {
             await answer(route, {version: "0.4.0"});
         } else if (path === "audit" || path.startsWith("audit/")) {

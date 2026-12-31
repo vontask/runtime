@@ -291,6 +291,48 @@ paths:
         '201': {description: New codes, content: {application/json: {schema: {$ref: '#/components/schemas/RecoveryCodes'}}}}
         default: {$ref: '#/components/responses/Error'}
 
+  /me/ssh-keys:
+    get:
+      operationId: listSshKeys
+      tags: [identity]
+      summary: List the SSH public keys that can sign in to SFTP as the signed-in user.
+      description: >-
+        Only a signed-in user may read this. An API token cannot manage how its owner signs in.
+      responses:
+        '200': {description: SSH keys, content: {application/json: {schema: {$ref: '#/components/schemas/SshKeyList'}}}}
+        default: {$ref: '#/components/responses/Error'}
+    post:
+      operationId: createSshKey
+      x-audit: ssh_key.created
+      tags: [identity]
+      summary: Add an SSH public key for SFTP.
+      description: >-
+        Accepts one OpenSSH public key of at least 2048 RSA bits, ECDSA P-256, P-384, P-521, or Ed25519. Certificates,
+        DSA keys, and extra options are refused. Fails with `fresh_sign_in_required` when the session is more than 15
+        minutes old. Accounts with a second factor can sign in to SFTP only with a key, and passwords never complete a
+        second-factor challenge.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/SshKeyCreate'}}}
+      responses:
+        '201': {description: Key added, content: {application/json: {schema: {$ref: '#/components/schemas/SshKey'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /me/ssh-keys/{sshKeyId}:
+    parameters:
+      - {name: sshKeyId, in: path, required: true, schema: {type: string, format: uuid}}
+    delete:
+      operationId: deleteSshKey
+      x-audit: ssh_key.deleted
+      tags: [identity]
+      summary: Remove one of the signed-in user's SSH keys.
+      description: >-
+        The key stops authenticating at once, including for sessions that are already open. Fails with
+        `fresh_sign_in_required` when the session is more than 15 minutes old.
+      responses:
+        '204': {description: Removed}
+        default: {$ref: '#/components/responses/Error'}
+
   /me/identities:
     post:
       operationId: linkIdentity
@@ -5450,6 +5492,38 @@ components:
         secondFactors: {type: array, items: {$ref: '#/components/schemas/SecondFactor'}}
         recoveryCodes: {type: integer, description: How many recovery codes are unused.}
         identities: {type: array, items: {$ref: '#/components/schemas/LinkedIdentity'}}
+    SshKey:
+      type: object
+      required: [id, name, algorithm, fingerprint, publicKey, comment, createdAt]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        algorithm: {type: string, description: 'The OpenSSH key type, such as ssh-ed25519.'}
+        fingerprint: {type: string, description: 'The SHA-256 fingerprint in OpenSSH form.'}
+        publicKey: {type: string, description: The canonical OpenSSH public key without options.}
+        comment: {type: string}
+        createdAt: {type: string, format: date-time}
+        lastUsedAt: {type: string, format: date-time}
+        expiresAt: {type: string, format: date-time}
+    SshKeyCreate:
+      type: object
+      required: [name, publicKey]
+      properties:
+        name: {$ref: '#/components/schemas/DisplayName'}
+        publicKey:
+          type: string
+          minLength: 1
+          maxLength: 8192
+          description: One OpenSSH public key line. Private keys and certificates are refused.
+        expiresAt:
+          type: string
+          format: date-time
+          description: When the key stops working. Must be in the future.
+    SshKeyList:
+      type: object
+      required: [items]
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/SshKey'}}
     SecondFactor:
       type: object
       required: [id, kind, name, createdAt]

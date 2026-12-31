@@ -1052,6 +1052,19 @@ export const challenge: Schema<"SignInChallenge"> = {
     expiresAt: ago(-5),
 };
 
+export const sshKeys: Schema<"SshKey">[] = [
+    {
+        id: uuid("ssh-key"),
+        name: "Workstation",
+        algorithm: "ssh-ed25519",
+        fingerprint: "SHA256:exampleFingerprintForFixturesOnly000000000000000",
+        publicKey: "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIExampleOnly",
+        comment: "mira@workstation",
+        createdAt: ago(60 * 24 * 20),
+        lastUsedAt: ago(60 * 3),
+    },
+];
+
 export const security: Schema<"AccountSecurity"> = {
     password: true,
     passkeysAvailable: true,

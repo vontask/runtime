@@ -718,8 +718,8 @@ the permission at any of its scopes. It is recorded as `import.created`, and as 
 with the number of files. Whoever may import can read every object of a profile for `imports` whose digest they know.
 Give such a profile only to storage that all workspaces of the installation may read.
 
-SFTP is a separate interface for people and their tools. It signs in Runtime identities, follows the permissions and
-rules of `instance-sessions.md`, and records each file. Runtime itself never uses it to move anything.
+[SFTP](sftp.md) is a separate interface for people and their tools. It signs in Runtime identities, follows the
+permissions and rules of `instance-sessions.md`, and records each file. Runtime itself never uses it to move anything.
 
 ## Losing contact
 

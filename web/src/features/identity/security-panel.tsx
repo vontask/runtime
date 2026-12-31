@@ -3,9 +3,10 @@ import {useState} from "react";
 import type {ReactElement} from "react";
 
 import {api, isCode, settle, unwrap, type Schema} from "@/api/client";
-import {methodsQuery, securityQuery} from "@/api/queries";
+import {methodsQuery, securityQuery, sshKeysQuery} from "@/api/queries";
 import {Button} from "@/ui/button";
 import {Dialog, Form} from "@/ui/dialog";
+import {Field, Input, Textarea} from "@/ui/field";
 import {Moment} from "@/ui/moment";
 import {Failure, Pending, Refusal} from "@/ui/notice";
 import {Section} from "@/ui/page";
@@ -43,6 +44,7 @@ export function SecurityPanel({user}: {readonly user: Schema<"User"> | undefined
                 </Renewal>
             )}
             <FactorSection security={security.data} />
+            <SshKeySection fresh={fresh} email={user?.email} />
             <IdentitySection security={security.data} providers={methods.data?.providers ?? []} />
             {password && (
                 <Section title="Change password">
@@ -171,6 +173,150 @@ function RemovalDialog({factor, last, password, onClose}: RemovalProps): ReactEl
                             + "alone signs you in, and your recovery codes stop working."
                         : "You can no longer sign in with it. Your other second factors stay."}
                 </p>
+            </Form>
+        </Dialog>
+    );
+}
+
+type SshKey = Schema<"SshKey">;
+
+function SshKeySection({fresh, email}: {readonly fresh: boolean; readonly email?: string}): ReactElement {
+    const keys = useQuery(sshKeysQuery);
+    const client = useQueryClient();
+    const announce = useToast();
+    const [adding, setAdding] = useState(false);
+    const [removed, setRemoved] = useState<SshKey>();
+
+    const removal = useMutation({
+        mutationFn: (key: SshKey) => settle(api.DELETE("/me/ssh-keys/{sshKeyId}", {
+            params: {path: {sshKeyId: key.id}},
+        })),
+        onSuccess: async (_, key) => {
+            announce(`${key.name} removed`);
+
+            setRemoved(undefined);
+
+            await client.invalidateQueries({queryKey: sshKeysQuery.queryKey});
+        },
+    });
+
+    if (keys.error !== null) {
+        return <Failure error={keys.error} subject="SSH keys" retry={keys.refetch} />;
+    }
+
+    const items = keys.data?.items ?? [];
+
+    return (
+        <Section
+            title="SSH keys"
+            note={email === undefined
+                ? "Add a public key to sign in to SFTP with it instead of your password."
+                : `Add a public key to sign in to SFTP as ${email} with it instead of your password.`}
+            actions={<Button disabled={!fresh} onClick={() => setAdding(true)}>Add SSH key</Button>}
+        >
+            {items.length > 0 && (
+                <ul className="border-t border-edge">
+                    {items.map(key => (
+                        <li key={key.id} className="flex items-center justify-between gap-4 border-b border-rule py-3">
+                            <div className="min-w-0">
+                                <p className="font-medium break-words">{key.name}</p>
+                                <p className="text-note break-all text-ink-mute">
+                                    {key.algorithm}, {key.fingerprint}, added <Moment at={key.createdAt} />
+                                    {key.lastUsedAt !== undefined && <>, used <Moment at={key.lastUsedAt} /></>}
+                                    {key.expiresAt !== undefined && <>, expires <Moment at={key.expiresAt} /></>}
+                                </p>
+                            </div>
+                            <Button
+                                small
+                                tone="quiet"
+                                disabled={!fresh || removal.isPending}
+                                aria-label={`Remove SSH key ${key.name}`}
+                                onClick={() => setRemoved(key)}
+                            >
+                                Remove
+                            </Button>
+                        </li>
+                    ))}
+                </ul>
+            )}
+            <div className="mt-3 max-w-2xl empty:hidden">
+                <Refusal error={removal.error} />
+            </div>
+            {adding && <SshKeyDialog onClose={() => setAdding(false)} />}
+            {removed !== undefined && (
+                <Dialog open title={`Remove ${removed.name}?`} onClose={() => setRemoved(undefined)}>
+                    <Form
+                        action="Remove"
+                        tone="danger"
+                        busy={removal.isPending}
+                        error={removal.error}
+                        onSubmit={() => removal.mutate(removed)}
+                        onCancel={() => setRemoved(undefined)}
+                    >
+                        <p>The key stops working at once, including for SFTP sessions that are already open.</p>
+                    </Form>
+                </Dialog>
+            )}
+        </Section>
+    );
+}
+
+function SshKeyDialog({onClose}: {readonly onClose: () => void}): ReactElement {
+    const [name, setName] = useState("");
+    const [publicKey, setPublicKey] = useState("");
+    const client = useQueryClient();
+    const announce = useToast();
+
+    const creation = useMutation({
+        mutationFn: () => unwrap(api.POST("/me/ssh-keys", {
+            body: {name: name.trim(), publicKey: publicKey.trim()},
+        })),
+        onSuccess: async key => {
+            announce(`${key.name} added`);
+
+            onClose();
+
+            await client.invalidateQueries({queryKey: sshKeysQuery.queryKey});
+        },
+    });
+
+    return (
+        <Dialog
+            open
+            title="Add SSH key"
+            summary="Paste one OpenSSH public key, such as the contents of id_ed25519.pub."
+            onClose={onClose}
+        >
+            <Form
+                action="Add key"
+                busy={creation.isPending}
+                blocked={name.trim() === "" || publicKey.trim() === ""}
+                error={creation.error}
+                onSubmit={() => creation.mutate()}
+                onCancel={onClose}
+            >
+                <Field label="Name" hint="Such as the computer that holds the private key.">
+                    {links => (
+                        <Input
+                            {...links}
+                            autoFocus
+                            maxLength={100}
+                            value={name}
+                            onChange={event => setName(event.target.value)}
+                        />
+                    )}
+                </Field>
+                <Field label="Public key" hint="Only the .pub file, never the private key.">
+                    {links => (
+                        <Textarea
+                            {...links}
+                            code
+                            rows={4}
+                            value={publicKey}
+                            onChange={event => setPublicKey(event.target.value)}
+                        />
+                    )}
+                </Field>
             </Form>
         </Dialog>
     );

@@ -83,8 +83,8 @@ commits and replace the source table in the same change.
 | Fetch a remote URL into a server | `W:router/downloader/downloader.go` | **Required** | Needs protection against internal addresses |
 | Search files | `LW:router/router_server_files.go` | **Planned** | Pelican only. Part of browsing in [17C](../ROADMAP.md#phase-c-operational-management) |
 | Paths hidden from users | `W:server/filesystem/ignore.go` | **Required** | An egg's file denylist, which an import reports as unsupported. Ownership covers managed paths, but nothing protects chosen data paths |
-| SFTP with panel identities | `W:sftp/server.go`, `W:sftp/handler.go` | **Planned** | [17C](../ROADMAP.md#phase-c-operational-management) |
-| SSH keys for SFTP | `P2:routes/api-client.php` | **Required** | The SFTP entry does not say how a person authenticates |
+| SFTP with panel identities | `W:sftp/server.go`, `W:sftp/handler.go` | **Implemented** | Runtime accounts, personal SSH keys, permissions, managed-file rules, and auditing through the existing session path. `internal/control/sftp/sftp_test.go::TestSftpGateway`, `internal/control/server/ssh_keys_test.go`. See [sftp.md](sftp.md) |
+| SSH keys for SFTP | `P2:routes/api-client.php` | **Implemented** | Personal keys with validation, expiry, and revocation. Same tests |
 | Read-only SFTP for a machine | `W:config/config.go` | **Excluded** | Permissions decide who writes. A machine-wide switch would be a second rule |
 | Configuration files rewritten at every start | `W:server/config_parser.go`, `W:parser/parser.go` | **Implemented** | Patches and templates for files of a release, and `settings` for files the application owns. `internal/deploy/engine_test.go`, `internal/deploy/adjust_test.go`, `internal/control/sessions/template_test.go` |
 | Atomic file deployment with rollback | None. `W:server/filesystem/filesystem.go` writes in place | **Implemented** | Neither panel offers it. `internal/agent/agent_test.go::TestFailedReadinessRestoresFilesAndWorkload` |
@@ -232,7 +232,6 @@ Each of these needs a roadmap entry before the phase that owns it is designed.
 | Administrative hold | 17C | Stops an instance and refuses starts, sessions, and schedules until released. Data is kept |
 | Quotas for delegated access | 17C | Counts of databases, backups, ports, and schedules, plus total backup size |
 | Protected paths | 17C | Template rules for data that delegated users cannot read or change |
-| Personal SSH keys | 17C | Keys attached to a Runtime identity and revoked with it |
 | Fetching remote files | 17C | Size and time limits, and refusal of internal addresses on every connection and redirect |
 | Protected backups | 17C | A lock that retention respects, and that needs permission to remove |
 

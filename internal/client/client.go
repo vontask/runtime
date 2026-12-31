@@ -7174,6 +7174,39 @@ type SignInMethods struct {
 // Slug Lowercase letters, digits, and single hyphens between them.
 type Slug = string
 
+// SSHKey defines model for SshKey.
+type SSHKey struct {
+	// Algorithm The OpenSSH key type, such as ssh-ed25519.
+	Algorithm string     `json:"algorithm"`
+	Comment   string     `json:"comment"`
+	CreatedAt time.Time  `json:"createdAt"`
+	ExpiresAt *time.Time `json:"expiresAt,omitempty"`
+
+	// Fingerprint The SHA-256 fingerprint in OpenSSH form.
+	Fingerprint string             `json:"fingerprint"`
+	ID          openapi_types.UUID `json:"id"`
+	LastUsedAt  *time.Time         `json:"lastUsedAt,omitempty"`
+	Name        string             `json:"name"`
+
+	// PublicKey The canonical OpenSSH public key without options.
+	PublicKey string `json:"publicKey"`
+}
+
+// SSHKeyCreate defines model for SshKeyCreate.
+type SSHKeyCreate struct {
+	// ExpiresAt When the key stops working. Must be in the future.
+	ExpiresAt *time.Time  `json:"expiresAt,omitempty"`
+	Name      DisplayName `json:"name"`
+
+	// PublicKey One OpenSSH public key line. Private keys and certificates are refused.
+	PublicKey string `json:"publicKey"`
+}
+
+// SSHKeyList defines model for SshKeyList.
+type SSHKeyList struct {
+	Items []SSHKey `json:"items"`
+}
+
 // StopRequest How the application is asked to stop. The default is the stop signal of its image.
 type StopRequest struct {
 	// Input One console line.
@@ -9624,6 +9657,9 @@ type CreateSecondFactorJSONRequestBody = SecondFactorCreate
 // ConfirmSecondFactorJSONRequestBody defines body for ConfirmSecondFactor for application/json ContentType.
 type ConfirmSecondFactorJSONRequestBody = SecondFactorConfirm
 
+// CreateSSHKeyJSONRequestBody defines body for CreateSSHKey for application/json ContentType.
+type CreateSSHKeyJSONRequestBody = SSHKeyCreate
+
 // CreateSessionJSONRequestBody defines body for CreateSession for application/json ContentType.
 type CreateSessionJSONRequestBody = SessionCreate
 
@@ -10350,6 +10386,38 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /me/security (the `GetAccountSecurity` operationId).
 	GetAccountSecurity(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListSSHKeys List the SSH public keys that can sign in to SFTP as the signed-in user.
+	//
+	// Only a signed-in user may read this. An API token cannot manage how its owner signs in.
+	//
+	// Corresponds with GET /me/ssh-keys (the `ListSSHKeys` operationId).
+	ListSSHKeys(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateSSHKeyWithBody Add an SSH public key for SFTP.
+	//
+	// Accepts one OpenSSH public key of at least 2048 RSA bits, ECDSA P-256, P-384, P-521, or Ed25519. Certificates, DSA keys, and extra options are refused. Fails with `fresh_sign_in_required` when the session is more than 15 minutes old. Accounts with a second factor can sign in to SFTP only with a key, and passwords never complete a second-factor challenge.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /me/ssh-keys (the `CreateSSHKey` operationId).
+	CreateSSHKeyWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateSSHKey Add an SSH public key for SFTP.
+	//
+	// Accepts one OpenSSH public key of at least 2048 RSA bits, ECDSA P-256, P-384, P-521, or Ed25519. Certificates, DSA keys, and extra options are refused. Fails with `fresh_sign_in_required` when the session is more than 15 minutes old. Accounts with a second factor can sign in to SFTP only with a key, and passwords never complete a second-factor challenge.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /me/ssh-keys (the `CreateSSHKey` operationId).
+	CreateSSHKey(ctx context.Context, body CreateSSHKeyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// DeleteSSHKey Remove one of the signed-in user's SSH keys.
+	//
+	// The key stops authenticating at once, including for sessions that are already open. Fails with `fresh_sign_in_required` when the session is more than 15 minutes old.
+	//
+	// Corresponds with DELETE /me/ssh-keys/{sshKeyId} (the `DeleteSSHKey` operationId).
+	DeleteSSHKey(ctx context.Context, sshKeyID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// CreateSessionWithBody Sign in with an email address and password.
 	//
@@ -14145,6 +14213,78 @@ func (c *Client) ConfirmSecondFactor(ctx context.Context, factorID openapi_types
 // Corresponds with GET /me/security (the `GetAccountSecurity` operationId).
 func (c *Client) GetAccountSecurity(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetAccountSecurityRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListSSHKeys List the SSH public keys that can sign in to SFTP as the signed-in user.
+//
+// Only a signed-in user may read this. An API token cannot manage how its owner signs in.
+//
+// Corresponds with GET /me/ssh-keys (the `ListSSHKeys` operationId).
+func (c *Client) ListSSHKeys(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListSSHKeysRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateSSHKeyWithBody Add an SSH public key for SFTP.
+//
+// Accepts one OpenSSH public key of at least 2048 RSA bits, ECDSA P-256, P-384, P-521, or Ed25519. Certificates, DSA keys, and extra options are refused. Fails with `fresh_sign_in_required` when the session is more than 15 minutes old. Accounts with a second factor can sign in to SFTP only with a key, and passwords never complete a second-factor challenge.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /me/ssh-keys (the `CreateSSHKey` operationId).
+func (c *Client) CreateSSHKeyWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateSSHKeyRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateSSHKey Add an SSH public key for SFTP.
+//
+// Accepts one OpenSSH public key of at least 2048 RSA bits, ECDSA P-256, P-384, P-521, or Ed25519. Certificates, DSA keys, and extra options are refused. Fails with `fresh_sign_in_required` when the session is more than 15 minutes old. Accounts with a second factor can sign in to SFTP only with a key, and passwords never complete a second-factor challenge.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /me/ssh-keys (the `CreateSSHKey` operationId).
+func (c *Client) CreateSSHKey(ctx context.Context, body CreateSSHKeyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateSSHKeyRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// DeleteSSHKey Remove one of the signed-in user's SSH keys.
+//
+// The key stops authenticating at once, including for sessions that are already open. Fails with `fresh_sign_in_required` when the session is more than 15 minutes old.
+//
+// Corresponds with DELETE /me/ssh-keys/{sshKeyId} (the `DeleteSSHKey` operationId).
+func (c *Client) DeleteSSHKey(ctx context.Context, sshKeyID openapi_types.UUID, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewDeleteSSHKeyRequest(c.Server, sshKeyID)
 	if err != nil {
 		return nil, err
 	}
@@ -22755,6 +22895,107 @@ func NewGetAccountSecurityRequest(server string) (*http.Request, error) {
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListSSHKeysRequest constructs an http.Request for the ListSSHKeys method
+func NewListSSHKeysRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/me/ssh-keys"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreateSSHKeyRequest calls the generic CreateSSHKey builder with application/json body
+func NewCreateSSHKeyRequest(server string, body CreateSSHKeyJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateSSHKeyRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewCreateSSHKeyRequestWithBody constructs an http.Request for the CreateSSHKey method, with any body, and a specified content type
+func NewCreateSSHKeyRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/me/ssh-keys"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewDeleteSSHKeyRequest constructs an http.Request for the DeleteSSHKey method
+func NewDeleteSSHKeyRequest(server string, sshKeyID openapi_types.UUID) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "sshKeyId", sshKeyID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/me/ssh-keys/" + pathParam0
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -42114,6 +42355,42 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /me/security (the `GetAccountSecurity` operationId).
 	GetAccountSecurityWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetAccountSecurityResponse, error)
 
+	// ListSSHKeysWithResponse List the SSH public keys that can sign in to SFTP as the signed-in user.
+	//
+	// Only a signed-in user may read this. An API token cannot manage how its owner signs in.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /me/ssh-keys (the `ListSSHKeys` operationId).
+	ListSSHKeysWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListSSHKeysResponse, error)
+
+	// CreateSSHKeyWithBodyWithResponse Add an SSH public key for SFTP.
+	//
+	// Accepts one OpenSSH public key of at least 2048 RSA bits, ECDSA P-256, P-384, P-521, or Ed25519. Certificates, DSA keys, and extra options are refused. Fails with `fresh_sign_in_required` when the session is more than 15 minutes old. Accounts with a second factor can sign in to SFTP only with a key, and passwords never complete a second-factor challenge.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /me/ssh-keys (the `CreateSSHKey` operationId).
+	CreateSSHKeyWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateSSHKeyResponse, error)
+
+	// CreateSSHKeyWithResponse Add an SSH public key for SFTP.
+	//
+	// Accepts one OpenSSH public key of at least 2048 RSA bits, ECDSA P-256, P-384, P-521, or Ed25519. Certificates, DSA keys, and extra options are refused. Fails with `fresh_sign_in_required` when the session is more than 15 minutes old. Accounts with a second factor can sign in to SFTP only with a key, and passwords never complete a second-factor challenge.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /me/ssh-keys (the `CreateSSHKey` operationId).
+	CreateSSHKeyWithResponse(ctx context.Context, body CreateSSHKeyJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateSSHKeyResponse, error)
+
+	// DeleteSSHKeyWithResponse Remove one of the signed-in user's SSH keys.
+	//
+	// The key stops authenticating at once, including for sessions that are already open. Fails with `fresh_sign_in_required` when the session is more than 15 minutes old.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /me/ssh-keys/{sshKeyId} (the `DeleteSSHKey` operationId).
+	DeleteSSHKeyWithResponse(ctx context.Context, sshKeyID openapi_types.UUID, reqEditors ...RequestEditorFn) (*DeleteSSHKeyResponse, error)
+
 	// CreateSessionWithBodyWithResponse Sign in with an email address and password.
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -46963,6 +47240,143 @@ func (r GetAccountSecurityResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetAccountSecurityResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListSSHKeysResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *SSHKeyList
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListSSHKeysResponse) GetJSON200() *SSHKeyList {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListSSHKeysResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListSSHKeysResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListSSHKeysResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListSSHKeysResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListSSHKeysResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CreateSSHKeyResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *SSHKey
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r CreateSSHKeyResponse) GetJSON201() *SSHKey {
+	return r.JSON201
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r CreateSSHKeyResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateSSHKeyResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateSSHKeyResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateSSHKeyResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateSSHKeyResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type DeleteSSHKeyResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r DeleteSSHKeyResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r DeleteSSHKeyResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r DeleteSSHKeyResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r DeleteSSHKeyResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r DeleteSSHKeyResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -62540,6 +62954,66 @@ func (c *ClientWithResponses) GetAccountSecurityWithResponse(ctx context.Context
 	return ParseGetAccountSecurityResponse(rsp)
 }
 
+// ListSSHKeysWithResponse List the SSH public keys that can sign in to SFTP as the signed-in user.
+//
+// Only a signed-in user may read this. An API token cannot manage how its owner signs in.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /me/ssh-keys (the `ListSSHKeys` operationId).
+func (c *ClientWithResponses) ListSSHKeysWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListSSHKeysResponse, error) {
+	rsp, err := c.ListSSHKeys(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListSSHKeysResponse(rsp)
+}
+
+// CreateSSHKeyWithBodyWithResponse Add an SSH public key for SFTP.
+//
+// Accepts one OpenSSH public key of at least 2048 RSA bits, ECDSA P-256, P-384, P-521, or Ed25519. Certificates, DSA keys, and extra options are refused. Fails with `fresh_sign_in_required` when the session is more than 15 minutes old. Accounts with a second factor can sign in to SFTP only with a key, and passwords never complete a second-factor challenge.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /me/ssh-keys (the `CreateSSHKey` operationId).
+func (c *ClientWithResponses) CreateSSHKeyWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateSSHKeyResponse, error) {
+	rsp, err := c.CreateSSHKeyWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateSSHKeyResponse(rsp)
+}
+
+// CreateSSHKeyWithResponse Add an SSH public key for SFTP.
+//
+// Accepts one OpenSSH public key of at least 2048 RSA bits, ECDSA P-256, P-384, P-521, or Ed25519. Certificates, DSA keys, and extra options are refused. Fails with `fresh_sign_in_required` when the session is more than 15 minutes old. Accounts with a second factor can sign in to SFTP only with a key, and passwords never complete a second-factor challenge.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /me/ssh-keys (the `CreateSSHKey` operationId).
+func (c *ClientWithResponses) CreateSSHKeyWithResponse(ctx context.Context, body CreateSSHKeyJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateSSHKeyResponse, error) {
+	rsp, err := c.CreateSSHKey(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateSSHKeyResponse(rsp)
+}
+
+// DeleteSSHKeyWithResponse Remove one of the signed-in user's SSH keys.
+//
+// The key stops authenticating at once, including for sessions that are already open. Fails with `fresh_sign_in_required` when the session is more than 15 minutes old.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /me/ssh-keys/{sshKeyId} (the `DeleteSSHKey` operationId).
+func (c *ClientWithResponses) DeleteSSHKeyWithResponse(ctx context.Context, sshKeyID openapi_types.UUID, reqEditors ...RequestEditorFn) (*DeleteSSHKeyResponse, error) {
+	rsp, err := c.DeleteSSHKey(ctx, sshKeyID, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseDeleteSSHKeyResponse(rsp)
+}
+
 // CreateSessionWithBodyWithResponse Sign in with an email address and password.
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -69496,6 +69970,101 @@ func ParseGetAccountSecurityResponse(rsp *http.Response) (*GetAccountSecurityRes
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListSSHKeysResponse parses an HTTP response from a ListSSHKeysWithResponse call
+func ParseListSSHKeysResponse(rsp *http.Response) (*ListSSHKeysResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListSSHKeysResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest SSHKeyList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreateSSHKeyResponse parses an HTTP response from a CreateSSHKeyWithResponse call
+func ParseCreateSSHKeyResponse(rsp *http.Response) (*CreateSSHKeyResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateSSHKeyResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest SSHKey
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseDeleteSSHKeyResponse parses an HTTP response from a DeleteSSHKeyWithResponse call
+func ParseDeleteSSHKeyResponse(rsp *http.Response) (*DeleteSSHKeyResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &DeleteSSHKeyResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
 		var dest Error

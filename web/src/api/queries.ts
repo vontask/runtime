@@ -51,6 +51,11 @@ export const securityQuery = queryOptions({
     queryFn: ({signal}) => unwrap(api.GET("/me/security", {signal})),
 });
 
+export const sshKeysQuery = queryOptions({
+    queryKey: ["ssh-keys"],
+    queryFn: ({signal}) => unwrap(api.GET("/me/ssh-keys", {signal})),
+});
+
 export const versionQuery = queryOptions({
     queryKey: ["version"],
     queryFn: ({signal}) => unwrap(api.GET("/version", {signal})),

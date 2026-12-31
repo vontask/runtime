@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"cmp"
 	"context"
+	"crypto/ed25519"
+	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -22,6 +24,7 @@ import (
 	"github.com/getkin/kin-openapi/openapi3"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
+	"golang.org/x/crypto/ssh"
 
 	"github.com/vontask/runtime/api"
 	"github.com/vontask/runtime/internal/control/controltest"
@@ -43,9 +46,9 @@ var unprotected = []string{
 // personal lists the operations outside a workspace that everyone may use, because they cover only the
 // caller. The key that verifies audit exports is public.
 var personal = []string{
-	"changePassword", "confirmSecondFactor", "createSecondFactor", "deleteSecondFactor", "deleteSession",
-	"getAccountSecurity", "getAuditKey", "getPrincipal", "linkIdentity", "listWorkspaces",
-	"replaceRecoveryCodes", "unlinkIdentity",
+	"changePassword", "confirmSecondFactor", "createSecondFactor", "createSshKey", "deleteSecondFactor",
+	"deleteSession", "deleteSshKey", "getAccountSecurity", "getAuditKey", "getPrincipal", "linkIdentity",
+	"listSshKeys", "listWorkspaces", "replaceRecoveryCodes", "unlinkIdentity",
 }
 
 // shared lists the operations that return what belongs to the whole workspace. An agent serves every application, and
@@ -152,6 +155,25 @@ type estate struct {
 func (estate *estate) hide(name string, id uuid.UUID) {
 	estate.values[name] = id
 	estate.secret = append(estate.secret, id.String())
+}
+
+// testSshKey returns a new Ed25519 public key line and its SHA-256 fingerprint.
+func testSshKey(t *testing.T) (string, string) {
+	t.Helper()
+
+	public, _, err := ed25519.GenerateKey(rand.Reader)
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	key, err := ssh.NewPublicKey(ed25519.PublicKey(public))
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return strings.TrimSpace(string(ssh.MarshalAuthorizedKey(key))), ssh.FingerprintSHA256(key)
 }
 
 func newEstate(t *testing.T) *estate {
@@ -540,6 +562,18 @@ func (estate *estate) enlist(t *testing.T, provider *issuer) {
 
 	estate.hide("factorId", factor.ID)
 	estate.hide("identityId", identity)
+
+	fixtureKey, fixtureFingerprint := testSshKey(t)
+	keyID := uuid.New()
+
+	execute(t, estate.control, `INSERT INTO ssh_keys (id, user_id, name, algorithm, fingerprint, public_key)
+		SELECT $1, id, 'fixture key', 'ssh-ed25519', $2, $3 FROM users WHERE administrator`,
+		keyID, fixtureFingerprint, fixtureKey)
+
+	estate.hide("sshKeyId", keyID)
+
+	bodyKey, _ := testSshKey(t)
+	estate.bodies["createSshKey"] = []any{object{"name": "fixture key", "publicKey": bodyKey}}
 
 	// A public address is required, and nothing is sent to it while the destination is disabled.
 	destination := object{"name": "hidden-archive", "url": "https://1.1.1.1/audit", "enabled": false}

@@ -980,6 +980,15 @@ const SCREENS: readonly Screen[] = [
     {name: "reset", path: "/-/reset"},
     {name: "account-outside", path: "/-/account"},
     {
+        name: "account-add-ssh-key",
+        path: "/-/account",
+        act: async page => {
+            await page.getByRole("button", {name: "Add SSH key"}).click();
+            await expect(page.getByRole("dialog", {name: "Add SSH key"})).toBeVisible();
+            await expect(page.getByLabel("Public key")).toBeVisible();
+        },
+    },
+    {
         name: "account-stale",
         path: "/-/account?error=identity_linked",
         overrides: {"me/security": {...data.security, fresh: false}},

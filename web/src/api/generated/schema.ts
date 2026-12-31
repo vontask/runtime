@@ -312,6 +312,52 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/ssh-keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List the SSH public keys that can sign in to SFTP as the signed-in user.
+         * @description Only a signed-in user may read this. An API token cannot manage how its owner signs in.
+         */
+        get: operations["listSshKeys"];
+        put?: never;
+        /**
+         * Add an SSH public key for SFTP.
+         * @description Accepts one OpenSSH public key of at least 2048 RSA bits, ECDSA P-256, P-384, P-521, or Ed25519. Certificates, DSA keys, and extra options are refused. Fails with `fresh_sign_in_required` when the session is more than 15 minutes old. Accounts with a second factor can sign in to SFTP only with a key, and passwords never complete a second-factor challenge.
+         */
+        post: operations["createSshKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/ssh-keys/{sshKeyId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sshKeyId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove one of the signed-in user's SSH keys.
+         * @description The key stops authenticating at once, including for sessions that are already open. Fails with `fresh_sign_in_required` when the session is more than 15 minutes old.
+         */
+        delete: operations["deleteSshKey"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/identities": {
         parameters: {
             query?: never;
@@ -5848,6 +5894,37 @@ export interface components {
             recoveryCodes: number;
             identities: components["schemas"]["LinkedIdentity"][];
         };
+        SshKey: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @description The OpenSSH key type, such as ssh-ed25519. */
+            algorithm: string;
+            /** @description The SHA-256 fingerprint in OpenSSH form. */
+            fingerprint: string;
+            /** @description The canonical OpenSSH public key without options. */
+            publicKey: string;
+            comment: string;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            lastUsedAt?: string;
+            /** Format: date-time */
+            expiresAt?: string;
+        };
+        SshKeyCreate: {
+            name: components["schemas"]["DisplayName"];
+            /** @description One OpenSSH public key line. Private keys and certificates are refused. */
+            publicKey: string;
+            /**
+             * Format: date-time
+             * @description When the key stops working. Must be in the future.
+             */
+            expiresAt?: string;
+        };
+        SshKeyList: {
+            items: components["schemas"]["SshKey"][];
+        };
         SecondFactor: {
             /** Format: uuid */
             id: string;
@@ -11242,6 +11319,73 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["RecoveryCodes"];
                 };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listSshKeys: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description SSH keys */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SshKeyList"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    createSshKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SshKeyCreate"];
+            };
+        };
+        responses: {
+            /** @description Key added */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SshKey"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    deleteSshKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sshKeyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             default: components["responses"]["Error"];
         };

@@ -7173,6 +7173,39 @@ type SignInMethods struct {
 // Slug Lowercase letters, digits, and single hyphens between them.
 type Slug = string
 
+// SSHKey defines model for SshKey.
+type SSHKey struct {
+	// Algorithm The OpenSSH key type, such as ssh-ed25519.
+	Algorithm string     `json:"algorithm"`
+	Comment   string     `json:"comment"`
+	CreatedAt time.Time  `json:"createdAt"`
+	ExpiresAt *time.Time `json:"expiresAt,omitempty"`
+
+	// Fingerprint The SHA-256 fingerprint in OpenSSH form.
+	Fingerprint string             `json:"fingerprint"`
+	ID          openapi_types.UUID `json:"id"`
+	LastUsedAt  *time.Time         `json:"lastUsedAt,omitempty"`
+	Name        string             `json:"name"`
+
+	// PublicKey The canonical OpenSSH public key without options.
+	PublicKey string `json:"publicKey"`
+}
+
+// SSHKeyCreate defines model for SshKeyCreate.
+type SSHKeyCreate struct {
+	// ExpiresAt When the key stops working. Must be in the future.
+	ExpiresAt *time.Time  `json:"expiresAt,omitempty"`
+	Name      DisplayName `json:"name"`
+
+	// PublicKey One OpenSSH public key line. Private keys and certificates are refused.
+	PublicKey string `json:"publicKey"`
+}
+
+// SSHKeyList defines model for SshKeyList.
+type SSHKeyList struct {
+	Items []SSHKey `json:"items"`
+}
+
 // StopRequest How the application is asked to stop. The default is the stop signal of its image.
 type StopRequest struct {
 	// Input One console line.
@@ -9623,6 +9656,9 @@ type CreateSecondFactorJSONRequestBody = SecondFactorCreate
 // ConfirmSecondFactorJSONRequestBody defines body for ConfirmSecondFactor for application/json ContentType.
 type ConfirmSecondFactorJSONRequestBody = SecondFactorConfirm
 
+// CreateSSHKeyJSONRequestBody defines body for CreateSSHKey for application/json ContentType.
+type CreateSSHKeyJSONRequestBody = SSHKeyCreate
+
 // CreateSessionJSONRequestBody defines body for CreateSession for application/json ContentType.
 type CreateSessionJSONRequestBody = SessionCreate
 
@@ -10036,6 +10072,15 @@ type ServerInterface interface {
 	// GetAccountSecurity Read how the signed-in user can prove who they are.
 	// (GET /me/security)
 	GetAccountSecurity(w http.ResponseWriter, r *http.Request)
+	// ListSSHKeys List the SSH public keys that can sign in to SFTP as the signed-in user.
+	// (GET /me/ssh-keys)
+	ListSSHKeys(w http.ResponseWriter, r *http.Request)
+	// CreateSSHKey Add an SSH public key for SFTP.
+	// (POST /me/ssh-keys)
+	CreateSSHKey(w http.ResponseWriter, r *http.Request)
+	// DeleteSSHKey Remove one of the signed-in user's SSH keys.
+	// (DELETE /me/ssh-keys/{sshKeyId})
+	DeleteSSHKey(w http.ResponseWriter, r *http.Request, sshKeyID openapi_types.UUID)
 	// CreateSession Sign in with an email address and password.
 	// (POST /sessions)
 	CreateSession(w http.ResponseWriter, r *http.Request)
@@ -11805,6 +11850,60 @@ func (siw *ServerInterfaceWrapper) GetAccountSecurity(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetAccountSecurity(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListSSHKeys operation middleware
+func (siw *ServerInterfaceWrapper) ListSSHKeys(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListSSHKeys(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateSSHKey operation middleware
+func (siw *ServerInterfaceWrapper) CreateSSHKey(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateSSHKey(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// DeleteSSHKey operation middleware
+func (siw *ServerInterfaceWrapper) DeleteSSHKey(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "sshKeyId" -------------
+	var sshKeyID openapi_types.UUID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "sshKeyId", r.PathValue("sshKeyId"), &sshKeyID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "sshKeyId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.DeleteSSHKey(w, r, sshKeyID)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -26743,6 +26842,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/me/second-factors/{factorId}/confirm", wrapper.ConfirmSecondFactor)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/me/second-factors/{factorId}", wrapper.DeleteSecondFactor)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/me/recovery-codes", wrapper.ReplaceRecoveryCodes)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/me/ssh-keys", wrapper.ListSSHKeys)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/me/ssh-keys", wrapper.CreateSSHKey)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/me/ssh-keys/{sshKeyId}", wrapper.DeleteSSHKey)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/me/identities", wrapper.LinkIdentity)
 	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/me/identities/{identityId}", wrapper.UnlinkIdentity)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/users", wrapper.ListUsers)

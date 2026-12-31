@@ -45,6 +45,7 @@ import (
 	"github.com/vontask/runtime/internal/control/secrets"
 	"github.com/vontask/runtime/internal/control/sessions"
 	"github.com/vontask/runtime/internal/control/settings"
+	"github.com/vontask/runtime/internal/control/sftp"
 	"github.com/vontask/runtime/internal/control/storage"
 	"github.com/vontask/runtime/internal/control/templates"
 	"github.com/vontask/runtime/internal/control/transfers"
@@ -79,6 +80,8 @@ type Server struct {
 	registry *prometheus.Registry
 
 	exchange *sessions.Exchange
+
+	sftp *sftp.Server
 }
 
 // New wires every domain. It starts nothing.
@@ -316,17 +319,44 @@ func New(
 
 	registry.MustRegister(metrics.NewInventory(pool, logger))
 
+	loops := []func(context.Context){
+		hub.Run, journal.Run, ring.Run, sealer.Run, pump.Run, courier.Run, agents.RunLoops, content.Run, prune,
+		exchange.Run, depot.Run, carrier.Run, intake.Run, batches.Run, workflowHandler.Run, archives.Run,
+	}
+
+	var gateway *sftp.Server
+
+	if settings.SFTP.Enabled() {
+		gateway, err = sftp.NewServer(sftp.Options{
+			Config: settings.SFTP, Pool: pool, Identity: identities, Sessions: sessionHandler,
+			Limit: settings.Transfers.Size, Logger: logger,
+		})
+
+		if err != nil {
+			return nil, fmt.Errorf("sftp: %w", err)
+		}
+
+		loops = append(loops, gateway.Run)
+	}
+
 	return &Server{
 		handler:  locate(settings.Proxies, observe(logger, requests, heaviest(settings.Transfers), router)),
 		logger:   logger,
 		registry: registry,
 		exchange: exchange,
-		loops: []func(context.Context){
-			hub.Run, journal.Run, ring.Run, sealer.Run, pump.Run, courier.Run, agents.RunLoops, content.Run, prune,
-			exchange.Run, depot.Run, carrier.Run, intake.Run, batches.Run, workflowHandler.Run, archives.Run,
-		},
-		closing: closing,
+		sftp:     gateway,
+		loops:    loops,
+		closing:  closing,
 	}, nil
+}
+
+// SFTPAddress returns the SFTP listener address while one is configured and bound, or an empty string.
+func (server *Server) SFTPAddress() string {
+	if server.sftp == nil {
+		return ""
+	}
+
+	return server.sftp.Address()
 }
 
 // Handler returns the complete HTTP surface for tests that supply their own listener.
