@@ -281,24 +281,10 @@ func (link *bridge) variable(ctx context.Context, space uuid.UUID, input editInp
 		return map[string]any{"literal": *input.Value}, nil
 	}
 
-	found, err := uuid.Parse(input.Secret)
+	found, err := link.vault(ctx, space, input.Secret)
 
 	if err != nil {
-		items, err := drain[client.Secret](func(limit *int, cursor *string) (*http.Response, error) {
-			return link.api.ListSecrets(ctx, space, &client.ListSecretsParams{Limit: limit, Cursor: cursor})
-		})
-
-		if err != nil {
-			return nil, err
-		}
-
-		match, err := pick("secret", input.Secret, items, func(item client.Secret) string { return item.Name })
-
-		if err != nil {
-			return nil, err
-		}
-
-		found = match.ID
+		return nil, err
 	}
 
 	reference := map[string]any{"id": found}
@@ -308,6 +294,25 @@ func (link *bridge) variable(ctx context.Context, space uuid.UUID, input editInp
 	}
 
 	return map[string]any{"secret": reference}, nil
+}
+
+// vault resolves a secret by ID or name.
+func (link *bridge) vault(ctx context.Context, space uuid.UUID, reference string) (uuid.UUID, error) {
+	if parsed, err := uuid.Parse(reference); err == nil {
+		return parsed, nil
+	}
+
+	items, err := drain[client.Secret](func(limit *int, cursor *string) (*http.Response, error) {
+		return link.api.ListSecrets(ctx, space, &client.ListSecretsParams{Limit: limit, Cursor: cursor})
+	})
+
+	if err != nil {
+		return uuid.Nil, err
+	}
+
+	found, err := pick("secret", reference, items, func(item client.Secret) string { return item.Name })
+
+	return found.ID, err
 }
 
 // asset refers to content that was uploaded before. The bytes of an asset never pass through this server.

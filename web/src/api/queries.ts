@@ -247,6 +247,32 @@ export function versionsQuery(workspaceId: string, secretId: string) {
     });
 }
 
+/** The published variables that refer to a secret, as far as the reader may see them. */
+export function referencesQuery(workspaceId: string, secretId: string) {
+    return queryOptions({
+        queryKey: [workspaceId, "secret", secretId, "variables"],
+        queryFn: ({signal}) => collect(cursor => unwrap(api.GET(
+            "/workspaces/{workspaceId}/secrets/{secretId}/variables",
+            {signal, params: {path: {workspaceId, secretId}, query: {limit, cursor}}},
+        ))),
+    });
+}
+
+/** What a conversion affects. Its confirmation covers exactly this answer, so it is not kept or refreshed silently. */
+export function conversionQuery(workspaceId: string, body: Schema<"ConversionPreviewCreate">) {
+    return queryOptions({
+        queryKey: [workspaceId, "conversion", body],
+        queryFn: ({signal}) => unwrap(api.POST("/workspaces/{workspaceId}/variables/conversions/preview", {
+            signal,
+            params: {path: {workspaceId}},
+            body,
+        })),
+        gcTime: 0,
+        retry: false,
+        staleTime: Infinity,
+    });
+}
+
 const VERIFICATION_PERIOD = 3000;
 
 export function assetsQuery(workspaceId: string) {

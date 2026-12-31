@@ -34,11 +34,11 @@ var (
 	compiled error
 
 	reading = []string{
-		"find", "follow", "inspect", "inspect_proposal", "list_files", "preview_draft", "read_configuration",
-		"read_console", "read_file", "read_policies", "search_audit", "verify_audit",
+		"find", "follow", "inspect", "inspect_proposal", "list_files", "preview_conversion", "preview_draft",
+		"read_configuration", "read_console", "read_file", "read_policies", "search_audit", "verify_audit",
 	}
 	changing = []string{
-		"control", "create_draft", "decide", "deploy", "edit_draft", "publish_draft", "publish_proposal", "rollback",
+		"control", "convert_variables", "create_draft", "decide", "deploy", "edit_draft", "publish_draft", "publish_proposal", "rollback",
 		"submit_proposal",
 	}
 )
@@ -411,6 +411,63 @@ func TestToolsWorkThroughARealSession(t *testing.T) {
 	if strings.Contains(h.said.String(), seeded) || strings.Contains(h.control.Logs.String(), seeded) {
 		t.Fatal("the secret value appeared in an output")
 	}
+}
+
+func TestConversionLeavesTheDecisionToAPerson(t *testing.T) {
+	h := newHarness(t)
+
+	create[generated.Secret](t, h.root, h.prefix+"/secrets",
+		object{"scopeId": h.space.RootScopeID, "name": "api-key", "value": seeded})
+
+	admin := h.connect(h.token(h.root, "agent", "admin"))
+
+	admin.call("publish_draft", object{"draft": admin.draft("First",
+		object{"kind": "variable", "path": "api.key", "secret": "api-key"},
+		object{"kind": "variable", "path": "plain", "value": "a plain value"},
+	)})
+
+	exposure := object{"to": "plaintext", "variables": []string{"api.key"}, "scope": "app"}
+
+	if next := admin.refuse("confirmation_required", "convert_variables", exposure); !strings.Contains(
+		next, "preview_conversion") {
+		t.Fatalf("next step: %q", next)
+	}
+
+	preview := admin.call("preview_conversion", object{"to": "plaintext", "secret": "api-key"})
+
+	if !strings.Contains(field(preview, "nextStep"), "after they agree") {
+		t.Fatalf("preview: %v", preview)
+	}
+
+	if strings.Contains(h.said.String(), seeded) {
+		t.Fatal("the preview contains the value")
+	}
+
+	h.control.Disclose(t, seeded)
+
+	exposure["confirmation"] = field(preview, "record", "confirmation")
+
+	admin.call("convert_variables", exposure)
+
+	if strings.Contains(h.said.String(), seeded) {
+		t.Fatal("the result of the conversion contains the value")
+	}
+
+	admin.refuse("confirmation_required", "convert_variables", exposure)
+
+	protection := object{"to": "secret", "variables": []string{"api.key", "plain"}, "scope": "app"}
+
+	admin.call("preview_conversion", protection)
+
+	protected := admin.call("convert_variables", protection)
+
+	if !strings.Contains(field(protected, "nextStep"), "rotating") ||
+		len(protected["record"].(map[string]any)["items"].([]any)) != 2 {
+		t.Fatalf("protected: %v", protected)
+	}
+
+	admin.refuse("not_found", "preview_conversion",
+		object{"to": "secret", "variables": []string{"missing"}, "scope": "app"})
 }
 
 func TestPermissionsAndReadOnlyMode(t *testing.T) {

@@ -127,6 +127,9 @@ type Entry struct {
 
 	Secret *release.Secret
 
+	// Exposed marks a secret that becomes a literal when its draft is published, so a setting may already refer to it.
+	Exposed bool
+
 	// Asset supplies a file from asset storage.
 	Asset *Asset
 
@@ -194,6 +197,9 @@ type Definition struct {
 	Literal *string
 
 	Secret *release.Secret
+
+	// Exposed is copied from the entry.
+	Exposed bool
 }
 
 // Violation is one reason the configuration cannot be released. It never contains a configured value.
@@ -483,7 +489,9 @@ func (resolver *resolver) place(entry Entry, origin Origin) (string, string) {
 	case KindPatch:
 		return resolver.modify(entry, origin)
 	case KindVariable:
-		resolver.variables[entry.Path] = Definition{Origin: origin, Literal: entry.Literal, Secret: entry.Secret}
+		resolver.variables[entry.Path] = Definition{
+			Origin: origin, Literal: entry.Literal, Secret: entry.Secret, Exposed: entry.Exposed,
+		}
 	case KindWorkload:
 		merged, err := mergeWorkloadLayer(resolver.workload, entry.Content, 0)
 

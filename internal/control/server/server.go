@@ -190,7 +190,7 @@ func New(
 	})
 
 	scopes := workspace.NewHandler(pool, gate)
-	drafts := configuration.NewHandler(pool, gate)
+	drafts := configuration.NewHandler(pool, gate, vault)
 	collections := groups.NewHandler(pool, members)
 	batches := bulk.NewHandler(pool, agents, logger)
 

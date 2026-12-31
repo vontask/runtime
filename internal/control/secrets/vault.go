@@ -7,6 +7,7 @@ package secrets
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/google/uuid"
@@ -14,6 +15,8 @@ import (
 
 	"github.com/vontask/runtime/internal/control/access"
 	"github.com/vontask/runtime/internal/control/database"
+	"github.com/vontask/runtime/internal/control/fault"
+	"github.com/vontask/runtime/internal/control/httpapi/generated"
 	"github.com/vontask/runtime/internal/control/keyring"
 	"github.com/vontask/runtime/internal/release"
 )
@@ -116,6 +119,78 @@ func (vault *Vault) Open(
 	}
 
 	return values, nil
+}
+
+// Deposit stores the value of a variable that is being converted, in a new secret or as another version of one that an
+// earlier conversion left under the same name. Any other secret keeps the name. The caller has authorised it.
+func (vault *Vault) Deposit(
+	ctx context.Context,
+	tx pgx.Tx,
+	workspace uuid.UUID,
+	body generated.SecretCreate,
+) (generated.Secret, error) {
+	const create = `
+		INSERT INTO secrets AS s (id, workspace_id, scope_id, environment_id, name, latest_version, converted)
+		VALUES ($1, $2, $3, $4, $5, 1, true) ON CONFLICT DO NOTHING RETURNING ` + secretColumns
+
+	reuse := `
+		UPDATE secrets s SET latest_version = s.latest_version + 1, updated_at = now()
+		WHERE s.workspace_id = $1 AND s.scope_id = $2 AND s.environment_id IS NOT DISTINCT FROM $3 AND s.name = $4
+			AND ` + Reusable("s") + ` RETURNING ` + secretColumns
+
+	id, err := uuid.NewV7()
+
+	if err != nil {
+		return generated.Secret{}, fmt.Errorf("create secret ID: %w", err)
+	}
+
+	action := "secret.created"
+	secret, err := querySecret(ctx, tx, create, id, workspace, body.ScopeID, body.EnvironmentID, body.Name)
+
+	if errors.Is(err, pgx.ErrNoRows) {
+		action = "secret.rotated"
+		secret, err = querySecret(ctx, tx, reuse, workspace, body.ScopeID, body.EnvironmentID, body.Name)
+	}
+
+	if errors.Is(err, pgx.ErrNoRows) {
+		return generated.Secret{}, fault.Conflict(
+			"secret_exists", "This scope and environment already have a secret with that name.",
+		).Detailed(map[string]any{"entries": []map[string]any{{"name": body.Name, "code": "secret_exists"}}})
+	}
+
+	if err != nil {
+		return generated.Secret{}, fmt.Errorf("store converted secret: %w", err)
+	}
+
+	version := identity{workspace: workspace, secret: secret.ID, version: secret.LatestVersion}
+
+	if err := vault.store(ctx, tx, version, body.Value); err != nil {
+		return generated.Secret{}, err
+	}
+
+	return secret, recordSecret(ctx, tx, workspace, secret, secret.LatestVersion, action)
+}
+
+func querySecret(ctx context.Context, tx pgx.Tx, statement string, arguments ...any) (generated.Secret, error) {
+	rows, err := tx.Query(ctx, statement, arguments...)
+
+	if err != nil {
+		return generated.Secret{}, err
+	}
+
+	return pgx.CollectExactlyOneRow(rows, scanSecret)
+}
+
+// Reusable returns an SQL condition for a secret, named by a trusted alias, that a conversion created or left behind
+// and that no published variable and no unfinished draft refers to.
+func Reusable(secret string) string {
+	return `(` + secret + `.converted AND NOT EXISTS (
+		SELECT 1 FROM entry_versions used JOIN entries live ON live.id = used.entry_id AND live.revision = used.revision
+		WHERE used.secret_id = ` + secret + `.id AND NOT used.deleted
+	) AND NOT EXISTS (
+		SELECT 1 FROM draft_changes waiting JOIN drafts holder ON holder.id = waiting.draft_id
+		WHERE waiting.secret_id = ` + secret + `.id AND holder.state IN ('open', 'submitted')
+	))`
 }
 
 // store encrypts a value as a new version. The caller holds the secret's row and has chosen the version number.

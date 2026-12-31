@@ -182,6 +182,46 @@ func (installation *installation) count(t testing.TB, statement string, argument
 	return total
 }
 
+func TestConversionsSurviveAChangeOfMasterKey(t *testing.T) {
+	const planted = "correct-horse-battery-7391"
+
+	control := install(t)
+	server := join(t, control.Pool, 1, 2)
+	path := control.prefix + "/variables/conversions"
+	draft := controltest.Expect[generated.Draft](t, control.root, 201, "POST", control.prefix+"/drafts", object{"title": "First"})
+	location := control.prefix + "/drafts/" + draft.ID.String()
+
+	controltest.Expect[any](t, control.root, 200, "PUT", location+"/changes", object{
+		"scopeId": control.workspace.RootScopeID, "kind": "variable", "path": "token", "variable": object{"literal": planted},
+	})
+	controltest.Expect[any](t, control.root, 201, "POST", location+"/publish", object{})
+
+	page := controltest.Expect[generated.EntryPage](
+		t, control.root, 200, "GET", control.prefix+"/scopes/"+control.workspace.RootScopeID.String()+"/entries", nil,
+	)
+	body := object{"to": "secret", "entryIds": []uuid.UUID{page.Items[0].ID}}
+
+	controltest.Expect[any](t, control.root, 201, "POST", path, body)
+
+	body["to"] = "plaintext"
+	preview := controltest.Expect[generated.ConversionPreview](t, control.root, 200, "POST", path+"/preview", body)
+
+	controltest.Expect[any](t, control.root, 200, "POST", "/master-keys/"+identify(t, 2)+"/activation", object{"reason": "test"})
+
+	if err := server.Renew(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+
+	// Wrapping the version again under another key does not make it another version.
+	body["confirmation"] = *preview.Confirmation
+
+	controltest.Expect[any](t, control.root, 201, "POST", path, body)
+
+	if control.count(t, "SELECT count(*) FROM entry_versions WHERE revision = 3 AND literal = $1", planted) != 1 {
+		t.Fatal("the value did not survive")
+	}
+}
+
 func TestMasterKeyChangesWithoutDowntime(t *testing.T) {
 	control := install(t)
 	first, second := identify(t, 1), identify(t, 2)

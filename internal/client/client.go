@@ -362,6 +362,24 @@ func (e ConsoleLineStream) Valid() bool {
 	}
 }
 
+// Defines values for ConversionTarget.
+const (
+	ConversionPlaintext ConversionTarget = "plaintext"
+	ConversionSecret    ConversionTarget = "secret"
+)
+
+// Valid indicates whether the value is a known member of the ConversionTarget enum.
+func (e ConversionTarget) Valid() bool {
+	switch e {
+	case ConversionPlaintext:
+		return true
+	case ConversionSecret:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DecisionAction.
 const (
 	DecisionApproved   DecisionAction = "approved"
@@ -2718,8 +2736,11 @@ type CapacityReasonCode string
 // Change defines model for Change.
 type Change struct {
 	// Asset One exact version of an asset. The caller must be able to read that version.
-	Asset  *AssetReference `json:"asset,omitempty"`
-	Delete bool            `json:"delete"`
+	Asset *AssetReference `json:"asset,omitempty"`
+
+	// Conversion What a variable becomes: a reference to an encrypted secret, or a value that everyone who reads configuration can see. A draft that converts a variable holds no value. For `plaintext` its source names the exact secret version, whose value is read when the draft is published. For `secret` it has no source.
+	Conversion *ConversionTarget `json:"conversion,omitempty"`
+	Delete     bool              `json:"delete"`
 
 	// EntryID The published entry this change replaces or deletes.
 	EntryID       *openapi_types.UUID  `json:"entryId,omitempty"`
@@ -2856,6 +2877,124 @@ type ContentRetention struct {
 	ReleaseDays   *int `json:"releaseDays,omitempty"`
 	RevisionCount *int `json:"revisionCount,omitempty"`
 	RevisionDays  *int `json:"revisionDays,omitempty"`
+}
+
+// Conversion Either `revision` or `draftId` is set.
+type Conversion struct {
+	DraftID  *openapi_types.UUID `json:"draftId,omitempty"`
+	Items    []ConvertedVariable `json:"items"`
+	Revision *Revision           `json:"revision,omitempty"`
+
+	// To What a variable becomes: a reference to an encrypted secret, or a value that everyone who reads configuration can see. A draft that converts a variable holds no value. For `plaintext` its source names the exact secret version, whose value is read when the draft is published. For `secret` it has no source.
+	To ConversionTarget `json:"to"`
+}
+
+// ConversionApplication defines model for ConversionApplication.
+type ConversionApplication struct {
+	ApplicationID   openapi_types.UUID `json:"applicationId"`
+	ApplicationPath string             `json:"applicationPath"`
+	EnvironmentID   openapi_types.UUID `json:"environmentId"`
+
+	// Files Template files that refer to the variable.
+	Files []string `json:"files"`
+
+	// Inherited Whether the variable is defined above the application.
+	Inherited bool `json:"inherited"`
+
+	// Workload Whether the workload refers to the variable.
+	Workload bool `json:"workload"`
+}
+
+// ConversionBlocker defines model for ConversionBlocker.
+type ConversionBlocker struct {
+	Code    string `json:"code"`
+	Message string `json:"message"`
+}
+
+// ConversionCreate defines model for ConversionCreate.
+type ConversionCreate struct {
+	// Confirmation Required for `plaintext`.
+	Confirmation *string `json:"confirmation,omitempty"`
+
+	// DraftID Add the conversions to this draft instead of publishing them.
+	DraftID  *openapi_types.UUID  `json:"draftId,omitempty"`
+	EntryIds []openapi_types.UUID `json:"entryIds"`
+
+	// Message The message of the revision.
+	Message *string `json:"message,omitempty"`
+
+	// To What a variable becomes: a reference to an encrypted secret, or a value that everyone who reads configuration can see. A draft that converts a variable holds no value. For `plaintext` its source names the exact secret version, whose value is read when the draft is published. For `secret` it has no source.
+	To ConversionTarget `json:"to"`
+}
+
+// ConversionHistory Places that keep the plaintext of a protected variable and cannot be changed.
+type ConversionHistory struct {
+	DraftCount    int `json:"draftCount"`
+	ReleaseCount  int `json:"releaseCount"`
+	RevisionCount int `json:"revisionCount"`
+
+	// RevisionNumbers The latest 100 revisions that published the value, newest first.
+	RevisionNumbers []int64 `json:"revisionNumbers"`
+}
+
+// ConversionItem defines model for ConversionItem.
+type ConversionItem struct {
+	// ApplicationCount Applications and environments in which this definition has effect.
+	ApplicationCount int `json:"applicationCount"`
+
+	// Applications The first 100 of them.
+	Applications  []ConversionApplication `json:"applications"`
+	Blockers      []ConversionBlocker     `json:"blockers"`
+	EntryID       openapi_types.UUID      `json:"entryId"`
+	EnvironmentID *openapi_types.UUID     `json:"environmentId,omitempty"`
+
+	// History Places that keep the plaintext of a protected variable and cannot be changed.
+	History   *ConversionHistory `json:"history,omitempty"`
+	Mandatory bool               `json:"mandatory"`
+	Name      string             `json:"name"`
+	ScopeID   openapi_types.UUID `json:"scopeId"`
+	Secret    *SecretReference   `json:"secret,omitempty"`
+}
+
+// ConversionPreview defines model for ConversionPreview.
+type ConversionPreview struct {
+	BaseRevision int64 `json:"baseRevision"`
+
+	// Confirmation Absent for `secret` and while something blocks the conversion.
+	Confirmation          *string          `json:"confirmation,omitempty"`
+	ConfirmationExpiresAt *time.Time       `json:"confirmationExpiresAt,omitempty"`
+	Items                 []ConversionItem `json:"items"`
+
+	// To What a variable becomes: a reference to an encrypted secret, or a value that everyone who reads configuration can see. A draft that converts a variable holds no value. For `plaintext` its source names the exact secret version, whose value is read when the draft is published. For `secret` it has no source.
+	To ConversionTarget `json:"to"`
+
+	// Violations Reasons why the configuration could not be resolved afterwards. An introduced one blocks the conversion.
+	Violations []Violation `json:"violations"`
+}
+
+// ConversionPreviewCreate defines model for ConversionPreviewCreate.
+type ConversionPreviewCreate struct {
+	// DraftID Add the conversions to this draft instead of publishing them.
+	DraftID  *openapi_types.UUID  `json:"draftId,omitempty"`
+	EntryIds []openapi_types.UUID `json:"entryIds"`
+
+	// To What a variable becomes: a reference to an encrypted secret, or a value that everyone who reads configuration can see. A draft that converts a variable holds no value. For `plaintext` its source names the exact secret version, whose value is read when the draft is published. For `secret` it has no source.
+	To ConversionTarget `json:"to"`
+}
+
+// ConversionTarget What a variable becomes: a reference to an encrypted secret, or a value that everyone who reads configuration can see. A draft that converts a variable holds no value. For `plaintext` its source names the exact secret version, whose value is read when the draft is published. For `secret` it has no source.
+type ConversionTarget string
+
+// ConvertedVariable defines model for ConvertedVariable.
+type ConvertedVariable struct {
+	EntryID       openapi_types.UUID  `json:"entryId"`
+	EnvironmentID *openapi_types.UUID `json:"environmentId,omitempty"`
+
+	// History Places that keep the plaintext of a protected variable and cannot be changed.
+	History *ConversionHistory `json:"history,omitempty"`
+	Name    string             `json:"name"`
+	ScopeID openapi_types.UUID `json:"scopeId"`
+	Secret  *SecretReference   `json:"secret,omitempty"`
 }
 
 // Crash defines model for Crash.
@@ -3144,8 +3283,11 @@ type DiffVariable struct {
 
 	// Before Exactly one of `literal` and `secret` is set.
 	Before *VariableSource `json:"before,omitempty"`
-	Name   string          `json:"name"`
-	Status DiffStatus      `json:"status"`
+
+	// Conversion What a variable becomes: a reference to an encrypted secret, or a value that everyone who reads configuration can see. A draft that converts a variable holds no value. For `plaintext` its source names the exact secret version, whose value is read when the draft is published. For `secret` it has no source.
+	Conversion *ConversionTarget `json:"conversion,omitempty"`
+	Name       string            `json:"name"`
+	Status     DiffStatus        `json:"status"`
 }
 
 // DisplayName defines model for DisplayName.
@@ -3256,8 +3398,10 @@ type EffectivePolicy struct {
 
 // EffectiveVariable defines model for EffectiveVariable.
 type EffectiveVariable struct {
-	Name       string     `json:"name"`
-	Provenance Provenance `json:"provenance"`
+	// Conversion What a variable becomes: a reference to an encrypted secret, or a value that everyone who reads configuration can see. A draft that converts a variable holds no value. For `plaintext` its source names the exact secret version, whose value is read when the draft is published. For `secret` it has no source.
+	Conversion *ConversionTarget `json:"conversion,omitempty"`
+	Name       string            `json:"name"`
+	Provenance Provenance        `json:"provenance"`
 
 	// Source Exactly one of `literal` and `secret` is set.
 	Source VariableSource `json:"source"`
@@ -5249,7 +5393,10 @@ type Secret struct {
 	LatestVersion int                 `json:"latestVersion"`
 	Name          string              `json:"name"`
 	ScopeID       openapi_types.UUID  `json:"scopeId"`
-	UpdatedAt     time.Time           `json:"updatedAt"`
+
+	// Unused Whether no published variable refers to it. Releases may still use its versions.
+	Unused    *bool     `json:"unused,omitempty"`
+	UpdatedAt time.Time `json:"updatedAt"`
 }
 
 // SecretCreate defines model for SecretCreate.
@@ -7132,6 +7279,14 @@ type ListSecretUsageParams struct {
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
+// ListSecretVariablesParams defines parameters for ListSecretVariables.
+type ListSecretVariablesParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
 // ListVersionsParams defines parameters for ListVersions.
 type ListVersionsParams struct {
 	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
@@ -7496,6 +7651,12 @@ type CompleteTransferJSONRequestBody = TransferComplete
 
 // CreateUploadJSONRequestBody defines body for CreateUpload for application/json ContentType.
 type CreateUploadJSONRequestBody = UploadCreate
+
+// ConvertVariablesJSONRequestBody defines body for ConvertVariables for application/json ContentType.
+type ConvertVariablesJSONRequestBody = ConversionCreate
+
+// PreviewVariableConversionJSONRequestBody defines body for PreviewVariableConversion for application/json ContentType.
+type PreviewVariableConversionJSONRequestBody = ConversionPreviewCreate
 
 // CreateWebhookJSONRequestBody defines body for CreateWebhook for application/json ContentType.
 type CreateWebhookJSONRequestBody = WebhookCreate
@@ -9748,6 +9909,13 @@ type ClientInterface interface {
 	// Corresponds with GET /workspaces/{workspaceId}/secrets/{secretId}/usage (the `ListSecretUsage` operationId).
 	ListSecretUsage(ctx context.Context, workspaceID WorkspaceID, secretID SecretID, params *ListSecretUsageParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// ListSecretVariables List the published variables that refer to a secret.
+	//
+	// Lists only the variables that the caller can read.
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/secrets/{secretId}/variables (the `ListSecretVariables` operationId).
+	ListSecretVariables(ctx context.Context, workspaceID WorkspaceID, secretID SecretID, params *ListSecretVariablesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListVersions List a secret's versions, newest first.
 	//
 	// Corresponds with GET /workspaces/{workspaceId}/secrets/{secretId}/versions (the `ListVersions` operationId).
@@ -10043,6 +10211,42 @@ type ClientInterface interface {
 	//
 	// Corresponds with PUT /workspaces/{workspaceId}/uploads/{uploadId}/content (the `WriteUpload` operationId).
 	WriteUploadWithBody(ctx context.Context, workspaceID WorkspaceID, uploadID UploadPath, params *WriteUploadParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ConvertVariablesWithBody Turn published variables into secrets, or variables that refer to secrets into plaintext.
+	//
+	// Publishes one revision, or adds the conversions to an open draft of the caller. Everything succeeds together or nothing changes, and the error details name each variable that caused a failure. Converting to `secret` needs `secret.write` at each place. Converting to `plaintext` needs `secret.reveal` at each place, and a `confirmation` from the preview. Without a valid one it fails with `confirmation_required`, and with `confirmation_stale` if anything that the confirmation covers has changed.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/variables/conversions (the `ConvertVariables` operationId).
+	ConvertVariablesWithBody(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ConvertVariables Turn published variables into secrets, or variables that refer to secrets into plaintext.
+	//
+	// Publishes one revision, or adds the conversions to an open draft of the caller. Everything succeeds together or nothing changes, and the error details name each variable that caused a failure. Converting to `secret` needs `secret.write` at each place. Converting to `plaintext` needs `secret.reveal` at each place, and a `confirmation` from the preview. Without a valid one it fails with `confirmation_required`, and with `confirmation_stale` if anything that the confirmation covers has changed.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/variables/conversions (the `ConvertVariables` operationId).
+	ConvertVariables(ctx context.Context, workspaceID WorkspaceID, body ConvertVariablesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PreviewVariableConversionWithBody Show what a conversion of variables would do.
+	//
+	// Never contains a value. For `plaintext` it returns a confirmation if nothing blocks the conversion. The confirmation covers exactly these variables, their secret versions, the present revision, and the draft. It works once, for this caller, and for ten minutes.
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/variables/conversions/preview (the `PreviewVariableConversion` operationId).
+	PreviewVariableConversionWithBody(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PreviewVariableConversion Show what a conversion of variables would do.
+	//
+	// Never contains a value. For `plaintext` it returns a confirmation if nothing blocks the conversion. The confirmation covers exactly these variables, their secret versions, the present revision, and the draft. It works once, for this caller, and for ten minutes.
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/variables/conversions/preview (the `PreviewVariableConversion` operationId).
+	PreviewVariableConversion(ctx context.Context, workspaceID WorkspaceID, body PreviewVariableConversionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// ListWebhooks List the endpoints that are told about events, and whether they accept them.
 	//
@@ -15262,6 +15466,23 @@ func (c *Client) ListSecretUsage(ctx context.Context, workspaceID WorkspaceID, s
 	return c.Client.Do(req)
 }
 
+// ListSecretVariables List the published variables that refer to a secret.
+//
+// Lists only the variables that the caller can read.
+//
+// Corresponds with GET /workspaces/{workspaceId}/secrets/{secretId}/variables (the `ListSecretVariables` operationId).
+func (c *Client) ListSecretVariables(ctx context.Context, workspaceID WorkspaceID, secretID SecretID, params *ListSecretVariablesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListSecretVariablesRequest(c.Server, workspaceID, secretID, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // ListVersions List a secret's versions, newest first.
 //
 // Corresponds with GET /workspaces/{workspaceId}/secrets/{secretId}/versions (the `ListVersions` operationId).
@@ -15968,6 +16189,82 @@ func (c *Client) CompleteUpload(ctx context.Context, workspaceID WorkspaceID, up
 // Corresponds with PUT /workspaces/{workspaceId}/uploads/{uploadId}/content (the `WriteUpload` operationId).
 func (c *Client) WriteUploadWithBody(ctx context.Context, workspaceID WorkspaceID, uploadID UploadPath, params *WriteUploadParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewWriteUploadRequestWithBody(c.Server, workspaceID, uploadID, params, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ConvertVariablesWithBody Turn published variables into secrets, or variables that refer to secrets into plaintext.
+//
+// Publishes one revision, or adds the conversions to an open draft of the caller. Everything succeeds together or nothing changes, and the error details name each variable that caused a failure. Converting to `secret` needs `secret.write` at each place. Converting to `plaintext` needs `secret.reveal` at each place, and a `confirmation` from the preview. Without a valid one it fails with `confirmation_required`, and with `confirmation_stale` if anything that the confirmation covers has changed.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/variables/conversions (the `ConvertVariables` operationId).
+func (c *Client) ConvertVariablesWithBody(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewConvertVariablesRequestWithBody(c.Server, workspaceID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ConvertVariables Turn published variables into secrets, or variables that refer to secrets into plaintext.
+//
+// Publishes one revision, or adds the conversions to an open draft of the caller. Everything succeeds together or nothing changes, and the error details name each variable that caused a failure. Converting to `secret` needs `secret.write` at each place. Converting to `plaintext` needs `secret.reveal` at each place, and a `confirmation` from the preview. Without a valid one it fails with `confirmation_required`, and with `confirmation_stale` if anything that the confirmation covers has changed.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/variables/conversions (the `ConvertVariables` operationId).
+func (c *Client) ConvertVariables(ctx context.Context, workspaceID WorkspaceID, body ConvertVariablesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewConvertVariablesRequest(c.Server, workspaceID, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PreviewVariableConversionWithBody Show what a conversion of variables would do.
+//
+// Never contains a value. For `plaintext` it returns a confirmation if nothing blocks the conversion. The confirmation covers exactly these variables, their secret versions, the present revision, and the draft. It works once, for this caller, and for ten minutes.
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/variables/conversions/preview (the `PreviewVariableConversion` operationId).
+func (c *Client) PreviewVariableConversionWithBody(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPreviewVariableConversionRequestWithBody(c.Server, workspaceID, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PreviewVariableConversion Show what a conversion of variables would do.
+//
+// Never contains a value. For `plaintext` it returns a confirmation if nothing blocks the conversion. The confirmation covers exactly these variables, their secret versions, the present revision, and the draft. It works once, for this caller, and for ten minutes.
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /workspaces/{workspaceId}/variables/conversions/preview (the `PreviewVariableConversion` operationId).
+func (c *Client) PreviewVariableConversion(ctx context.Context, workspaceID WorkspaceID, body PreviewVariableConversionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPreviewVariableConversionRequest(c.Server, workspaceID, body)
 	if err != nil {
 		return nil, err
 	}
@@ -29004,6 +29301,86 @@ func NewListSecretUsageRequest(server string, workspaceID WorkspaceID, secretID 
 	return req, nil
 }
 
+// NewListSecretVariablesRequest constructs an http.Request for the ListSecretVariables method
+func NewListSecretVariablesRequest(server string, workspaceID WorkspaceID, secretID SecretID, params *ListSecretVariablesParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "secretId", secretID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/secrets/" + pathParam1 + "/variables"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Limit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "limit", *params.Limit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Cursor != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "cursor", *params.Cursor, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewListVersionsRequest constructs an http.Request for the ListVersions method
 func NewListVersionsRequest(server string, workspaceID WorkspaceID, secretID SecretID, params *ListVersionsParams) (*http.Request, error) {
 	var err error
@@ -30921,6 +31298,100 @@ func NewWriteUploadRequestWithBody(server string, workspaceID WorkspaceID, uploa
 		}
 
 	}
+
+	return req, nil
+}
+
+// NewConvertVariablesRequest calls the generic ConvertVariables builder with application/json body
+func NewConvertVariablesRequest(server string, workspaceID WorkspaceID, body ConvertVariablesJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewConvertVariablesRequestWithBody(server, workspaceID, "application/json", bodyReader)
+}
+
+// NewConvertVariablesRequestWithBody constructs an http.Request for the ConvertVariables method, with any body, and a specified content type
+func NewConvertVariablesRequestWithBody(server string, workspaceID WorkspaceID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/variables/conversions"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewPreviewVariableConversionRequest calls the generic PreviewVariableConversion builder with application/json body
+func NewPreviewVariableConversionRequest(server string, workspaceID WorkspaceID, body PreviewVariableConversionJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPreviewVariableConversionRequestWithBody(server, workspaceID, "application/json", bodyReader)
+}
+
+// NewPreviewVariableConversionRequestWithBody constructs an http.Request for the PreviewVariableConversion method, with any body, and a specified content type
+func NewPreviewVariableConversionRequestWithBody(server string, workspaceID WorkspaceID, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "workspaceId", workspaceID, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: "uuid"})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/workspaces/" + pathParam0 + "/variables/conversions/preview"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -33834,6 +34305,15 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /workspaces/{workspaceId}/secrets/{secretId}/usage (the `ListSecretUsage` operationId).
 	ListSecretUsageWithResponse(ctx context.Context, workspaceID WorkspaceID, secretID SecretID, params *ListSecretUsageParams, reqEditors ...RequestEditorFn) (*ListSecretUsageResponse, error)
 
+	// ListSecretVariablesWithResponse List the published variables that refer to a secret.
+	//
+	// Lists only the variables that the caller can read.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /workspaces/{workspaceId}/secrets/{secretId}/variables (the `ListSecretVariables` operationId).
+	ListSecretVariablesWithResponse(ctx context.Context, workspaceID WorkspaceID, secretID SecretID, params *ListSecretVariablesParams, reqEditors ...RequestEditorFn) (*ListSecretVariablesResponse, error)
+
 	// ListVersionsWithResponse List a secret's versions, newest first.
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -34173,6 +34653,42 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with PUT /workspaces/{workspaceId}/uploads/{uploadId}/content (the `WriteUpload` operationId).
 	WriteUploadWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, uploadID UploadPath, params *WriteUploadParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*WriteUploadResponse, error)
+
+	// ConvertVariablesWithBodyWithResponse Turn published variables into secrets, or variables that refer to secrets into plaintext.
+	//
+	// Publishes one revision, or adds the conversions to an open draft of the caller. Everything succeeds together or nothing changes, and the error details name each variable that caused a failure. Converting to `secret` needs `secret.write` at each place. Converting to `plaintext` needs `secret.reveal` at each place, and a `confirmation` from the preview. Without a valid one it fails with `confirmation_required`, and with `confirmation_stale` if anything that the confirmation covers has changed.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/variables/conversions (the `ConvertVariables` operationId).
+	ConvertVariablesWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ConvertVariablesResponse, error)
+
+	// ConvertVariablesWithResponse Turn published variables into secrets, or variables that refer to secrets into plaintext.
+	//
+	// Publishes one revision, or adds the conversions to an open draft of the caller. Everything succeeds together or nothing changes, and the error details name each variable that caused a failure. Converting to `secret` needs `secret.write` at each place. Converting to `plaintext` needs `secret.reveal` at each place, and a `confirmation` from the preview. Without a valid one it fails with `confirmation_required`, and with `confirmation_stale` if anything that the confirmation covers has changed.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/variables/conversions (the `ConvertVariables` operationId).
+	ConvertVariablesWithResponse(ctx context.Context, workspaceID WorkspaceID, body ConvertVariablesJSONRequestBody, reqEditors ...RequestEditorFn) (*ConvertVariablesResponse, error)
+
+	// PreviewVariableConversionWithBodyWithResponse Show what a conversion of variables would do.
+	//
+	// Never contains a value. For `plaintext` it returns a confirmation if nothing blocks the conversion. The confirmation covers exactly these variables, their secret versions, the present revision, and the draft. It works once, for this caller, and for ten minutes.
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/variables/conversions/preview (the `PreviewVariableConversion` operationId).
+	PreviewVariableConversionWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PreviewVariableConversionResponse, error)
+
+	// PreviewVariableConversionWithResponse Show what a conversion of variables would do.
+	//
+	// Never contains a value. For `plaintext` it returns a confirmation if nothing blocks the conversion. The confirmation covers exactly these variables, their secret versions, the present revision, and the draft. It works once, for this caller, and for ten minutes.
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /workspaces/{workspaceId}/variables/conversions/preview (the `PreviewVariableConversion` operationId).
+	PreviewVariableConversionWithResponse(ctx context.Context, workspaceID WorkspaceID, body PreviewVariableConversionJSONRequestBody, reqEditors ...RequestEditorFn) (*PreviewVariableConversionResponse, error)
 
 	// ListWebhooksWithResponse List the endpoints that are told about events, and whether they accept them.
 	//
@@ -44673,6 +45189,54 @@ func (r ListSecretUsageResponse) ContentType() string {
 	return ""
 }
 
+type ListSecretVariablesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *EntryPage
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListSecretVariablesResponse) GetJSON200() *EntryPage {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ListSecretVariablesResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ListSecretVariablesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListSecretVariablesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListSecretVariablesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListSecretVariablesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListVersionsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -46216,6 +46780,102 @@ func (r WriteUploadResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r WriteUploadResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ConvertVariablesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON201 the response for an HTTP 201 `application/json` response
+	JSON201 *Conversion
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON201 returns the response for an HTTP 201 `application/json` response
+func (r ConvertVariablesResponse) GetJSON201() *Conversion {
+	return r.JSON201
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r ConvertVariablesResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r ConvertVariablesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ConvertVariablesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ConvertVariablesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ConvertVariablesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PreviewVariableConversionResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ConversionPreview
+	// JSONDefault the response for an HTTP default `application/json` response
+	JSONDefault *Error
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PreviewVariableConversionResponse) GetJSON200() *ConversionPreview {
+	return r.JSON200
+}
+
+// GetJSONDefault returns the response for an HTTP default `application/json` response
+func (r PreviewVariableConversionResponse) GetJSONDefault() *Error {
+	return r.JSONDefault
+}
+
+// GetBody returns the raw response body bytes
+func (r PreviewVariableConversionResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PreviewVariableConversionResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PreviewVariableConversionResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PreviewVariableConversionResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -50822,6 +51482,21 @@ func (c *ClientWithResponses) ListSecretUsageWithResponse(ctx context.Context, w
 	return ParseListSecretUsageResponse(rsp)
 }
 
+// ListSecretVariablesWithResponse List the published variables that refer to a secret.
+//
+// Lists only the variables that the caller can read.
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /workspaces/{workspaceId}/secrets/{secretId}/variables (the `ListSecretVariables` operationId).
+func (c *ClientWithResponses) ListSecretVariablesWithResponse(ctx context.Context, workspaceID WorkspaceID, secretID SecretID, params *ListSecretVariablesParams, reqEditors ...RequestEditorFn) (*ListSecretVariablesResponse, error) {
+	rsp, err := c.ListSecretVariables(ctx, workspaceID, secretID, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListSecretVariablesResponse(rsp)
+}
+
 // ListVersionsWithResponse List a secret's versions, newest first.
 //
 // Returns a wrapper object for the known response body format(s).
@@ -51412,6 +52087,66 @@ func (c *ClientWithResponses) WriteUploadWithBodyWithResponse(ctx context.Contex
 		return nil, err
 	}
 	return ParseWriteUploadResponse(rsp)
+}
+
+// ConvertVariablesWithBodyWithResponse Turn published variables into secrets, or variables that refer to secrets into plaintext.
+//
+// Publishes one revision, or adds the conversions to an open draft of the caller. Everything succeeds together or nothing changes, and the error details name each variable that caused a failure. Converting to `secret` needs `secret.write` at each place. Converting to `plaintext` needs `secret.reveal` at each place, and a `confirmation` from the preview. Without a valid one it fails with `confirmation_required`, and with `confirmation_stale` if anything that the confirmation covers has changed.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/variables/conversions (the `ConvertVariables` operationId).
+func (c *ClientWithResponses) ConvertVariablesWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ConvertVariablesResponse, error) {
+	rsp, err := c.ConvertVariablesWithBody(ctx, workspaceID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseConvertVariablesResponse(rsp)
+}
+
+// ConvertVariablesWithResponse Turn published variables into secrets, or variables that refer to secrets into plaintext.
+//
+// Publishes one revision, or adds the conversions to an open draft of the caller. Everything succeeds together or nothing changes, and the error details name each variable that caused a failure. Converting to `secret` needs `secret.write` at each place. Converting to `plaintext` needs `secret.reveal` at each place, and a `confirmation` from the preview. Without a valid one it fails with `confirmation_required`, and with `confirmation_stale` if anything that the confirmation covers has changed.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/variables/conversions (the `ConvertVariables` operationId).
+func (c *ClientWithResponses) ConvertVariablesWithResponse(ctx context.Context, workspaceID WorkspaceID, body ConvertVariablesJSONRequestBody, reqEditors ...RequestEditorFn) (*ConvertVariablesResponse, error) {
+	rsp, err := c.ConvertVariables(ctx, workspaceID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseConvertVariablesResponse(rsp)
+}
+
+// PreviewVariableConversionWithBodyWithResponse Show what a conversion of variables would do.
+//
+// Never contains a value. For `plaintext` it returns a confirmation if nothing blocks the conversion. The confirmation covers exactly these variables, their secret versions, the present revision, and the draft. It works once, for this caller, and for ten minutes.
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/variables/conversions/preview (the `PreviewVariableConversion` operationId).
+func (c *ClientWithResponses) PreviewVariableConversionWithBodyWithResponse(ctx context.Context, workspaceID WorkspaceID, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PreviewVariableConversionResponse, error) {
+	rsp, err := c.PreviewVariableConversionWithBody(ctx, workspaceID, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePreviewVariableConversionResponse(rsp)
+}
+
+// PreviewVariableConversionWithResponse Show what a conversion of variables would do.
+//
+// Never contains a value. For `plaintext` it returns a confirmation if nothing blocks the conversion. The confirmation covers exactly these variables, their secret versions, the present revision, and the draft. It works once, for this caller, and for ten minutes.
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /workspaces/{workspaceId}/variables/conversions/preview (the `PreviewVariableConversion` operationId).
+func (c *ClientWithResponses) PreviewVariableConversionWithResponse(ctx context.Context, workspaceID WorkspaceID, body PreviewVariableConversionJSONRequestBody, reqEditors ...RequestEditorFn) (*PreviewVariableConversionResponse, error) {
+	rsp, err := c.PreviewVariableConversion(ctx, workspaceID, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePreviewVariableConversionResponse(rsp)
 }
 
 // ListWebhooksWithResponse List the endpoints that are told about events, and whether they accept them.
@@ -58825,6 +59560,39 @@ func ParseListSecretUsageResponse(rsp *http.Response) (*ListSecretUsageResponse,
 	return response, nil
 }
 
+// ParseListSecretVariablesResponse parses an HTTP response from a ListSecretVariablesWithResponse call
+func ParseListSecretVariablesResponse(rsp *http.Response) (*ListSecretVariablesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListSecretVariablesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest EntryPage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseListVersionsResponse parses an HTTP response from a ListVersionsWithResponse call
 func ParseListVersionsResponse(rsp *http.Response) (*ListVersionsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -59874,6 +60642,72 @@ func ParseWriteUploadResponse(rsp *http.Response) (*WriteUploadResponse, error) 
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest Upload
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseConvertVariablesResponse parses an HTTP response from a ConvertVariablesWithResponse call
+func ParseConvertVariablesResponse(rsp *http.Response) (*ConvertVariablesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ConvertVariablesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 201:
+		var dest Conversion
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON201 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && true:
+		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSONDefault = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePreviewVariableConversionResponse parses an HTTP response from a PreviewVariableConversionWithResponse call
+func ParsePreviewVariableConversionResponse(rsp *http.Response) (*PreviewVariableConversionResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PreviewVariableConversionResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ConversionPreview
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

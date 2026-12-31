@@ -130,7 +130,7 @@ history or changing permissions unexpectedly.
 - [x] Master key rotation without downtime
 - [ ] Shared detection of credentials, with inherited rules, mappings, and exceptions
 - [ ] Credentials caught in files, patches, variables, imports, and uploads before they are stored
-- [ ] Conversion of variables into secrets and back, one at a time and in bulk
+- [x] Conversion of variables into secrets and back, one at a time and in bulk
 - [ ] External secret stores
 
 **Complete when** property and fuzz tests hold for every format, and a scan of logs, errors, events, audit records, and

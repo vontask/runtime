@@ -34,6 +34,7 @@ its own.
 | `inspect` | No | One resource, with an application's targets, a draft's changes, or what a waiting deployment needs |
 | `read_configuration` | No | Effective files, variables, and workload with their origins, or one file's content |
 | `preview_draft` | No | Changes, affected applications, violations, conflicts, readiness, and one application's diff |
+| `preview_conversion` | No | What converting variables between plaintext and secrets affects, and the confirmation that exposing needs |
 | `inspect_proposal` | No | A proposal, its digests and requirements, changes, and decisions |
 | `read_policies` | No | Policies, or those that apply at one place |
 | `follow` | No | Wait for a deployment or operation, with progress |
@@ -43,6 +44,7 @@ its own.
 | `create_draft` | Adds | Start a draft |
 | `edit_draft` | Destructive | Set, delete, or remove a change, including a reference to an uploaded asset, or discard the draft |
 | `publish_draft` | Destructive | Publish a draft, where no policy requires a proposal |
+| `convert_variables` | Destructive | Convert variables between plaintext and secrets |
 | `submit_proposal` | Adds | Submit a draft for review |
 | `decide` | Destructive | Approve, reject, or comment on a proposal, or approve or reject a waiting deployment |
 | `publish_proposal` | Destructive | Publish an approved proposal |
@@ -69,6 +71,9 @@ Use the command line for those, or the dashboard where it has them.
   must be narrow.
 - No tool returns a secret that Runtime manages. Variables show which secret they refer to, and `read_file` refuses a
   file that Runtime wrote variables into, even if the credential may reveal secrets.
+- `convert_variables` refuses to expose a value without a confirmation from `preview_conversion`. The two are separate
+  tools, so that a person sees the affected variables and applications and a client can ask before the second call.
+  Neither returns a value. An exposed one is ordinary configuration afterwards, which `read_configuration` shows.
 - An application can still print a secret or write one to a file of its own. Grant `console.read` and `file.read` to an
   assistant only if it may see what the application knows.
 - A failed call returns `{"error": {"code", "message", "nextStep", "requestId"}}`. A publication that needs approval

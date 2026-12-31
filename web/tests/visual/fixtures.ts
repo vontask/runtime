@@ -960,6 +960,86 @@ export const secrets: Schema<"Secret">[] = [
     updatedAt: ago(60 * 24 * (index * 9 + 1)),
 }));
 
+const CREDENTIAL = {
+    entryId: entries[13]!.id,
+    name: "DATABASE_PASSWORD",
+    scopeId: apps.north.id,
+    environmentId: production.id,
+};
+
+const SINK = {entryId: entries[2]!.id, name: "LOG_SINK", scopeId: root.id};
+
+function affect(app: App, inherited: boolean): Schema<"ConversionApplication"> {
+    return {
+        applicationId: apps[app].id,
+        applicationPath: apps[app].path,
+        environmentId: production.id,
+        inherited,
+        files: [],
+        workload: true,
+    };
+}
+
+/** Turning a secret into plaintext, as its preview shows it. */
+export const exposure: Schema<"ConversionPreview"> = {
+    to: "plaintext",
+    baseRevision: 48,
+    violations: [],
+    confirmation: "EXAMPLECONFIRMATION",
+    items: [{
+        ...CREDENTIAL,
+        mandatory: false,
+        secret: {id: uuid("secret/database"), name: "northreach-database", version: 3},
+        applicationCount: 1,
+        applications: [affect("north", false)],
+        blockers: [],
+    }],
+};
+
+/** Turning two inherited variables into secrets, as its preview shows it. */
+export const shielding: Schema<"ConversionPreview"> = {
+    to: "secret",
+    baseRevision: 48,
+    violations: [],
+    items: [
+        {
+            entryId: entries[1]!.id,
+            name: "TZ",
+            scopeId: root.id,
+            mandatory: false,
+            applicationCount: 3,
+            applications: [affect("north", true), affect("south", true), affect("arena", true)],
+            blockers: [],
+        },
+        {
+            ...SINK,
+            mandatory: true,
+            applicationCount: 3,
+            applications: [affect("north", true), affect("south", true), affect("arena", true)],
+            blockers: [],
+        },
+    ],
+};
+
+export const protection: Schema<"Conversion"> = {
+    to: "secret",
+    revision: {...revisions[0]!, number: 49, message: "Turn variables into secrets", changeCount: 2},
+    items: [
+        {
+            entryId: entries[1]!.id,
+            name: "TZ",
+            scopeId: root.id,
+            secret: {id: uuid("secret/zone"), name: "TZ", version: 1},
+            history: {revisionNumbers: [3], revisionCount: 1, draftCount: 0, releaseCount: 41},
+        },
+        {
+            ...SINK,
+            secret: {id: uuid("secret/sink"), name: "LOG_SINK", version: 1},
+            history: {revisionNumbers: [12, 5], revisionCount: 2, draftCount: 1, releaseCount: 36},
+        },
+    ],
+};
+
 export const versions: Schema<"Version">[] = [3, 2, 1].map(version => ({
     version,
     author: version === 2 ? jonas : mira,

@@ -361,6 +361,24 @@ func (e ConsoleLineStream) Valid() bool {
 	}
 }
 
+// Defines values for ConversionTarget.
+const (
+	ConversionPlaintext ConversionTarget = "plaintext"
+	ConversionSecret    ConversionTarget = "secret"
+)
+
+// Valid indicates whether the value is a known member of the ConversionTarget enum.
+func (e ConversionTarget) Valid() bool {
+	switch e {
+	case ConversionPlaintext:
+		return true
+	case ConversionSecret:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DecisionAction.
 const (
 	DecisionApproved   DecisionAction = "approved"
@@ -2717,8 +2735,11 @@ type CapacityReasonCode string
 // Change defines model for Change.
 type Change struct {
 	// Asset One exact version of an asset. The caller must be able to read that version.
-	Asset  *AssetReference `json:"asset,omitempty"`
-	Delete bool            `json:"delete"`
+	Asset *AssetReference `json:"asset,omitempty"`
+
+	// Conversion What a variable becomes: a reference to an encrypted secret, or a value that everyone who reads configuration can see. A draft that converts a variable holds no value. For `plaintext` its source names the exact secret version, whose value is read when the draft is published. For `secret` it has no source.
+	Conversion *ConversionTarget `json:"conversion,omitempty"`
+	Delete     bool              `json:"delete"`
 
 	// EntryID The published entry this change replaces or deletes.
 	EntryID       *openapi_types.UUID  `json:"entryId,omitempty"`
@@ -2855,6 +2876,124 @@ type ContentRetention struct {
 	ReleaseDays   *int `json:"releaseDays,omitempty"`
 	RevisionCount *int `json:"revisionCount,omitempty"`
 	RevisionDays  *int `json:"revisionDays,omitempty"`
+}
+
+// Conversion Either `revision` or `draftId` is set.
+type Conversion struct {
+	DraftID  *openapi_types.UUID `json:"draftId,omitempty"`
+	Items    []ConvertedVariable `json:"items"`
+	Revision *Revision           `json:"revision,omitempty"`
+
+	// To What a variable becomes: a reference to an encrypted secret, or a value that everyone who reads configuration can see. A draft that converts a variable holds no value. For `plaintext` its source names the exact secret version, whose value is read when the draft is published. For `secret` it has no source.
+	To ConversionTarget `json:"to"`
+}
+
+// ConversionApplication defines model for ConversionApplication.
+type ConversionApplication struct {
+	ApplicationID   openapi_types.UUID `json:"applicationId"`
+	ApplicationPath string             `json:"applicationPath"`
+	EnvironmentID   openapi_types.UUID `json:"environmentId"`
+
+	// Files Template files that refer to the variable.
+	Files []string `json:"files"`
+
+	// Inherited Whether the variable is defined above the application.
+	Inherited bool `json:"inherited"`
+
+	// Workload Whether the workload refers to the variable.
+	Workload bool `json:"workload"`
+}
+
+// ConversionBlocker defines model for ConversionBlocker.
+type ConversionBlocker struct {
+	Code    string `json:"code"`
+	Message string `json:"message"`
+}
+
+// ConversionCreate defines model for ConversionCreate.
+type ConversionCreate struct {
+	// Confirmation Required for `plaintext`.
+	Confirmation *string `json:"confirmation,omitempty"`
+
+	// DraftID Add the conversions to this draft instead of publishing them.
+	DraftID  *openapi_types.UUID  `json:"draftId,omitempty"`
+	EntryIds []openapi_types.UUID `json:"entryIds"`
+
+	// Message The message of the revision.
+	Message *string `json:"message,omitempty"`
+
+	// To What a variable becomes: a reference to an encrypted secret, or a value that everyone who reads configuration can see. A draft that converts a variable holds no value. For `plaintext` its source names the exact secret version, whose value is read when the draft is published. For `secret` it has no source.
+	To ConversionTarget `json:"to"`
+}
+
+// ConversionHistory Places that keep the plaintext of a protected variable and cannot be changed.
+type ConversionHistory struct {
+	DraftCount    int `json:"draftCount"`
+	ReleaseCount  int `json:"releaseCount"`
+	RevisionCount int `json:"revisionCount"`
+
+	// RevisionNumbers The latest 100 revisions that published the value, newest first.
+	RevisionNumbers []int64 `json:"revisionNumbers"`
+}
+
+// ConversionItem defines model for ConversionItem.
+type ConversionItem struct {
+	// ApplicationCount Applications and environments in which this definition has effect.
+	ApplicationCount int `json:"applicationCount"`
+
+	// Applications The first 100 of them.
+	Applications  []ConversionApplication `json:"applications"`
+	Blockers      []ConversionBlocker     `json:"blockers"`
+	EntryID       openapi_types.UUID      `json:"entryId"`
+	EnvironmentID *openapi_types.UUID     `json:"environmentId,omitempty"`
+
+	// History Places that keep the plaintext of a protected variable and cannot be changed.
+	History   *ConversionHistory `json:"history,omitempty"`
+	Mandatory bool               `json:"mandatory"`
+	Name      string             `json:"name"`
+	ScopeID   openapi_types.UUID `json:"scopeId"`
+	Secret    *SecretReference   `json:"secret,omitempty"`
+}
+
+// ConversionPreview defines model for ConversionPreview.
+type ConversionPreview struct {
+	BaseRevision int64 `json:"baseRevision"`
+
+	// Confirmation Absent for `secret` and while something blocks the conversion.
+	Confirmation          *string          `json:"confirmation,omitempty"`
+	ConfirmationExpiresAt *time.Time       `json:"confirmationExpiresAt,omitempty"`
+	Items                 []ConversionItem `json:"items"`
+
+	// To What a variable becomes: a reference to an encrypted secret, or a value that everyone who reads configuration can see. A draft that converts a variable holds no value. For `plaintext` its source names the exact secret version, whose value is read when the draft is published. For `secret` it has no source.
+	To ConversionTarget `json:"to"`
+
+	// Violations Reasons why the configuration could not be resolved afterwards. An introduced one blocks the conversion.
+	Violations []Violation `json:"violations"`
+}
+
+// ConversionPreviewCreate defines model for ConversionPreviewCreate.
+type ConversionPreviewCreate struct {
+	// DraftID Add the conversions to this draft instead of publishing them.
+	DraftID  *openapi_types.UUID  `json:"draftId,omitempty"`
+	EntryIds []openapi_types.UUID `json:"entryIds"`
+
+	// To What a variable becomes: a reference to an encrypted secret, or a value that everyone who reads configuration can see. A draft that converts a variable holds no value. For `plaintext` its source names the exact secret version, whose value is read when the draft is published. For `secret` it has no source.
+	To ConversionTarget `json:"to"`
+}
+
+// ConversionTarget What a variable becomes: a reference to an encrypted secret, or a value that everyone who reads configuration can see. A draft that converts a variable holds no value. For `plaintext` its source names the exact secret version, whose value is read when the draft is published. For `secret` it has no source.
+type ConversionTarget string
+
+// ConvertedVariable defines model for ConvertedVariable.
+type ConvertedVariable struct {
+	EntryID       openapi_types.UUID  `json:"entryId"`
+	EnvironmentID *openapi_types.UUID `json:"environmentId,omitempty"`
+
+	// History Places that keep the plaintext of a protected variable and cannot be changed.
+	History *ConversionHistory `json:"history,omitempty"`
+	Name    string             `json:"name"`
+	ScopeID openapi_types.UUID `json:"scopeId"`
+	Secret  *SecretReference   `json:"secret,omitempty"`
 }
 
 // Crash defines model for Crash.
@@ -3143,8 +3282,11 @@ type DiffVariable struct {
 
 	// Before Exactly one of `literal` and `secret` is set.
 	Before *VariableSource `json:"before,omitempty"`
-	Name   string          `json:"name"`
-	Status DiffStatus      `json:"status"`
+
+	// Conversion What a variable becomes: a reference to an encrypted secret, or a value that everyone who reads configuration can see. A draft that converts a variable holds no value. For `plaintext` its source names the exact secret version, whose value is read when the draft is published. For `secret` it has no source.
+	Conversion *ConversionTarget `json:"conversion,omitempty"`
+	Name       string            `json:"name"`
+	Status     DiffStatus        `json:"status"`
 }
 
 // DisplayName defines model for DisplayName.
@@ -3255,8 +3397,10 @@ type EffectivePolicy struct {
 
 // EffectiveVariable defines model for EffectiveVariable.
 type EffectiveVariable struct {
-	Name       string     `json:"name"`
-	Provenance Provenance `json:"provenance"`
+	// Conversion What a variable becomes: a reference to an encrypted secret, or a value that everyone who reads configuration can see. A draft that converts a variable holds no value. For `plaintext` its source names the exact secret version, whose value is read when the draft is published. For `secret` it has no source.
+	Conversion *ConversionTarget `json:"conversion,omitempty"`
+	Name       string            `json:"name"`
+	Provenance Provenance        `json:"provenance"`
 
 	// Source Exactly one of `literal` and `secret` is set.
 	Source VariableSource `json:"source"`
@@ -5248,7 +5392,10 @@ type Secret struct {
 	LatestVersion int                 `json:"latestVersion"`
 	Name          string              `json:"name"`
 	ScopeID       openapi_types.UUID  `json:"scopeId"`
-	UpdatedAt     time.Time           `json:"updatedAt"`
+
+	// Unused Whether no published variable refers to it. Releases may still use its versions.
+	Unused    *bool     `json:"unused,omitempty"`
+	UpdatedAt time.Time `json:"updatedAt"`
 }
 
 // SecretCreate defines model for SecretCreate.
@@ -7131,6 +7278,14 @@ type ListSecretUsageParams struct {
 	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
 }
 
+// ListSecretVariablesParams defines parameters for ListSecretVariables.
+type ListSecretVariablesParams struct {
+	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
+
+	// Cursor The `nextCursor` of the previous page.
+	Cursor *Cursor `form:"cursor,omitempty" json:"cursor,omitempty"`
+}
+
 // ListVersionsParams defines parameters for ListVersions.
 type ListVersionsParams struct {
 	Limit *Limit `form:"limit,omitempty" json:"limit,omitempty"`
@@ -7495,6 +7650,12 @@ type CompleteTransferJSONRequestBody = TransferComplete
 
 // CreateUploadJSONRequestBody defines body for CreateUpload for application/json ContentType.
 type CreateUploadJSONRequestBody = UploadCreate
+
+// ConvertVariablesJSONRequestBody defines body for ConvertVariables for application/json ContentType.
+type ConvertVariablesJSONRequestBody = ConversionCreate
+
+// PreviewVariableConversionJSONRequestBody defines body for PreviewVariableConversion for application/json ContentType.
+type PreviewVariableConversionJSONRequestBody = ConversionPreviewCreate
 
 // CreateWebhookJSONRequestBody defines body for CreateWebhook for application/json ContentType.
 type CreateWebhookJSONRequestBody = WebhookCreate
@@ -8167,6 +8328,9 @@ type ServerInterface interface {
 	// ListSecretUsage List the applications that use a secret and whether they have its newest version.
 	// (GET /workspaces/{workspaceId}/secrets/{secretId}/usage)
 	ListSecretUsage(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, secretID SecretID, params ListSecretUsageParams)
+	// ListSecretVariables List the published variables that refer to a secret.
+	// (GET /workspaces/{workspaceId}/secrets/{secretId}/variables)
+	ListSecretVariables(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, secretID SecretID, params ListSecretVariablesParams)
 	// ListVersions List a secret's versions, newest first.
 	// (GET /workspaces/{workspaceId}/secrets/{secretId}/versions)
 	ListVersions(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, secretID SecretID, params ListVersionsParams)
@@ -8266,6 +8430,12 @@ type ServerInterface interface {
 	// WriteUpload Send the next part.
 	// (PUT /workspaces/{workspaceId}/uploads/{uploadId}/content)
 	WriteUpload(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID, uploadID UploadPath, params WriteUploadParams)
+	// ConvertVariables Turn published variables into secrets, or variables that refer to secrets into plaintext.
+	// (POST /workspaces/{workspaceId}/variables/conversions)
+	ConvertVariables(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID)
+	// PreviewVariableConversion Show what a conversion of variables would do.
+	// (POST /workspaces/{workspaceId}/variables/conversions/preview)
+	PreviewVariableConversion(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID)
 	// ListWebhooks List the endpoints that are told about events, and whether they accept them.
 	// (GET /workspaces/{workspaceId}/webhooks)
 	ListWebhooks(w http.ResponseWriter, r *http.Request, workspaceID WorkspaceID)
@@ -18004,6 +18174,70 @@ func (siw *ServerInterfaceWrapper) ListSecretUsage(w http.ResponseWriter, r *htt
 	handler.ServeHTTP(w, r)
 }
 
+// ListSecretVariables operation middleware
+func (siw *ServerInterfaceWrapper) ListSecretVariables(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "secretId" -------------
+	var secretID SecretID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "secretId", r.PathValue("secretId"), &secretID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "secretId", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListSecretVariablesParams
+
+	// ------------- Optional query parameter "limit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "limit", r.URL.Query(), &params.Limit, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "limit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "limit", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "cursor" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "cursor", r.URL.Query(), &params.Cursor, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "cursor"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "cursor", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListSecretVariables(w, r, workspaceID, secretID, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListVersions operation middleware
 func (siw *ServerInterfaceWrapper) ListVersions(w http.ResponseWriter, r *http.Request) {
 
@@ -19540,6 +19774,58 @@ func (siw *ServerInterfaceWrapper) WriteUpload(w http.ResponseWriter, r *http.Re
 	handler.ServeHTTP(w, r)
 }
 
+// ConvertVariables operation middleware
+func (siw *ServerInterfaceWrapper) ConvertVariables(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ConvertVariables(w, r, workspaceID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PreviewVariableConversion operation middleware
+func (siw *ServerInterfaceWrapper) PreviewVariableConversion(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "workspaceId" -------------
+	var workspaceID WorkspaceID
+
+	err = runtime.BindStyledParameterWithOptions("simple", "workspaceId", r.PathValue("workspaceId"), &workspaceID, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "uuid", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "workspaceId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PreviewVariableConversion(w, r, workspaceID)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // ListWebhooks operation middleware
 func (siw *ServerInterfaceWrapper) ListWebhooks(w http.ResponseWriter, r *http.Request) {
 
@@ -20112,6 +20398,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/secrets/{secretId}/versions", wrapper.ListVersions)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/secrets/{secretId}/versions", wrapper.CreateVersion)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/secrets/{secretId}/versions/{version}/reveal", wrapper.RevealVersion)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/secrets/{secretId}/variables", wrapper.ListSecretVariables)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/variables/conversions", wrapper.ConvertVariables)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/variables/conversions/preview", wrapper.PreviewVariableConversion)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/releases", wrapper.ListReleases)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/workspaces/{workspaceId}/releases", wrapper.CreateRelease)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/workspaces/{workspaceId}/releases/{releaseId}", wrapper.GetRelease)

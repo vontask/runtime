@@ -121,10 +121,12 @@ type imprint struct {
 
 	Workload []byte `json:"workload"`
 
-	// The last two are left out for other kinds, so approvals given before assets existed still match.
+	// The rest is left out where it does not apply, so approvals given before it existed still match.
 	Asset *uuid.UUID `json:"asset,omitempty"`
 
 	AssetVersion *int `json:"assetVersion,omitempty"`
+
+	Conversion *generated.ConversionTarget `json:"conversion,omitempty"`
 }
 
 func (proposal proposal) describePublication(request Request) (Publication, error) {
@@ -200,6 +202,7 @@ func digestContent(changes []record) (string, error) {
 
 			Asset:        change.asset.id,
 			AssetVersion: change.asset.version,
+			Conversion:   change.conversion,
 		}
 	}
 
@@ -279,11 +282,19 @@ func (snapshot *snapshot) compareOutcomes(target target, before resolve.Result, 
 }
 
 // digestVariables leaves out the version of a secret whose entry follows the newest one. Rotating it is not a
-// configuration change.
+// configuration change. A conversion is identified by what it does, because its reviewers never see the value.
 func (snapshot *snapshot) digestVariables(result resolve.Result) map[string]string {
 	digests := make(map[string]string, len(result.Variables))
 
 	for name, definition := range result.Variables {
+		origin := snapshot.origins[definition.Origin.EntryID]
+
+		if origin.conversion != nil {
+			digests[name] = release.HashContent([]byte(origin.describeConversion()))
+
+			continue
+		}
+
 		if definition.Literal != nil {
 			digests[name] = release.HashContent([]byte("literal\n" + *definition.Literal))
 
@@ -292,7 +303,7 @@ func (snapshot *snapshot) digestVariables(result resolve.Result) map[string]stri
 
 		reference := "secret\n" + definition.Secret.ID
 
-		if version := snapshot.origins[definition.Origin.EntryID].version; version != nil {
+		if version := origin.version; version != nil {
 			reference = fmt.Sprintf("%s\n%d", reference, *version)
 		}
 

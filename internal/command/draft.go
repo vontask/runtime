@@ -25,11 +25,11 @@ var drafts = view[client.Draft]{
 }
 
 var changes = view[client.Change]{
-	titles: []string{"ID", "KIND", "PATH", "SCOPE ID", "ENVIRONMENT ID", "DELETE"},
+	titles: []string{"ID", "KIND", "PATH", "SCOPE ID", "ENVIRONMENT ID", "DELETE", "BECOMES"},
 	row: func(item client.Change) []string {
 		return []string{
 			item.ID.String(), string(item.Kind), item.Path, item.ScopeID.String(), optional(item.EnvironmentID),
-			fmt.Sprint(item.Delete),
+			fmt.Sprint(item.Delete), optional(item.Conversion),
 		}
 	},
 	name: func(item client.Change) string { return item.ID.String() },
@@ -675,7 +675,13 @@ func (cli *console) difference(result record[client.Diff]) error {
 	}
 
 	for _, variable := range result.value.Variables {
-		rows = append(rows, []string{string(variable.Status), "variable", variable.Name})
+		status := string(variable.Status)
+
+		if variable.Conversion != nil {
+			status = "becomes " + string(*variable.Conversion)
+		}
+
+		rows = append(rows, []string{status, "variable", variable.Name})
 	}
 
 	if result.value.WorkloadChanged {

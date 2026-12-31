@@ -65,6 +65,13 @@ type record struct {
 	asset assetRecord
 
 	updated *time.Time
+
+	// conversion is set for a draft's intention to convert a variable. It names what the variable becomes.
+	conversion *generated.ConversionTarget
+
+	// disclosed is the value that a conversion to plaintext would expose. It is only read to check and to publish the
+	// conversion, and must never be stored in a draft or returned.
+	disclosed *string
 }
 
 // assetRecord is the asset version that an entry pins. Every field is nil for other kinds.
@@ -94,10 +101,11 @@ const (
 		LEFT JOIN asset_versions av ON av.asset_id = x.asset_id AND av.version = x.asset_version`
 
 	entryColumns = `e.id, NULL::uuid, e.scope_id, e.environment_id, x.kind, e.path, x.mandatory, x.include, x.exclude,
-		x.deleted, x.revision, ` + payloadColumns + `, NULL::timestamptz`
+		x.deleted, x.revision, ` + payloadColumns + `, NULL::timestamptz,
+		NULL::text`
 
 	changeColumns = `current.id, x.id, x.scope_id, x.environment_id, x.kind, x.path, x.mandatory, x.include, x.exclude,
-		x.deleted, NULL::bigint, ` + payloadColumns + `, x.updated_at`
+		x.deleted, NULL::bigint, ` + payloadColumns + `, x.updated_at, x.conversion`
 
 	// changeSources finds the published entry that shares the change's key, unless its latest version is a deletion.
 	changeSources = ` draft_changes x ` + payloadSources + `
@@ -166,6 +174,7 @@ func scanRecord(row pgx.CollectableRow) (record, error) {
 		&found.asset.size,
 		&found.asset.verification,
 		&found.updated,
+		&found.conversion,
 	)
 
 	return found, err
@@ -258,6 +267,7 @@ func (record record) publicChange() generated.Change {
 		Variable:      record.variableSource(),
 		Workload:      optionalDocument(record.workload),
 		Asset:         record.assetReference(),
+		Conversion:    record.conversion,
 		UpdatedAt:     *record.updated,
 	}
 }

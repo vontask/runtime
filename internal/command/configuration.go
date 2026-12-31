@@ -351,7 +351,7 @@ func (cli *console) configured(result record[client.Effective]) error {
 	}
 
 	for _, variable := range result.value.Variables {
-		rows = append(rows, []string{"variable", variable.Name, source(variable.Source)})
+		rows = append(rows, []string{"variable", variable.Name, converted(variable.Source, variable.Conversion)})
 	}
 
 	rows = append(rows, []string{"workload", "workload", string(result.value.Workload)})

@@ -920,7 +920,7 @@ const SCREENS: readonly Screen[] = [
         name: "secret",
         path: `${base}/secrets`,
         act: async page => {
-            await page.getByRole("button", {name: "northreach-database"}).click();
+            await page.getByRole("button", {name: "northreach-database", exact: true}).click();
             await expect(page.getByRole("dialog").getByText("v3")).toBeVisible();
         },
     },
@@ -1082,6 +1082,102 @@ const SCREENS: readonly Screen[] = [
         act: async page => {
             await page.getByRole("button", {name: "Edit"}).first().click();
             await expect(page.getByRole("button", {name: "Add to draft"}).first()).toBeVisible();
+        },
+    },
+    {
+        name: "variable-exposure",
+        path: `${base}/scopes/${north}/configuration?env=production&item=variable:DATABASE_PASSWORD`,
+        act: async page => {
+            await page.getByRole("button", {name: "Actions for Northreach in Production"}).click();
+            await page.getByRole("menuitem", {name: "Turn into plaintext"}).click();
+            await expect(page.getByRole("button", {name: "Expose 1 variable"})).toBeEnabled();
+        },
+    },
+    {
+        name: "variable-menu",
+        path: `${base}/scopes/${north}/configuration?env=production&item=variable:DATABASE_PASSWORD`,
+        act: async page => {
+            await page.getByRole("button", {name: "Actions for Northreach in Production"}).click();
+            await expect(page.getByRole("menuitem", {name: "Turn into plaintext"})).toBeVisible();
+        },
+    },
+    {
+        name: "variable-chooser",
+        path: `${base}/scopes/${uuid("root")}/configuration`,
+        act: async page => {
+            await page.getByRole("button", {name: "Convert"}).click();
+            await page.getByLabel("Select all").check();
+            await expect(page.getByRole("button", {name: "Protect 2"})).toBeEnabled();
+        },
+    },
+    {
+        name: "variable-protection",
+        path: `${base}/scopes/${uuid("root")}/configuration`,
+        overrides: {"variables/conversions/preview": data.shielding},
+        act: async page => {
+            await page.getByRole("button", {name: "Convert"}).click();
+            await page.getByLabel("Select all").check();
+            await page.getByRole("button", {name: "Protect 2"}).click();
+            await expect(page.getByRole("button", {name: "Protect 2 variables"})).toBeEnabled();
+        },
+    },
+    {
+        name: "variable-protected",
+        path: `${base}/scopes/${uuid("root")}/configuration`,
+        overrides: {"variables/conversions/preview": data.shielding},
+        act: async page => {
+            await page.getByRole("button", {name: "Convert"}).click();
+            await page.getByLabel("Select all").check();
+            await page.getByRole("button", {name: "Protect 2"}).click();
+            await page.getByRole("button", {name: "Protect 2 variables"}).click();
+            await expect(page.getByText("Older copies are still readable")).toBeVisible();
+        },
+    },
+    {
+        name: "variable-blocked",
+        path: `${base}/secrets`,
+        overrides: {
+            "variables/conversions/preview": {
+                to: "plaintext",
+                baseRevision: 48,
+                violations: [],
+                items: data.exposure.items.map(item => ({
+                    ...item,
+                    blockers: [{code: "already_drafted", message: "Your draft already changes this variable."}],
+                })),
+            },
+        },
+        act: async page => {
+            await page.getByRole("button", {name: "Actions for northreach-database"}).click();
+            await page.getByRole("menuitem", {name: "Turn into plaintext"}).click();
+            await expect(page.getByText("Your draft already changes this variable.")).toBeVisible();
+            await expect(page.getByRole("button", {name: "Expose 1 variable"})).toBeDisabled();
+        },
+    },
+    {
+        name: "variable-exposure-governed",
+        path: `${base}/scopes/${north}/configuration?env=production&item=variable:DATABASE_PASSWORD`,
+        overrides: {...GOVERNED, "POST variables/conversions": NEEDS_APPROVAL},
+        act: async page => {
+            await page.getByRole("button", {name: "Actions for Northreach in Production"}).click();
+            await page.getByRole("menuitem", {name: "Turn into plaintext"}).click();
+            await page.getByRole("button", {name: "Expose 1 variable"}).click();
+            await expect(page.getByText("A policy asks for approval here.")).toBeVisible();
+        },
+    },
+    {
+        name: "draft-exposure",
+        path: `${base}/drafts/${uuid("draft")}`,
+        overrides: {
+            [`drafts/${uuid("draft")}/changes`]: {items: [{
+                ...changes[1]!,
+                entryId: data.exposure.items[0]!.entryId,
+                kind: "variable",
+                path: "DATABASE_PASSWORD",
+                environmentId: uuid("production"),
+                variable: {secret: data.exposure.items[0]!.secret},
+                conversion: "plaintext",
+            }]},
         },
     },
     {

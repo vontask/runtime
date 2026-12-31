@@ -175,6 +175,8 @@ People can always see their own access and its reasons, but only names of groups
 - An entry may reference only a secret held at its own scope or an ancestor. A secret limited to an environment needs an
   entry limited to the same one. Whoever adds the reference and whoever publishes it need `secret.read` where the secret
   is held. Otherwise anyone who can edit one application could read another's secrets.
+- A conversion turns a literal into a secret, or a secret into a literal, without putting the value in a draft.
+  `sensitive-values.md` defines it.
 - Moving a scope requires `scope.manage` at the scope, its current parent, and the new one, and `config.publish` at the
   scope for every environment. Previewing a move requires only `config.read` at the scope and the new parent.
 - An old revision is read with today's permissions. Whoever can read an application now can read what it inherited at

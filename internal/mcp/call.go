@@ -43,6 +43,11 @@ var guidance = map[string]string{
 	"approval_required": "A policy requires approval. Do not retry directly. For a draft, call submit_proposal " +
 		"with a reason, have reviewers approve it with decide, then call publish_proposal. For a deployment, " +
 		"reviewers approve it with decide before control starts it.",
+	"confirmation_required": "Call preview_conversion with the same arguments, show the person what would become " +
+		"readable, and pass its confirmation only after they agree. A confirmation works once, for ten minutes.",
+	"confirmation_stale": "Something changed since the preview. Call preview_conversion again and let the person " +
+		"decide again.",
+	"conversion_stale":     "A secret changed since the draft was edited. Convert the variable in the draft again.",
 	"approval_not_counted": "Ask a reviewer who did not author this change to approve it.",
 	"proposal_changed":     "Call inspect_proposal again, review the current content, and use its new digests.",
 	"policy_unavailable":   "The policy could not be read, so nothing was changed. Retry later.",

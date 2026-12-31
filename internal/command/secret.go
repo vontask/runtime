@@ -217,6 +217,21 @@ func (cli *console) secrets() *cobra.Command {
 			}, nil
 		})
 
+	referring := listed(cli, "variables <secret>", "List the published variables that refer to a secret.", 1, entries,
+		func(ctx context.Context, arguments []string) (pager, error) {
+			api, space, found, err := named(ctx, arguments[0])
+
+			if err != nil {
+				return nil, err
+			}
+
+			return func(limit *int, cursor *string) (*http.Response, error) {
+				params := &client.ListSecretVariablesParams{Limit: limit, Cursor: cursor}
+
+				return api.ListSecretVariables(ctx, space, found, params)
+			}, nil
+		})
+
 	release := leaf("release <secret>", "Create a release with the newest version for each affected application.", 1,
 		func(ctx context.Context, arguments []string) error {
 			api, space, found, err := named(ctx, arguments[0])
@@ -273,11 +288,11 @@ Applications whose configuration names an older version are listed and skipped.`
 
 	reveal.Flags().IntVar(&version, "version", 0, "version number (default latest)")
 
-	for _, cmd := range []*cobra.Command{list, get, create, history, add, uses, release, reveal} {
+	for _, cmd := range []*cobra.Command{list, get, create, history, add, uses, referring, release, reveal} {
 		cmd.Flags().StringVar(&scope, "scope", "", "scope that holds the secret")
 	}
 
-	return group("secret", "Manage secrets.", list, get, create, history, add, uses, release, reveal)
+	return group("secret", "Manage secrets.", list, get, create, history, add, uses, referring, release, reveal)
 }
 
 // renew shows every release and fails when an application was left without one.

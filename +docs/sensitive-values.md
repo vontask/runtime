@@ -135,26 +135,35 @@ policies, proposals, and audit apply as for any other change.
 | Direction | Needs | Confirmation |
 | --- | --- | --- |
 | To `secret` | `config.write`, and `secret.write` at each place | None |
-| To `plaintext` | `config.write`, and `secret.reveal` at each place | Always |
+| To `plaintext` | `config.write`, and `secret.reveal` where each secret is held | Always |
 
 `POST …/variables/conversions/preview` lists names, scopes, environments, affected applications, files, and blockers,
 never values. For `plaintext` it returns a `confirmation` that covers exactly this selection, the secret versions, and
-the base revision, for this caller and for ten minutes. A conversion without it fails with `confirmation_required`. If
-anything it covers has changed, it fails with `confirmation_stale`. One confirmation covers the whole selection. No
-setting, flag, or token skips it. `--yes` in the CLI confirms one invocation.
+the base revision, for this caller and for ten minutes. One confirmation covers the whole selection and works once. A
+conversion fails with `confirmation_required` if it has none, or if the one it has was used, has expired, or belongs to
+somebody else, without saying which. If anything it covers has changed, it fails with `confirmation_stale`. No setting,
+flag, or token skips it. `--yes` in the CLI confirms one invocation, for which the CLI still requests a preview.
+
+A direct conversion also needs `config.publish`. The permissions above apply again to whoever publishes a draft or
+proposal that converts variables, not only to whoever added the conversion.
 
 - The entry keeps its name, scope, environment, selectors, and mandatory flag. References and the resolved files stay
   the same, so a conversion alone changes no byte of an application's configuration.
 - A new secret is named after the variable and held at the entry's scope and environment. If a secret with that name was
-  left there by an earlier conversion, it receives a new version. A name held by an unrelated secret is a blocker.
+  left there by an earlier conversion, and no published variable or open draft uses it, it receives a new version. A
+  name held by any other secret is the blocker `secret_exists`.
 - An inherited variable is converted where it is defined. The preview says which applications inherit it. Overrides are
   entries of their own and stay as they are unless they are selected too.
-- Everything succeeds in one transaction or nothing does. A failure names each entry that caused it.
+- Everything succeeds in one transaction or nothing does. A failure names each entry that caused it in
+  `details.entries`, with a code of its own.
 - A secret used by a setting, or anywhere else that cannot take one, blocks conversion with the existing violation.
 - From a secret, conversion covers the variables that refer to it. The secret itself remains, because releases need its
   versions, and is marked as unused. Only the version in use becomes plaintext.
 - While a draft or proposal waits, it records the intention with the exact secret version. The value is read when the
-  revision is published, so a rejected proposal discloses nothing.
+  revision is published, so a rejected proposal discloses nothing. If the secret is rotated in the meantime, publication
+  fails with `conversion_stale`, because nobody agreed to expose the newer value.
+- A conversion in a draft cannot be combined with another change to the same variable. Editing the variable in the draft
+  replaces the conversion.
 
 **History.** Conversion protects a value from now on. Earlier revisions, drafts, and releases still contain the
 plaintext, and everyone with `config.read` can read them. The result counts these places and recommends a new value.

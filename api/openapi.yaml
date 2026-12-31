@@ -2089,6 +2089,64 @@ paths:
         '200': {description: Secret value, content: {application/json: {schema: {$ref: '#/components/schemas/VersionRevealed'}}}}
         default: {$ref: '#/components/responses/Error'}
 
+  /workspaces/{workspaceId}/secrets/{secretId}/variables:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+      - $ref: '#/components/parameters/SecretId'
+    get:
+      operationId: listSecretVariables
+      tags: [secrets]
+      summary: List the published variables that refer to a secret.
+      description: Lists only the variables that the caller can read.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200': {description: Variables, content: {application/json: {schema: {$ref: '#/components/schemas/EntryPage'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/variables/conversions:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    post:
+      operationId: convertVariables
+      x-audit: variable.converted
+      x-rate-limit: expensive
+      tags: [secrets]
+      summary: Turn published variables into secrets, or variables that refer to secrets into plaintext.
+      description: >-
+        Publishes one revision, or adds the conversions to an open draft of the caller. Everything succeeds together or
+        nothing changes, and the error details name each variable that caused a failure. Converting to `secret` needs
+        `secret.write` at each place. Converting to `plaintext` needs `secret.reveal` at each place, and a
+        `confirmation` from the preview. Without a valid one it fails with `confirmation_required`, and with
+        `confirmation_stale` if anything that the confirmation covers has changed.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/ConversionCreate'}}}
+      responses:
+        '201': {description: Conversion, content: {application/json: {schema: {$ref: '#/components/schemas/Conversion'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
+  /workspaces/{workspaceId}/variables/conversions/preview:
+    parameters:
+      - $ref: '#/components/parameters/WorkspaceId'
+    post:
+      operationId: previewVariableConversion
+      x-audit: variable.previewed
+      x-rate-limit: expensive
+      tags: [secrets]
+      summary: Show what a conversion of variables would do.
+      description: >-
+        Never contains a value. For `plaintext` it returns a confirmation if nothing blocks the conversion. The
+        confirmation covers exactly these variables, their secret versions, the present revision, and the draft. It
+        works once, for this caller, and for ten minutes.
+      requestBody:
+        required: true
+        content: {application/json: {schema: {$ref: '#/components/schemas/ConversionPreviewCreate'}}}
+      responses:
+        '200': {description: Preview, content: {application/json: {schema: {$ref: '#/components/schemas/ConversionPreview'}}}}
+        default: {$ref: '#/components/responses/Error'}
+
   /workspaces/{workspaceId}/releases:
     parameters:
       - $ref: '#/components/parameters/WorkspaceId'
@@ -5383,6 +5441,7 @@ components:
         variable: {$ref: '#/components/schemas/VariableSource'}
         workload: {$ref: '#/components/schemas/WorkloadDocument'}
         asset: {$ref: '#/components/schemas/AssetReference'}
+        conversion: {$ref: '#/components/schemas/ConversionTarget'}
         updatedAt: {type: string, format: date-time}
     ChangePage:
       type: object
@@ -5504,6 +5563,7 @@ components:
         status: {$ref: '#/components/schemas/DiffStatus'}
         before: {$ref: '#/components/schemas/VariableSource'}
         after: {$ref: '#/components/schemas/VariableSource'}
+        conversion: {$ref: '#/components/schemas/ConversionTarget'}
     Revision:
       type: object
       required: [id, number, message, author, changeCount, createdAt]
@@ -5565,6 +5625,7 @@ components:
       properties:
         name: {type: string}
         source: {$ref: '#/components/schemas/VariableSource'}
+        conversion: {$ref: '#/components/schemas/ConversionTarget'}
         provenance: {$ref: '#/components/schemas/Provenance'}
     Provenance:
       type: object
@@ -5591,6 +5652,7 @@ components:
         environmentId: {type: string, format: uuid}
         name: {type: string}
         latestVersion: {type: integer}
+        unused: {type: boolean, description: Whether no published variable refers to it. Releases may still use its versions.}
         createdAt: {type: string, format: date-time}
         updatedAt: {type: string, format: date-time}
     SecretPage:
@@ -5632,6 +5694,98 @@ components:
       properties:
         version: {type: integer}
         value: {type: string}
+    ConversionTarget:
+      type: string
+      description: >-
+        What a variable becomes: a reference to an encrypted secret, or a value that everyone who reads configuration
+        can see. A draft that converts a variable holds no value. For `plaintext` its source names the exact secret
+        version, whose value is read when the draft is published. For `secret` it has no source.
+      enum: [secret, plaintext]
+      x-enum-varnames: [ConversionSecret, ConversionPlaintext]
+    ConversionPreviewCreate:
+      type: object
+      required: [to, entryIds]
+      properties:
+        to: {$ref: '#/components/schemas/ConversionTarget'}
+        entryIds: {type: array, minItems: 1, maxItems: 1000, uniqueItems: true, items: {type: string, format: uuid}}
+        draftId: {type: string, format: uuid, description: Add the conversions to this draft instead of publishing them.}
+    ConversionCreate:
+      type: object
+      required: [to, entryIds]
+      properties:
+        to: {$ref: '#/components/schemas/ConversionTarget'}
+        entryIds: {type: array, minItems: 1, maxItems: 1000, uniqueItems: true, items: {type: string, format: uuid}}
+        draftId: {type: string, format: uuid, description: Add the conversions to this draft instead of publishing them.}
+        confirmation: {type: string, maxLength: 200, description: Required for `plaintext`.}
+        message: {type: string, maxLength: 2000, description: The message of the revision.}
+    ConversionPreview:
+      type: object
+      required: [to, baseRevision, items, violations]
+      properties:
+        to: {$ref: '#/components/schemas/ConversionTarget'}
+        baseRevision: {type: integer, format: int64}
+        items: {type: array, items: {$ref: '#/components/schemas/ConversionItem'}}
+        violations: {type: array, description: Reasons why the configuration could not be resolved afterwards. An introduced one blocks the conversion., items: {$ref: '#/components/schemas/Violation'}}
+        confirmation: {type: string, description: Absent for `secret` and while something blocks the conversion.}
+        confirmationExpiresAt: {type: string, format: date-time}
+    ConversionItem:
+      type: object
+      required: [entryId, name, scopeId, mandatory, applicationCount, applications, blockers]
+      properties:
+        entryId: {type: string, format: uuid}
+        name: {type: string}
+        scopeId: {type: string, format: uuid}
+        environmentId: {type: string, format: uuid}
+        mandatory: {type: boolean}
+        secret: {$ref: '#/components/schemas/SecretReference'}
+        applicationCount: {type: integer, description: Applications and environments in which this definition has effect.}
+        applications: {type: array, description: The first 100 of them., items: {$ref: '#/components/schemas/ConversionApplication'}}
+        history: {$ref: '#/components/schemas/ConversionHistory'}
+        blockers: {type: array, items: {$ref: '#/components/schemas/ConversionBlocker'}}
+    ConversionApplication:
+      type: object
+      required: [applicationId, applicationPath, environmentId, inherited, files, workload]
+      properties:
+        applicationId: {type: string, format: uuid}
+        applicationPath: {type: string}
+        environmentId: {type: string, format: uuid}
+        inherited: {type: boolean, description: Whether the variable is defined above the application.}
+        files: {type: array, description: Template files that refer to the variable., items: {type: string}}
+        workload: {type: boolean, description: Whether the workload refers to the variable.}
+    ConversionBlocker:
+      type: object
+      required: [code, message]
+      properties:
+        code: {type: string}
+        message: {type: string}
+    ConversionHistory:
+      type: object
+      description: Places that keep the plaintext of a protected variable and cannot be changed.
+      required: [revisionNumbers, revisionCount, draftCount, releaseCount]
+      properties:
+        revisionNumbers: {type: array, description: 'The latest 100 revisions that published the value, newest first.', items: {type: integer, format: int64}}
+        revisionCount: {type: integer}
+        draftCount: {type: integer}
+        releaseCount: {type: integer}
+    Conversion:
+      type: object
+      description: Either `revision` or `draftId` is set.
+      required: [to, items]
+      properties:
+        to: {$ref: '#/components/schemas/ConversionTarget'}
+        revision: {$ref: '#/components/schemas/Revision'}
+        draftId: {type: string, format: uuid}
+        items: {type: array, items: {$ref: '#/components/schemas/ConvertedVariable'}}
+    ConvertedVariable:
+      type: object
+      required: [entryId, name, scopeId]
+      properties:
+        entryId: {type: string, format: uuid}
+        name: {type: string}
+        scopeId: {type: string, format: uuid}
+        environmentId: {type: string, format: uuid}
+        secret: {$ref: '#/components/schemas/SecretReference'}
+        history: {$ref: '#/components/schemas/ConversionHistory'}
 
     Release:
       type: object

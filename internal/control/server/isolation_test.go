@@ -191,12 +191,23 @@ func (estate *estate) populate(t *testing.T, environment uuid.UUID) {
 	change := object{"scopeId": estate.near, "kind": "file", "path": "hidden.txt", "file": object{"text": "hidden text"}}
 
 	succeed(t, root, 200, put, prefix+"/drafts/"+draft.ID.String()+"/changes", change)
+	succeed(t, root, 200, put, prefix+"/drafts/"+draft.ID.String()+"/changes", object{
+		"scopeId": estate.near, "kind": "variable", "path": "hidden.variable", "variable": object{"literal": "hidden"},
+	})
 	succeed(t, root, 201, post, prefix+"/drafts/"+draft.ID.String()+"/publish", object{})
 
 	entries := read[generated.EntryPage](t, root, prefix+"/scopes/"+estate.near.String()+"/entries")
 
 	estate.hide("entryId", entries.Items[0].ID)
 	estate.values["number"] = 1
+
+	for _, operation := range []string{"convertVariables", "previewVariableConversion"} {
+		for _, target := range []string{"secret", "plaintext"} {
+			body := object{"to": target, "entryIds": []uuid.UUID{entries.Items[1].ID}}
+			estate.bodies[operation] = append(estate.bodies[operation], body)
+		}
+	}
+
 	estate.values["path"] = "hidden.txt"
 	estate.values["profileName"] = "assets"
 

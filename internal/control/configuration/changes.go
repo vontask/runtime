@@ -117,18 +117,18 @@ func (handler *Handler) RemoveChange(
 	ctx := r.Context()
 
 	err := database.Transact(ctx, handler.pool, func(tx pgx.Tx) error {
-		return editDraft(ctx, tx, workspace, draft, func() (record, error) {
+		return editDraft(ctx, tx, workspace, draft, func() ([]record, error) {
 			found, err := findChange(ctx, tx, workspace, draft, id)
 
 			if err != nil {
-				return record{}, err
+				return nil, err
 			}
 
 			if _, err := tx.Exec(ctx, "DELETE FROM draft_changes WHERE id = $1", id); err != nil {
-				return record{}, fmt.Errorf("remove change: %w", err)
+				return nil, fmt.Errorf("remove change: %w", err)
 			}
 
-			return found, nil
+			return []record{found}, nil
 		})
 	})
 
@@ -188,26 +188,26 @@ func putChange(
 		return record{}, err
 	}
 
-	err = editDraft(ctx, tx, workspace, draft, func() (_ record, err error) {
+	err = editDraft(ctx, tx, workspace, draft, func() (_ []record, err error) {
 		if err := admitChange(ctx, tx, workspace, change); err != nil {
-			return record{}, err
+			return nil, err
 		}
 
 		change, err = pinAsset(ctx, tx, workspace, change)
 
 		if err != nil {
-			return record{}, err
+			return nil, err
 		}
 
 		if change.digest != nil {
 			if _, err := StoreBlob(ctx, tx, workspace, content); err != nil {
-				return record{}, err
+				return nil, err
 			}
 		}
 
 		change, err = saveChange(ctx, tx, workspace, draft, change)
 
-		return change, err
+		return []record{change}, err
 	})
 
 	return change, err
@@ -538,7 +538,8 @@ func checkSecrets(ctx context.Context, source database.Source, workspace uuid.UU
 	var versions []*int
 
 	for _, change := range changes {
-		if change.secret == nil {
+		// A conversion keeps the secret of the published entry, and needs more than permission to read it.
+		if change.secret == nil || change.conversion != nil {
 			continue
 		}
 
@@ -590,7 +591,8 @@ func saveChange(
 			exclude = excluded.exclude, digest = excluded.digest, executable = excluded.executable,
 			template = excluded.template, patch = excluded.patch, literal = excluded.literal,
 			secret_id = excluded.secret_id, secret_version = excluded.secret_version, workload = excluded.workload,
-			asset_id = excluded.asset_id, asset_version = excluded.asset_version, updated_at = now()
+			asset_id = excluded.asset_id, asset_version = excluded.asset_version, conversion = NULL,
+			updated_at = now()
 		RETURNING id`
 
 	id, err := uuid.NewV7()

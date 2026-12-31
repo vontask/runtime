@@ -19,6 +19,7 @@ import (
 	"github.com/vontask/runtime/internal/control/access"
 	"github.com/vontask/runtime/internal/control/database"
 	"github.com/vontask/runtime/internal/control/fault"
+	"github.com/vontask/runtime/internal/control/secrets"
 )
 
 // Handler serves entries, drafts, revisions, and effective configuration.
@@ -26,11 +27,13 @@ type Handler struct {
 	pool *pgxpool.Pool
 
 	gate Gate
+
+	vault *secrets.Vault
 }
 
-// NewHandler publishes directly when the gate is nil.
-func NewHandler(pool *pgxpool.Pool, gate Gate) *Handler {
-	return &Handler{pool: pool, gate: gate}
+// NewHandler publishes directly when the gate is nil. The vault is only used to convert variables.
+func NewHandler(pool *pgxpool.Pool, gate Gate, vault *secrets.Vault) *Handler {
+	return &Handler{pool: pool, gate: gate, vault: vault}
 }
 
 // ReadSnapshot runs work against one consistent view of the database, so that several queries agree.

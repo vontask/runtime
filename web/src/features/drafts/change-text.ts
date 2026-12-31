@@ -22,9 +22,13 @@ const KIND_VERBS: Readonly<Record<Schema<"EntryKind">, string>> = {
 };
 
 /** Says what a change does to its entry, in a word or two. */
-export function describeKind({delete: removed, entryId, kind}: Change): string {
+export function describeKind({delete: removed, conversion, entryId, kind}: Change): string {
     if (removed) {
         return "Removed";
+    }
+
+    if (conversion !== undefined) {
+        return conversion === "secret" ? "Becomes a secret" : "Becomes plaintext";
     }
 
     return entryId === undefined && kind !== "exclusion" ? `New ${KIND_VERBS[kind].toLowerCase()}` : KIND_VERBS[kind];

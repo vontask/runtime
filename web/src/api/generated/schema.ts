@@ -2237,6 +2237,73 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/workspaces/{workspaceId}/secrets/{secretId}/variables": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                secretId: components["parameters"]["SecretId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * List the published variables that refer to a secret.
+         * @description Lists only the variables that the caller can read.
+         */
+        get: operations["listSecretVariables"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/variables/conversions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Turn published variables into secrets, or variables that refer to secrets into plaintext.
+         * @description Publishes one revision, or adds the conversions to an open draft of the caller. Everything succeeds together or nothing changes, and the error details name each variable that caused a failure. Converting to `secret` needs `secret.write` at each place. Converting to `plaintext` needs `secret.reveal` at each place, and a `confirmation` from the preview. Without a valid one it fails with `confirmation_required`, and with `confirmation_stale` if anything that the confirmation covers has changed.
+         */
+        post: operations["convertVariables"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workspaces/{workspaceId}/variables/conversions/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Show what a conversion of variables would do.
+         * @description Never contains a value. For `plaintext` it returns a confirmation if nothing blocks the conversion. The confirmation covers exactly these variables, their secret versions, the present revision, and the draft. It works once, for this caller, and for ten minutes.
+         */
+        post: operations["previewVariableConversion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/workspaces/{workspaceId}/releases": {
         parameters: {
             query?: never;
@@ -5715,6 +5782,7 @@ export interface components {
             variable?: components["schemas"]["VariableSource"];
             workload?: components["schemas"]["WorkloadDocument"];
             asset?: components["schemas"]["AssetReference"];
+            conversion?: components["schemas"]["ConversionTarget"];
             /** Format: date-time */
             updatedAt: string;
         };
@@ -5830,6 +5898,7 @@ export interface components {
             status: components["schemas"]["DiffStatus"];
             before?: components["schemas"]["VariableSource"];
             after?: components["schemas"]["VariableSource"];
+            conversion?: components["schemas"]["ConversionTarget"];
         };
         Revision: {
             /** Format: uuid */
@@ -5889,6 +5958,7 @@ export interface components {
         EffectiveVariable: {
             name: string;
             source: components["schemas"]["VariableSource"];
+            conversion?: components["schemas"]["ConversionTarget"];
             provenance: components["schemas"]["Provenance"];
         };
         Provenance: {
@@ -5925,6 +5995,8 @@ export interface components {
             environmentId?: string;
             name: string;
             latestVersion: number;
+            /** @description Whether no published variable refers to it. Releases may still use its versions. */
+            unused?: boolean;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
@@ -5959,6 +6031,106 @@ export interface components {
         VersionRevealed: {
             version: number;
             value: string;
+        };
+        /**
+         * @description What a variable becomes: a reference to an encrypted secret, or a value that everyone who reads configuration can see. A draft that converts a variable holds no value. For `plaintext` its source names the exact secret version, whose value is read when the draft is published. For `secret` it has no source.
+         * @enum {string}
+         */
+        ConversionTarget: "secret" | "plaintext";
+        ConversionPreviewCreate: {
+            to: components["schemas"]["ConversionTarget"];
+            entryIds: string[];
+            /**
+             * Format: uuid
+             * @description Add the conversions to this draft instead of publishing them.
+             */
+            draftId?: string;
+        };
+        ConversionCreate: {
+            to: components["schemas"]["ConversionTarget"];
+            entryIds: string[];
+            /**
+             * Format: uuid
+             * @description Add the conversions to this draft instead of publishing them.
+             */
+            draftId?: string;
+            /** @description Required for `plaintext`. */
+            confirmation?: string;
+            /** @description The message of the revision. */
+            message?: string;
+        };
+        ConversionPreview: {
+            to: components["schemas"]["ConversionTarget"];
+            /** Format: int64 */
+            baseRevision: number;
+            items: components["schemas"]["ConversionItem"][];
+            /** @description Reasons why the configuration could not be resolved afterwards. An introduced one blocks the conversion. */
+            violations: components["schemas"]["Violation"][];
+            /** @description Absent for `secret` and while something blocks the conversion. */
+            confirmation?: string;
+            /** Format: date-time */
+            confirmationExpiresAt?: string;
+        };
+        ConversionItem: {
+            /** Format: uuid */
+            entryId: string;
+            name: string;
+            /** Format: uuid */
+            scopeId: string;
+            /** Format: uuid */
+            environmentId?: string;
+            mandatory: boolean;
+            secret?: components["schemas"]["SecretReference"];
+            /** @description Applications and environments in which this definition has effect. */
+            applicationCount: number;
+            /** @description The first 100 of them. */
+            applications: components["schemas"]["ConversionApplication"][];
+            history?: components["schemas"]["ConversionHistory"];
+            blockers: components["schemas"]["ConversionBlocker"][];
+        };
+        ConversionApplication: {
+            /** Format: uuid */
+            applicationId: string;
+            applicationPath: string;
+            /** Format: uuid */
+            environmentId: string;
+            /** @description Whether the variable is defined above the application. */
+            inherited: boolean;
+            /** @description Template files that refer to the variable. */
+            files: string[];
+            /** @description Whether the workload refers to the variable. */
+            workload: boolean;
+        };
+        ConversionBlocker: {
+            code: string;
+            message: string;
+        };
+        /** @description Places that keep the plaintext of a protected variable and cannot be changed. */
+        ConversionHistory: {
+            /** @description The latest 100 revisions that published the value, newest first. */
+            revisionNumbers: number[];
+            revisionCount: number;
+            draftCount: number;
+            releaseCount: number;
+        };
+        /** @description Either `revision` or `draftId` is set. */
+        Conversion: {
+            to: components["schemas"]["ConversionTarget"];
+            revision?: components["schemas"]["Revision"];
+            /** Format: uuid */
+            draftId?: string;
+            items: components["schemas"]["ConvertedVariable"][];
+        };
+        ConvertedVariable: {
+            /** Format: uuid */
+            entryId: string;
+            name: string;
+            /** Format: uuid */
+            scopeId: string;
+            /** Format: uuid */
+            environmentId?: string;
+            secret?: components["schemas"]["SecretReference"];
+            history?: components["schemas"]["ConversionHistory"];
         };
         Release: {
             /** Format: uuid */
@@ -11944,6 +12116,88 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VersionRevealed"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listSecretVariables: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description The `nextCursor` of the previous page. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+                secretId: components["parameters"]["SecretId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Variables */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EntryPage"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    convertVariables: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConversionCreate"];
+            };
+        };
+        responses: {
+            /** @description Conversion */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Conversion"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    previewVariableConversion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                workspaceId: components["parameters"]["WorkspaceId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConversionPreviewCreate"];
+            };
+        };
+        responses: {
+            /** @description Preview */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConversionPreview"];
                 };
             };
             default: components["responses"]["Error"];

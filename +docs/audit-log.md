@@ -22,7 +22,8 @@ commands, and access to live files, as `instance-sessions.md` defines. Storing o
 registry is recorded with its host, and deleting the data of a removed instance with the names of the volumes. A volume
 that an instance takes over is recorded with both instances, and the versions and imports of a template with their
 digest. A transfer is recorded when it begins, is paused or resumed, and ends, as `file-transfers.md` defines, and an
-import from DVC when it begins and ends. Ordinary reads are not.
+import from DVC when it begins and ends. A preview of a conversion between plaintext and secrets is recorded, and its
+publication once for each variable, as `sensitive-values.md` defines. Ordinary reads are not.
 
 A record contains the time, actor, action, resource, scope, environment, outcome and code, request correlation ID,
 relevant revision, release, or operation, and the policy versions that decided it. It names secrets and versions, never

@@ -567,6 +567,10 @@ func (record record) resolverEntry(content map[string][]byte) resolve.Entry {
 		entry.Content = record.workload
 	case generated.EntryKindVariable:
 		entry.Secret = record.exactSecret()
+
+		if record.conversion != nil {
+			record.convertEntry(&entry)
+		}
 	case generated.EntryKindAsset:
 		asset := record.asset
 
